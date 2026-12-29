@@ -3,5 +3,5 @@
 module.exports = {
   InventoryItems: { app: 'Inventory', to: 'inventory', with: { do: 'track' }, fields: { name: 'text', should: 'InventoryColumnsShouldBe', listings: 'GenieActivated' } },
   InventoryReports: { app: 'Inventory', to: 'inventory', with: { do: 'ask' }, fields: { listings: 'GenieActivated', who: 'Members', due: 'DueDate', note: 'text' } },
-  InventoryReport: { app: 'Inventory', to: 'inventory', with: { do: 'report' }, zero: true, fields: { task: 'InventoryReports', counts: 'InventoryItems', note: 'text' } },
+  InventoryReport: { app: 'Inventory', to: 'inventory', with: { do: 'check' }, zero: true, fields: { home: 'InventoryReports', counts: 'InventoryItems', note: 'text' } },
 };

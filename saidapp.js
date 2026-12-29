@@ -2,7 +2,7 @@
 'use strict';
 /* An intent that references @AppPage, with an app on the same line, says what the page of that app shows. Each line of it that opens with one of the entities under @AppPage is a part of the page:
 
-     @AppPage @Supplies               the app: an entity that stands under @apps, which gives the page its name, its picture and its address
+     @AppPage @OrderSupply            the app: an entity that stands under @apps, which gives the page its name, its picture and its address
      @AppForm #SupplyOrderForm        a form: a tree of intents, each asking what it references asks. What a member fills in there becomes one intent of theirs
      @AppLists @Repair                what it lists: the intents that reference this. Left out, it lists what was written with its form
      @AppColumns #AStep Home, @X      what is said of each line: what was given at a step of the form, what the line says of an entity, who wrote it (@ChainUserCreator) and when (@ChainTime).
@@ -304,6 +304,8 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
   }
   // Not one that is closed: finished or cancelled, one of the states under @CompletedTasks (`:over`)
   const OPENED = `NOT EXISTS (SELECT 1 FROM mench.links s JOIN mench.links o ON o.entity_in = :over AND o.entity_out = s.entity_out AND o.type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE s.type = ${LISTED} AND s.intent_in = p.id AND s.intent_out = p.id)`;
+  /** May this member fill in its form for this home (homes.js), and does somebody take what is sent? @param {any} me @param {string} handle @param {any} home */
+  async function takes(me, handle, home) { const d = await of(handle), f = d && (await opens(d, me)) !== null ? await form(d) : null; return !!f && !!f.homes && await fills(f, me) && !!(await goesTo(me, d, home)); }
   // The number beside it in a menu: how many it lists for this member; of tasks, those that are open
   async function count(me, handle) {
     const d = await of(handle); if (!d || !me || (await opens(d, me)) === null) return null; const w = which(d, await form(d), me), t = await at(); if (!w) return null;
@@ -341,6 +343,6 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, changed, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, add, count, form, asked, open, schedule };
+  return { look, now, changed, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, form, asked, open, schedule };
 };
 require('./numbers').live(module.exports, { PARTS, readPage, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });

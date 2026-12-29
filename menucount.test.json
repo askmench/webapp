@@ -8,7 +8,8 @@
   "NumbersOfHowMany": {
     "CountEntitiesAndIntents": { "name": "Active entities and intents on Mench", "apps": "Search" },
     "CountIntentsSaved": { "name": "Intents you saved", "apps": "saved" },
-    "CountTasksOpen": { "name": "Your open tasks, not finished or cancelled", "apps": "tasks Operations" },
+    "CountTasksOpen": { "name": "Your open tasks, not finished or cancelled", "apps": "tasks" },
+    "CountReportsOpen": { "name": "Reports that are not settled yet", "apps": "Operations" },
     "CountApps": { "name": "Apps you can open", "apps": "apps" },
     "CountAgentsConnected": { "name": "AI agents you have connected", "apps": "AllAIAgents" },
     "CountIntentsWritten": { "name": "Intents you have written", "apps": "MyProfile" },
@@ -45,7 +46,7 @@
     "CountExpenses": { "name": "Your expenses, or everybody's where you run the space", "apps": "Expenses" },
     "CountPayoutsReconciled": { "name": "Past payouts that are reconciled", "apps": "Reconciliation" },
     "CountUpcomingIncome": { "name": "What your upcoming and current reservations bring in, in US dollars, estimated", "apps": "Financials" },
-    "CountItemsInStock": { "name": "Items you keep track of in your listings", "apps": "Inventory" },
+    "CountItemsInStock": { "name": "Items that are kept track of in the homes you look after", "apps": "Inventory" },
     "CountListingsRented": { "name": "Listings you look after that are rented from a landlord", "apps": "DirectRentals" },
     "CountPriceChanges": { "name": "What to change in the prices of your listings", "apps": "PaceReport" },
     "CountMappings": { "name": "Mappings between the listings you look after", "apps": "Mapping" },

@@ -27,7 +27,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(await mc.read(site, null, 'saved'), { counts: {} });
   });
   await test('two apps under one number show the same, counted once', async () => {
-    let calls = 0; const mc = menucount({ CountTasksOpen: async () => { calls++; return 7; } }), r = await mc.read(site, me, 'tasks,operations', day); assert.deepStrictEqual([r.counts, calls], [{ tasks: 7, operations: 7 }, 1]);
+    let calls = 0; const mc = menucount({ CountReservationsUpcoming: async () => { calls++; return 7; } }), r = await mc.read(site, me, 'reservations,upcoming', day); assert.deepStrictEqual([r.counts, calls], [{ reservations: 7, upcoming: 7 }, 1]);
   });
   // where the pointer rests, a number says what it is
   await test('every number says in words what it counts, and a page that holds the words is told them again once one of them changed', async () => {

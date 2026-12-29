@@ -15,8 +15,10 @@
   const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], k = menuChoices('TaskStatus').map(e => e.key), s = l.map(h => k.find(x => x.toLowerCase() === h)).filter(Boolean); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
-  // one that asks for a report of Inventory has the button that opens its form (apps/7929284.page.js)
-  const ivInTask = t => ivIsReport(t) && t.on && !taskClosed(t) ? '<p class="ivtask"><button type="button" class="btn" data-ivcount="' + esc(t.hashtag) + '">' + pic('InventoryReport', 'list-check') + ' ' + Hx('SayCountNow', "Count now") + '</button></p>' : '';
+  // one about a home, such as its cleaning, has a button for each report that can be made of it, which opens that app with the home already chosen (?p=)
+  const reportsIn = t => { const can = t.reports ? menuChoices('TaskReports').filter(e => t.reports.may.includes(e.key)) : []; return can.length ? '<p class="ttells" role="group" aria-label="' + esc(W('TaskReports')) + '">' + can.map(e => '<a class="btn line small" href="' + esc(appOn(e.key, '', { p: t.reports.h })) + '">' + coverIcon(e.cover, 'plus') + ' ' + esc(e.name) + '</a>').join('') + '</p>' : ''; };
+  // one that asks for a check of Inventory has the button that opens its form (apps/7929284.page.js)
+  const ivInTask = t => ivIsReport(t) && t.on && !taskClosed(t) ? '<p class="ivtask"><button type="button" class="btn" data-ivcount="' + esc(t.hashtag) + '">' + pic('InventoryReport', 'list-check') + ' ' + Hx('SayCheckInventory', "Check {inventory}") + '</button></p>' : '';
   // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday; tomorrow is its own group even
   // when it is the Monday of next week
   function taskGroup(t) {
@@ -182,9 +184,7 @@
         open: '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + ' title="' + esc(W('PendingTasks')) + '">' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>',
         free: waiting.length || free ? '<a href="' + esc(listHref('', 'free')) + '"' + (!ws && free ? ' aria-current="page"' : '') + ' title="' + Hx('SayTasksNobodyHasTakenYet', "{Tasks} nobody has taken yet") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + esc(freeName) + '</span><b>' + waiting.length + '</b></a>' : '',
         done: doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + ' title="' + esc(W('CompletedTasks')) + '">' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : '',
-        archived: myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + ' title="' + esc(W('ArchivedTasks')) + '">' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : '',
-        // Calendar with only their tasks, and how many are still to come. In Operations it is the tab beside this one
-        calendar: overOf('tasks') ? '' : '<a href="' + esc(appOn('calendar', '', { only: 'tasks' })) + '" data-mkey="taskcalendar" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-mnum hidden></b></a>'
+        archived: myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + ' title="' + esc(W('ArchivedTasks')) + '">' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : ''
       }) + '</div>'
       + '<div class="twshd"><h2><a href="' + esc(urlOf('spaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
       // where the lists are a row (a phone), one press opens the tree under them
@@ -384,7 +384,7 @@
       + '<div class="tbody">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
-      + ivInTask(t)
+      + ivInTask(t) + reportsIn(t)
       // The task description is the intent itself, title and all, read as written: every reference, limit and step is a line
       // of it, and it is changed in the same box as any intent, where a new line adds whatever it names. a task that is also a
       // form: its choices, picked here; what was picked, and by whom, shows on each

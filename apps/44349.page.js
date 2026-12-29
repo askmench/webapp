@@ -1,13 +1,13 @@
-  /* ---------- Calendar (@calendar), an app by itself and a tab of Operations ----------
+  /* ---------- Calendar (@calendar), an app by itself and a tab of Tasks ----------
      By itself, every date that bears on the member: the dates on the links of their intents and of the intents that name them, the events of a calendar they connected, and the days they
-     wrote intents. In Operations, and by itself where they choose so (?only=tasks), their own open tasks alone: the ones Tasks lists as theirs to do, by when they are due and when they may
+     wrote intents. In Tasks, and by itself where they choose so (?only=tasks), their own open tasks alone: the ones Tasks lists as theirs to do, by when they are due and when they may
      start, the ones overdue in red. A day opens its list. */
   const pad = n => String(n).padStart(2, '0'), ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   views.calendar = async () => {
     if (!ME) return signInFirst();
     document.title = W('calendar') + ' | ' + SITE.name;
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
-    // which calendar: of the tasks alone, in Operations; else one of the two choices under @CalendarKinds
+    // which calendar: of the tasks alone, in Tasks; else one of the two choices under @CalendarKinds
     const alone = !overOf('calendar'), of = !alone || sp.get('only') === 'tasks' ? 'tasks' : 'all', only = of === 'tasks' ? of : '';
     // Of everything, upcoming, past or all: every event is drawn whichever is chosen, and what the choice leaves aside is light gray (or
     // left out, as the member's settings say). The number on each choice is how many events it holds. Of the tasks, all: each is still to be done

@@ -23,7 +23,7 @@
   // each thing an intent of several forms asks, with whether it has been given
   const fxParts = p => { const a = fxAns(p.hashtag); return fxKinds(p).filter(k => !(k === 'single' || k === 'multi') || fxChoice(p)).map(k => ({ kind: k,
     given: k === 'single' || k === 'multi' ? a.picks.length > 0 : k === 'file' ? !!a.file : k === 'sign' ? fxSigned(a) : !!String(a.vals[k] || '').trim() })); };
-  const fxAnswered = p => { const a = fxAns(p.hashtag); if (fxMulti(p)) return fxParts(p).every(x => x.given);
+  const fxAnswered = p => { const a = fxAns(p.hashtag); if (fxStep(p.hashtag).kind === 'counts') return Object.values(a.vals).some(fxTold); if (fxMulti(p)) return fxParts(p).every(x => x.given);      // (how many of each: one of them is an answer)
     return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : p.input === 'sign' ? fxSigned(a) : fxTyped(p) ? !!a.value.trim() : true; };
   // what a step sends to the ledger: the picks, the words, the file, or the signature (the full name, the drawing where there is one, the terms agreed to)
   const fxBody = tag => { const p = fxIntent(tag), a = fxAns(tag), kinds = fxKinds(p), sign = kinds.includes('sign');
@@ -128,7 +128,7 @@
   document.addEventListener('homepicked', e => { if (e.target.dataset.homepick !== 'fx' || !fxApp()) return; const a = fxAns(fxApp().homes); Object.assign(a, { home: e.detail, value: e.detail ? e.detail.h : '' }); fx.failed = ''; fxFoot(); });
   document.addEventListener('photoschange', e => { const key = e.target.dataset.photos || ''; if (!key.startsWith('fx:') || !fx.data) return; fxAns(key.slice(3)).file = e.target.querySelector('.phone') ? 'photos' : ''; fx.failed = ''; fxFoot(); });
   // how many of a thing: typed, or one more or one fewer
-  function fxMany(box, v) { const el = box.querySelector('input'), num = Math.max(0, Math.round((Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 100) / 100), all = fxAns(fxCur().tag).vals, none = !num && fxApp().zero && /^\s*0/.test(String(v)); if (num || none) all[box.dataset.fxthing] = String(num); else delete all[box.dataset.fxthing]; if (document.activeElement !== el) el.value = num || ''; box.classList.toggle('on', num > 0); }
+  function fxMany(box, v) { const el = box.querySelector('input'), num = Math.max(0, Math.round((Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 100) / 100), all = fxAns(fxCur().tag).vals, none = !num && fxApp().zero && /^\s*0/.test(String(v)); if (num || none) all[box.dataset.fxthing] = String(num); else delete all[box.dataset.fxthing]; if (document.activeElement !== el) el.value = num || (none ? '0' : ''); box.classList.toggle('on', num > 0); fx.failed = ''; fxFoot(); }
 
   /* A signature: an intent that references @AgreementSign asks whoever walks through it to sign. The full name is written and
      shown as a signature, or the signature is drawn by hand in the box; either way the terms of signing are agreed to first.

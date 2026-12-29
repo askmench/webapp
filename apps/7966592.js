@@ -1,4 +1,4 @@
-// App 7966592 on mench.com: Reports (@HostReports): how the homes do, a month at a time, beside their goals and the year before. A tab of Financials. What Mench is, in full: https://mench.com/about
+// App 7966592 on mench.com: Monthly Report (@MonthlyReport, born @HostReports): how the homes do, a month at a time, beside their goals and the year before. A tab of Financials. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Nothing is written for it. A month is added up from the stays as the bookings hold them (paces, portfolio.js), and the homes are built as Pace Report builds them (unitsOf, apps/7930787.pace.js), so that no
    two pages say different numbers:

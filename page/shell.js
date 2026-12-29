@@ -21,8 +21,9 @@
       // the one Calendar had is a tab of Reservations
       let view = app === 'calendar' && said === 'multi' ? 'multicalendar' : app, moved = view !== app || (!!TAB_OF[app] && !ALONE.has(app));
       if (moved) { asks.delete('tab'); if (said && WAS_TABS.has(view)) asks.set('view', said); }
-      else if (its.length) {                                  // one of its tabs: by the handle its app has today, or by the one it was born with, which a link from before says; or what was one, and is an app by itself again, or a tab of another
-        const tab = said && (its.find(v => appPath(v) === '/' + said) || its.find(v => APP_VIEWS[v].toLowerCase() === said)), own = !said || tab ? '' : PAGES.find(v => v !== app && !standsIn(v).includes(app) && appPath(v) === '/' + said);
+      else if (its.length) {                                  // one of its tabs: by the handle its app has today, or by one it had before, as it was born or since, which a link from then says; or what was one, and is an app by itself again, or a tab of another
+        if (app === 'operations' && on.length && !said) { goes('tasks'); return route(); }      // (Tasks was its first tab: a link from then to a task, or to the tasks of a space, leads there)
+        const tab = said && (its.find(v => appPath(v) === '/' + said) || its.find(v => APP_VIEWS[v].toLowerCase() === said) || its.find(v => WERE.get(said) === v)), own = !said || tab ? '' : PAGES.find(v => v !== app && !standsIn(v).includes(app) && appPath(v) === '/' + said);
         if (own) { asks.delete('tab'); goes(own); return route(); }
         view = tab || firstOf(app) || app; moved = !!tab && tab === firstOf(app);      // (the first of them needs no word in its address)
       }
@@ -236,7 +237,7 @@
     // something, where the menu holds it with that (Tasks with one space, whichever of its tasks is open), is that entry and not the app's own
     const openAt = decodeURIComponent(location.pathname).toLowerCase(), whole = openAt + location.search.toLowerCase(), at = e => String(e[0]).toLowerCase(), leads = e => at(e).lastIndexOf('/') > 0 && (openAt + '/').startsWith(at(e) + '/') && !(TAB_OF[name] && /[?&]tab=/.test(whole));      // (the payroll of a space is not its tasks)
     const onIt = () => (location.search && all.find(e => at(e) === whole)) || all.filter(leads).sort((a, b) => at(b).length - at(a).length)[0];
-    // (a tab is its app; and Tasks open by itself is Operations, where the menu has that alone)
+    // (a tab is its app; and Calendar open by itself is Tasks, where the menu has that alone)
     const app = overOf(name) || name, bornAs = v => String(APP_VIEWS[v] || '').toLowerCase(), isCur = e => { const x = onIt(); return x ? at(e) === at(x) : at(e) === openAt || (!!e[5] && e[5] === bornAs(TAB_OF[app] && !all.some(y => y[5] === bornAs(app)) ? TAB_OF[app] : app)); };
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const hrefOf = e => e[0], label = e => e[3], draw = e => e[4] || icon(e[2]);

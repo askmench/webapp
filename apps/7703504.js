@@ -1,4 +1,4 @@
-// App 7703504 on mench.com: Expenses (@Expenses): what somebody paid for a home, which a payroll pays back to them once it was approved. A tab of Operations and of Financials.
+// App 7703504 on mench.com: Log Expense (@LogExpense, born @Expenses): what somebody paid for a home, which a payroll pays back to them once it was approved. A tab of Reports and of Financials.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Who: a member who is in a project that has homes, its own or those of a project above it (homes.js). What they fill in: which home it was for, what they already paid themselves, what it was for, and the receipt, a photo of
@@ -75,9 +75,17 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
     log('[expenses] member ' + me.id + ' logged one for project ' + x.id + ': #' + done.hashtag); return { ...done, says, amount, currency: x.code, space: { handle: x.handle, name: x.name }, period: { start, end, pay } };
   }
 
+  // Does a payroll pay for what this member spends for this home (homes.js)?
+  const takes = async (me, home) => { const k = me ? await known() : null; return !!k && !!(await payroll.forHome(me, k, home)); };
+  // How many still wait for somebody's yes, for the number beside Reports: everybody's where the member runs the payroll, else their own
+  async function open(me) {
+    const k = me ? await known() : null; let n = 0; if (!k) return 0;
+    for (const x of await payroll.theirs(me, k)) { const h = await payroll.items.hands(x.id); for (const i of await payroll.items.read(k, x.id, { of: x.runs ? 0 : me.id })) { const s = payroll.items.said(i, k, h); if (s && s.state === 'waiting' && !s.every) n++; } }
+    return n;
+  }
   // The number beside the tab: the expenses of the payroll it opens on
   async function count(me) { const k = me ? await known() : null, { x } = k ? await opening(me, k) : {}; return x ? Math.min((await payroll.items.read(k, x.id, { of: x.runs ? 0 : me.id })).length, PAYS.shown) : 0; }
 
-  return { page, where, act, count };
+  return { page, where, act, count, open, takes };
 };
 require('../numbers').live(module.exports, { inert, typed, get MOST() { return PAYS.most; } });

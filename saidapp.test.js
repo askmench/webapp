@@ -81,6 +81,8 @@ async function whole(url) {
     // where the page says to whom an order goes, it is a task of whoever runs that space, for the day the form chose; and the form says so once the home is picked
     await intent('ThePage2', 'Order supplies\n@AppPage @Supplies\n@AppForm #SupplyForm\n@AppColumns #Home Where, #Items Things\n@AppAdds @ToDo\n@AppGoesTo @SupplySpaces', U.Boss); app = make(); await app.look(true);
     assert.deepStrictEqual((await app.page(me, 'supplies', { for: 'home201' })).to, { name: 'Buyers', heads: ['Ann'] }); assert.strictEqual((await app.add(site, me, 'supplies', good)).to.name, 'Buyers'); assert.match(wrote[2].text, /\n@ToDo\n_@Ann\n@DueDate 2026-12-18\n@OnlyThisSpace\n;@Buyers$/);
+    // a task about a home offers its form to whoever may fill it in, where somebody takes care of that home
+    assert.deepStrictEqual([await app.takes(me, 'supplies', homes.rows[0]), await app.takes(null, 'supplies', homes.rows[0]), await app.takes(me, 'nothing', homes.rows[0])], [true, false, false]);
     // what was answered at a step of its form is no step of the task; the form itself is no step of it either way, and may be one of another task
     assert.deepStrictEqual([...await app.asked()].sort((a, b) => a - b), [P.Bags, P.Custom, P.Items, P.Today, P.Checkout, P.When, P.Home].sort((a, b) => a - b));
     // a home that is listed more than once is one home, whichever of its listings is said, on the form or on a line

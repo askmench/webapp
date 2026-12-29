@@ -19,10 +19,10 @@ module.exports = ({ q, mench, spacesApp, payroll, inventory, reserve, rebook, ca
     return sorted(joined(all.flatMap(x => [...x.people].filter(id => who.has(id)).map(id => row(who.get(id), { in: [x.handle] })))));
   }
 
-  // the homes whose inventory they keep, and the reports they were asked for
-  const stock = async me => { const r = await inventory.page(me); return r.homes ? r : { homes: [], people: [], reports: [] }; }, homes = list => list.map(x => ({ h: x.h, t: x.t, parent: x.up || undefined }));
-  const kept = async me => (await stock(me)).homes.filter(x => x.may), asked = async me => (await stock(me)).reports.filter(r => r.mine && !r.done);
-  const counted = async me => { const out = []; for (const r of (await asked(me)).slice(0, 30)) { const x = await inventory.asked(me, r.task).catch(() => null); for (const i of x ? x.items : []) out.push({ h: i.h, t: i.name, cover: i.cover, in: [r.task] }); } return sorted(joined(out)); };
+  // the homes whose inventory they keep; and those they may check, with what is counted in each, the ones they were asked to check first
+  const stock = async me => { const r = await inventory.page(me); return r.homes ? r : { homes: [], people: [] }; }, homes = list => list.map(x => ({ h: x.h, t: x.t, parent: x.up || undefined })), kept = async me => (await stock(me)).homes.filter(x => x.may);
+  const toCheck = async me => (await inventory.forms(me)).map(x => ({ h: x.h, t: x.t, about: x.asked ? x.due || Sx('SayAskedOfYou75nc', "asked of you") : undefined }));
+  const counted = async me => sorted(joined((await inventory.forms(me)).flatMap(x => x.items.map(i => ({ h: i.h, t: i.name, cover: i.cover, in: [x.h] })))));
 
   // the listings a reservation can be made on: those a connection of theirs may write to
   const bookable = async me => { const r = await reserve.form(me); return r.listings || []; }, onSale = async me => (await bookable(me)).map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined }));
@@ -36,7 +36,7 @@ module.exports = ({ q, mench, spacesApp, payroll, inventory, reserve, rebook, ca
       Payroll: { Workspaces: async me => (await pays(me)).map(x => row(x)), Members: paid },
       InventoryItems: { GenieActivated: async me => homes(await kept(me)) },
       InventoryReports: { GenieActivated: async me => homes((await kept(me)).filter(x => x.items.length)), Members: async me => (await stock(me)).people.map(u => row(u)) },
-      InventoryReport: { InventoryReports: async me => (await asked(me)).map(r => ({ h: r.task, t: r.t, about: r.due || undefined })), InventoryItems: counted },
+      InventoryReport: { InventoryReports: toCheck, InventoryItems: counted },
       Reservations: { GenieActivated: onSale, HomeOwners: owners }, BlockReasons: { GenieActivated: onSale }, ReservationChanges: { Reservations: me => rebook.mine(me), GenieActivated: onSale },
       Calendar: { PMSCalendars: async me => (await calEvents.open(me)).calendars.map(c => ({ h: c.connection + '|' + c.id, t: c.name })) },
       GenieAI: { Workspaces: me => projects(me, p => p.runs) },
@@ -47,7 +47,7 @@ module.exports = ({ q, mench, spacesApp, payroll, inventory, reserve, rebook, ca
       Context: { Workspaces: async me => [{ h: me.handle, t: Sx('SayYou', "You") }, ...await projects(me)] },
     },
     can: {
-      Payroll: some(pays), InventoryItems: some(kept), InventoryReports: some(async me => (await kept(me)).filter(x => x.items.length)), InventoryReport: some(asked), Reservations: some(bookable), BlockReasons: some(bookable), ReservationChanges: some(bookable), Calendar: me => calEvents.has(me),
+      Payroll: some(pays), InventoryItems: some(kept), InventoryReports: some(async me => (await kept(me)).filter(x => x.items.length)), InventoryReport: some(toCheck), Reservations: some(bookable), BlockReasons: some(bookable), ReservationChanges: some(bookable), Calendar: me => calEvents.has(me),
       GenieAI: some(me => projects(me, p => p.runs)), Licenses: some(async me => ((await portfolio.edited(me)) || {}).listings || []), DirectRentals: some(async me => ((await portfolio.edited(me)) || {}).listings || []), TimeTracking: some(open), Distill: some(models),
     },
   };

@@ -118,7 +118,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     (await order(me)).forEach(walk);
     return out;
   }
-  /* The same, each with its own people and its connections, in one reading: what Reimbursements, Supplies, Skills and Unassign
+  /* The same, each with its own people and its connections, in one reading: what Log Expense, Order Supply, Skills and Unassign
      go through. members: who is placed in the space itself (a payroll pays nobody else); runners: everyone who runs it, by a
      space above it too */
   async function mine(me, only = null) {

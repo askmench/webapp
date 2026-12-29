@@ -1,5 +1,5 @@
 // @ts-check
-// The homes somebody may ask something for, and how one is found: what the forms of Supplies and of Expenses pick from. What Mench is, in full: https://mench.com/about
+// The homes somebody may ask something for, and how one is found: what the forms of the reports pick from. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Whoever looks after a home seldom reads the connection that brought it in: a cleaner is placed in a project of their own, and the connection is shared with one above it. They still say which home an order or an
    expense is for. So they are given what it is called, and nothing else that its connection knows.
@@ -87,11 +87,15 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
   const shown = (/** @type {Home} */ { h, t, parent, city, day, next, also }) => ({ h, t, parent: parent || undefined, city: city || undefined, also: also.length ? also : undefined, day, next });
   /** the one of this handle, or of exactly this nickname, whichever of its listings that is @param {any} me @param {any} what @param {{ next?: boolean }} [how] @returns {Promise<Home | null>} */
   async function one(me, what, how) { const want = String(what || '').replace(/^@/, '').trim().toLowerCase(), got = want ? await of(me, how) : null; return (got && (got.rows.find(x => x.all.some(y => y.h.toLowerCase() === want)) || got.rows.find(x => x.all.some(y => y.t.trim().toLowerCase() === want)))) || null; }
-  /** GET /api/homes?find=&next=&is=: those that fit what is typed, as a page shows them; `is`: the one a link names @param {any} me @param {{ find?: string, next?: any, is?: string }} [query] */
+  /** the one that some entities are about, by their numbers: what a task names, such as the listing it cleans @param {any} me @param {number[]} ids @returns {Promise<Home | null>} */
+  async function among(me, ids) { const got = me && ids.length ? await of(me) : null, some = new Set(ids.map(N)); return (got && got.rows.find(x => x.all.some(y => some.has(y.id)))) || null; }
+  /** GET /api/homes?find=&next=&is=&of=: those that fit what is typed, as a page shows them; `is`: the one a link names; `only`: the numbers of the ones a form is for, such as those whose inventory was set (?of=inventory)
+      @param {any} me @param {{ find?: string, next?: any, is?: string, only?: Set<number> }} [query] */
   async function page(me, query = {}) {
-    if (!me) return { signin: true }; const next = !!query.next, got = await of(me, { next }); if (!got) return { ok: true, loading: true, rows: [] };
-    if (query.is) { const x = await one(me, query.is, { next }); return { ok: true, rows: x ? [shown(x)] : [], total: got.rows.length, checkouts: got.checkouts }; }
-    return { ok: true, rows: find(got.rows, String(query.find || ''), 30).map(shown), total: got.rows.length, checkouts: got.checkouts };
+    if (!me) return { signin: true }; const { only } = query, next = !!query.next, got = await of(me, { next }); if (!got) return { ok: true, loading: true, rows: [] };
+    const rows = only ? got.rows.filter(x => only.has(x.id)) : got.rows, told = { total: rows.length, checkouts: got.checkouts };
+    if (query.is) { const x = await one(me, query.is, { next }); return { ok: true, rows: x && rows.includes(x) ? [shown(x)] : [], ...told }; }
+    return { ok: true, rows: find(rows, String(query.find || ''), 30).map(shown), ...told };
   }
   /** Which project of a list something for a home goes to: of those of the company the home belongs to, the one nearest to where the member is placed, and otherwise the nearest to the home. 0 where there is none
       @param {any} me @param {Home} home @param {Set<number>} among */
@@ -100,6 +104,6 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, one, page, goesTo, shown, forget: () => held.clear() };
+  return { of, one, among, page, goesTo, shown, forget: () => held.clear() };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });

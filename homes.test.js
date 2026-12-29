@@ -44,6 +44,10 @@ const LIST = ROWS.map(r => ({ ...r, words: wordsOf(r) })), found = typed => find
     const us = await homes.one(dan, 'L3'), ca = await homes.one(dan, 'L1'); assert.deepStrictEqual([us.at, ca.at], [[11, 10], [10]]);
     assert.deepStrictEqual([await homes.goesTo(dan, us, new Set([15])), await homes.goesTo(dan, us, new Set([15, 16])), await homes.goesTo(dan, ca, new Set([15])), await homes.goesTo(dan, us, new Set())], [15, 16, 15, 0]);
   });
+  await test('what a task names leads to its home, and a form that is for some homes alone finds only those', async () => {
+    assert.deepStrictEqual([(await homes.among(dan, [999, 3])).h, await homes.among(dan, [999]), await homes.among(dan, []), await homes.among(null, [3])], ['L3', null, null, null]);
+    const only = new Set([2]), r = await homes.page(dan, { only }); assert.deepStrictEqual([r.rows.map(x => x.h), r.total, (await homes.page(dan, { is: 'l2', only })).rows.length, (await homes.page(dan, { is: 'l3', only })).rows.length], [['L2'], 1, 1, 0]);
+  });
   await test('while the listings are still being read it says so, and asks again', async () => { homes.forget(); kept.set('reading', 1); assert.deepStrictEqual(await homes.page(dan), { ok: true, loading: true, rows: [] }); kept.clear(); assert.strictEqual((await homes.page(dan)).total, 3); });
   console.log('homes: ' + passed + ' tests passed');
 })();

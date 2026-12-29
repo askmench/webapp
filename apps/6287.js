@@ -14,7 +14,7 @@
 'use strict';
 const mench = require('../ledger');
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { made } = require('../memory');
-const { MENTION, NEXT, FOLLOW, BLOCK } = require('../ids');
+const { MENTION, NEXT, FOLLOW, BLOCK, ENTITY } = require('../ids');
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
 const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS, WHOLE } = require('../menus');
@@ -36,7 +36,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
   /* The apps that are tabs of another, under the apps they stand in: whatever stands in the row of tabs of an app on the ledger (ROWS, menus.js). The first of them stands for a tab in the App Store and in every menu, and the
-     address a tab had by itself leads to it (what a tab of Apps or of Skills is opened on is no tab: a connector's page in Apps, or the intent's own). One under @TabsThatStandAlone (Tasks, Calendar) is an app of its own here all the same.
+     address a tab had by itself leads to it (what a tab of Apps or of Skills is opened on is no tab: a connector's page in Apps, or the intent's own). One under @TabsThatStandAlone (Calendar) is an app of its own here all the same.
      `stand` is what the ledger said of them last (lookApps); before it was asked, the rows as this code names their choices */
   const sayings = () => (said ? said.now() : new Map());
   const tabOf = (app, k) => { const key = (KEYS[ROWS[app].toLowerCase()] || {})[k], b = !key || SCREENS.has(k) ? k : key.toLowerCase(); return (WHOLE.includes(app) && !key) || ROWS[b] ? '' : b; };      // the app a choice of a row opens, by the handle it was born with: '' for the app of the row itself
@@ -104,18 +104,21 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   // opens the app, where it leads nowhere further), and those that open on an intent or on an entity
   const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity' };
   const typed = app => Object.keys(KEYS[ROWS[app].toLowerCase()] || {});
-  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), alone: new Set(), any: new Map(), begins: new Set(), on: { intent: new Map(), entity: new Map() } };
+  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), were: new Map(), alone: new Set(), any: new Map(), begins: new Set(), on: { intent: new Map(), entity: new Map() } };
   const lookApps = async () => { stand = await made('where each app stands', async () => {
     const ids = await born.idsOf(q, [...GROUPS.keys(), ...Object.values(ROWS), ...Object.values(LISTS)]), idOf = h => Number(ids[h.toLowerCase()]) || 0, keyOf = new Map([...GROUPS].filter(([b]) => ids[b]).map(([b, k]) => [Number(ids[b]), k])), powers = (await mench.entities(q, { if: `${born.BORN('u')} LIKE 'superpowerof%'` }, 'u.id')).map(r => Number(r.id));
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...new Set([...keyOf.keys(), ...powers, ...[...Object.values(ROWS), ...Object.values(LISTS)].map(idOf)])].filter(Boolean), type: pub.INCLUDE, alone: true }, `${born.BORN('u')} AS born, l.entity_in AS at, l.value`, ledgerOrder.UNDER('l'));
     const under = h => rows.filter(r => idOf(h) && Number(r.at) === idOf(h)), names = h => new Set(under(h).map(r => r.born)), takes = h => new Map(under(h).map(r => [r.born, isRef(r.value) ? Number(String(r.value).slice(1)) : 0]));
+    const tabs = tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), its = await born.idsOf(q, [...tabs.keys()]), bornAs = new Map(Object.entries(its).map(([b, id]) => [Number(id), b])), OLD = "lower(substr(split_part(c.value, E'\\n', 1), 2))";
+    // every handle a tab had before, and has no more: a link that was given to somebody opens it by that one (page/start.js, WERE)
+    const were = bornAs.size ? await mench.chains(q, { with: { u: 'entity_in' }, entity_in: [...bornAs.keys()].filter(Boolean), type: ENTITY, if: OLD + ' <> lower(u.handle)' }, `DISTINCT ${OLD} AS handle, c.entity_in AS id`) : [];
     const any = takes(LISTS.any), seers = [...any.values()].filter(Boolean), keys = new Map((seers.length ? await mench.entities(q, { id: seers }, `u.id, ${born.BORN('u')} AS born`) : []).map(r => [Number(r.id), r.born]));
     return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)),
-      tabs: tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
+      tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && h !== b)), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
   /** what the page is told of it, with every other name: the menu of tabs of each app, those whose tabs are parts of one page (`whole`), and which tabs stand alone or only while they have something (`sees`: the key action that sees one
-      always). A tab that is no app goes by the word this code has for it */
+      always), and which tab a handle of before was (`were`). A tab that is no app goes by the word this code has for it */
   const keyed = b => Object.values(ROWS).map(menu => (KEYS[menu.toLowerCase()] || {})[b]).find(Boolean) || b;
-  const tabsNow = () => ({ rows: ROWS, whole: WHOLE, alone: [...stand.alone], any: [...stand.any.keys()].map(keyed), sees: Object.fromEntries([...stand.any].filter(x => x[1]).map(([b, by]) => [keyed(b), by])) });
+  const tabsNow = () => ({ rows: ROWS, whole: WHOLE, alone: [...stand.alone], any: [...stand.any.keys()].map(keyed), sees: Object.fromEntries([...stand.any].filter(x => x[1]).map(([b, by]) => [keyed(b), by])), were: Object.fromEntries(stand.were) });
   const isOpen = b => (stand.group.get(b) || 'live') === 'live';
   // why an app is shut to somebody, in words, or ''. Whoever is not signed in is told to sign in, where they come to
   const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');

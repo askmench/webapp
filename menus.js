@@ -62,7 +62,7 @@ const DEPTH = 3, WIDE = 60;                                  // how far under a 
 
 /* The apps with tabs, each with its row: a menu whose choices are apps, or parts of the app itself. What stands in one on the ledger decides what is a tab of what (apps/6287.js, page/start.js);
    where an app stands in two rows, the first named here is where its own address leads. The tabs of Apps and of Skills are parts of one page each, which counts them itself, so nothing else is placed there (WHOLE) */
-const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', genieai: 'GenieAITabs', skill: 'SkillsTabs', apps: 'AppsTabs' }, WHOLE = ['skill', 'apps'];
+const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', tasks: 'TasksTabs', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', genieai: 'GenieAITabs', skill: 'SkillsTabs', apps: 'AppsTabs' }, WHOLE = ['skill', 'apps'];
 const TAKES = new Set(Object.entries(ROWS).filter(([app]) => !WHOLE.includes(app)).map(([, menu]) => low(menu))), TABBED = new Set(Object.values(ROWS).map(low));
 
 // { the list's handle, in lower case: { its choice's handle: its key } }, and every handle the menus name

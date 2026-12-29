@@ -34,7 +34,7 @@ const TERMS = {
   app: 'apps', view: 'AppViews', connector: 'PMSImporter', connection: 'PMSConnections', 'AI model': 'AIApps', model: LAST('AIApps'), 'AI agent': 'AIAgents', agent: LAST('AIAgents'),
   version: 'NoteVersions', task: 'tasks', loop: 'Loops', skill: LAST('Skill'), form: 'Forms', agreement: 'Agreements', document: 'doc', sheet: 'sheet', presentation: 'presentation',
   reply: 'Quoted', conversation: 'Conversations', message: 'Messages', notification: 'Notifications', context: 'Context', credential: 'Credentials', 'left menu': 'LeftMenu',
-  listing: 'Listings', mapping: 'Mapping', arbitrage: 'DirectRentals', reservation: 'Reservations', guest: 'Guests', review: 'Channels', channel: 'ListingChannels', payroll: 'Payroll', expense: 'Expenses', inventory: 'Inventory', license: 'Licenses', calendar: 'calendar',
+  listing: 'Listings', mapping: 'Mapping', arbitrage: 'DirectRentals', reservation: 'Reservations', guest: 'Guests', review: 'Channels', channel: 'ListingChannels', payroll: 'Payroll', expense: 'Expense', inventory: 'Inventory', license: 'Licenses', calendar: 'calendar',
   site: 'Sites', domain: 'Domains', step: 'step', rating: 'Rating', invoice: 'Invoice', profile: 'Profile', draft: 'Drafts', feed: 'feed', fork: 'fork', vault: 'Vault', 'private value': 'PrivateValues', 'custom field': 'CustomFields',
   'multi-unit': 'PMSListingTypeMulti', reimbursement: 'PayrollExpense', adjustment: LAST('PayrollAdjustment'), 'MCP server': 'MCPServer', 'test case': 'TestCases', 'background job': 'BackgroundJobs', widget: LAST('LeftMenuWidgets'),
   repository: 'PMSRepositories', 'saved reply': 'SavedReplies', 'PMS task': 'PMSTasks', 'agent skill': 'PMSAgentSkills', complex: 'Complexes', service: 'PMSServices', tool: 'PMSTools', 'home owner': 'HomeOwners', 'team user': 'TeamUsers', 'guest review': 'GuestReviews', 'phone number': 'PhoneNumbers', 'WhatsApp chat': 'PMSWhatsApp', notebook: LAST('AgentNotebooks'), batch: 'Batch', mention: 'Mention', follower: 'Followers', point: 'Points'
@@ -42,7 +42,7 @@ const TERMS = {
 // What one entity is called, as the texts write it, where it was born with another name (a name that is its handle spaced out needs no line)
 /** @type {Record<string, string | { born: string, last?: boolean, bare?: boolean }>} */
 const NAMES = { New: 'NewIdea', 'Guest Stay': 'YourStay', Editor: 'IdeaEditor', 'Entity Editor': 'SourceEditor', Knowledge: 'KnowledgeSources', 'AI Settings': 'AIUsage', 'Mench for Chrome': 'ChromeExtension', Arbitrage: 'DirectRentals', Mappings: 'Mapping', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
-  Genie: { born: 'GenieAI', bare: true }, Ideation: LAST('SuperpowerOfIdeation'), 'Talk To Genie': 'Genie', PMS: 'PMSApps', Supplies: 'SupplyOrders', 'Texts & Calls': 'PMSTexts', 'Waiting for you': 'GenieAITabsWaitingForYou', Yes: 'YesOrNoYes', No: 'YesOrNoNo',
+  Genie: { born: 'GenieAI', bare: true }, Ideation: LAST('SuperpowerOfIdeation'), 'Talk To Genie': 'Genie', PMS: 'PMSApps', Reports: 'Operations', 'Request Fix': 'Fix', 'Order Supply': 'SupplyOrders', 'Log Expense': 'Expenses', 'Monthly Report': 'HostReports', 'Texts & Calls': 'PMSTexts', 'Waiting for you': 'GenieAITabsWaitingForYou', Yes: 'YesOrNoYes', No: 'YesOrNoNo',
   Anthropic: 'Claude', Arena: 'ArenaAI', 'Amazon Web Services': 'AWS', Brave: 'BrowsersBrave' };
 
 // The names a text says of itself, of a service or of a company: they mean nothing else, so tools/words.js puts them in braces wherever they stand

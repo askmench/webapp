@@ -1,18 +1,19 @@
   /* A field that finds a home: one of the listings somebody may ask something for (homes.js on the server). It is found by its nickname, its address, or the address a guest is given in its check-in
      instructions; all of that is looked for on the server, and only names come back.
-       homeField(key, { home, next, hint, name })   the field, with what is picked already ({ h, t, … }) or nothing; next: each home says the day its next guest checks out; name: what the form asks here, where it says so
+       homeField(key, { home, next, hint, name, of, none })   the field, with what is picked already ({ h, t, … }) or nothing; next: each home says the day its next guest checks out; name: what the form asks here, where it says so;
+                                              of: which homes, where the form is not for all of them ('inventory': those whose inventory was set), and none: what is said where there is no such home
        'homepicked'                           an event on that field once a home is picked, or let go: its detail is the home, or null
-       homeNamed(next)                        the home the address of the page names, ?p=its nickname, as a link in a message to a cleaner does */
-  const hpAll = new Map();
+       homeNamed(next, of)                    the home the address of the page names, ?p=its nickname, as a link in a message to a cleaner does */
+  const hpAll = new Map(), hpHow = ({ next, of }) => (next ? '&next=1' : '') + (of ? '&of=' + of : '');
   const hpWhere = x => [x.parent, x.also ? Tx('SayWith1333', "with {}", x.also.join(', ')) : '', x.city].filter(Boolean).join(' · ');      // (also: what else the same home is listed as)
   const hpChosen = x => '<span><b>' + esc(x.t) + '</b>' + (hpWhere(x) ? '<small>' + esc(hpWhere(x)) + '</small>' : '') + '</span><button type="button" class="btn small line" data-homeclear>' + Hx('SayChange', "Change") + '</button>';
-  function homeField(key, { home = null, next = false, hint = '', name = '' } = {}) {
-    hpAll.set(key, { next, home, rows: null, hot: 0, turn: 0, timer: 0, note: () => '' });
+  function homeField(key, { home = null, next = false, hint = '', name = '', of = '', none = '' } = {}) {
+    hpAll.set(key, { next, of, none, home, rows: null, hot: 0, turn: 0, timer: 0, note: () => '' });
     return '<div class="sapf hpick" data-homepick="' + esc(key) + '"><label for="hpq' + esc(key) + '">' + (name || Hx('SayListing', "{Listing}")) + '</label>' + (hint ? '<small>' + hint + '</small>' : '')
       + '<div class="excombo"' + (home ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="hpq' + esc(key) + '" data-homeq type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="' + Hx('SayTypeItsNicknameOrAddress', "Type its nickname or address") + '"><ul class="exlist" role="listbox" hidden></ul></div>'
       + '<p class="exchosen"' + (home ? '' : ' hidden') + '>' + (home ? hpChosen(home) : '') + '</p></div>';
   }
-  async function homeNamed(next) { const p = new URLSearchParams(location.search).get('p'); if (!p) return null; const r = await get('/api/homes?is=' + encodeURIComponent(p) + (next ? '&next=1' : '')).catch(() => null); return (r && r.ok && r.rows[0]) || null; }
+  async function homeNamed(next, of = '') { const p = new URLSearchParams(location.search).get('p'); if (!p) return null; const r = await get('/api/homes?is=' + encodeURIComponent(p) + hpHow({ next, of })).catch(() => null); return (r && r.ok && r.rows[0]) || null; }
   const hpOf = el => { const box = el && el.closest ? el.closest('[data-homepick]') : null; return box ? { box, s: hpAll.get(box.dataset.homepick), q: box.querySelector('[data-homeq]'), list: box.querySelector('.exlist') } : null; };
   const hpShut = f => { f.list.hidden = true; f.q.setAttribute('aria-expanded', 'false'); };
   function hpShow(f) {
@@ -21,8 +22,8 @@
     const hot = list.querySelector('.hot'); if (hot) hot.scrollIntoView({ block: 'nearest' });
   }
   async function hpAsk(f) {
-    const { s, q, box } = f, turn = ++s.turn, r = await get('/api/homes?find=' + encodeURIComponent(q.value.trim()) + (s.next ? '&next=1' : '')).catch(() => null); if (turn !== s.turn || !document.contains(box) || s.home) return;
-    s.rows = (r && r.ok && r.rows) || []; s.hot = 0; s.note = () => !r || !r.ok ? Hx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") : r.loading ? Hx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : r.total ? Hx('SayNoListingFits', "No {listing} fits") : Hx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}");
+    const { s, q, box } = f, turn = ++s.turn, r = await get('/api/homes?find=' + encodeURIComponent(q.value.trim()) + hpHow(s)).catch(() => null); if (turn !== s.turn || !document.contains(box) || s.home) return;
+    s.rows = (r && r.ok && r.rows) || []; s.hot = 0; s.note = () => !r || !r.ok ? Hx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") : r.loading ? Hx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : r.total ? Hx('SayNoListingFits', "No {listing} fits") : s.none || Hx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}");
     hpShow(f); if (r && r.loading) setTimeout(() => { if (turn === s.turn && document.contains(box)) hpAsk(f); }, 2500);
   }
   function hpPick(f, home) {

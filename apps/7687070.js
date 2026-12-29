@@ -14,7 +14,8 @@
    On Mench, each written by whoever runs the project, and read only where it was (spaces.js, ran: what an administrator wrote stands after they have left):
      a rate          the person under @PayrollHourlyRate, the project as the number of that link and the amount as its value
      a payroll       an intent that references @Payroll and the project, with @PayrollStart, @PayrollEnd and @PayrollPaidOn and their days: a task of whoever runs the project, due on the day it is paid by.
-                     Finished, it was paid. A loop that references @PayrollNextPeriod writes it as its days begin; marking one as paid writes it where there is none
+                     Finished, it was paid. A loop that references @PayrollNextPeriod writes it as its days begin; marking one as paid writes it where there is none, and names everybody it paid in it, with no amount:
+                     what each is paid is worked out for whoever opens the payroll, and for them alone
 
    The staff of a project, whom its connections brought in and who have no account, is Spaces' to show (spaceView, staffIn): nobody without an account is paid here. */
 'use strict';
@@ -38,7 +39,7 @@ function breakdown(s) {
   return out;
 }
 
-module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, tasks = {}, accounts = async list => new Set(list), log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, tasks = {}, accounts = async list => new Set(list), read = async () => null, log = () => {}, now = Date.now }) => {      // (read: the words of an intent, as whoever may read it would write them)
   const Say = pub.Say, Refuse = pub.Refuse || Say;
   const ids = async () => { const got = await idsOf(q, NAMES); return Object.fromEntries(NAMES.map(n => [n, N(got[n.toLowerCase()]) || 0])); }, ready = k => !!(k.Payroll && k.PayrollProjects && k.PayrollStart && k.PayrollEnd && k.PayrollPayDate && k.todo);
   const skill = days({ q, ids, pub }), work = jobs({ q, LIMITS, OPEN, GRANTED, present, accounts }), items = things({ q, pool, pub, tasks, present, currencies: async () => (await spacesApp.choices()).currencies, log, now });
@@ -56,13 +57,13 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     return line.map(id => { const t = p.byId.get(id), tree = new Set(all.filter(x => of(x) === id)), cur = money.get(id) || null;
       return { id, handle: t.handle, name: t.name, cover: t.cover, first: held.get(id), currency: cur, code: cur ? cur.code : '', tree, people: new Set([...tree].flatMap(x => [...p.byId.get(x).people.keys()])), rates: rates.get(id) }; });
   }
-  // The intents that stand for payrolls of a project, each by its days: Map(first day + last day → { id, hashtag, paid: when it was marked as paid, 0 }), by who ran it then
+  // The intents that stand for payrolls of a project, each by its days: Map(first day + last day → { id, hashtag, paid: when it was marked as paid, 0 }), by who ran it then, or changed since by who did
   async function marked(k, pid) {
-    const by = await spaces.ran(pid), rows = await mench.intents(q, { body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = :payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links b WHERE b.intent_in = p.id AND b.entity_in = :pid AND b.entity_out IS NULL AND b.intent_out IS NULL)
-      AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = :start AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { payroll: k.Payroll, pid: N(pid), start: k.PayrollStart } }, 'p.id, p.version, p.creator, p.hashtag', 'p.id', 1000), list = rows.map(r => N(r.id)), out = new Map(); if (!list.length) return out;
+    const by = await spaces.ran(pid), rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = :payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links b WHERE b.intent_in = p.id AND b.entity_in = :pid AND b.entity_out IS NULL AND b.intent_out IS NULL)
+      AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = :start AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { payroll: k.Payroll, pid: N(pid), start: k.PayrollStart } }, 'p.id, p.version, p.creator, c.creator AS hand, p.hashtag', 'p.id', 1000), list = rows.map(r => N(r.id)), out = new Map(); if (!list.length) return out;
     const day = new Map(); for (const l of await mench.links(q, { intent_in: list, entity_in: [k.PayrollStart, k.PayrollEnd], entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.value', 'l.id')) day.set(N(l.intent_in) + ':' + N(l.entity_in), String(l.value || '').trim().slice(0, 10));
     const stood = await past.spells(q, list, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean));
-    for (const r of rows) { const id = N(r.id), start = day.get(id + ':' + k.PayrollStart), end = day.get(id + ':' + k.PayrollEnd); if (!isDay(start) || !isDay(end) || !by(r.creator, r.version) || out.has(start + end)) continue;
+    for (const r of rows) { const id = N(r.id), start = day.get(id + ':' + k.PayrollStart), end = day.get(id + ':' + k.PayrollEnd); if (!isDay(start) || !isDay(end) || !(by(r.creator, r.version) || by(r.hand, r.version)) || out.has(start + end)) continue;
       const s = past.standing(stood.get(id), now(), x => x.state === k.Finished && by(x.by, x.id)); out.set(start + end, { id, hashtag: r.hashtag, paid: s ? s.from : 0 }); }
     return out;
   }
@@ -159,7 +160,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const link = async (run, field, value, who) => mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: who, num: t.id, value });
     const person = async () => { const h = low(body.person), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}")); return { id: N(u.id), handle: u.handle, name: u.name }; };
     if (what === 'staff') return staffAct(site, me, k, t, await person(), body, voidAll, link);
-    const x = (await company(k, t.id)).find(y => y.id === t.id) || null;
+    const co = await company(k, t.id), x = co.find(y => y.id === t.id) || null;
     if (what === 'start') {
       if (x) return { ok: true, already: true };
       const money = (await spacesApp.money([t.id])).get(t.id); if (!money || !money.code) throw new Say(Sx('SayChooseTheCurrencyOfThisSpaceInSpacesFirst9hsd', "Choose the currency of this {space} in {Spaces} first"));
@@ -194,17 +195,23 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (what === 'decide') return items.decide(site, me, k, x.id, body);
     if (what === 'paid') {
       const period = b.on(isDay(body.start) ? body.start : b.today); if (period.start < b.on(b.first).start || period.start > b.today) throw new Say(Sx('SayChooseADayOfThePeriod', "Choose a day of the period"));
-      const { hashtag } = await addPeriod(site, me, k, x, period, ''), r = await tasks.setState(site, me, { task: hashtag, state: body.on === false ? 'Pending' : 'Finished' }); if (!r || !r.ok) throw new Say((r && r.error) || Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+      const who = body.on === false ? [] : [...(await compute(me, k, co, x, b, [period])).sheets.get(period.start).keys()], { hashtag, already } = await addPeriod(site, me, k, x, period, '', who); if (already && who.length) await names(site, me, period, who);
+      const r = await tasks.setState(site, me, { task: hashtag, state: body.on === false ? 'Pending' : 'Finished' }); if (!r || !r.ok) throw new Say((r && r.error) || Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
       log('[payroll] member ' + me.id + ' marked the payroll of project ' + x.id + ' from ' + period.start + ' as ' + (body.on === false ? 'not paid' : 'paid')); return { ok: true, hashtag };
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
   }
   const handlesOf = async list => { const all = new Map((await mench.entities(q, { id: list.filter(Boolean) }, 'id, handle')).map(u => [N(u.id), '@' + u.handle])); return id => all.get(N(id)); };
-  // A payroll's own intent, for whoever runs the project to pay and to mark as paid: once, and otherwise the one there is
-  async function addPeriod(site, me, k, x, period, loop) {
+  // Whom a payroll paid, named in the intent it is: those who are not yet, each on a line of its own
+  async function names(site, me, period, who) {
+    const src = await read(site, period.hashtag, me), at = await handlesOf(who), lines = src ? String(src.text).split('\n') : [], had = new Set(lines.map(l => low((/^[^@#\s]*@([^\s]+)/.exec(l.trim()) || [])[1]))), more = who.map(at).filter(h => h && !had.has(low(h))); if (!src || !more.length) return;
+    await pub.publish(pool, q, { site, me: { id: me.id, handle: me.handle }, text: [...lines, ...more].join('\n'), edit: period.id, trusted: true, language: 'en' });
+  }
+  // A payroll's own intent, for whoever runs the project to pay and to mark as paid: once, and otherwise the one there is. `paid`: whom it pays, where that is known
+  async function addPeriod(site, me, k, x, period, loop, paid = []) {
     if (period.hashtag) return { already: true, hashtag: period.hashtag, period };
-    const heads = spaces.heads(await spaces.now(), x.id), who = heads.length ? heads : [me.id], at = await handlesOf([k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate, k.todo, k.DueDate, ...who]), label = d => { const [y, m, dd] = parts(d); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
-    const text = [Sx('SayPayrollTo9ko1', "{Payroll}: {}, {} to {}, {}", x.name, label(period.start), label(period.end), parts(period.end)[0]), '', at(k.PayrollStart) + ' ' + period.start, at(k.PayrollEnd) + ' ' + period.end, at(k.PayrollPayDate) + ' ' + period.pay, at(k.Payroll), at(k.todo), ...who.map(id => (id === me.id ? '+' : '_') + at(id)), at(k.DueDate) + ' ' + period.pay, loop ? '+#' + loop : '', ';@' + x.handle].filter((l, i) => l || i === 1).join('\n');
+    const heads = spaces.heads(await spaces.now(), x.id), who = heads.length ? heads : [me.id], at = await handlesOf([k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate, k.todo, k.DueDate, ...who, ...paid]), label = d => { const [y, m, dd] = parts(d); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+    const text = [Sx('SayPayrollTo9ko1', "{Payroll}: {}, {} to {}, {}", x.name, label(period.start), label(period.end), parts(period.end)[0]), '', at(k.PayrollStart) + ' ' + period.start, at(k.PayrollEnd) + ' ' + period.end, at(k.PayrollPayDate) + ' ' + period.pay, at(k.Payroll), at(k.todo), ...who.map(id => (id === me.id ? '+' : '_') + at(id)), at(k.DueDate) + ' ' + period.pay, loop ? '+#' + loop : '', ...paid.filter(id => !who.includes(id)).map(at), ';@' + x.handle].filter((l, i) => l || i === 1).join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, handle: me.handle }, text, language: 'en' }); log('[payroll] member ' + me.id + ' added the payroll of project ' + x.id + ' for ' + period.start + ' to ' + period.end + ' as #' + done.hashtag + (loop ? ', for the loop #' + loop : ''));
     return { hashtag: done.hashtag, period };
   }

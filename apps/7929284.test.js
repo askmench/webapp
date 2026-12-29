@@ -1,5 +1,5 @@
-// Inventory (apps/7929284.js): what is a number and a name, who sees and who changes what a listing has, what is written, and a report from the asking to the numbers it leaves. What is
-// written is tried on a ledger of its own, where MENCH_TEST_PG names a scratch database. Run: node apps/7929284.test.js
+// Inventory (apps/7929284.js): what is a number and a name, who sees and who changes what a listing has, what is written, and a check, asked for or begun by whoever makes it, to the numbers it
+// leaves. What is written is tried on a ledger of its own, where MENCH_TEST_PG names a scratch database. Run: node apps/7929284.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), app = require('./7929284'), spaces = require('../spaces'), { INCLUDE, ENTITY, INTENT, MENTION, REPLY, FOLLOWS, MENTIONS, IDEAS } = require('../ids');
@@ -34,11 +34,13 @@ async function world(url) {
   const tasks = { create: async (site, me, b) => { const i = await intent(me.id, '', b.text), t = { ...i, by: me.handle, who: /^_@(\w+)$/m.exec(b.text)[1], due: b.due || null, state: 'Pending', space: b.space, private: b.private }; T.push(t); return { ok: true, hashtag: i.hashtag }; },
     naming: async (me, on, most, only) => T.filter(t => sees(t, me) && (!only || t.hashtag.toLowerCase() === only)).reverse().map(t => ({ id: t.id, hashtag: t.hashtag, title: t.text.split('\n')[0], people: [card(t.who)], author: card(t.by), due: t.due, state: t.state, done: t.state === 'Finished', time: '', forMe: t.who === me.handle, on: t.who === me.handle || t.by === me.handle })),
     comment: async (site, me, b) => { const t = T.find(x => x.hashtag === b.task); return intent(me.id, '', b.text, t.id); }, setState: async (site, me, b) => { T.find(x => x.hashtag === b.task).state = b.state; return { ok: true }; } };
-  const a = app({ q, pool, pub: { Say, Refuse }, portfolio: { stock }, tasks, born, freeHandle: async (_, name) => name.replace(/\W/g, ''), iconFor: () => ({ icon: '' }) });
+  // the homes they may ask something for: those of the space they are in, or of one above it, though they read none of its listings (homes.js)
+  const homes = { of: async me => ({ rows: me.handle === 'Di' ? [] : [['RoomA'], ['RoomB'], ['Loft', 'LoftB']].map(of => ({ id: at[of[0]], h: of[0], t: facts[of[0]].t, at: [team, crew], all: of.map(h => ({ id: at[h], h, t: facts[h].t })) })) }) }, wrote = [];
+  const a = app({ q, pool, pub: { Say, Refuse }, portfolio: { stock }, homes, write: async (site, me, text) => { const i = await intent(me.id, '', text); wrote.push(i); return i; }, tasks, born, freeHandle: async (_, name) => name.replace(/\W/g, ''), iconFor: () => ({ icon: '' }) });
   const act = (m, body) => a.act({ id: 1 }, who[m], body), no = (m, body, why) => assert.rejects(act(m, body), e => (e instanceof Say || e instanceof Refuse) && why.test(e.message), String(why));
   // what stands in a home, as a member reads it: "Bath towels 3/6"
   const has = async (m, h) => { const p = await a.page(who[m]), x = p.homes.find(y => y.h === h), of = i => p.items.find(u => u.h === i.i).name; return x && x.items.map(i => of(i) + ' ' + (i.now ?? '–') + '/' + (i.should ?? '–')).sort(); };
-  return { a, act, no, has, who, at, T, q, reads, L, end: () => pool.end() };
+  return { a, act, no, has, who, at, T, wrote, q, reads, L, end: () => pool.end() };
 }
 
 (async () => {
@@ -74,20 +76,29 @@ async function world(url) {
       await w.no('Ada', { do: 'track', name: ' ', listings: ['Loft'] }, /Name the item/); await w.no('Ada', { do: 'track', name: 'x'.repeat(61), listings: ['Loft'] }, /longer than 60/); await w.no('Ada', { do: 'track', name: 'Soap', listings: [] }, /at least one/);
       await w.no('Ada', { do: 'track', name: 'Soap', should: 'some', listings: ['Loft'] }, /Write a number/); await w.no('Ada', { do: 'track', name: 'Soap', listings: ['House'] }, /settings you may change/); await w.no('Ada', { do: 'set', listing: 'Loft', item: 'Soap', what: 'now', value: '1' }, /not an item of yours/); await w.no('Ada', { do: 'nothing' }, /Unknown/);
     });
-    await test('a report: a task for whoever is asked, who reads no listing; what they count is a comment on it, and the numbers from then on', async () => {
-      await w.act('Ada', { do: 'track', name: 'Soap', should: '10', listings: ['Loft'] }); assert.deepStrictEqual([await w.a.count(w.who.Cy), (await w.a.page(w.who.Cy)).reads], [0, false]);
+    await test('a check that is asked for: a task for whoever is asked, who reads no listing; what they count is a comment on it, and the numbers from then on', async () => {
+      await w.act('Ada', { do: 'track', name: 'Soap', should: '10', listings: ['Loft'] }); assert.deepStrictEqual([await w.a.count(w.who.Cy), (await w.a.page(w.who.Cy)).reads, await w.a.count(w.who.Di)], [2, false, 0], 'the items of the homes they may check');
       await w.no('Ada', { do: 'ask', listings: ['Loft'] }, /Choose who counts/); await w.no('Ada', { do: 'ask', who: 'Di', listings: ['Loft'] }, /Di is in no space that Loft is shared with/); await w.act('Ada', { do: 'untrack', item: 'Bathtowels', listings: ['RoomB'], confirmed: true }); await w.no('Ada', { do: 'ask', who: 'Cy', listings: ['RoomB'] }, /Nothing is kept track of in Room B/);
       assert.deepStrictEqual(await w.act('Ada', { do: 'ask', who: '@Cy', listings: ['Loft', 'RoomA'], due: '2026-12-31', note: 'Ask @Bo for the key' }), { ok: true, made: 2, had: 0, name: 'Cy' }); const again = await w.act('Ada', { do: 'ask', who: 'Cy', listings: ['LoftB'] }); assert.deepStrictEqual([again.made, again.had], [0, 1], 'one still open is not asked for twice');
       assert.deepStrictEqual([w.T[0].private, w.T[0].space, w.T[0].due, w.T[0].text.split('\n')], [true, 'Crew', '2026-12-31', ['Count the inventory of Loft', '', 'Ask @\u200bBo for the key', '', '@Loft', '@InventoryReport', '_@Cy']]);
-      const p = await w.a.page(w.who.Cy); assert.deepStrictEqual([p.homes, p.reports.map(r => [r.t, r.mine, r.can, r.done]), await w.a.count(w.who.Cy)], [[], [['Count the inventory of Room A', true, true, false], ['Count the inventory of Loft', true, true, false]], 2], 'they see what they are asked for');
+      const p = await w.a.page(w.who.Cy); assert.deepStrictEqual([p.homes, p.sets, p.reports.map(r => [r.t, r.mine, r.can, r.done]), await w.a.open(w.who.Cy)], [[], 2, [['Room A', true, true, false], ['Loft', true, true, false]], 2], 'they see what they are asked for, by the nickname of each home');
       const task = w.T[0].hashtag, form = await w.a.asked(w.who.Cy, '#' + task); assert.deepStrictEqual([form.t, form.street, form.items.map(i => [i.name, i.should, i.now])], ['Loft', '1 Main Street', [['Bath towels', null, 4], ['Soap', 10, null]]]);
       await w.no('Cy', { do: 'report', task, counts: {} }, /Count at least one/); await w.no('Cy', { do: 'report', task, counts: { Soap: 'lots' } }, /Write a number for Soap/); await w.no('Di', { do: 'report', task, counts: { Soap: '1' } }, /no longer there, or not open to you/);
-      const sent = await w.act('Cy', { do: 'report', task, counts: { Soap: '7', Bathtowels: '', Lamp: '3' }, note: 'One is open' }); assert.deepStrictEqual([sent.counted, sent.done], [1, true]); assert.deepStrictEqual(await w.has('Ada', 'Loft'), ['Bath towels 4/–', 'Soap 7/10'], 'one left empty stays as it was, and one that is not of the listing is nothing');
-      const r = (await w.a.page(w.who.Ada)).reports.find(x => x.task === task); assert.deepStrictEqual([r.t, r.listing, r.done, r.sent.hashtag, r.sent.by.handle, r.sent.counts.map(c => c.name + ' ' + c.n)], ['Loft', 'Loft', true, sent.hashtag, 'Cy', ['Soap 7']]); assert.strictEqual(await w.a.count(w.who.Cy), 1);
+      const sent = await w.act('Cy', { do: 'report', task, counts: { Soap: '7', Bathtowels: '', Lamp: '3' }, note: 'One is open' }); assert.deepStrictEqual([sent.counted, sent.short, sent.done], [1, 1, true]); assert.deepStrictEqual(await w.has('Ada', 'Loft'), ['Bath towels 4/–', 'Soap 7/10'], 'one left empty stays as it was, and one that is not of the listing is nothing');
+      const r = (await w.a.page(w.who.Ada)).reports.find(x => x.task === task); assert.deepStrictEqual([r.t, r.listing, r.done, r.sent.hashtag, r.sent.by.handle, r.sent.counts.map(c => c.name + ' ' + c.n)], ['Loft', 'Loft', true, sent.hashtag, 'Cy', ['Soap 7']]); assert.strictEqual(await w.a.open(w.who.Cy), 1);
       const [soap] = (await w.a.page(w.who.Ada)).homes.find(x => x.h === 'Loft').items.filter(i => i.i === 'Soap'); assert.strictEqual(soap.by, 'Cy', 'counted by whoever was asked');
     });
-    await test('a report rests on the right of whoever asked for it: once they no longer look after the listing, it is not taken', async () => {
+    await test('a check anybody begins who looks after the home, once something was set there: one intent of theirs, about the home and each item, kept to its project, and the numbers from then on', async () => {
+      const Cy = w.who.Cy, body = { do: 'check', home: 'LoftB', counts: { Soap: '10', Bathtowels: '2' }, note: 'Two are @Bo' }; await w.no('Cy', { ...body, home: 'RoomB' }, /Nothing is set for that home yet/); await w.no('Di', body, /Nothing is set for that home yet/); await w.no('Cy', { ...body, counts: { Soap: '' } }, /Count at least one/);
+      assert.deepStrictEqual([(await w.a.ofHome(Cy, 'loft')).items.map(i => [i.name, i.should, i.now]), (await w.a.forms(Cy)).map(x => [x.h, x.asked, x.items.length]), [...await w.a.sets(Cy)].length], [[['Bath towels', null, 4], ['Soap', 10, 7]], [['RoomA', true, 1], ['Loft', false, 2]], 2], 'by its nickname, and first the ones they were asked for');
+      const done = await w.act('Cy', body); assert.deepStrictEqual([done.counted, done.short, await w.has('Ada', 'Loft')], [2, 0, ['Bath towels 2/–', 'Soap 10/10']]);
+      assert.deepStrictEqual(w.wrote[0].text.split('\n'), ['Inventory of Loft: 2 counted', '', 'Two are @\u200bBo', '', '@InventoryReport', '@Loft', '@Bathtowels 2', '@Soap 10', ';@Cleaners']); assert.match((await w.act('Cy', { ...body, counts: { Soap: '10' }, note: '' }) && w.wrote[1].text).split('\n')[0], /everything is there$/); await w.act('Cy', { ...body, counts: { Soap: '4' } }); assert.deepStrictEqual(w.wrote[2].text.split('\n').slice(0, 3), ['Inventory of Loft: 1 item is short', '', 'Short: Soap 4/10']);
+      const [r] = (await w.a.page(w.who.Ada)).reports.filter(x => !x.task && x.hashtag === done.hashtag); assert.deepStrictEqual([r.t, r.listing, r.done, r.mine, r.sent.by.handle, r.sent.counts.map(c => c.name + ' ' + c.n)], ['Loft', 'Loft', true, false, 'Cy', ['Bath towels 2', 'Soap 10']]);
+      await w.act('Cy', { ...body, counts: { Soap: '7' } });
+    });
+    await test('a check rests on the right of whoever asked for it: once they no longer look after the listing, it is not taken', async () => {
       const task = w.T[1].hashtag; delete w.reads.Ada; await assert.rejects(w.a.asked(w.who.Cy, task), /no longer looks after/); await w.no('Cy', { do: 'report', task, counts: { Bathtowels: '1' } }, /no longer looks after/); w.reads.Ada = true;
+      const answers = await w.act('Cy', { do: 'check', home: 'Room A', counts: { Bathtowels: '6' } }); assert.deepStrictEqual([w.T[1].state, answers.done, w.wrote.length, await w.has('Ada', 'RoomA')], ['Finished', true, 4, ['Bath towels 6/6']], 'one they begin themselves for a home they were asked to check answers that');
     });
     await test('an item is taken out of a listing once that is confirmed, or out of every one; it stays an entity, and can be put back', async () => {
       await w.no('Ada', { do: 'untrack', item: 'Soap', listings: ['Loft'] }, /confirmed/); assert.strictEqual((await w.act('Ada', { do: 'untrack', item: 'Bathtowels', every: true, confirmed: true })).homes, 2); assert.deepStrictEqual([await w.has('Ada', 'RoomA'), await w.has('Ada', 'Loft')], [[], ['Soap 7/10']]);

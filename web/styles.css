@@ -5547,9 +5547,11 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .ivadd { display: flex; gap: 8px; margin: 12px 0; } .ivadd .field:first-child { flex: 1; min-width: 0; } .ivq.field { width: 96px; }
 .ivwhere li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); } .ivwhere b { font-variant-numeric: tabular-nums; }
 .ivwhere { max-height: min(56vh, 480px); overflow-y: auto; } .ivwin .ivns { max-height: min(56vh, 520px); overflow-y: auto; }
-.ivtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ivtask { margin: 0 0 14px; } .ivall { background: var(--soft); }
+.ivtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ivtask { margin: 0 0 14px; } .ttells { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .ttells .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 1 auto; } .ivall { background: var(--soft); }
+#ckitems { display: grid; gap: 12px; } #ckitems:empty { display: none; } .ex .ckhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; } .ckhead .btn { flex: none; white-space: nowrap; }
+.ivform .ivn { flex-wrap: nowrap; } .ivform .ivnt { flex: 1 1 0; }
 .ivpick { display: grid; gap: 8px; } .ivpick > * { margin: 0; } .ivpick .pffind, .ivpick .fline { padding: 0; }
-@media (max-width: 640px) { .ivr { grid-template-columns: minmax(0, 1fr); } .ivcs { max-height: 26px; } .ivn { flex-wrap: wrap; } .ivnt { flex: 1 1 60%; } .ivwin .ivnow { margin-left: 31px; } .ivhead { display: none; } .ivtab th, .ivtab td { padding-inline: 8px; } }
+@media (max-width: 640px) { .ivdoes .btn { padding-inline: 11px; white-space: nowrap; } .ivdoes .btn > svg, .ivdoes .btn > i { display: none; } .ivr { grid-template-columns: minmax(0, 1fr); } .ivcs { max-height: 26px; } .ivn { flex-wrap: wrap; } .ivnt { flex: 1 1 60%; } .ivwin .ivnow { margin-left: 31px; } .ivhead { display: none; } .ivtab th, .ivtab td { padding-inline: 8px; } }
 
 /* An app whose page is said on the ledger (page/saidapp.js): its form, and what it lists. Its combobox and messages are Expenses' own (.ex) */
 .sap .sapform { display: grid; gap: 16px; padding: 16px; }

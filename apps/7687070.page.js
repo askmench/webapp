@@ -1,9 +1,9 @@
-  /* Payroll (apps/7687070.js), a tab of Operations and of Financials. Whoever runs a project with a payroll opens on it: one period at a time, from its first day, with what each person is paid and out of what, what waits for
+  /* Payroll (apps/7687070.js), a tab of Reports and of Financials. Whoever runs a project with a payroll opens on it: one period at a time, from its first day, with what each person is paid and out of what, what waits for
      approval, what is on every payroll, and what is due and not finished. Everyone else opens on their own: every payroll whose last day is over, each opening to what made it up. What somebody paid for a home they
      log in Expenses (apps/7703504.page.js). */
   const pr = { tab: '', by: 'person', add: false };
   const prMoney = bag => { const e = Object.entries(bag || {}).filter(([, v]) => v); return e.length ? e.map(([c, v]) => esc(gbMoney(v, c))).join('<br>') : '<span class="dim">–</span>'; };
-  const prUrl = (r, more = {}) => { const { tab = pr.tab, ...rest } = more; return appOn('payroll', r.space && '@' + r.space.handle, { view: tab === 'payroll' ? '' : tab, ...rest }); };      // (`view`: which of its own tabs, since `tab` is Payroll among those of Operations)
+  const prUrl = (r, more = {}) => { const { tab = pr.tab, ...rest } = more; return appOn('payroll', r.space && '@' + r.space.handle, { view: tab === 'payroll' ? '' : tab, ...rest }); };      // (`view`: which of its own tabs, since `tab` is Payroll among those of Reports)
   const PR_FREQ = () => Object.fromEntries(menuChoices('PayrollEvery').map(e => [e.key, e.name]));
   views.payroll = async arg => {
     document.title = W('Payroll') + ' | ' + SITE.name;
@@ -62,7 +62,7 @@
   const prTeam = r => { pr.data = r; return appHead('Payroll', prTabs(r)) + '<div class="pf pr" data-prspace="' + esc(r.space.handle) + '">' + prHead(r) + (pr.tab === 'members' ? prMembers(r) : pr.tab === 'tasks' ? prTasks(r) : prPayroll(r)) + '</div>'; };
   function prPeriodBar(r) {
     const p = r.period, go = (start, label, ic) => start ? '<a data-keep class="btn small line" href="' + esc(prUrl(r, { start })) + '" aria-label="' + label + '" title="' + label + '">' + icon(ic) + '</a>' : '<span class="btn small line" aria-hidden="true" style="visibility:hidden">' + icon(ic) + '</span>';
-    return '<div class="prper">' + go(p.before, Hx('SayEarlierPeriod', "Earlier period"), 'chevron-left') + '<div class="prpt"><b>' + esc(prSpan(p)) + '</b><small class="dim">' + esc(prStands(p)) + '</small></div>' + go(p.after, Hx('SayLaterPeriod', "Later period"), 'chevron-right')
+    return '<div class="prper">' + go(p.before, Hx('SayEarlierPeriod', "Earlier period"), 'chevron-left') + '<div class="prpt"><b>' + esc(prSpan(p)) + '</b><small class="dim">' + esc(prStands(p)) + (p.hashtag ? ' · <a href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a>' : '') + '</small></div>' + go(p.after, Hx('SayLaterPeriod', "Later period"), 'chevron-right')
       + (p.current ? '' : '<button type="button" class="btn small' + (p.paid ? ' line' : '') + '" data-prpaid="' + esc(p.start) + '" data-on="' + (p.paid ? '' : 1) + '">' + (p.paid ? Hx('SayNotPaidAfterAll', "Not paid after all") : icon('check') + ' ' + Hx('SayMarkAsPaid', "Mark as paid")) + '</button>') + '</div>';
   }
   const prName = (r, h) => (r.people.find(x => x.handle === h) || { name: h }).name;

@@ -1,4 +1,4 @@
-  /* Reports (apps/7966592.js), a tab of Financials: a month of the homes, added up by home, by city, by owner, by channel, or month after month, each beside its goal and last year. The month, the way it is added up, and the city or
+  /* Monthly Report (apps/7966592.js), a tab of Financials: a month of the homes, added up by home, by city, by owner, by channel, or month after month, each beside its goal and last year. The month, the way it is added up, and the city or
      the owner it is narrowed to stand in the address. Each currency stands on its own, and what all of it comes to in US dollars is an estimate, which it says */
   const rpAsked = name => new URLSearchParams(location.search).get(name) || '', rpAt = () => /^\d{4}-\d{2}$/.test(rpAsked('month')) ? rpAsked('month') : '';
   const rpMonth = ym => new Date(ym + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
