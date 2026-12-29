@@ -706,7 +706,8 @@ What Mench connects to and the pages it shows stand in Apps, to open. What it kn
 
 What Mench connects to and what it shows are apps, and Apps holds them all. Search them together, or one kind at a time.
 
-- A connector connects a service outside Mench. Open it to add a connection.
+- An agent connects a leading AI model, such as ChatGPT or Claude, with a key of your own. It can do the most: it answers, writes and acts for you.
+- A connector connects any other service outside Mench. Open it to add a connection.
 - A view shows or changes something on Mench. Open it to use it.
 - Active lists the ones you use: the connectors you connected, and the views in your left menu.
 - Needs Attention is there while a connection of yours stopped, or waits for something only you can do.
