@@ -21,14 +21,14 @@
       // the one Calendar had is a tab of Reservations
       let view = app === 'calendar' && said === 'multi' ? 'multicalendar' : app, moved = view !== app || (!!TAB_OF[app] && !ALONE.has(app));
       if (moved) { asks.delete('tab'); if (said && WAS_TABS.has(view)) asks.set('view', said); }
-      else if (its.length) {                                  // one of its tabs: by the handle its app has today, or by the one it was born with, which a link from before says; or what was one, and is an app by itself again
-        const tab = said && (its.find(v => appPath(v) === '/' + said) || its.find(v => APP_VIEWS[v].toLowerCase() === said)), own = !said || tab ? '' : PAGES.find(v => v !== app && !TAB_OF[v] && appPath(v) === '/' + said);
+      else if (its.length) {                                  // one of its tabs: by the handle its app has today, or by the one it was born with, which a link from before says; or what was one, and is an app by itself again, or a tab of another
+        const tab = said && (its.find(v => appPath(v) === '/' + said) || its.find(v => APP_VIEWS[v].toLowerCase() === said)), own = !said || tab ? '' : PAGES.find(v => v !== app && !standsIn(v).includes(app) && appPath(v) === '/' + said);
         if (own) { asks.delete('tab'); goes(own); return route(); }
         view = tab || firstOf(app) || app; moved = !!tab && tab === firstOf(app);      // (the first of them needs no word in its address)
       }
       for (const [k, sign] of Object.entries(WAS[view] || {}).filter(([k]) => asks.get(k))) { const x = sign + asks.get(k).replace(/^[@#]/, ''); asks.delete(k); moved = true; if (sign) on.unshift(x); else on.push(x); }
-      // in Apps, a loop or a skill is an intent, which opens on its own page, and what a tab was opened on is a page of Apps itself (a connector)
-      const inApps = on.length && (overOf(view) || view) === 'apps'; if (inApps && on[0][0] !== '@') { asks.delete('tab'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
+      // a loop or a skill is an intent, which opens on its own page, and what a tab of Apps was opened on is a page of Apps itself (a connector)
+      const whole = overOf(view) || view, inApps = on.length && whole === 'apps'; if (on.length && WHOLE.has(whole) && on[0][0] !== '@') { asks.delete('tab'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
       if (moved) { if (TAB_OF[view]) asks.delete('tab'); goes(view); }
       return [inApps ? 'apps' : view, on.join('/')];
     }

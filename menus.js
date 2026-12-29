@@ -61,9 +61,9 @@ const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces', 'Batch',
 const DEPTH = 3, WIDE = 60;                                  // how far under a menu the ledger is read, and how many entries of one list at the most
 
 /* The apps with tabs, each with its row: a menu whose choices are apps, or parts of the app itself. What stands in one on the ledger decides what is a tab of what (apps/6287.js, page/start.js);
-   where an app stands in two rows, the first named here is where its own address leads. The tabs of Apps are parts of one page, so nothing else is placed there */
-const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', genieai: 'GenieAITabs', apps: 'AppsTabs' };
-const TAKES = new Set(Object.entries(ROWS).filter(([app]) => app !== 'apps').map(([, menu]) => low(menu))), TABBED = new Set(Object.values(ROWS).map(low));
+   where an app stands in two rows, the first named here is where its own address leads. The tabs of Apps and of Skills are parts of one page each, which counts them itself, so nothing else is placed there (WHOLE) */
+const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', genieai: 'GenieAITabs', skill: 'SkillsTabs', apps: 'AppsTabs' }, WHOLE = ['skill', 'apps'];
+const TAKES = new Set(Object.entries(ROWS).filter(([app]) => !WHOLE.includes(app)).map(([, menu]) => low(menu))), TABBED = new Set(Object.values(ROWS).map(low));
 
 // { the list's handle, in lower case: { its choice's handle: its key } }, and every handle the menus name
 const KEYS = {}, OWN = new Set(), NAMED = new Set(), VALUED = new Set(), ALL = new Set();
@@ -136,4 +136,4 @@ const plains = () => ({ ...Object.fromEntries(Object.entries(MENUS).map(([menu, 
 
 // { what the code calls a choice: the handle it was born with }, for a link that says one (named.js): SEND = named(menus.births('SendToListWays'))
 const births = menu => Object.fromEntries(Object.entries(MENUS[menu]).filter(([k]) => k !== '_').map(([k, h]) => [k, Array.isArray(h) ? h[0] : h]));
-module.exports = { MENUS, births, BARS, ROWS, ROOTS, KEYS, tree, wire, plains, own: h => OWN.has(low(h)), entries: () => [...OWN].filter(h => !ROOTS.some(r => low(r) === h)) };
+module.exports = { MENUS, births, BARS, ROWS, WHOLE, ROOTS, KEYS, tree, wire, plains, own: h => OWN.has(low(h)), entries: () => [...OWN].filter(h => !ROOTS.some(r => low(r) === h)) };

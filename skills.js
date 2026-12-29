@@ -36,7 +36,7 @@ const terms = require('./terms');                              // the words a te
 const born = require('./born');
 const Mench = require('./engine/mench');                        // the grammar: which words of a text are references
 
-const { INTENT, MENTION, ENTITY } = require('./ids');
+const { INTENT, MENTION, ENTITY, LISTED_INTENT: LISTED } = require('./ids');
 const N = Number, EVERY = 300000;
 const OF = ['Skill', 'MENCH'];                                 // what every skill of the core engine references: the app's own entity, and the space it belongs to
 
@@ -216,8 +216,9 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
     if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version, ...more }); }
     else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version, ...more });
   }
-  // the others, by the entities each is about: the first line of each its reference stands on, as the intent has it
-  const others = rows.filter(r => !byId.has(N(r.id)) && mine.has(N(r.creator))), found = new Map();
+  // the others, by the entities each is about: the first line of each its reference stands on, as the intent has it. One that somebody else offered counts once one of those said yes to it as it stands (apps/7704290.js)
+  const list = N((await born.idsOf(q, ['ApprovedSkills'])).approvedskills) || 0, agreed = new Set(list && state.of.length ? (await mench.links(q, { type: LISTED, entity_out: list, entity_in: state.of[1] }, 'l.intent_in, l.num, l.creator')).filter(l => mine.has(N(l.creator))).map(l => l.intent_in + ':' + l.num) : []);
+  const others = rows.filter(r => !byId.has(N(r.id)) && (mine.has(N(r.creator)) || agreed.has(r.id + ':' + r.version))), found = new Map();
   for (const r of others) {
     const words = told(r.body, t => pub.named(t, names)); if (!words || compile(words).error) continue;
     const h = made(words, { id: N(r.id), hashtag: r.hashtag, version: N(r.version) });

@@ -230,11 +230,11 @@
   }
   // The connectors, in Apps. An agent sends a member here to be let in (?connect=): the page asks that and nothing else
   views.pms = async () => {
-    const at = new URLSearchParams(location.search), asking = at.get('connect') || ''; if (!asking || !ME) return stPage('pms');
+    const at = new URLSearchParams(location.search), asking = at.get('connect') || ''; if (!asking || !ME) return stPage(stApps, 'pms');
     document.title = W('PMSImporter') + ' | ' + SITE.name; return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
   };
   const cnRefused = at => { const why = agentRefused(at.get('refused') || ''); return why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : ''; };
-  const cnAllLink = () => { const k = st.data ? st.data.apps.reduce((t, x) => t + (x.does.includes('connector') ? x.n || 0 : 0), 0) : 0; return k ? '<a class="btn small line" href="' + esc(appOn('apps', '@' + H('PMSConnections'))) + '">' + pic('PMSConnections', 'link') + '<span>' + Hx('SayAllConnections', "All {connections}") + '</span><b>' + n(k) + '</b></a>' : ''; };
+  const cnAllLink = () => { const k = stApps.data ? stApps.data.all.reduce((t, x) => t + (x.does.includes('connector') ? x.n || 0 : 0), 0) : 0; return k ? '<a class="btn small line" href="' + esc(appOn('apps', '@' + H('PMSConnections'))) + '">' + pic('PMSConnections', 'link') + '<span>' + Hx('SayAllConnections', "All {connections}") + '</span><b>' + n(k) + '</b></a>' : ''; };
   // What an address of Connectors may say besides: a sign-in that came back, and how booked the listings are, whose window opens once
   const cnOver = at => ({ extra: cnAllLink(), over: cnRefused(at), under: '', ready: () => cnCame(at) });      // what Apps shows over the connectors (apps/6287.page.js)
   function cnCame(at) {

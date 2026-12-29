@@ -4,13 +4,13 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), start = read('page/start.js'), shell = read('page/shell.js');
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-const { plains, ROWS } = require('../menus');
+const { plains, ROWS, WHOLE } = require('../menus');
 const code = cut(start, '  const APP_VIEWS = ', '  const $ = id =>') + cut(shell, '  // What an app opened on stood in a field', '  // The menu has no Home:');
 // the page at an address: what it opens, and the address its reader sees then. History keeps its @ as the browser's does (page/start.js wraps both of its functions)
 function at(address, ME = null) {
   const u = new URL(address, 'https://mench.com'), location = { pathname: u.pathname, search: u.search, hash: u.hash }, plain = new Function('return ' + /const plain = (u => .+?);/.exec(start)[1])();
   const history = { replaceState: (a, b, to) => { const v = new URL(plain(to), 'https://mench.com'); Object.assign(location, { pathname: v.pathname, search: v.search, hash: v.hash }); } };
-  const page = new Function('H', 'location', 'history', 'ME', 'menuChoices', 'LEDGER', 'let appsOpen = "";' + code + ' tabsIn(); return { view: route(), appOn, onOf, overOf, plainly, WAS, STAYS, PAGES, APP_VIEWS, TAB_OF };')(h => ({ Workspaces: 'Spaces', PMSImporter: 'Connectors', Channels: 'Ratings', doc: 'Documents' }[h] || h), location, history, ME, menu => (plains()[String(menu).toLowerCase()] || { kids: [{ key: '' }] }).kids, { tabs: { rows: ROWS, alone: ['tasks', 'calendar'], any: ['unassign'] } });
+  const page = new Function('H', 'location', 'history', 'ME', 'menuChoices', 'LEDGER', 'let appsOpen = "";' + code + ' tabsIn(); return { view: route(), appOn, onOf, overOf, plainly, WAS, STAYS, PAGES, APP_VIEWS, TAB_OF };')(h => ({ Workspaces: 'Spaces', PMSImporter: 'Connectors', Channels: 'Ratings', doc: 'Documents' }[h] || h), location, history, ME, menu => (plains()[String(menu).toLowerCase()] || { kids: [{ key: '' }] }).kids, { tabs: { rows: ROWS, whole: WHOLE, alone: ['tasks', 'calendar'], any: ['unassign'] } });
   return { ...page, sees: location.pathname + location.search + location.hash };
 }
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };

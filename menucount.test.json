@@ -56,7 +56,7 @@
     "CountHowOftenGenieIsRight": { "name": "Of the answers of Genie AI somebody looked at in 30 days, the share that was right", "apps": "GenieScorecard" },
     "CountHowGoodListingsAre": { "name": "Of what your channels look for in a listing, the share that is there", "apps": "ListingStudio" },
     "CountGenieAnswers": { "name": "Answers of Genie AI that wait for you", "apps": "GenieAI" },
-    "CountSkillsInForce": { "name": "Skills in force in your spaces", "apps": "Skill" },
+    "CountSkillsInForce": { "name": "Skills and loops in place", "apps": "Skill" },
     "CountReservationsWithoutAUnit": { "name": "Reservations parked on a multi-unit, waiting for a unit", "apps": "Unassign" },
     "CountPeopleOnPayroll": { "name": "People in your payroll", "apps": "Payroll" },
     "CountGuestsStaying": { "name": "Guests staying now in the listings Genie is on for", "apps": "MultiCalendar" },

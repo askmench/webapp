@@ -22,7 +22,7 @@
       const said = (g.means[k] ? g.means[k] + ': ' : '') + (usd ? wholeUSD(v) : Number(v).toLocaleString() + share);
       b.title = said; b.setAttribute('aria-label', said);
     });
-    document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; b.hidden = !Number.isFinite(v) || !v; if (!b.hidden) { b.textContent = shortNum(v); b.title = v.toLocaleString(); } });
+    document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; b.hidden = !Number.isFinite(v) || !v; if (!b.hidden) { b.textContent = shortNum(v); b.title = v.toLocaleString(); } const a = b.closest('[data-whileany]'); if (a) a.hidden = b.hidden; });
     tabInSight();
   }
   async function menuNums() {

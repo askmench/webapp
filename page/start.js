@@ -114,14 +114,14 @@
      page it leads into the app of its tab where their left menu has that and not the app itself (menuApps, the apps in it: menuDraw, page/shell.js). `overOf` says which app a view stands in here, or ''.
      One under @TabsWhileThereAreAny is there only while it has something to show, or for whoever has the key action that its link names (WHILE_ANY).
      A choice that is no view is a part of the app itself: a kind of person, in People. The first opens at the app's address and each other with
-     its handle after it (/people?tab=guests), and `partAt` says which is open. The tabs of Apps are all parts of one page, which counts what each holds. */
-  const TABS = {}, TAB_OF = {}, ALONE = new Set(), WHILE_ANY = new Map();      // app → its menu of tabs; tab → the apps it stands in; the tabs that are apps by themselves too; and those there only while their number is above zero, or they are the one open
+     its handle after it (/people?tab=guests), and `partAt` says which is open. The tabs of Apps are all parts of one page, which counts what each holds, and so are those of Skills (WHOLE). */
+  const TABS = {}, TAB_OF = {}, ALONE = new Set(), WHOLE = new Set(), WHILE_ANY = new Map();      // app → its menu of tabs; tab → the apps it stands in; the tabs that are apps by themselves too; the apps whose tabs are all parts of one page; and the tabs there only while their number is above zero, or they are the one open
   const viewOf = key => APP_VIEWS[key] ? key : Object.keys(APP_VIEWS).find(v => APP_VIEWS[v].toLowerCase() === String(key).toLowerCase()) || key;      // (an app somebody placed in a row has the handle it was born with for a key)
-  const tabsOf = app => menuChoices(TABS[app]).map(e => ({ ...e, key: viewOf(e.key) })), partsOf = app => tabsOf(app).filter(e => app === 'apps' || !APP_VIEWS[e.key]);      // a tab that is no view is a part of the app itself; every tab of Apps is
+  const tabsOf = app => menuChoices(TABS[app]).map(e => ({ ...e, key: viewOf(e.key) })), partsOf = app => tabsOf(app).filter(e => WHOLE.has(app) || !APP_VIEWS[e.key]);      // a tab that is no view is a part of the app itself; every tab of Apps and of Skills is
   // read from what the ledger lists, as the page starts and whenever that was read anew
   function tabsIn() {
     const t = LEDGER.tabs || {}, sets = (set, list) => { set.clear(); for (const b of list || []) set.add(viewOf(b)); }; for (const o of [TABS, TAB_OF]) for (const k of Object.keys(o)) delete o[k];
-    Object.assign(TABS, t.rows); sets(ALONE, t.alone); WHILE_ANY.clear(); for (const b of t.any || []) WHILE_ANY.set(viewOf(b), (t.sees || {})[b] || '');
+    for (const [app, menu] of Object.entries(t.rows || {})) TABS[viewOf(app)] = menu; sets(ALONE, t.alone); sets(WHOLE, t.whole); WHILE_ANY.clear(); for (const b of t.any || []) WHILE_ANY.set(viewOf(b), (t.sees || {})[b] || '');
     for (const app of Object.keys(TABS)) for (const { key } of tabsOf(app)) if (APP_VIEWS[key] && !TABS[key]) (TAB_OF[key] = TAB_OF[key] || []).push(app);
   }
   const firstOf = app => { const all = tabsOf(app); return all.length && all.every(e => APP_VIEWS[e.key] && e.key !== app) ? all[0].key : ''; }, urlOf = view => appOn(view); let menuApps = new Set();
@@ -132,7 +132,7 @@
      called, or, of a tab, behind the app it stands in (a connector, in Apps). `more`: what else was chosen, { field: value }, after a ?, the empty ones left out. onOf reads it back, from
      what route (page/shell.js) hands a page */
   const plainly = v => encodeURIComponent(String(v)).replace(/%(40|2F|3A|2C)/g, decodeURIComponent);      // as an address may hold it: @ / : and , stand in one as they are
-  const appOn = (view, on, more = {}) => { const over = overOf(view), of = [].concat(on || []).filter(Boolean), tab = !over || firstOf(over) === view || (over === 'apps' && of.length) ? '' : appPath(view).slice(1), fields = Object.entries({ tab, ...more }).filter(([, v]) => v || v === 0).map(([k, v]) => k + '=' + plainly(v)).join('&');
+  const appOn = (view, on, more = {}) => { const over = overOf(view), of = [].concat(on || []).filter(Boolean), tab = !over || firstOf(over) === view || (WHOLE.has(over) && of.length) ? '' : appPath(view).slice(1), fields = Object.entries({ tab, ...more }).filter(([, v]) => v || v === 0).map(([k, v]) => k + '=' + plainly(v)).join('&');
     return appPath(over || view) + of.map(x => '/' + plainly(String(x).replace(/^#/, ''))).join('') + (fields ? '?' + fields : ''); };
   const onOf = arg => { const at = String(arg || '').split('/').filter(Boolean), entity = at.find(x => x[0] === '@') || ''; return { entity: entity.slice(1), intent: at.find(x => x[0] !== '@') || '' }; };
   const partUrl = (view, e) => urlOf(view) + (e.key === partsOf(view)[0].key ? '' : '?tab=' + e.handle.toLowerCase());
