@@ -1532,9 +1532,10 @@ What you connect stays yours: your account, your key, and your say in what Mench
 
 ### Connect a service, and decide what Mench may do there
 
-Connectors, in Apps, holds every service Mench can be connected to, by kind: AI models, booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
+Connectors, in Apps, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
+- Every app there can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
 - A preview counts what is there, and you tick what is brought in.
 - From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again.
 - The same person, listing or reservation is one entity here, whichever connection it came through.
@@ -2165,18 +2166,20 @@ Many apps have an MCP server of their own, and @AppServers says where each is. W
 
 #AskEachAppHowItLetsYouIn @JobAppServers
 
-#### Build each connector that was approved
+#### Set up an app for whoever connects it first
 
-Once a request in Connectors is approved, its connector is built by Claude Code, which one of those who may approve connectors has connected. It reads what the maker of the app wrote for programs, and writes down how the app is asked, where a key goes and what comes in. That is a text and no code, and nobody has to publish anything for it.
+Every app in Apps can be connected, and looks it. One that nobody connected before is set up as somebody does: they paste their key, and are told to give it 10 to 15 minutes. An AI model of theirs that looks things up reads what the maker of the app wrote for programs, on their own key, and writes down how the app is asked and what comes in. Where somebody who may approve connectors has connected Claude Code, that writes it instead. It is a text and no code, so it is there for everybody the moment it is published, and nothing has to be deployed.
 
-- The oldest approval comes first, one at a time, and no more a day than @ConnectorsBuiltADay says.
-- One that sends a key is looked at first: a task shows where the key goes, what is read and what the text says, and asks for a yes. One that is open to everyone counts at once.
-- Then whoever asked for it is emailed, and connects it.
-- What could not be built says why, and may be tried again.
+- What was connected first comes first, as many at once as @ConnectorsBuiltAtOnce and as many a day as @ConnectorsBuiltADay say.
+- It is tried with the key of whoever connected it, and what does not work is put right, for as many rounds as @RoundsOfAConnector and as many dollars as @DollarsAConnectorMayCost say. What never works is left out.
+- No AI model is handed a key, or anything an app says but the names of its fields.
+- A key goes to the app's own maker alone: to the domain that stands for it under @SiteOfItsMaker, or to an address that a page of that maker says is its. Where nothing shows that, somebody who may approve connectors is asked in a task, once.
+- Then everybody who waited for it is connected with what they pasted, and emailed.
+- What could not be set up says why, and is tried again by whoever waits for it, or whoever connects it next.
 
 - @Loops 60
 
-#BuildEachConnectorThatWasApproved @JobConnectorBuilds
+#SetUpAnAppForWhoeverConnectsItFirst @JobConnectorBuilds
 
 #### Read what each currency is worth
 

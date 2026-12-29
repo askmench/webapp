@@ -773,7 +773,7 @@ What you open often belongs in your left menu. Press the three dots beside any i
 ### Connect what you already use
 
 A connector joins Mench to a service outside it: a booking system, a mailbox, a phone number, a payment account. You open the page where the app makes its key, paste the key here, and see at once whose account it is. You choose what Mench may do there: read, answer, or change. You also choose its projects: their members, and those of the projects above them, read what it brings in, and with none chosen it is yours alone. It then stays up to date by itself. What changes in Guesty is here within a minute, and once a day all of it is compared. Where you changed a thing here and somebody changed it there, you are asked which of the two stands. Should a key stop working, whoever keeps the connection is asked for a new one. Should they leave, whoever runs one of its projects takes it over, and everything it brought in stays.
-These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. What cannot be connected yet can be asked for: once that is approved it is built, and you are emailed. It can be described in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
+These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. One that nobody connected before is set up as you connect it: give it 10 to 15 minutes, and you are emailed. How an app is asked can be said in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
 
 @ConnectorGroups:
 
@@ -976,22 +976,22 @@ Whoever may read that intent may open the app. What is filled in there is an int
 
 #### Make a connector without code
 
-An app in Connectors that cannot be connected yet is given its connector by an intent. It says where the app is asked, how a key is sent, what the app lists, and which of its names fills which field here. Mench does the rest: it asks whoever connects for the key, tries it, brings the lists in and keeps them up to date, and lets an AI model look things up.
+An app in Connectors that has no program of its own here is given its connector by an intent. It says where the app is asked, how a key is sent, what the app lists, and which of its names fills which field here. Mench does the rest: it asks whoever connects for the key, tries it, brings the lists in and keeps them up to date, and lets an AI model look things up.
 
 Each line begins with one of these, and what follows says the rest. The lines after a list belong to it, and so do our own fields, each with what the app calls it. Several names with a comma between them are tried one after another, and not 0 among them means that a 0 there says nothing.
 
 @HowAConnectorWorks:
 
 - **Connector Speaks To** (@ConnectorSpeaksTo): Which app a connector is for. Behind it: the app, one that stands in Connectors.
-- **It Is Asked At** (@ConnectorAddress): Where the app is asked. Behind it: an address that begins with https://. Every path that is named after it stands behind this address, and a key goes to no other.
-- **Its Key Is Sent As** (@ConnectorKey): How a key is sent. Behind it: a header, with its name, a colon and what it says, or a question mark with a name and what it says, which then stands behind every path. A field in double braces is what whoever connects is asked for.
-- **It Gives a Token At** (@ConnectorToken): Where the app gives a token for what was typed. Behind it: the path, a question mark, and the form that is sent there. The token goes with every request from then on.
+- **It Is Asked At** (@ConnectorAddress): Where the app is asked. Behind it: an address that begins with https://. Every path that is named after it stands behind this address, and a key goes to no other. Where each account has an address of its own, the field it is typed in stands in it, in double braces.
+- **Its Key Is Sent As** (@ConnectorKey): How a key is sent. Behind it: a header, with its name, a colon and what it says, or a question mark with a name and what it says, which then stands behind every path. A field in double braces is what whoever connects is asked for. Basic with two of them and a colon between is written in the letters that header takes. A line for each, where there are several.
+- **It Gives a Token At** (@ConnectorToken): Where the app gives a token for what was typed. Behind it: the path, a question mark, and the form that is sent there. The token goes with every request from then on: as Authorization: Bearer, or as a line about the key says that holds token in double braces. JSON before the path sends the form as JSON. Any other line about the key goes with the asking for a token alone.
 - **A Key Is Tried At** (@ConnectorTry): What is asked to see whether a key works. Behind it: a path. The two lines after it say what in the answer tells the account from others, and what it is called.
-- **It Lists** (@ConnectorList): Something the app lists. Behind it: which kind of ours its rows are, such as Listings or Guests, and the path. In double braces, from is how many rows were read before, page the number of the page, next what the last answer said of the next page, and values what our listings hold in the field a row is found by. The lines after it say how its rows are read.
-- **Its Rows Are In** (@ConnectorRows): Where in an answer the rows are. Behind it: what the app calls it, with a dot where it lies deeper. Without this line the answer itself is the list.
+- **It Lists** (@ConnectorList): Something the app lists. Behind it: which kind of ours its rows are, such as Listings or Guests, and the path. In double braces, from is how many rows were read before, page the number of the page, next what the last answer said of the next page, and values what our listings hold in the field a row is found by. today is the day it is, and today-30 or today+90 one so many days before or after it, as 2027-01-31; with :time, :seconds or :ms behind it, in that form. from+1 counts the rows from one, and page-1 the pages from zero. The lines after it say how its rows are read.
+- **Its Rows Are In** (@ConnectorRows): Where in an answer the rows are. Behind it: what the app calls it, with a dot where it lies deeper. Without this line the answer itself is the list. Where rows stand under names of their own in place of a list, _key is the name of each.
 - **A Row Is Known By** (@ConnectorRowID): What tells one row from every other. Behind it: what the app calls it.
 - **A Row Is Called** (@ConnectorRowName): What a row is called where it is shown before it is brought in. Behind it: what the app calls it.
-- **The Next Page Is In** (@ConnectorNext): Where an answer says the next page. Behind it: what the app calls it. It holds an address, or a word that goes into the path.
+- **The Next Page Is In** (@ConnectorNext): Where an answer says the next page. Behind it: what the app calls it. It holds an address, or a word that goes into the path. Link: it stands in the header of that name.
 - **Minutes Between Its Readings** (@ConnectorEvery): How long lies between two readings of a list. Behind it: how many minutes.
 - **A Row Is Found By** (@ConnectorFinds): For an app that has no listings of its own: which row is about which of ours. Behind it: the fields that hold a number here, then what the app calls that number. What the row says is written on the listing that holds it.
 - **Only For** (@ConnectorWhere): Which of our listings a list is about. Behind it: a field, and what it holds, such as a city.
@@ -1000,10 +1000,16 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **To Have a Key** (@ConnectorStep): What whoever connects does to have a key. Behind it: one step. A line for each, in their order.
 - **A Row Is About** (@ConnectorRowOf): For an app that prices the listings of a PMS: which of them a row is about. Behind it: what the app calls the PMS, a comma, and what it calls the number the listing has there. Nothing new is made of such a row: what it says is written on that listing.
 - **Requests a Minute** (@ConnectorAMinute): How often the app is asked. Behind it: how many requests a minute at most.
+- **Its Maker Says So At** (@ConnectorSaidAt): Which page of its maker says how the app is asked. Behind it: the address of that page. It is what shows that the address a key goes to is the maker's own. A line for each page.
+- **Every Request Says** (@ConnectorHeader): Something every request says that is no secret, such as a version. Behind it: a header, with its name, a colon and what it says. A line for each.
+- **Its Members Sign In At** (@ConnectorSignIn): For an app that gives no key of an account, and has whoever connects sign in there: the page they are sent to. Behind it: its address, then a question mark and what has to be asked there, such as the scope. The ID of the application they made there, the return address and what they come back with are filled in by themselves: the code goes to where the app gives a token.
+- **It Is Asked For As** (@ConnectorQuestion): How whoever connects is asked for something, in the app's own words. Behind it: the field it is typed in, what the app calls it, a colon, and where it is found there.
+- **It Is Asked With** (@ConnectorAsks): What is sent with the question above it, for an app that is searched that way. Behind it: JSON on one line, with the same names in double braces as a path has. The question then takes it along. Only what looks something up can be written, or a query of GraphQL.
+- **One at a Time, for Each Of** (@ConnectorEach): For a list that is asked for one thing at a time, such as the cards of each board: each, in double braces, is that thing in the path of the list, and _each is it in every row. Behind it: the kind of a list above it, whose IDs are taken. Or a path, then where in its answer the rows are (a dash where the answer itself is the list), then what is taken of each.
 
-- It need not be written by hand. Once a request in Connectors is approved, Claude Code writes it, and it is looked at before a key goes anywhere: #BuildEachConnectorThatWasApproved.
+- It need not be written by hand. Whoever connects an app that nobody connected before has it written as they do, and it is tried with their key: #SetUpAnAppForWhoeverConnectsItFirst.
 - It only reads. Nothing is changed at an app by a connector made this way.
-- It counts where somebody who may approve connectors wrote it and was the last to change it, on the site itself. Nobody else says where a key is sent.
+- It counts where the site itself or somebody who may approve connectors wrote it and was the last to change it. Nobody else says where a key is sent.
 - A key goes to the address it names, and to no other. Where that address is changed, everyone who gave a key is asked for it again before it goes there.
 - What in it cannot work is said as it is saved, and the connector goes on as it was until then.
 
@@ -1037,9 +1043,9 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **Occupancy** (@PMSOccupancy): The listings your pricing tools price, read from them as they stand: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. Read when it is opened, and never written on Mench.
 - **Connector Groups** (@ConnectorGroups): The groups of apps Connectors lists, in order. Each group is a list of apps of one kind, and the page shows one dropdown for each. Place another list here and it is a group too.
 - **Connector Permissions** (@ConnectorPermissions): What a connection does with each kind of thing its app holds, said by the member who made it. The connection is placed under one of these options once for each kind; the number of that link is the kind. Changed at any time from the connection in Connectors.
-- **Connector Requests** (@ConnectorRequests): The requests for connectors that are not built yet. The first request for an app writes a task that names it and this list, given to the site's administrators for that day: they say yes or no, and with a yes its connector is built.
-- **Approved Connectors** (@ApprovedConnectors): The apps whose connector an administrator approved to be built. An app is placed here by the administrator who chose Yes in the task that reviews its first request, and stays until its connector is built.
-- **Declined Connectors** (@DeclinedConnectors): The apps whose connector an administrator declined to have built. An app is placed here by the administrator who chose No in the task that reviews its request. The next request for it starts a new review.
+- **Connector Requests** (@ConnectorRequests): The apps somebody asked for while a connector had to be approved first. Nothing is added any more: every app can be connected, and one that nobody connected before is set up as somebody does.
+- **Approved Connectors** (@ApprovedConnectors): The apps whose connector an administrator approved, while that was asked for. Nothing is added any more.
+- **Declined Connectors** (@DeclinedConnectors): The apps whose connector an administrator declined, while that was asked for. Nothing is added any more.
 - **Answered on Mench** (@AnsweredOnMench): Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back.
 - **AI Assistant** (@PMSAssistant): Answers what comes to a number of a messaging connection: texts, WhatsApp messages, and calls nobody picks up. Genie AI answers with the skills of the project, or one of your custom agents with its own. It knows a guest by their number, and tells them how to get in only once they gave the code of their reservation. It is silent as soon as one of you answers, and writes to nobody first. Your own AI key answers, and each answer says what it took.
 - **Send** (@PMSSendMessage): Answer a thread of a messaging connection from Messages: a text through the number the thread runs through, or a chat message. Only a person signed in on the site sends one; it is written as their intent, and the thread says whether its service took it.
@@ -1059,9 +1065,12 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **Connections Kept by Nobody** (@KeptByNobody): Whoever kept each of these is in none of its projects any more. It goes on working for as many days as @DaysAConnectionIsKeptByNobody says, and whoever runs one of its projects can take it over.
 - **Connections That Stopped** (@PMSTrouble): Each of these has not worked for a while, and somebody was asked to repair it: the link says how, since when, and what its app answered. It leaves the list once it works again.
 - **How a Connector Works** (@HowAConnectorWorks): What an intent says of a connector that has no program of its own, a line for each: which app it is for, where that is asked, how a key is sent, what it lists, and which of its names fills which field here.
-- **Connectors Being Built** (@ConnectorBuilding): The apps whose connector is being built right now, and since when. The site itself keeps this list: the oldest approval comes first, and one is built at a time.
-- **Connectors to Look At** (@ConnectorDrafted): The apps whose connector was built and waits for a yes. Behind each stands the task that asks, then what was written. Until then nobody can connect it.
-- **Connectors Not Built** (@ConnectorNotBuilt): The apps whose connector was approved and could not be built, or was looked at and not used. Behind each stands the task that asked, then why. Take one off, and it is built once more.
+- **Connectors Being Built** (@ConnectorBuilding): The apps whose connector is being built right now: since when, by whom, and what was written of it so far. The site itself keeps this list. An app stands here from the moment somebody connects it that nobody had connected before.
+- **Connectors to Look At** (@ConnectorDrafted): The apps whose connector was written and waits for somebody: for a key that opens it, for the first of its members to sign in there, or for the yes of an administrator to an address that nothing shows to be its maker's. Behind each stands which of them, then what was written.
+- **Connectors Not Built** (@ConnectorNotBuilt): The apps whose connector could not be built when somebody connected them. Behind each stands why. It is tried again once whoever waits for it asks for that, or somebody else connects it.
+- **What Any App Gives** (@WhatAnyAppGives): What whoever connects an app is asked for where nobody connected it before and it lists nothing it needs itself: a key, or two values in its place, an account, an address. What stands behind each is how it is asked for, where it is found, and whether it may be left out. {} is the app.
+- **Site of Its Maker** (@SiteOfItsMaker): The maker's own site of an app, by its domain, or several with a blank between them. A key goes to no other address before an administrator said yes to that one. It is also where whoever connects looks for a key.
+- **Never Taken by What Is Built** (@NeverTakenByWhatIsBuilt): What a connector that was built as somebody connected its app never brings in of anybody, whoever wrote it and whatever the app holds. Place a field here, and it stays there from then on.
 
 #DescribeAConnector
 
@@ -1109,6 +1118,61 @@ PriceLabs works out what each night of a listing costs. What it holds of each li
 - @ConnectorStep Press Get PriceLabs API Key, and copy it. Connect your PMS first: prices are read onto the listings it brought in.
 
 #ReadThePricesOfPriceLabs @Connectors
+
+##### See a whole connector, for an app that does not exist
+
+HomeBook does not exist. If it did, this is how it could be asked: its homes, their guests and stays, and the jobs of each home. Only the first line is missing, which says what app it speaks to.
+
+- @ConnectorSaidAt https://developers.homebook.com/reference
+- @ConnectorAddress https://api.homebook.com/v2
+- @ConnectorHeader X-HomeBook-Version: 2026-11-01
+- @ConnectorKey Authorization: Bearer {{@PMSAPIKey}}
+- @ConnectorQuestion @PMSAPIKey Private key: under Settings, in API
+- @ConnectorAMinute 60
+- @ConnectorTry /me
+- @ConnectorRowID account.id
+- @ConnectorRowName account.name
+- @ConnectorList @Listings /homes?limit=100&offset={{from}}
+- @ConnectorRows items
+- @ConnectorRowID id
+- @ConnectorRowName name
+- @PMSNickname name
+- @PMSCity address.city
+- @PMSBedrooms rooms.bedrooms
+- @PMSBasePrice price, base_price, not 0
+- @PMSActive on
+- @Amenities offers
+- @ConnectorList @Guests /people?limit=100&page={{page}}
+- @ConnectorRows people
+- @ConnectorRowID id
+- @ConnectorRowName full_name
+- @PMSFullName full_name
+- @PMSEmail email
+- @PMSPhone mobile, phone
+- @ConnectorList @Reservations /stays
+- @ConnectorRows data.stays
+- @ConnectorNext data.next
+- @ConnectorRowID id
+- @ConnectorEvery 60
+- @PMSConfirmationCode code
+- @PMSCheckInDate arrives
+- @PMSCheckOutDate leaves
+- @Listings home.id
+- @Guests person_id
+- @ConnectorList @PMSTasks /homes/{{each}}/jobs
+- @ConnectorEach @Listings
+- @ConnectorRows jobs
+- @ConnectorRowID id
+- @PMSTaskTitle what
+- @PMSTaskStatus state
+- @Listings _each
+- @ConnectorLookUp /search The homes, people and stays that hold these words. words: one or two of them
+- @ConnectorAsks {"words": "{{words}}", "most": 20}
+- @ConnectorLookUp /invoices?state={{state?}}&person={{person}} The invoices of one person. person: their id. state: open or paid
+- @ConnectorStep Open Settings, then API
+- @ConnectorStep Press New key, and copy it
+
+#SeeAWholeConnector
 
 ### Read the rules Mench works by
 

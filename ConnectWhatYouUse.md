@@ -1,7 +1,7 @@
 # Connect what you already use
 
 A connector joins Mench to a service outside it: a booking system, a mailbox, a phone number, a payment account. You open the page where the app makes its key, paste the key here, and see at once whose account it is. You choose what Mench may do there: read, answer, or change. You also choose its projects: their members, and those of the projects above them, read what it brings in, and with none chosen it is yours alone. It then stays up to date by itself. What changes in Guesty is here within a minute, and once a day all of it is compared. Where you changed a thing here and somebody changed it there, you are asked which of the two stands. Should a key stop working, whoever keeps the connection is asked for a new one. Should they leave, whoever runs one of its projects takes it over, and everything it brought in stays.
-These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. What cannot be connected yet can be asked for: once that is approved it is built, and you are emailed. It can be described in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
+These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. One that nobody connected before is set up as you connect it: give it 10 to 15 minutes, and you are emailed. How an app is asked can be said in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
 
 @ConnectorGroups:
 
