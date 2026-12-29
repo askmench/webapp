@@ -4897,7 +4897,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .cmore:hover { color: var(--ink); }
 .ctgrid { display: grid; grid-template-columns: 64px repeat(var(--cols, 7), minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .ctgrid.cdayv { grid-template-columns: 64px minmax(0, 1fr); }
-.ctcorner, .cthead { position: sticky; top: 61px; z-index: 4; background: var(--bg); border-bottom: 1px solid var(--line); }      /* (under the head of the page, as whatever else stays in sight) */
+.ctcorner, .cthead { position: sticky; top: 57px; z-index: 4; background: var(--bg); border-bottom: 1px solid var(--line); }      /* (they stay in sight under the head of the page, which is a little higher in one typeface than in another: from where the lowest ends) */
 .cthead { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-left: 1px solid var(--line); }
 .cthead small { color: var(--muted); font-size: 12px; }
 .cthead b { font-size: 18px; min-width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; }
@@ -4918,7 +4918,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .cblock b { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .cblock > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--l, 1); overflow: hidden; overflow-wrap: anywhere; }
 .cblock.low { flex-direction: row; align-items: center; gap: 5px; padding-block: 0; } .cblock.low > span { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
-.cblock.many { contain: none; } .cbh { display: flex; justify-content: space-between; gap: 6px; } .cbh i { font-style: normal; color: var(--muted); }
+.cblock.many { contain: none; } .cbh { display: flex; justify-content: space-between; gap: 6px; } .cbh b { flex: none; } .cbh i { min-width: 0; overflow: hidden; font-style: normal; color: var(--muted); }
 .cblock.many > .cchip { flex: none; margin-inline: -3px; padding-inline: 3px; background: none; } a.cblock:hover { filter: brightness(.95); } .cblock.many > .cchip:hover { filter: none; background: var(--hover); } .cbh:hover b { text-decoration: underline; }
 .cblock.gone { opacity: .42; filter: grayscale(1); } .cblock.many > .gone { opacity: 1; filter: none; }
 .cdayv .cblock, .cdayv .cblock .cchip { font-size: 14px; line-height: 18px; } .cdayv .cblock { padding-inline: 8px; } .cdayv .cblock .cchip { line-height: 24px; }
@@ -4946,7 +4946,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
   .ctgrid:not(.cdayv) .cblock { padding: 0; } .ctgrid:not(.cdayv) .cblock > :not(.cbh), .ctgrid:not(.cdayv) .cbh b { display: none; } .ctgrid:not(.cdayv) .cbh { position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 13px; }      /* (a day is as wide as a finger: a block is pressed whole, and one of several says how many and leads to its day) */
 }
 
-@media (max-width: 690px) { .ctcorner, .cthead { top: 110px; } }
+@media (max-width: 690px) { .ctcorner, .cthead { top: 107px; } }
 
 /* a list's next part, loaded by itself as its end comes near: no button, a quiet line */
 button.automore, .automore { display: block; margin: 8px auto 16px; padding: 6px 12px; border: 0; background: none; box-shadow: none; color: var(--muted); font: inherit; font-size: 13px; cursor: default; }
