@@ -16,7 +16,7 @@ test('each picture is asked for once and shown from here, and what cannot be rea
   let rows = [{ id: 1, version: 11, handle: 'Ann', name: 'Ann', bio: 'Two\nlines', cover: 'https://www.google.com/a' }, { id: 2, version: 12, handle: 'Bo', name: 'Bo', bio: '', cover: 'https://www.google.com/a' }, { id: 3, version: 13, handle: 'Cy', name: 'Cy', bio: '', cover: 'https://www.google.com/gone' },
     { id: 4, version: 14, handle: 'Di', name: 'Di', bio: '', cover: 'https://www.google.com/huge' }, { id: 5, version: 15, handle: 'Ed', name: 'Ed', bio: '', cover: 'https://www.google.com/b' }];
   let links = [{ id: 71, type: 4230, entity_in: 28621, entity_out: 9, num: 5, value: 'https://www.google.com/film.mp4' }];      // (what stands behind the home page of a site)
-  const ask = async (sql, a) => /FROM mench\.links/.test(sql) ? links.filter(l => /l\.id = \$1/.test(sql) ? l.id === a[0] : /google/.test(l.value)) : /count\(/.test(sql) ? [{ n: rows.filter(r => /google/.test(r.cover)).length }] : /cover ~/.test(sql) ? rows.filter(r => /google/.test(r.cover) && !a[1].includes(r.cover)) : /id = ANY/.test(sql) ? rows.filter(r => a[0].includes(r.id)) : [];
+  const ask = async (sql, a) => / AS cut /.test(sql) ? [] : /FROM mench\.links/.test(sql) ? links.filter(l => /l\.id = \$1/.test(sql) ? l.id === a[0] : /google/.test(l.value)) : /count\(/.test(sql) ? [{ n: rows.filter(r => /google/.test(r.cover)).length }] : /cover ~/.test(sql) ? rows.filter(r => /google/.test(r.cover) && !a[1].includes(r.cover)) : /id = ANY/.test(sql) ? rows.filter(r => a[0].includes(r.id)) : [];
   const run = async (sql, a = []) => ({ rows: writes(sql, a, c => { wrote.push([c.by, c.entity_in, c.voids, c.value, ...(c.entity_out ? [c.entity_out, c.num] : [])]); links = links.map(l => l.id === c.voids ? { ...l, id: 72, value: c.value } : l); rows = rows.map(r => r.id === c.entity_in ? { ...r, cover: c.value.split('\n')[1], version: 99 } : r); return 99; }) || await ask(sql, a) });
   const media = { on: true, LIMIT: { photo: 100, video: 900 }, shrink: async () => null, takeBytes: async (b, base) => ({ url: base + '/' + b.toString() + '.png' }),
     read: async (url, most) => { asked.push(url); assert.strictEqual(most, /mp4/.test(url) ? 900 : 100); return /gone/.test(url) ? null : /huge/.test(url) ? { big: true } : { bytes: Buffer.from('kept-' + url.slice(-1)), ext: 'png' }; } };
@@ -26,5 +26,19 @@ test('each picture is asked for once and shown from here, and what cannot be rea
   assert.match(said[0], /1 at google\.com, not there; 1 at google\.com, too large/); const n = asked.length;
   assert.strictEqual(await p.turn(), '', 'what could not be read is not asked for again'); assert.strictEqual(asked.length, n);
   media.on = false; rows[4].cover = 'https://www.google.com/c'; assert.strictEqual(await p.turn(), '', 'and nothing is, where the site has nowhere to keep it');
+  Object.assign(born, { idOf: at.born }); Object.assign(entities, { under: at.under });
+});
+
+test('a picture that is a square cut of a photo gets the photo itself, once, and what has no photo any more stays the square', async () => {
+  const at = { born: born.idOf, under: entities.under }, asked = [], wrote = [], cut = n => 'https://res.cloudinary.com/x/image/upload/c_fill,h_377,w_377/v9/' + n + '.jpg'; born.idOf = async () => 50; entities.under = async () => [{ value: 'res.cloudinary.com' }];
+  let rows = [{ id: 1, version: 11, handle: 'ImageDunes', name: 'Image Dunes', bio: 'At dawn', cover: 'https://here/square1.jpg', cut: cut('dunes') }, { id: 2, version: 12, handle: 'ImageGone', name: 'Image Gone', bio: '', cover: 'https://here/square2.jpg', cut: cut('gone') }], times = 0;
+  const ask = async (sql, a) => { if (/ AS cut /.test(sql)) { times++; assert.strictEqual(a[6], 2, 'only what the site itself copied, and nobody changed since'); return rows.filter(r => r.cut && !a[4].includes(r.id)); }
+    return /FROM mench\.links/.test(sql) ? [] : /count\(/.test(sql) ? [{ n: 0 }] : /cover ~/.test(sql) ? [] : /id = ANY/.test(sql) ? rows.filter(r => a[0].includes(r.id)) : []; };
+  const run = async (sql, a = []) => ({ rows: writes(sql, a, c => { wrote.push([c.by, c.entity_in, c.voids, c.value]); rows = rows.map(r => r.id === c.entity_in ? { ...r, cover: c.value.split('\n')[1], version: 99, cut: '' } : r); return 99; }) || await ask(sql, a) });
+  const media = { on: true, LIMIT: { photo: 100, video: 900 }, shrink: async () => null, takeBytes: async (b, base) => ({ url: base + '/' + b.toString() + '.jpg' }), read: async url => { asked.push(url); return /gone/.test(url) ? null : { bytes: Buffer.from('whole'), ext: 'jpg' }; } };
+  const p = pictures({ pool: { connect: async () => ({ query: run, release() {} }) }, q: ask, media, site: 2, base: async () => 'https://here' });
+  await p.turn(); assert.deepStrictEqual(asked.sort(), ['https://res.cloudinary.com/x/image/upload/c_limit,h_1400,w_1400,q_auto/v9/dunes.jpg', 'https://res.cloudinary.com/x/image/upload/c_limit,h_1400,w_1400,q_auto/v9/gone.jpg']);
+  assert.deepStrictEqual(wrote, [[2, 1, 11, '@ImageDunes\nhttps://here/whole.jpg\nImage Dunes\nAt dawn']]);
+  await p.turn(); assert.strictEqual(asked.length, 2, 'neither is asked for again'); assert.strictEqual(times, 2); await p.turn(); assert.strictEqual(times, 2, 'and once none is left, nothing is looked for');
   Object.assign(born, { idOf: at.born }); Object.assign(entities, { under: at.under });
 });
