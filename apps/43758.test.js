@@ -107,6 +107,9 @@ test('what waits for the payment is no part of the invoice, which is complete wi
   const t = ruled(intent(1, 'Join', [3]), intent(3, 'Dues', [4, 5], { [INVOICE]: '' }, 1, 'CAD'), intent(4, 'Ticket', [], { [PRICE]: '100' }), intent(5, 'You are in', [6], { 903: '' }), intent(6, 'A shirt', [], { [PRICE]: '30' }));
   const { way, complete } = INV.wayOf(t, walk({ 3: '', 4: '' }), '3'); assert.strictEqual(complete, true); assert.deepStrictEqual(way.map(w => w.intent.id), ['3', '4']);
 });
+test('PayPal is told in words alone: the emoji of a title stay behind, and one of nothing else goes by its hashtag', () => {
+  for (const [said, told] of [['🎖️ I Lead', 'I Lead'], ['👨‍🍳 Kitchen', 'Kitchen'], ['⛺ Tent Power, 10 Amps', 'Tent Power, 10 Amps'], ['🇨🇦 Café, 50% off', 'Café, 50% off'], ['🔥', '#P5'], ['', '#P5']]) assert.strictEqual(INV.plain(said, '#P5'), told);
+});
 test('two presses in one moment are one after the other, and another member waits for neither', async () => {
   const did = [], slow = (name, ms) => async () => { did.push(name + ' begins'); await new Promise(r => setTimeout(r, ms)); did.push(name + ' ends'); return name; };
   const got = await Promise.all([INV.turn('invoice:1:3', slow('first', 60)), INV.turn('invoice:1:3', slow('second', 5)), INV.turn('invoice:2:3', slow('other', 5))]);

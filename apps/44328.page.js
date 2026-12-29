@@ -69,10 +69,11 @@
     const line = [...kids, ...c.pending].filter((t, i, all) => fxIntent(t) && !seen.has(t) && all.indexOf(t) === i);
     return line.length ? { tag: line[0], pending: line.slice(1) } : null;
   }
-  // An answer that was picked and has nothing more to it (no text, no file, no question, nothing it leads to) was read in
-  // full when it was picked: landing on it would be the same thing twice, so the walk passes through it without stopping.
+  // An answer that was picked and says nothing more (no words of its own, no file, no question) was read in full when it was
+  // picked: landing on it would be the same thing twice, so the walk passes through it, and on to what it leads to.
   // (in the form of an app what an answer says stands beside it, so its walk stops at none)
-  const fxEcho = tag => { const p = fxIntent(tag), picked = () => fx.path.some(x => fxChoice(fxIntent(x.tag)) && fxAns(x.tag).picks.includes(tag)); return !!p && fxApp() ? picked() : !!p && !p.text.trim() && !(p.files || []).length && !p.input && !p.unsold && !p.next.length && picked(); };
+  const fxWords = p => rich(p.text, p.known, [], true).html.replace(/<[^>]*>|[\s\u200b]/g, '');      // its own words, without the lines that only say what it asks and where it leads
+  const fxEcho = tag => { const p = fxIntent(tag), picked = () => fx.path.some(x => fxChoice(fxIntent(x.tag)) && fxAns(x.tag).picks.includes(tag)); return !!p && fxApp() ? picked() : !!p && !p.input && !p.invoice && !p.unsold && !p.wait && !(p.files || []).length && picked() && !fxWords(p); };
   /* A form of an app (forms.js on the server says so, and how each step is answered). It is walked as any tree, but nothing is written on the way: what is filled in stays here until its end, where all of it is shown once
      more and sent to the app, as the form on the app's own page is. What that page picks and counts with is what is picked and counted with here: a home (page/homepick.js), one of a list, how many of each thing, photos
      (page/photos.js). The things that are counted under one heading stand on its slide together. */
@@ -174,19 +175,37 @@
     d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end);
   }
   // What something costs, said before it is chosen: "CAD 12.00 · Per Night · Per Person", "10% off", and the terms of the part it begins (apps/43758.js, told)
-  const fxCosts = m => !m ? '' : [m.price ? esc(m.currency + ' ' + m.price) : m.less ? Hx('SayOff4ybo', "{} off", esc(m.currency + ' ' + m.less)) : m.off ? Hx('SayOff4ybo', "{} off", m.off + '%') : '', ...(m.per || []).map(esc), m.tax ? Hx('SayAnd6w2e', "and {}", esc(m.tax)) : ''].filter(Boolean).join(' · ');
+  const fxCash = (v, short) => { const x = Number(v) || 0, whole = short && x % 1 === 0; return x.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }); };
+  const fxCosts = m => !m ? '' : [m.price ? esc(m.currency + ' ' + fxCash(m.price, true)) : m.less ? Hx('SayOff4ybo', "{} off", esc(m.currency + ' ' + fxCash(m.less, true))) : m.off ? Hx('SayOff4ybo', "{} off", m.off + '%') : '', ...(m.per || []).map(esc), m.tax ? Hx('SayAnd6w2e', "and {}", esc(m.tax)) : ''].filter(Boolean).join(' · ');
   const fxTerms = t => !t ? '' : [t.tax ? Hx('SayIsAdded7sof', "{} is added.", esc(t.tax)) : '', t.now ? (t.due ? Hx('SayIsDueAtOnceAllOfItBy5fjb', "{} is due at once, all of it by {}.", esc(t.now), esc(pfDay(t.due))) : Hx('SayIsDueAtOnce1cs5', "{} is due at once.", esc(t.now))) : t.due ? Hx('SayItIsDueBy1lzg', "It is due by {}.", esc(pfDay(t.due))) : '', t.final ? Hx('SayFinalSaleNoRefunds0fzp', "Final sale: no refunds.") : ''].filter(Boolean).join(' ');
+  // where whoever has to sign in goes to, and comes back from: into this walk again
+  const fxDoor = () => urlOf('login') + '?next=' + plainly('/' + fx.data.root + '?start');
   // An invoice line by line, where it is said that it went out
   const fxLines = v => { const s = v.sent || v.stands; if (!s || !s.lines) return ''; const row = (name, more, sum, b) => '<li' + (b ? ' class="all"' : '') + '><span>' + name + (more ? ' <small>' + more + '</small>' : '') + '</span><span>' + sum + '</span></li>';
-    return '<ul class="fxlines">' + s.lines.map(l => row(esc(l.name), [l.about ? esc(l.about) : '', l.qty > 1 ? l.qty + ' × ' + esc(l.unit) : ''].filter(Boolean).join(' · '), esc(l.amount))).join('') + (s.discount ? row(Hx('SayDiscount', "Discount"), '', '−' + esc(s.discount)) : '')
-      + (s.tax || []).map(t => row(esc(t.name || Tx('SayTax', "Tax")), t.percent + '%', esc(t.amount))).join('') + row(Hx('SayTotal', "Total"), '', esc(s.currency + ' ' + s.total), true) + '</ul>'; };
+    return '<ul class="fxlines">' + s.lines.map(l => row(esc(l.name), [l.about ? esc(l.about) : '', l.qty > 1 ? l.qty + ' × ' + fxCash(l.unit) : ''].filter(Boolean).join(' · '), fxCash(l.amount))).join('') + (s.discount ? row(Hx('SayDiscount', "Discount"), '', '−' + fxCash(s.discount)) : '')
+      + (s.tax || []).map(t => row(esc(t.name || Tx('SayTax', "Tax")), t.percent + '%', fxCash(t.amount))).join('') + row(Hx('SayTotal', "Total"), '', esc(s.currency) + ' ' + fxCash(s.total), true) + '</ul>'; };
+  // What was chosen so far comes to, a line for each, on every slide of the part of a tree an invoice is made from: so its reader has seen the sum before the invoice goes out. Only where each
+  // price is a plain amount. A discount, a tax, and a price counted by nights or people are worked out on the server (apps/43758.js), and then nothing is said here before it
+  function fxSoFar() {
+    const down = (tag, seen = new Set()) => { if (fxIntent(tag) && !seen.has(tag)) { seen.add(tag); fxIntent(tag).next.forEach(t => down(t, seen)); } return seen; }, at = fx.path.map(x => x.tag).reverse().find(t => fxIntent(t).invoice && down(t).has(fxCur().tag));
+    if (!at) return null; const part = down(at), met = new Set(), lines = [], head = fxIntent(at).money || {}; let more = !!(head.terms && head.terms.tax);
+    const add = (tag, about) => { const p = fxIntent(tag), m = p && p.money; if (!m || met.has(tag) || !(m.price || m.less || m.off)) return; met.add(tag); if (!m.price || (m.per || []).length || m.tax) { more = true; return; }
+      const a = fxAns(tag), many = fxKinds(p).includes('number'), qty = many ? Math.floor(Number(String(fxMulti(p) ? a.vals.number || '' : a.value).replace(',', '.')) || 0) : 1; if (qty > 0) lines.push({ name: p.title || '#' + tag, about, qty, unit: m.price, amount: qty * Number(m.price) }); };
+    for (const { tag } of fx.path) if (part.has(tag)) { const p = fxIntent(tag); if (fxChoice(p)) for (const t of fxAns(tag).picks) add(t, p.title); add(tag, ''); }
+    return more || !lines.length ? null : { sent: { lines, total: lines.reduce((t, l) => t + l.amount, 0), currency: head.currency || '' } };
+  }
+  const fxSum = () => { const v = fxSoFar(); return v ? '<p class="fxhow">' + Hx('SayYourInvoiceSoFar', "Your {invoice} so far") + '</p>' + fxLines(v) : ''; };
+  const fxSums = () => { const at = fx.box.querySelector('.fxslide:not(.out) [data-fxsum]'); if (at) at.innerHTML = fxSum(); };
   function fxSlide(p) {
-    const body = rich(p.text, p.known, p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
-    const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this {step}.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
+    // its one picture stands beside what it says and asks: over it on a phone, to its left on a wide screen (web/styles.css). Several stay where its words have them
+    const pics = (p.files || []).filter(f => f.kind !== 'audio' && f.kind !== 'document'), art = pics.length === 1 && pics[0].handle ? pics[0] : null, itsLine = art && new RegExp('^\\s*@' + art.handle + '(?![A-Za-z0-9])', 'i');
+    const body = rich(art ? p.text.split('\n').filter(l => !itsLine.test(l)).join('\n') : p.text, p.known, art ? p.files.filter(f => f !== art) : p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
+    const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + fxDoor() + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this {step}.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
     if (p.wait) return '<div class="fxin"><h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><p class="fxnote fxwait">' + icon('lock') + '<span>' + esc(fxWaits(p)) + '.<span data-fxpay>' + fxWaitPay() + '</span> <button type="button" class="u" data-fx="paid">' + Hx('SayIHavePaid', "I have paid") + '</button></span></p><div data-fxlines>' + (fx.bill ? fxLines(fx.bill) : '') + '</div></div>';
     const several = fxMulti(p), mark = several ? '' : must, pk = fxPickKind(p);
     // each thing an intent can ask, drawn the same whether it asks one of them or several
-    const opts = () => '<div class="fxopts" role="group" aria-label="' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + '"><p class="fxhow">' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + mark + '</p>'
+    const longs = Math.max(0, ...(p.options || []).map(o => (o.title || '').length)), close = (p.options || []).length < 9 || p.options.some(o => o.money || (fxStep(p.hashtag).says || {})[o.hashtag]) ? '' : longs < 13 ? ' tight' : longs < 31 ? ' close' : '';      // many short ones stand beside each other: the days of a month, the countries of a continent
+    const opts = () => '<div class="fxopts' + close + '" role="group" aria-label="' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + '"><p class="fxhow">' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + mark + '</p>'
       + p.options.map((o, i) => '<button type="button" class="fxopt" data-pick="' + esc(o.hashtag) + '" aria-pressed="' + a.picks.includes(o.hashtag) + '">' + (i < 9 ? '<kbd>' + (i + 1) + '</kbd>' : '<kbd></kbd>') + '<span>' + esc(o.title) + fxDay(p.hashtag, o.hashtag) + ((fxStep(p.hashtag).says || {})[o.hashtag] ? '<small>' + sapText(fxStep(p.hashtag).says[o.hashtag]) + '</small>' : '') + (o.money ? ' <small class="fxcost">' + fxCosts(o.money) + '</small>' : '') + '</span>' + icon('check') + '</button>').join('') + '</div>';
     const file = () => '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + mark + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + Hx('SayChooseAPhotoOrAVideo', "Choose a photo or a video") + '</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
       + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? Hx('SaySent90d1', "Sent: @{}", esc(a.file)) : '') + '</span></p></div>';
@@ -209,15 +228,16 @@
     else if (p.input === 'sign') ask = !signed ? login : fxSign(p, a);
     else if (fxTyped(p)) ask = !signed ? login : typed(p.input);
     // the intent that starts the part of a tree an invoice is made from: said before anything is picked
-    const bill = p.invoice ? '<p class="fxnote fxbill">' + icon('file-invoice') + '<span>' + (signed ? Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU5f1p', "From here on, what you choose that has a price is added up. When you finish this part, {PayPal} emails you the {invoice}, at the address you sign in with.") : Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU0b52', "From here on, what you choose that has a price is added up into {a PayPal} {invoice}. {} to get yours.", '<a href="' + urlOf('login') + '">' + esc(W('login')) + '</a>')) + '</span></p>' : '';
+    const bill = p.invoice ? '<p class="fxnote fxbill">' + icon('file-invoice') + '<span>' + (signed ? Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU5f1p', "From here on, what you choose that has a price is added up. When you finish this part, {PayPal} emails you the {invoice}, at the address you sign in with.") : Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU0b52', "From here on, what you choose that has a price is added up into {a PayPal} {invoice}. {} to get yours.", '<a href="' + fxDoor() + '">' + esc(W('login')) + '</a>')) + '</span></p>' : '';
     const had = p.invoice && fx.had ? fx.had.find(v => v.intent === p.hashtag) : null;
     const hadLine = p.invoice ? '<p class="fxkept fxbilled" data-fxhad="' + esc(p.hashtag) + '"' + (had ? '' : ' hidden') + '>' + (had ? fxHadSays(had) : '') + '</p>' : '';
     const costs = fxCosts(p.money), terms = p.money && fxTerms(p.money.terms);
-    return '<div class="fxin"><h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2>' + (costs ? '<p class="fxcosts">' + costs + '</p>' : '') + '<div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + bill + (terms ? '<p class="fxkept">' + terms + '</p>' : '') + hadLine + ask + '</div>';
+    const says = '<h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2>' + (costs ? '<p class="fxcosts">' + costs + '</p>' : '') + '<div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + bill + (terms ? '<p class="fxkept">' + terms + '</p>' : '') + hadLine + ask + '<div class="fxsum" data-fxsum>' + fxSum() + '</div>';
+    return art ? '<div class="fxin art"><div class="fxart">' + mediaBlock([{ ...art, handle: '' }]) + '</div><div class="fxbeside">' + says + '</div></div>' : '<div class="fxin">' + says + '</div>';
   }
   // An invoice this member was sent on an earlier visit, as PayPal says it stands now (POST /api/invoices, asked once when the walk opens)
   const fxHadSays = v => {
-    const st = v.state, n = esc(v.number || ''), c = esc(v.currency || ''), t = esc(v.total || ''), over = fxOver(st);
+    const st = v.state, n = esc(v.number || ''), c = esc(v.currency || ''), t = v.total ? fxCash(v.total) : '', over = fxOver(st);
     const says = st === 'paid' ? Hx('SayYourInvoiceForIsPaid207h', "Your {invoice} {} for {} {} is paid.", n, c, t) : st === 'partly' ? Hx('SayYourInvoiceForIsPartlyPaid260q', "Your {invoice} {} for {} {} is partly paid.", n, c, t)
       : st === 'cancelled' ? Hx('SayYourInvoiceForWasCancelled87um', "Your {invoice} {} for {} {} was cancelled.", n, c, t) : st === 'refunded' || st === 'partback' ? Hx('SayYourInvoiceForWasRefunded23ng', "Your {invoice} {} for {} {} was refunded.", n, c, t)
       : Hx('SayYourInvoiceForWasSentAndIsNotPaidYet9dpz', "Your {invoice} {} for {} {} was sent and is not paid yet.", n, c, t);
@@ -225,8 +245,8 @@
   };
   // What the server said of an invoice after a step: sent (or already standing), held back and why, or nothing to bill.
   // Said at once, and kept for the last screen of the walk.
-  const fxBillSays = v => v.sent ? Hx('SayYourInvoiceForWasEmailedToByPayPal3oni', "Your {invoice} {} for {} {} was emailed to {} by {PayPal}.", esc(v.sent.number || ''), esc(v.sent.currency), esc(v.sent.total), esc(v.to || ''))
-    : v.stands ? (v.paid ? esc(v.paid) : Hx('SayYourInvoiceForStandsAsItWasSent372z', "Your {invoice} {} for {} {} stands as it was sent.", esc(v.stands.number || ''), esc(v.stands.currency), esc(v.stands.total)))
+  const fxBillSays = v => v.sent ? Hx('SayYourInvoiceForWasEmailedToByPayPal3oni', "Your {invoice} {} for {} {} was emailed to {} by {PayPal}.", esc(v.sent.number || ''), esc(v.sent.currency), fxCash(v.sent.total), esc(v.to || ''))
+    : v.stands ? (v.paid ? esc(v.paid) : Hx('SayYourInvoiceForStandsAsItWasSent372z', "Your {invoice} {} for {} {} stands as it was sent.", esc(v.stands.number || ''), esc(v.stands.currency), fxCash(v.stands.total)))
     : esc(v.held || v.nothing || '');
   const fxBillLink = v => { const u = (v.sent || v.stands || {}).url; return u && /^https:\/\//.test(u) ? ' <a class="u" href="' + esc(u) + '" target="_blank" rel="noopener">' + Hx('SayViewAndPay', "View and pay") + '</a>' : ''; };
   function fxBilled(v) {
@@ -313,7 +333,7 @@
     const count = fx.path.filter(x => !x.echo).length, signed = fx.data.signed;
     fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + Hx('SayStartToEnd9o0w', "{}, start to end.", '' + count + (count === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}"))) + '</p>'
       + '<p class="fxkept fxbilled" id="fxbill"' + (fx.bill || (fx.had && fx.had.length) ? '' : ' hidden') + '>' + (fx.bill ? fxBillSays(fx.bill) + fxBillLink(fx.bill) : fx.had && fx.had.length ? fx.had.map(fxHadSays).join('<br>') : '') + '</p><div data-fxlines>' + (fx.bill ? fxLines(fx.bill) : '') + '</div>'
-      + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your {steps}…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your {steps} and answers stay with you.", '<a href="' + urlOf('login') + '">' + (esc(W('login'))) + '</a>')) + '</p></div>', 1);
+      + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your {steps}…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your {steps} and answers stay with you.", '<a href="' + fxDoor() + '">' + (esc(W('login'))) + '</a>')) + '</p></div>', 1);
     if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? Tx('SayNotEverythingWasSaved35do', "Not everything was saved: {}", fx.failed) : Tx('SayYourStepsAndAnswersAreOnMench1gp2', "Your {steps} and answers are on {Mench}.");
       if (k && fx.whole && !fx.failed) k.insertAdjacentHTML('beforeend', ' ' + Hx('SayYourAgreementIsCompleteItIsKeptInAndInYour2otk', "Your {agreement} is complete: it is kept in {} and in your {}.", '<a href="' + urlOf('agreements') + '">' + esc(W('Agreements')) + '</a>', '<a href="' + urlOf('drive') + '?tab=agreements">' + esc(W('Drive')) + '</a>')); if (fx.box && fx.box.open) fxFoot();
       if (k && !fx.failed) get('/api/points').then(r => { if (r && r.reading && k.isConnected) k.insertAdjacentHTML('beforeend', '<br>' + Hx('SayYouHavePointsNowGoingThroughIntentsOthersWro6by4', "You have {} {points} now. Going through {intents} others wrote earns them.", '<b>' + n(r.points) + '</b>')); }).catch(() => {}); });
@@ -347,7 +367,7 @@
     d.addEventListener('input', e => { const box = e.target.closest('[data-fxthing]'); if (box) fxMany(box, e.target.value); });
     d.addEventListener('change', e => { if (e.target.id === 'fxspace' && fxApp()) fxApp().space = e.target.value; });
     d.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.fxk && fx.data && !fx.done) { fxAns(fxCur().tag).vals[e.target.dataset.fxk] = e.target.value; fx.failed = ''; fxFoot(); } });
-    d.addEventListener('input', e => { if (e.target.id === 'fxv' && fx.data) { fxAns(fxCur().tag).value = e.target.value; fx.failed = ''; const t = d.querySelector('.fxslide:not(.out) #fxsigt'); if (t) t.textContent = e.target.value.trim() || t.dataset.blank; fxFoot(); } });
+    d.addEventListener('input', e => { if (e.target.id === 'fxv' && fx.data) { fxAns(fxCur().tag).value = e.target.value; fx.failed = ''; const t = d.querySelector('.fxslide:not(.out) #fxsigt'); if (t) t.textContent = e.target.value.trim() || t.dataset.blank; fxFoot(); fxSums(); } });
     d.addEventListener('change', e => { if (e.target.id === 'fxagree' && fx.data) { fxAns(fxCur().tag).agree = e.target.checked; fx.failed = ''; fxFoot(); } });
     sigPad(d);
     d.addEventListener('change', async e => {
@@ -391,7 +411,7 @@
     if (!fxChoice(p) || !p.next.includes(tag)) return;
     a.picks = fxPickKind(p) === 'single' ? [tag] : a.picks.includes(tag) ? a.picks.filter(x => x !== tag) : [...a.picks, tag];
     fx.box.querySelectorAll('.fxslide:not(.out) [data-pick]').forEach(b => b.setAttribute('aria-pressed', String(a.picks.includes(b.dataset.pick))));
-    fx.failed = ''; fxFoot();
+    fx.failed = ''; fxFoot(); fxSums();
   }
   async function focusOpen(tag, pick) {
     const d = fxBox();

@@ -63,8 +63,10 @@ async function marksOf(q, ids, sign = 0) {
   for (const m of out.values()) { if (!m.pay) delete m.stock; if (!m.pay || !(m.most > 1)) { delete m.most; delete m.least; continue; } if (!m.inputs.length) { m.inputs = ['number']; m.input = 'number'; m.required = true; } }
   return out;
 }
+// A number as people write one: 1 000 is 1000, and one written as a phone number is, +1 (604) 555-0100 or 604.555.0100, is its digits
+const digits = v => { const t = v.replace(/\s/g, ''); return /^\+?[\d().-]{7,24}$/.test(t) && /^\+|[()]|\d-|\.\d+\./.test(t) ? t.replace(/\D/g, '') : t; };
 const clean = (input, raw) => {
-  const v = String(raw ?? '').replace(/\r\n?/g, '\n').trim();
+  const said = String(raw ?? '').replace(/\r\n?/g, '\n').trim(), v = input === 'number' ? digits(said) : said;
   if (!v) return { v: '' };
   if (v.length > MAY.answer) return { bad: Sx('SayThatAnswerIsTooLongCharactersAtMost8u4c', "That answer is too long: {} characters at most", MAY.answer.toLocaleString()) };
   if (input === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) return { bad: Sx('SayThisStepAsksForANumber', "This {step} asks for a number") };

@@ -1024,11 +1024,30 @@ dialog.fx::backdrop { background: var(--bg); }
 .fxt { margin: 0 0 12px; font-size: clamp(26px, 5.2vw, 40px); line-height: 1.12; letter-spacing: -.02em; font-weight: 800; overflow-wrap: anywhere; }
 .fxin .text { font-size: clamp(17px, 2.6vw, 20px); line-height: 1.5; }
 .fxin .media { margin-top: 16px; }
+/* one picture beside its question: over it on a phone, to its left on a wide screen, where it stays while a long question scrolls */
+.fxart .media { margin: 0; border: 0; border-radius: 20px; }
+.fxart .media img, .fxart .media video { height: 32vh; height: 32dvh; min-height: 180px; max-height: none; object-position: 50% 36%; }
+.fxart .media figcaption { background: none; color: var(--muted); }
+.fxbeside { min-width: 0; margin-top: 18px; }
+@media (min-width: 900px) {
+  .fxin.art { max-width: 1320px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 72px); align-items: center; }
+  .fxart { position: sticky; top: 0; align-self: start; }
+  .fxart .media { border-radius: 28px; }
+  .fxart .media img, .fxart .media video { height: calc(100vh - 178px); height: calc(100dvh - 178px); min-height: 260px; }
+  .fxbeside { max-width: 620px; margin-top: 0; }
+}
 .fxhow { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .fxmust { margin-left: 6px; padding: 2px 7px; border-radius: 6px; background: var(--yellow); color: #000; font-size: 11px; }
 .fxopts { margin-top: 22px; display: grid; gap: 10px; }
 .fxopt { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 16px; font-size: 17px; font-weight: 600; transition: border-color .12s, background .12s; }
 .fxopt:hover { background: var(--hover); }
+/* many short answers stand beside each other: the days of a month, the countries of a continent */
+.fxopts.tight { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.fxopts.close { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.fxopts.tight > .fxhow, .fxopts.close > .fxhow { grid-column: 1 / -1; }
+.fxopts.tight .fxopt, .fxopts.close .fxopt { position: relative; grid-template-columns: 1fr; padding: 11px 12px; border-radius: 12px; font-size: 15px; overflow-wrap: anywhere; }
+.fxopts.tight .fxopt kbd, .fxopts.close .fxopt kbd { display: none; }
+.fxopts.tight .fxopt > svg, .fxopts.tight .fxopt > i, .fxopts.close .fxopt > svg, .fxopts.close .fxopt > i { position: absolute; top: 6px; right: 6px; font-size: 11px; width: 11px; height: 11px; }
 .fxopt kbd { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; font: 500 12px/1 var(--mono); color: var(--muted); }
 .fxopt kbd:empty { visibility: hidden; }
 .fxopt > svg, .fxopt > i { opacity: 0; }
@@ -3543,6 +3562,8 @@ body.folded .railtools .mcog { display: none; }
 .fxlines li > span:last-child { white-space: nowrap; }
 .fxlines small { color: var(--muted); }
 .fxlines .all { font-weight: 700; }
+.fxsum:not(:empty) { margin-top: 24px; }
+.fxsum .fxlines { margin-top: 0; }
 .tform { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 8px; }
 .tform .btn { min-width: 150px; justify-content: center; }
 .pmsinitsay { display: flex; gap: 8px; align-items: baseline; }

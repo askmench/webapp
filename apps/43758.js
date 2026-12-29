@@ -76,6 +76,8 @@ const taxIn = v => { const all = [...String(v ?? '').matchAll(/([^\d%+&,]*?)\s*(
   return { name: (all.length === 1 ? all[0][0] : all.map(([n, p]) => (n ? n + ' ' : '') + p + '%').join(' + ')).slice(0, 100), percent: Math.round(all.reduce((t, x) => t + x[1], 0) * 1e4) / 1e4 }; };
 // the words of an intent that are its own: its first line that is not only a reference, without the marks of emphasis
 const titleOf = body => { const l = String(body || '').replace(/​/g, '').split('\n').map(x => x.trim()).find(x => x && !/^[^\sA-Za-z0-9]{0,2}[@#][A-Za-z0-9_]+(\s|$)/.test(x)) || ''; return l.replace(/\s+/g, ' ').slice(0, 190); };
+// What an invoice says at PayPal is words alone: the emoji of a title stay on Mench
+const plain = (t, other = '') => String(t || '').replace(/[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0020}-\u{E007F}\uFE0F\u200D\u20E3]/gu, '').replace(/\s+/g, ' ').trim() || other;
 // How an invoice stands, by PayPal's own word for it: a line for each in the skill #KnowWhatPayPalMeans, which stands for one of @InvoiceStates (43758.menus.js has what the code calls
 // each). A word on no line: it was sent, and is not paid yet. `whole`: it is paid in full, part of it given back or not. `over`: nothing more is owed on it
 const P = require('../theirwords').of('KnowWhatPayPalMeans', { which: { state: 'an invoice is' } }), STATES = new Map(Object.entries(require('./43758.menus').InvoiceStates).map(([key, handle]) => [handle.toLowerCase(), key]));
@@ -312,11 +314,11 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     // whose account it goes out under, where the app may read that: PayPal asks for the merchant's own address
     const names = String(me.name || me.handle || '').trim().split(/\s+/), who = conn.email ? null : await client.me().catch(() => null), acct = conn.email || (who && who.email) || '', worth = value => ({ currency_code: inv.currency, value: money(value) });
     const draft = {
-      detail: { currency_code: inv.currency, invoice_date: day, reference: ('#' + head.hashtag + ' @' + me.handle).slice(0, 120), note: Sx('SayMadeFromYourAnswersOn76ym', "{}Made from your answers on {}.", head.title ? head.title + '. ' : '', site.name),
+      detail: { currency_code: inv.currency, invoice_date: day, reference: ('#' + head.hashtag + ' @' + me.handle).slice(0, 120), note: Sx('SayMadeFromYourAnswersOn76ym', "{}Made from your answers on {}.", plain(head.title) ? plain(head.title) + '. ' : '', site.name),
         ...(inv.noRefunds ? { term: Sx('SayFinalSaleNoRefunds0fzp', "Final sale: no refunds.") } : {}), payment_term: inv.due && inv.due >= day ? { due_date: inv.due } : { term_type: 'DUE_ON_RECEIPT' } },
       ...(acct ? { invoicer: { email_address: acct } } : {}),
       primary_recipients: [{ billing_info: { email_address: email, ...(names[0] ? { name: { given_name: names[0].slice(0, 140), ...(names.length > 1 ? { surname: names.slice(1).join(' ').slice(0, 140) } : {}) } } : {}) } }],
-      items: inv.lines.map(l => ({ name: l.name, ...(l.about ? { description: l.about } : {}), quantity: String(l.qty), unit_amount: worth(l.unit), ...(l.tax ? { tax: { name: l.tax.name || Sx('SayTax', "Tax"), percent: String(l.tax.percent) } } : {}), unit_of_measure: 'QUANTITY' })),
+      items: inv.lines.map(l => ({ name: plain(l.name, '#' + l.intent), ...(plain(l.about) ? { description: plain(l.about) } : {}), quantity: String(l.qty), unit_amount: worth(l.unit), ...(l.tax ? { tax: { name: l.tax.name || Sx('SayTax', "Tax"), percent: String(l.tax.percent) } } : {}), unit_of_measure: 'QUANTITY' })),
       configuration: { allow_tip: false, tax_calculated_after_discount: true, tax_inclusive: false, ...(inv.min ? { partial_payment: { allow_partial_payment: true, minimum_amount_due: worth(inv.min) } } : {}) },
       ...(inv.discount ? { amount: { breakdown: { discount: { invoice_discount: { amount: worth(inv.discount) } } } } } : {}) };
     // It is made, added up by PayPal, kept here, and only then sent. Where PayPal comes to another sum than the one worked out here (but for the
@@ -452,5 +454,5 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     log('[invoice] member ' + me.id + ' sells #' + p.hashtag + ' again');
     return { ok: true, hashtag: p.hashtag };
   }
-  return { after, turn, samePrint, mine, waiting, told, holds, treeOf, walkOf, wayOf, invoiceOf, changed, look, list, unpaid, sellAgain, onSale, takenOf, INVOICE };
+  return { after, turn, samePrint, mine, waiting, told, holds, treeOf, walkOf, wayOf, invoiceOf, changed, look, list, unpaid, sellAgain, onSale, takenOf, plain, INVOICE };
 };

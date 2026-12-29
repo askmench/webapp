@@ -14,3 +14,9 @@ test('a ticket asks how many only where a member may take more than one', async 
   assert.deepStrictEqual(of('4'), [null, false, undefined, undefined, 0], 'none left');
   assert.strictEqual(m.get('5').invoice, true); assert.strictEqual(m.get('1').pay, true);
 });
+
+test('a number is taken as people write one, and a phone number is its digits', () => {
+  require('../numbers').use({ now: new Map([['charactersinawrittenanswer', 5000]]), lost: [], missing: [] }); const { clean } = require('./44328'), of = v => clean('number', v);
+  for (const [typed, kept] of [['+1 (604) 555-0100', '16045550100'], ['604-555-0100', '6045550100'], ['604.555.0100', '6045550100'], ['+44 20 7946 0958', '442079460958'], ['1 000', '1000'], ['-5', '-5'], ['1,5', '1,5'], ['1234567.89', '1234567.89'], ['-1234567', '-1234567'], ['16045550100', '16045550100']]) assert.deepStrictEqual(of(typed), { v: kept }, typed);
+  assert.ok(of('my number').bad); assert.ok(of('12a').bad); assert.deepStrictEqual(clean('text', '+1 (604) 555-0100'), { v: '+1 (604) 555-0100' }, 'words stay as they were written');
+});
