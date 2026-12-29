@@ -116,7 +116,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 
 - One list holds what is open, grouped by when it is due, and one what is done. Every project has both of its own, and Unassigned shows what nobody has taken yet.
 - To add one, write its title, name who does it, say when it is due and choose its project. What you chose stays for the next task.
-- Each part of a task is changed with one press: its title, status, people, start, due date and project, what it pays and how long it should take. Tick several tasks, and you change them together.
+- Each part of a task is changed with one press: its title, status, people, due date and project. When it may start, what it pays and how long it should take are changed once it is open. Tick several tasks, and you change them together.
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
 - Its steps are the intents it leads to, as deep as you like. Once the last step is done, the task finishes by itself.
 - Whoever has a task sets its status, its dates and its project, and can hand it on. Whoever runs its project, or a project above that one, can do the same. Whoever wrote it changes its words.
@@ -232,6 +232,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 
 - See the week, which it opens on, a month or a day, and what is to come, what is over, or all of it.
 - An intent stands from its first date to its last, and at its hour where it has one.
+- A task that is due less than 24 hours after it may start is one block, from its start to when it is due. Where more lies between them, each of the two stands on its own day.
 - The events of a calendar you connected stand among the rest. Add, change or remove one here, and it is changed there at once.
 - Show only your tasks, or show the days you wrote something as well.
 - In Tasks the same calendar holds your own open tasks alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.
