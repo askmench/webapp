@@ -118,10 +118,12 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 
 - One list holds what is open, grouped by when it is due, and one what is done. Every project has both of its own, and Unassigned shows what nobody has taken yet.
 - To add one, write its title, name who does it, say when it is due and choose its project. What you chose stays for the next task.
-- Each part of a task is changed with one press: its title, status, people, due date and project. When it may start, what it pays and how long it should take are changed once it is open. Tick several tasks, and you change them together.
+- Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
+- In the list, the status and the day it is due are changed with one press, and so are its people and its project where you may change them. Tick several tasks, and you change them together.
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
-- Its steps are the intents it leads to, as deep as you like. Once the last step is done, the task finishes by itself.
-- Whoever has a task sets its status, its dates and its project, and can hand it on. Whoever runs its project, or a project above that one, can do the same. Whoever wrote it changes its words.
+- Its checklist is the intents it leads to, as deep as you like. Each line is checked with a press, and says when it was checked, and by whom. Once nothing on it is open, you are asked to set the task to Finished.
+- Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can step off it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, and by whoever runs its project or a project above that one.
+- When the last one who had a task steps off it, everyone in its project is told in Messages, and one press takes it.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
