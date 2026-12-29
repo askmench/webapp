@@ -4,8 +4,8 @@
 /* Whoever looks after a home seldom reads the connection that brought it in: a cleaner is placed in a project of their own, and the connection is shared with one above it. They still say which home an order or an
    expense is for. So they are given what it is called, and nothing else that its connection knows.
 
-     which     the listings Genie is on for that are active at their PMS, of every connection shared with a project the member is in, or with one above it. A multi-unit is none of them: its units are. Listings that
-               are mapped as the same arbitrage are one home, by the name it has there, since what is broken, bought or paid for in one of them is so in all (apps/3900242.js)
+     which     the listings Genie is on for that are active at their PMS, or whose last guest has not left yet, of every connection shared with a project the member is in, or with one above it. A multi-unit is none of
+               them: its units are. Listings that are mapped as the same arbitrage are one home, by the name it has there, since what is broken, bought or paid for in one of them is so in all (apps/3900242.js)
      found     by what is typed of its nickname, its title and its address, and of what the fields under @ListingsAreFoundBy hold, such as the check-in instructions, where the address a guest is given often stands.
                Of those only the address is looked at (addressIn): a door code beside it finds no home, so nobody comes to know one by trying. All of it is looked for here, and no page is sent it
      shown     its nickname, that of its multi-unit, its city, and what else the same home is listed as

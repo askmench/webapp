@@ -167,6 +167,14 @@ function make() {
       const plain = Object.fromEntries((await ledger().genieChoices(ME)).rows.map(r => [r.t, r.day])); assert.strictEqual(plain.House, undefined, 'said only where the days are asked for');
     } finally { Date.now = real; zones.stub(); }
   });
+  await test('a home that is turned off at its PMS counts until its last guest has left', async () => {
+    const zones = require('./zones'), real = Date.now; zones.stub({ site: 'America/Vancouver' }); Date.now = () => Date.parse('2026-12-08T20:00:00Z');
+    try {
+      const active = async (a, z, status = 421) => { const p = ledger(({ put }) => { if (a) put('Reservations', 209, 'r9', { GuestName: 'Guest 209', CheckInDate: a, CheckOutDate: z }, [105, status]); }); await p.genieChoices(ME, null, { next: true }); return (await p.genieChoices(ME, null, { active: true })).rows; };
+      const has = async (...of) => (await active(...of)).some(r => r.t === 'Turned off'); assert.deepStrictEqual([await has(), await has('2026-12-20', '2026-12-24'), await has('2026-12-05', '2026-12-08'), await has('2026-12-01', '2026-12-07'), await has('2026-12-20', '2026-12-24', 422)], [false, true, true, false, false], 'on the day they leave too, and not for a stay that was canceled');
+      assert.ok((await active('2026-12-20', '2026-12-24')).every(r => !('next' in r) && !('day' in r)), 'when the next one leaves is said only where it is asked for');
+    } finally { Date.now = real; zones.stub(); }
+  });
   await test('one day of the homes, each by its own clock: who arrives, who leaves, who is in the way of whom, and who has not paid; a guest who goes on does neither, and a home listed twice is one', async () => {
     const zones = require('./zones'), real = Date.now, ms = Date.parse('2026-12-08T07:30:00Z');      // the 8th in Vancouver, still the 7th in Los Angeles
     zones.stub({ site: 'America/Vancouver', own: { 50: 'America/Vancouver' } }); Date.now = () => ms;

@@ -2549,6 +2549,7 @@ async function warmUp() {
   const port = inner.address().port, admins = [...ADMINS].map(id => ({ id, admin: true }));
   const work = [
     ...admins.map(me => portfolio.warm(me, WARM).catch(e => console.error('[portfolio] not read ahead for member ' + me.id + ': ' + quiet(e)))),
+    forms.look().catch(e => console.error('[forms] not read ahead: ' + quiet(e))),      // which intents the forms of the apps are: found among everything ever written, once
     (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, and what it reads first
       for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0], port });
       for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await legend()).mark, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV(), ...Object.keys(pageparts.said().v).map(pageparts.address)]) await healthGet(file, { port, take });
