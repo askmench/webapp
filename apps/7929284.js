@@ -145,7 +145,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     const x = all.find(y => y.of.some(l => low(l.h) === want)) || all.find(y => y.of.some(l => l.t.trim().toLowerCase() === want)); if (!x) throw new pub.Say(Sx('SayNothingIsSetForThatHomeYetAnAdministratorSay9z06', "Nothing is set for that home yet. {An administrator} says first what should be there"));
     return { at, x, faces: await facesOf([...x.items.keys()]) };
   }
-  // GET /api/inventory?view=check: every home the member may check with its items, for the form as a tree of intents (formlists.js), the ones they were asked to check first
+  // Every home the member may check with its items, for the form as a tree of intents (formlists.js), the ones they were asked to check first
   async function forms(me) {
     const at = me && !me.viaKey ? await ids() : null, all = at && await theirs(me, at); if (!all || !all.length) return [];
     const faces = await facesOf(all.flatMap(x => [...x.items.keys()])), due = new Map((await reports(me, at)).filter(r => r.mine && !r.done).map(r => [low(r.listing), r.due || '']));

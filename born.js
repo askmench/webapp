@@ -64,18 +64,21 @@ async function idsOf(q, handles) {
   for (const h of want) if (got.has(h)) { out[h] = got.get(h); absent.delete(h); } else if (!absent.has(h) || missing.includes(h)) absent.set(h, now);
   return out;
 }
+/** @type {WeakMap<Mench.Query, Map<string, number>>} the intents found so, for each way of asking: what is asked within a write is not known outside it */
+const firsts = new WeakMap();
 /**
  * The intents ever written under these hashtags, from the same index of names: whatever each is called today, and whether or
- * not it still stands. What the site writes once asks this, so that it is never written a second time.
+ * not it still stands. What the site writes once asks this, so that it is never written a second time. The first intent of a hashtag
+ * stays the first, so one that was found is not looked for again; one that was not may be written any moment, and is.
  * @param {Mench.Query} q
  * @param {string[]} tags with or without their "#"
  * @returns {Promise<Map<string, number>>} the id of the first intent of each, by the hashtag in lower case
  */
 async function intentsOf(q, tags) {
-  const want = [...new Set(tags.map(t => '#' + String(t).replace(/^#/, '').toLowerCase()))]; if (!want.length) return new Map();
-  const rows = await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.chains bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ANY($1::text[])
-    AND bc.type = ${INTENT} AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [want]);
-  return new Map(rows.map(r => [String(r.line).slice(1), Number(r.id)]));
+  const want = [...new Set(tags.map(t => '#' + String(t).replace(/^#/, '').toLowerCase()))], had = firsts.get(q) || new Map(), missing = want.filter(t => !had.has(t)); firsts.set(q, had);
+  if (missing.length) for (const r of await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.chains bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ANY($1::text[])
+    AND bc.type = ${INTENT} AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [missing])) had.set(String(r.line), Number(r.id));
+  return new Map(want.filter(t => had.has(t)).map(t => [t.slice(1), Number(had.get(t))]));
 }
 /** what an intent born with this hashtag goes by today, '' where there is none @param {Mench.Query} q @param {string} tag @returns {Promise<string>} */
 const tagOf = async (q, tag) => { const id = (await intentsOf(q, [tag])).get(String(tag).toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'hashtag') : []; return p ? p.hashtag : ''; };

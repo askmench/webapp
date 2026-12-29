@@ -83,6 +83,7 @@ test('a text said again is asked for among the entities that are there, and what
 test('what waits to be written is whole: every entity has a handle, a name and a picture, and no handle is there twice', () => {
   const all = [...tray.entities, ...Object.entries(tray.texts).map(([handle, name]) => ({ handle, name, cover: 'far fa-text' }))], seen = new Set();
   for (const u of all) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle), u.handle); assert.ok(u.name && u.cover, '@' + u.handle + ' has no name or picture'); assert.ok(!seen.has(u.handle.toLowerCase()), '@' + u.handle + ' twice'); seen.add(u.handle.toLowerCase()); }
+  for (const h of Object.keys(tray.waits)) assert.ok(!seen.has(h.toLowerCase()), '@' + h + ' is said to wait, and would be written');
 });
 test('what stands in braces is a word with "a" or "an" at the most: "the" stands before them, or nothing on the ledger is found by it', () => {
   assert.deepStrictEqual(require('./terms').keysIn(JSON.stringify(tray)).filter(k => /^the /i.test(k)), []);

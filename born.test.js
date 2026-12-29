@@ -86,6 +86,9 @@ t('an intent the site writes once is found by the index of names, never by readi
   assert.deepStrictEqual(seen[0][1], [['#supplyorderform', '#other']]);
   assert.ok(seen[0][0].includes('bc.type IN (12273, 12274)') && seen[0][0].includes("lower(left(split_part(bc.value, E'\\n', 1), 130)) = ANY($1::text[])"), 'as the index chains_old_name is written');
   assert.deepStrictEqual([...await born.intentsOf(async () => { throw new Error('asked for nothing'); }, [])], []);
+  const asked = [], q = async (sql, [tags]) => { asked.push(tags.join(' ')); return tags.includes('#about') ? [{ line: '#about', id: '5' }] : []; };
+  for (const tags of [['about'], ['About', 'notyet'], ['notyet'], ['about']]) await born.intentsOf(q, tags);
+  assert.deepStrictEqual(asked, ['#about', '#notyet', '#notyet'], 'one that was found is not looked for again, and one that was not is'); assert.deepStrictEqual([...await born.intentsOf(q, ['notyet', 'about'])], [['about', 5]]);
   for (const f of ['apps/3467947.js', 'saidapp.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every intent to find one');
 });
 

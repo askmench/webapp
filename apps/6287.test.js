@@ -1,7 +1,7 @@
 // The App Store (apps/6287.js): what an app says of itself and whether it is open are the ledger's to say.
 'use strict';
 const assert = require('assert');
-const store = require('./6287');
+const store = require('./6287'), born = require('../born');
 
 let passed = 0;
 const test = async (name, f) => { try { await f(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e.message); process.exitCode = 1; } };
@@ -10,7 +10,7 @@ const IDS = { appstoregroupslive: 1, appstoregroupsreadytobuild: 2, appstoregrou
 const world = (under, { olds = [], ...more } = {}) => { const asked = ledger(under, olds); return { ...store({ ...more, APPS_HOME: 6287, EMAIL: 1, PHONE: 2, ai: { apps: async () => [] }, q: asked }), asked }; };
 const ledger = (under, olds = []) => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ? [{ id: 9 }] : /<> lower\(u\.handle\)/.test(sql) ? olds.filter(([, id]) => args.flat().includes(id)).map(([handle, id]) => ({ handle, id })) : /split_part\(c\.value/.test(sql) && Array.isArray(args[0]) && typeof args[0][0] === 'string' ? args[0].map(h => ({ born: h.replace('@', ''), id: IDS[h.replace('@', '')], live: true })).filter(r => r.id && (!/tabs$/.test(r.born) || Object.values(under).flat().includes(r.born)))
     : /AS members, /.test(sql) && !/AS connector/.test(sql) ? ['forms', 'history', 'tasks'].filter(b => args.flat().includes(IDS[b])).map(b => ({ id: IDS[b], handle: b, name: b, cover: '', about: '', members: false, hidden: false, gated: false }))
-    : /l\.entity_in AS at/.test(sql) ? Object.entries({ tasks: [], ...under }).flatMap(([b, lists]) => [...lists, ...(b === 'tasks' && !lists.includes('nowhere') ? ['tabsthatstandalone'] : [])].map(l => ({ born: b, at: IDS[l.split(' ')[0]], value: l.split(' ')[1] || null }))).filter(r => args[0].includes(r.at))
+    : /l\.entity_in AS at/.test(sql) ? Object.entries({ tasks: [], ...under }).flatMap(([b, lists]) => [...lists, ...(b === 'tasks' && !lists.includes('nowhere') ? ['tabsthatstandalone'] : [])].map(l => ({ born: b, id: IDS[b], at: IDS[l.split(' ')[0]], value: l.split(' ')[1] || null }))).filter(r => args[0].includes(r.at))
       : /AS connector/.test(sql) ? ['domains', 'history', 'tasks', 'licenses', 'chains'].map(b => ({ id: IDS[b], handle: b, born: b, name: b, cover: '', about: 'What ' + b + ' is', groups: under[b] || [], powers: (under[b] || []).includes('superpowerofideation') ? ['Ideation'] : [], powerborn: (under[b] || []).filter(l => /^superpower/.test(l)), ids: [], connector: false })) : [];
 
 (async () => {
@@ -41,6 +41,8 @@ const ledger = (under, olds = []) => async (sql, args) => /LIKE 'superpowerof%'$
   });
   await test('a tab that is there only while it holds something is told by the word this code has for it, where it is no app', async () => {
     const a = world({ appsneedingattention: ['tabswhilethereareany'], unassign: ['tabswhilethereareany'] }); await a.lookApps(); assert.deepStrictEqual(a.tabsNow().any, ['attention', 'unassign']);
+    // (no word of this code's own is looked for as if it were an entity: Test Cases would miss it, and nobody could take it as a handle)
+    const sought = []; const b = store({ APPS_HOME: 6287, EMAIL: 1, PHONE: 2, ai: { apps: async () => [] }, q: async (sql, args) => { if (/split_part\(c\.value/.test(sql) && Array.isArray(args[0])) sought.push(...args[0].map(String)); return ledger({ appsneedingattention: ['operationstabs'] })(sql, args); } }); born.forget(); await b.lookApps(); assert.ok(sought.includes('@operationstabs') && !sought.includes('@attention'), sought.join(' '));
   });
   await test('what an app opens on is listed on the ledger, and the link that lists it names what it takes', async () => {
     const a = world({ forms: ['appsthatopenonanintent @40'], history: ['appsthatopenonanintent', 'appsthatopenonanentity'], tasks: ['appsthatopenonanentity @41'], chains: ['appsthatopenonanentity'] }); await a.lookApps();
