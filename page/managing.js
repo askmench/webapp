@@ -57,6 +57,7 @@
     menu.style.top = (r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6) + 'px';
     btn.setAttribute('aria-expanded', 'true');
     shown = { btn, menu, c };
+    for (const b of menu.querySelectorAll('[data-do]')) if (OPENS[b.dataset.do]) bring(OPENS[b.dataset.do], true).catch(() => { /* it is asked for again by the press */ });
     menu.querySelector('button').focus({ preventScroll: true });
   }
   // The dropdown is heard before anything else, so a press on it never opens the card or the row it sits on.

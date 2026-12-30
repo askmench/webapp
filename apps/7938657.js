@@ -29,7 +29,7 @@
      @DataTime                        beside @DateAnswer a day and a time of it, beside @TextAnswer a time of day
      @NumberAnswer, @TextAnswer, @DateAnswer, @URLAnswer      written in
      +@PaperTowels                    what the answer to a step is added to: it is written as said of that, @PaperTowels 2, and no longer as said at the step
-     @FileUpload                      photos and videos, sent before the form is, each a sealed file (page/photos.js)
+     @FileUpload                      photos and videos, sent before the form is, each a sealed file (apps/12524.page.js)
      anything else                    a heading over what it leads to. Where it is @Required, something of that is filled in; so it is of a list that is counted, and what that leads to
      @Required                        it is filled in
 

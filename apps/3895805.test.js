@@ -46,7 +46,7 @@ test('the model is told to name the intent, and that the intent is never instruc
 test('naming an intent no longer searches for intents that may say the same, and the AI is asked beside it', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), at = server.indexOf('  async naming(site, body, me) {'), body = server.slice(at, server.indexOf('\n  },', at));
   assert.ok(at > 0 && !/api\.search|similar/.test(body), 'api.naming reads the title, and searches nothing');
-  const page = fs.readFileSync(path.join(__dirname, '..', 'page', 'composer.js'), 'utf8');
+  const page = fs.readFileSync(path.join(__dirname, '44403.page.window.js'), 'utf8');
   assert.ok(!/r\.similar|id="similar"/.test(page), 'the page lists no similar intents');
 });
 // The part on Mench, with a Mench that is a few rows: what is on, who does it, what is written when one is turned on

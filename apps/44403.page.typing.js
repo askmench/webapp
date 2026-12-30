@@ -1,4 +1,3 @@
-  // https://mench.com/@44403 New
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
     if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); }
@@ -23,7 +22,7 @@
     if (e.target.id === 'ta') return suggestSoon(e.target);
     const whole = e.target.closest('[data-insline]');
     if (whole) { if (sg.open) closeSug();      // (a reply is a form, on the left of the Reply menu, or an AI app or one of its versions, on the right)
-      if (whole.closest('#wdrop[data-kind="reply"]') && whole.dataset.wany === undefined) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); } else insLine(whole.dataset.insline); return; }      // (data-wany: an entry of a list Mench added to Reply, referenced like any entity)
+      if (whole.closest('#wdrop') && $('wdrop').dataset.kind === 'reply' && whole.dataset.wany === undefined) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); } else insLine(whole.dataset.insline); return; }      // (data-wany: an entry of a list Mench added to Reply, referenced like any entity)
     const ins = e.target.closest('[data-ins]');
     if (ins) insert(ins.dataset.ins); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });
@@ -69,70 +68,3 @@
       else { go((opens || '/') + r.hashtag); toast((saved ? Tx('SaySaved', "Saved") : Tx('SayPublished', "Published")) + (r.toJob ? Tx('SayItIsToldToTheNextStepOfTheJob90h7', ". It is told to the next {step} of the job") : '') + (r.stopped ? Tx('SayNotSentToAnAIModelItHolds6l5o', ". Not sent to {an AI model}: it holds “{}” ({})", r.stopped.word, r.stopped.field) : '') + notAsked(r), '/' + r.hashtag, '#' + r.hashtag); }
     } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); btn.disabled = false; }
   });
-
-  const busy = () => !!document.querySelector('dialog[open]');
-  // S goes to the search box, from anywhere a letter is not being typed
-  document.addEventListener('keydown', e => {
-    if ((e.key !== 's' && e.key !== 'S') || e.metaKey || e.ctrlKey || e.altKey || busy()) return;
-    const t = document.activeElement; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
-    e.preventDefault();
-    const box = $('xq'); if (box) { box.focus(); box.select(); return; }
-    go(urlOf('explore')); const wait = setInterval(() => { const b = $('xq'); if (b) { clearInterval(wait); b.focus(); } }, 40); setTimeout(() => clearInterval(wait), 3000);
-  });     // an editor or a question is on screen: the page under it stays where it is
-  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.focusTag && route()[0] === 'intent' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); late('focusOpen', views.focusTag); } });
-  let y0 = null;
-  document.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if (y0 === null || route()[0] !== 'intent' || !views.focusTag || busy()) return;
-    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-    if (atEnd && y0 - e.changedTouches[0].clientY > 80) late('focusOpen', views.focusTag);
-    y0 = null;
-  }, { passive: true });
-  document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) beat(); sync(); });
-  window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); backs.forEach(f => f()); render(); });
-
-  // The page is drawn once it knows who is reading. Drawn before, a member-only page showed the sign-in screen for a
-  // moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
-  /* An intent started somewhere else (Mench for Chrome's Snap): /#compose= and its words open the writing window with them,
-     to read, change and publish; nothing is published by the address itself. Signed out, the words wait in this tab while
-     the member signs in. The words travel after the #, which is never sent to the server. */
-  function composeWaiting() {
-    let text = ''; try { text = sessionStorage.getItem('menchCompose') || ''; } catch (e) { return; }
-    if (!text || !ME) return; try { sessionStorage.removeItem('menchCompose'); } catch (e) { /* kept, and offered again */ }
-    setTimeout(() => composer({ text: text.slice(0, 12000) }), 60);
-  }
-  function composeFromHash() {
-    const m = /^#compose=([\s\S]*)$/.exec(location.hash); if (!m) return;
-    let text = ''; try { text = decodeURIComponent(m[1]); } catch (e) { return; }
-    history.replaceState(history.state, '', location.pathname + location.search);
-    if (!text.trim()) return;
-    try { sessionStorage.setItem('menchCompose', text.slice(0, 12000)); } catch (e) { if (ME) composer({ text: text.slice(0, 12000) }); return; }
-    if (ME) composeWaiting(); else go(loginFor());
-  }
-  /* Save from the browser (Mench for Chrome's Snap): /#keep= carries the page's address, its title, what was selected and what
-     the page says of itself. The server writes the intent that would keep it (about its writer and limited to them, until they
-     name another entity) and the writing window opens with it, to read, change and publish: nothing is saved by the address
-     itself. Signed out, it waits in this tab while the member signs in. */
-  function keepWaiting() {
-    let raw = ''; try { raw = sessionStorage.getItem('menchKeep') || ''; } catch (e) { return; }
-    if (!raw || !ME) return; try { sessionStorage.removeItem('menchKeep'); } catch (e) { /* kept, and offered again */ }
-    let k = null; try { k = JSON.parse(raw); } catch (e) { return; }
-    if (!k || typeof k !== 'object') return;
-    setTimeout(async () => {
-      const r = await post('/api/chromeextension/keep', { url: String(k.u || ''), title: String(k.t || ''), text: String(k.s || ''), description: String(k.d || '') }).catch(() => null);
-      if (r && r.ok) { composer({ text: r.text }); if (r.cut) toast(Tx('SayThatSelectionIsLongerThanIsKeptAtOnceItsBegi1d26', "That selection is longer than is kept at once: its beginning is here")); }
-      else toast((r && r.error) || Tx('SayThatPageCouldNotBeReadForSaving', "That page could not be read for saving"));
-    }, 60);
-  }
-  function keepFromHash() {
-    const m = /^#keep=([\s\S]*)$/.exec(location.hash); if (!m) return;
-    let raw = ''; try { raw = decodeURIComponent(m[1]); } catch (e) { return; }
-    history.replaceState(history.state, '', location.pathname + location.search);
-    if (!raw.trim() || raw.length > 40000) return;
-    try { sessionStorage.setItem('menchKeep', raw); } catch (e) { return; }
-    if (ME) keepWaiting(); else go(loginFor());
-  }
-  window.addEventListener('hashchange', composeFromHash);
-  window.addEventListener('hashchange', keepFromHash);
-  (window.MENCH_ME || get('/api/me')).then(r => { ME = (r && r.entity) || null; }, () => {}).then(() => { started = true; render(); composeFromHash(); keepFromHash(); });

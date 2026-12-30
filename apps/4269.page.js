@@ -40,14 +40,17 @@
   const inviteNow = () => { let v = ''; try { v = sessionStorage.getItem('mench.invite') || ''; } catch (e) { v = ''; } v = v || new URLSearchParams(location.search).get('invite') || ''; return /^[A-Za-z0-9]{1,55}$/.test(v) ? v : ''; };
   // the app a reader was on the way to, by the name Mench gives it, for the line that says why they are asked to sign in
   const bound = () => { const next = onward(); if (!next) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => appPath(v) === page); return k ? APP_VIEWS[k] : ''; };
-  const arrived = () => { const next = onward(); go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); keepWaiting(); };
+  const arrived = () => { const next = onward(); go(next || (ME ? '/@' + ME.handle : '/')); try { if (sessionStorage.getItem('menchCompose') || sessionStorage.getItem('menchKeep')) late('snapWaiting'); } catch (e) { /* a browser that keeps nothing */ } };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewEntity') + ' ' + esc(W('NewEntity')) + '</h2>'
     + '<p class="dim">' + Hx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", esc(contact)) + '</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
     + '<label for="jhandle">' + esc(W('entityhandle')) + '</label><div class="tagin"><span>@</span><input id="jhandle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayMadeFromYourNameIfLeftEmpty9q61', "made from your name if left empty") + '"></div>'
     + '<label for="jbio">' + esc(W('EntityBio')) + '</label><textarea class="field" id="jbio" name="bio" rows="3" maxlength="2000"></textarea>'
     + '<div class="row"><button class="btn">' + esc(W('login')) + '</button></div><p class="err" data-msg role="alert"></p></form>';
-  document.addEventListener('input', e => { if (e.target.id === 'jhandle') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; } });
+  document.addEventListener('input', e => { if (e.target.id === 'jhandle') { if (e.isTrusted) delete e.target.dataset.auto; const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; } });
+  // the handle is made from the name, until somebody types one, as that of a new entity is (apps/6198.page.js)
+  document.addEventListener('change', e => { if (e.target.id === 'jname') late('fromName', e.target); });
+  document.addEventListener('focusin', e => { if (e.target.id === 'jhandle' && !e.target.value.trim() && $('jname').value.trim()) late('fromName', $('jname')); });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-join]')) return;
     e.preventDefault();

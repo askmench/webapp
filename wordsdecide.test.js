@@ -30,7 +30,8 @@ const ACCEPTED = {
   own: ['/^(0|none)$/i', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(say|tray)\\.js$/',
     '/^@?personal$/i', '/^last (\\d{1,4})$/', '/,\\s*default$/i', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/^(followers|replies)$/i', '/^(followings|references)$/i', '/texts/',
-    '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const APP_VIEWS = \\{([^}]*)\\}/',      // how the page's code is written, which pageparts.js reads
+    '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const APP_VIEWS = \\{([^}]*)\\}/', '/const OPENS = \\{([^}]*)\\}/g',      // how the page's code is written, which pageparts.js reads
+    '/^#(compose|keep)=/',                                     // the addresses Mench for Chrome opens the site at
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
     '/\\{\\{today(?:([+-])(\\d{1,4}))?(?::(time|seconds|ms))?\\}\\}/gi',      // a day, as an intent that describes a connector asks for one
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],

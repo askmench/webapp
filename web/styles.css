@@ -4153,7 +4153,7 @@ the panel before the setting is added */
 .pfsum .late, .cchip.late, .cline.late, .cagenda li.late a { color: var(--red); } .pfsum .late b { color: inherit; } .cchip.task.late { background: color-mix(in srgb, var(--red) 12%, transparent); }
 .cstep { display: inline-flex; gap: 6px; }
 
-/* ---------- the Left Menu window (page/leftmenueditor.js) ----------
+/* ---------- the Left Menu window (apps/7661209.page.js) ----------
    One editor for every left menu: whose it is at the top, the menu itself at the left, as wide and with rows as tall as the
    real one, and at the right everything it can hold, by kind. On a phone it is one column, with the library in a sheet. */
 dialog.lm { width: min(1200px, calc(100vw - 32px)); max-width: none; height: min(880px, calc(100dvh - 32px)); max-height: none; padding: 0; overflow: hidden; border-radius: 18px; }
@@ -5370,7 +5370,7 @@ dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .aifon1 { margin-top: 10px; }
 @media (max-width: 640px) { .aif { grid-template-columns: minmax(0, 1fr); } .aifby { margin-left: 28px; width: calc(100% - 28px); } }
 
-/* Photos added to a form (page/photos.js): each small beside the others, with a cross that takes it out, and how far it is while it is on its way */
+/* Photos added to a form (apps/12524.page.js): each small beside the others, with a cross that takes it out, and how far it is while it is on its way */
 .phbox { display: grid; gap: 8px; justify-items: start; } .phlist { display: flex; flex-wrap: wrap; gap: 8px; }
 .phone { position: relative; width: 84px; height: 84px; margin: 0; } .phone > img, .phfilm { display: grid; place-items: center; width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); } .phfilm .ic { width: 22px; height: 22px; fill: var(--muted); } .phone.wait > img { opacity: .45; }
 .phpart { position: absolute; inset: auto 6px 6px; padding: 1px 0; border-radius: 6px; background: var(--bg); color: var(--ink); font-size: 11.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
@@ -5378,7 +5378,7 @@ dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .phadd { position: relative; } .phadd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; } .phadd:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .phbox .exsay { margin: 0; font-size: 13.5px; } .phbox .exsay.bad { color: var(--red); }
 
-/* Log Expense: the form of an expense, in its window. Its combobox and what is picked there are the other forms' of Reports too (page/homepick.js, page/saidapp.js) */
+/* Log Expense: the form of an expense, in its window. Its combobox and what is picked there are the other forms' of Reports too (page/homepick.js, apps/7938657.page.js) */
 .ex [hidden] { display: none !important; }
 .ex .exform { display: grid; gap: 14px; max-width: 560px; padding: 16px; }
 .ex .exf { display: grid; gap: 6px; }
@@ -5614,7 +5614,7 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .ivpick { display: grid; gap: 8px; } .ivpick > * { margin: 0; } .ivpick .pffind, .ivpick .fline { padding: 0; }
 @media (max-width: 640px) { .ivdoes .btn { padding-inline: 11px; white-space: nowrap; } .ivdoes .btn > svg, .ivdoes .btn > i { display: none; } .ivr { grid-template-columns: minmax(0, 1fr); } .ivcs { max-height: 26px; } .ivn { flex-wrap: wrap; } .ivnt { flex: 1 1 60%; } .ivwin .ivnow { margin-left: 31px; } .ivform .ivn { flex-wrap: wrap; } .ivform .ivnt { flex: 1 1 70%; } .ivform .ckis { margin-left: 0; } .ivform .ivnow { margin-left: auto; } .ivhead { display: none; } .ivtab th, .ivtab td { padding-inline: 8px; } }
 
-/* Reports (page/reports.js): how many are pending and how many are done, how each stands, and the windows of a new one, whose foot stays in sight */
+/* Reports (apps/7938657.page.reports.js): how many are pending and how many are done, how each stands, and the windows of a new one, whose foot stays in sight */
 .repsum { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14.5px; } .repsum a { padding: 4px 0; color: var(--muted); text-decoration: none; white-space: nowrap; } .repsum a b { font-weight: 650; font-variant-numeric: tabular-nums; } .repsum a[aria-current] { color: var(--ink); font-weight: 600; } .repsum a:hover { color: var(--ink); text-decoration: underline; }
 .tabbar2 > .btn[data-report] { margin-left: auto; } .saptab td .btn { white-space: nowrap; } .repwhen { white-space: nowrap; } .saptab .exdo { flex-wrap: nowrap; } .saptab .exdo .btn { padding-inline: 11px; white-space: nowrap; }
 .repst { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--st, var(--muted)); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -5626,7 +5626,7 @@ dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); } dialog.dlg:ha
 /* a home is found by typing: room under its field for what is found, where the window holds little else yet */
 .dlg .ex:has(.excombo:not([hidden])) { min-height: 300px; align-content: start; } .ckwin { display: grid; align-content: start; gap: 14px; }
 
-/* An app whose page is said on Mench (page/saidapp.js): its form, and what it lists. Its combobox and messages are Expenses' own (.ex) */
+/* An app whose page is said on Mench (apps/7938657.page.js): its form, and what it lists. Its combobox and messages are Expenses' own (.ex) */
 .sap .sapform { display: grid; gap: 16px; padding: 16px; }
 .sap .sapintro p { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 13.5px; line-height: 1.5; color: var(--ink); }
 .sap .sapf { display: grid; gap: 6px; max-width: 600px; margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -5661,7 +5661,7 @@ dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); } dialog.dlg:ha
 .sap .saptab th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .sap .saptab td { vertical-align: top; } .sap .saptab td:first-child { font-weight: 600; } .sap .saptab a { color: inherit; } .sap .saptab td small { color: var(--muted); }
 .sap .sapnone { padding: 6px 16px 24px; }
 @media (max-width: 690px) { .sap .sapfind select { flex: 1 1 calc(50% - 4px); max-width: none; min-width: 0; } }
-/* a list that is wider than its page (sapFit, page/saidapp.js), as on a phone: what a line is about first and how it stands beside it, the rest of it under that, each with what it is called, and what can be done about it at the end */
+/* a list that is wider than its page (sapFit, apps/7938657.page.js), as on a phone: what a line is about first and how it stands beside it, the rest of it under that, each with what it is called, and what can be done about it at the end */
 .saptw.stack { overflow: visible; } .stack .saptab thead { display: none; } .stack .saptab, .stack .saptab tbody { display: block; } .stack .saptab tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .stack .saptab td { order: 2; padding: 0; border: 0; font-size: 13px; } .stack .saptab td:empty { display: none; } .stack .saptab td.num { text-align: left; }
 .stack .saptab td:first-child { order: 0; flex: 1 1 50%; min-width: 0; padding: 0; font-size: 14.5px; color: var(--ink); } .stack .saptab tr::after { content: ''; order: 1; flex: 1 1 100%; margin-top: -3px; } .stack .saptab td[data-how=state] .reptwo { justify-items: end; text-align: right; } .stack .reptwo > small { min-width: 0; }
@@ -6330,7 +6330,7 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
   .ctxadd { grid-template-columns: minmax(0, 1fr) auto; } .ctxadd input { grid-column: 1 / -1; }
   .ctxhd .ctxtry { flex: 1 1 100%; } .ctxsum .ctxdo, .ctxgo .btn:last-child { margin-left: 0; }
 }
-/* What they are told (page/sendpreview.js): the row under the words of the writing window, and what it opens */
+/* What they are told (apps/7724804.page.js): the row under the words of the writing window, and what it opens */
 .spvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
 .spvrow .linkish { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; } .spvrow .linkish .ic { width: 11px; height: 11px; }
 .spvs { display: contents; } .spvs .ctxu { min-height: 26px; padding: 1px 10px; font-size: 13px; }
@@ -6535,7 +6535,7 @@ button.pmstm { border: 1px solid var(--line); cursor: pointer; } button.pmstm:ho
 @media (max-width: 700px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto 48px 32px; } .pmstm b, .pmstm small { display: none; } .pmstm .pmstn { display: inline; } }
 @media (max-width: 480px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; row-gap: 0; } .pmslt > * { grid-row: 1 / 3; } .pmslt > .pmsst { grid-area: 1 / 2; } .pmslt > .pmstm { grid-area: 2 / 2; justify-self: end; height: 24px; } .pmslt:has(> .pmsst > .pmsok) > .pmstm { grid-area: 1 / 2 / 3; } }
 .hint.nmail { padding: 16px 16px 20px; }      /* the foot of At Work: which emails they get */
-/* Send to a List (page/tolist.js) */
+/* Send to a List (apps/7817951.page.js) */
 .tldlg select.field { width: 100%; } .tlwho p { margin: 0 0 6px; } .tlwho ul { margin: 0 0 8px; padding: 0 0 0 18px; color: var(--muted); font-size: 14px; }
 .tlreads summary { cursor: pointer; font-weight: 600; } .tlreads pre { margin: 8px 0 0; padding: 12px 14px; max-height: 260px; overflow: auto; border-radius: 12px; background: var(--soft); font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tldlg h3 { margin: 6px 0; font-size: 15px; } .tlsent { list-style: none; margin: 0; padding: 0; } .tlsent li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }

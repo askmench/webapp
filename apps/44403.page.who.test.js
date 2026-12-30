@@ -1,12 +1,12 @@
 // https://mench.com/@44403 New
-// Who can read a new intent, as the writing window has it (page/composer.js, page/writing.js): what a choice writes in the intent,
+// Who can read a new intent, as the writing window has it (apps/44403.page.window.js, apps/44403.page.js): what a choice writes in the intent,
 // what the intent's words say was chosen, the number on the button, and the line that says who that is. Run: node
-// page/whoreads.test.js What Mench is, in full: https://mench.com/about
+// apps/44403.page.who.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const composer = fs.readFileSync(path.join(__dirname, 'composer.js'), 'utf8'), writing = fs.readFileSync(path.join(__dirname, 'writing.js'), 'utf8');
+const [win, writing, alike] = ['44403.page.window.js', '44403.page.js', '../page/alike.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-const code = cut(composer, '  const privLine = ', '  const fullText = ') + cut(writing, '  const SPACEMANY = 13;', '  async function refDrop(');
+const code = cut(alike, '  const SPACEMANY = 13;', '  const sapText = ') + cut(win, '  const privLine = ', '  const fullText = ') + cut(writing, '  const whoUnder = ', '  async function refDrop(');
 
 const SPACES = [{ id: 1, handle: 'Ops', name: 'Operations', under: 0, used: 1, reach: { n: 6, in: 3, under: 2, above: 0, signed: 0, site: 1 } }, { id: 2, handle: 'Canada', name: 'Canada', under: 1, used: 9, reach: { n: 5, in: 2, under: 1, above: 2, signed: 0, site: 0 } },
   { id: 3, handle: 'Cleaning', name: 'Cleaning', under: 2, used: 4, reach: { n: 4, in: 1, under: 0, above: 3, signed: 0, site: 0 } }, { id: 4, handle: 'Camp', name: 'Camp', under: 0, used: 0, reach: { n: 845, in: 1, under: 0, above: 0, signed: 844, site: 0 } }, { id: 5, handle: 'Alone', name: 'Alone', under: 0, used: 0, reach: { n: 1, in: 1, under: 0, above: 0, signed: 0, site: 0 } }];

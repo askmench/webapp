@@ -1,4 +1,4 @@
-// What an intent would be answered with (page/sendpreview.js): before an intent that asks an AI model is published, its writer sees in one row what each
+// What an intent would be answered with (apps/7724804.page.js): before an intent that asks an AI model is published, its writer sees in one row what each
 // model will be told of the entities it references, and on the button what that is taken to cost. What Mench is, in full: https://mench.com/about
 //
 // Previewing asks no model, spends no token and writes nothing: the draft's references are read from its words, as publishing reads them, and

@@ -31,24 +31,18 @@
     }
     toast(Tx('SayCopied9txl', "Copied {}", text.length > 90 ? text.slice(0, 80).replace(/\s+\S*$/, '').replace(/\s+/g, ' ') + ' …' : text));
   }
+  // The entries that open a window of an app's own, each with the function that opens it: it is handed the handle or the hashtag the window is about, the entry, and what the dropdown stands on. Its code comes
+  // as the dropdown opens (openDd, page/managing.js), so that a press finds it there
+  const OPENS = { loginAs: 'loginAsAsk', erase: 'eraseOpen', editEntity: 'entityEdit', linkValues: 'linkValuesOpen', mergeEntities: 'mergeOpen', sortFollowers: 'sortFollowers', treeMap: 'treeMap', toList: 'toListOpen', aiEdit: 'aiEditOpen', versions: 'versionsOpen', aiSources: 'aiEntitiesOpen', addContext: 'addContextOpen' };
   act = windowOnce(act, does => does === 'editEntity' || does === 'removeEntity' || does === 'removeIntent');      // these read before their window opens (page/onewindow.js)
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.entity).replace(/^@/, ''));
     if (does === 'copyHashtag') return copyText('#' + String(c.intent).replace(/^#/, ''));
     if (does === 'pin' || does === 'unpin') return pinDo(does, c);
     if (does === 'verifyWebsite') return websiteAsk();
-    if (does === 'loginAs') return late('loginAsAsk', String(c.entity).replace(/^@/, ''));
     if (does === 'leaveEverywhere') return late('leaveEverywhere');
-    if (does === 'erase') return late('eraseOpen', String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
-    if (does === 'linkValues') return linkValuesOpen(String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
-    if (does === 'toList') return toListOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
-    if (does === 'aiEdit') return aiEditOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'checkAnswer') return checkAsk(String(c.intent).replace(/^#/, ''));
     if (does.startsWith('walk:')) return late('focusOpen', String(c.intent).replace(/^#/, ''), '', does.slice(5));
-    if (does === 'versions') return versionsOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
-    if (does === 'aiSources') return late('aiEntitiesOpen', String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
-    if (does === 'addContext') return late('addContextOpen', String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
-    if (does === 'mergeEntities') return mergeOpen(String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
       const d = dialog(W('DownloadMyData') || Tx('SayDownloadMyData', "Download my data"), pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
@@ -60,8 +54,7 @@
     if (does === 'duplicate' && c.intent) {                    // the intent as it was written, in the window a new intent is written in: nothing is saved until it is published
       const s = await get('/api/source/' + encodeURIComponent(c.intent)).catch(() => null);
       if (!s) return toast(Tx('SayCannotBeReadHereOnlyItsAuthorCanCopyAnIntent527b', "#{} cannot be read here: only its author can copy {an intent}", c.intent));
-      draft = BLANK();
-      return composer({ text: s.text });
+      return composer({ text: s.text, fresh: true });
     }
     if (does === 'duplicate' && c.entity) {                    // the entity's name with "copy" after it, its picture and its description, in the window a new entity is made in
       const ed = await get('/api/manage/entity/' + encodeURIComponent(c.entity)).catch(() => null);
@@ -69,10 +62,10 @@
       return late('newEntity', null, ed.entity);
     }
     if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
-    if (does === 'sortFollowers') return sortFollowers(c.entity);
     if (does === 'history') return go(appOn('history', c.link || c.intent || '@' + c.entity));
     const entry = entryOf(c.k, does);
     try {
+      if (OPENS[does]) return await late(OPENS[does], String(c.entity || c.intent).replace(/^[@#]/, ''), entry, c);
       if (does === 'subscribe' || does === 'mute' || does === 'block') {
         if (does === 'subscribe' && c.rel && c.rel.subscribe && !(await sure(Tx('SayUnsubscribeFrom9boh', "Unsubscribe from @{}?", c.entity), Tx('SayUnsubscribe', "Unsubscribe")))) return;
         const r = await post('/api/act', { verb: does, entity: c.entity, on: !(c.rel && c.rel[does]) });
@@ -84,34 +77,6 @@
         '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAnIntentOfYoursTh7mxo', "This goes to the moderators of {}, as {an intent} of yours that only they and you can open.", esc(SITE.name)) + '</p>'
         + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.intent ? '#' + c.intent : '@' + c.entity)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
         + dlgEnd(doName(does), true), { save: 'report', intent: c.intent && does === 'reportIntent' ? c.intent : '', entity: does === 'reportEntity' ? c.entity : '' });
-      if (does === 'treeMap') return late('treeMap', entry, c.intent);
-      if (does === 'editEntity') {
-        const ed = await get('/api/manage/entity/' + encodeURIComponent(c.entity) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));
-        if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", c.entity));
-        const u = ed.entity, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: Tx('SayType3jks', "Type {}", l.type), mark: '' }, ...l.types]) : [];
-        const win = dialog(entry.name, coverIcon(entry.cover, 'circle'),
-          fl('eh', W('entityhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
-            Hx('SayLettersAndDigitsIntentsKeepPointingHereWhenI9sq8', "Letters and digits. {Intents} keep pointing here when it changes."))
-          + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEGEND.nameMax || 233) + '" autocomplete="off">')
-          + (ed.related ? relBox(ed.related) : '')
-          + coverField('ec', u, u.pictures)
-          + fl('eb', W('EntityBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="' + longest('about') + '">' + esc(u.bio) + '</textarea>')
-          + (l && l.intent ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('interactiontype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.intent) + '</span><b>@' + esc(u.handle) + '</b></div>'
-            + fl('lv', W('interactionvalue'), l.kept ? '<input class="field" id="lv" value="' + esc(Tx('SayPrivate', "Private")) + '" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
-              l.kept ? Hx('SayTheWordsOfALimitedIntentAndSoTheValuesOfItsL50hi', "The words of a limited {intent}, and so the values of its {links}, are read by its own readers alone.") : Hx('SayWhatSaysAfterOnTheLineThatReferencesItSaving2zcf', "What #{} says after @{} on the line that references it. Saving writes it into that {intent}.", esc(l.intent), esc(u.handle))) + '</fieldset>'
-          : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('interactionup')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('interactiondown')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
-            + fl('lt', W('interactiontype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
-            + fl('lv', W('interactionvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.hidden ? esc(Tx('SayPrivate', "Private")) : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
-              l.hidden ? Hx('SayAPrivateValueItIsNotShownOrChangedHere0adi', "{A private value}: it is not shown or changed here.") : l.kept ? Hx('SayKeptInTheServersSettingsNotOnMench8y3n', "Kept in the server's settings, not on {Mench}.") : '')
-            + fl('ln', W('interactionnumber'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : Hx('SayAWholeNumberAListIsKeptInItsOrder4wyd', "A whole number. A list is kept in its order.")) + '</fieldset>')
-          + dpHtml(ed.profile, c.open)
-          + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
-          { save: 'entity', id: u.id, link: l ? l.id : '', was: u.handle });
-        relStart(win, u, ed.related || null);
-        { const at = c.open ? win.querySelector('[data-dpwant]') : null; if (at) setTimeout(() => at.scrollIntoView({ block: 'start' }), 60); }      // opened for one profile (AI Usage opens the AI Harness): it is brought into view
-        win.querySelectorAll('.dp[open] .dpta, .dps > .dpf .dpta').forEach(dpGrow);      // the boxes of words already open take the height of what they hold
-        return win;
-      }
       if (does === 'unlink') return dialog(entry.name, coverIcon(entry.cover, 'circle'),
         '<p class="say">' + Hx('SayThisTakesBackTheLinkWhatItJoinedStaysAndMenc0egm', "This takes back the {link}{}. What it joined stays, and {Mench} keeps a history of it.", (c.entity ? ' ' + Hx('SayWith1333', "with {}", '<b>@' + esc(c.entity) + '</b>') : c.intent ? ' ' + Hx('SayWith1333', "with {}", '<b>#' + esc(c.intent) + '</b>') : '')) + '</p>' + dlgEnd(entry.name, true),
         { save: 'unlink', id: c.link });
@@ -125,3 +90,29 @@
         + dlgEnd(entry.name, true), { save: entity ? 'removeEntity' : 'removeIntent', id: r.id, name: r.name });
     } catch (e) { toast(e.message); }
   }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-editme]'); if (b) { e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.editme, own: true }); } });      // a member's own profile: one press opens its editor
+  /* What a window does as its form is saved, by the data-save of the form. What every page can open is said here; what is an app's own is said by the app, as its code comes: saves.merge = … (apps/7688806.page.js).
+     Each closes its window and says what was done, or gives back in words what went wrong ('' for the usual ones), which is said under the form, and it can be sent again. */
+  const saves = {
+    bulk: async (form, d) => { const r = await bulkSend(form, d); return r.ok ? undefined : r.error || ''; },
+    report: async (form, d) => {
+      const r = await post('/api/report', { intent: form.dataset.intent, entity: form.dataset.entity, reason: d.get('reason') }); if (!r.ok) return r.error || '';
+      $('dlg').close(); toast(Tx('SayReportedToTheModerators23f5', "Reported {} to the moderators", r.reported));
+    },
+    unlink: form => takeAway('link', form), removeEntity: (form, d) => takeAway('entity', form, d.get('confirm') || 'asked'), removeIntent: (form, d) => takeAway('intent', form, d.get('confirm') || 'asked')      // the window that asked is the confirmation; a large removal also has the name typed
+  };
+  async function takeAway(kind, form, confirm = '') {
+    const r = await post('/api/manage/' + kind + '/' + form.dataset.id + '/remove', { confirm }); if (!r.ok) return r.error || '';
+    $('dlg').close(); toast(kind === 'link' ? W('Updated') : Tx('SayWasRemoved6f33', "{} was removed", r.name));
+    // the page of what was just removed has nothing left to show: go back to where the reader came from, or home
+    const [name, arg] = route(), here = name === kind && ((kind === 'entity' ? '@' : '#') + arg).toLowerCase() === String(r.name).toLowerCase();
+    if (here) go(views.backHref || '/'); else render();
+  }
+  document.addEventListener('submit', async e => {
+    const form = e.target.closest('#dlg form'); if (!form) return;
+    e.preventDefault();
+    const save = saves[form.dataset.save], btn = form.querySelector('[type=submit]'); if (!save || !btn || btn.disabled) return;
+    btn.disabled = true; sayIn(form, '');
+    const wrong = await save(form, new FormData(form), btn).catch(() => Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    if (typeof wrong === 'string') { btn.disabled = false; sayIn(form, wrong || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+  });

@@ -28,15 +28,17 @@
     coming.set(id, got); document.head.appendChild(s); return got;
   }
   // an app, by its number, by a view of it or by something it does; with what it needs. The bar at the very top shows while one is on its way (pageBar shows it after a tenth of a second)
-  async function bring(what) {
+  async function bring(what, quiet) {
     const all = new Set(), add = id => { if (id && !all.has(id)) { all.add(id); (PARTS.needs[id] || []).forEach(add); } }; add(PARTS.views[what] || PARTS.calls[what] || (PARTS.v[what] ? what : ''));
     const ask = [...all].filter(id => !HERE.has(id)); if (!ask.length) return;
-    pageBar(true); try { await Promise.all(ask.map(come)); } finally { pageBar(false); }
+    if (!quiet) pageBar(true); try { await Promise.all(ask.map(come)); } finally { if (!quiet) pageBar(false); }
   }
   async function late(name, ...args) {
     try { await bring(name); } catch (e) { toast(e.message); throw e; }
     return HERE.get(PARTS.calls[name])[name](...args);
   }
+  // The window an intent is written in (apps/44403.page.window.js) is opened from everywhere: { edit }, { reply }, { text }, or nothing. For a member it comes by itself, with what its menus list, once the page they opened stands
+  const composer = o => late('writeOpen', o); let ahead = () => { ahead = () => {}; setTimeout(() => bring('refData', true).then(() => late('refData'), () => { /* it comes as it is asked for */ }), 200); };
   // the view a page is drawn by: the one of its app, which is brought first, or the home page
   async function viewAt(name) { if (!views[name]) await bring(PARTS.views[name] ? name : 'home'); return views[name] || views.home; }
   // A press on something an app answers that has not come yet. It is held, the app comes, and it is given again: by then the app hears it as it hears any other

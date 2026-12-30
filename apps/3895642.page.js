@@ -36,7 +36,7 @@
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
     if (b.hasAttribute('data-spage')) { sugp.done.add(handle); sugPageDraw(); sugLoad(); }
     else { sug.done.add(handle); sug.shown = Math.min(12, sug.all.length, sug.shown + 1); sugDraw(); }
-    if (b.hasAttribute('data-ai')) aiOpen(handle, true);
+    if (b.hasAttribute('data-ai')) late('aiOpen', handle, true);
     else if (route()[0] === 'entity') render();
   }, true);
   views.suggest = async () => { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; };

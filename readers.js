@@ -16,7 +16,7 @@
                                    signed up on its site does not read: @OnlyItsPeople. Said even in a reply that names its readers itself
 
    A reply that says itself who reads it stands as it is written. One its writer makes public is public: the window asks
-   first (page/composer.js), and a program says so (`public: true`).
+   first (apps/44403.page.window.js), and a program says so (`public: true`).
 
    How many people that is, is counted by the same rule (count), and said wherever a reply is written.
 

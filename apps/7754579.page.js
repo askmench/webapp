@@ -1,4 +1,3 @@
-  // https://mench.com/@7754579 Sort followers
   /* Sort followers (55 at most, one thin line each, in a window as tall as the screen): who follows an entity, put in order by
      hand. The newest first, by name or by handle with one press, or row by row (drag, or the arrows); Save numbers them 1, 2,
      3 ... on Mench, and every list of them reads that order. Reset order makes them unsorted again: the newest first. */

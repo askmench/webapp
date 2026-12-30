@@ -1,4 +1,3 @@
-  // https://mench.com/@7686812 Mass Edit Links
   /* Mass Edit Links: on an entity's page, every intent that references it that the member may change, with the value written after
      it on each line that starts with it, in one window. Save writes each intent that changed once, as the member, through the
      Intent Editor's rules (apps/7686812.js). An intent left as it was stays here with why. */
@@ -79,9 +78,9 @@
   });
   // Saving: the changed values, each with what it was when the window opened. What was saved is taken as the new start; an
   // intent left as it was says why under it, with its values still changed, to try again or put back.
-  async function linkValuesSave(form, btn) {
+  saves.linkvalues = async (form, d, btn) => {
     const changed = lvCount(form);
-    if (!changed.length) { btn.disabled = false; return sayIn(form, Tx('SayNothingWasChanged', "Nothing was changed")); }
+    if (!changed.length) return Tx('SayNothingWasChanged', "Nothing was changed");
     form.querySelectorAll('.lvwhy').forEach(p => p.remove());
     const changes = changed.map(i => ({ intent: i.closest('[data-lvtag]').dataset.lvtag, k: Number(i.dataset.lvk), was: i.dataset.was, value: i.value }));
     // a few intents at a time, so any number can be saved at once and the window says how far it is
@@ -92,13 +91,13 @@
       let x = null; try { x = await post('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.entity), { changes: changes.filter(c => part.has(c.intent)) }); } catch (err) { x = null; }
       if (x && x.ok) { r.values += x.values; r.done += x.done; r.skipped.push(...(x.skipped || [])); continue; }
       const why = (x && x.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again");
-      if (!r.done && !r.skipped.length) { lvCount(form); btn.disabled = false; return sayIn(form, why); }
+      if (!r.done && !r.skipped.length) { lvCount(form); return why; }
       r.skipped.push(...tags.slice(at).map(intent => ({ intent, why })));      // what was saved stays saved; the rest says why, and is there to save again
       break;
     }
     const left = new Map((r.skipped || []).map(x => [String(x.intent).toLowerCase(), x.why]));
     const said = r.values === 1 ? Tx('SaySaved1Value8i9p', "Saved 1 value") : Tx('SaySavedValuesInIntents2r7d', "Saved {} values in {} {intents}", n(r.values), n(r.done));
-    if (!left.size) { $('dlg').close(); toast(r.values ? said : Tx('SayNothingWasChanged', "Nothing was changed")); return render(); }
+    if (!left.size) { $('dlg').close(); toast(r.values ? said : Tx('SayNothingWasChanged', "Nothing was changed")); render(); return; }
     changed.forEach(i => { const li = i.closest('[data-lvtag]'); if (!left.has(li.dataset.lvtag.toLowerCase())) { i.value = i.value.trim(); i.dataset.was = i.value; } });
     form.querySelectorAll('[data-lvtag]').forEach(li => { const why = left.get(li.dataset.lvtag.toLowerCase()); if (why) li.insertAdjacentHTML('beforeend', '<p class="small lvwhy" role="note">' + esc(why) + '</p>'); });
     lvCount(form);
@@ -106,4 +105,4 @@
     $('dlg').dataset.dirty = '1';
     sayIn(form, (r.values ? said + '. ' : '') + (left.size === 1 ? Tx('SayOneIntentWasLeftAsItWasWhyIsUnderIt8ja5', "One {intent} was left as it was: why is under it") : Tx('SayIntentsWereLeftAsTheyWereWhyIsUnderEach023p', "{} {intents} were left as they were: why is under each", n(left.size))));
     const first = form.querySelector('.lvwhy'); if (first) first.scrollIntoView({ block: 'center' });
-  }
+  };

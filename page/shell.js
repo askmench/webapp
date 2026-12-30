@@ -295,7 +295,7 @@
     else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
     if (!sug.all && chromeMenu.foot && wdgOn('whotofollow')) sugLoaded(); else sugDraw();
     recentDraw(); aiChatsShow(); widgetsDraw();
-    if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 200);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
+    if (ME) ahead();
     menuNums(); menuPaint();
     chromeAt = name; railDraw(); tools(); lookOwn(); designOwn();
     $('intentbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : '';

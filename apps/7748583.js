@@ -42,7 +42,7 @@ const MENUS = Object.assign({
   FirstStepsList: { _: 'tips', people: 'FirstStepsListFollowThreePeople', tags: 'FirstStepsListFollowAHashtag', ai: 'FirstStepsListConnectAnAIModel',
     photo: 'FirstStepsListAddYourPhoto', intents: 'FirstStepsListWriteYourFirstNote' },
   AppStoreGroups: { _: 'tips', live: 'AppStoreGroupsLive', ready: 'AppStoreGroupsReadyToBuild', waiting: 'AppStoreGroupsWaiting', retire: 'AppStoreGroupsToRetire' },
-  // the Left Menu window (page/leftmenueditor.js): whose menu it changes, who it is seen as, how it is shown, and the parts of its library beside the kinds of apps (@AppKinds)
+  // the Left Menu window (apps/7661209.page.js): whose menu it changes, who it is seen as, how it is shown, and the parts of its library beside the kinds of apps (@AppKinds)
   LeftMenuWhose: { _: 'names tips', own: 'LeftMenuWhoseMine', site: 'LeftMenuWhoseEveryone', space: 'LeftMenuWhoseASpace' },
   LeftMenuSeenAs: { it: 'LeftMenuSeenAsWhoItIsFor', visitor: 'LeftMenuSeenAsAVisitor', member: 'LeftMenuSeenAsAMember', space: 'LeftMenuSeenAsASpace', person: 'LeftMenuSeenAsAPerson' },
   LeftMenuViews: { open: 'LeftMenuViewsOpen', slim: 'LeftMenuViewsMinimized', phone: 'LeftMenuViewsOnAPhone' },
@@ -53,7 +53,7 @@ const MENUS = Object.assign({
   DaysOfTheWeek: { _: 'names values' },
   DaysInShort: { _: 'names values' }
 }, ...fs.readdirSync(__dirname).filter(f => /^\d+\.menus\.js$/.test(f)).map(f => require('./' + f)));
-// The bar of the New window (page/writing.js) has several levels, and its entries do things by themselves: the code
+// The bar of the New window (apps/44403.page.js) has several levels, and its entries do things by themselves: the code
 // knows these by the handles they were born with, and whatever else somebody places in it is referenced when it is pressed.
 const BARS = { NewNoteMenu: ['NewNoteAdd', 'NewNoteUpload', 'NewNoteToSource', 'NewNoteToNote', 'NewNoteEmoji', 'NewNoteGIF', 'NewNoteReply', 'NewNoteAIReplies', 'NewNoteWho', 'NewNoteAsAnswered', 'NewNotePublic', 'NewNoteForTeam', 'NewNoteJustMe'],
   // how the AI an intent asks is to answer it, in groups small enough to choose from on a phone. A command is one because it stands under @AICommands: here is only where the window shows it

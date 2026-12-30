@@ -1,13 +1,9 @@
-  // https://mench.com/@44403 New
   /* ---------- writing an intent ---------- */
   const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '', poll: null });
   let draft = BLANK();                                      // kept while you move around the site, so a half-written intent is not lost
-  const TRIGGER = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
   const sg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
   const grow = ta => { ta.style.height = 'auto'; ta.style.height = Math.max(120, ta.scrollHeight + 2) + 'px'; };
-  const trigger = ta => { if (ta.selectionStart !== ta.selectionEnd) return null; const upto = ta.value.slice(0, ta.selectionStart), m = TRIGGER.exec(upto); return m ? { sign: m[3], q: m[4], from: upto.length - m[4].length } : null; };
   function closeSug() { sg.open = false; sg.items = []; sg.seq++; const box = $('sug'); if (box) { box.hidden = true; box.innerHTML = ''; } }
-  const tip = text => '<li class="tip">' + text + '</li>';
   async function suggest(ta) {
     const t = trigger(ta), box = $('sug');
     if (!box) return;
@@ -75,7 +71,7 @@
   }
   /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
      Every entry is read from Mench: the marks from its type tree, the forms and the AI apps from its own lists. */
-  let refRead = null, refHeld = null;
+  let refRead = null, refHeld = null; const refHas = got => { refHeld = got; wi.tips = got.tips; refPics(); };      // (wi.tips: page/glance.js)
   // What the menus list is kept in this browser as well, so they open at once from the first press, and read afresh behind them
   // each time the page is loaded: only the marks and the forms' settings, nothing of the member's own. It is one light read,
   // /api/writemenu, which also says what each entry of every menu is: its information button shows that at once (wiOpen), and the
@@ -86,14 +82,13 @@
     if (refRead) return refRead;
     let kept = null; try { kept = JSON.parse(localStorage.getItem(REF_KEY) || 'null'); } catch (e) { kept = null; }
     if (kept && !(kept.s && Array.isArray(kept.s.kinds) && kept.tips)) kept = null;
-    if (kept && Date.now() - (Number(kept.at) || 0) < 600000) { refHeld = kept; refPics(); return (refRead = Promise.resolve(kept)); }      // read in the last ten minutes: not asked again
+    if (kept && Date.now() - (Number(kept.at) || 0) < 600000) { refHas(kept); return (refRead = Promise.resolve(kept)); }      // read in the last ten minutes: not asked again
     const fresh = ask('/api/writemenu').then(m => {
       if (!m || !Array.isArray(m.kinds)) { if (!refHeld) refRead = null; return refHeld; }
-      refHeld = { at: Date.now(), s: { kinds: m.kinds }, fs: m.fs || { forms: {} }, tips: m.tips || {} };
-      refKeep(refHeld); refPics();
+      refHas({ at: Date.now(), s: { kinds: m.kinds }, fs: m.fs || { forms: {} }, tips: m.tips || {} }); refKeep(refHeld);
       refRead = Promise.resolve(refHeld); return refHeld;
     }, () => { if (!refHeld) refRead = null; return refHeld; });
-    if (kept) { refHeld = kept; refPics(); return (refRead = Promise.resolve(kept)); }      // older: shown at once, and read afresh behind it
+    if (kept) { refHas(kept); return (refRead = Promise.resolve(kept)); }      // older: shown at once, and read afresh behind it
     return (refRead = fresh);
   };
   // the pictures the menus show (an AI app's logo, a form's picture), loaded ahead so a menu opens with them drawn
@@ -119,7 +114,6 @@
   // everything of the AI list an intent can ask: the apps, each of their versions, and the entries that ask several of them
   const aiEntries = () => { const l = wLists().ai; return l ? l.items.flatMap(u => [u, ...(u.versions || [])]) : []; };
   // the member's own spaces, read when the window opens so its button and its menu are there at once, and again after five minutes
-  const mySpaces = { at: 0, list: null, read: null };
   const spaceData = () => {
     if (mySpaces.list && Date.now() - mySpaces.at < 300000) return Promise.resolve(mySpaces.list);
     if (!mySpaces.read) mySpaces.read = get('/api/spaces?reads=1').then(r => { mySpaces.read = null; if (r && Array.isArray(r.list)) { mySpaces.list = r.list.filter(w => w.handle && !w.shut && !w.archived); mySpaces.at = Date.now(); reachHeld.clear(); const ta = $('ta'); if (ta) lockSync(ta.value); } return mySpaces.list; }, () => { mySpaces.read = null; return mySpaces.list; });
@@ -166,60 +160,8 @@
   // An entry of the writing bar's menus: pointing at it opens nothing. What it is waits behind the info button at its
   // right, which says it in a line or two (the entity's description, never the whole card): on the pointer over that button,
   // and on a press, so a phone has it too.
-  // How long a model has been out, on the left of the information icon, with the exact date it was released on hovering
-  // over it. In days, counted from the day Mench keeps (@ReleasedOn, UTC).
-  const wage = v => { if (!v.released) return ''; const t = Date.parse(v.released + 'T00:00:00Z'); if (isNaN(t)) return '';
-    // in days, months and years: "New" on its first day, then 1D, 2D, 3D, then 1M, 2M from a month on, then 1Y, 2Y from a
-    // year on. Months and years are counted on the calendar, in UTC, as the day is kept.
-    const now = new Date(), r = new Date(t), d = Math.max(0, Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - t) / 86400000));
-    const months = Math.max(0, (now.getUTCFullYear() - r.getUTCFullYear()) * 12 + now.getUTCMonth() - r.getUTCMonth() - (now.getUTCDate() < r.getUTCDate() ? 1 : 0));
-    const said = d < 1 ? Tx('SayNew', "New") : months < 1 ? Tx('SayD76zi', "{}D", d) : months < 12 ? Tx('SayM0wz0', "{}M", months) : Tx('SayY04cy', "{}Y", Math.floor(months / 12));
-    const day = new Date(v.released + 'T12:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), tip = Tx('SayReleasedOn33cj', "Released on {}", day);
-    return '<span class="wage" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + esc(said) + '</span>'; };
   const wrow = (attr, inner, handle, extra) => { const b = '<button type="button" role="menuitem" ' + attr + '>' + inner + '</button>';
     return handle ? '<div class="wline">' + b + (extra || '') + '<button type="button" class="winfo" data-winfo="' + esc(handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' : b; };
-  const wi = { tip: null, for: null, wait: 0 };
-  const wiClose = () => { clearTimeout(wi.wait); if (wi.tip) wi.tip.remove(); if (wi.for) wi.for.setAttribute('aria-expanded', 'false'); wi.tip = null; wi.for = null; };
-  async function wiOpen(b) {
-    if (wi.for === b && wi.tip) return;
-    wiClose();
-    const handle = b.dataset.winfo, tip = document.createElement('div'); tip.className = 'wtip'; tip.setAttribute('role', 'tooltip'); tip.id = 'wtip';
-    tip.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
-    (b.closest('dialog[open]') || document.body).appendChild(tip);
-    wi.tip = tip; wi.for = b; b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-describedby', 'wtip');
-    const place = () => { const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)), y = r.bottom + 6;
-      if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
-    place();
-    // a row that stands for an intent (an intent pinned in the left menu) names it as "#hashtag": what it is, is its title and its own words
-    const isIntent = handle[0] === '#', name = isIntent ? handle.slice(1) : handle;
-    // an entry of the writing window's menus: what it is came with the menus (refData), so it is said at once
-    const kept = !isIntent && refHeld && refHeld.tips ? refHeld.tips[name.toLowerCase()] : null;
-    if (kept) { tip.innerHTML = wiSay(kept[0], '@' + name, String(kept[1] || '').trim()); place(); return; }
-    const key = (isIntent ? '#' : '@') + name.toLowerCase(); let hit = gl.memo.get(key);
-    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (isIntent ? 'intent=' : 'entity=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
-    if (wi.tip !== tip) return;
-    const r = hit.r, about = r && (isIntent ? r.text : r.bio) ? String(isIntent ? r.text : r.bio).trim() : '';
-    tip.innerHTML = wiSay(isIntent ? (r && r.title && r.title !== '#' + r.intent ? r.title : '#' + name) : r && r.name ? r.name : '@' + name, (isIntent ? '#' : '@') + name, about);
-    place();
-  }
-  // what an information button says: the name, the reference, and a line or two of what it is
-  function wiSay(title, ref, about) {
-    const short = about.length > 320 ? about.slice(0, 320).replace(/\s+\S*$/, '') + '…' : about;
-    return '<b>' + esc(title) + '</b><code>' + esc(ref) + '</code>' + (short ? '<p>' + esc(short) + '</p>' : '<p class="dim">' + Hx('SayNoDescriptionYet', "No description yet") + '</p>');
-  }
-  document.addEventListener('click', e => {                 // a press opens it, and a second press, or one anywhere else, closes it
-    const b = e.target.closest('[data-winfo]');
-    if (b) { e.preventDefault(); e.stopPropagation(); return wi.for === b && wi.tip ? wiClose() : wiOpen(b); }
-    if (wi.tip && !e.target.closest('.wtip')) wiClose();
-  }, true);
-  document.addEventListener('mouseover', e => {             // on a screen with a pointer, resting on the button opens it
-    if (!window.matchMedia('(hover: hover)').matches) return;
-    const b = e.target.closest && e.target.closest('[data-winfo]');
-    if (b) { clearTimeout(wi.wait); if (wi.for !== b) wi.wait = setTimeout(() => { if (b.matches(':hover') && document.contains(b)) wiOpen(b); }, 200); return; }
-    if (wi.tip && !e.target.closest('.wtip')) { clearTimeout(wi.wait); wi.wait = setTimeout(() => { if (wi.for && !wi.for.matches(':hover') && !(wi.tip && wi.tip.matches(':hover'))) wiClose(); }, 200); }
-  });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && wi.tip) { e.preventDefault(); e.stopPropagation(); const b = wi.for; wiClose(); if (b) b.focus(); } }, true);      // Escape closes the tip alone: the window it stands over stays open, with what was changed in it
-  document.addEventListener('scroll', e => { if (wi.tip && !(e.target.closest && e.target.closest('.wtip'))) wiClose(); }, true);
   // The menu of the writing window is as tall as what it holds, a submenu opened in it included, so nothing in it has to be
   // scrolled to. Only where the screen is too short for the window with the whole menu in it does the menu keep to the room there
   // is and scroll inside itself.
@@ -437,10 +379,7 @@
      field finds a space at any level by the words of its name or its handle; Enter takes the first one found.
      The spaces a public intent is for are chosen the same way, on a page of their own that Public, for a space opens (`pub`): the two
      lists hold the same names, and stand never in sight together, so that nobody opens to everyone what they meant to keep. */
-  const SPACEMANY = 13;
-  const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const whoUnder = x => (mySpaces.list || []).filter(k => k.under === x.id);
-  const whoWay = (x, list = mySpaces.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
   // one space, ticked where it is `on`, among the ones chosen; `flat`: out of the tree, so it says which spaces it is under
   function whoSpace(x, on, pub, flat) {
     const is = t => on.some(p => p.id === t.id), below = t => whoUnder(t).some(k => is(k) || below(k)), kids = flat ? [] : whoUnder(x), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = pub ? null : x.reach, has = is(x), id = (pub ? 'wpub' : 'wspace') + x.id, sign = pub ? '+' : '';
@@ -709,17 +648,6 @@
     el.querySelectorAll('.wsrw').forEach(b => b.setAttribute('aria-checked', String(b.classList.contains('on'))));
   }
   const setsIn = box => !box ? [] : box.dataset.form === 'ai' ? aiSetsOf() : setsOf(box.dataset.form);
-  // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
-  const SET_KINDS = {
-    decimal: { type: 'text', mode: 'decimal', ok: v => /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number"), put: v => v.replace(/,/g, '') },
-    percent: { type: 'text', mode: 'decimal', ok: v => /^\d+(\.\d+)?%?$/.test(v) && parseFloat(v) <= 100, bad: () => Tx('SayEnterAPercentageFrom0To1002pcl', "Enter a percentage, from 0 to 100"), put: v => v.replace(/%$/, '') },
-    url: { type: 'url', hold: 'https://', ok: v => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), bad: () => Tx('SayEnterAWebAddressThatStartsWithHttps31or', "Enter a web address that starts with https://") },
-    email: { type: 'email', ok: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), bad: () => Tx('SayEnterAnEmailAddress', "Enter an email address") },
-    phone: { type: 'tel', ok: v => /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7, bad: () => Tx('SayEnterAPhoneNumber', "Enter a phone number") },
-    date: { type: 'date', ok: v => /^\d{4}-\d{2}-\d{2}$/.test(v), bad: () => Tx('SayChooseADay', "Choose a day") },
-    time: { type: 'datetime-local', ok: v => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v), bad: () => Tx('SayChooseADayAndATime', "Choose a day and a time"), put: v => v.replace('T', ' ').slice(0, 16), read: v => String(v).replace(' ', 'T') },
-    boolean: { pick: true, ok: v => v === 'yes' || v === 'no', bad: () => Tx('SayChooseYesOrNo', "Choose yes or no") },
-    text: { type: 'text', ok: v => v.length > 0 && v.length <= 200, bad: () => Tx('SayEnterUpTo200Characters76k6', "Enter up to 200 characters") } };
   const setKind = x => x && x.kind ? SET_KINDS[x.kind.k] || SET_KINDS.text : null;      // (k: what the page calls its data type, apps/4592.js)
   // (one value is asked for at a time, in whichever panel its setting is)
   const setsShut = () => document.querySelectorAll('.wsets .wsval').forEach(v => { v.hidden = true; v.innerHTML = ''; v.dataset.set = ''; });

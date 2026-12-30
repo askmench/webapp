@@ -7,7 +7,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-pmsloop]'); if (!b) return;
     e.preventDefault();
-    draft = BLANK(); await composer();
+    await composer({ fresh: true });
     const ta = $('ta'); if (!ta) return;
     // every day at 10:00 UTC, private to its writer: theirs to change before they publish it
     ta.value = Tx('SayKeepUpToDate2ii2', "Keep @{} up to date", b.dataset.pmsloop) + '\n@' + (H('Loops') || 'Loops') + ' 0 10 * * *\n@' + b.dataset.pmsloop + (ME ? '\n;@' + ME.handle : '') + '\n';

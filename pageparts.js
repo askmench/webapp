@@ -95,7 +95,7 @@ function bare(src) {
 const bareCss = (/** @type {string} */ css) => css.replace(/("(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*')|\/\*[^]*?\*\//g, (all, text) => text || '').replace(/\s*\n\s*/g, '\n').replace(/^\n/, '');
 /* What the page has to know of the apps' parts, read out of the parts (page/bring.js):
      views    which app draws a view: the lines of a part that begin with `views.<name> =`
-     calls    which app has a function that another part calls late: late('taskOpen', …), or that a form of it is handed to once it was walked (then and made in apps/<id>.forms.js)
+     calls    which app has a function that another part calls late: late('taskOpen', …), or that an entry of a dropdown opens (OPENS in page/act.js), or that a form of it is handed to once it was walked (then and made in apps/<id>.forms.js)
      press    which app answers something that can be pressed and that another part draws: a [data-…] it looks for with closest or matches. Not one that the shared parts or whoever draws it answer too, or keep a value in
      needs    the apps that are to come with an app, since its parts say their names (page/needs.json) */
 /** @returns {{ views: Record<string, string>, calls: Record<string, string>, press: Record<string, string>, needs: Record<string, string[]> }} */
@@ -106,7 +106,7 @@ function map(root = __dirname) {
     if (id) for (const line of text.split('\n')) { const m = /^  (?:async )?(?:function|const|let) ([\w$]+)/.exec(line); if (m) has.set(m[1], id); if (/^  \S/.test(line)) for (const v of all(/(?:^  |; )views\.(\w+) = /g, line)) out.views[v] = id; }
     return [id, { text, looks: new Set(all(/\[(data-[a-z0-9-]+)(?=[\]=~^$*|])/g, looks)), draws: new Set(all(/(?<![[\w-])(data-[a-z0-9-]+)(?=[=\s>'"])/g, text)),
       own: new Set([...all(/['",]\s*[\w.#-]*\[(data-[a-z0-9-]+)/g, looks), ...all(/\bdataset\.([A-Za-z0-9]+)/g, text).map(k => 'data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()))]) }]; }));
-  for (const { text } of of.values()) for (const first of all(/(?<![\w$.])late\(([^,)]*)/g, text)) for (const name of all(/'([\w$]+)'/g, first)) if (has.has(name)) out.calls[name] = has.get(name);
+  for (const { text } of of.values()) for (const first of [...all(/(?<![\w$.])late\(([^,)]*)/g, text), ...all(/const OPENS = \{([^}]*)\}/g, text)]) for (const name of all(/'([\w$]+)'/g, first)) if (has.has(name)) out.calls[name] = has.get(name);
   for (const f of fs.readdirSync(path.join(root, 'apps')).filter(f => /^\d+\.forms\.js$/.test(f))) for (const { then, made } of Object.values(require(path.join(root, 'apps', f)))) for (const name of [then, made]) if (has.has(name)) out.calls[name] = has.get(name);
   for (const [id, { looks }] of of) if (id) for (const a of looks) if (!of.get('').own.has(a) && [...of].some(([by, x]) => by !== id && x.draws.has(a) && !x.own.has(a))) out.press[a] = id;
   return out;

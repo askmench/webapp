@@ -113,3 +113,69 @@
     : '<span class="agrsig hand ' + (cls || '') + '">' + esc(name) + '</span>';
   // how the reader's calendar is set, once Calendar has said it (apps/44349.page.js)
   const cal = { set: null, open: false };
+  const dpHeld = (apps, widgets) => Tx('SayAppsWidgets6dfc', "{} {apps}, {} {widgets}", n(apps), n(widgets));      // what a site's left menu holds, in numbers alone
+  // On a reply that offers a new version of an intent of the reader's: a press that opens it beside the intent
+  const offerOf = p => !p.offers || !ME ? '' : '<div class="trn aeoffer">' + icon('feather') + '<span>' + (p.offers.taken ? Hx('SayYouTookWordsFromThisVersionInto8pm9', "You took words from this {version} into {}.", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>') : Hx('SayANewVersionOfYourIntent4aoq', "A new {version} of your {intent} {}", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>')) + '</span>'
+    + (p.offers.taken ? '' : '<button type="button" class="btn line small" data-aeoffer="' + esc(p.hashtag) + '" data-to="' + esc(p.offers.to) + '">' + Hx('SaySeeWhatItChanges', "See what it changes") + '</button>') + '</div>';
+  const TRIGGER = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
+  const trigger = ta => { if (ta.selectionStart !== ta.selectionEnd) return null; const upto = ta.value.slice(0, ta.selectionStart), m = TRIGGER.exec(upto); return m ? { sign: m[3], q: m[4], from: upto.length - m[4].length } : null; };
+  const tip = text => '<li class="tip">' + text + '</li>';
+  // the member's own spaces, as the window New read them last (apps/44403.page.js, spaceData): a change to one has them read again (at: 0)
+  const mySpaces = { at: 0, list: null, read: null };
+  // How long a model has been out, on the left of the information icon, with the exact date it was released on hovering
+  // over it. In days, counted from the day Mench keeps (@ReleasedOn, UTC).
+  const wage = v => { if (!v.released) return ''; const t = Date.parse(v.released + 'T00:00:00Z'); if (isNaN(t)) return '';
+    // in days, months and years: "New" on its first day, then 1D, 2D, 3D, then 1M, 2M from a month on, then 1Y, 2Y from a
+    // year on. Months and years are counted on the calendar, in UTC, as the day is kept.
+    const now = new Date(), r = new Date(t), d = Math.max(0, Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - t) / 86400000));
+    const months = Math.max(0, (now.getUTCFullYear() - r.getUTCFullYear()) * 12 + now.getUTCMonth() - r.getUTCMonth() - (now.getUTCDate() < r.getUTCDate() ? 1 : 0));
+    const said = d < 1 ? Tx('SayNew', "New") : months < 1 ? Tx('SayD76zi', "{}D", d) : months < 12 ? Tx('SayM0wz0', "{}M", months) : Tx('SayY04cy', "{}Y", Math.floor(months / 12));
+    const day = new Date(v.released + 'T12:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), tip = Tx('SayReleasedOn33cj', "Released on {}", day);
+    return '<span class="wage" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + esc(said) + '</span>'; };
+  // What a reply is called: Mench's name for it, Public Reply, where everyone will read it; a reply to a limited intent is kept to
+  // that intent's readers (readers.js), so it is not called public
+  const replyWord = limited => limited ? Tx('SayReply', "{Reply}") : W('PublicReply');
+  // the mark a reply opens with, as Mench has it; `as`: 'CommunityNotes', an intent that says another is not right
+  const replyMark = as => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };
+  // Spaces, as somebody chooses among them, and who reads what is kept to some: in more than SPACEMANY, the list is searched
+  const SPACEMANY = 13;
+  const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const whoWay = (x, list = mySpaces.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
+  const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
+  /* Who can open an intent kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
+     placed in one of them (`in`), in a space above, in a space under, signed up on its site, or administering the whole one. The number is of everyone who can
+     read the intent, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
+     are in none of the spaces that were chosen: that is when an intent reaches further than its writer may think. */
+  const reachHeld = new Map();
+  // known of one space; asked of the server for several, once, and `then` is called when it is there
+  function reachFor(ps, only, then) {
+    const one = ps.length === 1 && ps[0].reach, key = ps.map(x => x.handle.toLowerCase()).sort().join(',') + (only ? '!' : '');
+    if (one) return only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one;
+    if (ps.length && !reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/spaces/reach?to=' + encodeURIComponent(ps.map(x => x.handle).join(',')) + (only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); then(); }); }
+    return reachHeld.get(key) || null; }
+  const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseSpaces85qn', "{} in these {spaces}", n(r.in))),
+    r.under && (r.under === 1 ? Tx('Say1InASpaceUnder89ti', "1 in {a space} under") : Tx('SayInSpacesUnder3uzr', "{} in {spaces} under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InASpaceAbove97wh', "1 in {a space} above") : Tx('SayInSpacesAbove2mvy', "{} in {spaces} above", n(r.above))),
+    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the {site}") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the {site}", n(r.site)))].filter(Boolean));
+  const sapText = t => esc(t || '').replace(/\n/g, '<br>');
+  const sapDay = d => { if (!/^\d{4}-\d{2}-\d{2}/.test(d || '')) return d || ''; const [y, m, dd] = d.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+  // something to be counted: its picture, its name, and how many
+  function sapThing(name, about, v, data, cover, does = 'data-sapstep') {
+    const step = (sign, way) => '<button type="button" class="btn small line" ' + does + '="' + way + '" aria-label="' + (way > 0 ? Hx('SayOneMore60db', "One more {}", esc(name)) : Hx('SayOneFewer8w0b', "One fewer {}", esc(name))) + '">' + sign + '</button>';
+    return '<div class="sapitem' + (Number(v) > 0 ? ' on' : '') + '"' + data + '>' + (cover ? '<span class="sappic">' + coverIcon(cover, 'box') + '</span>' : '') + '<span class="sapname"><b>' + esc(name) + '</b>' + (about ? '<small>' + sapText(about) + '</small>' : '') + '</span><span class="sapstep">' + step('−', -1)
+      + '<input class="field" type="text" inputmode="decimal" maxlength="12" value="' + esc(String(v || '')) + '" placeholder="0" aria-label="' + Hx('SayHowMany6war', "How many {}", esc(name)) + '">' + step('+', 1) + '</span></div>';
+  }
+  // what a day, a time of it, or an hour is written in
+  const sapType = x => (x.time ? (x.kind === 'date' ? 'datetime-local' : 'time') : x.kind);
+  // the day a choice of a day stands for, for the home that was picked: the day its next guest checks out (which can be chosen at any time: with none booked, its day comes later), or today
+  const sapWhen = (out, home, today) => !out ? sapDay((home && home.day) || today) : !home ? '' : home.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : home.next ? sapDay(home.next) : Tx('SayNoneIsBookedYetItGetsItsDayAsSoonAsOneIs4us6', "None is booked yet. It gets its day as soon as one is");
+  // several of a list, each ticked, or `one` of a long one: it is narrowed by what is typed, and what is ticked stays in sight
+  const sapSomes = new Map();
+  function sapSome(tag, rows, on, one) {
+    sapSomes.set(tag, { rows, one }); return '<div class="sapsome" data-sapsome="' + esc(tag) + '">' + (rows.length > 8 ? '<div class="excombo">' + icon('search') + '<input class="field" type="search" data-sapsomeq autocomplete="off" placeholder="' + Hx('SayTypePartOfItsName', "Type part of its name") + '" aria-label="' + Hx('SayTypePartOfItsName', "Type part of its name") + '"></div>' : '')
+      + (rows.length > 1 && !one ? '<label class="saptick sapevery"><input type="checkbox" data-sapevery><span><b>' + Hx('SayAllOfThese', "All of these") + '</b></span></label>' : '') + '<div class="sapticks">' + sapTicks(tag, on, '') + '</div></div>';
+  }
+  const sapTicks = (tag, on, typed) => { const words = low(typed).split(/\s+/).filter(Boolean); const { rows, one } = sapSomes.get(tag); return rows.filter(x => on.includes(x.h) || words.every(w => low([x.t, x.nick, x.address, x.parent, x.about].join(' ')).includes(w))).map(x => '<label class="saptick"><input type="' + (one ? 'radio" name="sapone' : 'checkbox') + '" value="' + esc(x.h) + '"' + (on.includes(x.h) ? ' checked' : '') + '><span><b>' + esc(x.t) + '</b>' + (x.address || x.parent || x.about ? '<small>' + esc([x.address, x.parent, x.about].filter(Boolean).join(' · ')) + '</small>' : '') + '</span></label>').join('') || '<p class="dim">' + Hx('SayNothingOnTheListFits', "Nothing on the list fits") + '</p>'; };
+  // (ticked or unticked, it is told to whatever drew it: this form, or the walk through a tree)
+  const sapTicked = box => { const shown = [...box.querySelectorAll('.sapticks input')], every = box.querySelector('[data-sapevery]'); if (every) { const k = shown.filter(x => x.checked).length; every.checked = !!k && k === shown.length; every.indeterminate = !!k && k < shown.length; } box.dispatchEvent(new CustomEvent('sapsome', { bubbles: true, detail: { tag: box.dataset.sapsome, on: shown.filter(x => x.checked).map(x => x.value) } })); };
+  document.addEventListener('input', e => { if (!e.target.matches || !e.target.matches('[data-sapsomeq]')) return; const box = e.target.closest('[data-sapsome]'), at = box.querySelector('.sapticks'); at.innerHTML = sapTicks(box.dataset.sapsome, [...at.querySelectorAll('input:checked')].map(x => x.value), e.target.value); });
+  document.addEventListener('change', e => { const box = e.target.closest && e.target.closest('[data-sapsome]'); if (!box || !['checkbox', 'radio'].includes(e.target.type)) return; if (e.target.matches('[data-sapevery]')) for (const x of box.querySelectorAll('.sapticks input')) x.checked = e.target.checked; sapTicked(box); });

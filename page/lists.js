@@ -57,6 +57,7 @@
     for (const b of found) { if (b.dataset.auto) continue; b.dataset.auto = '1'; b.classList.add('automore'); if (b.tagName === 'BUTTON') b.textContent = Tx('SayLoadingMore4lxg', "Loading more…"); autoEye.observe(b); }
   }
   if (autoEye) new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) autoWatch(n); }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', e => { const nu = e.target.closest('[data-newentity]'); if (nu) { e.preventDefault(); e.stopPropagation(); late('newEntity', nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); } }, true);
   document.addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
     if (busy()) return;

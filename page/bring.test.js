@@ -37,7 +37,7 @@ test('every name an app says is there when it runs', () => {
   }
   assert.deepStrictEqual(wrong, []);
   // what is called late is a function an app has, and every page has the app that draws it
-  const late = [...page.code().matchAll(/(?<![\w$.])late\(([^,)]*)/g)].flatMap(m => [...m[1].matchAll(/'([\w$]+)'/g)].map(x => x[1])), pages = JSON.parse('[' + /const PAGES = \[([^\]]*)\]/.exec(page.code())[1].replace(/'/g, '"') + ']');
+  const late = [...page.code().matchAll(/(?:(?<![\w$.])late\(|const OPENS = \{)([^)}]*)/g)].map(m => (m[0].startsWith('late') ? [m[0], m[1].split(',')[0]] : m)).flatMap(m => [...m[1].matchAll(/'([\w$]+)'/g)].map(x => x[1])), pages = JSON.parse('[' + /const PAGES = \[([^\]]*)\]/.exec(page.code())[1].replace(/'/g, '"') + ']');
   assert.deepStrictEqual([...new Set(late)].filter(n => !said.calls[n] && !['listing', 'booking'].includes(n)), [], 'called late, and no app has it at its top');
   for (const [n, id] of Object.entries(said.calls)) { const s = all.get(id).has.get(n), d = s.declarations && s.declarations.find(x => x.id.name === n); assert.ok(/Function/.test(s.type) || /Function|CallExpression/.test(d.init.type), n + ' is no function'); }
   assert.deepStrictEqual(pages.filter(v => !said.views[v] && !['operations', 'financials'].includes(v)), [], 'pages that no part draws');      // (those two are nothing but their tabs)

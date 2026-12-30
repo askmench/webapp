@@ -20,7 +20,7 @@
 //   @HTMLInputTypes          how each data type is typed in: the value of the link that lists the type there
 //   @UniversalDynamicInputs  fields every entity has
 //   @DataMenuApps            a site's left menu: said here, how much it holds, and changed in a window of its own
-//                            (apps/3904759.js, page/leftmenueditor.js: one editor for every menu)
+//                            (apps/3904759.js, apps/7661209.page.js: one editor for every menu)
 //
 // Who reads and writes a profile: the entity itself, and whoever may change any entity and read private values (rights.js). A value is kept as
 // the earlier platform kept it, on the link, where the site shows it to those alone. A choice

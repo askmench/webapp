@@ -1,4 +1,3 @@
-  // https://mench.com/@3467924 AI Models
   /* ---------- AI apps: connecting one with your own key ----------
      Following an AI app (an entity under @AIApps) opens this window. The member pastes an API key of their own; the server
      tries it with the service and, if it is accepted, keeps it on a connection of the member's, locked. From then on an intent of theirs

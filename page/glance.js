@@ -82,4 +82,47 @@
   // a span that behaves as one: reached with Tab, pressed with Enter or the space bar
   const peekBtn = (c, inner, label, inLink) => '<' + (inLink ? 'span role="button" tabindex="0"' : 'button type="button"') + ' class="pk" data-peek="' + esc(JSON.stringify(c)) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + inner + '</' + (inLink ? 'span' : 'button') + '>';
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('span[data-peek]')) { e.preventDefault(); e.stopPropagation(); peekOpen(e.target); } }, true);
-
+  /* ---------- an information button: what an entry of a menu is ----------
+     A button with an i at the end of a row (data-winfo: a handle, or "#hashtag"), in the menus of the window New and in the Left Menu Editor: resting on it, or a press, says the entry's name
+     and a line or two of what it is. What the menus of New hold came with them (wi.tips, apps/44403.page.js) and is said at once. */
+  const wi = { tip: null, for: null, wait: 0, tips: {} };
+  const wiClose = () => { clearTimeout(wi.wait); if (wi.tip) wi.tip.remove(); if (wi.for) wi.for.setAttribute('aria-expanded', 'false'); wi.tip = null; wi.for = null; };
+  async function wiOpen(b) {
+    if (wi.for === b && wi.tip) return;
+    wiClose();
+    const handle = b.dataset.winfo, tip = document.createElement('div'); tip.className = 'wtip'; tip.setAttribute('role', 'tooltip'); tip.id = 'wtip';
+    tip.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
+    (b.closest('dialog[open]') || document.body).appendChild(tip);
+    wi.tip = tip; wi.for = b; b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-describedby', 'wtip');
+    const place = () => { const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)), y = r.bottom + 6;
+      if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
+    place();
+    // a row that stands for an intent (an intent pinned in the left menu) names it as "#hashtag": what it is, is its title and its own words
+    const isIntent = handle[0] === '#', name = isIntent ? handle.slice(1) : handle;
+    const kept = !isIntent && wi.tips[name.toLowerCase()];
+    if (kept) { tip.innerHTML = wiSay(kept[0], '@' + name, String(kept[1] || '').trim()); place(); return; }
+    const key = (isIntent ? '#' : '@') + name.toLowerCase(); let hit = gl.memo.get(key);
+    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (isIntent ? 'intent=' : 'entity=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
+    if (wi.tip !== tip) return;
+    const r = hit.r, about = r && (isIntent ? r.text : r.bio) ? String(isIntent ? r.text : r.bio).trim() : '';
+    tip.innerHTML = wiSay(isIntent ? (r && r.title && r.title !== '#' + r.intent ? r.title : '#' + name) : r && r.name ? r.name : '@' + name, (isIntent ? '#' : '@') + name, about);
+    place();
+  }
+  // what an information button says: the name, the reference, and a line or two of what it is
+  function wiSay(title, ref, about) {
+    const short = about.length > 320 ? about.slice(0, 320).replace(/\s+\S*$/, '') + '…' : about;
+    return '<b>' + esc(title) + '</b><code>' + esc(ref) + '</code>' + (short ? '<p>' + esc(short) + '</p>' : '<p class="dim">' + Hx('SayNoDescriptionYet', "No description yet") + '</p>');
+  }
+  document.addEventListener('click', e => {                 // a press opens it, and a second press, or one anywhere else, closes it
+    const b = e.target.closest('[data-winfo]');
+    if (b) { e.preventDefault(); e.stopPropagation(); return wi.for === b && wi.tip ? wiClose() : wiOpen(b); }
+    if (wi.tip && !e.target.closest('.wtip')) wiClose();
+  }, true);
+  document.addEventListener('mouseover', e => {             // on a screen with a pointer, resting on the button opens it
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    const b = e.target.closest && e.target.closest('[data-winfo]');
+    if (b) { clearTimeout(wi.wait); if (wi.for !== b) wi.wait = setTimeout(() => { if (b.matches(':hover') && document.contains(b)) wiOpen(b); }, 200); return; }
+    if (wi.tip && !e.target.closest('.wtip')) { clearTimeout(wi.wait); wi.wait = setTimeout(() => { if (wi.for && !wi.for.matches(':hover') && !(wi.tip && wi.tip.matches(':hover'))) wiClose(); }, 200); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && wi.tip) { e.preventDefault(); e.stopPropagation(); const b = wi.for; wiClose(); if (b) b.focus(); } }, true);      // Escape closes the tip alone: the window it stands over stays open, with what was changed in it
+  document.addEventListener('scroll', e => { if (wi.tip && !(e.target.closest && e.target.closest('.wtip'))) wiClose(); }, true);

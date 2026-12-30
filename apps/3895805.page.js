@@ -43,7 +43,7 @@
         interactions += r.interactions || 0; const box = f.querySelector('[data-ailimit="' + CSS.escape(l.to) + '"]'); if (box) box.dataset.was = l.value;
       }
       for (const x of feats) {                                // each AI feature turned on or off, or given to another model (apps/3895805.js)
-        const r = await post('/api/ai/feature', x); if (ME && r.autos) ME.autos = r.autos;      // (which of them the New window asks: page/composer.js)
+        const r = await post('/api/ai/feature', x); if (ME && r.autos) ME.autos = r.autos;      // (which of them the New window asks: apps/44403.page.window.js)
         if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
         interactions += r.interactions || 0;
       }

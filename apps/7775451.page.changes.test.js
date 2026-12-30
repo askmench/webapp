@@ -1,10 +1,10 @@
-// What changed between a text and other versions of it (page/changes.js): its parts, the text put together again from what was
-// chosen, and the words marked. Run: node page/changes.test.js
+// What changed between a text and other versions of it (apps/7775451.page.changes.js): its parts, the text put together again from what was
+// chosen, and the words marked. Run: node apps/7775451.page.changes.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const C = new Function('esc', fs.readFileSync(path.join(__dirname, 'changes.js'), 'utf8') + '\nreturn { chPieces, chParts, chWhole, chMarks };')(esc);
+const C = new Function('esc', fs.readFileSync(path.join(__dirname, '7775451.page.changes.js'), 'utf8') + '\nreturn { chPieces, chParts, chWhole, chMarks };')(esc);
 let passed = 0; const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 const NOTE = 'Check the flat on arrival. Ask Nadine for the code if the door does not open.\n\nVacuum every floor, also under the beds. Mop the hard floors after that.\n- Restock the kitchen\n- Restock the bathroom\n#CleanFloors\n\n1. Take photos of every room when you are done. Lock up.';
 const ONE = 'Check the flat on arrival. If the door does not open, ask Nadine for the code.\n\nVacuum every floor, also under the beds, then mop the hard floors.\n- Restock the kitchen\n- Restock the bathroom\n#CleanFloors\n\n1. Photograph every room when done. Lock up.';

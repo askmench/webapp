@@ -1,4 +1,3 @@
-  // https://mench.com/@7661209 Left Menu Editor
   /* The Left Menu window: one editor for every left menu. It opens from the cog at the foot of the open menu, for every signed-in member, and from a site's own settings.
 
        at the top    whose menu it is: the member's own, everyone's on this site, or a space's; and who sees it, in one line. Whoever
@@ -63,7 +62,7 @@
     // the apps that open on an intent or an entity and have no page of their own: each asks which, and can be put in again with another
     const opening = () => { const all = apps(); return r.openers.filter(a => a.asks && !all.has(low('@' + a.handle))).map(a => ({ ...a, asks: true })); };
     const adds = (x, more = '') => { if (x.view === false) return '<li class="lma lmbare" data-abare="' + esc(itself(x)) + '">' + art(x) + '<span class="lmn">' + esc(x.name) + '</span>' + more + info(x) + '<small class="dim">' + Hx('SayNoViewOfItsOwn', "No {view} of its own") + '</small></li>';
-      const had = x.asks ? null : inIt(x.key), on = !!had; return '<li class="lma" data-a="' + esc(x.key) + '">' + art(x) + '<span class="lmn">' + esc(x.name) + marks(x) + '</span>' + more + info(x)
+      const had = x.asks ? null : inIt(x.key), on = !!had; return '<li class="lma" data-lma="' + esc(x.key) + '">' + art(x) + '<span class="lmn">' + esc(x.name) + marks(x) + '</span>' + more + info(x)
       + '<button type="button" class="lmadd" data-lmadd aria-pressed="' + on + '"' + (x.held || (had && had.stays) ? ' disabled' : '') + ' aria-label="' + (on ? Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) : Hx('SayAddToTheMenu5gjc', "Add {} to the menu", esc(x.name))) + '">' + icon(on ? 'check' : 'plus') + '</button></li>'; };
     const ofApp = a => ({ key: '@' + a.handle, name: a.name, cover: a.cover, gated: a.gated, hidden: a.hidden, held: a.held, about: a.about, asks: a.asks }), turns = (w, more = '') => '<li class="lma" data-aw="' + esc(w.handle) + '">' + art(ofW(w)) + '<span class="lmn">' + esc(w.name) + '</span>' + more + info(ofW(w)) + '<button type="button" class="lmesw" role="switch" aria-checked="' + w.on + '" data-lmturn aria-label="' + esc(w.name) + '"><i></i></button></li>';
     // the words typed, where they stand in what an app says of itself, with a little of what is around them
@@ -109,7 +108,7 @@
       for (const b of d.querySelectorAll('[data-lmsave]')) b.disabled = !on; for (const b of d.querySelectorAll('.lmreset')) { b.hidden = isStd(); b.querySelector('small').textContent = changed$(); }
       for (const b of d.querySelectorAll('.lmchanges')) b.innerHTML = many ? (many === 1 ? Hx('Say1Change2x1p', "1 change") : Hx('SayChanges0z5o', "{} changes", n(many))) + ' · <button type="button" class="linkish" data-lmundo>' + Hx('SayUndo', "Undo") + '</button>' : ''; };
     // drawn again after each change; the keyboard stays where it was, on the same button of the same row, or of the row that took its place
-    const draw = () => { const f = document.activeElement, li = f && d.contains(f) ? f.closest('li') : null, attr = li && ['data-k', 'data-w', 'data-a', 'data-aw'].find(a => li.hasAttribute(a)), key = attr && li.getAttribute(attr), cls = f && f.className.split(' ').find(c => ['lmx', 'lmegrip', 'lmadd', 'lmesw', 'winfo'].includes(c)), i = li ? [...li.parentNode.children].indexOf(li) : -1, ol = li && li.closest('.lmlist, .lmwl') ? '.' + li.parentNode.className.split(' ').pop() : '';
+    const draw = () => { const f = document.activeElement, li = f && d.contains(f) ? f.closest('li') : null, attr = li && ['data-k', 'data-w', 'data-lma', 'data-aw'].find(a => li.hasAttribute(a)), key = attr && li.getAttribute(attr), cls = f && f.className.split(' ').find(c => ['lmx', 'lmegrip', 'lmadd', 'lmesw', 'winfo'].includes(c)), i = li ? [...li.parentNode.children].indexOf(li) : -1, ol = li && li.closest('.lmlist, .lmwl') ? '.' + li.parentNode.className.split(' ').pop() : '';
       drawMenu(); drawLib(); drawFoot(); if (!li || !cls) return;
       const same = [...d.querySelectorAll('[' + attr + ']')].find(x => x.getAttribute(attr) === key) || (ol && $d(ol) ? $d(ol).children[Math.min(i, $d(ol).children.length - 1)] : null), b = same && (same.querySelector('.' + cls) || same.querySelector('button')); if (b) b.focus({ preventScroll: true }); };
     /* ---- changing it ---- */
@@ -174,7 +173,7 @@
       if (y > b.bottom - 34) box.scrollTop += 8; else if (y < b.top + 34) box.scrollTop -= 8;
       const rows = [...ol.children].filter(li => li.dataset.k); let at = rows.findIndex(li => { const q = li.getBoundingClientRect(); return y < q.top + q.height / 2; }); if (at < 0) at = rows.length;
       carry.line = carry.line || Object.assign(document.createElement('li'), { className: 'lmline' }); if (rows[at] !== carry.line.nextElementSibling || !carry.line.isConnected) ol.insertBefore(carry.line, rows[at] || null); carry.at = at; };
-    d.addEventListener('pointerdown', e => { const li = e.target.closest('.lma[data-a]'); if (!li || e.pointerType === 'touch' || e.button !== 0 || e.target.closest('button') || innerWidth <= 690) return; const x = found(li.dataset.a); if (x && !x.asks && !asks && !inIt(x.key)) carry = { x, li, x0: e.clientX, y0: e.clientY, at: -1, id: e.pointerId }; });
+    d.addEventListener('pointerdown', e => { const li = e.target.closest('.lma[data-lma]'); if (!li || e.pointerType === 'touch' || e.button !== 0 || e.target.closest('button') || innerWidth <= 690) return; const x = found(li.dataset.lma); if (x && !x.asks && !asks && !inIt(x.key)) carry = { x, li, x0: e.clientX, y0: e.clientY, at: -1, id: e.pointerId }; });
     d.addEventListener('pointermove', e => { if (!carry || e.pointerId !== carry.id) return; if (!(e.buttons & 1)) return endCarry();
       if (!carry.ghost) { if (Math.hypot(e.clientX - carry.x0, e.clientY - carry.y0) < 5) return; wiClose(); if (view === 'phone' || as !== 'it') { view = view === 'phone' ? 'open' : view; as = 'it'; seen = null; $d('[data-lmas]').value = 'it'; drawMenu(); } carry.ghost = document.createElement('div'); carry.ghost.className = 'lmghost'; carry.ghost.innerHTML = art(carry.x) + '<span>' + esc(carry.x.name) + '</span>'; d.appendChild(carry.ghost); d.classList.add('lmcarry'); }
       e.preventDefault(); carry.ghost.style.transform = 'translate(' + (e.clientX + 6) + 'px,' + (e.clientY - 16) + 'px)'; aim(e.clientX, e.clientY); });
@@ -196,7 +195,7 @@
       if (t.matches('[data-lmspace]')) { who = t.value; look(); } });
     d.addEventListener('keydown', e => {
       if (waysBox && waysBox.box.contains(e.target)) { const all = [...waysBox.box.children], i = all.indexOf(e.target); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); waysShut(true); } else if (e.key === 'Tab') waysShut(); else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); } return; }
-      if (e.key === 'Enter' && e.target.matches('[data-lmfind]')) { e.preventDefault(); const b = [...d.querySelectorAll('.lmfound [data-lmadd][aria-pressed="false"]')][0]; if (b) toggle(b.closest('li').dataset.a); }
+      if (e.key === 'Enter' && e.target.matches('[data-lmfind]')) { e.preventDefault(); const b = [...d.querySelectorAll('.lmfound [data-lmadd][aria-pressed="false"]')][0]; if (b) toggle(b.closest('li').dataset.lma); }
       if (e.key === 'Enter' && e.target.matches('[data-lmperson]')) { e.preventDefault(); const b = $d('[data-lmsee]'); if (b) b.click(); }
       if ((e.key === 'Delete' || e.key === 'Backspace') && e.target.matches('.lmegrip')) { const li = e.target.closest('li'); e.preventDefault(); if (li.dataset.k) drop(now.list.find(x => x.key === li.dataset.k)); else turnW(li.dataset.w, false); } });
     d.addEventListener('click', async e => { const at = q => e.target.closest(q); if (Date.now() - let$ < 300 && !at('button')) return;
@@ -213,7 +212,7 @@
       if (at('[data-winfo]') || at('.wtip')) return;
       if (li && li.dataset.abare) return say(Tx('SayHasNoViewOfItsOwnSoItCannotBeInALeftMenu3ft9', "{} has no {view} of its own, so it cannot be in {a left menu}", li.dataset.abare));
       if (li && li.dataset.aw) return turnW(li.dataset.aw, !now.widgets.find(w => w.handle === li.dataset.aw).on);
-      if (li && li.dataset.a && !(at('[data-lmadd]') && at('[data-lmadd]').disabled)) return toggle(li.dataset.a);
+      if (li && li.dataset.lma && !(at('[data-lmadd]') && at('[data-lmadd]').disabled)) return toggle(li.dataset.lma);
       if (at('[data-lmsave]')) return done(all$());
       if (at('[data-lmreset]') && await sure(Tx('SayResetToDefault', "Reset to default") + '?', Tx('SayReset', "Reset"), r.of === 'own' ? Tx('SayWhatYouPinnedHereGoesAndSoDoesTheOrderYouGav04hw', "What you pinned here goes, and so does the order you gave it.") : Tx('SayItsEntriesTheirOrderAndItsWidgetsGoWhatPeopl0gm1', "Its entries, their order and its {widgets} go. What people pinned in menus of their own stays."))) {
         if (r.saved) return done({ reset: true }); d.close(); toast(Tx('SayTheDefaultMenuIsRestored', "The default menu is restored")); }      // (with nothing of its own saved there is nothing to take back)
@@ -222,14 +221,3 @@
   }
   // the cog, for whoever may change a menu here; and the line about a site's left menu in its settings, which opens the window on that site's
   document.addEventListener('click', e => { const b = e.target.closest('[data-mymenu]'); if (!b) return; e.preventDefault(); if (b.dataset.mymenu) menuEdit({ of: 'site', site: b.dataset.mymenu }); else if (menuMine()) menuEdit(); });
-  // A new space: an entity like any other, in the same window as a new entity, written by the member who makes it and
-  // placed under @Space with its maker as its first member.
-  function newSpace() {
-    if (!ME) return go(loginFor());
-    dialog(Tx('SayNewSpace', "New {space}"), pic('workspace', 'folder-open'),
-      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
-      + fl('nu_handle', W('entityhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
-      + coverField('nu_cover', { cover: 'far fa-folder-open', name: '' }, true)
-      + fl('nu_bio', W('EntityBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
-      + dlgEnd(Tx('SayMakeTheSpace', "Make the {space}")), { save: 'newspace' });
-  }

@@ -1,8 +1,7 @@
-  // https://mench.com/@7723500 AI Edit
   /* AI Edit (apps/7723500.js): from an intent's dropdown, for a member who connected an AI model. The window asks what to do (one of
      Mench's options, words of the member's own, or both), which of their models write, up to three side by side, and whether the
      intents inside the intent are written again with it. Nothing is asked of a model until they press.
-     What came back stands beside the intent, part by part (page/changes.js): each changed part is chosen by a press on the words that
+     What came back stands beside the intent, part by part (apps/7775451.page.changes.js): each changed part is chosen by a press on the words that
      are better, the intent's own or one model's, and what did not change is only shown. From there the member goes on ("now shorter"),
      writes in it by hand, saves what is left as the intent's new version, or publishes it as their reply, which leaves the intent as it
      is. A version somebody offered on an intent of theirs opens in the same window, with nothing asked of a model.
@@ -89,7 +88,7 @@
     return d;
   }
   // The window opens on the intent, or on a version somebody offered of it (`offer`: the reply that offers it)
-  async function aiEditOpen(tag, entry, offer) {
+  async function aiEditOpen(tag, entry, c, offer) {
     Object.assign(ae, { tag, entry: entry || null, data: null, all: null, opt: 0, say: '', to: [''], inside: false, busy: '', said: '', rounds: [], at: -1, more: '', hand: '', asking: false, wait: null, turn: ae.turn + 1 });
     const d = dialog(aeTitle(), aeCover(), '<p class="say dim">' + Hx('SayReading8m1r', "Reading #{}…", esc(tag)) + '</p>' + dlgEnd(''), {}), turn = ae.turn;
     d.addEventListener('close', () => { d.classList.remove('wide', 'aedlg', 'aefull'); ae.data = null; ae.rounds = []; ae.turn++; }, { once: true });      // the next window opens at its own width
@@ -183,7 +182,4 @@
       d.dataset.dirty = ''; d.close(); toast(Tx('SayPublishedAsYourReplyTo2k92', "Published as your {reply} to #{}", tag), '/' + x.hashtag, '#' + x.hashtag); render();
     }
   });
-  // On a reply that offers a new version of an intent of the reader's: a press that opens it beside the intent
-  const offerOf = p => !p.offers || !ME ? '' : '<div class="trn aeoffer">' + icon('feather') + '<span>' + (p.offers.taken ? Hx('SayYouTookWordsFromThisVersionInto8pm9', "You took words from this {version} into {}.", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>') : Hx('SayANewVersionOfYourIntent4aoq', "A new {version} of your {intent} {}", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>')) + '</span>'
-    + (p.offers.taken ? '' : '<button type="button" class="btn line small" data-aeoffer="' + esc(p.hashtag) + '" data-to="' + esc(p.offers.to) + '">' + Hx('SaySeeWhatItChanges', "See what it changes") + '</button>') + '</div>';
-  document.addEventListener('click', e => { const b = e.target.closest('[data-aeoffer]'); if (!b) return; e.preventDefault(); e.stopPropagation(); aiEditOpen(b.dataset.to, null, b.dataset.aeoffer); }, true);
+  document.addEventListener('click', e => { const b = e.target.closest('[data-aeoffer]'); if (!b) return; e.preventDefault(); e.stopPropagation(); aiEditOpen(b.dataset.to, null, null, b.dataset.aeoffer); }, true);

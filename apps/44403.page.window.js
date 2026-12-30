@@ -1,11 +1,6 @@
-  // https://mench.com/@44403 New
   /* ---------- writing in a window over the page ----------
      A new intent, a reply and a change to an intent are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
-  const replyMark = (as = draft.as) => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };      // as: 'CommunityNotes', an intent that says another is not right
-  // What a reply is called: Mench's name for it, Public Reply, where everyone will read it; a reply to a limited intent is kept to
-  // that intent's readers (readers.js), so it is not called public
-  const replyWord = limited => limited ? Tx('SayReply', "{Reply}") : W('PublicReply');
   const replyIs = () => draft.as ? W(draft.as) : replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
   /* Who can read an intent is said by a button of the bar, and its menu is one choice (a reply starts with the readers of the intent
      it answers, and the last choice follows its member to every device).
@@ -40,7 +35,6 @@
   }
   const whoKeeps = w => { const marks = [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].map(m => m.toLowerCase()); return !!draft.keep && !draft.pub && draft.keep.lines.every(l => marks.includes(markOfLine(l).toLowerCase())); };      // a reply's readers are, among others, those of the intent it answers
   const whoPub = w => w.others.length || w.ps.length || w.mine ? [] : w.pub;      // the spaces it is for, while everyone can read it
-  const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
   const whoMarks = w => whoList(w.others.map(x => x.name && x.mark.startsWith(';@') ? x.name : x.mark + (x.type ? ' (' + x.type + ')' : '')));
   const whoNames = w => [...w.ps.map(x => x.name || x.handle), ...w.others.map(x => x.name || x.mark.slice(2))];
   const whoWord = w => w.others.length ? (w.others.every(x => x.mark.startsWith(';@')) ? whoNames(w).join(', ') : Tx('SayLimited', "Limited")) : w.ps.length ? whoNames(w).join(', ') : w.mine ? W('NewNoteJustMe')
@@ -48,24 +42,10 @@
   const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisIntentYouAdministratorsAndWhoe3hgo', "Who can read this {intent}: you, {administrators} and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
     : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisIntentTheMembersOf4h13', "Who can read this {intent}: the {members} of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisIntentOnlyYouAndAdministrators5mcn', "Who can read this {intent}: only you and {administrators}")
     : w.pub.length ? Tx('SayWhoCanReadThisIntentEveryoneItBelongsTo4849', "Who can read this {intent}: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisIntentEveryone2u48', "Who can read this {intent}: everyone");
-  /* Who can open an intent kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
-     placed in one of them (`in`), in a space above, in a space under, signed up on its site, or administering the whole one. The number is of everyone who can
-     read the intent, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
-     are in none of the spaces that were chosen: that is when an intent reaches further than its writer may think. */
-  const reachHeld = new Map();
-  // known of one space; asked of the server for several, once, and `then` is called when it is there
-  function reachFor(ps, only, then) {
-    const one = ps.length === 1 && ps[0].reach, key = ps.map(x => x.handle.toLowerCase()).sort().join(',') + (only ? '!' : '');
-    if (one) return only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one;
-    if (ps.length && !reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/spaces/reach?to=' + encodeURIComponent(ps.map(x => x.handle).join(',')) + (only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); then(); }); }
-    return reachHeld.get(key) || null; }
   // a reply that says the readers of the intent it answers, each of them and nobody else: the server counted them (readers.js, count)
   const whoAs = w => !!draft.reply && !!draft.keep && !draft.pub && draft.keep.lines.length === w.ps.length + w.others.length + (w.mine ? 1 : 0) && whoKeeps(w);
   const reachOf = w => { const far = !!draft.reply && !!draft.keep && !!draft.keep.stop && draft.keep.stop !== onlyLine();      // (no further than who runs the space)
     return w.ps.length && !w.others.length && !far ? reachFor(w.ps, w.only, () => { const ta = $('ta'); if (ta) lockSync(ta.value); }) : whoAs(w) && draft.keep.n ? { n: draft.keep.n } : null; };
-  const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseSpaces85qn', "{} in these {spaces}", n(r.in))),
-    r.under && (r.under === 1 ? Tx('Say1InASpaceUnder89ti', "1 in {a space} under") : Tx('SayInSpacesUnder3uzr', "{} in {spaces} under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InASpaceAbove97wh', "1 in {a space} above") : Tx('SayInSpacesAbove2mvy', "{} in {spaces} above", n(r.above))),
-    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the {site}") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the {site}", n(r.site)))].filter(Boolean));
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
     if (r.n < 2) return Tx('SayOnlyYouCanReadThis', "Only you can read this");
@@ -151,7 +131,7 @@
     e.preventDefault(); const w = whoOf(ta.value); if (only) return whoPick(whoSaid(w.ps.map(x => x.handle), !w.only), true);
     const pub = add.dataset.whoadd[0] === '+', h = add.dataset.whoadd.replace('+', ''), hs = (pub ? whoPub(w) : w.ps).map(x => x.handle), rest = hs.filter(x => x.toLowerCase() !== h.toLowerCase());
     whoPick(whoSaid(rest.length < hs.length ? rest : [...hs, h], w.only && !pub, pub), true); });
-  const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is an intent that names the intent it answers
+  const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark(draft.as) + draft.reply : text;      // a reply is an intent that names the intent it answers
   function composeForm() {
     // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New
     // opens with the title still to write above a reference, comes after it)
@@ -331,8 +311,8 @@
   }
   /* Drafts and scheduling. A new intent can be kept for later or given a time to be published. Both are kept on
      Mench, read by their writer alone; the list opens under the writing bar. */
-  composer = windowOnce(composer, o => !!(o && o.edit));    // an intent to change is read before the window opens (page/onewindow.js)
-  async function composer(o = {}) {
+  writeOpen = windowOnce(writeOpen, o => !!(o && o.edit));    // an intent to change is read before the window opens (page/onewindow.js)
+  async function writeOpen(o = {}) {
     if (!ME) return go(loginFor());
     if (o.edit) {
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
@@ -344,7 +324,7 @@
       // its end unless the intent has it already, and nothing is written until its writer presses Publish
       if (o.addLine) { const line = String(o.addLine).trim(); if (line && !String(draft.text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase())) draft.text = String(draft.text || '').replace(/\s+$/, '') + '\n' + line; }
     } else if (o.reply) { if (draft.reply !== o.reply || (draft.as || '') !== (o.as || '')) draft = { ...BLANK(), reply: o.reply, as: o.as || '', lim: !!o.limited }; }
-    else if (draft.edit || draft.reply) draft = BLANK();
+    else if (draft.edit || draft.reply || o.fresh) draft = BLANK();      // fresh: what was begun before is not gone on with
     if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about an intent)
     if (!draft.edit && !draft.reply) draft.open = /^\/[a-z0-9]{1,55}\/$/.test(String(o.open || '')) ? o.open : '';      // opened from Drive's plus: the address the intent opens at once it is published (/sheet/), else none
     draft.who = whoFresh() && !/(^|[\s(\[{"'])[;:_]@[A-Za-z0-9_]/.test(draft.text || '') ? whoKept() : '';      // a new intent starts with who read the last one: Just me or a space (whoDue)
@@ -379,9 +359,7 @@
 
   }
   document.addEventListener('click', e => {
-    const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newentity]');
-    if (r) { e.preventDefault(); e.stopPropagation(); return composer({ reply: r.dataset.replyTo, limited: r.dataset.limited === '1' }); }
-    if (nu) { e.preventDefault(); e.stopPropagation(); return late('newEntity', nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); }
-    if (e.target.closest('[data-compose]')) { e.preventDefault(); e.stopPropagation(); composer(); }
+    const r = e.target.closest('[data-reply-to]'); if (!r && !e.target.closest('[data-compose]')) return;
+    e.preventDefault(); e.stopPropagation(); writeOpen(r ? { reply: r.dataset.replyTo, limited: r.dataset.limited === '1' } : {});
   }, true);
 

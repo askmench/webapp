@@ -104,3 +104,19 @@
     spaceSave(w, () => ({ space: w.handle, ...(d.wssetting ? { do: 'settings', [d.wssetting]: el.value } : d.wsrole ? { do: 'role', member: d.wsrole, role: el.value } : { do: on ? 'close' : 'open' }) }),
       () => toast(d.wssetting ? Tx('SaySaved', "Saved") : d.wsrole ? Tx('SayRoleChanged', "Role changed") : on ? Tx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it") : Tx('SayOpenToTheSpacesAboveIt', "Open to the {spaces} above it")));
   });
+  // A new space: an entity like any other, in the same window as a new entity, written by the member who makes it and
+  // placed under @Space with its maker as its first member.
+  async function newSpace() {
+    if (!ME) return go(loginFor());
+    const cover = await late('coverField', 'nu_cover', { cover: 'far fa-folder-open', name: '' }, true);
+    dialog(Tx('SayNewSpace', "New {space}"), pic('workspace', 'folder-open'),
+      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
+      + fl('nu_handle', W('entityhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
+      + cover
+      + fl('nu_bio', W('EntityBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
+      + dlgEnd(Tx('SayMakeTheSpace', "Make the {space}")), { save: 'newspace' });
+  }
+  saves.newspace = async (form, d) => {
+    const r = await post('/api/spaces', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') }); if (!r.ok) return r.error || '';
+    $('dlg').close(); toast(Tx('SayNewSpace', "New {space}"), '/@' + r.handle, '@' + r.handle); go(appOn('tasks', '@' + r.handle));
+  };

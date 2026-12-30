@@ -89,7 +89,7 @@
   const fxEcho = tag => { const p = fxIntent(tag), picked = () => fx.path.some(x => fxChoice(fxIntent(x.tag)) && fxAns(x.tag).picks.includes(tag)); return !!p && fxApp() ? picked() : !!p && !p.input && !p.invoice && !p.unsold && !p.wait && !(p.files || []).length && picked() && !fxWords(p); };
   /* A form of an app (apps/6016312.trees.js on the server says so, and how each step is answered). It is walked as any tree, but nothing is written on the way: what is filled in stays here until its end, where all of it is shown once
      more and sent to the app, as the form on the app's own page is. What that page picks and counts with is what is picked and counted with here: a home (page/homepick.js), one of a list, how many of each thing, photos
-     (page/photos.js). The things that are counted under one heading stand on its slide together. */
+     (apps/12524.page.js). The things that are counted under one heading stand on its slide together. */
   const fxApp = () => (fx.data && fx.data.signed && fx.data.app) || null, fxStep = tag => ((fxApp() || {}).steps || {})[tag] || {}, fxPhotos = tag => 'fx:' + tag, fxHome = () => (fxApp() && fxApp().homes ? fxAns(fxApp().homes).home || null : null);
   function fxReady(data) {
     Object.assign(data, { done: {}, started: false }); if (!data.signed) return;

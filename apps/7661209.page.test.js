@@ -1,10 +1,10 @@
-// The Left Menu window holds what stands in it against the menu underneath (page/leftmenueditor.js): Reset to default is there at
-// the slightest difference, and gone where there is none. And an app with no view is found with no plus. Run: node page/leftmenueditor.test.js
+// The Left Menu window holds what stands in it against the menu underneath (apps/7661209.page.js): Reset to default is there at
+// the slightest difference, and gone where there is none. And an app with no view is found with no plus. Run: node apps/7661209.page.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const terms = require('../apps/7780728');
-const src = fs.readFileSync(path.join(__dirname, 'leftmenueditor.js'), 'utf8');
+const terms = require('./7780728');
+const src = fs.readFileSync(path.join(__dirname, '7661209.page.js'), 'utf8');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
 let passed = 0; const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 const text = (h, t, ...v) => v.reduce((s, x) => s.replace('{}', x), terms.plain(t));

@@ -1,4 +1,3 @@
-  // https://mench.com/@7688806 Merge
   /* Merge: from an entity's dropdown, into another entity that is typed in. Picking it shows both, what moves and what is taken
      back, and which of the two names, handles, pictures and descriptions the merged entity keeps; Merge writes it (apps/7688806.js)
      and opens the merged entity. */
@@ -93,14 +92,14 @@
     mergePlan(form, b.dataset.mgpick);
   });
   // Merge: the first press on a handle typed and not picked shows what it would do; a press on Merge into @… writes it
-  async function mergeSave(form, btn) {
+  saves.merge = async (form, d, btn) => {
     const typed = (($('mginto') || {}).value || '').trim().replace(/^@/, '');
-    if (!form.dataset.into || form.dataset.into.toLowerCase() !== typed.toLowerCase()) { btn.disabled = false; $('mgsug').innerHTML = ''; return mergePlan(form, typed); }
+    if (!form.dataset.into || form.dataset.into.toLowerCase() !== typed.toLowerCase()) { btn.disabled = false; $('mgsug').innerHTML = ''; await mergePlan(form, typed); return; }
     const keep = {};
     for (const f of ['name', 'handle', 'cover', 'bio']) { const on = form.querySelector('input[name="mg_' + f + '"]:checked'); if (on) keep[f] = on.value; }
     const r = await post('/api/manage/merge/' + encodeURIComponent(form.dataset.from), { into: form.dataset.into, keep, confirmed: true });
-    if (!r || !r.ok) { btn.disabled = false; return sayIn(form, (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+    if (!r || !r.ok) return (r && r.error) || '';
     $('dlg').dataset.dirty = ''; $('dlg').close();
     toast(Tx('SayMergedInto1m8w', "Merged @{} into @{}", form.dataset.from, r.into));
     go('/@' + r.into);
-  }
+  };

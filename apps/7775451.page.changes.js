@@ -1,6 +1,5 @@
-  // https://mench.com/@7775451 Versions
-  /* What changed between a text and other versions of it, part by part: AI Edit (page/aiedit.js) lays an intent beside its new
-     versions by it, and Versions (page/versions.js) says by it what each version of an intent changed.
+  /* What changed between a text and other versions of it, part by part: AI Edit (apps/7723500.page.js) lays an intent beside its new
+     versions by it, and Versions (apps/7775451.page.js) says by it what each version of an intent changed.
        a piece   a sentence, with the space or the line ends after it
        a pair    a piece of the text and the piece of a version that stands for it: the same words, or at least a third of them
        a part    a piece every version has a pair for, or a run of pieces that some version has none for. So a sentence said

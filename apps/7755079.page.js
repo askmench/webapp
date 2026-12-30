@@ -1,4 +1,3 @@
-  // https://mench.com/@7755079 Groups of emoji
   /* ---------- emoji: every one of them, by group or by a word ---------- */
   // The ones a member used last are kept on Mench (apps/5736774.keeps.js), a few seconds after the last pick, so that a row of them is written once
   const EMO = { data: null, recent: [], read: false };
@@ -68,7 +67,7 @@
   }
   document.addEventListener('click', e => {
     const open = e.target.closest('[data-emoji]'), pick = e.target.closest('#emo [data-e]'), tab = e.target.closest('[data-emog]');
-    if (open) { e.preventDefault(); refShut(); return emojiOpen(open); }      // one menu at a time
+    if (open) { e.preventDefault(); late('refShut'); return emojiOpen(open); }      // one menu at a time
     if (e.target.closest('[data-emojix]')) { e.preventDefault(); const box = $('emo'); if (box) box.hidden = true; const b = document.querySelector('[data-wdrop="add"]'); if (b) b.focus(); return; }
     if (tab) { e.preventDefault(); if ($('emoq').value) { $('emoq').value = ''; emojiList(''); } const k = tab.dataset.emog, h = $('emog' + k); if (h) $('emolist').scrollTop = h.offsetTop - $('emolist').offsetTop; emoTabs(k); return; }
     if (!pick) return;

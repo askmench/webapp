@@ -169,11 +169,11 @@ File: `apps/6287.layer.js`.
 - A window that reads from the server first (the Left Menu window, the entity editor, changing an intent, an AI app's connection, sorting followers, removing an entity or an intent, a rating, a listing, a booking, a person, a connection's objects, occupancy and settings) shows the loading window, with its bar, the moment it is asked for. Asked for from inside a window, that window shows the same bar along its top edge. The page behind cannot be pressed meanwhile, and a second request is dropped.
 - A window shown while another is open closes the other. A confirmation, a choice or a window asked for from inside the open one stays above it, so answering it returns to where the member was.
 - The same window asked for twice is shown once.
-- A new report of a home (Request Fix, Order Supply, Log Expense, a check of Inventory, a payroll) is written in a window wherever it is asked for: a button with `data-report="<the app>"` opens it, and `data-home` says the home it is about (`page/reports.js`, `apps/7929278.md`).
+- A new report of a home (Request Fix, Order Supply, Log Expense, a check of Inventory, a payroll) is written in a window wherever it is asked for: a button with `data-report="<the app>"` opens it, and `data-home` says the home it is about (`apps/7938657.page.reports.js`, `apps/7929278.md`).
 
 ## The Left Menu window
 
-One window changes every left menu (`page/leftmenueditor.js`, `@LeftMenuEditor`). It opens from the cog at the foot of the open menu and from the cog at the end of a phone's bar, for every signed-in member, and from *Change the left menu* in a site's Website Settings, for that site.
+One window changes every left menu (`apps/7661209.page.js`, `@LeftMenuEditor`). It opens from the cog at the foot of the open menu and from the cog at the end of a phone's bar, for every signed-in member, and from *Change the left menu* in a site's Website Settings, for that site.
 
 - **At the top**, for who may change more than their own, whose menu it is: *Mine*, *everyone's* on this site, or a space's (spaces as the tree has them, a dot beside each that has a menu). Beside it, who sees it.
 - **At the left**, the menu itself, as wide as the real one and in rows of its height: apps, intents and entities in one list. A row is dragged into place with a mouse from anywhere on it, with a finger by the dots at its left edge, or moved with the up and down arrow keys on those dots (`page/rowsorter.js`). Pointing at one shows its **i** (what Mench says of it), the arrow that says what opens an intent or an entity (its own page, or an app that can), and the x that takes it out. In a member's own menu the x is on what they pinned: what the site or their space put there stays, and is moved like the rest. *See it as*, for a site's menu and a space's, shows the menu a visitor, a member, somebody in a space, or one person would have with what stands in the window, before anything is saved, and says why where it is not simply this one. Three buttons show it open, minimized, or on a phone.
@@ -391,7 +391,7 @@ An address that bounces, or whose reader reports an email as spam, is recorded a
 
 ## Send to a List
 
-An intent goes out as a newsletter or a text to a space its writer runs or a list they made. It is an entry of an intent's dropdown, `@SendToList`, for whoever wrote the intent (`apps/7817951.js`, the window `page/tolist.js`, `POST /api/tolist`).
+An intent goes out as a newsletter or a text to a space its writer runs or a list they made. It is an entry of an intent's dropdown, `@SendToList`, for whoever wrote the intent (`apps/7817951.js`, the window `apps/7817951.page.js`, `POST /api/tolist`).
 
 - **To whom.** A space they run, or an entity they made that people stand under: the rule a loop's email goes by (`mayWrite` and `standsFor` in `apps/7817864.reach.js`). An entity that says something of everybody under it, such as First Name, is a field and is not offered. Five thousand people at the most.
 - **From which site.** What goes to a space goes out from its own site, or from that of the nearest space above it that has one (`siteFor`): in that site's name, from its address, through its connections, with links that lead there, whichever site its writer is on. A list goes out from the site its writer is on. The window says which.

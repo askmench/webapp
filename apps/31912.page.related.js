@@ -1,4 +1,3 @@
-  // https://mench.com/@31912 Entity Editor
   /* ---------- related: what takes its name from an entity, in the window that renames it ----------
      New comes from Intent, so whoever is about to rename Intent sees New there, and once a new name is typed, New in its
      new words, with every description, setting and intent that says it. Each is ticked, and may be unticked. All of them are saved with

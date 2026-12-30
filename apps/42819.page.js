@@ -11,4 +11,12 @@
       + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherEntitiesW2ici', "Saving also copies every {link} @{} has to other {entities}, with its value: who follows it, whom it follows, the lists it is in and the {entities} under it. Not copied: its views, the {intents} that reference it, its email and phone number, and {private values}.", esc(from.handle)) + '</p>' : '')
       + dlgEnd(W('NewEntity')), { save: 'newentity', of: under ? under.of : '', side: under ? under.side : '', copyof: from && from.handle ? from.handle : '' });
   }
-
+  saves.newentity = async (form, d) => {
+    const r = await post('/api/manage/entity', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null, copyOf: form.dataset.copyof || undefined });
+    if (!r.ok) return r.error || '';
+    $('dlg').close();
+    if (!form.dataset.copyof) { render(); toast(W('NewEntity'), '/@' + r.handle, '@' + r.handle); return; }
+    const nc = r.notCopied || {}, left = (nc.views || 0) + (nc.contact || 0) + (nc.private || 0) + (nc.gone || 0);      // a copy: what came with it, and the copy opened
+    toast(Tx('SayCopiedAsWithLinks0xyy', "Copied @{} as @{}, with {} {links}", form.dataset.copyof, r.handle, n(r.copied || 0)) + (left ? ' ' + Tx('SayNotCopiedViewsContactDetailsPrivateValues651c', "({} not copied: views, contact details, {private values})", n(left)) : ''));
+    go('/@' + r.handle);
+  };

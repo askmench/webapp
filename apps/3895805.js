@@ -37,7 +37,7 @@
 // The one rule for what is on: nothing runs by itself until its member turns it on. Until that day the hashtag and the entities of
 // a draft were on from the first connection, done by the newest and dearest model connected: a hashtag cost half a cent and came
 // three to four seconds after the intent was out, so of the ten it did for him in a week none was ever used. Now a small model does
-// them, asked as the writer leaves the words, so that what it says is there when Publish is pressed (page/composer.js).
+// them, asked as the writer leaves the words, so that what it says is there when Publish is pressed (apps/44403.page.window.js).
 //
 // With no AI app connected a feature does nothing: Mench pays for no AI. Each use is asked with the member's own key, kept as an
 // intent by the version that did it which only that member reads, with what it took on its own lines, so it counts in their

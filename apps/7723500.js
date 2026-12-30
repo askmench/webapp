@@ -3,7 +3,7 @@
 'use strict';
 /* An intent gets better in versions (apps/7775451.js). Here a model writes the next one: up to three models side by side, each going on
    from the version in hand, or of the intent and the intents inside it at once. The member keeps what is better, part by part
-   (page/changes.js), and what is left is saved as the intent's new version, or published as their reply to it, which leaves the intent
+   (apps/7775451.page.changes.js), and what is left is saved as the intent's new version, or published as their reply to it, which leaves the intent
    as it is. Somebody else's intent only takes a reply: its writer sees that a version was offered, and takes it in the same way.
 
    It spends tokens, so: only at its member's own press, signed in on the site, never through a key, an agent or a loop; with their

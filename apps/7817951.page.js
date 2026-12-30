@@ -1,4 +1,3 @@
-  // https://mench.com/@7817951 Send to a List
   /* Send to a List (apps/7817951.js): an intent goes out as a newsletter or a text to a space its writer runs or a list they made. From the dropdown of an intent, for whoever wrote it: whom, how, who gets it and who does not and why, and what
      they read, all before anything goes. While the window is open it says how far a sending is. */
   const tl = { tag: '', d0: null, list: '', by: 'email', address: null, look: null, said: '', ask: 0, timer: 0 };

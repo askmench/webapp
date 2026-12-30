@@ -1,4 +1,3 @@
-  // https://mench.com/@6198 Entity Cover
   /* ---------- an entity's cover: typed, picked or sent ----------
      The picture of an entity is one line: an emoji, icon classes ("far fa-unicorn"), the address of an image, or a reference to
      an entity that stands for a photo. The field shows what the line draws as it is typed, and three buttons fill it in: an
@@ -7,7 +6,7 @@
   const cvUrls = new Map();                                  // "@handle" → the picture it stands for, as far as this page has learned
   const coverField = (id, u, pictures) => fl(id, W('entitycover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayAnEmojiAnIconAPhoto9zwx', "An emoji, an icon, a photo") + '"></span>')
     + '<div class="cvset" data-for="' + id + '"><div class="cvtools">' + menuChoices('CoverKinds').filter(e => e.key !== 'upload' || (ME && SITE.uploads)).map(e => '<button type="button" class="btn line small" data-cv="' + e.key + '"' + (e.key === 'emoji' ? ' aria-expanded="false"' : '') + '>' + (e.key === 'upload' ? coverIcon(e.cover, 'image') + ' ' : '') + esc(e.name) + '</button>').join('')
-    + (ME && SITE.uploads ? '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-cvfile>' : '') + '</div>'
+    + (ME && SITE.uploads ? '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-cvsend>' : '') + '</div>'
     + '<p class="cvsay" role="status" aria-live="polite">' + (pictures ? Hx('SayOrTypeOneAnEmojiIconClassesAndTheHandleOfAPh8buu', "Or type one: an emoji, icon classes, @ and the {handle} of a photo, or the https address of an image.") : Hx('SayOrTypeOneAnEmojiIconClassesOrAndTheHandleOfA1bhg', "Or type one: an emoji, icon classes, or @ and the {handle} of a photo.")) + '</p><div class="cvemo" hidden></div></div>';
   async function coverShow(input) {                          // draw what the line stands for, beside it
     const box = $(input.id + '_p'); if (!box) return;
@@ -40,10 +39,10 @@
     } else if (b.dataset.cv === 'icon') {
       coverSet(input, 'far fa-unicorn', Mx('SayAFontAwesomeIconIsWrittenAsAStyleAndANameFar9l21', "{A Font Awesome} icon is written as a style and a name: <code>far</code> (regular; also <code>fas</code> solid, <code>fal</code> light, <code>fad</code> duotone), then <code>fa-</code> and the icon. Change <code>unicorn</code> to any name from {}fontawesome.com{}.", '<a href="https://fontawesome.com/search" target="_blank" rel="noopener">', '</a>') + (kit ? '' : ' ' + Hx('SayTheIconSetHasNotLoadedHereSoThePreviewShowsA5ayr', "The icon set has not loaded here, so the preview shows a letter.")));
       input.focus(); input.setSelectionRange(7, input.value.length);
-    } else if (b.dataset.cv === 'upload') set.querySelector('[data-cvfile]').click();
+    } else if (b.dataset.cv === 'upload') set.querySelector('[data-cvsend]').click();
   });
   document.addEventListener('change', async e => {
-    if (!e.target.matches('[data-cvfile]') || !e.target.files.length) return;
+    if (!e.target.matches('[data-cvsend]') || !e.target.files.length) return;
     const set = e.target.closest('.cvset'), input = $(set.dataset.for), f = e.target.files[0], lim = SITE.uploads, say = t => { set.querySelector('.cvsay').textContent = t; };
     e.target.value = '';
     if (!lim || !/^image\//.test(f.type)) return say(Tx('SayACoverIsAPhotoJPEGPNGWebPOrGIF6zwl', "A cover is a photo: JPEG, PNG, WebP or GIF."));
@@ -87,12 +86,11 @@
       if (pic && nameBox.value.trim() === name) { cover.dataset.auto = '1'; coverSet(cover, pic, Hx('SaySuggestedFromTheNameChooseAnotherIfYouLike7ve4', "Suggested from the name: {}. Choose another if you like.", (pic.startsWith('far ') ? Hx('SayTheIcon10dx', "the icon {}", '<code>' + esc(pic) + '</code>') : Hx('SayTheEmoji4i6h', "the emoji {}", esc(pic)))), true); }
     }
   }
-  document.addEventListener('change', e => { const t = e.target; if (t.form && (t.id === 'nu_name' || t.id === 'jname')) fromName(t); });
-  document.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('[data-handle], #jhandle') && t.form && !t.value.trim()) { const n = t.form.querySelector('#nu_name, #jname'); if (n && n.value.trim()) fromName(n); } });
+  document.addEventListener('change', e => { const t = e.target; if (t.form && t.id === 'nu_name') fromName(t); });
+  document.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('[data-handle]') && t.form && !t.value.trim()) { const n = t.form.querySelector('#nu_name'); if (n && n.value.trim()) fromName(n); } });
   document.addEventListener('input', e => {
     const t = e.target; if (!t.matches) return;
     if (t.matches('[data-handle]') && e.isTrusted) { const clean = t.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== t.value) { const at = Math.max(0, t.selectionStart - (t.value.length - clean.length)); t.value = clean; t.setSelectionRange(at, at); } delete t.dataset.auto; }
-    if (t.id === 'jhandle' && e.isTrusted) delete t.dataset.auto;
     if (t.matches('[data-cover]') && e.isTrusted) { delete t.dataset.auto; t.dataset.mine = '1'; }
   }, true);
   // a handle, checked against every handle on Mench while it is typed
@@ -110,65 +108,3 @@
       out.textContent = !r.valid ? r.why : r.entities.taken ? Tx('SayIsTaken0p99', "@{} is taken", r.entities.taken.handle) + (r.entities.taken.name ? Tx('SayBy8cx2', ", by {}", r.entities.taken.name) : '') : Tx('SayIsAvailable4inf', "@{} is available", r.name);
     }, 140);
   });
-  document.addEventListener('submit', async e => {
-    const form = e.target.closest('#dlg form');
-    if (!form) return;
-    e.preventDefault();
-    const kind = form.dataset.save, d = new FormData(form), btn = form.querySelector('[type=submit]');
-    if (!kind || !btn || btn.disabled) return;
-    btn.disabled = true; sayIn(form, '');
-    try {
-      if (kind === 'linkvalues') return await linkValuesSave(form, btn);
-      if (kind === 'merge') return await mergeSave(form, btn);
-      if (kind === 'newspace') {
-        const r = await post('/api/spaces', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
-        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-        $('dlg').close(); toast(Tx('SayNewSpace', "New {space}"), '/@' + r.handle, '@' + r.handle); return go(appOn('tasks', '@' + r.handle));
-      }
-      if (kind === 'newentity') {
-        const r = await post('/api/manage/entity', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null,
-          copyOf: form.dataset.copyof || undefined });
-        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-        $('dlg').close();
-        if (form.dataset.copyof) {                         // a copy: what came with it, and the copy opened
-          const nc = r.notCopied || {}, left = (nc.views || 0) + (nc.contact || 0) + (nc.private || 0) + (nc.gone || 0);
-          toast(Tx('SayCopiedAsWithLinks0xyy', "Copied @{} as @{}, with {} {links}", form.dataset.copyof, r.handle, n(r.copied || 0)) + (left ? ' ' + Tx('SayNotCopiedViewsContactDetailsPrivateValues651c', "({} not copied: views, contact details, {private values})", n(left)) : ''));
-          return go('/@' + r.handle);
-        }
-        render(); toast(W('NewEntity'), '/@' + r.handle, '@' + r.handle); return;
-      }
-      if (kind === 'bulk') { const r = await bulkSend(form, d); if (!r.ok) { btn.disabled = false; sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); } return; }
-      if (kind === 'report') {
-        const r = await post('/api/report', { intent: form.dataset.intent, entity: form.dataset.entity, reason: d.get('reason') });
-        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-        $('dlg').close();
-        return toast(Tx('SayReportedToTheModerators23f5', "Reported {} to the moderators", r.reported));
-      }
-      const body = kind === 'entity' ? { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'),
-          ...(form.dataset.link ? { link: { id: form.dataset.link, type: d.get('ltype'), value: d.get('lvalue'), num: d.get('lnum') } } : {}) }
-        : { confirm: d.get('confirm') || (kind === 'removeEntity' || kind === 'removeIntent' ? 'asked' : '') };      // the window that asked is the confirmation; a large removal also has the name typed
-      const changed = kind === 'entity' ? dpRead(form) : null;
-      if (changed) body.profile = changed;
-      if (kind === 'entity') { const also = await relPicked(form); if (!also) { btn.disabled = false; return sayIn(form, Tx('SayLookThroughWhatChangesWithItThenSaveAgain5kg4', "Look through what changes with it, then save again")); } if (also.length) body.also = also; }      // what takes its name from this one, or says it (page/related.js)
-      let r = await post(kind === 'entity' ? '/api/manage/entity/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
-        : '/api/manage/' + (kind === 'removeEntity' ? 'entity/' : 'intent/') + form.dataset.id + '/remove', body);
-      if (!r.ok && r.ask && changed) {                           // answers were given up: named, and asked once more before they are taken off Mench
-        if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
-        r = await post('/api/manage/entity/' + form.dataset.id, { ...body, profile: { ...changed, sure: true } });
-      }
-      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-      $('dlg').close();
-      const [name, arg] = route();
-      if (kind === 'entity') {
-        toast(!r.interactions ? Tx('SayNothingWasChanged', "Nothing was changed") : !r.also ? W('Updated') : (r.also.names + r.also.texts === 1 ? Tx('SayRenamedAnd1MoreWithIt7lvm', "Renamed, and 1 more with it") : Tx('SayRenamedAndMoreWithIt6yta', "Renamed, and {} more with it", n(r.also.names + r.also.texts))) + (r.also.left.length ? '. ' + Tx('SayNotChanged6wvn', "Not changed: {}", r.also.left.join(', ')) : ''));
-        if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.entity || null; menuDraw(name); }
-        if (name === 'entity' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
-        return render();
-      }
-      toast(kind === 'unlink' ? W('Updated') : Tx('SayWasRemoved6f33', "{} was removed", r.name));
-      // the page of what was just removed has nothing left to show: go back to where the reader came from, or home
-      if ((kind === 'removeEntity' && name === 'entity' && '@' + String(arg).toLowerCase() === String(r.name).toLowerCase()) || (kind === 'removeIntent' && name === 'intent' && '#' + String(arg).toLowerCase() === String(r.name).toLowerCase())) return go(views.backHref || '/');
-      render();
-    } catch (err) { btn.disabled = false; sayIn(form, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-  });
-

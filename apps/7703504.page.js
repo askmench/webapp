@@ -1,7 +1,7 @@
   /* Log Expense (apps/7703504.js), a tab of Operations and of Financials: what somebody paid for a home, which a payroll pays back to them once it was approved. Its page lists what is pending, of every payroll the member
-     sees something of: until it was approved, and then until the payroll that has it is paid; and behind a press what is settled (page/reports.js). For whoever runs a payroll, everybody's, each with a yes and a no
+     sees something of: until it was approved, and then until the payroll that has it is paid; and behind a press what is settled (apps/7938657.page.reports.js). For whoever runs a payroll, everybody's, each with a yes and a no
      beside it. The form stands in a window, opened there or from a task about a home. It asks for the home, found by its nickname or its address (page/homepick.js), the amount, what it was for, and the receipt, a
-     photo of what was bought, or both (page/photos.js); once the home is picked it says which payroll that is, in which currency, who approves it, and what the amount does to it. Who logs it is fixed; whom it is for is
+     photo of what was bought, or both (apps/12524.page.js); once the home is picked it says which payroll that is, in which currency, who approves it, and what the amount does to it. Who logs it is fixed; whom it is for is
      chosen only by whoever may log for others, who may also leave the home out and say which payroll it goes on. What it asks it asks in the words of the tree of intents it is on Mench (apps/6016312.trees.js), where the reader may
      read one. */
   const ex = { home: null, to: null, who: '', amount: '', words: '', busy: false, space: '', any: false, own: [], most: 1, asks: null };

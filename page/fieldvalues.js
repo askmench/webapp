@@ -49,3 +49,14 @@
     return picks ? line(press('fv of', '<span>' + esc(F.slice(2).join(' ')) + '</span>' + icon('chevron-down'), 'menu')) : got && !got.to ? line(press('fv', '<span>' + valueHtml(got) + '</span>' + icon('pen')))
       : line('<span class="fvt">' + (got ? valueHtml(got) : esc(v)) + '</span> ' + press('fvx', '<span class="vh">' + esc(say) + '</span>' + icon('pen'))).replace('"fvl"', '"fvl words"');      // (words, and an address, are read as the text around them is: what changes them stands behind them)
   }
+  // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
+  const SET_KINDS = {
+    decimal: { type: 'text', mode: 'decimal', ok: v => /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number"), put: v => v.replace(/,/g, '') },
+    percent: { type: 'text', mode: 'decimal', ok: v => /^\d+(\.\d+)?%?$/.test(v) && parseFloat(v) <= 100, bad: () => Tx('SayEnterAPercentageFrom0To1002pcl', "Enter a percentage, from 0 to 100"), put: v => v.replace(/%$/, '') },
+    url: { type: 'url', hold: 'https://', ok: v => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), bad: () => Tx('SayEnterAWebAddressThatStartsWithHttps31or', "Enter a web address that starts with https://") },
+    email: { type: 'email', ok: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), bad: () => Tx('SayEnterAnEmailAddress', "Enter an email address") },
+    phone: { type: 'tel', ok: v => /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7, bad: () => Tx('SayEnterAPhoneNumber', "Enter a phone number") },
+    date: { type: 'date', ok: v => /^\d{4}-\d{2}-\d{2}$/.test(v), bad: () => Tx('SayChooseADay', "Choose a day") },
+    time: { type: 'datetime-local', ok: v => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v), bad: () => Tx('SayChooseADayAndATime', "Choose a day and a time"), put: v => v.replace('T', ' ').slice(0, 16), read: v => String(v).replace(' ', 'T') },
+    boolean: { pick: true, ok: v => v === 'yes' || v === 'no', bad: () => Tx('SayChooseYesOrNo', "Choose yes or no") },
+    text: { type: 'text', ok: v => v.length > 0 && v.length <= 200, bad: () => Tx('SayEnterUpTo200Characters76k6', "Enter up to 200 characters") } };

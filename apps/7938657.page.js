@@ -1,7 +1,6 @@
-  // https://mench.com/@7938657 App Page
   /* An app that has no code of its own (apps/7938657.js on the server): an intent says its words, the form it draws, what it lists, in which columns, and what else it opens. No app is named here.
-     Its page is the list. Its form stands in a window, opened from the button of its page, by a link with ?p=<nickname>, or from a task about a home (page/reports.js), which is picked then. It is drawn step by step: a home
-     is found by its nickname or its address (page/homepick.js), what is picked from a list by typing, a choice shows its answers side by side, a number is counted up and down, photos are added (page/photos.js), and the
+     Its page is the list. Its form stands in a window, opened from the button of its page, by a link with ?p=<nickname>, or from a task about a home (apps/7938657.page.reports.js), which is picked then. It is drawn step by step: a home
+     is found by its nickname or its address (page/homepick.js), what is picked from a list by typing, a choice shows its answers side by side, a number is counted up and down, photos are added (apps/12524.page.js), and the
      rest is written in. The list is narrowed by what is typed and by what its lines say, and put in order by a press on a heading; the lists of the other reports are drawn by it as well (sapList) */
   const sapAll = new Map(), sapOf = key => { if (!sapAll.has(key)) sapAll.set(key, { key, space: undefined, given: {}, home: null, to: null, hot: -1, busy: false, data: null, rows: [], more: 0, by: '', down: false, find: '', only: {} }); return sapAll.get(key); };
   const sapAt = el => { const b = el && el.closest ? el.closest('.sap[data-sap]') : null; return b ? sapOf(b.dataset.sap) : null; };      // whose something is: its page may stand behind the window of another
@@ -26,8 +25,6 @@
     if (s.home) sapTo(s); else hpFocus(d);
   }
   document.addEventListener('photoschange', e => { const s = sapAt(e.target); if (s) sapSay(s); });
-  const sapText = t => esc(t || '').replace(/\n/g, '<br>');
-  const sapDay = d => { if (!/^\d{4}-\d{2}-\d{2}/.test(d || '')) return d || ''; const [y, m, dd] = d.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
   const sapPicked = (s, tag) => { const all = s.data && s.data.picks[tag]; return all && s.given[tag] ? all.find(x => x.h === s.given[tag]) || null : null; };
   const sapHome = s => { if (s.data.homes) return s.home; for (const x of s.data.form || []) if (x.kind === 'pick') { const p = sapPicked(s, x.hashtag); if (p && (p.day || p.next !== undefined)) return p; } return null; };      // the home that was picked: whose day it is there, and when its next guest checks out
   const sapPhotos = (s, x) => 'sap:' + s.key + ':' + x.hashtag, sapPhotosOf = s => ((s.data && s.data.form) || []).filter(x => x.kind === 'file');
@@ -54,25 +51,6 @@
     for (const h of out) { if (h[0] === '\u0001') run.push(h.slice(1)); else { flush(); html += h; } } flush();
     return '<div class="sapform" id="sapform">' + html + '</div>';
   }
-  // something to be counted: its picture, its name, and how many
-  function sapThing(name, about, v, data, cover, does = 'data-sapstep') {
-    const step = (sign, way) => '<button type="button" class="btn small line" ' + does + '="' + way + '" aria-label="' + (way > 0 ? Hx('SayOneMore60db', "One more {}", esc(name)) : Hx('SayOneFewer8w0b', "One fewer {}", esc(name))) + '">' + sign + '</button>';
-    return '<div class="sapitem' + (Number(v) > 0 ? ' on' : '') + '"' + data + '>' + (cover ? '<span class="sappic">' + coverIcon(cover, 'box') + '</span>' : '') + '<span class="sapname"><b>' + esc(name) + '</b>' + (about ? '<small>' + sapText(about) + '</small>' : '') + '</span><span class="sapstep">' + step('−', -1)
-      + '<input class="field" type="text" inputmode="decimal" maxlength="12" value="' + esc(String(v || '')) + '" placeholder="0" aria-label="' + Hx('SayHowMany6war', "How many {}", esc(name)) + '">' + step('+', 1) + '</span></div>';
-  }
-  // what a day, a time of it, or an hour is written in
-  const sapType = x => (x.time ? (x.kind === 'date' ? 'datetime-local' : 'time') : x.kind);
-  // several of a list, each ticked, or `one` of a long one: it is narrowed by what is typed, and what is ticked stays in sight
-  const sapSomes = new Map();
-  function sapSome(tag, rows, on, one) {
-    sapSomes.set(tag, { rows, one }); return '<div class="sapsome" data-sapsome="' + esc(tag) + '">' + (rows.length > 8 ? '<div class="excombo">' + icon('search') + '<input class="field" type="search" data-sapsomeq autocomplete="off" placeholder="' + Hx('SayTypePartOfItsName', "Type part of its name") + '" aria-label="' + Hx('SayTypePartOfItsName', "Type part of its name") + '"></div>' : '')
-      + (rows.length > 1 && !one ? '<label class="saptick sapevery"><input type="checkbox" data-sapevery><span><b>' + Hx('SayAllOfThese', "All of these") + '</b></span></label>' : '') + '<div class="sapticks">' + sapTicks(tag, on, '') + '</div></div>';
-  }
-  const sapTicks = (tag, on, typed) => { const words = low(typed).split(/\s+/).filter(Boolean); const { rows, one } = sapSomes.get(tag); return rows.filter(x => on.includes(x.h) || words.every(w => low([x.t, x.nick, x.address, x.parent, x.about].join(' ')).includes(w))).map(x => '<label class="saptick"><input type="' + (one ? 'radio" name="sapone' : 'checkbox') + '" value="' + esc(x.h) + '"' + (on.includes(x.h) ? ' checked' : '') + '><span><b>' + esc(x.t) + '</b>' + (x.address || x.parent || x.about ? '<small>' + esc([x.address, x.parent, x.about].filter(Boolean).join(' · ')) + '</small>' : '') + '</span></label>').join('') || '<p class="dim">' + Hx('SayNothingOnTheListFits', "Nothing on the list fits") + '</p>'; };
-  // (ticked or unticked, it is told to whatever drew it: this form, or the walk through a tree)
-  const sapTicked = box => { const shown = [...box.querySelectorAll('.sapticks input')], every = box.querySelector('[data-sapevery]'); if (every) { const k = shown.filter(x => x.checked).length; every.checked = !!k && k === shown.length; every.indeterminate = !!k && k < shown.length; } box.dispatchEvent(new CustomEvent('sapsome', { bubbles: true, detail: { tag: box.dataset.sapsome, on: shown.filter(x => x.checked).map(x => x.value) } })); };
-  document.addEventListener('input', e => { if (!e.target.matches || !e.target.matches('[data-sapsomeq]')) return; const box = e.target.closest('[data-sapsome]'), at = box.querySelector('.sapticks'); at.innerHTML = sapTicks(box.dataset.sapsome, [...at.querySelectorAll('input:checked')].map(x => x.value), e.target.value); });
-  document.addEventListener('change', e => { const box = e.target.closest && e.target.closest('[data-sapsome]'); if (!box || !['checkbox', 'radio'].includes(e.target.type)) return; if (e.target.matches('[data-sapevery]')) for (const x of box.querySelectorAll('.sapticks input')) x.checked = e.target.checked; sapTicked(box); });
   document.addEventListener('sapsome', e => { const s = e.target.closest('#sapform') && sapAt(e.target); if (!s) return; if (e.detail.on.length) s.given[e.detail.tag] = e.detail.on; else delete s.given[e.detail.tag]; sapSay(s); });
   // where what is sent goes, once the home is picked; and the day its next guest checks out, which may still be read
   const sapSays = s => (s.home && s.to ? '<p class="hint">' + (s.to.heads.length ? Hx('SayItGoesToTo065v', "It goes to {}, to {}.", esc(s.to.name), esc(s.to.heads.join(', '))) : Hx('SayItGoesTo16xk', "It goes to {}.", esc(s.to.name))) + '</p>' : '');
@@ -81,8 +59,6 @@
     if (home.next === undefined && (s.data.form || []).some(x => x.day)) { await new Promise(ok => setTimeout(ok, 3000)); const n = s.home === home && $('sapform') && await get('/api/homes?next=1&is=' + encodeURIComponent(home.h)).catch(() => null); if (n && n.rows && n.rows[0] && s.home === home) { Object.assign(home, n.rows[0]); sapDays(s); if (home.next === undefined) sapTo(s); } }
   }
   document.addEventListener('homepicked', e => { const s = e.target.dataset.homepick === 'sap' && sapAt(e.target); if (!s) return; Object.assign(s, { home: e.detail, to: null }); const at = $('sapto'); if (at) at.innerHTML = ''; if (s.home) { s.given[s.data.homes] = s.home.h; sapTo(s); } else delete s.given[s.data.homes]; sapDays(s); sapSay(s); });
-  // the day a choice of a day stands for, for the home that was picked: the day its next guest checks out (which can be chosen at any time: with none booked, its day comes later), or today
-  const sapWhen = (out, home, today) => !out ? sapDay((home && home.day) || today) : !home ? '' : home.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : home.next ? sapDay(home.next) : Tx('SayNoneIsBookedYetItGetsItsDayAsSoonAsOneIs4us6', "None is booked yet. It gets its day as soon as one is");
   function sapOptions(s, x) {
     const home = sapHome(s), many = x.kind === 'several', on = [].concat(s.given[x.hashtag] || []);
     return x.options.map(o => {

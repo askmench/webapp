@@ -359,7 +359,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     return { ok: true, interactions, name: x.app ? x.app.name : x.name, num: add ? undefined : was, menu: await ofMine(site, me) };
   }
 
-  /* ---------- the window that changes one (page/leftmenueditor.js) ---------- */
+  /* ---------- the window that changes one (apps/7661209.page.js) ---------- */
   /* Which menus a member may change on a site: { boss, mine: their own pins and order, own: all of their own, site: true or false, spaces: Set of ids }.
      Every signed-in member pins and sorts in their own. Whoever may take @MayChangeMenus changes any; and each step below it opens what is theirs to
      change: `own`, taking entries out of their own menu and choosing its widgets; `space`, the menu of a space they run; `site`, that of a site they run. */

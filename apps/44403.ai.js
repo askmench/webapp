@@ -81,7 +81,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
       used: got.used ? { input: got.used.input, output: got.used.output } : null };
   }
   /* A hashtag suggested for an intent before it is published (apps/3895805.js). Asked as the writer leaves the words
-     (page/composer.js), where the member's AI feature @IntentHashtagSuggestion is on: of whoever they chose for it, or the
+     (apps/44403.page.window.js), where the member's AI feature @IntentHashtagSuggestion is on: of whoever they chose for it, or the
      lowest cost of their models, with their own key. Its words alone are sent, masked as their guardrails say. Never for a
      limited intent (it is named at random), a draft that holds a word its writer never sends, once their budget is spent, and
      more than 60 an hour.

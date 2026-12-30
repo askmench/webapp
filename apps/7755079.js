@@ -3,7 +3,7 @@
 'use strict';
 /* An emoji's entity wears it as its picture, goes by the name Unicode gives it, and holds in its description the words it is found by. It stands
    under its group (@EmojiGroups, apps/7748583.js) in Unicode's own order, and the link that places it says which edition of Unicode's list it came
-   with: a phone older than that has no picture for it, and the page leaves out what the device in hand cannot draw (page/emoji.js).
+   with: a phone older than that has no picture for it, and the page leaves out what the device in hand cannot draw (apps/7755079.page.js).
 
      json()              every emoji a page chooses from, read from memory: [{ g: the group's key, e: [[emoji, name, words, edition] …] } …]
      groups()            the ids of the groups

@@ -78,7 +78,7 @@
     const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
     if (fresh) {                                             // a new loop: a new intent with its line in place, the caret above it
       e.preventDefault();
-      draft = BLANK(); await composer();
+      await composer({ fresh: true });
       const ta = $('ta'); if (!ta) return;
       ta.value = '\n@' + (H('Loops') || 'Loops') + ' 0 9 * * *\n'; ta.setSelectionRange(0, 0);      // the first line is theirs to write: what the loop is for
       ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); return;

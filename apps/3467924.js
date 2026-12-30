@@ -303,7 +303,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, model: String(u.model || '') })).filter(v => v.model);
   }
-  /* Who hears a reply to this intent, for the window of a reply, which says it before anything is written (page/composer.js).
+  /* Who hears a reply to this intent, for the window of a reply, which says it before anything is written (apps/44403.page.window.js).
        by       the AI that answers it, because it wrote the intent or the answer the intent is an idea of: null where a person did, or
                 where the member has not connected it (`not`: that AI). The agent, where the answer was written as one
        others   the AIs that answered the same question for this member, each one press away

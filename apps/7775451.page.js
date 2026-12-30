@@ -1,6 +1,5 @@
-  // https://mench.com/@7775451 Versions
   /* Versions (apps/7775451.js): from the dropdown of an intent that was changed, for whoever may change it. Every version, the newest first:
-     who wrote it, when, through which app, where its words came from, and what it changed (page/changes.js). One press brings an
+     who wrote it, when, through which app, where its words came from, and what it changed (apps/7775451.page.changes.js). One press brings an
      earlier one back, which is a new version again: nothing is ever taken off Mench. */
   const nv = { data: null };
   // what a version changed of the one before it: the parts it left alone are one line, the others as they went

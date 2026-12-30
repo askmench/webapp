@@ -1,4 +1,3 @@
-  // https://mench.com/@42145 Profiles
   /* ---------- an entity's dynamic profile, in the editor ----------
      What Mench asks of an entity beyond its handle, name, picture and description (apps/42145.js on the server). The
      entities it is placed under that Mench lists as dynamic entities (@AtlasCamp, @ActiveMembers...) give it their profiles;
@@ -10,11 +9,10 @@
   const dpBox = (f, v) => { const at = ' data-dpv data-link="' + esc(v.link || '') + '" data-was="' + esc(v.value) + '" placeholder="' + esc(f.hint || f.type.name) + '" aria-label="' + esc(f.name) + '" maxlength="4000" autocomplete="off"' + (f.locked || v.fixed ? ' disabled' : '');
     return f.input === 'text' ? '<textarea class="field dpta" rows="1"' + at + '>' + esc(v.value) + '</textarea>'      // words: one line that grows as more is written
       : '<input class="field" type="' + dpDate(f, v.value) + '"' + at + ' value="' + esc(v.value) + '"' + (f.input === 'number' ? ' step="any" inputmode="decimal"' : '') + '>'; };
-  const dpHeld = (apps, widgets) => Tx('SayAppsWidgets6dfc', "{} {apps}, {} {widgets}", n(apps), n(widgets));      // what a site's left menu holds, in numbers alone
   const dpField = f => {
     const mark = (f.required ? '<span class="dpm" title="' + esc(W('Required')) + '" aria-label="' + esc(W('Required')) + '">' + pic('Required', 'check') + '</span>' : '') + (f.locked ? '<span class="dpm">' + icon('lock') + '</span>' : '');
     const head = '<div class="dph"><span class="dpn" data-glance="@' + esc(f.handle) + '">' + coverIcon(f.cover) + '<b>' + esc(f.name) + '</b></span>' + mark + '</div>' + (f.about ? '<small>' + esc(f.about) + '</small>' : '');
-    // a site's left menu: what it holds, and the window that changes it (page/leftmenueditor.js)
+    // a site's left menu: what it holds, and the window that changes it (apps/7661209.page.js)
     const body = f.kind === 'menu' ? '<div class="dpmenu"><span class="dim">' + dpHeld(f.holds.apps, f.holds.widgets) + '</span>' + (f.locked ? '' : '<button type="button" class="btn line small" data-mymenu="' + esc(f.holds.site) + '">' + icon('gear') + '<span>' + Hx('SayChangeTheLeftMenu', "Change the {left menu}") + '</span></button>') + '</div>'
       : f.kind === 'choice' ? '<div class="dpo' + (f.options.length > 12 ? ' many' : '') + '" role="' + (f.multi ? 'group' : 'radiogroup') + '" aria-label="' + esc(f.name) + '">'
         + f.options.map(o => '<label' + (o.about ? ' title="' + esc(o.about) + '"' : '') + '><input type="' + (f.multi ? 'checkbox' : 'radio') + '" name="dp' + f.id + '" value="' + o.id + '"' + (LOOKS[String(o.handle || '').toLowerCase()] !== undefined ? ' data-look="' + LOOKS[String(o.handle).toLowerCase()] + '"' : '') + (o.on ? ' checked data-was' : '') + (f.locked ? ' disabled' : '') + '><span>' + coverIcon(o.cover) + esc(o.name) + '</span></label>').join('') + '</div>'
@@ -40,7 +38,6 @@
     }
     return Object.keys(fields).length ? { fields } : null;
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-editme]'); if (b) { e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.editme, own: true }); } });      // a member's own profile: one press opens its editor
   // a choice of one that is not required can be given up: pressing the chosen one again lets it go
   document.addEventListener('click', e => {
     const r = e.target.closest && e.target.closest('.dpf:not([data-required]) .dpo input[type=radio]');

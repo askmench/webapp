@@ -1,6 +1,6 @@
   /* Tree Map: the whole tree of an intent in one window, every intent it leads to, nested as the author ordered them. An intent reached from two
      places sits under the first and is named again where it is reached once more. A press on an intent opens it. */
-  async function treeMap(entry, tag) {
+  async function treeMap(tag, entry) {
     const d = dialog(entry.name, coverIcon(entry.cover, 'circle'), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
     d.classList.add('wide');
     const t = await get('/api/tree/' + encodeURIComponent(tag));

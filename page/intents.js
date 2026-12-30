@@ -613,7 +613,7 @@
       if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
       if (verb === 'followIntent') { b.outerHTML = tagFollowBtn(b.dataset.intent, r.on, r.count); stepDone(); }
       else if (b.dataset.intent) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); stepDone(); sugAgain(); } else { render(); sugAgain(); }      // a press on an entity redraws the profile: the count, the button, what the menu offers
-      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
+      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) late('aiOpen', b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
   // Who may open the list of every view of an intent, with its type, which is the entry Mench's intent menu calls @Views: its author, and whoever may read private values

@@ -43,5 +43,5 @@ test('previewing asks no model, spends nothing and writes nothing', () => {
 
 test('the page part is joined after the writing window', () => {
   const order = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'page/order.json'), 'utf8'));
-  assert.ok(order.indexOf('page/sendpreview.js') > order.indexOf('page/composer.js'));
+  assert.ok(order.indexOf('apps/7724804.page.js') > order.indexOf('apps/44403.page.window.js'));
 });
