@@ -80,15 +80,15 @@ QC|fair-wide|CHR 10;CHR 12||
 QC|animal-right|CHR 10||The means to make up for a handicap are protected with the person.
 QC|leak-soon|P391 3.5||To the Commission d’accès à l’information, and to the people concerned, where there is a risk of serious injury.
 QC|data-act|P391 27;P391 28||
-QC|ins-sum|TAR 9|$2,000,000|
+QC|ins-sum|TAR 8|$2,000,000|
 QC|comp-one|AIAOD 281||
 QC|hoa-docs|CCQ 1056||The declaration of co-ownership may say what the units are for.
 QC|sub-ask|CCQ 1870||
 QC|lost-cap|CCQ 2298;CCQ 2299|ten times the price of the room for a day|
 QC|other-rule|CFL 52;CFL 55||Put the listing and the contract in French first in Quebec~What is published to customers in Quebec has to be there in French, and a contract that the guest did not negotiate is given to them in French first.
 NB|city-ban|CPA 53||
-NB|ctax-cap|LGA 101.1|3.5%|
-NB|fair-wide|HRA 6||
+NB|ctax-yes|LGA 10||A tourism accommodation levy, by by-law; most that have one ask for 3.5%.
+NB|fair-wide|HRA 6;HRA 2.1||
 NB|animal-right|HRA 6||
 NB|lost-cap|INN 3|?|
 NB|comp-one|WCA 2||
@@ -106,12 +106,13 @@ PE|city-ban|MGA 180||
 PE|fair-wide|HRA 2||
 PE|ten-vac|RTA 4||
 PE|lost-cap|INN 3|?|
-NL|lic-state|TAA 4||
-NL|num-both|TAA 5||
-NL|fair-wide|HRA 11||
-NL|animal-right|SAA 3||
+NL|lic-state|TAA 3||
+NL|reg-yes|TAA 4||Records and reports, as the regulations ask.
+NL|ctax-cap|TLGA 118|4%|
+NL|fair-wide|HRA 11;HRA 9||
+NL|animal-right|SAA 4||
 NL|ten-vac|RTA 3||
-NL|lost-cap|INN 3|?|
+NL|lost-cap|INN 3|$200|
 YT|lic-local|MA 245||
 YT|city-ban|MA 245||
 YT|tax-none|HTEA 1||
