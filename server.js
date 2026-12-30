@@ -771,8 +771,8 @@ const legend = () => made('the legend', legendRead);
 let toldHeld = { of: null, by: null, every: { v: '', text: Buffer.alloc(0) }, own: new Map(), parts: '' };
 async function toldNow() {
   const l = await legend(), by = pageparts.said(); if (toldHeld.of === l && toldHeld.by === by) return toldHeld;
-  const as = (text, long) => ({ v: pageparts.version(text).slice(0, long), text: Buffer.from(text) }), { every, own } = pageparts.told(l, [...Object.values(l.tabs.rows), ...l.saidApps.map(x => x.born)]), its = new Map([...own].map(([id, x]) => [id, as('tell(' + JSON.stringify(x) + '); ', 6)]));
-  return (toldHeld = { of: l, by, every: as('window.MENCH_WORDS = ' + JSON.stringify(every) + ';\n', 10), own: its, parts: JSON.stringify({ ...by, t: Object.fromEntries([...its].map(([id, x]) => [id, x.v])) }) });
+  const as = (text, long) => ({ v: pageparts.version(text).slice(0, long), text: Buffer.from(text) }), { every, own } = pageparts.told(l, [...Object.values(l.tabs.rows), ...l.saidApps.map(x => x.born)]), its = new Map([...own].map(([id, x]) => [id, as(pageparts.asCode.own(x), 6)]));
+  return (toldHeld = { of: l, by, every: as(pageparts.asCode.every(every), 10), own: its, parts: JSON.stringify({ ...by, t: Object.fromEntries([...its].map(([id, x]) => [id, x.v])) }) });
 }
 const codeAt = (id, told) => pageparts.address(id) + (told && told.own.has(id) ? '-' + told.own.get(id).v : '');      // where a page asks for the code of an app: by its version, and that of what it is told
 async function legendRead() {
