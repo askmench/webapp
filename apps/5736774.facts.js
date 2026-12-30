@@ -14,7 +14,7 @@
      fields(q)      the fields of the list, in its order: [{ id, handle, name, holds: the type of its data, and what its numbers count }]
      of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, to: [{ handle, name, cover }] }] }
      told(q, id)    the same as an AI model is told it: [{ field, value }]
-     rank(q, u)     as SQL, how well known the entity `u` is among those of its kind, 1 the most: its place on a list of @Encyclopedia. Nothing for one that stands on none */
+     rank(q, u)     as SQL, how well known the entity `u` is, the smaller the better: its number on a list of @Encyclopedia, a million divided by how many Wikipedias write of it. Nothing for one that stands on none */
 const mench = require('../interactions'), entities = require('../entities'), { idsOf } = require('../born'), { made } = require('../memory');
 const { INCLUDE, LOCATE_ENTITY } = require('../ids'), /** @type {Record<number, string>} */ KIND = /** @type {any} */ (require('./4592')).KIND, { UNDER } = require('../listorder');
 const N = Number, FAR = 8, SHOWN = 3;

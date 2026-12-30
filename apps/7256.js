@@ -116,7 +116,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     };
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
-    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.intents c WHERE c.creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is among those of its kind, 1 the most)
+    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.intents c WHERE c.creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is, the smaller the better)
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.

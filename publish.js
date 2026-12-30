@@ -426,7 +426,7 @@ const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weig
 // they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
 // begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
 // (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
-// last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is among those of its kind, 1 the most, apps/5736774.facts.js)
+// last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is, the smaller the better, apps/5736774.facts.js)
 async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint' } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
   if (!s) return [];
