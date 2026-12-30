@@ -14,3 +14,11 @@ dialog.cxtdlg .fl small { display: block; }
 @media (max-width: 560px) { .agl { width: 100%; } }
 .cvspaces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cvx { border: 0; background: none; color: var(--muted); cursor: pointer; min-width: 24px; min-height: 24px; }
+/* what somebody could ask it, each a way into the conversation */
+.agtry { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 16px 8px; }
+.agtry .btn { white-space: normal; text-align: left; height: auto; }
+/* how the connection to something it works with stands */
+.agst { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; color: var(--muted); font-size: 13px; }
+.agst.yes .ic { color: var(--green); }
+.agst.no { color: var(--red); }
+.agst .ic { width: 12px; height: 12px; }

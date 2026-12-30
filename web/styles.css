@@ -160,8 +160,8 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .go .btn { min-height: 46px; padding: 0 26px; background: var(--yellow); color: #000; }
 .err { color: var(--red); margin-top: 10px; font-weight: 500; }
 .hint { color: var(--muted); font-size: 13px; }
-.done { padding: 26px 16px; text-align: center; border-bottom: 1px solid var(--line); }
-.done b { font-size: 22px; display: block; }
+.done:not(.ask) { padding: 26px 16px; text-align: center; border-bottom: 1px solid var(--line); }
+.done:not(.ask) b { font-size: 22px; display: block; }
 
 /* ---------- side column, profile, Mench ---------- */
 .card { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
@@ -1236,7 +1236,7 @@ button.pmschip { cursor: pointer; }
 .ask p { margin: 0; }
 .ask .aq { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; overflow-wrap: anywhere; }
 .ask .aq .ic, .ask .aq i { flex: none; width: 16px; height: 16px; font-size: 16px; margin-top: 2px; }
-.ask .am { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.ask .am { margin-top: 4px; padding: 0; font-size: 13px; color: var(--muted); }
 .ask .am a { color: inherit; }
 .ask .ast { color: var(--ink); font-weight: 500; }
 .ask .as { margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }

@@ -269,9 +269,9 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // what the question is put together from
     const { them, tree, over, files } = await broughtBy(me, d), heard = await talkTold(null, over), aboveIds = new Set(over.ids);
     const above = heard.intents.map(n => ({ intent: n.hashtag, by: n.by, title: n.words.split('\n')[0].replace(/[@#]/g, '').slice(0, 120), short: n.short || undefined }));
-    const book = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? agentRules.roleText(agent, notebook) : '';
+    const book = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? await agents.roleOf(agent, notebook, me) : '';
     // the entities it references, and what an answer would be told of each (apps/7723776.context.js), and its member's connections
-    const got = await context.of({ me, p: { id: 0 }, text, said: heard.text, them, also: [...over.ids, ...tree.ids], over: over.ids, drafted: d.links, agent, depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length ? null : await lineFor(me, { them, spaces, agent, never });
+    const got = await context.of({ me, p: { id: 0 }, text, said: heard.text, them, also: [...over.ids, ...tree.ids], over: over.ids, drafted: d.links, agent: await agents.told(agent, me), depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length ? null : await lineFor(me, { them, spaces, agent, never });
     const tells = runs.length ? [] : askedSays(asks, (ready[0] || {}).app || { service: {} }, me);      // what its commands say to the model, by the first that would answer
     const parts = [
       ...(role ? [{ key: 'agent', chars: role.length, name: agent.name }] : []),
@@ -307,7 +307,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     for (const r of ready.slice(0, 60)) {
       const v = (await versions(r.app)).find(x => x.model === r.h.model) || await twinOf(r.app, r.h.model).catch(() => null), price = v ? await listPrice(f, v.id) : null, title = await titleOf(r.app, r.h.model).catch(() => r.h.model);
       const row = { app: flag(r.app), model: r.h.model, title, how: r.how, agent: r.how === 'agent' && agent ? { handle: agent.handle, name: agent.name } : undefined, shared: r.h.shared ? r.h.shared.space.name : undefined,
-        tokens: { input: route.reads(price, est), output: route.writes(price, est) }, base: price && price.base, cost: route.costOf(price, est), stop: r.how === 'agent' && agent ? await agentPast(agent).catch(() => '') : '' };
+        tokens: { input: route.reads(price, est), output: route.writes(price, est) }, base: price && price.base, cost: route.costOf(price, est), stop: r.how === 'agent' && agent ? await agentPast(agent, me).catch(() => '') : '' };
       if (!row.stop && !r.h.shared && v) { const over = await overLimit(me, f, r.app.id, v.id).catch(() => null);
         if (over) { const B = harness.BORN, born = over.kind === 'app' ? B.appBudget : B.modelBudget; row.stop = harness.limitSays(over.kind === 'app' ? r.app.name : title, over.spent, over.cap, (await titles([born]))[born] || ''); } }
       if (!row.stop) { const cost0 = route.costOf(price, s.est), noted = !!set.inIntent.answer, own = r.h.shared ? (await harnessOf(r.h.shared.space)).answer : set.answer, cap = r.h.shared && noted ? Math.min(own || Infinity, set.answer) : own;

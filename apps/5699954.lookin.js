@@ -1,11 +1,11 @@
-// What an AI model may look up on Mench itself, as the member who asks it, and only to read. What Mench is, in full: https://mench.com/about
+// What an AI model may look up on Mench itself of a rental day, as the member who asks it, and only to read. What Mench is, in full: https://mench.com/about
 'use strict';
 /* The one app every member has without connecting it (apps/5699954.js): who arrives and who leaves, which homes there are and which nights of theirs are free, who somebody is, what is to be done, and what stands in the calendar.
 
      as the member      each is asked of the function the page of its app is made of, so a model is told nothing its member could not open there
      theirs alone       it is offered where nobody but that member reads the answer: whom they host is not for everybody who reads an intent (apps/5699954.js, ours)
      never told         how somebody is reached (an email, a phone), a door code, or any field a connection brought in besides the few named here
-     nothing changes    there is no action here that writes
+     nothing changes    there is no action here that writes. What the page of an app says besides is in apps/5699954.pages.js, and what may be changed on Mench once the member says yes in apps/5699954.doing.js (`more`)
 
    What each is for, and what it is given, is a skill of its own on Mench, as it is of every other action (`is`: the hashtag it was born with). */
 const Sx = require('../say');
@@ -21,7 +21,7 @@ const some = (rows, most = MOST.rows) => ({ found: rows.length, rows: rows.slice
 const bare = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
 const KINDS = { guest: 'Guests', owner: 'HomeOwners', staff: 'TeamUsers' }, BY = { arriving: 'in', leaving: 'out', staying: 'stay', booked: 'booked' };
 
-module.exports = ({ portfolio, tasks, calendar, today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+module.exports = ({ portfolio, tasks, calendar, more = [], today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
   // what a page of the connections says, waited for where it is being read for the first time
   async function read(ask) {
     for (let i = 0; ; i++) { const got = await ask(); if (!got || !got.loading) return got || {}; if (i > 11) refuse(Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute")); await sleep(1500); }
@@ -31,7 +31,7 @@ module.exports = ({ portfolio, tasks, calendar, today = async () => new Date().t
   const nights = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
   const acts = require('../skills').actions([
-    { key: 'reservations', is: 'SeeWhoArrivesAndLeaves', kind: 'Reservations', takes: ['by?', 'from?', 'to?', 'words?', 'status?'], run: async ({ me }, g) => {
+    { key: 'reservations', is: 'SeeWhoArrivesAndLeaves', kind: 'Reservations', also: ['MultiCalendar', 'today'], takes: ['by?', 'from?', 'to?', 'words?', 'status?'], run: async ({ me }, g) => {
       const { now, from, to } = await between(g, 7), by = Object.hasOwn(BY, String(g.by)) ? String(g.by) : 'arriving';
       const got = await read(() => portfolio.reservations(me, { view: 'list', sort: 'in', status: String(g.status || 'booked').slice(0, 60), q: String(g.words || '').slice(0, 120), [BY[by]]: from + '..' + to })), rows = got.rows || [];
       return { today: now, by, from, to, ...bare({ ...some(rows.map(b => bare({ listing: home(b.listing), guest: b.guest, arrives: b.in, leaves: b.out, nights: b.nights, guests: b.guests, status: b.status, channel: b.ch || b.src, total: b.total === null || b.total === undefined ? '' : b.total + ' ' + b.cur, code: b.code }))), found: N(got.total) || 0, left_out: Math.max(0, (N(got.total) || 0) - Math.min(rows.length, MOST.rows)) || undefined }) };
@@ -40,7 +40,7 @@ module.exports = ({ portfolio, tasks, calendar, today = async () => new Date().t
       const all = g.all === true || g.all === 'true', got = await read(() => portfolio.listings(me)), rows = (got.listings || []).filter(l => (all || (l.active !== false && !l.gone)) && (!g.words || fits(g.words, l.t, l.full, l.where, l.type, l.ptype, l.tags, l.ch, l.parent && l.parent.t)));
       return some(rows.map(l => bare({ name: l.t, title: l.full, part_of: l.parent && l.parent.t, units: l.units || undefined, where: l.where, built: l.type, kind: l.ptype, bedrooms: l.beds, bathrooms: l.baths, sleeps: l.guests, base_price: l.price ? l.price + ' ' + l.cur : '', channels: l.ch, tags: l.tags, active: l.active === false ? false : undefined, listed: l.listed === false ? false : undefined })));
     } },
-    { key: 'free_nights', is: 'SeeWhichNightsAreFree', kind: 'Listings', takes: ['from', 'to', 'words?'], run: async ({ me }, g) => {
+    { key: 'free_nights', is: 'SeeWhichNightsAreFree', kind: 'Listings', also: ['MultiCalendar'], takes: ['from', 'to', 'words?'], run: async ({ me }, g) => {
       const from = dayOf(g.from), to = dayOf(g.to) || (from && shift(from, 1)); if (!from || to <= from) refuse(Sx('SaySayFromWhichNightToWhichDayAs20261226And20266jw3', "Say from which night to which day, as 2026-12-26 and 2026-12-28"));
       const n = Math.min(nights(from, to), MOST.nights), all = Array.from({ length: n }, (_, i) => shift(from, i));
       const got = await read(() => portfolio.reservations(me, { view: 'calendar', status: 'booked', from, days: Math.max(7, n) })), rows = [];
@@ -69,6 +69,6 @@ module.exports = ({ portfolio, tasks, calendar, today = async () => new Date().t
   ]);
   // `has`: whether a connection brought in anything this member reads: without one, nothing is said of it to a model that was not asked about it
   const has = async me => [...await portfolio.keepersOf(me).catch(() => [])].length > 0;
-  // `on`: the apps it looks into, by the handles they were born with: an intent that names one of them is told at once what may be looked up
-  return { born: 'MENCH', get who() { return Sx('SayMench', "{Mench}"); }, acts, has, on: ['Reservations', 'Listings', 'MultiCalendar', 'people', 'tasks', 'calendar'] };
+  // `on`: the apps it looks into where none is named, by the handles they were born with: an intent that names one of them is told at once what may be looked up
+  return { born: 'MENCH', get who() { return Sx('SayMench', "{Mench}"); }, acts, more, has, on: ['Reservations', 'Listings', 'MultiCalendar', 'people', 'tasks', 'calendar'] };
 };

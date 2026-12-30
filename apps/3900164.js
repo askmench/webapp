@@ -284,7 +284,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const list = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].slice(0, 60), said = await permsOfEach(at, list).catch(() => new Map());
     for (const c of list) {
       const adapter = (c.pms && c.pms.adapter) || null, perms = (adapter && said.get(c.id)) || new Map();
-      out.push({ id: c.id, handle: c.handle, name: c.name, creator: c.creator, own: c.creator === me.id, spaces: (c.spaces || []).filter(w => w !== c.creator), ready: !!(adapter && c.company), service: c.pms ? c.pms.name : '', adapter,
+      out.push({ id: c.id, handle: c.handle, name: c.name, creator: c.creator, own: c.creator === me.id, spaces: (c.spaces || []).filter(w => w !== c.creator), ready: !!(adapter && c.company), service: c.pms ? c.pms.name : '', app: c.pms ? c.pms.id : 0, adapter,
         kinds: new Map([...perms].map(([born, v]) => [born, v.perm])), names });
     }
     return out;
@@ -2258,19 +2258,19 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     });
   }
   // The intents kept under a list by any of these words, opened, oldest first: [{ link, conn, by, at, mark, text }].
-  // One whose connection is gone, or that does not open here, is left out.
-  async function notesOf(list, marks) {
+  // One whose connection is gone, or that does not open here, is left out. `self`: a member whose own entity keeps some too (what is proposed to be changed on Mench itself)
+  async function notesOf(list, marks, self = 0) {
     const at = await ids(), words = [...new Set((marks || []).map(String))].slice(0, 400);
     if (!at[list] || !at.pmsconnections || !words.length) return [];
     const k = await keys(), blinds = new Map(words.map(w => [String(sitekey.blind(k, at[list], w)), w]));
-    const rows = await mench.links(q, { entity_in: at[list], num: [...blinds.keys()], type: INCLUDE, alone: true, value: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.type = :include AND ${LIVE('c')})`, given: { pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.id, l.entity_out AS conn, l.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time, l.num, l.value', 'l.id', 2000);
+    const rows = await mench.links(q, { entity_in: at[list], num: [...blinds.keys()], type: INCLUDE, alone: true, value: mench.SOME, if: `(l.entity_out = :self OR EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.type = :include AND ${LIVE('c')}))`, given: { self: N(self), pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.id, l.entity_out AS conn, l.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time, l.num, l.value', 'l.id', 2000);
     return rows.map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), mark: blinds.get(String(r.num)), text: r.value }));
   }
-  // The intents kept under a list on the connections a member made, by their marks' numbers left out: [{ link, conn, by, at, text }], the newest first
+  // The intents kept under a list on the connections a member made, and on their own entity, by their marks' numbers left out: [{ link, conn, by, at, text }], the newest first
   async function notesFor(list, member) {
     const at = await ids(); if (!at[list] || !at.pmsconnections) return [];
-    return (await q(`SELECT l.id, l.entity_out AS conn, l.creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out AND u.creator = $4 WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} AND l.value IS NOT NULL
-      AND EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = $3 AND c.entity_out = l.entity_out AND c.type = $2 AND ${LIVE('c')}) ORDER BY l.id DESC LIMIT 400`, [at[list], INCLUDE, at.pmsconnections, N(member)])).map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), text: r.value }));
+    return (await q(`SELECT l.id, l.entity_out AS conn, l.creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out AND (u.creator = $4 OR u.id = $4) WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} AND l.value IS NOT NULL
+      AND (l.entity_out = $4 OR EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = $3 AND c.entity_out = l.entity_out AND c.type = $2 AND ${LIVE('c')})) ORDER BY l.id DESC LIMIT 400`, [at[list], INCLUDE, at.pmsconnections, N(member)])).map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), text: r.value }));
   }
   // What is being brought in at this moment for a member: [{ handle, at }] (a preview is waited for on the page that asked for it)
   const underWayOf = me => [...runs.values()].filter(r => r.state === 'running' && r.what === 'import' && N(r.by) === N(me.id)).map(r => ({ handle: r.connection, at: new Date(r.started).getTime() }));

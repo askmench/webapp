@@ -91,7 +91,7 @@ function parse(text) {
 function runsAt(text, loops) {
   const lines = String(text ?? '').replace(/\r/g, '').split('\n');
   for (let i = 0; i < lines.length; i++) {
-    const m = /^[ \t]*[`*]*@\u200b?([A-Za-z0-9_]+)((?:[ \t]+\S+){4})[ \t]+(\S+)[ \t]*$/.exec(lines[i]); if (!m || !loops.some(h => h.toLowerCase() === m[1].toLowerCase())) continue;
+    const m = /^[ \t]*[`*]*@[\u200b\u2060]?([A-Za-z0-9_]+)((?:[ \t]+\S+){4})[ \t]+(\S+)[ \t]*$/.exec(lines[i]); if (!m || !loops.some(h => h.toLowerCase() === m[1].toLowerCase())) continue;
     const last = m[3].replace(/`/g, ''), spec = cron.parse(m[2] + ' ' + (/^\*+$/.test(last) ? '*' : last.replace(/\*+$/, ''))); if (spec) return { line: i, spec };      // (what sets the line in bold or as code is no part of when it runs)
   }
   return null;
@@ -397,4 +397,4 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
 
   return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, forget, some, counts };
 };
-Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });
+Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

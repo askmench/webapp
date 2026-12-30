@@ -2,7 +2,7 @@
 // What Mench is, in full: https://mench.com/about
 /* One assistant for every line a messaging connection holds (apps/3541686.messaging.js says what is a line, and hands it what came in):
 
-     who answers       Genie AI, with the skills of the space the number belongs to (apps/7704294.js), or one of its member's custom agents with its own (apps/7694826.js), as chosen for the
+     who answers       Genie AI, with the skills of the space the number belongs to (apps/7704294.js), or one of its member's own agents with its own (apps/7694826.js), as chosen for the
                        number. Asked with that member's own AI key: Mench pays for no AI. It answers for the space and for nothing else: a connection may serve several, and each of its numbers
                        answers for one of them (answersFor)
      when              a text and a chat message: a few seconds after the person stopped writing. A call: once the phone it is passed on to was not picked up. It writes to nobody first and calls
@@ -94,7 +94,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
   }
   // Genie AI's own entity: { id, handle, name, cover }, or null on a Mench that does not hold it
   async function genieIs() { const { genie } = homes(), E = genie ? await genie.entities().catch(() => null) : null, [u] = E && E.app ? await mench.entities(q, { id: E.app }, `id, handle, name, coalesce(cover, '') AS cover`) : []; return u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover } : null; }
-  // Whom a member can have answer a number of this space: Genie AI first, then their custom agents. `genie`: it is Genie AI; `told`: how many skills it would be told there
+  // Whom a member can have answer a number of this space: Genie AI first, then their own agents. `genie`: it is Genie AI; `told`: how many skills it would be told there
   async function offered(me, space) {
     const { genie, skills } = homes(), g = await genieIs(), agents = await ai.agents.offered(me, space), out = [];
     if (g) { const by = await ai.featureBy(me, FEATURE, true).catch(() => null), p = await genie.place(me, space).catch(() => null), n = p ? (await skills.forSpace(p, p.listings || []).catch(() => [])).length : 0; out.push({ ...g, about: '', model: by ? by.name : '', skills: n, told: n, homes: p ? (p.listings || []).length : 0, genie: true }); }

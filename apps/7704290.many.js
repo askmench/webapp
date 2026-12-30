@@ -4,7 +4,7 @@
 /* A skill is an intent that references the entity of Skills (apps/7704290.js). Most of them say what can be done with an app, and reference that app beside. An import writes a hundred thousand of those in a day, so none
    of them is read whole to answer a guest or to draw a page. Here is what is kept of them: how many each app has, and which of all the skills are NOT an app's. Those are few, and apps/7704290.js reads them as it always did.
 
-     an app's       it references an app by itself (a connector, an agent, a view), names no space, and everybody may read it
+     an app's       it references an app by itself (a connector, a view, an agent everybody may ask), names no space, and everybody may read it. Those of an agent are what it is made of (apps/7694826.store.js)
      of a tab       an app that is a tab of another is a part of it: its skills are that one's (`at`)
      its effect     what using it comes to: it references one of what @SkillEffects holds (it only reads, it changes something, or it deletes), for whoever is to be asked before it is used
      in place       whoever runs Mench wrote it, or the site itself, or whoever made the app. What anybody else writes for an app waits for a yes, as a skill for a space does (`own` holds it)
@@ -46,10 +46,10 @@ function wholeOf(words, apps) {
 /* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is (ids);  makers: whose skills for an app are in place (ids);  over: Map(an app that is a tab of another → that one)
    pub, LIMITS   how a title is read of an intent's words, and which types of link keep an intent to some */
 module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(), LIMITS, now = Date.now, log = () => {} }) => {
-  /** Every entity that is an app: what stands in a group of the connectors, the AI apps and the views, but for the entities of the skills themselves: [{ id, handle, name, words, at: the app its skills are counted for: the one it is a tab of, or itself }] */
+  /** Every entity that is an app: what stands in a group of the connectors or of the agents, the AI apps and the views, but for the entities of the skills themselves: [{ id, handle, name, words, at: the app its skills are counted for: the one it is a tab of, or itself }] */
   const apps = () => made('the entities that are apps', async () => {
-    const at = await born.idsOf(q, ['ConnectorGroups', 'AIApps', 'apps']), of = async list => (list.length ? (await mench.links(q, { entity_in: list, type: INCLUDE, alone: true }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : []);
-    const groups = at.connectorgroups ? await of([N(at.connectorgroups)]) : [], not = new Set(await kinds()), tabs = await over(), ids = [...new Set(await of([...groups, at.aiapps, at.apps].map(N).filter(Boolean)))].filter(id => !not.has(id));
+    const at = await born.idsOf(q, ['ConnectorGroups', 'AgentGroups', 'AIApps', 'apps']), of = async list => (list.length ? (await mench.links(q, { entity_in: list, type: INCLUDE, alone: true }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : []);
+    const groups = await of([at.connectorgroups, at.agentgroups].map(N).filter(Boolean)), not = new Set(await kinds()), tabs = await over(), ids = [...new Set(await of([...groups, at.aiapps, at.apps].map(N).filter(Boolean)))].filter(id => !not.has(id));
     return ids.length ? (await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, words: [...new Set([...wordsOf(u.name), low(u.handle)])], at: tabs.get(N(u.id)) || N(u.id) })) : [];
   });
   /** what using a skill can come to: Map(the number of the entity that says it → what the code calls it) */

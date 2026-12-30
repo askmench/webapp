@@ -17,8 +17,8 @@ const ls = dir => has(dir) ? fs.readdirSync(path.join(ROOT, dir)).sort() : [];
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-// A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, the tests of each, and what a test reads in place of Mench (<id>.<part>.test.json).
-const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.css|\.md)$/;
+// A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, the tests of each, what a test reads in place of Mench (<id>.<part>.test.json), and what the tray lays of an app where that is long (<id>.tray.json).
+const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.tray\.json|\.css|\.md)$/;
 const isTest = f => /\.test\.js$/.test(f), isPagePart = f => /^\d+\.page(\.[a-z0-9]+)?\.js$/.test(f) && !isTest(f);
 const apps = ls('apps').filter(f => f !== 'README.md');
 
@@ -81,7 +81,7 @@ test('a comment, and a page beside the code, says what the code does and why, an
 // Whatever happens on Mench is an interaction, and all of them together are Mench (AGENTS.md). What each was called before stands in no file, but for the
 // list of the words no text says (apps/3901966.test.js) and what changes a text of Mench that says one still (tray.js)
 test('an interaction has one name, in the code, in the database and in these notes', () => {
-  const OLD = /chain|ledger|void/i, NOTHING = /\bvoid(?= [\w(!\[])|(?:=> |<|\bRETURNS )void\b|'void'|avoid|Keychain/gi, odd = [];      // what JavaScript and SQL call nothing at all, what a style sheet keeps from happening, and what Apple keeps passwords in
+  const OLD = /chain|ledger|void/i, NOTHING = /\bvoid(?= [\w(!\[])|(?:=> |<|\bRETURNS )void\b|'void'|avoid|Keychain|Knowledge/gi, odd = [];      // what JavaScript and SQL call nothing at all, what a style sheet keeps from happening, what Apple keeps passwords in, and what is known
   (function walk(dir) { for (const f of ls(dir)) { const p = dir ? dir + '/' + f : f; if (/^(node_modules|\.git|coverage)$/.test(f) || ['layout.test.js', 'apps/3901966.test.js', 'tray.js', 'package-lock.json'].includes(p)) continue;
     if (OLD.test(f)) odd.push(p + ' is named by one'); if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.(js|ts|css|html|json|md|sql|yml)$/.test(f)) read(p).split('\n').forEach((l, i) => { const w = OLD.exec(l.replace(NOTHING, '')); if (w) odd.push(p + ':' + (i + 1) + ' says ' + w[0]); }); } })('');
   assert.deepStrictEqual(odd, [], 'what happens on Mench is an interaction, what takes the place of another replaces it, what takes it away is a removal, what no longer stands is archived, and all of them together are Mench: ' + odd.slice(0, 20).join('; '));

@@ -45,7 +45,7 @@ function stands(s, mine, waits, now) {
   return { pending, snoozed: asleep, unread: pending && ((s.unread && own) || back || left.some(x => x.id > s.read && !x.seen)) };
 }
 
-module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, present, CARD, LIMITS, T, stops = async () => [], loopStates = async () => new Map(), waiting = async () => [], order = async () => [], now = () => Date.now(), log = () => {} }) => {
+module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, present, CARD, LIMITS, T, stops = async () => [], loopStates = async () => new Map(), waiting = async () => [], order = async () => [], agents = async () => null, now = () => Date.now(), log = () => {} }) => {
   const Say = pub.Say;
   const ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 
@@ -166,9 +166,9 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   async function dress(me, rows) {
     const names = await api.messageEntities([...new Set(rows.flatMap(called))]), acts = rows.map(c => c.item).filter(Boolean), last = rows.filter(c => !c.item && c.top).map(c => c.top);
     const [cards, shown] = await Promise.all([actions.cards(me, acts), last.length ? mench.intents(q, { id: last }, CARD).then(r => present(r)) : []]);
-    const did = new Map(cards.map(x => [x.id, x])), said = new Map(shown.map(c => [N(c.id), c])), itself = rows.some(c => c.kind === 'ai') ? await api.ofItself() : null;
+    const did = new Map(cards.map(x => [x.id, x])), said = new Map(shown.map(c => [N(c.id), c])), itself = rows.some(c => c.kind === 'ai') ? await api.ofItself() : null, robots = new Set(itself ? (await api.aiSets()).filter(s => s.agent).map(s => N(s.app.id)) : []);
     return rows.map(c => { const who = c.who.map(id => names.get(id)).filter(Boolean); if (!who.length) return null; const p = said.get(c.top), act = c.item && did.get(c.item.id);
-      return { tag: tagOf(called(c).map(id => names.get(id)).filter(Boolean)), own: true, kind: c.kind, source: '~' + c.kind, space: c.space ? place(c.space) : undefined, bare: c.bare, with: who.map(face), title: who.map(u => u.name || u.handle).join(', '), time: c.last ? new Date(c.last * 1000).toISOString() : null, done: !c.waits, read: c.read, priority: c.priority, starred: c.starred, request: c.request,
+      return { tag: tagOf(called(c).map(id => names.get(id)).filter(Boolean)), own: true, kind: c.kind, agent: c.kind === 'ai' && robots.has(c.who[0]) || undefined, source: '~' + c.kind, space: c.space ? place(c.space) : undefined, bare: c.bare, with: who.map(face), title: who.map(u => u.name || u.handle).join(', '), time: c.last ? new Date(c.last * 1000).toISOString() : null, done: !c.waits, read: c.read, priority: c.priority, starred: c.starred, request: c.request,
         snoozed: c.snoozed ? new Date(c.snoozeUntil).toISOString() : undefined, last: act ? { act } : p ? { way: N(p.author.id) === me.id ? 'out' : 'in', who: c.who.length > 1 && N(p.author.id) !== me.id ? p.author.name || p.author.handle : '', text: p.closed ? '' : api.messageText(c.kind === 'ai' ? { ...p, text: api.apart(itself, p.text).text } : p).replace(/\s+/g, ' ').slice(0, 160), files: (p.files || []).length || undefined } : undefined }; });
   }
   /** What each of these rows is opened by, "@Ana+@Bo": { key → tag } */
@@ -202,10 +202,12 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const crew = space && (await spacesOf.of(me)).opens.has(space.id) ? await crewOf(me, p, space.id) : undefined;
     const items = [...talked.map(x => ({ ...x, type: 'msg', half: c.asks.some(a => a.id === N(x.id) && a.kind === 'half') || undefined, price: c.asks.find(a => a.id === N(x.id) && a.kind === 'price') || undefined })), ...did.map(x => ({ ...x, type: 'act' }))].sort((a, b) => a.id - b.id)
       .map(x => ({ ...x, lock: locks.get(intents.get(N(x.id))), seen: (looked.get(N(x.id)) || []).filter(v => v.handle !== writer(x)) }));      // (whoever wrote it, or did it, is not said to have looked at it)
+    // (what is said to an AI model or an agent answers the word before it: that word stands right above, and is not quoted once more)
+    if (c.kind === 'ai') items.reduce((up, x) => { if (up && x.answers && x.answers.hashtag.toLowerCase() === up.hashtag.toLowerCase()) x.answers.near = true; return x.type === 'msg' ? x : up; }, null);
     const starter = c.asked ? (await api.messageEntities([c.starter])).get(c.starter) : null, fresh = items.find(x => !x.mine && N(x.id) > Math.max(c.mark.read, c.mine) && N(x.id) > ix.floor);
     return { ok: true, tag: tagOf(beside ? [...who, names.get(beside.space)].filter(Boolean) : who), kind: c.kind, own: true, title: who.map(u => u.name || u.handle).join(', ') || me.name || me.handle, with: who.map(face), me: me.id, count: all.length, only: only || undefined, items, older: left.length > most ? String(page[0].id) : '',
       done: !c.waits, read: c.read, look: !beside && !!c.top && c.top > c.mark.read || undefined, fresh: before || c.read ? undefined : fresh && fresh.id, priority: !!c.mark.priority, starred: !!c.mark.starred, snoozed: c.snoozed ? new Date(c.snoozeUntil).toISOString() : undefined, request: starter ? { from: starter.handle } : undefined,
-      connected: set ? !!(await api.connectedTo(me, set.app.id)) : undefined, app: c.kind === 'apps' || undefined, space: space ? { handle: space.handle, name: space.name, reads: group.length, writes: group.length > 0, people: crew } : undefined, between: beside ? place(beside.space) : undefined,
+      connected: set ? !!(await api.connectedTo(me, set.app.id)) : undefined, agent: set && set.agent ? await api.agentSays(me, set.app.id) : undefined, app: c.kind === 'apps' || undefined, space: space ? { handle: space.handle, name: space.name, reads: group.length, writes: group.length > 0, people: crew } : undefined, between: beside ? place(beside.space) : undefined,
       shares: shares.length ? [...shares].sort((a, b) => (b.id === last$) - (a.id === last$)).map(t => ({ handle: t.handle, name: t.name, runs: [...spacesOf.runners(p, t.id, false)].filter(id => id !== me.id && !to.who.includes(id)).map(id => (runs.get(id) || {}).name).filter(Boolean) })) : undefined };
   }
   // in which space the last message between two people was written, where they have several in common
@@ -252,15 +254,16 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const holds = c => (c.kind === 'spaces' ? ids.has(c.who[0]) : c.kind === 'between' ? ids.has(c.space) : c.kind === 'people' ? crew.has(c.who[0]) : c.kind === 'groups' ? c.who.some(id => crew.has(id)) && c.who.every(id => crew.has(id) || over.has(id)) : false);
     return { space: t, ids, crew, holds };
   }
-  /** Whom a member can write to with one press: the groups of their spaces, and their teammates, those they talked with last first. Of one space (`handle`): it and those under it, and whoever is in them.
-      { of, spaces: [{ handle, name, cover, up: the space above, n: how many are in it, read }], people: [{ handle, name, cover, in: [names], runs, read }] } */
+  /** Whom a member can write to with one press: the groups of their spaces, their teammates, those they talked with last first, and the agents they may ask (apps/7694826.js). Of one space (`handle`): it and those under it, and whoever is in them.
+      { of, spaces: [{ handle, name, cover, up: the space above, n: how many are in it, read }], people: [{ handle, name, cover, in: [names], runs, read }], agents: [{ handle, name, cover, about, top: shown before anything is typed: their own, those they asked lately, and the first of each group }] } */
   async function near(me, handle = '') {
     if (!me) return null; const view = handle ? await viewOf(me, handle) : null; if (handle && !view) return { ok: false, error: Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}") };
     const p = await spacesOf.now(), ix = await index(me), some = (await listed(me)).filter(({ t }) => !t.archived && (!view || view.ids.has(t.id))), mates = spacesOf.mates(p, me.id, view && view.ids), names = await api.messageEntities([...mates.keys()]), talk = id => ix.byKey.get(String(id)) || {};
     const people = [...mates].filter(([id]) => names.has(id)).map(([id, at]) => { const c = talk(id); return { last: c.mine || c.theirs ? c.last || 0 : 0, u: { ...face(names.get(id)), in: at.slice(0, 3).map(x => p.byId.get(x).name), more: at.length > 3 ? at.length - 3 : undefined, runs: at.some(x => spacesOf.runners(p, x, false).has(id)) || undefined, unread: c.waits && c.read === false || undefined } }; })
       .sort((a, b) => b.last - a.last || a.u.name.localeCompare(b.u.name)).map(x => x.u);
     const spaces$ = some.map(({ t }) => ({ ...place(t.id), up: t.up ? (place(t.up) || {}).name : undefined, n: spacesOf.everyone(p, t.id).size, unread: talk(t.id).waits && talk(t.id).read === false || undefined }));
-    return { ok: true, of: view ? place(view.space.id) : undefined, spaces: spaces$, people };
+    const shelf = view ? null : await agents(me).catch(() => null), led = new Set(), bots = ((shelf && shelf.list) || []).map(a => { const first = !!a.group && !led.has(a.group) && !!led.add(a.group); return { handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').slice(0, 90), top: first || a.mine || a.used || undefined, was: a.used ? 0 : a.mine ? 1 : 2 }; }).sort((a, b) => a.was - b.was).map(({ was, ...a }) => a);
+    return { ok: true, of: view ? place(view.space.id) : undefined, spaces: spaces$, people, agents: bots };
   }
 
   /* ---------- a member's own word on one ---------- */

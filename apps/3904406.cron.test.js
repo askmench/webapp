@@ -53,4 +53,11 @@ test('the latest run owed between two minutes: a run missed while no server ran 
   assert.strictEqual(at('0 9 * * *', '2026-12-12T09:00', '2026-12-12T09:00'), '2026-12-12T09:00', 'both ends count: a minute that comes as usual');
   assert.strictEqual(at('0 0 1 jan *', '2026-12-12T09:00', '2025-12-12T09:00'), null, 'no further back than a week');
 });
+test('times said by the clock on somebody\'s wall, in UTC', () => {
+  const u = (x, behind) => cron.inUTC(cron.parse(x), behind).text;
+  assert.deepStrictEqual([u('0 7 * * *', 480), u('0 7 * * *', -540), u('30 9 * * *', -330), u('0 7 * * *', 0), u('0 7 * * *', 'soon')], ['0 15 * * *', '0 22 * * *', '0 4 * * *', '0 7 * * *', '0 7 * * *'], 'Vancouver, Tokyo, Delhi, London, and a clock nobody knows');
+  assert.deepStrictEqual([u('0 17 * * 5', 480), u('0 8 * * 1-5', -540), u('0 7 * * mon', -480)], ['0 1 * * 6', '0 23 * * 0,1,2,3,4', '0 23 * * 0'], 'a day of the week moves with its hour');
+  assert.deepStrictEqual([u('0 8 1 * *', 480), u('0 8 1 * *', -540), u('0 20 15 * *', 480)], ['0 16 1 * *', '0 0 1 * *', '59 23 15 * *'], 'a day of the month stays');
+  assert.deepStrictEqual([u('15 * * * *', 480), u('15 * * * *', -330), u('0 9,17 * * *', 480), u('*/5 * * * *', 480)], ['15 * * * *', '45 * * * *', '0 1,17 * * *', '*/5 * * * *']);
+});
 console.log('cron: ' + passed + ' tests passed');

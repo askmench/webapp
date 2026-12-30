@@ -77,6 +77,15 @@ function often(c) {
   if (dow === '*' && /^[\d,-]+$/.test(dom)) return { kind: 'monthly', minute, hour, days: [...c.sets[2]].sort((a, b) => a - b) };
   return null;
 }
+// The same times in UTC, of an expression that says them by the clock on somebody's wall: `behind`, how many minutes that clock is behind UTC, as a browser says it (480 in Vancouver in winter). A day of the week moves with its hour.
+// A day of the month stays, since no expression can say the last of one: it then runs in the first or the last minute that day has in UTC
+function inUTC(c, behind) {
+  const by = Math.trunc(Number(behind)) || 0, [mi, h, dom, mo, dow] = c.text.split(' '), round = (v, n) => ((v % n) + n) % n; if (!by || Math.abs(by) > 900 || !/^\d+$/.test(mi)) return c;
+  if (h === '*') return parse([round(Number(mi) + by, 60), h, dom, mo, dow].join(' ')) || c;
+  const at = [...c.sets[1]].map(x => x * 60 + Number(mi) + by), days = new Set(at.map(t => Math.floor(t / 1440))), [day] = days; if (days.size > 1 && (dow !== '*' || dom !== '*')) return c;
+  if (dom !== '*' && day) return parse([day < 0 ? '0 0' : '59 23', dom, mo, dow].join(' ')) || c;
+  return parse([round(at[0], 60), [...new Set(at.map(t => round(Math.floor(t / 60), 24)))].sort((a, b) => a - b).join(','), dom, mo, dow === '*' ? dow : [...c.sets[4]].map(d => round(d + day, 7)).sort((a, b) => a - b).join(',')].join(' ')) || c;
+}
 // The latest minute from `from` to `to` (both minutes since 1970, UTC, `to` included) that the schedule names, or 0. A run
 // missed while no server was running loops is the latest one owed: a loop of every minute down for ten minutes runs once, not ten times.
 function last(c, to, from) {
@@ -84,4 +93,4 @@ function last(c, to, from) {
   return 0;
 }
 
-module.exports = { parse, matches, next, last, say, often };
+module.exports = { parse, matches, next, last, say, often, inUTC };
