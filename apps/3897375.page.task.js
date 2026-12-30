@@ -74,6 +74,12 @@
       + taskTop(t) + ivInTask(t) + taskChoices(t) + taskWords(t) + reportsIn(t) + '<div data-ttabbed>' + taskTabbed(t) + '</div></div>';
   }
   // What is said of it, each a field that is changed with a press by whoever may change it
+  // what it names, by its name and its picture: the listing it is for at its top, with what that one belongs to where its reader may ask something for it (homes.js), and the rest under its words
+  const taskNames = u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'tag') + '<span>' + esc(u.name) + '</span></a>', taskHomes = t => (t.about || []).filter(u => u.listing);
+  function taskHome(t) {
+    const of = taskHomes(t), home = t.reports && t.reports.home, also = home ? [home.t, ...(home.also || [])].filter(name => !of.some(u => u.name === name)) : [], where = home ? hpWhere({ ...home, also: also.length ? also : undefined }) : '';
+    return of.map(taskNames).join('') + (where ? '<small class="dim">' + esc(where) + '</small>' : '');
+  }
   function taskTop(t) {
     const none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past', when = v => whenBoth(v) || none, real = refsOf(t.known);
     // what it pays and how long it should take: changed by whoever may edit the task, as in the words of any intent (page/fieldvalues.js)
@@ -82,6 +88,7 @@
     const rows = [
       [W('TaskStatus'), stateBtn(t) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')
         + (t.on || t.unassigned ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.space ? Hx('SayOnlyThePeopleItIsGivenToAndWhoeverRunsItsSpa1nti', "Only the people it is given to, and whoever runs its {space}, change its status.") : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
+      ...(taskHomes(t).length ? [[Tx('SayListing', "{Listing}"), '<span class="thome">' + taskHome(t) + '</span>']] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayStepOff', "Step off") + '</button>' : '')],
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),
@@ -111,9 +118,9 @@
   }
   function taskWords(t) {
     const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
-    const body = rich(w.text, t.known, t.files, undefined, undefined, undefined, '', undefined, editsOf(t)), about = (t.about || []).filter(u => w.alone.has(low(u.handle))), html = w.text || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '';
+    const body = rich(w.text, t.known, t.files, undefined, undefined, undefined, '', undefined, editsOf(t)), about = (t.about || []).filter(u => !u.listing && w.alone.has(low(u.handle))), html = w.text || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '';
     return !html && !about.length ? '' : '<section class="tsec tdescsec"><h3>' + Hx('SayDescription', "Description") + '</h3>' + html
-      + (about.length ? '<p class="tabout">' + about.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'tag') + '<span>' + esc(u.name) + '</span></a>').join('') + '</p>' : '') + '</section>';
+      + (about.length ? '<p class="tabout">' + about.map(taskNames).join('') + '</p>' : '') + '</section>';
   }
 
   /* ---------- the tabs of a task ---------- */

@@ -103,7 +103,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -115,6 +115,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // +@, who a task is given to without being made its admin (given.js), with the mark the ledger has for it today
     const ty = (await pub.types(q)).byId.get(given.WORK); given.now.mark = ty && ty.prefix && ty.sign === '@' ? ty.prefix + '@' : given.MARK;
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
+    k.homes = got.listings || 0;                                    // what the listings stand under: the one a task is for is said at its top (one)
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
@@ -539,9 +540,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const known = await theirSpaces(q, me);
     const [t] = await describe([row], me, k, known), refs = isTask ? await mench.links(q, { intent_in: row.id, type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in, value', ledgerOrder.LEADS('')) : [], told = refs.length ? reports(me, refs.map(r => N(r.entity_in))).catch(() => undefined) : undefined;
     // what it names that no field of its window says, such as a home and a booking: each by its name and its picture. One that a connection brought in is called nothing but what it is there ("Listing"): it is said by the
-    // name its connection has for it to whoever may read that, and left out for everybody else
+    // name its connection has for it to whoever may read that, and left out for everybody else. `listing`: it is one, which the window says at its top
     const things = refs.filter(r => !r.value && ![k.todo, k.due, k.start].includes(N(r.entity_in)) && !known.has(N(r.entity_in))).map(r => N(r.entity_in)), it = things.length ? (await mench.entities(q, { id: things }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).sort((a, b) => things.indexOf(N(a.id)) - things.indexOf(N(b.id))) : [], says = it.length ? await called(me, it).catch(() => new Map()) : new Map();
-    const about = it.length ? it.map(({ id, ...u }) => ({ ...u, name: says.has(N(id)) ? says.get(N(id)) : u.name })).filter(u => u.name) : undefined;
+    const homes = new Set(it.length && k.homes ? (await mench.links(q, { type: INCLUDE, entity_in: k.homes, entity_out: it.map(u => u.id), alone: true }, 'entity_out')).map(r => N(r.entity_out)) : []);
+    const about = it.length ? it.map(({ id, ...u }) => ({ ...u, name: says.has(N(id)) ? says.get(N(id)) : u.name, ...(homes.has(N(id)) ? { listing: true } : {}) })).filter(u => u.name) : undefined;
     const [card] = await present([row]);
     // the steps: the tree the task leads to, in its author's order. A step that is a task carries what a task carries
     // (its own state, when it is due, how far its own steps are), and its steps follow under it.

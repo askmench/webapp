@@ -1771,7 +1771,7 @@ dialog.wr.tdlg { width: min(780px, calc(100vw - 16px)); }
 .tbody { padding: 6px 20px 0; }
 .tload { padding: 28px 20px; margin: 0; }
 .tmeta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 8px 0 14px; }
-.tmeta > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; min-width: 0; }
+.tmeta > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: start; gap: 10px; min-width: 0; }
 .tmeta > div:last-child, .tmeta > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tmeta dt { padding-top: 6px; font-size: 14px; color: var(--muted); }
 .tmeta dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; min-height: 32px; }
@@ -1780,6 +1780,7 @@ dialog.wr.tdlg { width: min(780px, calc(100vw - 16px)); }
 .tmeta .twhen { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
 .tmeta .tlock { font-family: inherit; font-weight: 400; }
 .tmeta .tcell { font-size: inherit; }
+.thome { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-width: 0; padding: 5px 0 2px; } .thome a { min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .thome :is(svg, i, img, .cve) { flex: none; width: 15px; height: 15px; font-size: 14px; line-height: 1; border-radius: 3px; } .thome small { flex-basis: 100%; }
 .treads { font-size: 14px; color: var(--muted); } .treads .ic { width: 12px; height: 12px; }
 .tfolk { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .tfolk > span { display: inline-flex; align-items: center; gap: 6px; }
