@@ -435,7 +435,7 @@ const menuCount = menuNumbers({
   CountApps: async (site, me) => appStore.count(site, me),
   CountAgentsConnected: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   CountIntentsWritten: async (site, me) => Number((await mench.intents(q, { creator: me.id }, 'count(*)::int AS n'))[0].n),
-  CountConnections: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');      // as the page of Connectors lists them
+  CountConnections: async (site, me) => { const r = await pms.state(site, me, '*'), a = await agents.list(me, '');      // as the page of Connectors lists them
     return ((r && r.connections) || []).length + (a && a.agents ? a.agents.reduce((t, x) => t + (x.key && x.key.conn ? 1 : 0) + x.connections.length, 0) + a.connections.length : 0); },
   CountListings: async (site, me) => portfolio.counts(me, 'listings'), CountCustomFields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),
   CountPeople: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
@@ -3409,7 +3409,7 @@ const READS = new Map(Object.entries({
     keys: async (site, me) => { if (!onSite(me)) return { ok: true, keys: [], most: MAY.keys, signin: true }; const r = await keyList(me); return { ...r, keys: r.keys.filter(k => !k.via) }; },      // the keys made by hand; an agent's connections are on All AI Agents
     apidocs: (site, me, arg, rest, req) => apiPage(req, site),
     // connections (apps/3900164.js)
-    pms: (site, me, arg, rest, req) => connectionsAt(site, me, req, /^(\*|[A-Za-z0-9_]{1,60})$/.test(arg('app') || '') ? arg('app') : ''),
+    pms: (site, me, arg, rest, req) => connectionsAt(site, me, req, /^[A-Za-z0-9_]{1,60}$/.test(arg('app') || '') ? arg('app') : '*'),      // one app, by its handle, or the connections and the apps they are to: every app there is stands in what Apps reads
     'pms/customaudit': (site, me, arg) => pms.auditCustom(site, me, arg('listing'), false), 'pms/customfields': (site, me, arg) => pms.customFields(site, me, arg('connection')), 'pms/licensefields': (site, me, arg) => pms.licenseFields(site, me, arg('connection')),
     'pms/report': (site, me, arg) => pms.report(site, me, arg('connection')), 'pms/objects': (site, me, arg) => pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')), 'pms/occupancy': (site, me, arg) => pms.occupancy(site, me, some(arg, 'tag', 'syncing', 'fresh')),
     'pms/companies': (site, me, arg) => pms.companies(site, me, arg('q'))

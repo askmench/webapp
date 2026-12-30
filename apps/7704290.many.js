@@ -12,7 +12,7 @@
    which takes a millisecond: only the links that are newer than the last one looked at. So a new skill counts, and answers a guest, at once.
 
    A part of them is asked of the database as it is needed, fifty at a time: those of one app by their names, or whichever hold the words somebody typed. A word that is the name of an app narrows them to that app: "slack
-   message" is every skill of Slack with a message in it. */
+   message" is every skill of Slack with a message in it, and those come first, since the whole name of Slack was typed. */
 const mench = require('../interactions'), born = require('../born'), { made } = require('../memory');
 const { MENTION, INCLUDE } = require('../ids');
 const N = Number, low = v => String(v || '').toLowerCase();
@@ -28,6 +28,16 @@ function namesOf(words, apps) {
   for (const a of apps) {
     const its = words.filter(w => w.length > 2 && a.words.includes(w)), k = its.join(' '); if (!its.length || its.length < most) continue;
     if (its.length > most) { most = its.length; key = k; out = { apps: [], rest: words.filter(w => !its.includes(w)) }; } if (k === key) out.apps.push(a.id);
+  }
+  return out;
+}
+/** The apps whose whole name was typed, whatever else was, and the words that are left: { apps: [ids], rest }. Of "google calendar event" it is Google Calendar, and neither Google nor Calendar. null where there is none. Pure
+    @param {string[]} words @param {{ id: number, handle: string, name: string }[]} apps */
+function wholeOf(words, apps) {
+  let most = 0, out = null;
+  for (const a of apps) {
+    const its = wordsOf(a.name), says = its.length && its.every(w => words.includes(w)) ? its : words.includes(low(a.handle)) ? [low(a.handle)] : []; if (!says.length || says.length < most) continue;
+    const rest = words.filter(w => !says.includes(w)); if (says.length > most) { most = says.length; out = { apps: [], rest }; } if (out && String(rest) === String(out.rest)) out.apps.push(a.id);
   }
   return out;
 }
@@ -86,10 +96,12 @@ module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(),
     let sql;
     if (!typed.length) sql = `SELECT ${say} FROM mench.intents p WHERE p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = ANY(${put(within)}::bigint[]) AND ${PLAIN('a')}) AND ${open} ORDER BY ${byName}, p.id ${cut()}`;
     else {
-      // first those whose name holds every word (of them those whose title does: a hashtag says the app too), then those of an app that is named whose name holds the rest, then whichever say them anywhere. What makes an intent a skill stands in its words, as a number, so the index gives skills alone
-      const its = namesOf(typed, list.filter(its$)), holds = (text, says) => `${text} @@ to_tsquery('simple', ${put(says)})`, mark = '(' + kind.join(' | ') + ')', named = its && its.rest.length ? holds(NAME, asked(its.rest)) : '';
-      const hits = [`(SELECT p.id, 3 AS rank FROM mench.intents p WHERE ${holds(NAME, asked(typed))} AND ${holds(TEXT, mark)} LIMIT ${FEW})`, `(SELECT p.id, 1 AS rank FROM mench.intents p WHERE ${holds(TEXT, mark + ' & ' + asked(typed))} LIMIT ${FEW})`,
-        ...(its ? [`(SELECT p.id, 2 AS rank FROM mench.intents p WHERE p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = ANY(${put(its.apps)}::bigint[]) AND ${PLAIN('a')})${named ? ' AND ' + named : ''} LIMIT ${FEW})`] : [])];
+      // first those of an app whose whole name was typed, whose own name holds the rest; then those whose name holds every word (of them those whose title does: a hashtag says the app too); then those of an app of which some word was
+      // typed; then whichever say them anywhere. What makes an intent a skill stands in its words, as a number, so the index gives skills alone
+      const those = list.filter(its$), holds = (text, says) => `${text} @@ to_tsquery('simple', ${put(says)})`, mark = '(' + kind.join(' | ') + ')';
+      const theirs = (its, rank) => (its ? [`(SELECT p.id, ${rank} AS rank FROM mench.intents p WHERE p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = ANY(${put(its.apps)}::bigint[]) AND ${PLAIN('a')})${its.rest.length ? ' AND ' + holds(NAME, asked(its.rest)) : ''} LIMIT ${FEW})`] : []);
+      const hits = [...theirs(wholeOf(typed, those), 4), `(SELECT p.id, 3 AS rank FROM mench.intents p WHERE ${holds(NAME, asked(typed))} AND ${holds(TEXT, mark)} LIMIT ${FEW})`, ...theirs(namesOf(typed, those), 2),
+        `(SELECT p.id, 1 AS rank FROM mench.intents p WHERE ${holds(TEXT, mark + ' & ' + asked(typed))} LIMIT ${FEW})`];
       sql = `WITH hit AS MATERIALIZED (${hits.join(' UNION ALL ')}), fit AS MATERIALIZED (SELECT p.id, p.rank FROM (SELECT id, max(rank) AS rank FROM hit GROUP BY 1) p WHERE ${open})
         SELECT ${say}, (SELECT max(y.n) >= ${FEW} FROM (SELECT count(*) AS n FROM hit GROUP BY rank) y) AS cut FROM fit JOIN mench.intents p ON p.id = fit.id ORDER BY fit.rank DESC, (${holds(`to_tsvector('simple', ${byName})`, asked(typed))}) DESC, length(${byName}), ${byName}, p.id ${cut()}`;
     }
@@ -97,4 +109,4 @@ module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(),
   }
   return { apps, look, part };
 };
-Object.assign(module.exports, { wordsOf, asked, namesOf, PART });
+Object.assign(module.exports, { wordsOf, asked, namesOf, wholeOf, PART });
