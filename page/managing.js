@@ -9,8 +9,8 @@
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : does.startsWith('walk:') ? !!c.intent && !!c.walk : !!ME && (      // (walk: Slide and Discover, on an intent that a walk starts at)
-    does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out everywhere
-
+    does === 'inviteLink' || does === 'downloadData' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out, on every device of theirs
+    does === 'verifyWebsite' ? !!c.entity && !!c.own && !!c.page && given('MayVerifyWebsites') :      // ...and proving that a website is theirs, for whoever may
     does === 'sortFollowers' ? !!c.entity && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? MANY.some(given) && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
@@ -21,7 +21,7 @@
     : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') : given('MayRemoveIntents') && !!c.view)
     : does === 'history' ? given('MayReadHistory') && (!!c.link || !!c.intent || !!c.entity)
     : does === 'loginAs' ? !!c.entity && !c.own && given('MayLogInAs') && !ME.viaKey           // Login As: on another entity (the server asks again)
-    : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (it may change the entity and an intent that references it)
+    : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (this member may take that key action, and change the entity and an intent that references it)
     : does === 'erase' ? !!c.entity && !!c.page && (!!c.own || !!c.erases) && !ME.viaKey      // Erase: a member themselves, and a person somebody who may erases (the server asks again)
     : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && given('MayMergeEntities') && !ME.viaKey  // Merge: on another entity's page (the server asks again)
     : does === 'addContext' ? !!c.intent && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on an intent they can open (the server asks again)

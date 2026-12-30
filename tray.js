@@ -132,6 +132,9 @@ module.exports = {
     { handle: 'OpenToPeople', name: '{Members}, in person', cover: 'far fa-user-check', named: 'Members', under: [['OpenTo', 4]], bio: 'Whoever is signed in and asks from the pages of the {site}. No program, no outside {AI agent} and no {loop}.' },
     { handle: 'OpenToGiven', name: 'Only who is given it', cover: 'far fa-bolt', under: [['OpenTo', 5]], bio: 'A key action: whoever {an administrator} gave it, and {administrators}.' },
     ...Object.entries(OPEN_TO).flatMap(([list, all]) => all.map(([handle, name, named, bio], i) => ({ handle, name, cover: /^MaySee/.test(handle) ? 'far fa-eye' : 'far fa-pen', under: [[list, i + 1]], ...(named ? { named } : {}), ...(bio ? { bio } : {}) }))),
+    // two entries of the dropdown of an entity that are not for every member (apps/7686812.js, apps/7763693.website.js)
+    { handle: 'MayMassEditLinks', name: 'Mass Edit {Links}', cover: 'far fa-table-list', named: 'MassEditLinks', under: [['KeyActions', 33]], bio: 'Change the values that many {intents} give one {entity} in one window, from the three dots of that {entity}. It changes what somebody may change by hand, and nothing else: their own, or any for whoever may change any.' },
+    { handle: 'MayVerifyWebsites', name: 'Verify a Website', cover: 'far fa-badge-check', under: [['KeyActions', 34]], bio: 'Prove that a website is theirs, by a DNS record or a file on it, from the three dots of their own {profile}. It then shows there with a check mark.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
   /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4]],

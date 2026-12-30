@@ -11,12 +11,13 @@
 //
 // Who: the member may change the entity (whoever may change any, the entity itself, the maker of a space: the Entity Editor's rule)
 // and may change the intent (its author, whoever may change any, a task's admins: the Intent Editor's rule, asked again by
-// publishing). A limited intent is listed only for a reader who may open it.
+// publishing). A limited intent is listed only for a reader who may open it. And the window itself is for whoever may take the key
+// action @MayMassEditLinks: everybody else changes a value in the intent that says it.
 //
 // Templates and booked tasks are told apart (`kind`): "@FixedPayoutCAD 110" stands in the template of a cleaning and in every cleaning
 // booked from it, and a new price for the one is not to rewrite the other.
 'use strict';
-const mench = require('../interactions'), born = require('../born'), given = require('../given'); const { may } = require('../rights');
+const mench = require('../interactions'), born = require('../born'), given = require('../given'); const { may, needs } = require('../rights');
 const Sx = require('../say');
 const Mench = require('../engine/mench.js');
 
@@ -66,7 +67,7 @@ function rewrite(text, handle, typed, edits) {
 }
 
 module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLAIN, owns = async () => false, adminOf = async () => false, GRANT, log = () => {} }) => {
-  const N = Number, { Say } = pub;
+  const N = Number, { Say } = pub, ACTION = 'MayMassEditLinks';
   const typing = async () => {
     const t = await pub.types(q);
     return { typed: (sign, prefix) => !!t.ref[sign] && t.ref[sign].has(prefix), at: [...t.ref['@'].values()].map(x => x.id) };
@@ -100,7 +101,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   // Whether the dropdown offers it on this entity's page: the member may change the entity and at least one intent references it
   // that they may change.
   async function any(me, u) {
-    if (!me || me.viaKey) return false;
+    if (!me || me.viaKey || !may(me, ACTION)) return false;
     const { at } = await typing();
     const [r] = await q(`SELECT EXISTS (SELECT 1 FROM mench.intents p WHERE p.id IN (${REFS}) AND ${MINE}) AS yes`, [N(u.id), at, any$(me), me.id, GRANT]);
     return !!(r && r.yes) && await mayEntity(me, u);
@@ -109,6 +110,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   // The window: the entity, and each intent that references it, newest first, with the value of every line that gives it one.
   async function list(site, me, handle, before) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    needs(me, ACTION);
     const u = await findEntity(handle);
     if (!u) return null;
     if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyWhoeverMayChangeChangesTheValuesOfItsLin0gqi', "Only whoever may change @{} changes the values of its {links}", u.handle));
@@ -139,6 +141,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   // Saving: { changes: [{ intent, k, was, value }] }. Each intent is edited once, with all of its changes, as the member.
   async function save(site, me, handle, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    needs(me, ACTION);
     const u = await findEntity(handle);
     if (!u) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", String(handle || '').replace(/^@/, '')));
     if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyWhoeverMayChangeChangesTheValuesOfItsLin0gqi', "Only whoever may change @{} changes the values of its {links}", u.handle));

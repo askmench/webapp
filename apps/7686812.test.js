@@ -84,12 +84,15 @@ const waits = [(async () => {
     owns: async (me, u) => me.id === 7,                                  // member 7 made the space it is
     read: async (rows, me) => { const shut = new Set(rows.filter(p => p.hashtag === 'Shut').map(p => String(p.id))); return { limited: shut, bodies: new Map(rows.map(p => [String(p.id), shut.has(String(p.id)) && p.creator !== me.id ? null : p.body])) }; },
     source: async (site, tag, me) => { const p = byTag(tag); return p && (p.creator === me.id || me.admin) && p.hashtag !== 'Shut' ? { id: p.id, hashtag: p.hashtag, text: p.body } : null; } });
-  const shervin = { id: 1, handle: 'Shervin', admin: true }, member = { id: 4, handle: 'Ana' }, maker = { id: 7, handle: 'Kai' };
+  const powers = ['maymasseditlinks'], shervin = { id: 1, handle: 'Shervin', admin: true }, member = { id: 4, handle: 'Ana', powers }, maker = { id: 7, handle: 'Kai', powers };
 
   // the dropdown offers it to whoever may change the entity and an intent that references it
   assert.strictEqual(await lv.any(shervin, entities.fixedpayoutcad), true);
   assert.strictEqual(await lv.any(member, entities.fixedpayoutcad), false, 'not the entity\'s, and no intent of theirs references it');
   assert.strictEqual(await lv.any({ ...shervin, viaKey: true }, entities.fixedpayoutcad), false, 'on the site, not through a key');
+  // and to nobody who was not given the key action, whatever they may change by hand
+  const theirs = { id: 7, handle: 'Kai' }, no = e => e instanceof require('../publish').Refuse;
+  assert.strictEqual(await lv.any(theirs, entities.fixedpayoutcad), false); await assert.rejects(lv.list({}, theirs, 'FixedPayoutCAD'), no); await assert.rejects(lv.save({}, theirs, 'FixedPayoutCAD', { changes: [{ intent: 'Theirs', k: 0, was: '70', value: '1' }] }), no);
   n++;
 
   // the window: every intent that references it that this member may change and open, newest first, each line's value
