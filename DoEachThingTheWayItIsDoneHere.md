@@ -259,6 +259,8 @@ What every page shares (`page/`) is sent at once. An app's own part (`apps/<id>.
 
 What several apps say alike stands in `page/alike.js`, for all of them. `page/bring.test.js` names each line that does otherwise.
 
+A style stands with what draws it: `apps/<id>.css` dresses what the parts with that number alone draw, and is sent with their code; `web/styles.css` dresses what several of them draw. `sheets.test.js` names each style that stands elsewhere.
+
 #ChangeAPageInItsPart @Skills @MENCH @Interface
 
 ## Write an address by the app it opens, so it follows when the app is renamed
