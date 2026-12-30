@@ -50,12 +50,16 @@ module.exports = {
   ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ named: [],
-  /** @type {any[][]} */ apart: [],
+  // Apps opens on its connectors: its tabs are one kind each, and none holds them all together
+  /** @type {any[][]} */ apart: [['AppsTabs', 'AppsTabsAll']],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
     { intent: 'ChangeAPageInItsPart', by: '', was: '`page/bring.test.js` names each line that does otherwise.', now: '`page/bring.test.js` names each line that does otherwise.\n\nA style stands with what draws it: `apps/<id>.css` dresses what the parts with that number alone draw, and is sent with their code; `web/styles.css` dresses what several of them draw. `sheets.test.js` names each style that stands elsewhere.' },
+    { handle: 'AppsTabs', was: 'What there is: every app, the connectors, the views, the skills and the loops.', now: 'What there is: the {connectors}, the views, the {skills} and the {loops}.' },
+    { handle: 'AppsTabsAll', was: 'Every app, whatever it does.', now: 'Everything there is, however it stands.' },
+    { intent: 'OpenTheAppsYouNeed', was: 'Search all of it together, or one kind at a time.', now: 'Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.' },
     { intent: 'PutPeopleAndWorkTogether', was: 'Somebody added to a project can open every project under it.', now: 'Somebody added to {a space} can open every {space} under it.\n- Somebody who has no account yet is added with New teammate: their name, their email address or phone number or both, the {space} and their role. They have an account from then on and log in with either one, by a code. It is for whoever runs the {space} and was given the right to add teammates.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'with a tab for each kind: the people who work in it, homeowners and guests.', now: 'with a tab for each kind: the people who work in it, homeowners and {guests}. Your teammates who have an account on {Mench} stand beside the people who work in it, also those your booking system does not know.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'is one person, whichever connection they came through.', now: 'is one person, whichever connection they came through.\n- New teammate, over the first tab, gives somebody an account and adds them to {a space} you run, in one window.' }

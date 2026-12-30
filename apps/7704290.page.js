@@ -22,14 +22,14 @@
   }
   const skOf = h => (skKnown.by.get(low(h)) || {}).n || 0, skLoopsOf = x => (skKnown.by.get(low(x.handle)) || {}).loops || 0, skAll = () => (stFresh(skKnown) ? skKnown.data.all : []);
   const skFor = x => (x.tags || []).filter(k => k[0] === '@').map(k => appShelf.get(low(k.slice(1)))).filter(Boolean), skSpacesOf = () => (stFresh(skKnown) ? skKnown.data.spaces : []);      // the apps one is about; the spaces of the reader that have skills
-  const skOne = (x, part) => part === 'apps' || (part === 'loops') === skIsLoop(x);      // whether one is listed in a tab: every one, the loops, or the skills that are none
+  const skOne = (x, part) => (part === 'loops') === skIsLoop(x);      // whether one is listed in a tab: the loops, or the skills that are none
   // whether one is of a category: of one of the reader's spaces, or for an app of that category. And how it stands: in place, or running; asking for somebody: a loop itself, or the app a skill is for
   const skIn = (x, group) => !group || (x.in || []).includes(group) || skFor(x).some(a => a.group === group), skIs = (x, status) => !status || (status === 'active' ? skRuns(x) : status === 'attention' ? (skIsLoop(x) ? skWrong(x) : skFor(x).some(a => a.bad)) : false);
   const skList = (part, { status = '', group = '', words = [] }) => skAll().filter(x => !x.waits && skOne(x, part) && skIs(x, status) && skIn(x, group) && stFits(x, words));
-  // what waits for a yes, in a tab: among the skills, the loops, both, or those for its apps. What was declined is no part of the number
-  const skWaits = (part, { group = '', words = [] }, no = false) => skAll().filter(x => x.waits && skNo(x) === no && skIn(x, group) && stFits(x, words) && (part === 'apps' || stIntents(part) ? skOne(x, part) : x.waits.some(w => { const a = appShelf.get(low(w.space)); return !!a && stIn(a, part); })));
+  // what waits for a yes, in a tab: among the skills, the loops, or those for its apps. What was declined is no part of the number
+  const skWaits = (part, { group = '', words = [] }, no = false) => skAll().filter(x => x.waits && skNo(x) === no && skIn(x, group) && stFits(x, words) && (stIntents(part) ? skOne(x, part) : x.waits.some(w => { const a = appShelf.get(low(w.space)); return !!a && stIn(a, part); })));
   // The skills of the apps are among them, all of them or those of one category of apps, unless one of the reader's spaces is looked at; and the apps some of whose skills stand in the list
-  const skOfApps = ({ group }) => !group || stApps.data.groups.some(g => g.handle === group), skApps = by => (skOfApps(by) ? stSort(stList('apps', { ...by, words: [] }).filter(x => stSkills(x) > skLoopsOf(x))) : []);
+  const skOfApps = ({ group }) => !group || stApps.data.groups.some(g => g.handle === group), skApps = by => (skOfApps(by) ? stSort(stList('', { ...by, words: [] }).filter(x => stSkills(x) > skLoopsOf(x))) : []);
   // What is asked of them where something is typed: what is typed, and in which category or which apps. Nothing where they are not among them
   function skAskFor(by) {
     const typed = (by.words || []).filter(w => w.length > 1); if (!typed.length || !skOfApps(by)) return null;
@@ -39,7 +39,7 @@
   // how many fit: the reader's own and those of the apps, which are asked for where something is typed (not known yet: undefined)
   function skCount(part, by) {
     const own = skList(part, by).length; if (part === 'loops') return own; const what = skAskFor(by), got = what && skGot.get(skKey(what)); if (what) return got && !got.busy ? own + got.n : undefined;
-    return own + ((by.words || []).length || !skOfApps(by) ? 0 : !by.group && !by.status ? stApps.data.skills || 0 : stList('apps', by).reduce((t, x) => t + (x.skills || 0), 0));
+    return own + ((by.words || []).length || !skOfApps(by) ? 0 : !by.group && !by.status ? stApps.data.skills || 0 : stList('', by).reduce((t, x) => t + (x.skills || 0), 0));
   }
 
   /* ---------- some of the skills of the apps ---------- */
@@ -55,7 +55,7 @@
   // What is typed is looked for among all of them, for the number of the tab and for what stands in the list; and where nothing is, those of each app that stands open
   let skTurn = 0;
   async function skLook() {
-    const mine = ++skTurn, words = stWords(), wants = [skAskFor({ status: st.status, words }), ...(st.part === 'skills' || st.part === 'apps' ? [skAskFor(stBy())] : []), ...(st.part !== 'skills' || words.length ? [] : [...st.open].filter(k => k[0] === '@').map(k => ({ app: k.slice(1) })))].filter(Boolean); if (!ME || !stApps.data || !wants.length) return;
+    const mine = ++skTurn, words = stWords(), wants = [skAskFor({ status: st.status, words }), ...(st.part === 'skills' ? [skAskFor(stBy())] : []), ...(st.part !== 'skills' || words.length ? [] : [...st.open].filter(k => k[0] === '@').map(k => ({ app: k.slice(1) })))].filter(Boolean); if (!ME || !stApps.data || !wants.length) return;
     if (skGot.size > 60) skGot.clear(); await Promise.all(wants.map(x => skAsk(x))); if (mine === skTurn && $('stbody')) stDraw();
   }
   const skWait = () => '<p class="stmore dim" role="status">' + icon('spinner') + ' ' + Hx('SayLooking64uq', "Looking…") + '</p>';
@@ -122,11 +122,6 @@
     if (!skOfApps(by)) return own.length ? skLines(own) : stNone(part);      // those of one space
     const holders = skHolders(by), to = Math.max(stBatch, st.shown); if (!holders.length) return by.status || by.group ? stNone(part) : skNone(skKnown.data);
     return '<ul class="skhs">' + holders.slice(0, to).map(skHolder).join('') + '</ul>' + (holders.length > to ? stMoreBtn(to) : '');
-  }
-  // Under the apps, where something is typed: the first skills and loops that hold it, and the way to all of them. Where what asks for its member is looked at: the loops that do
-  function skBeside() {
-    const by = stBy(), what = skAskFor(by), got = what && skGot.get(skKey(what)), sec = (part, rows, k, more = '') => (!rows.length ? '' : stSec(esc(menuSay('AppsTabs', part)), n(k) + more, skLines(rows.slice(0, skFirst), true) + (k > skFirst ? '<p class="stmore"><a class="btn small line" data-keep data-sttab href="' + esc(stUrl(part, st)) + '">' + Hx('SaySeeAll1hy0', "See all {}", n(k) + more) + '</a></p>' : '')));
-    const own = by.words.length ? skList('skills', by) : [], loops = skSortLoops(skList('loops', by)); return sec('skills', [...own, ...(got ? got.rows : [])], own.length + (got ? got.n : 0), got && got.cut ? '+' : '') + sec('loops', loops, loops.length);
   }
   /* The skills of one app, on its page: what the reader has of them besides, then its own, by name, as far as they are scrolled. A box looks among them where there are many. (The loops that work on it stand above, each with its times) */
   const skMine = { app: '', q: '', own: [], wait: 0 };
