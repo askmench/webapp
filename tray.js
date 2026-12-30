@@ -92,7 +92,6 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    { intent: 'PushKnowingItIsLive', by: '', was: "Afterwards read the server's log and open what you changed.", now: "Afterwards wait for what the checks on {GitHub} say of it (`npm run pushed` waits for them), and mend what failed before anything else: every push after it fails too, whoever made it, and each failure is mailed to the owner. Read the server's log, and open what you changed." },
     { handle: 'AppsTabs', was: 'What there is: every app, the connectors, the views, the skills and the loops.', now: 'What there is: the {connectors}, the views, the {skills} and the {loops}.' },
     { handle: 'AppsTabsAll', was: 'Every app, whatever it does.', now: 'Everything there is, however it stands.' },
     { intent: 'OpenTheAppsYouNeed', was: 'and lists them on its page.', now: 'and lists them on its page. Each says whether it only reads, changes something or deletes it, so that {an AI model} knows which ones to ask you about first.' },
