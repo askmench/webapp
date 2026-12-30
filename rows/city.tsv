@@ -1,88 +1,106 @@
-BC/Vancouver|home-yes|Licence By-law No. 4450||A home the host lives in most of the year, the whole of it or rooms in it. A second home may not be let for short stays.
-BC/Vancouver|lic-local|Licence By-law No. 4450||A licence for one home to each host, renewed every year, with the agreement of the strata or the landlord.
-BC/Vancouver|num-both|Licence By-law No. 4450||
-BC/Vancouver|ctax-cap|PST Act, s. 123|3% and 2.5%|
-BC/Vancouver|other-rule|Licence By-law No. 4450||Count a stay of less than 90 days as short in Vancouver~From 90 days in a row on the tenancy rules of the province are what matters.
-BC/Victoria|home-yes|Short-Term Rental Regulation Bylaw No. 18-036||A room or two while the host is home, or the whole home while the host is away for a time.
-BC/Victoria|lic-local|Short-Term Rental Regulation Bylaw No. 18-036||
-AB/Calgary|lic-local|Business Licence Bylaw 32M98||One kind of licence for a home the host lives in, another for one the host does not.
-AB/Calgary|num-host|Business Licence Bylaw 32M98||
-AB/Calgary|other-rule|Business Licence Bylaw 32M98||Host no more than two adults a bedroom in Calgary~Every bedroom has a window to get out by, and the name of who to call in an emergency is posted in the home.
-MB/Winnipeg|lic-local|Short-Term Rentals By-law||
-MB/Winnipeg|home-yes|Short-Term Rentals By-law||A home that was let before the by-law may hold a licence of its own.
-ON/Toronto|lic-local|Municipal Code, c. 547||The city registers each host, and platforms are licensed.
-ON/Toronto|home-yes|Municipal Code, c. 547||Up to three bedrooms all year, or the whole home for 180 nights a year at the most.
-ON/Toronto|num-both|Municipal Code, c. 547||
-ON/Toronto|ctax-cap|Municipal Code, c. 758|6%, and 8.5% until July 2026|
-ON/Toronto|other-rule|Municipal Code, c. 547||Count a stay of less than 28 days as short in Toronto~From 28 days in a row on the city’s short-term rental by-law no longer holds.
-ON/Ottawa|lic-local|Short-Term Rental By-law No. 2021-104||
-ON/Ottawa|home-yes|Short-Term Rental By-law No. 2021-104||A cottage in the rural part may be let as well.
-QC/Montreal|home-yes|By-law on short-term rental, 2025||For most of the year only rooms while the host is at home, and the whole home of the host from 10 June to 10 September.
-QC/Montreal|lic-local|By-law on short-term rental, 2025||A permit of the borough, beside the province’s registration.
+# where | question-answer | section | value | note | R: read on the city's own page on 30 December 2026 | that page, where it is another than the city's usual one
+BC/Vancouver|home-yes|Licence By-law No. 4450||The host lives there most of the year. The whole of it may be let, or rooms in it.|R
+BC/Vancouver|lic-local|Licence By-law No. 4450||One licence to a person, renewed by 31 December every year, with the agreement of the strata or the landlord. In 2026 it costs $1,108, and $77 to apply.|R
+BC/Vancouver|num-host|Licence By-law No. 4450||On every listing on the internet, the new number each year.|R
+BC/Vancouver|ctax-cap|PST Act, s. 123|3% and 2.5%|The 2.5% pays for major events, and ends on 31 January 2030. GST is charged on both.|R|https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/accommodation
+BC/Vancouver|other-rule|Licence By-law No. 4450||Count a stay of less than 90 days as short in Vancouver~From 90 days in a row on the tenancy rules of the province are what matters.|R
+BC/Victoria|home-yes|Short-Term Rental Regulation Bylaw No. 18-036||Two bedrooms at the most while the host is home, or the whole home for 160 nights a year at the most while the host is away.|R
+BC/Victoria|lic-local|Short-Term Rental Regulation Bylaw No. 18-036||For stays of less than 30 nights. It costs $150 a year. A tenant needs the consent of the owner.|R
+AB/Calgary|lic-local|Business Licence Bylaw 32M98||For a home the host lives in, and for one the host does not. The home passes a fire inspection first.|R
+AB/Calgary|num-host|Business Licence Bylaw 32M98, s. 58.1(7)||In every advertisement.|R|https://www.calgary.ca/for-business/licences/short-term-rentals/rules-and-regulations.html
+AB/Calgary|reg-yes|Business Licence Bylaw 32M98, s. 58.1(9)||The full name and email address of each guest who pays, and how long they stayed, kept for the city to see.|R|https://www.calgary.ca/for-business/licences/short-term-rentals/rules-and-regulations.html
+AB/Calgary|other-rule|Business Licence Bylaw 32M98, s. 58.1||Host two adults a bedroom at the most in Calgary, and one booking at a time~Every bedroom has a window to get out by. Two bookings may not overlap in one home. The name, phone number and email address of somebody who can be reached day and night are posted in it. Each breach may cost $1,000.|R|https://www.calgary.ca/for-business/licences/short-term-rentals/rules-and-regulations.html
+MB/Winnipeg|lic-local|Short-term rental accommodation licence||Every home passes an inspection each year. A tenant needs the consent of the landlord, and an owner in a condominium that of its board.|R
+MB/Winnipeg|home-yes|Short-term rental accommodation licence||So it is for every home bought after 23 February 2023. Whoever let a home before that day may keep a licence for it, for three such homes at the most.|R
+MB/Winnipeg|ctax-cap|Accommodation tax|6%|Paid to the city every quarter.|R
+MB/Winnipeg|other-rule|Short-term rental accommodation licence||Rent out the whole of your own home for 150 nights a year at the most in Winnipeg~While the host is there, rooms may be let all year, all but one of the bedrooms. No booking is longer than 29 nights.|R|https://www.winnipeg.ca/services-programs/permits-licences-0/business-licences/short-term-rental-accommodations/primary-residence
+ON/Toronto|lic-local|Municipal Code, c. 547||The city registers each host, every year anew, and licenses the platforms.|R
+ON/Toronto|home-yes|Municipal Code, c. 547||Three bedrooms at the most all year, or the whole home for 180 nights a year at the most.|R
+ON/Toronto|num-both|Municipal Code, c. 547||The number begins with STR.|R
+ON/Toronto|ctax-cap|Municipal Code, c. 758|6%|It was 8.5% until the end of July 2026.|R
+ON/Toronto|other-rule|Municipal Code, c. 547||Count a stay of less than 28 days as short in Toronto, and post whom to call and the way out~Every guest is given the number of somebody who can be reached day and night, and a plan of all exits hangs in the home.|R|https://www.toronto.ca/community-people/housing-shelter/rental-housing-rights-information/short-term-rentals/10-things-you-should-know-about-short-term-rentals/
+ON/Ottawa|lic-local|By-law No. 2021-104, s. 12||A host permit for the home the host lives in, and another for one cottage. It holds for stays of less than 30 nights.|R
+ON/Ottawa|home-yes|By-law No. 2021-104, s. 12||A cottage may be let as well where the zoning allows it.|R
+ON/Ottawa|ins-sum|By-law No. 2021-104, s. 21|$1,000,000|The policy covers short-term rental, and the insurer tells the city 30 days before it ends.|R
+ON/Ottawa|other-rule|By-law No. 2021-104, s. 22||Register with the city before you manage short-term rentals for others in Ottawa~Whoever looks after listings, bookings, guests or upkeep for a host registers as a property manager, with an address in the city and a recent criminal record check.|R
+QC/Montreal|home-yes|By-law on tourist accommodation||From 10 June to 10 September only, to one party at a time, and not in Lachine, Saint-Laurent or Saint-Léonard. A tenant needs the consent of the landlord in writing.|R
+QC/Montreal|lic-local|By-law on tourist accommodation||A permit of the city every year, beside the registration of the province. Hosts apply for it early in the year.|R
+QC/Montreal|other-rule|By-law on tourist accommodation||Ask the borough first before you let a home in Montreal that its host does not live in~Such a home is a business to the city. The borough says where it is allowed, and gives the certificate of occupancy it needs.|R|https://montreal.ca/demarches/exploiter-une-residence-de-tourisme-commerciale
 NS/Halifax|home-yes|Regional Centre Land Use By-law||In residential zones. Elsewhere other homes may be let.
 NS/Halifax|lic-local|Regional Centre Land Use By-law||
-CA/LosAngeles|home-yes|LAMC § 12.22 A.32||The home the host lives in for at least six months of the year, and one at a time.
-CA/LosAngeles|lic-local|LAMC § 12.22 A.32||A home-sharing registration, for a year. A home under the Rent Stabilization Ordinance may not be registered.
-CA/LosAngeles|num-both|LAMC § 12.22 A.32||
+CA/LosAngeles|home-yes|LAMC § 12.22 A.32||The home the host lives in for at least six months of the year, and one at a time.|R
+CA/LosAngeles|lic-local|LAMC § 12.22 A.32||A home-sharing registration, for a year. A home under the Rent Stabilization Ordinance may not be registered.|R
+CA/LosAngeles|num-both|LAMC § 12.22 A.32||On every listing and advertisement.|R
 CA/LosAngeles|ctax-cap|LAMC § 21.7.3|14%|
-CA/LosAngeles|other-rule|LAMC § 12.22 A.32||Host 120 nights a year at the most in Los Angeles, unless you hold the extended registration~Nights in one calendar year are counted together. The extended registration lifts the limit for hosts in good standing.
-CA/WestHollywood|city-ban|WHMC § 19.36.331||A home may not be let for 30 days or less without its host in it. The city calls that a vacation rental and forbids it.
-CA/WestHollywood|home-yes|WHMC § 19.36.331||Home-sharing: the host stays in the home for the whole of the guest’s stay.
-CA/WestHollywood|lic-local|WHMC § 5.66||A business licence for home-sharing.
-CA/WestHollywood|ctax-yes|WHMC § 3.32||
-CA/SanFrancisco|home-yes|Admin. Code c. 41A||The home the host lives in for at least 275 nights a year.
-CA/SanFrancisco|lic-local|Admin. Code c. 41A||A certificate of the Office of Short-Term Rentals for two years, and a business registration.
-CA/SanFrancisco|num-both|Admin. Code c. 41A||
+CA/LosAngeles|other-rule|LAMC § 12.22 A.32||Host 120 nights a year at the most in Los Angeles, unless you hold the extended registration~Nights in one calendar year are counted together. The extended registration lifts the limit for hosts in good standing.|R
+CA/WestHollywood|city-ban|WHMC § 19.36.331||A home may not be let for less than 31 days without its owner in it. The city calls that a vacation rental and forbids it.|R
+CA/WestHollywood|home-yes|WHMC § 19.36.331||Home-sharing: the owner lives in the home, and is there for the whole of the guest’s stay.|R
+CA/WestHollywood|lic-local|WHMC § 5.66||A home-sharing licence, for owners alone: a tenant may not hold one.|R
+CA/WestHollywood|ctax-cap|WHMC § 3.32|12.5%|Paid to the city every month.|R
+CA/SanFrancisco|home-yes|Admin. Code c. 41A||The home the host lives in for at least 275 nights a year, for stays of less than 30 nights.|R
+CA/SanFrancisco|lic-local|Admin. Code c. 41A||A certificate of the Office of Short-Term Rentals, after a business registration with the Treasurer.|R
+CA/SanFrancisco|num-both|Admin. Code c. 41A||The certificate number, on every listing.|R
 CA/SanFrancisco|ctax-cap|Business and Tax Regulations Code art. 7|14%|
 CA/SanFrancisco|ins-sum|Admin. Code c. 41A|$500,000|A platform with as much cover counts.
-CA/SanFrancisco|other-rule|Admin. Code c. 41A||Rent the whole home 90 nights a year at the most in San Francisco~Nights when the host sleeps there as well are not counted. The host reports the nights to the city.
-CA/SanDiego|lic-local|SDMC § 510.0101||Four kinds of licence: for a few nights a year, for a home the host lives in, and for whole homes, whose number is limited, in Mission Beach and in the rest of the city.
+CA/SanFrancisco|other-rule|Admin. Code c. 41A||Rent the whole home 90 nights a year at the most in San Francisco~Nights when the host sleeps there as well are not counted.|R
+CA/SanDiego|lic-local|SDMC § 510.0101||One licence to a host, of four kinds: for 20 days a year at the most, for a home the host lives in, and for whole homes, whose number is limited, in Mission Beach and in the rest of the city. In December 2026 none was left in Mission Beach.|R
 CA/SanDiego|num-host|SDMC § 510.0101||
-CA/SantaMonica|home-yes|SMMC c. 6.20||The host stays there with the guest. Whole homes may not be let for 30 days or less.
-CA/SantaMonica|lic-local|SMMC c. 6.20||
-CA/PalmSprings|lic-local|PSMC c. 5.25||A certificate for each home, one to an owner.
-CA/PalmSprings|other-rule|PSMC c. 5.25||Take no more than 26 bookings a year for a vacation home in Palm Springs~Certificates issued before the change of the rule keep a higher number for a time. In each neighbourhood a fifth of the homes at the most may hold one.
-CO/Denver|home-yes|DRMC c. 33, art. III||
-CO/Denver|lic-local|DRMC c. 33, art. III||
+CA/SanDiego|other-rule|SDMC § 510.0101||Take a whole home in San Diego for two nights at the least, and let it 90 days a year~A licence for a whole home is for stays of two nights or more, and is lost where the home is let for fewer than 90 days a year.|R
+CA/SantaMonica|home-yes|SMMC c. 6.20||The host stays in the home with the guest, for stays of 30 days or less. A whole home may not be let for so short.|R
+CA/SantaMonica|lic-local|SMMC c. 6.20||The host shows that they lived there for the last 12 months.|R
+CA/PalmSprings|lic-local|PSMC c. 5.25||One certificate to a person, and none to a corporation. An apartment may not be let for less than 29 days.|R
+CA/PalmSprings|ins-sum|PSMC c. 5.25|$500,000|For each occurrence, shown with the application and every year.|R
+CA/PalmSprings|other-rule|PSMC c. 5.25||Take 26 bookings a year at the most for a vacation home in Palm Springs, and have somebody there within 30 minutes~A neighbourhood where a fifth of the homes hold a certificate gives no new one. A junior certificate, for six bookings a year, is not counted. No music is heard at the edge of the property.|R
+CO/Denver|home-yes|DRMC c. 33, art. III||Owners may, and so may whoever rents it for long.|R
+CO/Denver|lic-local|DRMC c. 33, art. III||With an account for the lodger’s tax.|R
 CO/Denver|num-host|DRMC c. 33, art. III||
 CO/Denver|ctax-cap|DRMC c. 53, art. IV|10.75%|
-WA/Seattle|lic-local|SMC c. 6.600||An operator’s licence.
-WA/Seattle|home-some|SMC c. 6.600||One host may let two homes at the most, and one of them has to be the home the host lives in.
-WA/Seattle|num-both|SMC c. 6.600||
-OR/Portland|home-yes|PCC c. 33.207||The host lives there for at least 270 days of the year.
-OR/Portland|lic-local|PCC c. 33.207||
-OR/Portland|num-both|PCC c. 33.207||
-NV/LasVegas|home-yes|LVMC c. 6.75||The owner lives there and is there while guests are.
-NV/LasVegas|lic-local|LVMC c. 6.75||Homes have to be 660 feet apart.
-AZ/Phoenix|lic-local|Phoenix City Code c. 10, art. XVI||
-AZ/Scottsdale|lic-local|Scottsdale Revised Code c. 18||
-TX/Austin|lic-local|Austin City Code c. 4-23||
+WA/Seattle|lic-local|SMC c. 6.600||An operator’s licence for the year, beside the business licence. A home the host does not live in is on the city’s rental register as well.|R
+WA/Seattle|home-some|SMC c. 6.600||Most hosts may let two homes: the one they live in, and one other.|R
+WA/Seattle|num-both|SMC c. 6.600||A platform may take a listing down where the number is not written as the city writes it.|R
+OR/Portland|home-yes|PCC c. 33.207||Somebody lives there for at least 270 days of the year.|R
+OR/Portland|lic-local|PCC c. 33.207||One kind of permit for up to two bedrooms and five guests, another for three to five bedrooms.|R
+OR/Portland|num-both|PCC c. 33.207||The number on the listing is the one on the city’s register.|R
+NV/LasVegas|home-yes|LVMC c. 6.75||The owner lives there and is there for the whole of the guest’s stay.|R
+NV/LasVegas|lic-local|LVMC c. 6.75||For a home of three bedrooms at the most, 660 feet from the next short-term rental and 2,500 feet from a resort hotel. $500 a year, after an inspection.|R|https://files.lasvegasnevada.gov/business-licensing/Short-Term_Rental-One_Page_Overview.pdf
+NV/LasVegas|ins-sum|LVMC c. 6.75|$500,000||R|https://files.lasvegasnevada.gov/business-licensing/Short-Term_Rental-One_Page_Overview.pdf
+AZ/Phoenix|lic-local|Phoenix City Code c. 10, art. XVI||$250 a year for each home. The neighbours are told by certified mail. A second dwelling on the lot may be let only where the owner lives there.|R
+AZ/Scottsdale|lic-local|Scottsdale Revised Code c. 18||$250 a year for each home, for stays of less than 30 days. Within 30 days the neighbours are told whom to call, and the city is shown the insurance.|R
+TX/Austin|lic-local|Austin City Code c. 4-23||It holds for two years.|R
 TX/Austin|num-both|Austin City Code c. 4-23||
-TX/SanAntonio|lic-local|San Antonio City Code c. 16, art. XXII||One kind of permit for a home the owner lives in, another for the rest, which may be one in eight homes on a block side at the most.
-TX/Houston|lic-local|Houston Code c. 28||
-TN/Nashville|lic-local|Metro Code § 6.28.030||
-TN/Nashville|home-some|Metro Code § 17.16.250||In residential zones new permits go only to homes where the owner lives.
-LA/NewOrleans|lic-local|City Code c. 26, art. XI||A permit for the home and one for whoever runs it.
+TX/Austin|other-rule|Austin City Code c. 11-2||File the hotel tax report every quarter in Austin, also where the platform pays the tax~The report says what each source of bookings brought in, and what a platform paid already.|R
+TX/SanAntonio|lic-local|San Antonio City Code c. 16, art. XXII||One kind of permit for a home the owner or operator lives in ($450), another for the rest ($1,000), of which each side of a block has only so many.|R
+TX/Houston|lic-local|Houston Code c. 28||A certificate of registration, for stays of less than 30 days.|R
+TX/Houston|num-both|Houston Code c. 28||From 1 January 2027 the city has platforms take down a listing without one.|R
+TX/Houston|traf-train|Houston Code c. 28||The certificate of the course is kept for the city to see.|R
+TN/Nashville|lic-local|Metro Code § 6.28.030||Four sleeping rooms at the most, to one party at a time.|R
+TN/Nashville|home-some|Metro Code § 17.16.250||A permit for a home the owner lives in goes to people, not to companies, one to a lot. In most residential zones no other new permit is given.|R
+LA/NewOrleans|lic-local|City Code c. 26, art. XI||A licence for the home, renewed every spring, and one for whoever runs it.|R
 LA/NewOrleans|num-both|City Code c. 26, art. XI||
-LA/NewOrleans|other-rule|CZO § 20.3.LLL||Find out whether your block in New Orleans has its one short-term rental already~In residential districts one home on a block may be let for short stays, chosen by lot where several asked.
-IL/Chicago|lic-local|MCC c. 4-14||A registration for one home of the host, and a shared housing licence from the second on.
+LA/NewOrleans|other-rule|CZO § 20.3.LLL||Find out whether your square in New Orleans has its one short-term rental already~In residential districts one home on a square may be let for short stays, drawn by lot where several asked. Who does not renew in time waits for the next draw.|R
+IL/Chicago|lic-local|MCC c. 4-14||A registration for each home of six sleeping rooms at the most, $250 a year, and an operator’s licence from the second home on.|R
 IL/Chicago|num-both|MCC c. 4-14||
-IL/Chicago|other-rule|MCC c. 4-14||See whether your building in Chicago is on the list that forbids short stays~Owners of a building may have it put on the city’s list of prohibited buildings, and a precinct may vote to keep new ones out.
-MA/Boston|home-yes|City of Boston Code § 9-14||A room in it, the whole of it, or a unit beside it in a house the owner lives in.
-MA/Boston|lic-local|City of Boston Code § 9-14||
+IL/Chicago|other-rule|MCC c. 4-14||See whether your building in Chicago is on the list that forbids short stays~Owners of a building may have it put on the city’s list of prohibited buildings, and some precincts are closed to new ones.|R
+MA/Boston|home-yes|City of Boston Code § 9-14||A room in it, the whole of it, or a unit beside it in a house of two or three units the owner lives in.|R
+MA/Boston|lic-local|City of Boston Code § 9-14||$25 a year for a room, $200 for a whole home.|R
 MA/Boston|num-both|City of Boston Code § 9-14||
-FL/MiamiBeach|city-ban|City Code § 142-1111||In most residential districts a home may not be let for less than six months and a day. The fines are among the highest in the country.
-FL/MiamiBeach|num-both|City Code § 142-1111||The business tax receipt and the resort tax number.
-GA/Atlanta|lic-local|Atlanta Code c. 20||The home the host lives in and one more, for each host.
-GA/Savannah|lic-local|Savannah Code, part 8, c. 11||
-GA/Savannah|other-rule|Savannah Code, part 8, c. 11||Find out whether your ward in Savannah is full~In residential zones of the historic districts a fifth of the homes of a ward at the most may be let for short stays without the owner in them.
-PA/Philadelphia|lic-local|Philadelphia Code § 9-3910||
-NY/NewYorkCity|lic-local|Admin. Code § 26-3101||A registration of the Office of Special Enforcement. Platforms may not take a booking for a home without one.
-NY/NewYorkCity|home-yes|Admin. Code § 26-3102;MDW 4||The host is there for the whole stay, with two guests at the most and no locked doors between them. A whole home may not be let for less than 30 days.
+FL/MiamiBeach|city-ban|City Code § 142-1111||A stay of less than six months and a day is forbidden in every single-family home, and in many buildings.|R
+FL/MiamiBeach|num-both|City Code § 102-386||The number of the business tax receipt and that of the resort tax certificate, in every advertisement.|R
+GA/Atlanta|lic-local|Atlanta Code c. 20||For the home the host lives in and one more, whether they own them or rent them for long. New rules take effect on 1 January 2027, and are enforced from 1 February 2027.|R
+GA/Atlanta|num-host|Atlanta Code c. 20||On every advertisement.|R
+GA/Savannah|lic-local|Savannah Code, part 8, c. 11||A certificate for the home, which does not pass to a new owner.|R
+GA/Savannah|other-rule|Savannah Code, part 8, c. 11||Find out whether your ward in Savannah is full~In the historic districts a fifth of the homes of a ward at the most may be let for short stays without the owner in them. A full ward has a waiting list.|R
+PA/Philadelphia|home-yes|Philadelphia Code § 9-3909||The limited lodging licence is for the home its owner or tenant lives in, for stays of 30 days or less. Any other home counts as visitor accommodation, a business that needs zoning and a licence of its own.|R
+PA/Philadelphia|lic-local|Philadelphia Code § 9-3909||$150 a year, with a zoning permit for limited lodging.|R
+PA/Philadelphia|other-rule|Philadelphia Code § 9-3910||Hold a booking agent’s licence before you take bookings or payments for a host in Philadelphia~It is a licence of its own, beside the one of the host.|R
+NY/NewYorkCity|lic-local|Admin. Code § 26-3101||A registration of the Office of Special Enforcement, for $145. No tenant of a rent-stabilized, rent-controlled or public housing home gets one, and nobody in a building whose owner forbids it.|R
+NY/NewYorkCity|home-yes|Admin. Code § 26-3102;MDW 4||The host is there for the whole stay, with two guests at the most. A whole home may not be let for less than 30 days.|R
 NY/NewYorkCity|num-both|Admin. Code § 26-3103||
-SC/Charleston|lic-local|Charleston Code § 54-208||
-SC/Charleston|home-yes|Charleston Code § 54-208||In residential zones the owner lives there and is there overnight.
-NC/Asheville|home-yes|Asheville UDO § 7-16-1||A homestay: rooms, with the host living there. Whole homes may be let for less than 30 days only in a few districts.
-MN/Minneapolis|lic-local|Minneapolis Code c. 351||
-HI/Honolulu|lic-local|ROH c. 21||A registration, in resort zones and for homes with an older certificate. Elsewhere a home may not be let for less than 30 days.
+SC/Charleston|lic-local|Charleston Code § 54-208||One of three kinds, by the part of the city, renewed every year.|R
+SC/Charleston|home-yes|Charleston Code § 54-208||The home the owner lives in all year, taxed as such. A home bought to be let may not be, but in the short-term rental overlay, where it is zoned for business.|R|https://www.charleston-sc.gov/DocumentCenter/View/30035/FAQs-for-STR-083121
+NC/Asheville|home-yes|Asheville UDO § 7-16-1||A homestay: one or two bedrooms, with the host living there. A whole home may be let for less than 30 days only in the resort district.|R
+NC/Asheville|lic-local|Asheville UDO § 7-16-1||A homestay permit.|R
+MN/Minneapolis|lic-local|Minneapolis Code c. 351||For stays of 30 days or less, ten people at the most. Nobody gets more than one for a home they do not live in, and nobody needs one for a room in a home they are in.|R
+MN/Minneapolis|num-host|Minneapolis Code c. 351||On the listing of every platform.|R
+HI/Honolulu|lic-local|ROH c. 21||A registration for each home, every year. Only resort zones and a few places beside them allow stays of less than 30 days, and homes with an older certificate.|R
 HI/Honolulu|num-both|ROH c. 21||

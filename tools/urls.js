@@ -36,6 +36,12 @@ const URL = {
   LA: s => `https://legis.la.gov/legis/${LA[s] ? 'Law.aspx?d=' + LA[s] : 'LawsContents.aspx'}`,
   AL: s => `https://alaleg.gov/code-of-alabama?section=${s}`,
   IN: s => `https://iga.in.gov/ic/2026/Title_${s.split('-')[0]}.html`,
-  IA: s => `https://www.legis.iowa.gov/docs/code/${s}.pdf`
+  IA: s => `https://www.legis.iowa.gov/docs/code/${s}.pdf`,
+  VA: s => `https://law.lis.virginia.gov/vacode/${s}/`,
+  ID: s => { const [t, n] = s.split('-'), c = n.length > 3 ? n.replace(/[A-Z]+$/, '').slice(0, -2) : '0'; return `https://legislature.idaho.gov/statutesrules/idstat/Title${t}/T${t}CH${c}/SECT${s}/` },
+  NC: s => `https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_${s.split('-')[0]}/GS_${s}.html`,
+  RI: s => { const [t, c] = s.split('-'); return `https://webserver.rilegislature.gov/Statutes/TITLE${t}/${t}-${c}/${s}.htm` },
+  AK: s => `https://www.akleg.gov/basis/statutes.asp?media=print&secStart=${s}&secEnd=${s}`,
+  ND: s => { const [t, c] = s.split('-'); return `https://ndlegis.gov/cencode/t${pad(t.split('.')[0], 2)}${t.includes('.') ? '-' + t.split('.')[1] : ''}c${pad(c.split('.')[0], 2)}${c.includes('.') ? '-' + c.split('.')[1] : ''}.pdf` }
 };
 module.exports = { URL };

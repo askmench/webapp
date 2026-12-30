@@ -2,7 +2,7 @@
 window.CA = async st => {
   const all = JSON.parse(window.name); if (!window.LAW) (0, eval)(all['tools/check.js']); const m = { exports: {} }; new Function('module', all['tools/acts.js'])(m); const A = m.exports.ACTS[st]
   const rows = all['rows/ca.tsv'].split('\n').filter(l => l.startsWith(st + '|')).map(l => l.split('|')), T = {}, out = [], ok = []
-  if (Object.values(A).some(a => /\.pdf$/.test(a[2])) && !window.pdfjs) { window.pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs' }
+  if (!window.PDF) (0, eval)(all['tools/pdf.js'])
   const get = async k => { if (k === 'HST') return ' '.repeat(500); if (T[k] !== undefined) return T[k]; let u = A[k][2]; try { if (st === 'ON') { const r = await fetch(u.replace('/laws/', '/laws/api/v2/legislation/en/doc-search/')); if (!r.ok) return T[k] = 'HTTP' + r.status; const j = await r.text(); return T[k] = new DOMParser().parseFromString(JSON.parse(j).content || j, 'text/html').body.textContent.replace(/\s+/g, ' ') } if (/_multi$/.test(u)) { let t = ''; for (let i = 1; i < 26; i++) { const r = await fetch(u.replace('00_multi', String(i).padStart(2, '0'))); if (!r.ok) { if (i > 3) break; continue } t += ' ' + new DOMParser().parseFromString(await r.text(), 'text/html').body.textContent } return T[k] = t.replace(/\s+/g, ' ') } return T[k] = await LAW.text(u) } catch (e) { return T[k] = 'ERR ' + e } }
   for (const [, key, list, v] of rows) {
     const why = []
