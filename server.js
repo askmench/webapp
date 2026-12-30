@@ -2144,7 +2144,8 @@ const sets = require('./apps/7931624')({ q, made, works: {
   TextTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.texted(x.site, x.request) },
   EmailWhoCanConnectItNow: { needs: ['site', 'built'], does: x => connectorTell.built(x.site, x.built) },
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) },
-  BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) }      // (waited for: what a payroll paid is finished by the time it says that it was paid)
+  BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) },      // (waited for: what a payroll paid is finished by the time it says that it was paid)
+  EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) }
 } });
 const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms,
   // what a step of a workflow does in its member's name, each as they would by hand (apps/5706747.js)
@@ -2203,7 +2204,7 @@ const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANT
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), listedOn: a => ai.listedOn(a) }, context,
   fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m), spaces: me => spaces.told(me) });
 // ...and whoever asks for it erased
-const erasing = require('./apps/7663199.erase')({ pool, q, after: (...a) => sets.after(...a), home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), lent: id => byLink.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
+const erasing = require('./apps/7663199.erase')({ pool, q, after: (...a) => sets.after(...a), home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), mayErase: () => rights.who('MayEraseEntities'), lent: id => byLink.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
   connections: { remove: (me, handle) => pms.remove({ id: HOME.id }, me, { connection: handle, confirmed: true }) }, files: media, reached: async id => (await contactsOf(EMAIL, id)).length > 0, tell: (id, { subject, text, site = HOME }) => writeTo(id, { kind: 'safety', subject, text, site }),
   moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
@@ -3308,7 +3309,7 @@ const DOORS = new Map(Object.entries({
     'entities/many': (site, me, body) => manyEntities.many(site, me, body),      // many entities at once, from a list, by an administrator
     'pms/apps': (site, me, body) => catalogue.apps(site, me, body), 'pms/skills': (site, me, body) => catalogue.skills(site, me, body),      // many apps, or many skills of apps, by whoever may place the one and write the other
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
-    'mydata/erase': async (site, me, body, x) => { if (await backOf(site, x.req, me)) throw new pub.Refuse(Sx('SayYouAreSignedInAsSomebodyElseGoBackToYourself3v1b', "You are signed in as somebody else. Go back to yourself first")); return asApp('MyData', () => (body.back ? erasing.back(site, me, body) : erasing.ask(site, me, body))); },      // somebody asks to be erased, or takes it back (Login As asks for nobody)
+    'mydata/erase': async (site, me, body, x) => { if (await backOf(site, x.req, me)) throw new pub.Refuse(Sx('SayYouAreSignedInAsSomebodyElseGoBackToYourself3v1b', "You are signed in as somebody else. Go back to yourself first")); return asApp('MyData', () => (body.back ? erasing.back(site, me, body) : body.no ? erasing.no(site, me, body) : erasing.ask(site, me, body))); },      // somebody asks to be erased, or takes it back; whoever may says yes, or no (Login As asks for nobody)
     'fork/make': makeFork,
     tolist: (site, me, body) => asApp('SendToList', () => toList.act(site, me, body)),      // Send to a List: whom an intent could go to, who would get it, and sending it (apps/7817951.js)
     'logout/everywhere': async (site, me, body, x) => { const r = await asApp('logout', () => leaveEverywhere(site, me, body)); x.res.setHeader('set-cookie', session.out); return r; },      // on every device, on this site alone

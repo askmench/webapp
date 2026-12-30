@@ -578,6 +578,7 @@
  "MinutesASignInWaits": 3,
  "SecondsAnAIWaitsForAYes": 20,
  "DaysUntilErased": 14,
+ "DaysErasingMayTake": 30,
  "DaysACopyIsKept": 90,
  "OccupancyGoal": 75,
  "DaysASuggestionIsSetAside": 30,
