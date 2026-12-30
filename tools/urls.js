@@ -32,6 +32,7 @@ const URL = {
   WI: s => `https://docs.legis.wisconsin.gov/document/statutes/${s}`,
   WV: s => `https://code.wvlegislature.gov/${s}/`,
   UT: s => { const [t, c, n] = s.split('-'); return `https://le.utah.gov/xcode/Title${t}/Chapter${c}/${t}-${c}-S${n}.html` },
+  IN: s => `https://iga.in.gov/ic/2026/Title_${s.split('-')[0]}.html`,
   IA: s => `https://www.legis.iowa.gov/docs/code/${s}.pdf`
 };
 module.exports = { URL };

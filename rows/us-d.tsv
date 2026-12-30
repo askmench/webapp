@@ -15,12 +15,12 @@ IA|city-rules|414.1;331.301||A city or county may not ban them, nor ask for a pe
 IA|lic-tax|423A.5||
 IA|tax-lodging|423A.3|5%|
 IA|ctax-cap|423A.4|7%|
-IA|coll-platform|423A.5||
+IA|coll-platform|423A.5A||
 IA|long-days|423A.5|more than 31 days in a row|
 IA|ten-out|562A.5||
-IA|eject-inn|671C.2||
+IA|eject-inn|137C.25||
 IA|skip-crime|714.1||
-IA|alarm-both|100.18||
+IA|alarm-both|10A.518||
 IA|fair-base|216.7||Sex, sexual orientation and disability are on the list as well.
 IA|animal-fine|216C.11||
 IA|cam-crime|709.21||
@@ -29,20 +29,24 @@ IA|data-act|715D.3||
 IA|rec-one|808B.2||
 IA|mgr-estate|543B.3||
 IA|comp-one|87.1||
-IA|lost-cap|671.1;671.2|?|
+IA|lost-cap|671.1;671.4|$500 for valuables, and $100 for the rest|
 IA|traf-train|80.45A||A lodging place has to have its staff trained before a public body may pay for a stay there.
 IN|lic-local|36-1-24-11||A city or county may ask for a permit, at a fee of $150 at the most for the first.
 IN|city-rules|36-1-24-8||
-IN|tax-sales|6-2.5-4-4|7%|
+IN|tax-sales|6-2.5-2-2;6-2.5-4-4|7%|
+IN|ctax-cap|6-9-18-3|5% in most counties|
+IN|coll-platform|6-2.5-4-4;6-2.5-4-18||
+IN|alarm-smoke|22-11-18-3.5||
+IN|animal-right|16-32-3-2||
 IN|long-days|6-2.5-4-4|30 days or more|
 IN|cam-crime|35-45-4-5||
-IN|leak-soon|24-4.9-3-1||
+IN|leak-days|24-4.9-3-3|45 days|
 IN|data-act|24-15-3-1||
-IN|rec-one|35-33.5-2-5||
+IN|rec-one|35-33.5-1-5||
 IN|mgr-estate|25-34.1-3-2||
 IN|comp-one|22-3-2-2||
 IN|fair-base|22-9-1-2||
-IN|lost-cap|32-33-7-2|?|
+IN|lost-cap|32-33-7-2;32-33-7-3|$600 for valuables, and $200 for the rest|
 LA|city-ban|33:4721||
 LA|tax-sales|47:301;47:302|5%|
 LA|long-days|47:301|two months in a row or more|
@@ -231,7 +235,7 @@ TX|lost-cap|OC 2155.052;OC 2155.053|$50, where a safe is offered|
 TX|traf-both|BC 114.0051;BC 114.0053||
 UT|city-ban|10-8-85.4||A city may not punish an owner for a listing by itself.
 UT|lic-local|10-8-85.4||
-UT|tax-both|59-12-103;59-28-103|4.85% and 0.32%|
+UT|tax-both|59-12-103;59-28-103|4.85% and 0.32%|The state’s sales tax is the sum of two rates of this section.
 UT|ctax-yes|59-12-301||
 UT|long-days|59-12-103|30 days in a row or more|
 UT|eject-inn|29-2-103||
@@ -240,10 +244,10 @@ UT|fair-base|13-7-3||
 UT|leak-soon|13-44-202||
 UT|data-act|13-61-201||
 UT|rec-one|77-23a-4||
-UT|bot-ask|13-75-103||
+UT|bot-ask|13-77-103||
 UT|mgr-estate|61-2f-201;61-2f-102||
 UT|comp-one|34A-2-201||
-UT|lost-cap|29-1-1|?|
+UT|lost-cap|29-2-103|?|
 WA|lic-tax|64.37.020||
 WA|city-ban|35.63.080||
 WA|tax-sales|82.08.020;82.04.050|6.5%|
