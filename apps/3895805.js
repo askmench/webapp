@@ -218,7 +218,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     return (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], type: INCLUDE, entity_out: of, alone: true }, 'u.handle, u.name', 'l.num NULLS LAST, l.id')).map(u => ({ handle: u.handle, name: u.name || u.handle }));
   }
   // Who answers where a member chose `chosen` (the id of an AI app they connected, or of one of its versions) for something
-  // other than a feature, as a custom agent's model is (apps/7694826.js): that app or version while it is connected, else their
+  // other than a feature, as an agent's model is (apps/7694826.js): that app or version while it is connected, else their
   // Default AI. Null with no AI app connected. { app, model, version, how: 'chosen' | 'default', handle, name }
   async function resolve(me, chosen) {
     const conns = await connectedOf(me); if (!me || !conns.length) return null;

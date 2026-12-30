@@ -359,3 +359,7 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
   /* what a page keeps at its foot ends above the handle */
   body:has(#tabpull) .chatsend { padding-bottom: 24px; }
 }
+.nall { margin: 2px 14px 10px; font-size: 13.5px; }
+.chatbegin { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
+.chatbegin .btn { white-space: normal; text-align: center; height: auto; }
+.bubble .mruns { display: flex; align-items: center; gap: 7px; margin: 6px 0 0; font-size: 13.5px; opacity: .85; }

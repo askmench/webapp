@@ -336,16 +336,16 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     eachPaid.set(me.id, { at: Date.now(), v });
     return v;
   }
-  // What the answers written as an agent cost in the last 30 days, whoever asked and whoever paid, in US dollars, with what is in the air
-  async function paidAs(agentId) {
+  // What the answers written as an agent cost in the last 30 days, in US dollars, with what is in the air: whoever asked and whoever paid, or, of an agent everybody may ask, what one member paid
+  async function paidAs(agentId, memberId = 0) {
     const f = await fields(), field = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, usd = field ? N(field.id) : 0; if (!usd) return 0;
     const [r] = await q(`SELECT coalesce(sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END), 0)::float8 AS v FROM mench.links g JOIN mench.interactions c ON c.id = g.intent_in JOIN mench.links l ON l.intent_in = g.intent_in AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL
       WHERE g.entity_in = $1 AND g.intent_in IS NOT NULL AND g.entity_out IS NULL AND g.intent_out IS NULL AND c.time >= now() - interval '30 days'
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = g.intent_in AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3))`, [N(agentId), usd, PAYS()]);
-    return (r ? N(r.v) || 0 : 0) + (flying.get(N(agentId)) || 0);
+        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = g.intent_in AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3) AND ($4 = 0 OR k.entity_in = $4))`, [N(agentId), usd, PAYS(), N(memberId)]);
+    return (r ? N(r.v) || 0 : 0) + (flying.get(memberId ? N(agentId) + ':' + N(memberId) : N(agentId)) || 0);
   }
   // what is said where an agent's limit is reached, or ''
-  async function agentPast(agent) { const past = await agents.over(agent); if (!past) return ''; const born = agentRules.BORN.limit; return harness.limitSays(agent.name, past.spent, past.cap, (await titles([born]))[born] || ''); }
+  async function agentPast(agent, me = null) { const past = await agents.over(agent, me); if (!past) return ''; const born = agentRules.BORN.limit; return harness.limitSays(agent.name, past.spent, past.cap, (await titles([born]))[born] || ''); }
   // whether a limit the member set stops this app or this model: { kind: 'app' | 'model', id, spent, cap }, or null
   async function overLimit(me, f, appId, versionId, lim = null) {
     lim = lim || await limitsOf(me);

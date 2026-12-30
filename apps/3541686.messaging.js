@@ -21,7 +21,7 @@
 //                     connection and found by a blind index. A call to it is believed only when it is signed: by Twilio
 //                     with the account's Auth Token, by Meta with the app's secret. Anything else is refused
 //   the assistant     what answers a number by itself, where its member switched that on (@PMSAssistant): Genie AI, or one of
-//                     their custom agents. It is a file of its own: apps/3541686.assistant.js
+//                     their own agents. It is a file of its own: apps/3541686.assistant.js
 //   who is on Mench   looked up when it is asked, for a number that wrote or called in itself, and kept nowhere: a
 //                     connection never learns who is behind a number it only wrote to
 //   who may           its member switches numbers over and sets the assistant. Whoever reads a thread in Messages (its

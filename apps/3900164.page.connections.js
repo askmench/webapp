@@ -63,7 +63,7 @@
     toast(done); await pmsReadNums(body.connection, true); render();
     return '';
   }
-  // the window that sets who answers a number by itself, Genie AI or one of the member's custom agents, with what whoever writes to it may be told
+  // the window that sets who answers a number by itself, Genie AI or one of the member's own agents, with what whoever writes to it may be told
   const pmsAiSays = (a, space) => a.genie ? (!a.model ? icon('triangle-exclamation') + ' ' + Hx('SayNoneOfYourAIModelsAnswersForGenieAIConnectOn22o7', "None of your {AI models} answers for {Genie AI}: connect one first, or turn {Genie Guest Replies} on in {AI Settings}.") : Hx('SayAnswersWithTheSkillsOfWithYourOwnKeyAt59z9', "Answers with the {skills} of {}, with your own key at {}.", '<b>' + esc(space || '') + '</b>', '<b>' + esc(a.model) + '</b>')
       + ' ' + (!a.homes ? icon('triangle-exclamation') + ' ' + Hx('SayGenieAIIsOnForNoHomeThereItWouldKnowNoHomeNo0umx', "{Genie AI} is on for no home there: it would know no home, no {guest} and no {skill}.") : a.told === 1 ? Hx('Say1SkillAndWhatYourConnectionsHoldOfItsHomesAn7qd1', "1 {skill}, and what your {connections} hold of its homes and stays.") : Hx('SaySkillsAndWhatYourConnectionsHoldOfItsHomesAn5a30', "{} {skills}, and what your {connections} hold of its homes and stays.", n(a.told)))) : '<b>' + esc(a.name) + '</b>' + (a.about ? ': ' + esc(a.about) : '') + '<br>'
     + (!a.model ? icon('triangle-exclamation') + ' ' + Hx('SayNoneOfYourAIModelsAnswersAsItConnectOneFirst7ka1', "None of your {AI models} answers as it: connect one first.") : Hx('SayAnswersAsItWithYourOwnKey7v8l', "{} answers as it, with your own key.", '<b>' + esc(a.model) + '</b>')) + ' '

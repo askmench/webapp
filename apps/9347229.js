@@ -117,22 +117,33 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
   }
   // How many rules stand behind the number beside such an app
   const count = async place => { const h = await now(), p = place ? h.places.get(N(place)) : null; return p ? p.rules.length + p.cities.reduce((n, c) => n + c.rules.length, 0) : h.rules.length; };
-  /** GET /api/law: ?question=<hashtag> how every place settles one, ?one=&two= what two places say of each question, ?find=&place= the rules that hold some words */
+  /** GET /api/law: ?question=<hashtag> how every place settles one, ?one=&two= what two places say of each question, ?find=&place= the rules that hold some words. ?where=&about= is what a model asks (apps/5699954.pages.js): a place in
+      words ("Vancouver, BC"), and the few of its rules that fit what it asks about, in full. Where none does, or it asks about nothing, all of the place by their titles */
   async function get(site, me, arg) {
     const h = await now(), v = k => String(arg(k) || '').slice(0, 200);
+    if (v('where') || v('about')) {
+      const said = v('where') ? meant(h, 'in ' + v('where')) : []; if (v('where') && !said.length) return { ok: false, error: Sx('SayGenieLawHoldsNoLawOfItHoldsThatOfTheUSAAndCa685l', "{Genie Law} holds no law of {}. It holds that of the USA and Canada, of each state, province and territory, and the rules of their largest cities", v('where').slice(0, 80)) };
+      const pool = said.length ? [...new Set(said.flatMap(s => over(s.p, s.city)))] : h.rules, fits = v('about') ? ranked(pool, v('about'), 0.3).slice(0, 12) : [], short = ({ h: tag, t, v: comes, at, cite }) => ({ h: tag, t, v: comes, at, cite });
+      return { ok: true, where: called(h, said), unfit: (v('about') && !fits.length) || undefined, rows: fits.length ? fits.map(r => line(h, r)) : said.length ? pool.map(r => short(line(h, r))) : [] };
+    }
     if (v('question')) { const x = h.questions.find(y => low(y.hashtag) === bare(v('question'))); if (!x) return { ok: false }; const places = [...h.places.values()]; return { ok: true, t: x.title, why: x.why, when: x.when, h: x.hashtag, answers: x.answers.map(a => ({ h: a.hashtag, t: a.title, places: places.flatMap(p => p.rules.filter(r => r.answer === a.id).map(r => ({ ...who(h, p.id), app: (who(h, p.app) || {}).h, rule: r.hashtag, v: r.value || undefined }))).sort((b, c) => b.name.localeCompare(c.name)), cities: h.rules.filter(r => r.city && r.answer === a.id).map(r => ({ ...who(h, r.place), rule: r.hashtag, v: r.value || undefined })) })) }; }
     if (v('one')) { const a = placeOf(h, v('one')), b = placeOf(h, v('two')); if (!a || !b) return { ok: false }; const say = r => ({ h: r.hashtag, t: (h.answers.get(r.answer) || { answer: { title: r.title } }).answer.title, v: r.value || undefined, cite: r.cite }); return { ok: true, one: placed(h, a.p), two: placed(h, b.p), lines: between(h.questions, a.p.rules, b.p.rules).map(x => ({ t: x.title, why: x.why, h: x.hashtag, same: x.same || undefined, a: x.a.map(say), b: x.b.map(say) })) }; }
     const p = placeOf(h, v('place')), list = ranked(p ? over(p.p, p.city) : h.rules, v('find'), 0.3).slice(0, 40); return { ok: true, rows: list.map(r => line(h, r)) };
   }
-  // the rules a question is answered from: those of the place, or of the places the question names, as many as a model is given
-  function chosen(h, words, place) {
+  // the places some words name, and the one they are said in
+  function meant(h, words, place = '') {
     const said = place ? [placeOf(h, place)].filter(Boolean) : [], plain = words.replace(/\b([A-Z])\.([A-Z])\.?/g, '$1$2'), text = ' ' + (low(plain).match(WORD) || []).join(' ') + ' '; const names = id => { const u = h.names.get(id); return u ? ' ' + (low(u.name).match(WORD) || []).join(' ') + ' ' : ''; };
     // a place is named by its name, or by its code in capitals (BC, D.C.), a state before a country that has the same one (CA). Washington with the code of another place after it is that other one
     const all = [...h.places.values()], short = new Set(plain === plain.toUpperCase() ? [] : (plain.match(/\b[A-Z]{2}\b/g) || []).map(low)), code = p => h.codes.get(p.id) || '-', coded = p => short.has(code(p)) && (!!p.above || !all.some(x => x.above && code(x) === code(p)));
     const named = p => coded(p) || (!!names(p.id) && text.includes(names(p.id)) && !all.some(x => x !== p && coded(x) && text.includes(names(p.id) + code(x) + ' ')));
     for (const p of all) { const c = p.cities.find(x => names(x.place) && text.includes(names(x.place))); if (c && !said.some(s => s.p === p && s.city)) { const i = said.findIndex(s => s.p === p); if (i >= 0) said.splice(i, 1); said.push({ p, city: c.place }); } else if (named(p) && !said.some(s => s.p === p)) said.push({ p, city: 0 }); }
-    const pool = said.length ? [...new Set(said.flatMap(s => over(s.p, s.city)))] : h.rules, best = ranked(pool, words), close = ranked(pool, words, 0.45), rest = said.length ? pool.filter(r => !best.includes(r)) : [];
-    return { where: said.length ? said.map(s => [(h.names.get(s.city) || {}).name, (h.names.get(s.p.id) || {}).name].filter(Boolean).join(', ')).join('; ') : '', close, rules: [...best, ...rest].slice(0, MOST.rules) };
+    return said;
+  }
+  const called = (h, said) => said.map(s => [(h.names.get(s.city) || {}).name, (h.names.get(s.p.id) || {}).name].filter(Boolean).join(', ')).join('; ');
+  // the rules a question is answered from: those of the place, or of the places the question names, as many as a model is given
+  function chosen(h, words, place) {
+    const said = meant(h, words, place), pool = said.length ? [...new Set(said.flatMap(s => over(s.p, s.city)))] : h.rules, best = ranked(pool, words), close = ranked(pool, words, 0.45), rest = said.length ? pool.filter(r => !best.includes(r)) : [];
+    return { where: called(h, said), close, rules: [...best, ...rest].slice(0, MOST.rules) };
   }
   /** POST /api/law { words, place, turns }: an answer of the member's own AI model, from the rules alone; without one, the rules that hold the words */
   async function ask(site, me, body = {}) {

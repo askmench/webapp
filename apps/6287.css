@@ -69,3 +69,15 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .cnpick > .ic, .cnpick > i { position: absolute; right: 13px; width: 12px; height: 12px; font-size: 12px; pointer-events: none; }
 /* on a phone it is one line all the same: a long choice is cut short, and the box has the whole line while it is typed in */
 @media (max-width: 560px) { .cnpicks { gap: 6px; } .cnpick select { width: 35vw; padding: 0 27px 0 13px; } .cnpick select[data-stpick=status] { width: 27vw; } @supports (field-sizing: content) { .cnpick select { field-sizing: content; width: auto; max-width: 37vw; } .cnpick select[data-stpick=status] { width: auto; max-width: 29vw; } } .cnpick > .ic, .cnpick > i { right: 10px; } .cnbar:has(input:focus) .cnpicks { display: none; } }
+/* an agent on a line, and whatever else stands on one with a picture, its name and what is said of it: the lists of agents, and what one works with */
+.agxs { list-style: none; margin: 0; padding: 0 8px; }
+.agx { display: flex; align-items: center; gap: 8px; border-radius: 14px; }
+.agx:hover { background: var(--hover); }
+.agxa { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 8px; color: inherit; }
+.agxa .appic { flex: none; width: 42px; height: 42px; border-radius: 12px; font-size: 19px; }
+.agxa .appic svg.ic { width: 20px; height: 20px; }
+.agxa .appic .av { font-size: 18px; }
+.agxt { min-width: 0; display: grid; gap: 1px; }
+.agxt b { overflow-wrap: anywhere; }
+.agxt small { color: var(--muted); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.agx > .tdots, .agx > .btn { flex: none; margin-right: 8px; }

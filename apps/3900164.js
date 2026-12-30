@@ -284,7 +284,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const list = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].slice(0, 60), said = await permsOfEach(at, list).catch(() => new Map());
     for (const c of list) {
       const adapter = (c.pms && c.pms.adapter) || null, perms = (adapter && said.get(c.id)) || new Map();
-      out.push({ id: c.id, handle: c.handle, name: c.name, creator: c.creator, own: c.creator === me.id, spaces: (c.spaces || []).filter(w => w !== c.creator), ready: !!(adapter && c.company), service: c.pms ? c.pms.name : '', adapter,
+      out.push({ id: c.id, handle: c.handle, name: c.name, creator: c.creator, own: c.creator === me.id, spaces: (c.spaces || []).filter(w => w !== c.creator), ready: !!(adapter && c.company), service: c.pms ? c.pms.name : '', app: c.pms ? c.pms.id : 0, adapter,
         kinds: new Map([...perms].map(([born, v]) => [born, v.perm])), names });
     }
     return out;
@@ -332,7 +332,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // The kinds a connection holds something of, as Mench names them, each with how many.
   const named$ = (t, named) => named.filter(k => t.kinds[kindBorn(k)] > 0).map(k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '', n: t.kinds[kindBorn(k)], opens: ['object', 'intent'].includes((M.KINDS[kindBorn(k)] || {}).as) }));
   /* The services among the apps (apps/6287.js), for whoever looks, each with its group, the skill by which an AI model works in it (`skill`), and how many connections to it this member reads (`n`), with how many of theirs ask for
-     something: to be signed in to, a space, another key, or a reading that failed (`bad`). `building`: how it is asked is found out as they connect it. `may`: they may connect one. `only`: one app alone, by its handle.
+     something: to be signed in to, a space, another key, or a reading that failed (`bad`). `building`: how it is asked is found out as they connect it. `may`: they may connect one. `only`: one app alone, by its handle, or those of a Set of numbers.
      For the server itself: `adapter`, and `held`, the app each connection is to */
   // how the connectors stand that these connections wait for: Map(the app's number → what 3900164.builds.js says of it)
   const standsOf = async (conns, may = false) => { const by = new Map(); for (const c of conns) if (c.pms && !c.pms.adapter) by.set(c.pms.id, [...(by.get(c.pms.id) || []), c]); return builds.stands([...by].map(([id, waits]) => ({ id, conns: waits })), may); };
@@ -345,7 +345,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     // (one whose app has no connector yet asks for its member where that could not be built, waits for another key, or for an AI model that can build it)
     for (const c of mine) if (c.pms && (c.pms.adapter ? stuck(c) : ['failed', 'key', 'ai'].includes((stands$.get(c.pms.id) || {}).state))) bad.set(c.pms.id, (bad.get(c.pms.id) || 0) + 1);
     return { may, held, groups: (await groups(at)).map(g => ({ handle: g.handle, name: g.name || g.handle, models: g.born === 'aimodels' || undefined })),
-      list: all.filter(p => !only || p.handle.toLowerCase() === only.toLowerCase()).map(p => ({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, adapter: p.adapter, skill: (p.adapter && p.adapter.skill) || undefined, acts: !!(p.adapter && (p.adapter.acts || p.adapter.actsFor)),
+      list: all.filter(p => !only || (typeof only === 'string' ? p.handle.toLowerCase() === only.toLowerCase() : only.has(p.id))).map(p => ({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, adapter: p.adapter, skill: (p.adapter && p.adapter.skill) || undefined, acts: !!(p.adapter && (p.adapter.acts || p.adapter.actsFor)),
         building: (n.has(p.id) && builds.jobs.has(p.id)) || undefined, n: n.get(p.id) || undefined, bad: bad.get(p.id) || undefined })) };
   }
   // The services a member is connected to, by a connection of their own or by one of a space they are in, however it stands: the numbers of their entities
@@ -2258,19 +2258,19 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     });
   }
   // The intents kept under a list by any of these words, opened, oldest first: [{ link, conn, by, at, mark, text }].
-  // One whose connection is gone, or that does not open here, is left out.
-  async function notesOf(list, marks) {
+  // One whose connection is gone, or that does not open here, is left out. `self`: a member whose own entity keeps some too (what is proposed to be changed on Mench itself)
+  async function notesOf(list, marks, self = 0) {
     const at = await ids(), words = [...new Set((marks || []).map(String))].slice(0, 400);
     if (!at[list] || !at.pmsconnections || !words.length) return [];
     const k = await keys(), blinds = new Map(words.map(w => [String(sitekey.blind(k, at[list], w)), w]));
-    const rows = await mench.links(q, { entity_in: at[list], num: [...blinds.keys()], type: INCLUDE, alone: true, value: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.type = :include AND ${LIVE('c')})`, given: { pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.id, l.entity_out AS conn, l.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time, l.num, l.value', 'l.id', 2000);
+    const rows = await mench.links(q, { entity_in: at[list], num: [...blinds.keys()], type: INCLUDE, alone: true, value: mench.SOME, if: `(l.entity_out = :self OR EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.type = :include AND ${LIVE('c')}))`, given: { self: N(self), pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.id, l.entity_out AS conn, l.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time, l.num, l.value', 'l.id', 2000);
     return rows.map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), mark: blinds.get(String(r.num)), text: r.value }));
   }
-  // The intents kept under a list on the connections a member made, by their marks' numbers left out: [{ link, conn, by, at, text }], the newest first
+  // The intents kept under a list on the connections a member made, and on their own entity, by their marks' numbers left out: [{ link, conn, by, at, text }], the newest first
   async function notesFor(list, member) {
     const at = await ids(); if (!at[list] || !at.pmsconnections) return [];
-    return (await q(`SELECT l.id, l.entity_out AS conn, l.creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out AND u.creator = $4 WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} AND l.value IS NOT NULL
-      AND EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = $3 AND c.entity_out = l.entity_out AND c.type = $2 AND ${LIVE('c')}) ORDER BY l.id DESC LIMIT 400`, [at[list], INCLUDE, at.pmsconnections, N(member)])).map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), text: r.value }));
+    return (await q(`SELECT l.id, l.entity_out AS conn, l.creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out AND (u.creator = $4 OR u.id = $4) WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} AND l.value IS NOT NULL
+      AND (l.entity_out = $4 OR EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = $3 AND c.entity_out = l.entity_out AND c.type = $2 AND ${LIVE('c')})) ORDER BY l.id DESC LIMIT 400`, [at[list], INCLUDE, at.pmsconnections, N(member)])).map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), text: r.value }));
   }
   // What is being brought in at this moment for a member: [{ handle, at }] (a preview is waited for on the page that asked for it)
   const underWayOf = me => [...runs.values()].filter(r => r.state === 'running' && r.what === 'import' && N(r.by) === N(me.id)).map(r => ({ handle: r.connection, at: new Date(r.started).getTime() }));
