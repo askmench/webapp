@@ -16,6 +16,16 @@ Readers are told that a site runs on Mench in one place only, its sign-in page. 
 
 With a mouse, the whole frame of an intent or of an entity in a list turns a shade darker under the pointer (a shade lighter in the dark, `--hover`), and the pointer is a hand. An intent shown inside an intent is a frame of its own: under the pointer it alone is shaded, not the intent around it. On a phone a touch leaves no shade behind.
 
+## A handle leads to its entity
+
+Wherever a page shows `@Handle`, a press on it opens that entity, and resting on it opens its card. No page has to see to it: `page/handles.js` reads what is drawn as it comes in, before it is seen, and makes a link of each handle that is none yet (`a.at[data-leads]`). It looks as the words around it do, and is underlined under the pointer. Write a handle as any other text.
+
+- **A row that is pressed itself**, a link or a button that opens something, cannot hold a link. A handle that stands by itself in it ("@Ana · 2h", under the name) is a press of its own (`span[data-leads]`), heard before the row. In the row's title (its `<b>`), or in the middle of a sentence there, a press opens the row. A button counts as such a row where it says that it opens something: `aria-expanded`, or `aria-haspopup="dialog"`.
+- **Left as it is:** a handle on a button that does something (`.btn`, and every button that says neither of the two), in what is chosen from (`role` option, listbox or menu, a list of answers), in a field, and in a piece of code (`<pre>`).
+- **From a window** that only shows, the window closes and the page goes there. From one with something to fill in, and from a walk, the entity opens in a tab beside it, so that nothing is lost.
+- **Which words are handles** Mench says. A name that something on the page leads to is one, and of any other the page asks once (`GET /api/handles?name=ana,ben`, which gives those that an entity goes by today and this reader may see). A word nobody goes by stays a word.
+- An email that is plain text, and the extension, write a handle as text.
+
 ## Administrators
 
 Who is an administrator is said on Mench, not in a setting. An administrator is a member who holds `@SuperpowerOfIdeation` (placed under it, or following it; a superpower cannot be followed by a member's own press, an administrator gives it) and is an active human: placed under `@ActiveMembers`, or under another list that `@ActiveHumans` ("Active Humans") holds. Someone placed under the superpower who is not an active human is not an administrator.

@@ -61,7 +61,7 @@
       + '<button type="button" class="btn small line" data-pfpbulk="off"' + (s.bulk.off ? '' : ' disabled') + '><span>' + Hx('SayTurnGenieOffFor60v7', "Turn {Genie} off for {}", n(s.bulk.off)) + '</span></button></span>' : '';
     const ties = x => [x.n ? (x.n === 1 ? Tx('Say1Reservation63da', "1 {reservation}") : Tx('SayReservations8a6i', "{} {reservations}", n(x.n))) : '', x.ls ? (x.ls === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(x.ls))) : ''].filter(Boolean).join(' · ');
     const row = x => { const t = ties(x);
-      return '<li class="pfpl' + (x.g === 'on' || x.g === 'auto' ? ' on' : '') + '"><button type="button" class="pfp" data-pfperson="' + esc(x.h) + '">' + pfFace(x.name, x.pic, x.cover)
+      return '<li class="pfpl' + (x.g === 'on' || x.g === 'auto' ? ' on' : '') + '"><button type="button" class="pfp" aria-haspopup="dialog" data-pfperson="' + esc(x.h) + '">' + pfFace(x.name, x.pic, x.cover)
         + '<span class="pfm"><b>' + esc(x.name || Tx('SayNoName', "No name")) + '</b><small>' + esc(x.sub || x.where || '') + '</small>'
         + (t || x.tags.length ? '<small class="pfties">' + esc(t) + x.tags.map(g => '<span class="pftag">' + esc(g) + '</span>').join('') + '</small>' : '') + '</span>'
         + (x.n ? '<span class="pfnum" title="' + Hx('SayReservations', "{Reservations}") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + '</button>'

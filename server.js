@@ -3384,6 +3384,9 @@ const READS = new Map(Object.entries({
     intent: (site, me, arg, rest) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type')),
     entity: (site, me, arg, rest) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type')), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
     tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: (site, me, arg, rest) => api.discover(site, rest.join('/'), me), document: (site, me, arg, rest) => documents.read(site, rest.join('/'), me), sheet: (site, me, arg, rest) => api.sheet(site, rest.join('/'), me),
+    // (which of these names an entity goes by today that this reader may see: a handle that a page shows leads there, page/handles.js)
+    handles: async (site, me, arg) => { const named = String(arg('name') || '').toLowerCase().split(',').filter(h => /^[a-z0-9_]{1,55}$/.test(h)).slice(0, 100);
+      return { ok: true, handles: named.length ? (await mench.entities(q, { named, ...(opensAny(me) ? {} : { if: FILE_SEEN('u', me ? me.id : 0) }) }, 'lower(u.handle) AS h')).map(u => u.h) : [] }; },
     names: (site, me, arg) => api.names(site, some(arg, 'q', 'kind'), me), glance: (site, me, arg) => api.glance(site, some(arg, 'intent', 'entity'), me), peek: (site, me, arg) => api.peek(site, some(arg, 'intent', 'entity', 'what'), me),
     mine: (site, me, arg) => social.mine(me, String(arg('ids') || '').split(',')), reports: (site, me) => social.reports(me, lookup, named, TITLE), order: (site, me, arg, rest) => told(orderRead(me, decodeURIComponent(rest[0] || ''))),
     points: async (site, me, arg, rest) => { const [u] = rest[0] ? await mench.entities(q, { named: rest[0].replace(/^@/, '') }, 'id') : me ? [me] : [];      // (a person's alone: an AI model and a site write intents too)

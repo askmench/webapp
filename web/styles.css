@@ -92,6 +92,8 @@ body.folded, body.sheets { --rail: 76px; }
 .text a.tag, .text a.at { font-weight: 500; }
 .text a.at, .text a.tag { color: var(--blue); -webkit-touch-callout: none; }      /* a reference reads exactly as it is written, mark and sign included; held on a phone, it opens its card (glance.js) */
 .text a.ref:hover { text-decoration: underline; }
+/* A handle leads to its entity wherever it stands (page/handles.js): it reads as the words around it do, and is underlined under the pointer */
+[data-leads] { cursor: pointer; -webkit-touch-callout: none; } [data-leads]:hover { text-decoration: underline; } .toast a[data-leads] { margin: 0; font-weight: inherit; text-decoration: none; } .toast a[data-leads]:hover { text-decoration: underline; }
 .text a.appref { display: inline-block; margin-left: 2px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }      /* beside a reference to an app: loads it; to a page of the web: opens it */
 .text a.appref:hover { background: var(--hover); color: var(--ink); text-decoration: none; }
 /* A line of an intent that gives a field its value (page/fieldvalues.js): the reference as it is written, and the value as a person says it, in a frame of its own. Whoever may change

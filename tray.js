@@ -105,9 +105,18 @@ module.exports = {
     { intent: 'KnowEveryGuestAndOwner', was: '- New teammate, over Teammates, gives', now: '- New {teammate}, over {Teammates}, gives' },
     { intent: 'KnowEveryGuestAndOwner', was: '- Open a teammate to see', now: '- Open {a teammate} to see' },
     { intent: 'PutPeopleAndWorkTogether', was: 'is added with New teammate:', now: 'is added with New {teammate}:' },
-    { intent: 'PutPeopleAndWorkTogether', was: 'the right to add teammates.', now: 'the right to add {teammates}.' }
+    { intent: 'PutPeopleAndWorkTogether', was: 'the right to add teammates.', now: 'the right to add {teammates}.' },
+    // a handle that a page shows is a link (page/handles.js)
+    { intent: 'NameAnyoneAndAnything', was: 'Each has one handle, a picture and a page of its own.', now: 'Each has one {handle}, a picture and a page of its own. Press a {handle} wherever you see one, and that page opens.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    // a handle that a page shows is a link (page/handles.js)
+    { key: 'LetEveryHandleLeadToItsEntity', by: '', after: 'MakeEveryScreenBehaveTheSame', refs: ['Skill', 'MENCH', 'Interface'],
+      title: 'Let every handle lead to its entity, wherever it is shown', when: 'Whenever a page shows the {handle} of {an entity}.',
+      words: ['A press on a {handle} opens the {entity} that goes by it: in a list, on a card, in a window, in a line that says what was done. The page sees to it by itself, so a {handle} is written as any other text (`page/handles.js`).', '',
+        '- In a row that opens something else, the {handle} stands under the name, by itself, and is a press of its own. The rest of the row opens what it opens.', '- A button that does something, and a list to choose from, say a name and no {handle}: there a press does what the button says.',
+        '- A word with an @ before it that nobody on {Mench} goes by stays a word.'].join('\n') },
+  ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
 };
