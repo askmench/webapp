@@ -129,6 +129,7 @@ function map(root = __dirname) {
 let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, code: string, names?: { by: Map<string, string>, about: Set<string> }, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
 /** @returns {NonNullable<typeof made>} */
 function now() {
+  if (made && !process.env.MENCH_DEV) return made;
   const own = new Set(styled()), mark = process.env.MENCH_DEV ? [...files(), ...scripts(), ...[...own].map(sheetOf), 'page/order.json', 'page/needs.json'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs).join() : '';
   if (made && made.mark === mark) return made;
   const its = map(), sent = new Map(), v = /** @type {Record<string, string>} */ ({}), keep = (/** @type {string} */ id, /** @type {string} */ text) => { sent.set(id, Buffer.from(text)); v[id] = version(own.has(id) ? text + read(sheetOf(id)) : text); };

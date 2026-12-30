@@ -2549,10 +2549,11 @@ async function warmUp() {
   const work = [
     ...admins.map(me => portfolio.warm(me, WARM).catch(e => console.error('[portfolio] not read ahead for member ' + me.id + ': ' + quiet(e)))),
     forms.look().catch(e => console.error('[forms] not read ahead: ' + quiet(e))),      // which intents the forms of the apps are: found among everything ever written, once
-    (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, and what it reads first
+    (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, what it reads first, and at the end each app's code and styles, as nearly every browser takes them
       for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0], port });
-      for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await toldNow()).every.v, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV(), ...Object.keys(pageparts.said().v).map(id => codeAt(id, toldHeld)), ...pageparts.said().css.map(sheetAt)]) await healthGet(file, { port, take });
+      for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await toldNow()).every.v, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV()]) await healthGet(file, { port, take });
       for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/inbox', '/api/forest', '/api/apps', '/api/skills', '/api/today']) await healthGet(path, { me, port }); }
+      const its = [...Object.keys(pageparts.said().v).map(id => codeAt(id, toldHeld)), ...pageparts.said().css.map(sheetAt)]; await Promise.all([0, 1, 2].map(async () => { while (its.length) await healthGet(its.pop(), { port, take: 'br' }); }));
     })()];
   await Promise.race([Promise.all(work), new Promise(done => setTimeout(done, WARM))]).catch(e => console.error('[start] ' + quiet(e)));
   inner.close(); if (inner.closeAllConnections) inner.closeAllConnections();
