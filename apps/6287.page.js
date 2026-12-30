@@ -34,11 +34,12 @@
   const stBy = () => ({ status: st.status, group: st.group, words: stWords() });      // what narrows the tab in front
   const stEach = () => ({ ...stBy(), group: stApps.data.groups.some(g => g.holds && g.handle === st.group) ? st.group : '' });      // and what narrows every tab: how something stands, what is typed, and an industry. A category is of one kind of them, and narrows none but the tab in front
   const stSkills = x => (x.skills || 0) + skOf(x.handle);      // how many skills an app has: its own, and those of the reader's spaces, of Mench and among the loops that work on it
-  // In the order they are looked for: where something is typed, what is typed first in the name first. Then what asks for its member, what is in use, the views, the AI agents, which do the most, and every other connector by how much can be done with it
+  // In the order they are looked for: where something is typed, what is typed first in the name first. Then what asks for its member, what is in use, the views, the AI agents, which do the most, and every other connector by how much can be done with it. Those of an industry stand by category, in its order
   function stSort(list) {
     const words = stWords(), says = x => low(stName(x)), rank = x => !words.length ? 0 : says(x).startsWith(words[0]) ? 0 : says(x).split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(words[0])) ? 1 : words.every(w => says(x).includes(w)) ? 2 : 3;
     const ai = (stApps.data.groups.find(g => g.models) || {}).handle, use = x => (x.bad ? 0 : stInUse(x) ? 1 : x.does.includes('view') ? 2 : ai && x.group === ai ? 3 : 4), much = x => (x.does.includes('view') ? 0 : -stSkills(x));
-    return list.map((x, i) => [rank(x), use(x), much(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(a => a[4]);
+    const trade = stApps.data.groups.find(g => g.holds && g.handle === st.group), place = x => (trade ? trade.holds.findIndex(h => h === x.group || h === x.handle) : 0);
+    return list.map((x, i) => [rank(x), use(x), place(x), much(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]).map(a => a[5]);
   }
   // how many a tab holds, with these things narrowing it
   const stCount = (part, by) => (by.status === 'suggested' ? skWaits(part, by).length : stIntents(part) ? skCount(part, by) : stList(part, by).length);
