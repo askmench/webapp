@@ -148,7 +148,7 @@
     if (kept) Object.assign(st, kept, { open: new Set(kept.open) }); else { const said = stAsked(asks); Object.assign(st, { status: said.status || st.status, group: said.group || st.group }); if (said.part) part = said.part; }
     st.part = part; if (st.group && !stCount(part, { group: st.group })) st.group = ''; if (!ME) st.status = '';
     const to = stUrl(part, st); if (['tab', 'status', 'category', 'group', 'view'].some(k => asks.get(k)) || st.status || st.group) { for (const k of ['tab', 'status', 'category', 'group', 'view']) asks.delete(k); history.replaceState(history.state, '', to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : '')); }
-    const its = { extra: '', over: '', ready: () => {}, ...(stIntents(part) ? skOver(part) : ME && part !== 'views' ? await late('cnOver', asks) : {}) }; stNums(); const tab = partsOf('apps').find(e => e.key === part);
+    const its = { extra: '', over: '', ready: () => {}, ...(stIntents(part) ? skOver(part) : part === 'views' ? { extra: given('MayMakeApps') ? '<button type="button" class="btn small" data-nanew>' + icon('plus') + ' ' + Hx('SayNewApp', "New {app}") + '</button>' : '' } : ME ? await late('cnOver', asks) : {}) }; stNums(); const tab = partsOf('apps').find(e => e.key === part);
     document.title = (tab ? tab.name : W('apps')) + ' | ' + SITE.name;
     ready = () => {
       const b = $('appq'), d = $('dlg'); if (b) { b.value = st.q; if (!(d && d.open) && document.activeElement === document.body && matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); }      // (not on a phone, where its keyboard would cover the page)

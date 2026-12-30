@@ -150,6 +150,19 @@ module.exports = {
     { handle: 'CustomizeMenu', name: 'Customize Menu', cover: 'far fa-sliders', under: [[ID.ENTITY_DROPDOWN, 5], [ID.INTENT_DROPDOWN, 5]], bio: 'Choose which lists this page shows, and in which order. For whoever made or runs what it is the page of.' },
     { handle: 'DataPageMenu', name: 'Menu of a Page', cover: 'far fa-list-check', under: [[ID.DATA_TYPES, 14]], bio: 'A data type: the field says which lists every page of a kind shows, and opens the window that changes it.' },
     { handle: 'DefaultMenu', name: 'Default Menu', cover: 'far fa-bars-staggered', under: [[ID.UNIVERSAL], ['DataPageMenu']], bio: 'The lists every page shows where nobody chose others for it, in this order.' },
+    // the window that makes an app without code (apps/7938657.js, make), and what each thing in such an app can hold
+    { handle: 'AppAsks', name: 'What {a Form} Asks', cover: 'far fa-input-text', named: 'forms', under: [['AppsMenus', 5]], bio: 'What a field of a new {app} can hold, in the window that makes one. Each is asked by a step of its {form}, as #MakeAnAppWithoutCode says.' },
+    { handle: 'AppAsksText', name: 'Text', cover: 'far fa-align-left', under: [['AppAsks', 1]], bio: 'Words that are written in.' },
+    { handle: 'AppAsksChoice', name: 'One of several', cover: 'far fa-circle-dot', under: [['AppAsks', 2]], bio: 'One of the answers you write here, such as New, Started, Done.' },
+    { handle: 'AppAsksSeveral', name: 'Any of several', cover: 'far fa-square-check', under: [['AppAsks', 3]], bio: 'As many of the answers you write here as fit.' },
+    { handle: 'AppAsksNumber', name: 'Number', cover: 'far fa-hashtag', under: [['AppAsks', 4]], bio: 'How many, counted up and down or written in.' },
+    { handle: 'AppAsksDate', name: 'Date', cover: 'far fa-calendar', under: [['AppAsks', 5]], bio: 'A day.' },
+    { handle: 'AppAsksListing', name: '{Listing}', cover: 'far fa-house', named: 'Listings', under: [['AppAsks', 6]], bio: 'One of the homes {Genie} is on for. What is written then goes to the {space} that takes care of that home.' },
+    { handle: 'AppAsksPhoto', name: 'Photo', cover: 'far fa-image', under: [['AppAsks', 7]], bio: 'A photo, which opens only for whoever may read what it was sent with.' },
+    { handle: 'AppAsksWebAddress', name: 'Web address', cover: 'far fa-link', under: [['AppAsks', 8]], bio: 'The address of a page of the web.' },
+    { handle: 'MayMakeApps', name: 'Make {Apps}', cover: 'far fa-cube', named: 'apps', under: [['KeyActions', 35]], bio: 'Make {an app} without code, in the window New {App}: what it is called, what each thing in it says, and who may open it. It stands in {Apps} for everybody at once, or for one {space}.' },
+    { handle: 'FieldsOfANewApp', name: 'Fields of a New {App}', cover: 'far fa-hashtag', named: 'apps', under: [['IntentLimits', 45, '20']], bio: 'How many fields the window that makes {an app} takes, and how many answers a choice there may have.' },
+    { handle: 'CharactersInTheNameOfAField', name: 'Characters in the Name of a Field', cover: 'far fa-hashtag', under: [['IntentLimits', 46, '60']], bio: 'How long the name of a new {app} may be, and that of each thing it asks.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
   /** @type {any[][]} */ links: [
@@ -216,6 +229,7 @@ module.exports = {
     { handle: 'SourceLoadingOrder', was: "Which entry of a profile's menu opens first.", now: "Which entry of the default menu of {a profile} opens first, until that menu was saved in the {Entity Editor} of {Entities}: from then on the first that holds something does." },
     { handle: 'IdeaLoadingOrder', was: "Which entry of an intent's menu opens first.", now: "Which entry of the default menu of {an intent} opens first, until that menu was saved in the {Entity Editor} of {Intents}: from then on the first that holds something does." },
     { intent: 'SeeAllThatIsLinked', was: 'Under an intent stand its replies, its references, its mentions and its views.', now: 'Under {an intent} stand what comes next, the {intents} that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows.' },
+    { intent: 'MakeAnAppWithoutCode', was: 'Say in one {intent} what the page of {an app} shows, and the {app} is there: {a form} people fill in, a list of what they wrote, its columns and its buttons.', now: 'Open {Apps}, choose its tab Views and press New {app}. Say what it is called, what each thing in it says, and who may open it, and the {app} is there: {a form} people fill in, a list of what they wrote and its columns.\n\nWhat its page shows is said in one {intent}. The button at the foot of the page opens it, and what you change there is what the page shows. You can also write all of it yourself:' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

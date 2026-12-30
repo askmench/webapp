@@ -64,6 +64,8 @@
  "ExportsAnHour": 6,
  "ChangesOfSpacesAnHour": 1200,
  "CharactersInTheNameOfASpace": 60,
+ "CharactersInTheNameOfAField": 60,
+ "FieldsOfANewApp": 20,
  "CalendarChangesAnHour": 60,
  "TasksAndCommentsAnHour": 200,
  "ChangesOfTasksAnHour": 900,
