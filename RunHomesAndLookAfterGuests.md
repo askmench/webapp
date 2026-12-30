@@ -57,12 +57,13 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 
 Everyone your booking system knows, with a tab for each kind: the people who work in it, homeowners and guests. Your teammates who have an account on Mench stand beside the people who work in it, also those your booking system does not know.
 
-- One search goes through all three, and says how many fit in each.
+- It opens on Teammates. Before that tab stands Projects, to look after people by the project they are in: all that the app Projects does, with the number it has in your left menu.
+- One search goes through all three kinds of people, and says how many fit in each.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a teammate to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
 - Somebody met again with the same email or phone and a name that fits is one person, whichever connection they came through.
-- New teammate, over the first tab, gives somebody an account and adds them to a project you run, in one window.
+- New teammate, over Teammates, gives somebody an account and adds them to a project you run, in one window.
 
 #KnowEveryGuestAndOwner @People
 
