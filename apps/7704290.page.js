@@ -44,7 +44,7 @@
 
   /* ---------- some of the skills of the apps ---------- */
   // What was asked of them: { rows, more, n, cut: there are more than the server looked through, busy: the question on its way, failed }. Asked again with `more`, the next of them are put behind
-  function skAsk(what, more = false) {
+  async function skAsk(what, more = false) {
     const key = skKey(what), had = skGot.get(key); if (had && (had.busy || !more || !had.more)) return had.busy || had;
     const at = had || { rows: [], more: false, n: 0 }; skGot.set(key, at); if (what.app === '-') return at;
     return (at.busy = (async () => {
