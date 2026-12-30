@@ -792,7 +792,7 @@ code.hash { font: 400 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .interaction a.cid { font-family: var(--mono); font-size: .92em; }
 .interaction .gone { color: var(--muted); }
 .interaction em { padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 12px; color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
-.interaction em.out { color: var(--red); background: color-mix(in srgb, var(--red) 13%, transparent); }
+.interaction em.out { color: var(--muted); background: color-mix(in srgb, var(--muted) 18%, transparent); }
 .interaction summary .val { margin-top: 3px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .av.sq.soft { background: var(--soft); border: 1px solid var(--line); color: var(--ink); font-size: 14px; }
 .av.sq.dark { background: var(--ink); color: var(--bg); }
@@ -4607,7 +4607,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .rttab tbody th:has(.rtfix), .rttab tbody th:has(.rtat) { width: 38%; min-width: 340px; }
 /* The loops that work on the app in front */
 .loopbar { display: flex; gap: 8px; align-items: baseline; margin: 0 16px 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 13.5px; color: var(--muted); }
-.apptabs + .loopbar { margin-top: 12px; }
+.head + .loopbar, .apptabs + .loopbar { margin-top: 12px; }
 .loopbar > i, .loopbar > svg, .loopbar > img { flex: none; }
 .loopbar a { color: var(--ink); font-weight: 600; }
 .loopbar small { color: var(--muted); font-size: 12.5px; }

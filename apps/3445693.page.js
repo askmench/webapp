@@ -72,7 +72,7 @@
     const site = (hs.entities[r.site] || [])[1] || (hs.entities[r.site] || [])[0] || '';
     const app = r.app && hsField('app') ? '<span title="' + esc(hsName('app')) + '">' + esc((hs.entities[r.app] || [])[1] || (hs.entities[r.app] || [])[0] || String(r.app)) + '</span>' : '';      // the app it was written through, where it names one
     const facts = [hsEntity(r.by), esc(site), app, '<span title="' + esc(hsName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
-    const flags = (r.replacedBy !== null ? '<em class="out" title="' + Hx('SayInteractionReplacedOrRemovedIt19g0', "{Interaction} {} replaced or removed it", esc(r.replacedBy)) + '">' + Hx('SayRemoved99zp', "removed") + '</em>' : '')
+    const flags = (r.replacedBy !== null ? '<em class="out" title="' + Hx('SayInteractionReplacedOrRemovedIt19g0', "{Interaction} {} replaced or removed it", esc(r.replacedBy)) + '">' + esc(W('ArchivedInteractions')) + '</em>' : '')
       + (r.replaces !== null && r.is !== 'removal' ? '<em title="' + Hx('SayItTookThePlaceOfInteraction4mwy', "It took the place of {interaction} {}", esc(r.replaces)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.replaces)) + '</em>' : '');
     return '<details class="interaction' + (alone ? ' one' : '') + '" data-interaction="' + r.id + '"' + (opened ? ' open' : '') + '><summary>' + badge + '<div><div class="who"><b>' + title + '</b><span title="' + esc(when.toLocaleString()) + '">' + ago(when) + '</span></div>'
       + '<div class="ctx">' + via({ name: t.name || String(r.type), mark: r.is === 'link' ? t.mark : '' }) + '<span class="dim">' + facts + '</span>' + flags + '</div>'
@@ -145,7 +145,7 @@
       p.left ? ['left', hsName('pi') + ': ' + tag('left')] : null, p.right ? ['right', hsName('po') + ': ' + tag('right')] : null,
       p.entity ? ['entity', W('entities') + ': ' + at('entity')] : null, p.intent ? ['intent', W('intents') + ': ' + tag('intent')] : null,
       p.q ? ['q', hsName('value') + ': “' + p.q + '”'] : null, p.from ? ['from', Tx('SayFrom9g2s', "{} from {}", hsName('time'), p.from)] : null, p.to ? ['to', Tx('SayTo22du', "{} to {}", hsName('time'), p.to)] : null,
-      p.state === 'live' || p.state === 'archived' ? ['state', hsName('replaces') + ': ' + (p.state === 'live' ? Tx('SayNo8o11', "no") : Tx('SayYes472m', "yes"))] : null, p.at ? ['at', Tx('SayFrom9g2s', "{} from {}", hsName('id'), p.at)] : null,
+      p.state === 'live' || p.state === 'archived' ? ['state', W('ArchivedInteractions') + ': ' + (p.state === 'live' ? Tx('SayNo8o11', "no") : Tx('SayYes472m', "yes"))] : null, p.at ? ['at', Tx('SayFrom9g2s', "{} from {}", hsName('id'), p.at)] : null,
       // a type left out, each taken back on its own (a whole list left out shows among the chips above instead)
       ...(o.not || []).filter(x => !hs.lists.some(l => l.id === x.id)).map(x => ['not', hsName('type') + ', ' + W('ExcludesAny') + ': ' + (typeName(x.id) === String(x.id) ? x.name : typeName(x.id)), hsWithout(p, x.ref, true)])].filter(Boolean);
     const whole = hs.lists.map(l => { const now = (o.not || []).find(x => x.id === l.id); return chip({ name: W('ExcludesAny') + ': ' + l.name, about: l.about }, hsWithout(p, now ? now.ref : l.id, !!now), !!now); }).join('');
@@ -156,7 +156,7 @@
     // the control each field is narrowed with; a field without one (a number, a hash) is not offered
     const control = {
       id: f => [[f.name, '<input class="field" name="interaction" inputmode="numeric" placeholder="' + Hx('SayItsNumber4hn3', "its number") + '" autocomplete="off">']],
-      replaces: f => [[f.name, pick('state', menuOpts('InteractionStanding', p.state || ''))]],
+      replaces: f => [[W('ArchivedInteractions'), pick('state', menuOpts('InteractionStanding', p.state || '')), word('ArchivedInteractions') || f]],      // (what no longer stands, as Stats calls it)
       time: f => [[Tx('SayFrom3k5z', "{}, from", f.name), date('from')], [Tx('SayTo80kk', "{}, to", f.name), date('to')]],
       type: f => [[f.name, pick('type', opt('', Tx('SayAny', "Any")) + hs.nodes.map(x => opt(x.id, x.name, p.type)).join('') + hs.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))],
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
@@ -166,7 +166,7 @@
       by: f => [[f.name, text('by', '@handle', 'hsentities')]], ui: f => [[f.name, text('up', '@handle', 'hsentities')]], uo: f => [[f.name, text('down', '@handle', 'hsentities')]],
       pi: f => [[f.name, text('left', '#hashtag', 'hsintents')]], po: f => [[f.name, text('right', '#hashtag', 'hsintents')]],
       value: f => [[f.name, text('q', Tx('SayWordsInItThreeLettersOrMore12x0', "words in it, three letters or more"))]] };
-    const panel = hs.fields.flatMap(f => control[f.key] ? control[f.key](f).map(([label, html]) => '<label' + (f.about ? ' title="' + esc(f.about) + '"' : '') + '><span>' + coverIcon(f.cover) + ' ' + esc(label) + '</span>' + html + '</label>') : []).join('');
+    const panel = hs.fields.flatMap(f => control[f.key] ? control[f.key](f).map(([label, html, as = f]) => '<label' + (as.about ? ' title="' + esc(as.about) + '"' : '') + '><span>' + coverIcon(as.cover) + ' ' + esc(label) + '</span>' + html + '</label>') : []).join('');
     return '<form class="hsf" data-hsf>'
       + '<div class="chips">' + chip({ name: Tx('SayAll', "All") }, drop('kind', 'type'), !p.kind && !p.type) + [...hs.nodes.filter(x => x.key !== 'removal'), ...hs.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + whole + '</div>'
       + '<div class="hsbar"><button type="button" class="btn line small" data-hsopen aria-expanded="' + hs.open + '" aria-controls="hspanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'

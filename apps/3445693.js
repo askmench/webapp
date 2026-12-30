@@ -7,6 +7,11 @@ const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
 const { may } = require('../rights'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
 
+// An interaction is live where it says how something stands today: the link it is, or what an entity or an intent says now, each a row of a cache. Every other one is archived,
+// as Stats counts it (33292.js): an earlier version, what was removed, the removal itself, and the emails and texts of the earlier platform
+const STANDS = ['links l WHERE l.id = c.id', 'entities u WHERE u.id = c.entity_in AND u.version = c.id', 'intents p WHERE p.id = c.intent_in AND p.version = c.id'].map(x => `EXISTS (SELECT 1 FROM mench.${x})`);
+const STATE = { live: '(' + STANDS.join(' OR ') + ')', archived: STANDS.map(x => 'NOT ' + x).join(' AND ') };
+
 module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, legend, limitedOf, loadSites,
   lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }) => {
   // A read through those two connections. Its lists stop after one page of rows, so where a database compiles its plans
@@ -41,7 +46,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
   //   kind=                                    entity, intent, link, or one of the four kinds of link (follows, views, mentions, ideas)
   //   not=                                     types to leave out, by id or handle, with commas between; an entity Mench lists types
   //                                            under (@HiddenLinks) stands for all of them, read from Mench when asked
-  //   from= to=  state=live|archived  q=  id=    its time, whether a later interaction replaced or removed it, words in its value, one interaction alone
+  //   from= to=  state=live|archived  q=  id=    its time, whether it says how something stands today, words in its value, one interaction alone
   //   order=new|old|late|early|long            by id or by time, either way, or the longest values first
   // A batch is as long as Mench says a page is (@ItemsPerPage). `more` is where the next one starts and `before` asks
   // for it; `after` asks only for what was written since, which is how an open page stays current; `count=1` counts the list.
@@ -103,8 +108,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     const from = when('from'), to = when('to', true);
     if (from) { where.push(`c.time >= ${put(from)}`); on.from = from.toISOString(); }
     if (to) { where.push(`c.time < ${put(to)}`); on.to = to.toISOString(); }
-    const st = asked('state');                              // live: no later interaction replaced or removed it. archived: one did
-    if (st === 'live' || st === 'archived') { where.push(`${st === 'live' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id)`); on.state = st; }
+    const st = asked('state'); if (Object.hasOwn(STATE, st)) { where.push(STATE[st]); on.state = st; }
     const text = asked('q').slice(0, 80);
     if (text.length >= 3) {                                 // a value this list does not show is never matched
       // Everything one entity or one intent ever said is looked through. Elsewhere words are found in what stands today, by the indexes of the caches
@@ -140,7 +144,11 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
       res.lists = held.length ? [{ id: hid.id, name: hid.name, cover: hid.cover, about: hid.about, types: held }] : [];
       return res;
     };
-    if (asked('count')) return { total: missing.length ? 0 : where.length ? N((await lq(`SELECT count(*) AS n FROM mench.interactions c WHERE ${where.join(' AND ')}`, args))[0].n) : (await api.numbers()).interactions };
+    if (asked('count')) {
+      if (missing.length) return { total: 0 };
+      if (where.length > (on.state ? 1 : 0)) return { total: N((await lq(`SELECT count(*) AS n FROM mench.interactions c WHERE ${where.join(' AND ')}`, args))[0].n) };
+      const all = await api.numbers(), live = N(all.entities) + N(all.intents) + N(all.links); return { total: !on.state ? all.interactions : on.state === 'live' ? live : N(all.interactions) - live };      // (counted already)
+    }
     if (missing.length) return offer({ rows: [], more: null, on, order, missing });
 
     // 2. where this batch starts: after the last interaction of the batch before it, in whichever order is being read
@@ -195,3 +203,4 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
   }
   return { interactions };
 };
+module.exports.STATE = STATE;

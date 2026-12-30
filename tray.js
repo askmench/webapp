@@ -43,11 +43,13 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ named: [],
-  /** @type {any[][]} */ apart: [],
+  /** @type {any[][]} */ apart: [[ID.INTERACTIONS, 'InteractionStandingYesALaterOneTookItsPlace', ID.FOLLOW]],      // (its name says the word no more)
   /** @type {any[][]} */ merged: [[7979270, 'Interactions']],      // how many there are is said of the interactions themselves: one name for both, on top of Stats (apps/33292.js)
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [
+    { handle: 'InteractionStandingYesALaterOneTookItsPlace', was: 'Yes: a later interaction replaced or removed it', now: 'Yes: it no longer stands' },      // the menu Archived of History (apps/3445693.md)
+  ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
