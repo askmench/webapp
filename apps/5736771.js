@@ -101,7 +101,7 @@ module.exports = ({ context, listBar, agree, story, pageMenu, APPS_HOME, CARD, C
       list.shape = k.shape;
       // the line over it (apps/3898679.listbar.js): what this reader may add to this list. And what is looked for in it, which narrows all that is read of it from here on
       if (!paging && !lone) list.takes = (await listBar.takes('intent', now.id, me, p)) || undefined;
-      const cut$ = find ? await listBar.finds(find, k.holds, me, e.args.length) : null, looked = cut$ ? cut$.sql : '', args = cut$ ? [...e.args, ...cut$.args] : e.args; if (cut$) list.find = find; if (added) list.just = added;
+      const cut$ = find ? await listBar.finds(find, k.holds, me, e.args.length, async most => Number((await q(`SELECT count(*) AS n FROM (SELECT 1 FROM ${k.from} LIMIT ${most}) s`, e.args))[0].n)) : null, looked = cut$ ? cut$.sql : '', args = cut$ ? [...e.args, ...cut$.args] : e.args; if (cut$) list.find = find; if (added) list.just = added;
       // Views open on Start when there are any: where a reader began says the most. "All" is still there to press.
       const startFirst = k.shape === 'views' && now.id === K.views && !paging && !cut$ && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;
       const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
@@ -112,8 +112,9 @@ module.exports = ({ context, listBar, agree, story, pageMenu, APPS_HOME, CARD, C
       const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
       // a value on a link is the member's own (what they answered, a name they gave): read by its author and whoever may read private values
       const TIME = `(SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
-      if (!paging) list.types = (await counted(`SELECT l.type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, args) || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
-      if (cut$ && !paging) list.found = list.types.filter(t => !pick || t.id === pick).reduce((n, t) => n + t.count, 0);
+      const totals = paging ? null : await counted(`SELECT l.type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, args);
+      if (!paging) list.types = (totals || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
+      if (cut$ && !paging) list.found = totals ? list.types.filter(t => !pick || t.id === pick).reduce((n, t) => n + t.count, 0) : null;      // (null where counting took too long)
       if (k.shape === 'next' || k.shape === 'previous') {
         const on = page(await q(`SELECT l.id, l.type, l.part, l.other FROM ${k.from}${cut} ${ORDER}`, args)), says = k.shape === 'next' ? on.filter(r => !Number(r.part)) : [], rest = on.filter(r => !says.includes(r));
         // the intents that answer this one, as the intents they are

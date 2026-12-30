@@ -686,5 +686,7 @@
   "DaysAPhoneMayWaitToSend": 14,
   "MinutesBeforeATaskIsRemindedOf": 30,
   "PixelsOfAPhotoTakenInTheApp": 1600,
-  "QualityOfAPhotoTakenInTheApp": 75
+  "QualityOfAPhotoTakenInTheApp": 75,
+  "NamesLookedForInAList": 1000,
+  "EntriesReadNameByName": 20000
 }

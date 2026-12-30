@@ -146,7 +146,7 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
     out.shape = k.shape; if (k.shape === 'context') return out;
     // the line over it (apps/3898679.listbar.js): what this reader may add to this list. And what is looked for in it, which narrows all that is read of it from here on
     if (!paging && !lone) out.takes = (await listBar.takes('entity', now.id, me, u)) || undefined;
-    const cut$ = find ? await listBar.finds(find, k.holds, me, e.args.length) : null, looked = cut$ ? cut$.sql : '', args = cut$ ? [...e.args, ...cut$.args] : e.args; if (cut$) out.find = find;
+    const cut$ = find ? await listBar.finds(find, k.holds, me, e.args.length, async most => Number((await q(`SELECT count(*) AS n FROM (SELECT 1 FROM ${k.from} LIMIT ${most}) s`, e.args))[0].n)) : null, looked = cut$ ? cut$.sql : '', args = cut$ ? [...e.args, ...cut$.args] : e.args; if (cut$) out.find = find;
     // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
     const typesAsk = !paging && e.types.length ? counted(`SELECT l.type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, args).catch(err => err) : null, foundAsk = cut$ && !paging && !e.types.length ? countOf(`SELECT count(*) AS n FROM ${k.from}${looked}`, args).catch(() => null) : null;
     // and what else the interaction holds on this side of it, by the kinds this list leaves out, for who may read the history (an impression is no place under anybody: how often it was seen is in its views)

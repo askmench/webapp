@@ -45,6 +45,9 @@ const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
+    // the line over each list on the page of an entity and of an intent (apps/3898679.listbar.js)
+    { handle: 'NamesLookedForInAList', name: 'Names Looked for in a List', cover: 'far fa-magnifying-glass', under: [['IntentLimits', 60, '1000']], bio: 'How many {entities} that a word of a search in one list is found in are looked for at once. Where more are called so, each name in the list is read for the word instead.' },
+    { handle: 'EntriesReadNameByName', name: 'Entries Read Name by Name', cover: 'far fa-list-ol', under: [['IntentLimits', 61, '20000']], bio: 'How long a list may be to have each name in it read for a word that many {entities} are called by. In a longer one that word is looked for in what the entries say, and not in whom they name.' },
     // what a phone app holds of Mench, and what is taken from one (apps/3901682.phone.js)
     { handle: 'PhoneLimits', name: 'Phone App Limits', cover: 'far fa-mobile-screen', under: [['NumbersThatDecide', 19]], bio: 'What a phone app keeps of {Mench} so that it works without signal, for how long, and how large a photo is that is taken in it.' },
     { handle: 'DaysOfTasksOnAPhone', name: 'Days of {Tasks} on a Phone', cover: 'far fa-square-check', under: [['PhoneLimits', 1, '7']], bio: 'For how many days ahead a phone app holds the {tasks} of its {member}. The late ones and those without a day are always there.' },

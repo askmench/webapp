@@ -25,8 +25,9 @@ const mench = require('../interactions'), { may } = require('../rights');
 const Sx = require('../say');
 const ID = require('../ids'), { INCLUDE, NEXT, GRANT } = ID, N = Number;
 const { iconFor } = require('./3898679.iconfor');
-const MAY = require('../numbers')({ words: 'WordsLookedForInAList', long: 'CharactersLookedForInAList' });
-const CALLED = 1000;                                         // how many entities called so are looked for among the names in a list, for each word: more than that and the word says nothing
+// (called: how many entities that hold a word are looked for by their numbers. Where more are called so, each name in a list of up to `short` entries is read for the word, and in a longer one it is
+// looked for in what its entries say alone)
+const MAY = require('../numbers')({ words: 'WordsLookedForInAList', long: 'CharactersLookedForInAList', called: 'NamesLookedForInAList', short: 'EntriesReadNameByName' });
 const SIGNED = /^[+\-!?:;.,|=_~^*]?[@#](.*)$/, PRESS = { [ID.FOLLOW]: 'follow', [ID.SUBSCRIBE]: 'subscribe', [ID.MUTE]: 'mute', [ID.BLOCK]: 'block' };      // (PRESS: the types a member writes of themselves, and what apps/3453406.js calls each)
 // What stands in each list, by the number of its entity or the handle that was born with: its sign, the kind of link that puts it there, and where that link is written (above)
 const LISTS = {
@@ -45,19 +46,23 @@ function words(text) {
 }
 const LIKE = w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%';
 /** SQL that is true of the lines that hold all of these words and none of the others, and what it is asked with. `holds(w)` says it of one word: `w.like` is where its pattern stands,
-    `w.who` the numbers of the entities that are called so, `w.digits` whether it is a number. `who`: those numbers, for each word in its order; `at`: how many parameters the question has already */
-function clause({ all, none }, holds, who, at) {
+    `w.who` the numbers of the entities that are called so, `w.digits` whether it is a number, `w.common` whether too many are called so to be numbered. `who`: those numbers, for each word in its order;
+    `at`: how many parameters the question has already; `common`: whether each word is */
+function clause({ all, none }, holds, who, at, common = []) {
   const args = [], put = v => '$' + (at + args.push(v));
-  const one = (word, i) => { let like = '', of = ''; return holds({ get like() { return like || (like = put(LIKE(word))); }, get who() { return of || (of = put(who[i]) + '::bigint[]'); }, digits: /^\d+$/.test(word) }); };
+  const one = (word, i) => { let like = '', of = ''; return holds({ get like() { return like || (like = put(LIKE(word))); }, get who() { return of || (of = put(who[i]) + '::bigint[]'); }, digits: /^\d+$/.test(word), common: !!common[i] }); };
   const sql = [...all, ...none].map((w, i) => ' AND ' + (i < all.length ? '' : 'NOT ') + 'coalesce((' + one(w, i) + '), false)').join('');
   return { sql, args };
 }
-/** SQL: whether an intent `p` holds a word, for who may read it: in its hashtag, its words, who wrote it, or a name it references (which it keeps by its number) */
-const intentHolds = (p, w) => `(${p}.hashtag ILIKE ${w.like} OR ${w.digits ? `regexp_replace(${p}.body, '[@#][0-9]+', '', 'g')` : p + '.body'} ILIKE ${w.like} OR ${p}.creator = ANY(${w.who})
-  OR ${p}.id IN (SELECT nm.intent_in FROM mench.active_links nm WHERE nm.entity_in = ANY(${w.who}) AND nm.intent_in IS NOT NULL AND nm.entity_out IS NULL AND nm.intent_out IS NULL))`;
+/** SQL: whether the entity of this number is called so */
+const called = (id, w) => (w.common ? `(${id} = ANY(${w.who}) OR EXISTS (SELECT 1 FROM mench.active_entities nu WHERE nu.id = ${id} AND (nu.handle ILIKE ${w.like} OR nu.name ILIKE ${w.like})))` : `${id} = ANY(${w.who})`);
+/** SQL: whether an intent `p` holds a word, for who may read it: in its hashtag, its words, who wrote it, or a name it references (which it keeps by its number). The names are asked of the links of each
+    intent, which are few, and not of every link of whoever is called so */
+const intentHolds = (p, w) => `(${p}.hashtag ILIKE ${w.like} OR ${w.digits ? `regexp_replace(${p}.body, '[@#][0-9]+', '', 'g')` : p + '.body'} ILIKE ${w.like} OR ${called(p + '.creator', w)}
+  OR EXISTS (SELECT 1 FROM mench.active_links nm WHERE nm.intent_in = ${p}.id AND nm.entity_in IS NOT NULL AND nm.entity_out IS NULL AND nm.intent_out IS NULL AND ${called('nm.entity_in', w)}))`;
 /** SQL: whether an entity `u` is called so; and whether the value `v` holds the word, or is the entity that is called so (@123) */
 const entityHolds = (u, w) => `(${u}.handle ILIKE ${w.like} OR ${u}.name ILIKE ${w.like} OR ${u}.id = ANY(${w.who}))`;
-const valueHolds = (v, w) => `CASE WHEN ${v} ~ '^@[0-9]{1,18}$' THEN substr(${v}, 2)::bigint = ANY(${w.who}) ELSE ${v} ILIKE ${w.like} END`;
+const valueHolds = (v, w) => `CASE WHEN ${v} ~ '^@[0-9]{1,18}$' THEN ${called(`substr(${v}, 2)::bigint`, w)} ELSE ${v} ILIKE ${w.like} END`;
 
 /* What the line asks of the rest of the server: runs(me, u): whether an entity is this member's own to change; led(me): the spaces they run, by their numbers; makes(me): whether they may make entities; once(me):
    counts one more they make, and throws where that is too many; manage, social, fields: how each link is written; write(site, me, { text }): a new intent; importedBy(like, me, most): what a connection brought in, by what it is called;
@@ -66,12 +71,13 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
   const { Say, Refuse } = pub, onSite = me => !!me && !me.viaKey && !me.viaLoop;
   const listOf = async (kind, id) => { const L = LISTS[kind][id]; if (L || kind === 'entity') return L || null; const at = await idsOf(q, ['NextIntents', 'PreviousIntents']); return LISTS.intent[Object.keys(at).find(h => N(at[h]) === N(id))] || null; };
 
-  /** The words of a search as SQL for one list (`clause`), or null where nothing is looked for */
-  async function finds(text, holds, me, at) {
+  /** The words of a search as SQL for one list (`clause`), or null where nothing is looked for. `size`: how many entries that list has, counted up to the number it is given */
+  async function finds(text, holds, me, at, size) {
     const w = words(text), list = [...w.all, ...w.none]; if (!list.length) return null;
-    const who = await Promise.all(list.map(async x => { const like = LIKE(x), [named, brought] = await Promise.all([x.length < 2 ? [] : mench.entities(q, { if: `(lower(u.handle) LIKE :like OR lower(coalesce(u.name, '')) LIKE :like)`, given: { like } }, 'u.id', '', CALLED), importedBy(like, me, CALLED).catch(() => [])]);
-      return [...new Set([...named.map(u => N(u.id)), ...brought])]; }));
-    return clause(w, holds, who, at);
+    const who = await Promise.all(list.map(async x => { const like = LIKE(x), [named, brought] = await Promise.all([x.length < 2 ? [] : mench.entities(q, { if: `(lower(u.handle) LIKE :like OR lower(coalesce(u.name, '')) LIKE :like)`, given: { like } }, 'u.id', '', MAY.called + 1), importedBy(like, me, MAY.called).catch(() => [])]), many = named.length > MAY.called;
+      return { many, ids: [...new Set([...(many ? [] : named.map(u => N(u.id))), ...brought])] }; }));
+    const short = who.some(x => x.many) && (await size(MAY.short + 1)) <= MAY.short;
+    return clause(w, holds, who.map(x => x.ids), at, who.map(x => x.many && short));
   }
 
   /* ---------- adding ---------- */
@@ -161,4 +167,4 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
   }
   return { finds, takes, empties, look, add };
 };
-Object.assign(module.exports, { words, clause, intentHolds, entityHolds, valueHolds, LISTS });
+Object.assign(module.exports, { words, clause, intentHolds, entityHolds, valueHolds, LISTS, MAY });
