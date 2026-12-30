@@ -6,7 +6,7 @@
     const u8 = new Uint8Array(buf), s = L(u8), objs = new Map(), re = /(\d+)\s+(\d+)\s+obj\b/g; let m
     while ((m = re.exec(s))) {
       const from = m.index + m[0].length, end = s.indexOf('endobj', from), st = s.indexOf('stream', from), o = { dict: '', at: 0, to: 0 }
-      if (st > 0 && (end < 0 || st < end)) { let a = st + 6; if (s[a] === '\r') a++; if (s[a] === '\n') a++; o.dict = s.slice(from, st); const e = s.indexOf('endstream', a), len = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(o.dict); o.at = a; o.to = len && +len[1] ? Math.min(a + +len[1], s.length) : e; re.lastIndex = Math.max(e, a) } else { o.dict = s.slice(from, end < 0 ? from + 3000 : end); if (end > 0) re.lastIndex = end }
+      if (st > 0 && (end < 0 || st < end)) { let a = st + 6; if (s[a] === '\r') a++; if (s[a] === '\n') a++; o.dict = s.slice(from, st); const e = s.indexOf('endstream', a), len = /\/Length\s+(\d+)(?!\d|\s+\d+\s+R)/.exec(o.dict); o.at = a; o.to = len && +len[1] ? Math.min(a + +len[1], s.length) : e; re.lastIndex = Math.max(e, a) } else { o.dict = s.slice(from, end < 0 ? from + 3000 : end); if (end > 0) re.lastIndex = end }
       objs.set(+m[1], o)
     }
     const data = async o => { if (!o || !o.at) return new Uint8Array(); if (o.data) return o.data; const raw = u8.slice(o.at, o.to); return (o.data = /FlateDecode/.test(o.dict) ? await inflate(raw) : raw) }
