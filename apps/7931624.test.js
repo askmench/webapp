@@ -9,7 +9,7 @@ const SILENT = {
   'publish.js': 'it is the writing itself: whoever called it says what happened', 'apps/3467924.js': 'an AI model\'s own answer: an answer never asks another model',
   'apps/5699954.js': 'what a model read through a connection, kept to its member', 'apps/3287.translate.js': 'an AI model\'s translation', 'apps/31912.related.js': 'a rename: names change, nobody is named anew', 'skills.js': 'what the site is told by, laid from the tray',
   'apps/7686812.js': 'values alone: it refuses an edit that would name anybody else', 'apps/3453406.js': 'a report to the moderators: Messages shows it to them',
-  'apps/3900164.js': 'how an app is asked, once somebody connected it first: it names nobody, and whoever waits for it is told by its own word (WhenAConnectorIsBuilt)',
+  'apps/3900164.js': 'how an app is asked, once somebody connected it first: it names nobody, and whoever waits for it, and whoever may approve one, is told by its own word (WhenAConnectorIsBuilt, WhenAConnectorIsRequested)',
   'apps/3900164.pmsimport.js': 'an import: hundreds at once, and what a guest wrote is told by its own word (WhenAGuestWrites)',
   'apps/5707369.a2aout.js': 'an outside agent\'s own answer', 'apps/7663199.js': 'a history brought in from another AI', 'apps/7691979.checkout.js': 'a loop\'s cleaning, whose people are the ones it had',
   'apps/3900252.ratingsread.js': 'a loop\'s reading of reviews', 'apps/7763693.js': 'the first intent of a site, and the word to its owner', 'apps/3904955.journeys.js': 'a trial, taken back at once',
@@ -48,7 +48,7 @@ const ASKS = { 'server.js': 1, 'apps/3467924.js': 1, 'apps/3904406.run.js': 'a l
   await test('an AI is asked after a write in one place', () => assert.deepStrictEqual([...code].filter(([f, s]) => /\b(ai|agentsOut)\.wake\(/.test(s) && !ASKS[f]).map(([f]) => f), []));
   await test('what a file says happened is laid down once, and spelled the same', () => {
     const said = new Set([...code].flatMap(([, s]) => [...s.matchAll(/\bafter\((?:edit \? '(\w+)' : )?'(\w+)'/g)].flatMap(m => [m[1], m[2]]).filter(Boolean)));
-    assert.deepStrictEqual([...said].sort(), ['WhenACommentIsWritten', 'WhenAConnectorIsBuilt', 'WhenAGuestWrites', 'WhenAMessageIsSent', 'WhenASpendAlertIsDue', 'WhenATaskIsChanged', 'WhenATaskIsWritten', 'WhenAnAIModelIsDone', 'WhenAnIntentIsChanged', 'WhenAnIntentIsWritten', 'WhenErasingIsTakenBack', 'WhenManyIntentsAreChanged', 'WhenSomebodyAsksToBeErased', 'WhenTheStatusOfATaskChanges', 'WhenTransactionsAreRead']);
+    assert.deepStrictEqual([...said].sort(), ['WhenACommentIsWritten', 'WhenAConnectorIsBuilt', 'WhenAConnectorIsRequested', 'WhenAGuestWrites', 'WhenAMessageIsSent', 'WhenASpendAlertIsDue', 'WhenATaskIsChanged', 'WhenATaskIsWritten', 'WhenAnAIModelIsDone', 'WhenAnIntentIsChanged', 'WhenAnIntentIsWritten', 'WhenErasingIsTakenBack', 'WhenManyIntentsAreChanged', 'WhenSomebodyAsksToBeErased', 'WhenTheStatusOfATaskChanges', 'WhenTransactionsAreRead']);
   });
   console.log('sets off: ' + n + ' tests passed');
 })();

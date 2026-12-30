@@ -665,7 +665,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     // nobody has connected it before: its connector is built now, with what was typed, and this connection and every other one that waits are connected once it is there (3900164.builds.js)
     if (!pms.adapter) {
       if (!body.open && !pms.asks.some(a => a.born !== 'connectorrequestscope' && creds[a.key] !== undefined)) throw new Say(Sx('SayPasteWhatGaveYouAKeyOrTheTwoValuesItGaveInst4f5c', "Paste what {} gave you: a key, or the two values it gave instead", pms.name));
-      const kept = await keep(site, me, at, pms, typed || await nameFor(me, at, all, { ...pms, adapter: {} }), creds, company, null, on); changed(); moved(); builds.turn().catch(e => log('[pms] what was asked for was not looked at: ' + String(e && e.message).slice(0, 160)));
+      const waits = (await connsTo(p => p.id === pms.id)).length, stood = (await building.standing()).get(pms.id);
+      const kept = await keep(site, me, at, pms, typed || await nameFor(me, at, all, { ...pms, adapter: {} }), creds, company, null, on); changed(); moved();
+      // the first who asks for it, or the first since it could not be built: whoever may approve connectors is told who asked, for what, and who builds it
+      if (tell && tell.requested && (!waits || (stood && stood.state === 'failed'))) builds.whoWould(me).then(who => tell.requested(site, { by: { id: me.id, handle: me.handle }, app: { handle: pms.handle, name: pms.name, about: pms.about }, connection: kept.connection, need: oneLine(creds.connectorrequestscope, 400), who })).catch(e => log('[pms] nobody was told that @' + pms.handle + ' was asked for: ' + String(e && e.message).slice(0, 160)));
+      builds.turn().catch(e => log('[pms] what was asked for was not looked at: ' + String(e && e.message).slice(0, 160)));
       return { ...kept, building: true };
     }
     // what it may do with each kind its app holds: said with the rest, before anything is tried. A kind not named is none

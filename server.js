@@ -1793,8 +1793,24 @@ const newIntent = require('./apps/44403')({ q, pool, idsOf: born.idsOf, REMOVAL:
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
 const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) ? site.host : HOME.host);
-// What came of an app somebody connected before anybody else had (apps/3900164.builds.js), told to each who waited for it. No key is in it, and nothing an app answered but why it did not work
+// Somebody connects an app before anybody else had (apps/3900164.builds.js): whoever may approve connectors is told at once, by email and by text, and each who waited for it what came of it. No key is in it, and
+// nothing an app answered but why it did not work
 const connectorTell = {
+  asked: r => (r.who ? Sx('SayAskedForAndItIsBeingBuilt53ni', "@{} asked for {}, and it is being built", r.by.handle, r.app.name) : Sx('SayAskedForAndNobodyCanBuildItYet3323', "@{} asked for {}, and nobody can build it yet", r.by.handle, r.app.name)),
+  at: async (site, handle) => hostOf(site) + (await pathOf('apps').catch(() => '/apps')) + '/@' + handle,
+  async requested(site, r) {
+    const { who } = r, app = r.app.name, lines = [Sx('SayAskedToConnectAsItHasNoConnectorYet3alr', "@{} asked to connect {}, as @{}. It has no {connector} yet.", r.by.handle, app, r.connection),
+      !who ? Sx('SayItWaitsHasConnectedNoAIModelThatLooksThingsU74go', "It waits: @{} has connected no {AI model} that looks things up, and Claude Code is not connected. Connect Claude Code once, and this one and every later one is built by itself: {}", r.by.handle, await connectorTell.at(site, 'ClaudeCode'))
+        : who.code ? Sx('SayClaudeCodeIsWorkingOutHowItIsAskedThroughThe2jy0', "Claude Code is working out how it is asked, through the {connection} to it on this {site}.") : Sx('SayIsWorkingOutHowItIsAskedOnTheKeyOfForDollars8n2m', "{} is working out how it is asked, on the key of @{}, for {} dollars at the most.", who.name, r.by.handle, who.most),
+      ...(who ? [Sx('SayOnceItWorksIsConnectedByItselfAndWhatHoldsIs9fz5', "Once it works, @{} is connected by itself, and what {} holds is kept on {Mench} from then on. There is nothing you have to do.", r.by.handle, app)] : []), '',
+      ...(r.app.about ? [Sx('SayWhatIs5ie6', "What {} is: {}", app, r.app.about)] : []), ...(r.need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", r.need)] : []), '', Sx('SayHowItStands1dtg', "How it stands: {}", await connectorTell.at(site, r.app.handle))];
+    for (const id of await rights.who('MayApproveConnectors')) try { const no = await writeTo(id, { kind: 'requests', subject: connectorTell.asked(r), text: lines.join('\n'), site }); if (no) console.log('[pms] member ' + id + ' was not emailed that @' + r.app.handle + ' was asked for: ' + reach.WHY[no]); } catch (e) { console.error('[pms] member ' + id + ' was not emailed that @' + r.app.handle + ' was asked for: ' + quiet(e)); }
+  },
+  async texted(site, r) {
+    const words = connectorTell.asked(r) + '. ' + await connectorTell.at(site, r.app.handle);
+    for (const id of await rights.who('MayApproveConnectors')) { const phone$ = await quietNow(Number(id)).catch(() => false) ? '' : await contactOf(Number(id), PHONE).catch(() => ''); if (!phone$) continue;
+      if (DEV) { console.log('[dev] text for member ' + id + ': ' + words); continue; } try { await sendText(phone$, words, site, false); } catch (e) { if (!e || !e.silent) console.error('[pms] member ' + id + ' was not texted that @' + r.app.handle + ' was asked for: ' + quiet(e)); } }
+  },
   async built(site, b) {
     const origin = hostOf(site), at = origin + (await pathOf('apps').catch(() => '/apps')) + '/@' + b.app.handle, app = b.app.name, told = new Set();
     for (const c of b.conns || []) {
@@ -1809,7 +1825,7 @@ const connectorTell = {
   } };
 const mcpServer = require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) });
 const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form) => tasks.create(site, me, body, form), finish: (site, me, tag, text) => tasks.settle({ ...me, site: site.id }, { task: tag, state: 'Finished', text }), as: work => inNameOf(HOME.id, HOME.id, work), stand: async id => ((await tasks.states([id])).get(id) || { state: 'Cancelled' }).state,
-    whom: async ids => (ids.length ? await mench.entities(q, { id: ids }, 'handle', 'id') : []).map(u => u.handle) }, letsIn: (...a) => appServers.heard(...a), everyone: rights.everyone, pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), reads: { who: me => ai.lookerOf(me), write: (me, x) => ai.lookedUp(HOME, me, x) }, settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { built: built => sets.after('WhenAConnectorIsBuilt', { site: HOME, built }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), saidBase: standIn('PMS_BASE_SAID') || '', repo: process.env.RENDER_GIT_REPO_SLUG || 'askmench/webapp', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+    whom: async ids => (ids.length ? await mench.entities(q, { id: ids }, 'handle', 'id') : []).map(u => u.handle) }, letsIn: (...a) => appServers.heard(...a), everyone: rights.everyone, pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), reads: { who: me => ai.lookerOf(me), write: (me, x) => ai.lookedUp(HOME, me, x) }, settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), built: built => sets.after('WhenAConnectorIsBuilt', { site: HOME, built }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), saidBase: standIn('PMS_BASE_SAID') || '', repo: process.env.RENDER_GIT_REPO_SLUG || 'askmench/webapp', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its entity's id, as Mench names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: hostsOf(s)[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: HOME.host } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -2119,6 +2135,8 @@ const sets = require('./apps/7931624')({ q, made, works: {
   TellTheirPhone: { needs: ['me', 'what'], does: x => phone.tell(x.me.id, x.what) },
   EmailWhoAsked: { needs: ['site', 'me', 'answer'], does: x => aiMails.answered(x.site, x.me, x.answer) },
   EmailTheSpendAlert: { needs: ['site', 'me', 'rows'], does: x => aiMails.alert(x.site, x.me, x.rows) },
+  EmailTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.requested(x.site, x.request) },
+  TextTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.texted(x.site, x.request) },
   EmailWhoCanConnectItNow: { needs: ['site', 'built'], does: x => connectorTell.built(x.site, x.built) },
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) },
   BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) }      // (waited for: what a payroll paid is finished by the time it says that it was paid)
@@ -2772,6 +2790,7 @@ async function serverStarts(limit = 12) {
   return (await ownLoops.runs('JobServerStart', limit)).map(v => { const [, code = '', server = ''] = /\((\w{4,12}), (\w+)\)/.exec(v.said) || []; return { at: v.at, code, server }; });
 }
 const pictures = require('./apps/7937350')({ pool, q, media, site: HOME.id, base: async () => hostOf(HOME) + await pathOf('Media'), log: line => console.log(line) });
+const catalogue = require('./apps/3900164.catalogue')({ q, pool, home: () => HOME.id, asks: rights.asks, freeHandle, media, base: async () => hostOf(HOME) + await pathOf('Media'), log: line => console.log(line), changed: () => { beat.at = 0; } });      // many apps, and many skills of them, from a list
 // The indexes of the database, made again one by one: once a month, in the small hours, or now
 async function tidyIndexes(asked) {
   const hour = new Date().getUTCHours(), [was] = asked ? [] : await ownLoops.runs('JobTidyIndexes', 1), MB = n => Math.round(n / 1048576).toLocaleString('en');
@@ -3274,6 +3293,7 @@ const DOORS = new Map(Object.entries({
     contextserver: (site, me, body, x) => ctxServer.act(site, me, body, whereOf(x.req)), shareresults: (site, me, body) => shareApp.act(site, me, body), context: (site, me, body) => contextApp.act(site, me, body),
     aiedit: (site, me, body) => aiEdit.act(site, me, body), versions: (site, me, body) => versions.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
     mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
+    'pms/apps': (site, me, body) => catalogue.apps(site, me, body), 'pms/skills': (site, me, body) => catalogue.skills(site, me, body),      // many apps, or many skills of apps, by whoever may place the one and write the other
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
     'mydata/erase': async (site, me, body, x) => { if (await backOf(site, x.req, me)) throw new pub.Refuse(Sx('SayYouAreSignedInAsSomebodyElseGoBackToYourself3v1b', "You are signed in as somebody else. Go back to yourself first")); return asApp('MyData', () => (body.back ? erasing.back(site, me, body) : erasing.ask(site, me, body))); },      // somebody asks to be erased, or takes it back (Login As asks for nobody)
     'fork/make': makeFork,
@@ -3297,7 +3317,7 @@ const appAt = path => (path.startsWith('app/') ? saidApps.bornOf(path.slice(4)) 
 // ...and what a request with no page behind it, a script's, is the doing of: that app, or the editor a change by hand would have been made in
 const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('manage/intent') ? ID.INTENT_EDITOR : path.startsWith('manage/') ? ID.ENTITY_EDITOR : '');
 const MORE = new Set(['manage', 'keys', 'app']);                    // the doors whose address goes on: x.rest
-const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body };      // the ones that take more than most
+const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'pms/apps': () => 400000, 'pms/skills': () => 3000000 };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts']);         // written all day long: the log does not say each
 const STILL = new Set([...UNSAID, 'preview', 'sendpreview', 'naming', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
 // A member wrote something here: the numbers of their left menu are counted anew the next time they are asked for (apps/7950527.js), and so is what they
