@@ -10,5 +10,8 @@ window.GO = async (st, h = 'genie-law-rows') => {
   window.MORE = null; window.AT_ONCE = 6
   if (st === 'DE') { window.AT_ONCE = 2; window.MORE = async (u, d) => { const subs = [...new Set([...d.querySelectorAll('a')].map(a => a.getAttribute('href') || '').filter(h => /sc\w+\/index\.html$/.test(h)).map(h => new window.URL(h, u).href))]; let t = ''; for (const x of subs) { const r = await fetch(x); t += ' ' + new DOMParser().parseFromString(await r.text(), 'text/html').body.textContent } return t.replace(/\s+/g, ' ') } }
   if (st === 'NH') U.NH = s => { const [a, b] = s.split(':'); return `https://gc.nh.gov/rsa/html/${NH[a]}/${a}/${a}-${b}.htm` }
+  if (st === 'SD' ) U.SD = s => `https://sdlegislature.gov/api/Statutes/${s}.html`
+  window.SEE = async (...specs) => { const out = {}; for (const x of specs) { const [s, rx, n = 170] = x.split('~'); try { let t = await LAW.text(U[st](s)); if (CUT[st]) t = CUT[st](t, s) || 'NOT CUT'; const m = rx ? new RegExp(rx, 'i').exec(t) : { index: 0 }; out[s + (rx ? '~' + rx.slice(0, 14) : '')] = m ? t.slice(Math.max(0, m.index - 60), m.index + +n) : 'NO MATCH ' + t.slice(0, 90) } catch (e) { out[s] = String(e) } } return out }
+  if (h === 'see') return 'ready'
   return JSON.stringify(await LAW.state(st, ROWS.filter(r => r[0] === st), U[st], CUT[st]), null, 0).replace(/","/g, '",\n"')
 }

@@ -148,7 +148,7 @@ OK|comp-one|85A § 38||
 OK|lost-cap|15 § 503a|?|
 OK|eject-inn|15 § 506||
 OR|lic-lodging|446.320;446.310||A traveler’s accommodation has two units or more in one place.
-OR|city-ban|227.220||
+OR|city-ban|197.175||
 OR|tax-lodging|320.305|?|
 OR|ctax-yes|320.350||
 OR|coll-platform|320.305;320.300||A transient lodging intermediary collects it.
@@ -166,7 +166,7 @@ OR|mgr-pm|696.020;696.010||
 OR|trust-yes|696.241||
 OR|work-ctrl|670.600||
 OR|comp-one|656.017||
-OR|lost-cap|699.010|?|
+OR|lost-cap|699.010|$300 for what is in the safe|
 PA|city-ban|53 P.S. § 10603||
 PA|tax-lodging|72 P.S. § 7210|6%|
 PA|long-days|72 P.S. § 7209|30 days in a row or more|
@@ -227,7 +227,7 @@ TX|mgr-estate|OC 1101.002||
 TX|work-ctrl|LA 201.041||
 TX|comp-none|LA 406.002||
 TX|sub-ask|PR 91.005||
-TX|lost-cap|OC 2155.052;OC 2155.053|?|
+TX|lost-cap|OC 2155.052;OC 2155.053|$50, where a safe is offered|
 TX|traf-both|BC 114.0051;BC 114.0053||
 UT|city-ban|10-8-85.4||A city may not punish an owner for a listing by itself.
 UT|lic-local|10-8-85.4||
