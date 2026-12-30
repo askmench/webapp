@@ -25,7 +25,7 @@ const URL = {
   NY: s => `https://www.nysenate.gov/legislation/laws/${s.replace(' ', '/').replace('*', '')}`,
   OH: s => `https://codes.ohio.gov/ohio-revised-code/section-${s}`,
   OR: s => `https://www.oregonlegislature.gov/bills_laws/ors/ors${pad(s.split('.')[0], 3)}.html`,
-  PA: s => 'https://www.palegis.us/statutes/consolidated',
+  PA: s => { const [t, n] = s.split(' § '); if (/P\.S\./.test(t)) return 'https://www.palegis.us/statutes/unconsolidated'; const [a, b = 0] = n.split('.'); return `https://www.palegis.us/statutes/consolidated/view-statute?txtType=HTM&ttl=${t}&div=0&chpt=${a.slice(0, -2)}&sctn=${+a.slice(-2)}&subsctn=${b}` },
   SC: s => { const [t, c] = s.split('-'); return `https://www.scstatehouse.gov/code/t${pad(t, 2)}c${pad(c, 3)}.php` },
   SD: s => `https://sdlegislature.gov/Statutes/${s}`,
   TX: s => { const [c, n] = s.split(' '); return `https://${typeof window === 'undefined' ? 'statutes.capitol.texas.gov/Docs' : 'tcss.legis.texas.gov/resources'}/${c}/htm/${c}.${n.split('.')[0]}.htm` },
