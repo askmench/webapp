@@ -47,8 +47,8 @@ module.exports = {
   ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ named: [],
-  /** @type {any[][]} */ apart: [['IntentLimits', 'PinnedAppsInAMenu'], ['IntentLimits', 'NotificationsAtOnce'], [ID.INTERACTIONS, 7979270, ID.FOLLOW]],
-  /** @type {any[][]} */ merged: [[7979270, ID.STATS]],      // how many there are is said of the interactions themselves (apps/33292.js): what that number was called leads to where it stands
+  /** @type {any[][]} */ apart: [['IntentLimits', 'PinnedAppsInAMenu'], ['IntentLimits', 'NotificationsAtOnce']],
+  /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
