@@ -1,9 +1,10 @@
 # Open the apps you need
 
-What Mench connects to and what it shows are apps, and Apps holds them all, with every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
+What Mench connects to and what it shows are apps, and Apps holds them all, with every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
-- A connector connects a service outside Mench. Open it to add a connection. The AI agents, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
+- A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
 - A view shows or changes something on Mench. Open it to use it.
+- An agent does one kind of work for you, with the connectors, the views and the skills its page names. Write to it in Messages, or make one of your own.
 - A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
 - Each app says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
@@ -21,7 +22,6 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 - **Calendar** (@calendar): Every date on your intents and tasks, by the month, the week or the day, with the events of a calendar you connected. As a tab of Tasks it shows your tasks alone.
 - **Context** (@Context): What an AI model is told of an entity or an intent, in the very words it is told. Add to it, say what is not right in it, and see which of it a question would bring.
 - **Context Server** (@ContextServer): Claude, ChatGPT and other AI models you connect from outside Mench are given the context of whatever they name, as an AI model on Mench is told it. Of what is not open to everyone they are given only what you turn on: your own intents, a project, a line for each of your connections, for every app or for one of them. A line they send back waits until you say yes.
-- **Custom Agents** (@CustomAgents): An agent is an entity you create: a name, what it is for, and the model that answers as it. Its skills are intents of yours: how it answers, and what it knows. Reference it in an intent or a loop and its model answers as the agent, told all of that. You say which connections it may use, what it may spend in 30 days, and which projects may ask it.
 - **Custom Fields** (@CustomFields): Every listing Genie is on for, a line each, and each custom field its PMS connections brought in, a column each: the newest value Mench holds for it, with when it was written. A room with no value of its own shows its multi-unit's, marked as such.
 - **Discover** (@DiscoveryTree): Go through intents one at a time on a quiet page, with the photo of each beside its words.
 - **Distill** (@Distill): Point it at a conversation, a document, a web page or words you paste, and one of your models breaks it into facts, decisions, tasks and open questions. You tick what to keep: each kept piece is an intent of yours about the entity you say, and leads back to what was read. It also names the people, places and things in it: tick one, and it is the entity Mench has of it already or a new one, and what you keep references it.

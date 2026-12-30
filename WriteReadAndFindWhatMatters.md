@@ -43,13 +43,14 @@ Search finds people, places, apps and intents while you type.
 
 ## Answer everyone from one inbox
 
-Messages holds one conversation for each person, group, AI model, project and guest you have to do with: what was said and what was done, in the order it happened.
+Messages holds one conversation for each person, group, AI model, agent, project and guest you have to do with: what was said and what was done, in the order it happened.
 
 - What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run. Once you read it, it stays. What was taken back since says so.
 - A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
 - What you write in a conversation is read only by whoever is in it. What everyone can read is answered on its own page.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
 - Your teammates are listed beside the conversations and in New message, one press from a chat.
+- So are the agents. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.
 - Choose a project over the list and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
 - A chat with members is made of intents only the people in it can read. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.

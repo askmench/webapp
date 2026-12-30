@@ -50,9 +50,19 @@ A chat starts with an intent of yours that names an AI model, and goes on with e
 
 #GoOnWithAnAIChat @AIChats
 
-## Make an AI agent of your own
+## Ask an agent, or make one of your own
 
-An agent is an entity you make: a name, a picture, and what it is for. Name it in an intent, and it answers.
+An agent does one kind of work for whoever asks it: it answers your guests, plans your cleanings, looks after your prices, reads your contracts. Apps lists them in groups, with what each does.
+
+- Write to one in Messages, as you would to a person, or reference it in an intent. An AI model you connected answers as it, and it opens what you may open and nothing else.
+- Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
+- It looks things up at once. What it would change it proposes, and nothing happens before you press yes.
+- It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
+- Tell it how you want something done from now on, and it proposes to learn it, for you alone.
+- Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
+- Choose which of your connections it may use, and the most it may cost in 30 days.
+
+One of your own is an entity you make: a name, a picture, and what it is for.
 
 - Choose which AI model speaks as it. Where you choose none, your Default AI does.
 - What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
@@ -61,7 +71,7 @@ An agent is an entity you make: a name, a picture, and what it is for. Name it i
 - Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
 - An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
 
-#MakeAnAIAgentOfYourOwn @CustomAgents
+#AskAnAgentOrMakeOneOfYourOwn @Agents
 
 ## See which AI model answered best
 

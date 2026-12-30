@@ -445,10 +445,10 @@ Model Arena shows the answers to one intent side by side, with the names hidden 
 
 ### Let AI models work together
 
-An AI Team shares the work out: each intent that yours leads to goes to one model, and one model draws the answers together. An AI Workflow does those intents as steps, in order, and a step can do more than ask: it makes a task, sends a message, changes a value, or waits until you say yes. A custom agent is one of your own: a name, a job, the model that answers as it, and a notebook it keeps. It can answer a WhatsApp number of yours as well.
+An AI Team shares the work out: each intent that yours leads to goes to one model, and one model draws the answers together. An AI Workflow does those intents as steps, in order, and a step can do more than ask: it makes a task, sends a message, changes a value, or waits until you say yes. An agent does one kind of work for whoever asks it, with the apps, the skills and the other agents its own intents name. Apps lists them in groups: write to one in Messages, as you would to a person. What it would change waits for your yes. Make one of your own, with a name, a job, the AI model that answers as it and a notebook it keeps. It can answer a WhatsApp number of yours as well.
 An AI Job is for work too long for one answer. One model plans it in steps, you say yes and the most it may cost, and it does them one after the other. Stop it when you like, or say a word to it on the way.
 
-#LetAIModelsWorkTogether @CustomAgents
+#LetAIModelsWorkTogether @Agents
 
 ### Let an AI model act for you, with your approval
 
@@ -544,7 +544,7 @@ Ask one model, several, a team of them, or an agent of your own. All are told th
 - **AI Team** (@AITeam): Each intent this one leads to is a part: one AI answers each, and one draws them together.
 - **AI Workflow** (@AIWorkflow): The intents this one leads to are steps, done in order.
 - **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
-- **Custom Agents** (@CustomAgents): An agent is an entity you create: a name, what it is for, and the model that answers as it. Its skills are intents of yours: how it answers, and what it knows. Reference it in an intent or a loop and its model answers as the agent, told all of that. You say which connections it may use, what it may spend in 30 days, and which projects may ask it.
+- **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the connectors, the views and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.
 - **Agent and Loop Notebooks** (@AgentAndLoopNotebooks): An agent or a loop can keep a notebook between its runs: what it did, what it learned, what is pending. Each answer it writes starts from the notebook and hands it back as it should stand. You can read, rewrite or clear it. A loop that references an agent uses the agent's.
 
 #UseYourContextWithAnyAIModel
@@ -724,10 +724,11 @@ What Mench connects to, the pages it shows, what it knows how to do and what it 
 
 ### Open the apps you need
 
-What Mench connects to and what it shows are apps, and Apps holds them all, with every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
+What Mench connects to and what it shows are apps, and Apps holds them all, with every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
-- A connector connects a service outside Mench. Open it to add a connection. The AI agents, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
+- A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
 - A view shows or changes something on Mench. Open it to use it.
+- An agent does one kind of work for you, with the connectors, the views and the skills its page names. Write to it in Messages, or make one of your own.
 - A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
 - Each app says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
@@ -745,7 +746,6 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 - **Calendar** (@calendar): Every date on your intents and tasks, by the month, the week or the day, with the events of a calendar you connected. As a tab of Tasks it shows your tasks alone.
 - **Context** (@Context): What an AI model is told of an entity or an intent, in the very words it is told. Add to it, say what is not right in it, and see which of it a question would bring.
 - **Context Server** (@ContextServer): Claude, ChatGPT and other AI models you connect from outside Mench are given the context of whatever they name, as an AI model on Mench is told it. Of what is not open to everyone they are given only what you turn on: your own intents, a project, a line for each of your connections, for every app or for one of them. A line they send back waits until you say yes.
-- **Custom Agents** (@CustomAgents): An agent is an entity you create: a name, what it is for, and the model that answers as it. Its skills are intents of yours: how it answers, and what it knows. Reference it in an intent or a loop and its model answers as the agent, told all of that. You say which connections it may use, what it may spend in 30 days, and which projects may ask it.
 - **Custom Fields** (@CustomFields): Every listing Genie is on for, a line each, and each custom field its PMS connections brought in, a column each: the newest value Mench holds for it, with when it was written. A room with no value of its own shows its multi-unit's, marked as such.
 - **Discover** (@DiscoveryTree): Go through intents one at a time on a quiet page, with the photo of each beside its words.
 - **Distill** (@Distill): Point it at a conversation, a document, a web page or words you paste, and one of your models breaks it into facts, decisions, tasks and open questions. You tick what to keep: each kept piece is an intent of yours about the entity you say, and leads back to what was read. It also names the people, places and things in it: tick one, and it is the entity Mench has of it already or a new one, and what you keep references it.
@@ -1124,7 +1124,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **Approved Connectors** (@ApprovedConnectors): The apps whose connector an administrator approved, while that was asked for. Nothing is added any more.
 - **Declined Connectors** (@DeclinedConnectors): The apps whose connector an administrator declined, while that was asked for. Nothing is added any more.
 - **Answered on Mench** (@AnsweredOnMench): Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back.
-- **AI Assistant** (@PMSAssistant): Answers what comes to a number of a messaging connection: texts, WhatsApp messages, and calls nobody picks up. Genie AI answers with the skills of the project, or one of your custom agents with its own. It knows a guest by their number, and tells them how to get in only once they gave the code of their reservation. It is silent as soon as one of you answers, and writes to nobody first. Your own AI key answers, and each answer says what it took.
+- **AI Assistant** (@PMSAssistant): Answers what comes to a number of a messaging connection: texts, WhatsApp messages, and calls nobody picks up. Genie AI answers with the skills of the project, or an agent you made with its own. It knows a guest by their number, and tells them how to get in only once they gave the code of their reservation. It is silent as soon as one of you answers, and writes to nobody first. Your own AI key answers, and each answer says what it took.
 - **Send** (@PMSSendMessage): Answer a thread of a messaging connection from Messages: a text through the number the thread runs through, or a chat message. Only a person signed in on the site sends one; it is written as their intent, and the thread says whether its service took it.
 - **Call** (@PMSCall): Call the person of a thread. The phone service rings your own phone first, then theirs, and shows them the number the thread runs through, never yours. The call is written in the thread when it ends.
 - **New Text** (@NewText): Write to a phone number through a number of a messaging connection. A thread with that number starts, or the one there is goes on.
