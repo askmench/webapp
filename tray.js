@@ -76,7 +76,7 @@ module.exports = {
     { handle: 'LeadsAddedAnHour', name: 'Leads Added an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 123, '6000']], named: 'Leads', bio: 'How many {leads} one {member} may add in an hour, one by one or from a list.' },
     { handle: 'LargestListInMB', name: 'Largest List in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 124, '10']], bio: 'How large a file may be that a list is read from.' },
     // Genie Law (apps/9347229.js): the law of short-term rentals, and the app of each place in it
-    { handle: 'AppsOfLaw', name: 'Law', cover: 'far fa-scale-balanced', under: [['AppKinds', 7]], bio: 'Apps, by kind. The law of short-term rentals: all of it, and place by place.' },
+    { handle: 'AppsOfLaw', name: 'Law', cover: 'far fa-scale-balanced', under: [['AppKinds', 7], ['AppsForHospitality', 23]], bio: 'Apps, by kind. The law of short-term rentals: all of it, and place by place.' },
     { handle: 'AppLaw', name: 'Law of a Place', cover: 'far fa-scale-balanced', under: [['AppPage', 9]], bio: 'What the page of {an app} shows. Write a country, a state or a province after this reference, on the same line, and the page is the law of short-term rentals there. Alone on its line, it is the law of every place there is.' },
     { handle: 'LawFields', name: 'What a Rule Says', cover: 'far fa-list', under: [['GenieLaw', 1]], bio: 'What stands under the words of a rule of the law, a line for each.' },
     { handle: 'LawCitation', name: 'Section', cover: 'far fa-section', under: [['LawFields', 1]], bio: 'The section a rule stands on, as the law is cited.' },
@@ -92,6 +92,9 @@ module.exports = {
     { handle: 'LawTabsWho', name: 'By who enforces it', cover: 'far fa-building-columns', under: [['LawTabs', 3]], bio: 'The rules by whom somebody has to do with.' },
     { handle: 'LawTabsCompare', name: 'Compare', cover: 'far fa-code-compare', under: [['LawTabs', 4]], bio: 'Two places beside each other, or how every place settles one question.' },
     { handle: 'GenieLawAnswers', name: 'Genie Law Answers', cover: 'far fa-scale-balanced', under: [['AIFeatures', 9, '80']], bio: 'When you ask {Genie Law} a question, your AI answers it from the rules of the place you ask about, and names those it rests on. Each question is one to your AI, paid with your own key. Without one, the rules that fit your words are shown.' },
+    // whom its two addresses are open to (apps/10957.js)
+    { handle: 'MaySeeLaw', name: 'Open {Genie Law}', cover: 'far fa-eye', named: 'GenieLaw', under: [['OpenToEveryone', 25]] },
+    { handle: 'MayDoLaw', name: 'Ask {Genie Law} a question', cover: 'far fa-pen', named: 'GenieLaw', under: [['OpenToPeople', 11]], bio: 'The {AI model} of whoever asks answers it, with their own key.' },
     { handle: 'LawCheck', name: 'Law Check', cover: 'far fa-scale-balanced', bio: 'Reference @LawCheck in {a loop}: each run opens some of the official pages the rules of {Genie Law} stand on, sees whether their text changed since the last look, and says which rules are to be read again. It asks no {AI model}.' },
     { handle: 'CharactersOfAQuestionOnTheLaw', name: 'Characters of a Question on the Law', cover: 'far fa-hashtag', under: [['GenieLimits', 60, '1000']], bio: 'How long a question to {Genie Law} may be.' },
     { handle: 'RulesPutBeforeAModel', name: 'Rules Put Before {an AI Model}', cover: 'far fa-hashtag', under: [['GenieLimits', 61, '60']], bio: 'How many rules of the law {an AI model} is given to answer a question from: those of the place first.' },
