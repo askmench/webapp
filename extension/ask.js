@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: a page asked for as anybody is sent it, without a sign-in. What Mench is, in full: https://mench.com/about
 //
 // What comes back is somebody else's. So much of it is taken in and no more, and whatever reads it (here, open.js, pages.js, read.js) goes over it once: a

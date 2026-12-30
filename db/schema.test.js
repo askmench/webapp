@@ -53,10 +53,10 @@ async function whole(url) {
     await no('MT002', S, REMOVAL, { replaces: itsPlace }); await no('MT002', S, REMOVAL, { replaces: mention }); await no('MT002', S, IN, { ui: field, uo: mention, replaces: itsPlace }); await no('MT002', S, REMOVAL, { replaces: S });
     await place(K.follows, choose, chosePlace); await add(S, S, { ui: mention, replaces: mention, v: '@Mention\n@\nRenamed' });
     const [unused, there] = await typed('Unused\nx\nUnused', K.views); await add(S, REMOVAL, { replaces: there }); await add(S, REMOVAL, { replaces: unused });
-    // it goes with the links of it: every one is removed, then the type (manage.js), and none is left without a type
+    // it goes with the links of it: every one is removed, then the type (apps/31912.js), and none is left without a type
     const [wave, waves] = await typed('Wave\nw\nWave', K.follows), hi = [await add(ada, wave, { ui: ben, uo: ada }), await add(ben, wave, { ui: ada, uo: ben }), await add(ben, wave, { pi: root, ui: ben })];
     await no('MT002', S, REMOVAL, { replaces: wave }); await add(ben, REMOVAL, { replaces: hi[2] }); await no('MT002', S, REMOVAL, { replaces: waves });
-    const people = require('../manage')({ pool, q, pub }), site = { id: S }, me = { id: ada, admin: true, handle: 'ada' };
+    const people = require('../apps/31912')({ pool, q, pub }), site = { id: S }, me = { id: ada, admin: true, handle: 'ada' };
     await assert.rejects(people.unlink(site, me, waves), e => e instanceof pub.Say && /stays under one of the four kinds of link/.test(e.message));
     assert.deepStrictEqual((({ may, links, ofType }) => ({ may, links, ofType }))(await people.removalOf(me, 'entity', 'Wave')), { may: true, links: 3, ofType: 2 }, 'its place, and the two links of it that stand');
     const went = await people.removeEntity(site, me, wave, { confirm: 'asked' });

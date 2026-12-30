@@ -4,7 +4,7 @@
      opens in a window: its words, its steps (the intents it leads to) to check off, its comments and its history. Its state
      and every check are links on Mench, written by whoever set them (apps/3897375.js). */
   // TODO's groups: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to Sunday), anything later, and what has no due
-  // date: the entities under @TaskDueGroups (menus.js). One taken out of that list comes last, so that no task is lost from sight
+  // date: the entities under @TaskDueGroups (apps/7748583.js). One taken out of that list comes last, so that no task is lost from sight
   const tGroups = () => [...menuChoices('TaskDueGroups'), ...((menuNode('TaskDueGroups') || {}).off || [])].map(e => [e.key, e.name]);
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
@@ -24,7 +24,7 @@
   function taskGroup(t) {
     if (!t.due) return 'none';
     const d = t.due.slice(0, 10), now = new Date(), today = dayOf(now);
-    if (d < today) return LEGEND.late !== null && Math.round((Date.parse(today) - Date.parse(d)) / 86400000) >= LEGEND.late ? 'past' : 'today';      // from which day past its own a task is late is a rule on Mench (warns.js)
+    if (d < today) return LEGEND.late !== null && Math.round((Date.parse(today) - Date.parse(d)) / 86400000) >= LEGEND.late ? 'past' : 'today';      // from which day past its own a task is late is a rule on Mench (apps/7949897.js)
     if (d === today) return 'today';
     if (d === dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return 'tomorrow';
     const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - (now.getDay() || 7))), nextSunday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 7);
@@ -32,7 +32,7 @@
   }
   // a date in a row of the list, one shape for every row: the month in three letters and the day, and the year in two
   // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow
-  const month3 = m => menuSay('Months', m);      // the months are Mench's (@Months, menus.js)
+  const month3 = m => menuSay('Months', m);      // the months are Mench's (@Months, apps/7748583.js)
   const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : month3(m) + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
   // and its hour, where one was set: "Dec 15, 11a", "Dec 15, 4:30p"; a day alone stays "Dec 15"
   const rowTime = v => { const m = /[ T](\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return ''; const h = Number(m[1]); return (h % 12 || 12) + (m[2] !== '00' ? ':' + m[2] : '') + (h < 12 ? 'a' : 'p'); };

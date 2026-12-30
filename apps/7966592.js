@@ -1,6 +1,6 @@
 // App 7966592 on mench.com: Monthly Report (@MonthlyReport, born @HostReports): how the homes do, a month at a time, beside their goals and the year before. A tab of Financials. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Nothing is written for it. A month is added up from the stays as the bookings hold them (paces, portfolio.js), and the homes are built as Pace Report builds them (unitsOf, apps/7930787.pace.js), so that no
+/* Nothing is written for it. A month is added up from the stays as the bookings hold them (paces, apps/3900176.js), and the homes are built as Pace Report builds them (unitsOf, apps/7930787.pace.js), so that no
    two pages say different numbers:
 
      income             what guests pay before taxes, as Billing counts it: the nights, the cleaning and the fees. A stay over two months earns in each by its nights there
@@ -11,10 +11,10 @@
      an average night   the nightly price of the nights sold, without the cleaning and the fees
      last year          the same month a year before. One that is not over yet is set beside what was booked of it by the same day last year, so that half a month never stands beside a whole one
 
-   A home that is listed twice is one. Each currency is added up on its own; `usd` is all of it in US dollars at the average rate of the day (rates.js), an estimate, by which the lines are put in order. Only the listings Genie is
+   A home that is listed twice is one. Each currency is added up on its own; `usd` is all of it in US dollars at the average rate of the day (apps/7970176.js), an estimate, by which the lines are put in order. Only the listings Genie is
    on for, for whoever may change their settings, as in Pace Report. */
 const Sx = require('../say');
-const P = require('./7930787.pace'), B = require('./5733853.billing'), MENU = require('./7966592.menus'), { titles } = require('../listorder'), { inDollars } = require('../rates');
+const P = require('./7930787.pace'), B = require('./5733853.billing'), MENU = require('./7966592.menus'), { titles } = require('../listorder'), { inDollars } = require('./7970176');
 const VIEWS = Object.keys(MENU.ReportViews).filter(k => k !== '_'), isMonth = v => /^20\d{2}-(0[1-9]|1[0-2])$/.test(String(v || '')), low = s => String(s ?? '').trim().toLowerCase().replace(/^@/, '');
 const put = (o, c, v) => { if (v) o[c] = (o[c] || 0) + v; }, cents = o => Object.fromEntries(Object.entries(o).map(([c, v]) => [c, Math.round(v * 100) / 100]).filter(x => x[1]));
 const blank = () => ({ stays: 0, nights: 0, open: 0, aim: 0, left: 0, slept: 0, income: {}, clean: {}, tax: {}, fare: {}, priced: {} });
@@ -58,7 +58,7 @@ function beside(homes, ym, today, keyOf) {
 // whose a home is, as one name: two owners of one home are one row
 const ownerOf = h => ({ key: h.owners.map(o => o.h).sort().join(' '), name: h.owners.map(o => o.name).join(', '), owners: h.owners });
 
-/* `goals`: Pace Report (apps/7930787.js), which knows what a home is to reach; `rates`: what a currency is worth (rates.js) */
+/* `goals`: Pace Report (apps/7930787.js), which knows what a home is to reach; `rates`: what a currency is worth (apps/7970176.js) */
 module.exports = ({ pub, portfolio, goals, rates }) => {
   /** The homes a member looks after, and what day it is there: { today, homes, worth }, or what the page says where there are none to show @param {any} me @param {number} [wait] */
   async function read(me, wait) {

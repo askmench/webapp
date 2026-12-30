@@ -1,3 +1,4 @@
+  // https://mench.com/@5736771 Intent
   // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type Mench gives that mark to. An intent's author always reads it, and so do administrators.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
@@ -75,7 +76,7 @@
        trail   the intents this one stands in, so none is ever shown inside itself
        said    the lines the intent it stands in says of itself (@ToDo, who asked an AI): not said again in each intent inside it
        pick    what a press on Choose does, where the intents inside are what a question offers (apps/5736771.page.js) */
-  /* Of which kind an intent is, and the one entity it speaks of, before its title (answer.js on the server): "Against Anthropic". The lines of its words
+  /* Of which kind an intent is, and the one entity it speaks of, before its title (apps/7880038.js on the server): "Against Anthropic". The lines of its words
      that say so are not said again among them, and what it names stands there as a list, numbered where the first is the best. */
   const isFace = (x, cls) => x.handle ? '<a class="' + cls + '" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' : '<span class="' + cls + '">', isEnd = x => x.handle ? '</a>' : '</span>';
   const isSay = p => { const k = p && p.is, a = k && k.about; return !k ? '' : '<span class="ik">' + isFace(k, 'ikk') + coverIcon(k.cover, 'hashtag') + esc(k.name) + isEnd(k) + (a ? isFace(a, 'ika') + esc(a.name) + isEnd(a) : '') + '</span> '; };
@@ -107,7 +108,7 @@
     e.preventDefault(); e.stopPropagation();
     const of = bodyAt(b); if (of) { of.whole = true; bodyAgain(b); }
   }, true);
-  /* The intents inside an intent. Which of them show, and how open, comes with the intent (inside.js on the server): p.opens is
+  /* The intents inside an intent. Which of them show, and how open, comes with the intent (apps/7766231.js on the server): p.opens is
      'open', 'closed' or 'steps'.
        open      under the line that references it, indented: its title, its words, its photos, and what it leads on to
        closed    one line, its title. A press opens it where it stands, and reads it then; the intents inside it are lines in
@@ -256,7 +257,7 @@
       + '<p class="pq">' + pic('Poll', 'square-poll-horizontal') + '<span>' + (P.multi ? Hx('SayChooseAnyThatApply', "Choose any that apply") : Hx('SayChooseOne', "Choose one")) + '</span></p>'
       + P.options.map(o => '<button type="button" class="pch" data-pick="' + esc(o.hashtag) + '" data-votes="' + (o.votes || 0) + '" aria-pressed="false"><span class="pbar"></span><span class="pt">' + esc(o.title) + '</span><b class="pp"></b></button>').join('')
       + '<div class="pfoot"><span class="pvoters"></span>' + (P.multi ? '<button type="button" class="btn small" data-pvote hidden>' + Hx('SayVote', "Vote") + '</button>' : '') + '</div></div>'; };
-  // What an AI app proposed through one of the reader's connections, on the answer that carries it (acts.js): what would be done, the lines that would go and come, who proposed it through what, and where it stands.
+  // What an AI app proposed through one of the reader's connections, on the answer that carries it (apps/5699954.js): what would be done, the lines that would go and come, who proposed it through what, and where it stands.
   // Nothing of it has been done: the member who asked approves or declines it here, and an approved one is carried out at once.
   const askedState = s => s === 'done' ? Hx('SayCarriedOut', "Carried out") : s === 'refused' ? Hx('SayNotTaken', "Not taken") : s === 'declined' ? Hx('SayDeclined', "Declined") : Hx('SayWaitsForYou', "Waits for you");
   const askedWhat = w => w === 'new' ? Hx('SayNewFile1prq', "new file") : w === 'deleted' ? Hx('SayDeleted61l6', "deleted") : w === 'given' ? Hx('SayIsCalledWith4mrx', "is called with") : w === 'change' ? '' : Hx('SayChanged31lo', "changed");
@@ -269,9 +270,9 @@
     + '<p class="as"' + (a.said ? '' : ' hidden') + '>' + esc(a.said || '') + '</p>'
     + (a.can ? '<div class="abtn"><button type="button" class="btn small" data-askdo="1">' + icon('check') + ' ' + Hx('SayApproveAndRun', "Approve and run") + '</button><button type="button" class="btn small line" data-askdo="0">' + Hx('SayDecline', "Decline") + '</button></div>' : '')
     + '</div>';
-  /* What stands at an intent its writer asked an AI with (ai.js, standingAt): the answers on their way, and the AIs that did not
+  /* What stands at an intent its writer asked an AI with (apps/3467924.js, standingAt): the answers on their way, and the AIs that did not
      answer, each with why and a press that asks it once more. Its writer alone is shown it, on the intent's own page. */
-  /* An answer read while its model writes it (ai.js, writingOf): whole sentences, each looked at by the server before it is shown, to whoever asked and nobody else. It is asked for once
+  /* An answer read while its model writes it (apps/3467924.js, writingOf): whole sentences, each looked at by the server before it is shown, to whoever asked and nobody else. It is asked for once
      a second, while one is on its way and the page is looked at. As soon as one is done the page reads itself again, and the answer stands there as anybody reads it. */
   const aiSoFar = new Map();                                 // what each answer on its way has said so far, as the server last told it
   const aiWriting = (x, w) => { const who = '<b>' + esc(x.name) + '</b>', on = !!w && !!(w.title || w.text || (w.ideas || []).length);
@@ -336,7 +337,7 @@
     else if ((r.held || []).length) toast(r.held.map(h => '@' + h.handle + ': ' + h.why).join('. '));
     render();
   });
-  /* An answer an AI model wrote for this reader is checked by one of another maker with one press (ai.js, checkAnswer). What it finds is an intent of its own under
+  /* An answer an AI model wrote for this reader is checked by one of another maker with one press (apps/3467924.js, checkAnswer). What it finds is an intent of its own under
      the answer. Here it is said in a line, and the words it is about are marked where they stand in the answer, each the way to what is said of them. */
   function checkBar(p) {
     const done = p.checks || [], under = ((p.ais || {}).coming || []).some(x => x.check); if (done.length) ready = (was => () => { if (was) was(); markWrong(done); })(ready);
@@ -417,7 +418,7 @@
   const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
-  // A ranking (rank.js on the server): the things an intent asked several AI apps to rank, the place each answer gave each
+  // A ranking (apps/5710276.js on the server): the things an intent asked several AI apps to rank, the place each answer gave each
   // thing, and each thing's average place, best first. Every cell is the value of a line on Mench: an answer's own
   // "@thing 2". A reply that gives places in such lines is a column like any model's.
   const rankTable = R => {

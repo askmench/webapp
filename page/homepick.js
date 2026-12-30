@@ -1,4 +1,5 @@
-  /* A field that finds a home: one of the listings somebody may ask something for (homes.js on the server). It is found by its nickname, its address, or the address a guest is given in its check-in
+  // https://mench.com/@3900242 Listings
+  /* A field that finds a home: one of the listings somebody may ask something for (apps/3900242.homes.js on the server). It is found by its nickname, its address, or the address a guest is given in its check-in
      instructions; all of that is looked for on the server, and only names come back.
        homeField(key, { home, next, hint, name, of, none })   the field, with what is picked already ({ h, t, … }) or nothing; next: each home says the day its next guest checks out; name: what the form asks here, where it says so;
                                               of: which homes, where the form is not for all of them ('inventory': those whose inventory was set), and none: what is said where there is no such home

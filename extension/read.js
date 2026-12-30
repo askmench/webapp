@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: reading a page for Snap. What Mench is, in full: https://mench.com/about
 //
 //   extract   runs inside the page (handed to chrome.scripting, so it carries all it uses): what the page says of itself, and the words of the

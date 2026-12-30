@@ -1,3 +1,4 @@
+// https://mench.com/@3904955 Test Cases
 // The doors and the reads: what may be written through each address and what each gives, and to whom (server.js, DOORS and
 // READS). Run: node doors.test.js
 // What Mench is: https://mench.com/about
@@ -52,7 +53,7 @@ const readAt = new Function('READS', 'Sx', 'onSite', 'appShut', 'appAt', at('asy
 
   // every entity the page names, by the handle it was born with, is sent to it: among WORDS, or as a menu. One that is not shows that
   // handle for a name, and an app of it is not found at the handle it wears today
-  const { MENUS, BARS, ROOTS } = require('./menus'), sent = new Set([...Object.keys(new Function('ID', at('const WORDS = {', '\n// The fields of an interaction') + '\nreturn WORDS;')(require('./ids'))), ...Object.keys(MENUS), ...ROOTS, ...Object.keys(BARS), ...Object.values(BARS).flat()].map(h => h.toLowerCase()));
+  const { MENUS, BARS, ROOTS } = require('./apps/7748583'), sent = new Set([...Object.keys(new Function('ID', at('const WORDS = {', '\n// The fields of an interaction') + '\nreturn WORDS;')(require('./ids'))), ...Object.keys(MENUS), ...ROOTS, ...Object.keys(BARS), ...Object.values(BARS).flat()].map(h => h.toLowerCase()));
   const named = [...page.matchAll(/\b(?:H|W|pic|word)\('([A-Za-z][A-Za-z0-9]*)'/g), ...['APP_VIEWS', 'PAGE_APPS', 'RULE'].flatMap(t => [...new RegExp('const ' + t + ' = \\{([^}]*)\\}').exec(page)[1].matchAll(/: '([A-Za-z0-9]+)'/g)])].map(m => m[1]);
   assert.ok(named.length > 500); assert.deepStrictEqual([...new Set(named)].filter(h => !sent.has(h.toLowerCase())), [], 'the page names an entity the server does not send: add it to WORDS, server.js');
   

@@ -2,7 +2,7 @@
      stands now, read from Mench each time: its steps in the order the tree is read, what each asks (a choice,
      several, words, or nothing but reading), which are required, and how far this member has come. The button fills it in,
      step by step; which step comes next follows what is picked, so the form changes with its tree. The answers are the
-     form's sheet; those of a form of an app are what that app lists (forms.js on the server), and its page asks the same
+     form's sheet; those of a form of an app are what that app lists (apps/6016312.trees.js on the server), and its page asks the same
      all at once. With no intent in the address it lists every form of an app its reader may fill in. */
   const formList = async () => {
     const r = await get('/api/forms').catch(() => null), all = (r && r.forms) || [], by = new Map(); for (const f of all) by.set(f.app.key, [...(by.get(f.app.key) || []), f]); document.title = W('Forms') + ' | ' + SITE.name;

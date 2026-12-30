@@ -6,7 +6,7 @@
 //   who writes       every interaction of an import is written by the connection's own entity. That is how each data point says
 //                    which connection it came from, and "everything this connection brought in" is one read
 //   an object        an entity with a random handle, its kind's cover and name, and a description of what it is. It is
-//                    placed under its kind, which gives it the kind's profiles (profiles.js)
+//                    placed under its kind, which gives it the kind's profiles (apps/42145.js)
 //   its identity     that link under the kind: its num is a blind index of the PMS, the account and the record's id
 //                    there, so the same record is found again and never written twice; its value is that id
 //                    and a fingerprint of the record as last written
@@ -928,7 +928,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const spec = M.KINDS[born], kindId = c.at.kind.get(born);
     return !!(spec && spec.as === 'object' && kindId && (await identOf(c, born)).map.has(blindOf(c, kindId, String(id))));
   }
-  // For the editor of an entity (profiles.js): the kind an import keeps this entity as, when one does: it sits under that kind
+  // For the editor of an entity (apps/42145.js): the kind an import keeps this entity as, when one does: it sits under that kind
   // by a link that carries its blind index. Null for every other entity.
   async function bornOf(objId) {
     const at = await ids(), kinds = [...at.kind].filter(([born]) => M.KINDS[born] && M.KINDS[born].as === 'object');

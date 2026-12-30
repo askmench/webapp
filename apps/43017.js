@@ -13,7 +13,7 @@
 //                request to one account goes through one lane here: one a second (half the minute's limit), two at once
 //                at most, slower when Guesty says little is left, and still for as long as Guesty says after a 429.
 'use strict';
-const lanes = require('../lanes'), handover = require('../handover');
+const lanes = require('./3900164.lanes'), handover = require('./6172865.handover');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { AIRBNB, BOOKING, VRBO } = require('../ids'), M = require('./3900164.pmsmodel');
@@ -27,8 +27,8 @@ const G = require('../theirwords').of('KnowWhatGuestyMeans', {
     exempt: 'a license form asks for an exemption', first: 'a license form asks for the first name', last: 'a license form asks for the last name', reg: 'a license form asks for a registration',
     ends: 'a license form asks for its last day', address: 'a license form asks for an address', license: 'a license form asks for its number' },
   may: { yes: 'a field holds yes or no' } }, () => require('./43017.words.test.json'));
-// Which name of Guesty's fills which field here: the skill #KnowWhichFieldOfGuestyIsWhich, a line for each (theirfields.js). What is typed below is only what no name alone says
-const F = require('../theirfields')('KnowWhichFieldOfGuestyIsWhich', { listing: 'a listing has', reservation: 'a reservation has', person: 'somebody has', address: 'their address has', owner: 'an owner has', team: 'a colleague has', guest: 'a guest has', task: 'a task has', complex: 'a complex has', account: 'the account has' });
+// Which name of Guesty's fills which field here: the skill #KnowWhichFieldOfGuestyIsWhich, a line for each (apps/3900164.theirfields.js). What is typed below is only what no name alone says
+const F = require('./3900164.theirfields')('KnowWhichFieldOfGuestyIsWhich', { listing: 'a listing has', reservation: 'a reservation has', person: 'somebody has', address: 'their address has', owner: 'an owner has', team: 'a colleague has', guest: 'a guest has', task: 'a task has', complex: 'a complex has', account: 'the account has' });
 const PAGE_OF = { [AIRBNB]: 'airbnb', [BOOKING]: 'booking', [VRBO]: 'vrbo' };      // the booking sites whose page of a listing is known by its id there
 const CLOSED = Object.fromEntries(Object.entries(require('./7664904.menus').MultiCalendarBlocks).filter(([k]) => k !== '_').map(([k, born]) => [String(born).toLowerCase(), k]));      // why a night is closed, by the entity that says it
 
@@ -46,7 +46,7 @@ const parse = text => JSON.parse(String(text).replace(/"(?:[^"\\]|\\.)*"|(?<![\d
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN_URL, perMinute = 60, atOnce = 2,
   sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, note = () => {} } = {}) => {
-  const laneFor = lanes({ gap: Math.ceil(60000 / perMinute), atOnce, sleep, now });      // one for each account (lanes.js)
+  const laneFor = lanes({ gap: Math.ceil(60000 / perMinute), atOnce, sleep, now });      // one for each account (apps/3900164.lanes.js)
 
   // What a member is asked for, by the handles the fields were born with on Mench.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];

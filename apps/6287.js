@@ -17,10 +17,10 @@ const born = require('../born'), listOrder = require('../listorder'), pub = requ
 const { MENTION, NEXT, FOLLOW, BLOCK, ENTITY } = require('../ids');
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
-const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS, WHOLE } = require('../menus');
-const { for$, isRef, leftOut } = require('../listed');
+const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS, WHOLE } = require('./7748583');
+const { for$, isRef, leftOut } = require('../listed'), code = require('./6287.code');
 
-module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on Mench (saidapp.js)
+module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on Mench (apps/7938657.js)
   // An app that is hidden from everybody but an administrator is blocked from @apps, as whatever a list leaves out is: `u` names the app
   const HIDDEN = `EXISTS (SELECT 1 FROM mench.links x WHERE ${leftOut('x', APPS_HOME)} AND x.entity_out = u.id)`;
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on Mench. An app under one of them is
@@ -35,7 +35,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     // every view is an app: an intent's page and an entity's page open on what they are given, and the windows that write an intent or an
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
-  /* The apps that are tabs of another, under the apps they stand in: whatever stands in the row of tabs of an app on Mench (ROWS, menus.js). The first of them stands for a tab in the App Store and in every menu, and the
+  /* The apps that are tabs of another, under the apps they stand in: whatever stands in the row of tabs of an app on Mench (ROWS, apps/7748583.js). The first of them stands for a tab in the App Store and in every menu, and the
      address a tab had by itself leads to it (what a tab of Apps or of Skills is opened on is no tab: a connector's page in Apps, or the intent's own). One under @TabsThatStandAlone (Calendar) is an app of its own here all the same.
      `stand` is what Mench said of them last (lookApps); before it was asked, the rows as this code names their choices */
   const sayings = () => (said ? said.now() : new Map());
@@ -44,7 +44,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   // an address of this code's as the site has it now: an app's page is at the handle Mench gives the app today (`handleOf`, by the one it was born with), and a tab's at that of its app, with its own after it
   const overOf = b => (stand.alone.has(b) ? '' : (stand.tabs.get(b) || [])[0] || ''), spelled = (to, b, handleOf) => to.replace(new RegExp('^/' + b + '(?=[/?]|$)([^?]*)(?:[?](.*))?$', 'i'), (all, on, asks) => { const over = overOf(b), low = x => String(handleOf(x) || x).toLowerCase(), more = [over && !(WHOLE.includes(over) && on) ? 'tab=' + low(b) : '', asks].filter(Boolean).join('&');
     return '/' + low(over || b) + on + (more ? '?' + more : ''); });
-  /* An app opened on one intent or one entity, as a left menu pins it (pins.js): Documents on #about, Tasks on one space. By the handle each
+  /* An app opened on one intent or one entity, as a left menu pins it (apps/3904759.pins.js): Documents on #about, Tasks on one space. By the handle each
      was born with, Mench says.
      @AppsThatOpenOnAnIntent and @AppsThatOpenOnAnEntity list them, and what the link that places one there names is what it takes: an intent that references that entity
      (Forms: @start), or an entity of that kind (KINDS). Named nothing, it takes any */
@@ -92,9 +92,9 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
       'drive listingchannels licenses homefile listingstudio directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport hostreports geniebilling geniescorecard yourstay upsells pmsimporter skill loops',
-    inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree slide treemap sheet forms presentation' };
+    inside: 'post profile newidea newsource ideaeditor sourceeditor home media json doc up community tree slide treemap sheet forms presentation' };
   const SCREENS = new Map(Object.entries(DRAWN).flatMap(([how, list]) => list.split(' ').map(b => [b, how])));
-  // An app this code draws nothing of has a page all the same where an intent on Mench says what it shows (saidapp.js), a tab where its entity stands among the tabs of another
+  // An app this code draws nothing of has a page all the same where an intent on Mench says what it shows (apps/7938657.js), a tab where its entity stands among the tabs of another
   const howOf = b => { const how = SCREENS.get(b) || (sayings().has(b) ? 'page' : undefined); return how === 'page' && overOf(b) ? 'tab' : how; }, drawn = () => [...SCREENS.keys(), ...[...sayings().keys()].filter(b => !SCREENS.has(b))];
   /* Whether an app is open is Mench's to say as well. One this code draws is live, unless it was placed in another group of @AppStoreGroups (ready to build, waiting, to retire):
      then it is closed to everyone, with all it does, until it is taken out of there. One under a superpower is open to whoever was given it (rights.js). What this code draws nothing
@@ -200,7 +200,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       FROM mench.links m WHERE m.entity_in = $3 AND m.type = $4 AND m.intent_out IS NULL AND m.entity_out IS NULL AND m.intent_in IN (SELECT id FROM of) ORDER BY m.intent_in`, [root, NEXT, id, MENTION]);
     const best = rows.find(r => Number((r.refs || []).at(-1)) === Number(id)) || rows.find(r => (r.refs || []).length === 1); return best ? parts.reads(Number(best.id)) : null; };
   /* GET /api/apps/@Handle: one entity's app. `app` is what `store` lists of it, whole; then the same of every one: who made it (`by`), since when, who may open it (`open`), and the skills and loops
-     whose intents reference it (`with`). And what it does: `says` of a view, `connections` or `model` of a connector, with `acts`, what an AI model can do through it */
+     whose intents reference it (`with`). And what it does: `says` of a view, `connections` or `model` of a connector, with `acts`, what an AI model can do through it; and `code`, the files that are its own */
   async function one(site, me, asked, req) {
     const here = me && !me.viaKey ? me : null, key = low(String(asked || '').trim().replace(/^@/, '')); if (!/^[a-z0-9_]{1,60}$/.test(key)) return null;
     const { from } = reading(), [own, services, models, knows] = await Promise.all([apps(site, me), from('connector', () => parts.services(me, key)), from('connector', () => parts.models(here)), here ? from('skill', () => parts.skills(here)) : null]);
@@ -211,9 +211,11 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       view ? saidOf(app.id).catch(() => null) : null, me ? from('loop', () => parts.loops(me, app.id)) : null, service ? parts.connections(site, me, service.handle, req) : undefined, link && link.model ? parts.model(here, req, link.handle) : undefined]);
     const g = link && ((services && services.groups) || []).find(x => x.handle === link.group), at = '@' + app.handle, can = service && service.acts ? parts.acts(service.adapter) : [];      // can: what an AI model can do through it, each told by an intent of its own
     return { ok: true, app: { ...app, about: u ? u.about : app.about }, by: u ? { handle: u.handle, name: u.name } : undefined, since: u ? u.since : undefined, open: view && view.power ? { kind: 'power', name: view.power } : { kind: link || (u && u.members) ? 'members' : 'everyone' },
-      with: joined([((knows && knows.skills) || []).filter(s => (s.tags || []).includes(at) && !can.some(a => a.tag === s.tag)).map(asSkill(me)), (again || []).map(asLoop(me))]), group: g ? { handle: g.handle, name: g.name } : undefined, says: says || undefined, connects: service ? !!services.may : undefined, connections, model, acts: service && service.acts ? can : undefined };
+      with: joined([((knows && knows.skills) || []).filter(s => (s.tags || []).includes(at) && !can.some(a => a.tag === s.tag)).map(asSkill(me)), (again || []).map(asLoop(me))]), group: g ? { handle: g.handle, name: g.name } : undefined, says: says || undefined, connects: service ? !!services.may : undefined, connections, model, acts: service && service.acts ? can : undefined, code: code.of(app.id).filter(f => !/\.test\./.test(f)).map(f => ({ file: f, to: code.address(f) })) };
   }
   // the app a tab stands in, by the handles both were born with; and where an app that this code draws is opened, by the handles Mench gives today
   const placeOf = (b, handleOf, on = '') => spelled('/' + b + on, b, handleOf);
-  return { appsOnIntent, opensOn, drawn, howOf, hasPage, overOf, placeOf, shutTo, lookApps, tabsNow, views, apps, store, known, one, count, knows };
+  // the apps the page draws something of: not one that is a row of tabs, or nothing but the address of a tab of an entity's page (Community, Up), and not the two the server answers itself
+  const screens = () => [...SCREENS.keys()].filter(b => !ROWS[b] && !/\?tab=/.test(APP_OPEN[b] || '') && !['logout', 'json'].includes(b));
+  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, overOf, placeOf, shutTo, lookApps, tabsNow, views, apps, store, known, one, count, knows };
 };

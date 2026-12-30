@@ -10,7 +10,7 @@
 //                     token to read with and one to renew it with. No password of the mailbox is ever seen
 //   what it may do    read the mailbox (gmail.readonly), and send from it (gmail.send): an AI app the
 //                     member asks proposes an email on its answer, and it is sent only once the member approves it there,
-//                     signed in on the site (acts.js). Not label, not delete, not read drafts. A mailbox signed in to
+//                     signed in on the site (apps/5699954.js). Not label, not delete, not read drafts. A mailbox signed in to
 //                     before sending was asked for is signed in to again to send: Google asks the member once more
 //   how far back      the member says when connecting: a day, a week or a month. Threads with mail since then are read
 //   new mail          asked for once a minute (apps/3900164.js): the threads with mail since the last look are read again, and
@@ -22,7 +22,7 @@
 //                     of its own, and the one it answers is the intent before it
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { PmsError } = require('./43017'), google = require('../google'), { means } = require('../theirwords');      // signing in at Google, and asking it
+const { PmsError } = require('./43017'), google = require('./12193'), { means } = require('../theirwords');      // signing in at Google, and asking it
 const N = Number;
 const BASE = 'https://gmail.googleapis.com/gmail/v1';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send';
@@ -146,7 +146,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   // Each with the stamp Google's list gives it, so one that reads as it did at the last look is not asked for again.
   const poll = { every: 60000, mail: true, changed: async (c, second) => { const out = new Map(); for await (const page of c.threadsSince(second, 300)) for (const t of page.rows) out.set(String(t.id), String(t.historyId || '')); return [...out].map(([id, stamp]) => ({ id, stamp })); } };
 
-  // What an AI app may do through the mailbox (acts.js): find and read mail at once, and propose an email, which is sent only
+  // What an AI app may do through the mailbox (apps/5699954.js): find and read mail at once, and propose an email, which is sent only
   // once the member approves it on the answer. Read and write for emails is what lets one be proposed.
   const sends = { PMSEmails: true };
   const head1 = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();

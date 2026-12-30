@@ -8,17 +8,17 @@
 // one by one, I would adjust. Then I would click Submit, and boom, it would submit that, refresh, and go to the next
 // batch of 10 ... Eventually, this app should show nothing, and then we just retire the app."
 //
-// What it reads: the groups unique.js makes of the entities that share a value no two entities may share (an email address, a
+// What it reads: the groups apps/7660794.js makes of the entities that share a value no two entities may share (an email address, a
 // phone number: the fields that follow @UniquePerEntity). Ten groups a page: the smallest first and, among groups of one
 // size, the busiest first, so the pairs go by quickly and a line many people share comes last. For each entity: how many
 // links name it or were written by it and how many intents it wrote (its activity), when it was written and by whom, its
-// own email addresses and phone numbers, and whether the rules of a merge (merge.js) let it be merged away, or anything
+// own email addresses and phone numbers, and whether the rules of a merge (apps/7688806.js) let it be merged away, or anything
 // be merged into it. The values are shown: this page is for whoever may read private values as well as merge. In
 // each group the entity kept is the one with the most activity, unless one may not be merged away.
 //
 // What it writes, as whoever pressed Merge, and only then:
-//   - a merge of each entity left on "Merge" into the entity kept (merge.js: one interaction each, by its rules and its refusals);
-//   - for each entity marked "Not a duplicate", a Block of @UniquePerEntity by that entity (unique.js: set apart), so the two
+//   - a merge of each entity left on "Merge" into the entity kept (apps/7688806.js: one interaction each, by its rules and its refusals);
+//   - for each entity marked "Not a duplicate", a Block of @UniquePerEntity by that entity (apps/7660794.js: set apart), so the two
 //     are not offered again.
 // An entity left for "Later" is not written about: the page leaves its group out for the rest of the sitting, says how many
 // it left out, and shows them again when asked.
@@ -28,7 +28,7 @@
 // When no two entities share a value the page says so, and the app can be retired.
 const mench = require('../interactions');
 const Sx = require('../say');
-const { KEY, LIVE, EMAIL, PHONE } = require('../unique'), rights = require('../rights');
+const { KEY, LIVE, EMAIL, PHONE } = require('./7660794'), rights = require('../rights');
 
 const N = Number;
 const SHOWS = require('../numbers')({ page: 'DuplicatesOnAPage', asked: 'DuplicatesMergedAtOnce', later: 'DuplicatesLeftForLater' });                                             // groups a page: "it would load 10"

@@ -1,9 +1,10 @@
 // @ts-check
+// https://mench.com/@12274 Entities
 // Every handle on Mench can change. So the code never finds an entity by the handle it has today: it finds it by its id, or,
 // for an entity the code wrote itself or knows by name, by the handle it was born with, the first line of the interaction that
 // created it. That interaction never changes, whatever the entity is called later, so renaming any entity breaks nothing.
 //
-// An entity merged into another (merge.js) is that other one from then on. So:
+// An entity merged into another (apps/7688806.js) is that other one from then on. So:
 //   - a handle the merged entity was born with leads to the entity it was merged into, followed to the one that is live
 //     (idsOf), and the registry, which reads births from the interactions, never writes it again;
 //   - the entity it was merged into answers to the birth the code knows it by (BORN), where its own birth is none the code
@@ -87,7 +88,7 @@ async function intentsOf(q, tags) {
 const tagOf = async (q, tag) => { const id = (await intentsOf(q, [tag])).get(String(tag).toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'hashtag') : []; return p ? p.hashtag : ''; };
 /** an entity was written or renamed under this handle, or under any: it may be the one that was looked for @param {string} [handle] */
 const heard = handle => { if (handle) absent.delete(String(handle).replace(/^@/, '').toLowerCase()); else absent.clear(); };
-/** what new interactions are about, as pulse.js tells it: [an entity, null, the handle it now has], or [an entity, an entity]. null: it may be any @param {[number, number | null, (string | null)?][] | null} about */
+/** what new interactions are about, as apps/4341.pulse.js tells it: [an entity, null, the handle it now has], or [an entity, an entity]. null: it may be any @param {[number, number | null, (string | null)?][] | null} about */
 const told = about => { if (!about) heard(); else for (const [, , handle] of about) if (handle) heard(handle); };
 /** the handles this server looked for since it started and Mench holds no entity by (Test Cases says them) */
 const lacking = () => [...absent.keys()];
@@ -107,7 +108,7 @@ async function typedOf(q, handle) {
   return live ? Number(live.id) : rows.length ? heirOf(q, Number(rows[0].id)) : null;
 }
 
-// "An interaction that merged one entity into another" (merge.js, mench.project): a link from the entity to another entity and nothing
+// "An interaction that merged one entity into another" (apps/7688806.js, mench.project): a link from the entity to another entity and nothing
 // else, replacing the entity's own version. `m` the merging interaction, `v` the version it replaces.
 const MERGE = (m, v) => `${m}.replaces IS NOT NULL AND ${m}.entity_out IS NOT NULL AND ${m}.intent_in IS NULL AND ${m}.intent_out IS NULL AND ${m}.entity_out <> ${m}.entity_in
   AND ${v}.id = ${m}.replaces AND ${v}.entity_in = ${m}.entity_in AND ${v}.entity_out IS NULL AND ${v}.intent_in IS NULL AND ${v}.intent_out IS NULL`;

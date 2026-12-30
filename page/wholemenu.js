@@ -1,3 +1,4 @@
+  // https://mench.com/@3904759 Left Menu
   /* ---------- on a phone, the whole menu pulls up from the bar ----------
      The bar at the foot stays as it is: the plus, the profile, then the entries in their strip. On its middle stands a
      small handle, to pull or to press; a swipe up on the bar does the same. It brings the whole menu over the page, within a

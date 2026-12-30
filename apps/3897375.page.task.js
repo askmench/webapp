@@ -74,7 +74,7 @@
       + taskTop(t) + ivInTask(t) + taskChoices(t) + taskWords(t) + reportsIn(t) + '<div data-ttabbed>' + taskTabbed(t) + '</div></div>';
   }
   // What is said of it, each a field that is changed with a press by whoever may change it
-  // what it names, by its name and its picture: the listing it is for at its top, with what that one belongs to where its reader may ask something for it (homes.js), and the rest under its words
+  // what it names, by its name and its picture: the listing it is for at its top, with what that one belongs to where its reader may ask something for it (apps/3900242.homes.js), and the rest under its words
   const taskNames = u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'tag') + '<span>' + esc(u.name) + '</span></a>', taskHomes = t => (t.about || []).filter(u => u.listing);
   function taskHome(t) {
     const of = taskHomes(t), home = t.reports && t.reports.home, also = home ? [home.t, ...(home.also || [])].filter(name => !of.some(u => u.name === name)) : [], where = home ? hpWhere({ ...home, also: also.length ? also : undefined }) : '';

@@ -1,5 +1,6 @@
+  // https://mench.com/@7755079 Groups of emoji
   /* ---------- emoji: every one of them, by group or by a word ---------- */
-  // The ones a member used last are kept on Mench (keeps.js), a few seconds after the last pick, so that a row of them is written once
+  // The ones a member used last are kept on Mench (apps/5736774.keeps.js), a few seconds after the last pick, so that a row of them is written once
   const EMO = { data: null, recent: [], read: false };
   const emoKeep = () => keepSoon('emoji', EMO.recent, 4000);
   function emoRead() {
@@ -7,7 +8,7 @@
     EMO.recent = (ME.kept && ME.kept.emoji) || [];
     try { const was = JSON.parse(carried('mench.emoji') || 'null'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* no list of emoji */ }
   }
-  // Every emoji is an entity on Mench, under its group (emoji.js). One of an edition newer than this device has no picture here, only an empty
+  // Every emoji is an entity on Mench, under its group (apps/7755079.js). One of an edition newer than this device has no picture here, only an empty
   // box, or the parts it is made of side by side: it is left out until the device is brought up to date
   const emoDrawn = () => {
     const c = Object.assign(document.createElement('canvas'), { width: 24, height: 24 }).getContext('2d', { willReadFrequently: true }); c.font = '18px sans-serif'; c.textBaseline = 'top'; c.fillStyle = '#f0f';
@@ -37,7 +38,7 @@
   }
   // The groups are named by icons, not by an emoji, so a group is never taken for an emoji to insert: the one in view is
   // drawn solid and dark, the others thin and grey.
-  const emoGroup = g => menuEntry('EmojiGroups', g) || { name: g, cover: '' };      // their names and their icons are Mench's (@EmojiGroups, menus.js)
+  const emoGroup = g => menuEntry('EmojiGroups', g) || { name: g, cover: '' };      // their names and their icons are Mench's (@EmojiGroups, apps/7748583.js)
   function emoTabs(on) {
     const bar = $('emotabs'); if (!bar || !EMO.data) return;
     const tabs = [...(EMO.recent.length ? [['r', Tx('SayRecentlyUsed', "Recently used"), 'clock']] : []), ...EMO.data.map((g, i) => [String(i), emoGroup(g.g).name, ((/\bfa-(?!sharp\b)([a-z0-9-]+)/.exec(emoGroup(g.g).cover) || [])[1]) || 'face-smile'])];

@@ -146,7 +146,7 @@
   };
   // the same as a tab of an entity or of an intent: the box is drawn with the page, and what is in it is read after
   const ctxTab = of => { ctxOpen(of); return '<div class="ctxp" data-ctxof="' + esc(of) + '" aria-busy="true"><p class="hint">' + Hx('SayReadingWhatIsToldOfIt2r33', "Reading what is told of it…") + '</p></div>'; };
-  // what was said on the way through its form on Mench, as the words that are remembered (forms.js): of whoever fills it in, or of a space of theirs, and read by whom they said
+  // what was said on the way through its form on Mench, as the words that are remembered (apps/6016312.trees.js): of whoever fills it in, or of a space of theirs, and read by whom they said
   const ctxWalked = b => { const of = b.of || ME.handle, own = low(of) === low(ME.handle), who = b.who === '0' ? '' : b.who === '1' || own ? ';@' + ME.handle : ';@' + of; return { text: b.words + '\n' + [own || who !== ';@' + of ? '@' + of : '', who].filter(Boolean).join('\n') }; };
   const ctxFill = () => { const box = document.querySelector('.ctxp[data-ctxof]'); if (box) ctxAgain(); };
   document.addEventListener('submit', async e => {
@@ -166,7 +166,7 @@
     if (pk && ctx.data) { if (pk.checked) ctx.pick.add(pk.dataset.ctxpick); else ctx.pick.delete(pk.dataset.ctxpick); return ctxDraw(); }
     if (kp && ctx.data) { const i = Number(kp.dataset.ctxkeep); if (kp.checked) ctx.keep.add(i); else ctx.keep.delete(i); return ctxDraw(); }
   });
-  // That's not right: a community note, which is told in place of the intent it is about where its writer has the last word (context.js)
+  // That's not right: a community note, which is told in place of the intent it is about where its writer has the last word (apps/7723776.context.js)
   document.addEventListener('click', e => { const no = e.target.closest('[data-ctxno]'); if (!no) return; e.preventDefault(); const d = no.closest('dialog'); if (d) d.close(); composer({ reply: no.dataset.ctxno, as: 'CommunityNotes' }); });
   // one intent after another, each its own question: the page asks, so Stop stops before the next one, and a slow model holds up no request
   async function ctxRun() {

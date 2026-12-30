@@ -2,14 +2,14 @@
 'use strict';
 /* Channels says where a listing is live. This says how it looks there: its title, its words, its photos, its amenities, its house rules, and what its guests say.
 
-     a rule     an intent on Mench that references @StudioRules (rules.js): a line for each thing it measures, what it is to be compared with, and for how many points (@StudioPoints). One that names a channel holds there alone, any
+     a rule     an intent on Mench that references @StudioRules (apps/7949897.rules.js): a line for each thing it measures, what it is to be compared with, and for how many points (@StudioPoints). One that names a channel holds there alone, any
                 other on every channel. Its title is what to do, and its words why
      a measure  what is counted of a listing (MEASURES): the characters of its title, its photos, its rating there. What nobody knows of a listing is asked of it by no rule, so a new one is not marked down for having no rating
      a score    of the points of the rules that ask something of a listing on a channel, the share it has. That of a listing is the average of its channels, and the one beside the tab that of all of them
      first      what brings the most points, over the channels it brings them on
 
    It writes nothing itself: a title and the words are changed as every listing is (the Editor, apps/3900242.editor.js). Who: whoever may change the settings of a listing. */
-const mench = require('../interactions'), rules = require('../rules'), standing = require('../bookings'), MENU = require('./7970733.menus'), { titles } = require('../listorder');
+const mench = require('../interactions'), rules = require('./7949897.rules'), standing = require('./3900264.bookings'), MENU = require('./7970733.menus'), { titles } = require('../listorder');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const N = Number, low = s => String(s ?? '').trim().toLowerCase().replace(/^@/, ''), flat = s => String(s ?? '').replace(/\s+/g, ' ').trim(), listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_');
 const WORDS = ['Title', 'Summary', 'Space', 'GuestAccess', 'Neighborhood', 'Transit', 'ListingNotes', 'HouseRules'], PARTS = WORDS.slice(1, -1);      // the fields of a listing a channel shows as text, and which of them are its description
@@ -28,7 +28,7 @@ module.exports = ({ q, pub, portfolio, editor, born, byWhom }) => {
   async function ids() {
     const at = await born.idsOf(q, ['StudioRules', 'StudioPoints', ...listed('StudioMeasures').map(x => x[1])]), of = h => N(at[low(h)]) || 0; return of('StudioRules') && of('StudioPoints') ? { rules: of('StudioRules'), points: of('StudioPoints'), when: new Map(listed('StudioMeasures').map(([k, h]) => [of(h), k]).filter(x => x[0])) } : null;
   }
-  // the rules, each with its points and the channels it names, by the key bookings.js knows each by
+  // the rules, each with its points and the channels it names, by the key apps/3900264.bookings.js knows each by
   const rulesNow = async (at, channels) => (await rules.read(q, { of: at.rules, when: at.when, does: new Map([[at.points, 'points'], ...[...channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: await byWhom() }))
     .filter(r => !r.odd.length && r.when.length).map(r => ({ ...r, points: (r.does.find(d => d.key === 'points') || {}).to || 0, ch: [...new Set(r.does.filter(d => d.key.startsWith('ch ')).map(d => d.key.slice(3)))] })).filter(r => r.points > 0);
 

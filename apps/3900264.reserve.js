@@ -21,7 +21,7 @@
 // `confirm` makes it. A request that got no answer is never sent again. What was made is then read from the PMS and
 // written onto Mench as any booking it brings in (apps/3900164.js, readSoon), so it shows in Reservations by itself.
 //
-// This file keeps nothing and opens no credential: apps/3900164.js hands it a way to ask, portfolio.js what Mench holds.
+// This file keeps nothing and opens no credential: apps/3900164.js hands it a way to ask, apps/3900176.js what Mench holds.
 'use strict';
 const often = require('../often');
 const Sx = require('../say');

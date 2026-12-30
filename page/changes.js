@@ -1,3 +1,4 @@
+  // https://mench.com/@7775451 Versions
   /* What changed between a text and other versions of it, part by part: AI Edit (page/aiedit.js) lays an intent beside its new
      versions by it, and Versions (page/versions.js) says by it what each version of an intent changed.
        a piece   a sentence, with the space or the line ends after it

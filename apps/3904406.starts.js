@@ -11,7 +11,7 @@
 //   from      A server that starts looks from the loop's newest view on, so that what changed while no server ran is taken up.
 //   free      The work alone is done. The AI models, the emails and the connections of a loop wait for its times, so that nothing that
 //             starts by itself spends a token. And its times stay the net under it: what is missed here is found then.
-//   once      As every run: under the loop's own claim (claims.js). Where it is running at that moment, what changed is looked at again after.
+//   once      As every run: under the loop's own claim (apps/6172865.claims.js). Where it is running at that moment, what changed is looked at again after.
 //   a view    is left where something was done or could not be, written by what happened, and none where nothing had to be.
 //
 // This file is the deciding, with nothing of the server in it, as 3904406.loopclock.js is: 3904406.run.js says how Mench is read and how a work is done.

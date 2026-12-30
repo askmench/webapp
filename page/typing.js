@@ -1,3 +1,4 @@
+  // https://mench.com/@44403 New
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
     if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); }
@@ -38,7 +39,7 @@
     // an edit whose words changed is read for the entities it names, as a new intent is; where the reading finds something, it is
     // shown and the next press saves
     if (draft.edit && f.dataset.named !== '1' && String(f.text.value).trim() !== String(draft.was || '').trim() && await readEdit(f)) return;
-    // so many models that their writer sees the price first (ai.js, wakeApps)
+    // so many models that their writer sees the price first (apps/3467924.js, wakeApps)
     const all = draft.edit || !spv.data ? [] : (spv.data.asks || []).filter(x => !x.stop), many = all.length > (spv.data && spv.data.most || Infinity);
     if (many) { const cost = all.reduce((t, x) => t + (Number(x.cost) || 0), 0);
       if (!(await sure(Tx('SayAskAIModels3ziq', "Ask {} {AI models}?", n(all.length)), Tx('SayAskThemAll', "Ask them all"), cost ? Tx('SayThisAsksAIModelsAboutInAllWithYourOwnKeys3ard', "This asks {} {AI models}, about {} in all with your own keys.", n(all.length), cxCost(cost)) : Tx('SayThisAsksAIModelsWithYourOwnKeys86rr', "This asks {} {AI models} with your own keys.", n(all.length)), true))) return; }

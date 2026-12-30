@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@4341 Interactions
 // Two readings of all of Mench, for an administrator (GET /api/interactions?compare=1 and ?measure=1). What Mench is: https://mench.com/about
 //
 //   compare   whether the three caches hold what Mench alone says, row by row and count by count (mench.compare, db/schema.sql)

@@ -29,7 +29,7 @@ const print = (...words) => crypto.createHash('sha256').update(words.join('\n'))
 /** What Google's Markdown holds besides the words: the pictures, written out whole at its end, and a stroke before each sign that could mean something @param {any} text */
 const cleaned = text => String(text || '').replace(/^\uFEFF/, '').replace(/^\[[^\]\n]+\]:[ \t]*<?data:[^\n]*$/gm, '').replace(/!\[([^\]\n]*)\](?:\[[^\]\n]*\]|\(<?data:[^)\n]*\))/g, '$1').replace(/\\([\\`*_{}[\]()+\-.!~>|=<&$#])/g, (m, c, at, all) => (c === '#' && (!at || all[at - 1] === '\n') ? m : c));
 
-/** The way to one folder of a member's: `line` is how Google is asked for them (google.js), `id` the folder. Each is asked for once while this one is held @param {{ ask: any, bytes: any }} line @param {string} id */
+/** The way to one folder of a member's: `line` is how Google is asked for them (apps/12193.js), `id` the folder. Each is asked for once while this one is held @param {{ ask: any, bytes: any }} line @param {string} id */
 module.exports = (line, id) => {
   const both = { supportsAllDrives: true }; let itself = null, held = null;
   const folder = () => itself = itself || (async () => {

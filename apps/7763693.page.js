@@ -100,7 +100,7 @@
     if (!r || !r.ok) { say.hidden = false; say.className = 'exsay bad'; say.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return dmDraw(); }
     Object.assign(dm, { on: false, site: '', siteName: '', typed: '', look: null, name: '', line: '', intent: '', kind: 'community', cover: '', pic: '', own: {} });
     toast(old ? Tx('SayNowPointAtYourSite22h0', "Now point {} at your {site}", r.host) : Tx('SayYourSiteIsMadeNowPointAtIt6kjo', "Your {site} is made. Now point {} at it", r.host)); await render(); const at = document.querySelector('[data-dmhost="' + CSS.escape(r.host) + '"]'); if (at) at.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
-  // a site made by going through its form on Mench: what is left to do stands on the page of the app (forms.js)
+  // a site made by going through its form on Mench: what is left to do stands on the page of the app (apps/6016312.trees.js)
   const dmWalked = (body, r) => { toast(Tx('SayYourSiteIsMadeNowPointAtIt6kjo', "Your {site} is made. Now point {} at it", r.host)); go(urlOf('domains')); };
   // each domain on its way, looked at now and again every fifteen seconds while the page is open
   async function dmLook(host) {

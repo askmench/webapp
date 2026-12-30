@@ -4,8 +4,8 @@
 const mench = require('../interactions'), sitekey = require('../sitekey');
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
-const { BORN, idsOf } = require('../born'), harness = require('../harness'), spaces = require('../spaces'), misses = require('../misses'), together = require('../together'), outbound = require('../outbound');
-const { amount, SAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, REMOVAL, GRANT, LISTED_INTENT: LISTED } = require('../ids');
+const { BORN, idsOf } = require('../born'), harness = require('./5705434'), spaces = require('../spaces'), misses = require('./3467924.misses'), together = require('../together'), outbound = require('../outbound');
+const { amount, SAID, ASKS } = require('./3895805.tally'), { has, GENERIC, ALLOWS } = require('./3467924.makers'), { AI_LINKS } = require('./7880038'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, REMOVAL, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 const skill = require('../skills').reads({
   TryWhetherAModelAnswers: { both: true }
@@ -140,7 +140,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     usedMemo.set(me.id, { at: Date.now(), v });
     return v;
   }
-  // What did not come of the answers this member asked for (misses.js): the AI models that have stopped, and how the last answer of each app went wrong.
+  // What did not come of the answers this member asked for (apps/3467924.misses.js): the AI models that have stopped, and how the last answer of each app went wrong.
   // Kept half a minute, and read anew once one answers or does not
   const stopMemo = new Map(), NOTHING = { stopped: [], late: new Map() };
   const stoppedFor = async me => (await missedOf(me)).stopped;
@@ -417,7 +417,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     if (!want.length) return [];
     return mench.links(q, { with: { u: 'entity_out', u2: 'entity_in' }, type: INCLUDE, entity_out: want, alone: true, if: `${BORN('u2')} LIKE '%versions'` }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`);
   }
-  // What a draft brings with it: the intents it leads to, the conversation it replies in, and every photo and video the three of them show (`d`: sendpreview.js, refsOf)
+  // What a draft brings with it: the intents it leads to, the conversation it replies in, and every photo and video the three of them show (`d`: apps/7724804.js, refsOf)
   async function broughtBy(me, d) {
     const them = await readers.everyone({ by: me.id, limits: d.limits, work: d.work, about: d.entities }), tree = d.leads.length ? await treeOf(me, { id: 0, leads: d.leads }, them) : { text: '', files: [], ids: [], intents: 0, levels: 0 };
     const shown = d.entities.length ? await filesAmong(d.entities).catch(() => new Map()) : new Map(), files = [...[...shown.values()].slice(0, 12), ...tree.files];

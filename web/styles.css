@@ -1,10 +1,11 @@
+/* https://mench.com/@3898679 Interface */
 /* Mench web app. Layout: the menu, and beside it the page in one column; a top bar and bottom tabs on phones. */
 /* The colors are Mench's, and none is written in this file: each entity under @Colors is a name here (@ColorBlue is --blue), on a light page and on a
-   dark one. The server writes them in this place as it sends the sheet (colors.js). White and black stand only over a picture and in a shadow. */
+   dark one. The server writes them in this place as it sends the sheet (apps/7888518.js). White and black stand only over a picture and in a shadow. */
 /*{{colors}}*/
 :root {
   --font: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Roboto Mono", ui-monospace, Menlo, monospace;
-  /* The header font, the body font and the size of the text are a member's choice, or the site's (fonts.js): --head is
+  /* The header font, the body font and the size of the text are a member's choice, or the site's (apps/42582.fonts.js): --head is
      the body's font until one is chosen, --font is set over, and every size of text in this file is sent multiplied by
      --fs. Sizes are written here plainly, in pixels: the server does the multiplying. */
   --head: var(--font); --fs: 1;
@@ -1105,7 +1106,7 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 @media (max-width: 520px) { .fxfoot [data-fx=back] { padding: 0 16px; } .fxsay { font-size: 13px; } .fxslide { padding: 8px 18px 24px; } }
 @media (prefers-reduced-motion: reduce) { .fxslide, .fxbar i { transition: none; } }
 
-/* Slide (apps/44172.page.js): the same walk with the photos and videos of an intent over the whole screen, and everything else on top of them. It is dark whatever the page is (.ondark, colors.js), and a shade
+/* Slide (apps/44172.page.js): the same walk with the photos and videos of an intent over the whole screen, and everything else on top of them. It is dark whatever the page is (.ondark, apps/7888518.js), and a shade
    under the words keeps them readable over any photo: white and black stand here over a picture. --foot is what the buttons at the bottom take of the screen, which the words end above */
 .fxturn { margin-left: -4px; }
 .slside { display: none; }
@@ -1294,7 +1295,7 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .sugg.page { margin: 0; padding: 4px 16px 30px; border: 0; } .sugg.page h2 { display: none; } .sugg.page .av { width: 40px; height: 40px; font-size: 15px; } .sugg.page b { font-size: 15px; } .sugg.page small { font-size: 13px; } .sugg.page li a { padding: 8px 6px; } .sugg.page .btn.small { min-height: 34px; padding: 0 16px; font-size: 14px; }
 body.lit .rail .sugg { display: none; }
 
-/* The intents inside an intent (intents.js, embedBlock; inside.js says how open). Each has a line of its own, the same open and
+/* The intents inside an intent (intents.js, embedBlock; apps/7766231.js says how open). Each has a line of its own, the same open and
    closed: a toggle, its title, its reference. Open, its words, its photos and what it leads on to stand under it, indented
    along a line. */
 /* of which kind an intent is and what it speaks of, before its title; and what it names, as a list */
@@ -2386,7 +2387,7 @@ details.tcg[open] { margin-bottom: 18px; }
 .poll .pch .pp { font-size: 14px; }
 .poll .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
 .poll.busy { opacity: .6; pointer-events: none; }
-/* What an AI app proposed through a connection, on the answer that carries it (acts.js): approved or declined by its member */
+/* What an AI app proposed through a connection, on the answer that carries it (apps/5699954.js): approved or declined by its member */
 .asked { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
 .ask { border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 10px; padding: 10px 12px; background: var(--soft); }
 .ask.done { border-left-color: var(--green); }
@@ -2426,7 +2427,7 @@ details.tcg[open] { margin-bottom: 18px; }
 .appqin:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
 .appqin .ic, .appqin i { width: 16px; height: 16px; font-size: 15px; flex: none; }
 .appqin input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
-.vpts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 10px 0 0; font-size: 14px; }      /* what a member earned by discovering (points.js) */
+.vpts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 10px 0 0; font-size: 14px; }      /* what a member earned by discovering (apps/7764008.js) */
 .vpts[hidden] { display: none; }
 .vpts > span { color: var(--muted); font-size: 13px; }
 .instl { display: flex; align-items: center; gap: 10px 12px; margin: 14px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }      /* the site kept on a phone as an app (page/install.js) */
@@ -2972,7 +2973,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pmsocct .ic { width: 13px; height: 13px; vertical-align: -2px; }
 @media (max-width: 520px) { .pmsocc { grid-template-columns: 22px minmax(0, 1fr); } .pmsoccb { grid-column: 2; } }
 
-/* Listings, People, Reservations and Channels (portfolio.js) */
+/* Listings, People, Reservations and Channels (apps/3900176.js) */
 .pf { padding-bottom: 40px; }
 .pfbarq { display: grid; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .pffind.tfind { margin: 0; }
@@ -3523,7 +3524,7 @@ body.folded .railtools .mcog { display: none; }
 .chhead p b { color: var(--ink); }
 .chdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
 
-/* A ranking (rank.js): the things several AI apps were asked to rank, each answer's place for each, and the average */
+/* A ranking (apps/5710276.js): the things several AI apps were asked to rank, each answer's place for each, and the average */
 .rkc { margin: 14px 16px 4px; }
 .rkc h2 { display: flex; align-items: center; gap: 8px; }
 .rkc h2 i, .rkc h2 svg { color: var(--muted); font-size: .9em; }

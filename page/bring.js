@@ -1,3 +1,4 @@
+  // https://mench.com/@6287 Apps
   /* ---------- the code of an app comes when it is needed ----------
      What every page shares comes with the page (/app.js, the parts of page/). What is one app's own (apps/<id>.page*.js) comes by itself (/app.<id>.js), once, as the first of these asks for it:
 

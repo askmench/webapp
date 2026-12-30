@@ -1,6 +1,6 @@
 // App 7966811 on mench.com: Guest Stay (@GuestStay, born @YourStay): the page of one stay, opened by its guest with a link that is theirs alone, and where whoever looks after the stays sees how far each guest is. What Mench is, in full: https://mench.com/about
 'use strict';
-/* A guest opens it with no account. It shows their own stay and nothing of anybody else: what Genie AI may tell this guest that day, by the same three steps (portfolio.js genieTold), what they are asked to do before they
+/* A guest opens it with no account. It shows their own stay and nothing of anybody else: what Genie AI may tell this guest that day, by the same three steps (apps/3900176.js genieTold), what they are asked to do before they
    arrive, and what they asked or reported there.
 
      the link         /gueststay#<stay>.<word>. No browser sends a server what stands after #. The word is the stay and the mark of its newest link, signed with the site key: it is kept nowhere and in no log, nobody
@@ -11,9 +11,9 @@
      the steps        what a space asks of its guests: each an entity under @GuestStaySteps, said of the space by whoever runs it (an Include). The agreement is an intent, on the list @GuestStayAgreement for the space.
                       Done, the same entity is said of the stay, written as the guest: when they arrive; the name they signed with and which version of the agreement; and the file of their photo ID. With
                       @GuestStayStepsFirst said of the space, how to get in is shown only once all of them are done
-     the photo ID     is locked as it arrives (media.js takeSealed). Whoever runs the space sees it, and nobody else; no AI model is sent it. It is deleted @DaysAPhotoIDIsKept days after they leave, or once the stay is called off (tidy)
+     the photo ID     is locked as it arrives (apps/12524.js takeSealed). Whoever runs the space sees it, and nobody else; no AI model is sent it. It is deleted @DaysAPhotoIDIsKept days after they leave, or once the stay is called off (tidy)
      the deposit      is a card a guest who pays the host themselves leaves on Stripe's own page (7966811.deposit.js). Nothing is charged or held as they do. Whoever runs the space may charge it afterwards, up to the deposit, and says what for
-     what is broken   is reported as Fix has it (saidapp.js report), written as the guest, for whoever looks after that home
+     what is broken   is reported as Fix has it (apps/7938657.js report), written as the guest, for whoever looks after that home
      what is asked    is read as a guest's message is (apps/7704294.js reading), by the AI model and with the key of whoever has reading on, and kept as a reading whose place is this page (WHERE). It is answered at
                       once where whoever runs the space said that Genie AI may answer by itself, and it is as sure as they want. Anything else waits for a person, under Waiting for you: what they send stands on the
                       page then, their own words as a reply to the reading
@@ -24,7 +24,7 @@ const mench = require('../interactions');
 const crypto = require('crypto');
 const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), { cardOf } = Deposit, MENU = require('./7966811.menus'), { siteOf } = require('../bookings');
+const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), { cardOf } = Deposit, MENU = require('./7966811.menus'), { siteOf } = require('./3900264.bookings');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
 const STEP = named(Object.fromEntries(Object.entries(MENU.GuestStaySteps).filter(([k]) => k !== '_'))), FIRST = named({ first: 'GuestStayStepsFirst' });

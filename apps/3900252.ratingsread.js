@@ -1,5 +1,5 @@
 // App 3900252 on mench.com: Reviews (@Reviews, born @Channels). Ratings read for what lies behind them, and what the team can do
-// about it (the words and the checking are apps/3900252.ratings.js, the ratings themselves portfolio.js).
+// about it (the words and the checking are apps/3900252.ratings.js, the ratings themselves apps/3900176.js).
 //
 // A run reads every rating of its member that is not read yet, the latest first:
 //   a rating with no words   is not sent to an AI. A 10 has nothing to read; one below 10 is mapped to "No reason given"

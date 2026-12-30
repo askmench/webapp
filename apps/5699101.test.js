@@ -2,7 +2,7 @@
 // Run: node apps/5699101.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const { MENUS } = require('../menus'), portfolio = fs.readFileSync(path.join(__dirname, '../portfolio.js'), 'utf8');
+const { MENUS } = require('./7748583'), portfolio = fs.readFileSync(path.join(__dirname, '3900176.js'), 'utf8');
 const src = fs.readFileSync(path.join(__dirname, '5699101.page.js'), 'utf8'), cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
 

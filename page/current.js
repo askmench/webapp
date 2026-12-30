@@ -1,3 +1,4 @@
+  // https://mench.com/@4341 Interactions
   /* ---------- staying current ----------
      Every five seconds an open page asks the server for Mench's pulse. When the pulse has moved, the page reads its
      content again, and if the server now answers differently it shows the new reading in place. The reader keeps their

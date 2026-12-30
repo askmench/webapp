@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: which site an address is, which credentials are for it, and whether a typed password is a kept one.
 // All of it is told here, in the browser. (It asks nothing of Chrome, so Node's tests read it as it is.)
 import SHARED from './suffixes.js';

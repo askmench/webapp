@@ -239,7 +239,7 @@
     }
   });
   // The window that calls somebody. The phone that rings first is the one the member called with last, else the one in their
-  // profile (keeps.js). One that this browser alone still keeps comes before both, until they call with it
+  // profile (apps/5736774.keeps.js). One that this browser alone still keeps comes before both, until they call with it
   const callRead = async (chat, whom) => {
     let mine = ''; try { mine = localStorage.getItem('menchMyPhone') || ''; } catch (err) { /* a browser that keeps nothing */ }
     if (!mine) mine = ((await get('/api/msg/phone').catch(() => null)) || {}).phone || '';

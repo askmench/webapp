@@ -1,5 +1,5 @@
 // App 7930787 on mench.com, Pace Report: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
-// What they are called, how they look and their order are Mench's (menus.js). What Mench is, in full: https://mench.com/about
+// What they are called, how they look and their order are Mench's (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
   PaceViews: { report: 'PaceViewReport', calendar: 'PaceViewCalendar', pickup: 'PaceViewPickup', suggestions: 'PaceViewSuggestions' },
@@ -9,7 +9,7 @@ module.exports = {
   PaceCompares: { _: 'names', booked: 'PaceComparesBooked', need: 'PaceComparesNeeded', market: 'PaceComparesMarket', year: 'PaceComparesYearAgo', rate: 'PaceComparesRate', earned: 'PaceComparesEarned' },
   // the days Pickup looks back over: each a number of days, the value of the link that places it
   PacePickupDays: { _: 'values' },
-  /* What is measured of a home, or of the homes that are priced together. A rule asks about these by naming one (rules.js), so whatever stands here can be asked about in an intent. What each
+  /* What is measured of a home, or of the homes that are priced together. A rule asks about these by naming one (apps/7949897.rules.js), so whatever stands here can be asked about in an intent. What each
      is, in full, is said by its own entity; how it is worked out is in apps/7930787.pace.js, under the same keys */
   PaceMeasures: { _: 'names tips', last30: 'PaceLast30', next7: 'PaceNext7', next30: 'PaceNext30', next90: 'PaceNext90', behind30: 'PaceBehindGoal30', behind90: 'PaceBehindGoal90', market30: 'PaceMarket30', behindMarket: 'PaceBehindMarket30',
     behindYear: 'PaceBehindLastYear30', quiet: 'PaceDaysWithoutABooking', picked: 'PaceNightsBooked7', lost: 'PaceNightsCancelled7', open7: 'PaceOpenNights7', gaps: 'PaceGapNights30', weekends: 'PaceOpenWeekends30', weekdays: 'PaceOpenWeekdays30',

@@ -1,7 +1,7 @@
 // The AI models their makers shut down, and who answers in their place (apps/3895802.retired.js). Run: node apps/3895802.retired.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), { fits, writes } = require('../tools/standin'), born = require('../born'), retirement = require('./3895802.retired'), replying = require('../replies'), featuresOf = require('./3895805');
+const assert = require('assert'), { fits, writes } = require('../tools/standin'), born = require('../born'), retirement = require('./3895802.retired'), replying = require('./3467924.replies'), featuresOf = require('./3895805');
 let passed = 0; const waiting = [], test = (name, fn) => waiting.push([name, fn]);
 const { over, dayOf, today } = retirement, DAY = today(), AT = { retiredon: 1, replacedby: 2, othermodelids: 3 };
 const known = rows => new Map(rows.map(([id, day, next = 0, also = '']) => [id, { day, next, also }]));

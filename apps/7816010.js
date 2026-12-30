@@ -82,7 +82,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   const interaction = (run, site, me, c) => mench.write(run, site.id, me.id, c.replaces ? REMOVAL : INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, replaces: c.replaces });
   // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are rented from a landlord, each by any of its listings. One taken off keeps its terms on Mench: chosen again, they are there again
   // { do: 'set', listing, what: 'rent' | 'hydro' | 'deposit' | 'landlord', value }: one of the terms of one of them; an empty value takes it back
-  // { do: 'terms', listing, rent, hydro, deposit, landlord }: what a form says of one of them (forms.js). It is rented from a landlord from then on, and each term that was given is set
+  // { do: 'terms', listing, rent, hydro, deposit, landlord }: what a form says of one of them (apps/6016312.trees.js). It is rented from a landlord from then on, and each term that was given is set
   async function terms(site, me, body) {
     const said = Object.keys(FIELDS).filter(what => String(body[what] ?? '').trim()); if (said.some(what => what !== 'landlord' && amountOf(body[what]) === undefined)) throw new pub.Say(Sx('SayWriteAnAmountSuchAs3200Or3200506fcu', "Write an amount, such as 3200 or 3,200.50"));
     let { interactions } = await act(site, me, { do: 'choose', on: [body.listing] }); for (const what of said) interactions += (await act(site, me, { do: 'set', listing: body.listing, what, value: body[what] })).interactions; return { ok: true, interactions };

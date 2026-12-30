@@ -87,7 +87,7 @@ t('what is not a list of groups asks for nothing', () => {
   assert.strictEqual(plan([G(U(1), U(2))], Array.from({ length: 60 }, () => ({ keep: 1, merge: [2] }))).groups.length, 1);
 });
 
-// a stand-in for Mench and for merge.js: three groups, the second with an entity who is never merged away
+// a stand-in for Mench and for apps/7688806.js: three groups, the second with an entity who is never merged away
 function app({ groups, values = [], admins = new Set(), refuse = {} } = {}) {
   const did = [], asked = [];
   const now = { groups: groups || [G(U(1, 5, 1), U(2, 30, 0)), G(U(10, 2), U(11, 9)), G(U(20, 1), U(21, 2), U(22, 3))] };
@@ -202,7 +202,7 @@ t('an error that is not a refusal stops the press and is not swallowed', async (
   await assert.rejects(x.a.submit(SITE, ADMIN, { confirmed: true, groups: [{ keep: 2, merge: [1] }] }), /the database is away/);
 });
 
-// A page and a press on a scratch database, through merge.js as the server runs it
+// A page and a press on a scratch database, through apps/7688806.js as the server runs it
 async function whole(url) {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path');
   const pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
@@ -220,9 +220,9 @@ async function whole(url) {
     await add(me, FOLLOW, { ui: dee2, uo: me }); await add(sam, FOLLOW, { ui: dee2, uo: sam }); await add(dee2, 12273, { v: '#DeeNote\nHello' });
     await add(sam2, FOLLOW, { ui: sam, uo: sam2 });
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), ENTITY, REMOVAL, holdsAll: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
+    const merging = require('./7688806')({ pool, q, pub, Refuse, born: require('../born'), ENTITY, REMOVAL, holdsAll: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
     const apart = new Set();
-    const read = async () => {                                 // what unique.js reads, on a Mench whose fields have other numbers
+    const read = async () => {                                 // what apps/7660794.js reads, on a Mench whose fields have other numbers
       const rows = await q(`SELECT lower(btrim(l.value)) AS k, array_agg(DISTINCT l.entity_out) AS ids FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.entity_out <> ALL($2::bigint[]) GROUP BY 1 HAVING count(DISTINCT l.entity_out) > 1`, [FIELD, [...apart]]);
       const groups = [];
       for (const r of rows) groups.push({ share: ['EmailAddress'], entities: (await q(`SELECT id, handle, name, cover, (SELECT count(*) FROM mench.links x WHERE x.entity_in = u.id OR x.entity_out = u.id)::int AS links, 0 AS intents FROM mench.entities u WHERE id = ANY($1::bigint[]) ORDER BY id`, [r.ids])).map(u => ({ ...u, id: N(u.id) })) });

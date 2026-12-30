@@ -2,7 +2,7 @@
 'use strict';
 /* The context of any entity and of any intent, as an AI model is told it, and Optimize Context.
 
-   What brings which context, how far it goes and who may be told it is said in one place (context.js), and Mench holds all of it.
+   What brings which context, how far it goes and who may be told it is said in one place (apps/7723776.context.js), and Mench holds all of it.
    Nothing is kept here and nothing is chosen here: this shows what that one rule gives.
 
      an entity   what an intent that references it brings, in the very words a model is told; each intent of it, with the entities it references, who
@@ -21,8 +21,8 @@
    member presses Save after reading it (pub.publish, edit): the one before stays on Mench, archived. */
 const mench = require('../interactions');
 const often = require('../often');
-const { made } = require('../memory');
-const { SAYS: ACTS } = require('../acts');                      // how what a model read through a connection references @PMSActions
+const { made } = require('../memory'), code = require('./6287.code');
+const { SAYS: ACTS } = require('./5699954');                      // how what a model read through a connection references @PMSActions
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({ RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as Mench has it
 const { idsOf, typedOf } = require('../born');
@@ -60,7 +60,7 @@ function versionOf(raw, had) {
   return s.replace(/(?<![A-Za-z0-9_@#\u2060])([@#])([A-Za-z0-9_]+)/g, (m, sign, name) => had.has((sign + name).toLowerCase()) ? m : sign + WJ + name).trim();
 }
 
-// In SQL, whether an intent is what a model read through a connection: it references @PMSActions so (acts.js). `at`: which argument is that entity
+// In SQL, whether an intent is what a model read through a connection: it references @PMSActions so (apps/5699954.js). `at`: which argument is that entity
 const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND ${ACTS.at('x.value', 'read')} AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
 
 module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
@@ -132,12 +132,12 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   }
   /* What one answer written for this member was told: each entity, with the intents told of it, how much of each and, where its model has a price,
      what that cost. An intent that is gone since, or no longer theirs to read, is counted and not named (`more`). `read`: what its model read through their
-     connections, kept for them alone (acts.js) */
+     connections, kept for them alone (apps/5699954.js) */
   async function entities(me, answer) {
     onSite(me); const id = N(answer), out = { entities: [], read: [], more: 0, tokens: 0, cost: null, line: 0 };
     if (!id || !(await ai.answeredFor(me, [id])).has(id)) return out;      // written for somebody else: what it was told is theirs
     const told = await context.toldTo(me, id), k = await known(), [l] = k.line ? await mench.links(q, { intent_in: id, entity_in: k.line, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1) : [];
-    out.line = l ? N(String(l.value || '').trim()) || 0 : 0;      // told its member's connections, in a line for each (acts.js)
+    out.line = l ? N(String(l.value || '').trim()) || 0 : 0;      // told its member's connections, in a line for each (apps/5699954.js)
     const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.intents p JOIN mench.entities w ON w.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
     const entities = new Map((await context.readEntities(told.filter(x => x.entity).map(x => x.entity), N(me.id))).map(u => [u.id, u])), say = await about(ids, me);
     for (const x of told) {
@@ -164,7 +164,8 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   // The context of an entity as text, for a program and an AI outside Mench (/@Handle.md): what everyone may read of it. `where`: the site's address
   async function asText(typed, where) {
     const u = await find(typed), got = u ? await context.entity(u, { them: EVERYONE, room: MOST.asText, alone: (await context.parts([u.id])).has(u.id) }) : null; if (!got || !got.text) return null;      // (a part of the site, an AI model or a command, is told as what it is: the intents that name one ask it something)
-    return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), got.text.replace(/\u2060/g, ''), Sx('SayEachEntityNamedHereHasATextOfItsOwnAtHandleM3nh7', "Each {entity} named here has a text of its own at {}/@Handle.md, and each {intent} at {}/Hashtag.md.", where, where)].filter(Boolean).join('\n\n') + '\n' };
+    const files = code.of(u.id);      // (from an entity to its code, as the number in a file leads from the code to its entity: apps/6287.code.js)
+    return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), got.text.replace(/\u2060/g, ''), Sx('SayEachEntityNamedHereHasATextOfItsOwnAtHandleM3nh7', "Each {entity} named here has a text of its own at {}/@Handle.md, and each {intent} at {}/Hashtag.md.", where, where), ...(files.length ? [Sx('SayItsFilesInTheCodeOfMenchWhichIsOpen6c3k', "Its files in the code of {Mench}, which is open:") + '\n' + files.map(f => '- ' + code.address(f)).join('\n')] : [])].filter(Boolean).join('\n\n') + '\n' };
   }
   // what can be asked, as Mench lists it today: the entities under @OptimizeContext that this code knows what to tell a model for
   const optionsOf = async k => (await under(k.optimize)).filter(u => skill.about(u.id)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.about || u.bio || '').split('\n')[0] }));

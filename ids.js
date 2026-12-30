@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@12274 Entities
 // The entities this code knows by their number, each named here and nowhere else. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Every interaction is written and read by a few of these, and the number of an entity never changes, whatever it is called. So whoever needs one takes
@@ -9,7 +10,7 @@
    A few are asked for by a name that is not the one they were born with (`CALLED`): what each was called at first says a word Mench has no use for any more,
    and a birth never changes. born.js finds them by their number, and says the name here wherever a birth is asked for.
 
-   What stands here the site reads, so it stays on Mench: nobody deletes one of them (`all`, which manage.js asks). */
+   What stands here the site reads, so it stays on Mench: nobody deletes one of them (`all`, which apps/31912.js asks). */
 const ID = {
   // what an interaction writes: an entity, an intent, or the end of an earlier interaction
   ENTITY: 12274, INTENT: 12273, REMOVAL: 44395,

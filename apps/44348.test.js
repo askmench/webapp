@@ -80,7 +80,7 @@ const SITE = { id: 2738 };
     const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
     assert.ok(!fs.readdirSync(__dirname).some(f => f.startsWith('3895523.')), 'a file of the old About page is back');
     assert.ok(!/views\.about|about: async/.test(src) && !/name === 'about'/.test(server), 'About has a page of its own again');
-    assert.ok(!/docIsMenu/.test(src) && !/intentsOf/.test(fs.readFileSync(path.join(root, 'leftmenu.js'), 'utf8')), 'an address of an intent leads to Documents by itself again');
+    assert.ok(!/docIsMenu/.test(src) && !/intentsOf/.test(fs.readFileSync(path.join(root, 'apps/3904759.js'), 'utf8')), 'an address of an intent leads to Documents by itself again');
   });
 
   console.log('documents: ' + passed + ' tests passed');

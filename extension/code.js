@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: sign-in codes, the six digits that change every half minute (RFC 6238), and what is wrong with a password.
 // What Mench is, in full: https://mench.com/about  (It asks nothing of Chrome, so Node's tests read it as it is.)
 const { subtle } = globalThis.crypto, BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

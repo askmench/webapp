@@ -12,7 +12,7 @@
        apps/5734145.page.move.js     carrying spaces, choosing several, "Move under", the arrow keys
        apps/5734145.page.space.js     what a line opens: a space's people and its settings */
   const ws = { open: 0, add: 0, away: false, sel: new Set(), last: 0, undo: [], n: 0, busy: 0, drop: 0, line: Promise.resolve(), made: 0, who: new Map(), lit: new Set(), boxes: new Map() };
-  // The spaces whose subspaces are folded away, in Spaces and in Tasks alike: kept with the member (@FoldedSpaces, keeps.js)
+  // The spaces whose subspaces are folded away, in Spaces and in Tasks alike: kept with the member (@FoldedSpaces, apps/5736774.keeps.js)
   let spacesFolded = null;
   function spacesShut() {
     if (spacesFolded) return spacesFolded; spacesFolded = new Set((ME && ME.kept && ME.kept.shut) || []);

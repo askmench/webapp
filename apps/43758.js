@@ -50,7 +50,7 @@
 // sells it again (sellAgain), which makes the intent the start of a part of its own. @MaxperCart and @MinperCart are how many
 // one member may take, and @TotalAvailable how many there are: the ones on invoices that stand are gone.
 'use strict';
-const mench = require('../interactions'), warns = require('../warns'), answers = require('../answers');
+const mench = require('../interactions'), warns = require('./7949897'), answers = require('./6016312.answers');
 const { may } = require('../rights');
 const often = require('../often');
 const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, REMOVAL } = ID;
@@ -246,7 +246,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // what a member is shown of an invoice
   const shown = (v, inv) => ({ number: v.number, state: stateOf(v.status), total: money(v.total || 0), currency: v.currency, url: v.url, ...(inv ? { lines: inv.lines.map(l => ({ name: l.name, about: l.about || undefined, qty: l.qty, unit: money(l.unit), amount: money(l.qty * l.unit) })), discount: inv.discount ? money(inv.discount) : undefined, tax: inv.tax.length ? inv.tax.map(t => ({ name: t.name || '', percent: t.percent, amount: money(t.amount) })) : undefined, due: inv.due || undefined, min: inv.min ? money(inv.min) : undefined } : {}) });
 
-  // One member's invoice for one part is made by one hand at a time, on whichever server (claims.js): two presses in the same
+  // One member's invoice for one part is made by one hand at a time, on whichever server (apps/6172865.claims.js): two presses in the same
   // moment would be two invoices. Whoever comes second finds the first one's and sends nothing; what cannot be claimed is not sent.
   async function turn(name, work) {
     let got = false; for (let i = 0; i < 120 && !(got = await claim.take(name)); i++) await new Promise(r => setTimeout(r, 250));

@@ -4,7 +4,7 @@
 /* What belongs together, and when money is due, is worked out in apps/7930782.match.js. Here it is read from Mench and written on it.
 
    The money comes from the connections that bring in @PMSTransactions: a spreadsheet at Google Drive (apps/20144.js), a bank through Plaid (apps/7930792.js), the payments guests made through Stripe
-   (apps/20326.js). When it is due, and where it comes in, is said by rules, each an intent that references @PayoutRules (rules.js), whose terms are the entities of @PayoutTerms. Who paid a deposit is
+   (apps/20326.js). When it is due, and where it comes in, is said by rules, each an intent that references @PayoutRules (apps/7949897.rules.js), whose terms are the entities of @PayoutTerms. Who paid a deposit is
    said by the skill #KnowWhatABankStatementSays (apps/7930782.words.js).
 
    On Mench, each an Include link of the member who did it:
@@ -19,8 +19,8 @@
 
    A stay is counted once its money should have come through a source that is connected, in days that source has money for. The main number is how many of those are reconciled.
 
-   Who: whoever may change the settings of a listing, as in Arbitrage (settable, portfolio.js), and of a bank whoever made the connection to it or runs a space it is shared with. */
-const mench = require('../interactions'), together = require('../together'), rules = require('../rules'), often = require('../often'), M = require('./7930782.match'), bank = require('./7930782.words'), MENU = require('./7930782.menus'), { dayNo, dayOf } = require('./7930787.pace');
+   Who: whoever may change the settings of a listing, as in Arbitrage (settable, apps/3900176.js), and of a bank whoever made the connection to it or runs a space it is shared with. */
+const mench = require('../interactions'), together = require('../together'), rules = require('./7949897.rules'), often = require('../often'), M = require('./7930782.match'), bank = require('./7930782.words'), MENU = require('./7930782.menus'), { dayNo, dayOf } = require('./7930787.pace');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL } = require('../ids');
 const N = Number, low = s => String(s ?? '').toLowerCase().replace(/^[@#]/, ''), line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
@@ -36,7 +36,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
 
-  // the payout rules there are, as the arithmetic reads them. `channels`: every channel, by its entity, with the key bookings.js knows it by (portfolio.js)
+  // the payout rules there are, as the arithmetic reads them. `channels`: every channel, by its entity, with the key apps/3900264.bookings.js knows it by (apps/3900176.js)
   const terms = async (at, channels) => (await rules.read(q, { of: at.rules, when: new Map([[at.nights, 'nights']]), does: new Map([...at.terms, ...[...channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: await byWhom() })).filter(r => !r.odd.length).map(M.ruleOf);
   /** For Today (apps/7970729.js): the keys of the channels whose guests pay the host themselves: a payout rule says that their money comes through Stripe, and none that it comes into the bank. Every other channel was paid by its guest and
       pays the host later, and of one no rule names nobody knows @param {Map<number, { key: string }>} channels */

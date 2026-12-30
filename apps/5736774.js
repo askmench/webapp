@@ -2,7 +2,7 @@
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
 const mench = require('../interactions');
-const answersOf = require('../answers'), born = require('../born'), leftmenu = require('../leftmenu'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
+const answersOf = require('./6016312.answers'), born = require('../born'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
@@ -23,7 +23,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
   async function entity(site, handle, me, tab, before, only) {
     // An entity's id in place of its handle (/@43017): it leads to the entity's own address. A handle always holds a
     // letter, so a number is never one.
-    // The id of an entity since merged into another leads to that one, as the handles it had do (merge.js).
+    // The id of an entity since merged into another leads to that one, as the handles it had do (apps/7688806.js).
     if (/^\d{1,18}$/.test(String(handle))) {
       let [byId] = await mench.entities(q, { id: handle }, 'handle');
       if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await mench.entities(q, { id: into }, 'handle'); }
@@ -42,7 +42,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const shut = await listedPrivate(), SAID = `l.entity_in <> ALL('{${[...shut].join(',')}}'::bigint[])`, NOBODY = !every && shut.has(Number(u.id)) ? ' AND FALSE' : '';
     // a link is read only where the reader can open the intents on its ends: an intent with a limit keeps its links to itself
     const MAY_INTENT = col => own || any ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = ${col} AND ${SEEN}))`;
-    // a member's own left menu, and what they pinned in it, is in no list: neither of what they made or did, nor on what they pinned (leftmenu.js)
+    // a member's own left menu, and what they pinned in it, is in no list: neither of what they made or did, nor on what they pinned (apps/3904759.js)
     const menus = Number(await born.idOf(q, leftmenu.KINDS.own).catch(() => 0)) || 0, apart = leftmenu.unlisted(menus);
     const QUIET = await social.unheard(me);                 // what somebody wrote whom the reader muted or blocked, or who blocked them, is among no mentions
     // what the code knows how to list: who may see it, what it is made of ($1 the entity, $2 the entry's types, $3 the types that limit an intent), and its order
@@ -107,7 +107,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
         !own && may(me, 'MayEraseEntities') ? erasable(Number(u.id)).catch(() => false) : false]);                            // an AI model with a last day: when, and who answers in its place
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
-      if (mine) out.runs = (await spacesApp.runsSpace(me, u).catch(() => false)) || undefined;      // a space or a site they run: they are offered to edit it too, as the server lets them (manage.js, `owns`)
+      if (mine) out.runs = (await spacesApp.runsSpace(me, u).catch(() => false)) || undefined;      // a space or a site they run: they are offered to edit it too, as the server lets them (apps/31912.js, `owns`)
       out.file = files.get(Number(u.id)) || null;
       if (aiState) out.ai = aiState;
       out.social = around;

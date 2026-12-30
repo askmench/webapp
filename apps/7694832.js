@@ -17,7 +17,7 @@
 // guardrails, and written on Mench with what it took. No word of an intent asks for either: only the reference does.
 //
 // Check This Answer (@CheckAnswer, in an intent's dropdown and under an answer): one press of whoever an answer was written for has a model of another maker check
-// it (ai.js, checkAnswer). No reply is written in the member's name: the check is the model's own intent under the answer, and references @AIReview, which is
+// it (apps/3467924.js, checkAnswer). No reply is written in the member's name: the check is the model's own intent under the answer, and references @AIReview, which is
 // how it is known. Each idea of it begins with the words it is about, in quotation marks, and those are marked in the answer (checksOf).
 // The model whose answer is replied to is not asked beside the command (it would be reviewing itself), unless the intent
 // references its AI app.
@@ -28,7 +28,7 @@ const { idsOf } = require('../born');
 
 const N = Number;
 const BORN = { app: 'ModelArena', review: 'AIReview', consensus: 'AIConsensus' };
-const ASKS = { aireview: 'review', aiconsensus: 'consensus' };      // what ai.js is told an intent asks, by the handle each command was born with (as harness.ASKS)
+const ASKS = { aireview: 'review', aiconsensus: 'consensus' };      // what apps/3467924.js is told an intent asks, by the handle each command was born with (as harness.ASKS)
 const MOST = require('../numbers')({ answers: 'AnswersComparedAtOnce', each: 'CharactersReviewedOfAnAnswer', shown: 'CharactersShownOfAnAnswer', list: 'ComparisonsListed',
   read: 'AnswersReadForComparisons', title: 'CharactersInTheTitleOfAComparison' });
 

@@ -165,7 +165,7 @@
   }
 
   /* ---------- a check, in a window ---------- */
-  /* Which home, and of each of its items whether it is there: all of it, none of it, or how many. It asks in the words of the tree of intents it is on Mench (forms.js), where the reader may read it. `task`: the one that asks for it, whose home is no
+  /* Which home, and of each of its items whether it is there: all of it, none of it, or how many. It asks in the words of the tree of intents it is on Mench (apps/6016312.trees.js), where the reader may read it. `task`: the one that asks for it, whose home is no
      question then */
   const ck = { home: null, items: null, task: '', asks: null, bad: '', busy: false }, ckAsk = (part, own) => { const q = ((ck.asks || [])[0] || {})[part]; return q ? esc(q.t) : own; }, ckHint = (part, own) => { const q = ((ck.asks || [])[0] || {})[part]; return q ? (q.about ? sapText(q.about) : '') : own; };
   const ckFull = i => i.should ?? (i.now || 1);      // all of it is there: as many as there should be, or as there were last time

@@ -191,7 +191,7 @@ const KINDS = () => ['Listings', 'Reservations', 'Guests', 'HomeOwners', 'TeamUs
 /* q, write and add as 3900164.js has them; home(): the site itself; ids(): the lists by birth; said: the connectors described (3900164.said.js); conns(which): the connections to the apps `which` says yes to; typed(connection): what was typed
    for one, by the field it was typed in; signed(connection): what one that is signed in is asked with, { token, renew, creds }; holding(connection): what the listings here hold; keeper(any): the connection to Claude Code that is
    asked, of somebody who may approve connectors, or `any`, one that needs a new key too; client(connection), fared(connection, error): it is asked, and how that went; who(action): who may; create(text, options): a task of the
-   site's own; publish(text, edit): an intent of the site's own, or a new version of it; reads: the AI models of a member's own that look things up (ai.js): { who(me, brief), write(me, x) }; repo: the repository a run works in */
+   site's own; publish(text, edit): an intent of the site's own, or a new version of it; reads: the AI models of a member's own that look things up (apps/3467924.js): { who(me, brief), write(me, x) }; repo: the repository a run works in */
 module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed, holding, need, keeper, client, fared, who, create, publish, reads, repo, now = Date.now }) => {
   const WORD = 'u.id, u.handle, u.name, split_part(coalesce(u.bio, \'\'), E\'\\n\', 1) AS about';
   const app = r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, about: r.about || '' });

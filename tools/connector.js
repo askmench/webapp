@@ -1,4 +1,5 @@
 // #!/usr/bin/env node
+// https://mench.com/@3900164 Connectors
 // Says whether a file describes a connector that can work (apps/3900164.said.js), and how it is understood: for whoever writes one where mench.com is not at hand, such as Claude Code (apps/3900164.builds.js).
 //
 //   node tools/connector.js connector.md

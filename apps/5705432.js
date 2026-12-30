@@ -2,7 +2,7 @@
 // App 5705432 on mench.com: Auto (@Auto).
 // @Auto: which model answers an intent, chosen by fixed rules, with no AI and no tokens.
 //
-// Nothing here reads Mench or asks a service: ai.js hands these rules what Mench holds (the versions a member's
+// Nothing here reads Mench or asks a service: apps/3467924.js hands these rules what Mench holds (the versions a member's
 // keys can use, each with its price under @InputPrice and @OutputPrice and its score as All Models adds it up) and what
 // the intent is (its words, what it shows, the tree it starts, whether it acts through a connection), and is handed back
 // one model and the reason, which the answer says on its own intent.
@@ -22,7 +22,7 @@ const SHARE = require('../numbers')({ light: ['PercentOfTheBestForALightIntent',
 const WRITES = require('../numbers')({ light: 'TokensALightAnswerWrites', standard: 'TokensAUsualAnswerWrites', heavy: 'TokensAHeavyAnswerWrites' });    // the output tokens an answer of each weight is taken to write
 const TAKES = require('../numbers')({ rules: 'TokensTheRulesTake', file: 'TokensAPictureTakes' });                         // the tokens the protocol's rules take before any question, and a picture
 
-// What an intent asks for. No word of it is read for that: a need is said by an AI command the intent references (harness.js:
+// What an intent asks for. No word of it is read for that: a need is said by an AI command the intent references (apps/5705434.js:
 // @MakePicture, @MakeVideo, @WebSearch), handed here as `asks`, and no word is read. `videos`: how many the intent shows,
 // which is what it shows and not what it says.
 function needs(asks, { videos = 0 } = {}) {
@@ -39,7 +39,7 @@ function needs(asks, { videos = 0 } = {}) {
 const CODE = /```|^\s*(?:function\b|class\b|def\b|import\b|SELECT\b|const\b|let\b|var\b|#include\b|public\b|private\b).*[({;:]\s*$/m;
 function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, thread = 0, acts = false, deep = false, quick = false } = {}) {
   const t = String(text || ''), size = chars === null ? t.length : N(chars) || 0;
-  // why: which test decided, as a word ai.js says in Mench's own text for it
+  // why: which test decided, as a word apps/3467924.js says in Mench's own text for it
   if (deep) return { weight: 'heavy', why: 'deep' };
   if (quick) return { weight: 'light', why: 'quick' };
   const why = acts ? 'acts' : tree >= 6 ? 'tree' : size >= 6000 ? 'long' : videos > 0 ? 'video' : CODE.test(t) ? 'code' : '';

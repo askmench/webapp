@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // The shared endings of the web's addresses, brought up to date for Mench for Chrome (extension/suffixes.js).
 //
 //   node tools/suffixes.js            reads the list where it is published (publicsuffix.org) and writes the file

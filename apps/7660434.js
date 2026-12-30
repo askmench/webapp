@@ -33,7 +33,7 @@ const { made } = require('../memory');
 const { onList } = require('../listed');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { idsOf } = require('../born');
-const answers = require('../answers');                         // an intent that asks for a signature and for other things: the signature is what the link says that its member went through, each of the others a link of its own
+const answers = require('./6016312.answers');                         // an intent that asks for a signature and for other things: the signature is what the link says that its member went through, each of the others a link of its own
 
 const { MENTION, REMOVAL, WENT, GRANT, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const BORN = { app: 'Agreements', form: 'AgreementSign' };

@@ -1,3 +1,4 @@
+  // https://mench.com/@2738 MENCH
   /* ---------- shell and routing ---------- */
   let appsOpen = '';                                         // an app the Apps page is to ask for as it opens (its address was typed with nothing to open on)
   // What an app opened on stood in a field of its address before every app said it the same way (appOn, page/start.js). A link that was written so still leads there, and
@@ -49,7 +50,7 @@
   // Every entry is an entity on Mench, or an intent, and is named, drawn and addressed by it (menuDraw, below)
   /* The menu folds to its icons, and it stays as the reader left it on every page: open stays open and folded stays folded
      whichever entry is opened, Tasks and Messages among them. Only its own control changes it. A small screen shows it
-     folded, or as the bar at the foot, whatever is kept. A member's is kept with them (@FoldedMenus, keeps.js), the same on every
+     folded, or as the bar at the foot, whatever is kept. A member's is kept with them (@FoldedMenus, apps/5736774.keeps.js), the same on every
      device; a visitor's in this browser. */
   let chromeAt = '', chromeMenu = { drawn: false, fold: null, foot: null, now: [], std: [] };      // what Mench's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
@@ -83,11 +84,11 @@
   document.addEventListener('change', e => { const r = e.target; if (!r.matches || !r.matches('[data-dph="Appearance"] input[data-look]') || !r.checked) return; lookTry = r.dataset.look; lookSet(lookTry); });
   document.addEventListener('close', e => { if (lookTry === null || !e.target.matches || !e.target.matches('dialog')) return; lookTry = null; setTimeout(async () => { const r = await get('/api/me').catch(() => null); if (r) ME = r.entity; lookOwn(); }, 300); }, true);
   /* The header font, the body font and the size of the text: a member's choices in their profile, and where they made
-     none the site's own, each an option Mench says how to draw (fonts.js). The server puts the reader's design in
+     none the site's own, each an option Mench says how to draw (apps/42582.fonts.js). The server puts the reader's design in
      the page as it sends it; this keeps the page in step when the member signs in or out, when a choice is saved here
      or anywhere else, and while one is tried in the editor before it is saved. */
   let designTry = null, designSeen = null, designAll = null;
-  // the rules a design comes to: the same text the server writes (fonts.js, rules)
+  // the rules a design comes to: the same text the server writes (apps/42582.fonts.js, rules)
   const designRules = d => { const root = (d.head ? '--head:' + d.head.css + ';' : '') + (d.body ? '--font:' + d.body.css + ', system-ui, -apple-system, "Segoe UI", sans-serif;' : '') + (d.size && d.size.scale !== 1 ? '--fs:' + d.size.scale + ';' : '');
     return (d.colors || '') + (root ? ':root{' + root + '}' : '') + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}' : '')
       + (d.size && d.size.scale < 1 ? '@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}}' : ''); };
@@ -120,7 +121,7 @@
     designTry = { ...(designTry || {}), [o.kind]: o }; designOwn(); });
   document.addEventListener('close', e => { if (!designTry || e.target.id !== 'dlg') return; designTry = null;      // the editor itself, not a question asked over it
     setTimeout(async () => { const [me, site] = await Promise.all([get('/api/me').catch(() => null), get('/site.json').catch(() => null)]); if (me) ME = me.entity; if (site && site.design !== undefined) SITE.design = site.design; designOwn(); }, 300); }, true);
-  // whether this member may change a left menu here, their own, a space's or the site's: the server says (leftmenu.js rights)
+  // whether this member may change a left menu here, their own, a space's or the site's: the server says (apps/3904759.js rights)
   const menuMine = () => !!ME && !ME.viaKey;
   function tools() {
     let box = document.querySelector('.railtools');
@@ -231,7 +232,7 @@
   }
   function menuDraw(name) {
     skipLink();
-    /* The left menu is Mench's: every entry of it, and every button around it, is an entity placed in a list there (leftmenu.js), so its entries, their order,
+    /* The left menu is Mench's: every entry of it, and every button around it, is an entity placed in a list there (apps/3904759.js), so its entries, their order,
        their names and their covers are changed there. The page holds no list of its own: a Mench without one has no menu. */
     const listed = LEGEND.leftMenu || [], role = k => listed.filter(e => e.says && e.says[k]);
     const plain = e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot;
@@ -249,7 +250,7 @@
     const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
     // a pinned entity is its picture and name, a pinned intent its hashtag, or its title where that says nothing (under the picture of the AI app it references, where it does), and one an app opens is under the picture of that app
     const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.name.replace(/^#/, '') : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
-    /* Which menu it is: the closest, with what the member pinned and sorted themselves over it. The server says it (leftmenu.js): theirs
+    /* Which menu it is: the closest, with what the member pinned and sorted themselves over it. The server says it (apps/3904759.js): theirs
        (ME.menu.list), else the site's (SITE.menu.list, the same for everybody, so what its reader is not shown is left out here), and where
        there is neither, everyone's, which is Mench's own list. An entry keeps what Mench's list calls it here. Then the
        member's profile, last. */

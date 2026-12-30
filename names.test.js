@@ -1,3 +1,4 @@
+// https://mench.com/@3904955 Test Cases
 // Every name a file uses is declared: in it, or by what runs it. A function taken out while something still calls it, or a name spelled
 // otherwise, fails here and not in front of whoever presses the button. Run: node names.test.js
 'use strict';

@@ -1,10 +1,10 @@
 // App 44403 on mench.com: New (@New, born @NewIdea). What Mench is, in full: https://mench.com/about
-// A draft before it is published: the things and the hashtag an AI model of its writer reads in it, and what an answer to it would be made of, counted (sendpreview.js).
+// A draft before it is published: the things and the hashtag an AI model of its writer reads in it, and what an answer to it would be made of, counted (apps/7724804.js).
 'use strict';
 const mench = require('../interactions');
 const Sx = require('../say');
-const often = require('../often'), { BORN, idsOf } = require('../born'), harness = require('../harness'), guardRules = require('../guard'), ranking = require('../rank'), replying = require('../replies'), { ASKING } = replying;
-const commands = require('../commands'), talks = require('../conversation'), givenTo = require('../given'), route = require('./5705432'), { sized } = require('../severalais'), { has, LATEST, EACH, ALLOWS } = require('../aimakers');
+const often = require('../often'), { BORN, idsOf } = require('../born'), harness = require('./5705434'), guardRules = require('./5706500'), ranking = require('./5710276'), replying = require('./3467924.replies'), { ASKING } = replying;
+const commands = require('./7661794'), talks = require('./7723776.conversation'), givenTo = require('../given'), route = require('./5705432'), { sized } = require('./5706584'), { has, LATEST, EACH, ALLOWS } = require('./3467924.makers');
 const { INCLUDE, NEXT, TOP_MODELS: ALL } = require('../ids'), HOUR = require('../numbers')({ drafts: 'DraftsReadAnHour', named: 'DraftsNamedAnHour' }), MENTION_KIND = 'mentions', N = Number;
 const skill = require('../skills').reads({
   FindWhatADraftNames: { needs: 'words, files', may: 'most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"'], both: true }
@@ -58,7 +58,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     if (!got || got.error || !String(got.text || '').trim()) { log('[ai] a draft of member ' + me.id + ' was not read by @' + app.handle + ' (' + model + '): ' + String((got && got.error) || 'no answer').slice(0, 160)); return none('answer'); }
     const raw = g.mask.back(String(got.text)), named = ranking.thingsOf(raw);
     const by = await modelEntity(site, app, model, h.key);
-    // each thing, looked up: the entity of that name (things.js), and an intent of that hashtag
+    // each thing, looked up: the entity of that name (apps/7880057.js), and an intent of that hashtag
     const keys = named.map(t => ranking.key(t.name)), has = things ? await things.pick(named, { me, never: new Set([...await noNames(), ...refs.map(u => N(u.id))]), people: 'any' }) : [];
     const intents = keys.length ? await q(`SELECT p.hashtag, ${pub.TITLE ? pub.TITLE('p.body') : "split_part(p.body, E'\\n', 1)"} AS title FROM mench.intents p WHERE lower(p.hashtag) = ANY($1) AND ${OPEN.replace('$L', '$2')} LIMIT 12`, [keys, LIMITS]).catch(() => []) : [];
     const out = named.map((t, i) => ({ t, u: has[i] })).filter(({ t }) => !refs.some(u => ranking.key(u.handle) === ranking.key(t.name) || ranking.key(u.name) === ranking.key(t.name)))
@@ -129,7 +129,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     return { ok: true, handles: [...new Set(handles)], made: done.made };
   }
 
-  /* ---------- the connections line (acts.js, lineFor) ----------
+  /* ---------- the connections line (apps/5699954.js, lineFor) ----------
      "Every time I send an AI a message, how can I make sure that, in maybe a one-liner overview, they know all the
      connections that I have and what they can do with it (given the permission settings that they have)? ... The context
      provider has to make sure those are included." He then chose, in a form: the line on every answer to an intent he writes
@@ -160,7 +160,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     return keep({ text: line.text, n: line.n, chars: line.chars, list: line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, space: c.space || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })), keys: keys.length });
   }
 
-  /* ---------- What an intent would be answered with (sendpreview.js) ----------
+  /* ---------- What an intent would be answered with (apps/7724804.js) ----------
      Before an intent that asks an AI is published its writer sees who would answer, what each would be told and what that is
      taken to cost. What follows reads Mench as publishing the draft would have it answered, and stops there: no model is asked, no token is spent, and nothing is
      written, not even what the page shows of an app (`last`). A draft has no links yet, so what it references is read
@@ -226,7 +226,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // a key shared with a space the draft names stands in for its writer's own, for the apps it covers
     const spaces = d.entities.length ? await spacesAmong(me, d.entities) : []; for (const t of (agent && agent.spaces) || []) if (!spaces.some(w => w.id === t.id)) spaces.push(t);
     const shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
-    // the writers of the intents it replies to (replies.js)
+    // the writers of the intents it replies to (apps/3467924.replies.js)
     const again = new Map();
     { const wrote = replied.length ? replying.plans(replied, await writersOf(replied, all).catch(() => [])) : [], reached = new Set(), missed = [];
       for (const w of wrote) { const app = all.find(a => a.id === w.app); if (!app || !app.service) continue;
@@ -270,7 +270,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     const { them, tree, over, files } = await broughtBy(me, d), heard = await talkTold(null, over), aboveIds = new Set(over.ids);
     const above = heard.intents.map(n => ({ intent: n.hashtag, by: n.by, title: n.words.split('\n')[0].replace(/[@#]/g, '').slice(0, 120), short: n.short || undefined }));
     const book = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? agentRules.roleText(agent, notebook) : '';
-    // the entities it references, and what an answer would be told of each (context.js), and its member's connections
+    // the entities it references, and what an answer would be told of each (apps/7723776.context.js), and its member's connections
     const got = await context.of({ me, p: { id: 0 }, text, said: heard.text, them, also: [...over.ids, ...tree.ids], over: over.ids, drafted: d.links, agent, depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length ? null : await lineFor(me, { them, spaces, agent, never });
     const tells = runs.length ? [] : askedSays(asks, (ready[0] || {}).app || { service: {} }, me);      // what its commands say to the model, by the first that would answer
     const parts = [

@@ -99,7 +99,7 @@ t('an intent the site writes once is found by the index of names, never by readi
   const asked = [], q = async (sql, [tags]) => { asked.push(tags.join(' ')); return tags.includes('#about') ? [{ line: '#about', id: '5' }] : []; };
   for (const tags of [['about'], ['About', 'notyet'], ['notyet'], ['about']]) await born.intentsOf(q, tags);
   assert.deepStrictEqual(asked, ['#about', '#notyet', '#notyet'], 'one that was found is not looked for again, and one that was not is'); assert.deepStrictEqual([...await born.intentsOf(q, ['notyet', 'about'])], [['about', 5]]);
-  for (const f of ['apps/3467947.js', 'saidapp.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every intent to find one');
+  for (const f of ['apps/3467947.js', 'apps/7938657.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every intent to find one');
 });
 
 line.then(() => console.log('born: ' + passed + ' tests passed'));

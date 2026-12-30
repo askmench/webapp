@@ -2,7 +2,7 @@
 'use strict';
 /* Money is in cents and a day is a number, so nothing is rounded.
 
-   A stay      { id, ch, on, up, a, z, b, nights, cur, due, fee, terms, got }: its channel, by the key bookings.js gives it; the listing it is on and that one's multi-unit; the days it begins, ends and
+   A stay      { id, ch, on, up, a, z, b, nights, cur, due, fee, terms, got }: its channel, by the key apps/3900264.bookings.js gives it; the listing it is on and that one's multi-unit; the days it begins, ends and
                was booked; what the host is to be paid for it, and what its PMS says the channel keeps; when that money may come (termsFor); and what came of it already
    A payment   { id, via, day, cents, cur, acct, who, on, by, names }: through the bank or through Stripe; the account it came into; the channel that paid it, by the words of the bank; the listing it
                names; whose it is, as its service tells one payer from another; and the stays it names itself
@@ -17,7 +17,7 @@
    A sum is only taken for true where so few were tried that one would seldom fit by chance (`chance`, of a hundred). Where money fits but for what may have come off, or fits late, a person decides. */
 const N = Number, sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
 
-/* What a payout rule says (rules.js), as this file reads it: its channels, where the money comes in (`via`), how many days after check-in or check-out it is sent, how many days it may take, how much
+/* What a payout rule says (apps/7949897.rules.js), as this file reads it: its channels, where the money comes in (`via`), how many days after check-in or check-out it is sent, how many days it may take, how much
    may come off, and how many days lie between its parts */
 function ruleOf(r) {
   const to = k => { const d = r.does.find(x => x.key === k); return d ? d.to ?? 0 : null; };

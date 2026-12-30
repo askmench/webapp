@@ -1,7 +1,7 @@
 // App 5736954 on mench.com: Recently Created (@RecentlyCreated).
 // Every entity and intent a member created, newest first.
 'use strict';
-const born = require('../born'), pub = require('../publish'), leftmenu = require('../leftmenu');
+const born = require('../born'), pub = require('../publish'), leftmenu = require('./3904759');
 
 module.exports = ({ IS_FILE, ownWords, q }) => {
   async function createdBy(me, before, n, { only = '', noFiles = false } = {}) {      // only: 'entities' or 'intents'; noFiles: a file a member sent is an entity too, and Drive counts it among the files

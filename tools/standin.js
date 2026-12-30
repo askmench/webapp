@@ -1,8 +1,9 @@
 // @ts-check
+// https://mench.com/@3904955 Test Cases
 // A test stands in for the database: it is asked in the forms interactions.js asks and writes in, and answers from rows of its own. Both forms are read here.
 // What Mench is, in full: https://mench.com/about
 //
-//   const { fits, writes } = require('../tools/standin');
+//   const { fits, writes } = require('./standin');
 //   links.filter(fits(sql, args))                          the rows a question is about, by its plain conditions; a rule in it (EXISTS, OR) is left to the test
 //   entities.filter(fits(sql, args, 'u'))                  the same for a table it reads beside, by its letter
 //   writes(sql, args, c => { made.push(c); return 100; })     each interaction a statement writes, { site, by, type, entity_in, …, replaces }, in its order: gives the id of

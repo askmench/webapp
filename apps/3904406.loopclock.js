@@ -5,7 +5,7 @@
 // a restart once the server is back", and "A loop cut off by a deployment isn't rerun. Fix that issue so that, when that
 // happens, the loop can be rerun and detect that it's been cut off".
 //
-//   once      A run is claimed first (claims.js): a lock in the database, on the one connection its server keeps for its
+//   once      A run is claimed first (apps/6172865.claims.js): a lock in the database, on the one connection its server keeps for its
 //             claims, held until the run has said how it ended. Another server that reaches for the same loop meanwhile
 //             (the old and the new side by side at every deploy, or several if the service is scaled out) passes it over.
 //   owed      Whether a loop is owed a run is read from Mench, not from what a server remembers: it is owed the
@@ -38,7 +38,7 @@ const keyOf = intent => 'mench-loop-' + intent;                   // the name of
 const at = minute => new Date(minute * 60000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const took = ms => (ms < 1000 ? Sx('SayMs502x', "{} ms", Math.max(0, Math.round(ms))) : ms < 90000 ? Sx('SayS4n1c', "{} s", (ms / 1000).toFixed(1)) : Sx('SayMin1ukc', "{} min", Math.round(ms / 60000)));      // how long a run took, said shortly
 
-// now(): the time. log(line), error(line). claims: claims.js. cron: apps/3904406.cron.js. loops: apps/3904406.js (how a view reads).
+// now(): the time. log(line), error(line). claims: apps/6172865.claims.js. cron: apps/3904406.cron.js. loops: apps/3904406.js (how a view reads).
 // open: for how many minutes a view that says "under way" may stand before it is a leftover. ready(): has the server
 // started. stopping(): was it asked to stop. And how Mench is read and written:
 //   loopsOf()            → [{ intent, hashtag, spec, creator, version }]: every loop with a schedule that reads

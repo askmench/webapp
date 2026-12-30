@@ -1,3 +1,4 @@
+  // https://mench.com/@7754579 Sort followers
   /* Sort followers (55 at most, one thin line each, in a window as tall as the screen): who follows an entity, put in order by
      hand. The newest first, by name or by handle with one press, or row by row (drag, or the arrows); Save numbers them 1, 2,
      3 ... on Mench, and every list of them reads that order. Reset order makes them unsorted again: the newest first. */
@@ -17,7 +18,7 @@
     };
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SaySortTheFollowersOf8ec7', "Sort the {followers} of {}", esc(r.entity.name)) + '</b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<p class="dim">' + (r.sorted ? Hx('SayInTheOrderYouSet2fi9', "In the order you set.") + ' ' : Hx('SayNewestFirstAsTheyHaveAlwaysBeen4s91', "Newest first, as they have always been.") + ' ') + Hx('SayDragARowOrUseItsArrowsOrPutThemAllInOneOrder9pcg', "Drag a row, or use its arrows; or put them all in one order:") + '</p>'
-      // the orders a whole list can be put in are Mench's (@SortFollowersBy, menus.js), each under its own name
+      // the orders a whole list can be put in are Mench's (@SortFollowersBy, apps/7748583.js), each under its own name
       + '<div class="sby" role="group" aria-label="' + esc(W('SortFollowersBy')) + '">' + menuChoices('SortFollowersBy').map(e => '<button type="button" class="btn line small" data-sby="' + esc(e.key) + '">' + esc(e.name) + '</button>').join('') + '</div>'
       + '<ol class="slist"></ol><p class="err" data-msg role="status"></p>'
       + '<div class="dfoot">' + (r.sorted ? '<button type="button" class="btn line" data-sreset>' + Hx('SayResetOrder', "Reset order") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveOrder', "Save order") + '</button></span></div></form>';

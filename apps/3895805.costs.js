@@ -4,8 +4,8 @@
 const mench = require('../interactions');
 const Sx = require('../say');
 const listOrder = require('../listorder');
-const { BORN, idsOf } = require('../born'), harness = require('../harness'), guardRules = require('../guard'), route = require('./5705432');
-const { PAYS, ASKS, SAID } = require('../tally'), { INCLUDE, PIN_ENTITY, REMOVAL, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
+const { BORN, idsOf } = require('../born'), harness = require('./5705434'), guardRules = require('./5706500'), route = require('./5705432');
+const { PAYS, ASKS, SAID } = require('./3895805.tally'), { INCLUDE, PIN_ENTITY, REMOVAL, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
 const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId }) => {
   const { Say, Refuse } = pub;
@@ -54,7 +54,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   }
   // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from Mench:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost entity.
-  // `range`: { from, to, tz } (ranges.js). The answers written from one instant up to another, either left open, and the
+  // `range`: { from, to, tz } (apps/3904641.js). The answers written from one instant up to another, either left open, and the
   // time zone whose days and months they are counted by. Without one: everything, by the days of UTC.
   async function spent(me, range = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -231,12 +231,12 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     });
   }
 
-  /* ---------- the harness (harness.js, apps/5705432.js) ----------
+  /* ---------- the harness (apps/5705434.js, apps/5705432.js) ----------
      Which model answers, what answers may cost, and who answers when an app cannot: each a choice its member makes under
      @AIHarness, read here from the links that place them under its options and fields, and each thing decided for them
      said on the answer it was decided for. Nothing below asks an AI anything. */
   // What a member chose: { policy: balanced | lowest | best, fallback, day, month (US dollars, or null), over: stop | cheapest }
-  // `intent`: the intent, or intents, being answered (an id, a list of them, or { rows } for a draft): what it says of a setting holds over the member's own (harness.js, settings)
+  // `intent`: the intent, or intents, being answered (an id, a list of them, or { rows } for a draft): what it says of a setting holds over the member's own (apps/5705434.js, settings)
   async function harnessOf(me, intent) {
     const B = harness.BORN, at = await idsOf(q, [...harness.CHOSEN, ...Object.keys(harness.TWINS), B.lead]), ids = Object.values(at).filter(id => id !== at[B.lead]);
     // the AI app chosen to go first in a ranking (@AIOrchestrator): this entity is placed under one of the field's choices (the
@@ -303,7 +303,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   }
   /* ---------- the limits on one AI app and on one model (AI Settings) ----------
      A member's limit on an app or a model is what @AIAppBudget or @AIModelBudget says of them (listed.js): its number the app or
-     the model, its value the most its answers may cost in any 30 days, in US dollars (harness.js LIMITS). The newest stands. What each app and
+     the model, its value the most its answers may cost in any 30 days, in US dollars (apps/5705434.js LIMITS). The newest stands. What each app and
      each model cost is read back from the answers in US dollars, as paidBy reads the whole: by the version or model that
      wrote each answer, and the app that lists it. Kept twenty seconds, and cleared when an answer is written. */
   const eachPaid = new Map();
@@ -386,7 +386,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set, true), at = await idsOf(q, [harness.BORN.profile, harness.BORN.auto, harness.BORN.guard]);
     const named = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover`))[0] || null : null;
-    // the member's guardrails (guard.js), as AI Usage says them: which masks are on by the names Mench gives them, and how many words each list holds (never the words)
+    // the member's guardrails (apps/5706500.js), as AI Usage says them: which masks are on by the names Mench gives them, and how many words each list holds (never the words)
     const gs = await guard.of(me).catch(() => null), gu = gs ? gs.entities : {};
     const rules = !gs ? null : { profile: await named(at[harness.BORN.guard]), masks: guardRules.KINDS.filter(k => gs.kinds.has(k) && gu[k]).map(k => ({ handle: gu[k].handle, name: gu[k].name })),
       lists: [['words', gs.words], ['never', gs.never], ['neverAnswer', gs.neverAnswer]].filter(([k]) => gu[k]).map(([k, list]) => ({ handle: gu[k].handle, name: gu[k].name, count: list.length })), mask: gu.mask ? { handle: gu.mask.handle, name: gu.mask.name } : null };

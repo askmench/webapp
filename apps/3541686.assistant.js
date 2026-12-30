@@ -19,13 +19,13 @@
 'use strict';
 const crypto = require('crypto');
 const mench = require('../interactions');
-const born = require('../born'), often = require('../often'), phrases = require('../phrases'), spaces = require('../spaces'), zones = require('../zones');
+const born = require('../born'), often = require('../often'), phrases = require('./3901966.phrases'), spaces = require('../spaces'), zones = require('../zones');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({                     // what a model is told, as Mench has it
   AnswerWhoeverWritesOrCalls: { needs: 'company, number', may: 'call, way, texts, by text, agent, about, skills, withheld, facts, today, proved, known, several, other name, stranger, away, name, member, member name, ours', lists: { turns: 'gap?, them, person?, spoken?, words', 'stays?': 'home, in, out', 'space?': 'words, when?' },
     holds: ['"reply"', '"person"', '"danger"', '"by_text"', '"end"', '"language"'], both: true },
   KnowWhatLetsSomebodyIn: { lines: { 'lets somebody in': '' } } });
-const { fit } = require('../conversation');
+const { fit } = require('./7723776.conversation');
 const { means } = require('../theirwords');                    // who asks to be written to no more, and what a machine sent, in the words Mench lists
 const T = require('./42935'), W = require('./20382');
 const { PmsError } = require('./43017');
@@ -121,7 +121,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     const ais = new Set(rows.filter(u => of.has(N(u.id))).map(u => String(u.handle).toLowerCase())), since = f && f.row ? await inbox.turnOf(f) : {};
     return { ais, turn: { ...whoseTurn(items, { ais, ...since }), person: since.person || 0 } };
   }
-  /* What it is told, and what it said of it: { got (ai.js, converse), said (readAnswer), who } or { reading: true } while the bookings are still being read.
+  /* What it is told, and what it said of it: { got (apps/3467924.js, converse), said (readAnswer), who } or { reading: true } while the bookings are still being read.
      `turns`: what was said so far, the oldest first; `call`: they are on the phone; `bytext`: what was asked on a call is answered by text */
   async function ask({ r, space, me, answers, driver, our, their, name = '', turns, ais, call = false, bytext = false, cantext = false, patient = true }) {
     const { portfolio, genie } = homes(), company = await named(space, Sx('SayThisBusiness10xm', "this business")), p = genie ? await genie.place(me, space).catch(() => null) : null, conns = p ? p.conns : null;
@@ -185,7 +185,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     const x = await ask({ r, space, me: c.me, answers, driver, our, their, name: at.name, turns, ais: c.ais, bytext, patient: tries < AGAIN.times });
     if (x.reading) { if (!bytext) soon(at, tries + 1); else later(() => answer(at, { bytext, tries: tries + 1 }).catch(() => {}), AGAIN.wait * pace); return false; }
     const { got, said, who, company } = x;
-    if (got.error && got.held) {      // a guardrail of its member held the answer back (guard.js): nothing is sent, and what it took is written as a note of the thread
+    if (got.error && got.held) {      // a guardrail of its member held the answer back (apps/5706500.js): nothing is sent, and what it took is written as a note of the thread
       await write(at, { ...signed(got), id: noted(), side: 'note', how: Sx('SayNotSent', "Not sent"), words: '(' + got.error + ')' });
       inbox.forget(); moved();
       log('[msg] the assistant of connection ' + connId + ' wrote an answer that a guardrail of its member held back');

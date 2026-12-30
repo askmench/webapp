@@ -1,3 +1,4 @@
+  // https://mench.com/@5736774 Profile
   /* ---------- a profile's lists: intents, the intents that mention it, what it did, and the entities above and below it ---------- */
   const storedAs = r => r.stored ? '<code class="dim" title="' + Hx('SayHowMenchStoresIt5okk', "How {Mench} stores it") + '">' + esc(r.stored) + '</code>' : '';
   // a private value this reader may read (an administrator, or the connection's own members) is shown with a lock beside it

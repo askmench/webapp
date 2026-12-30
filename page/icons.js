@@ -1,3 +1,4 @@
+  // https://mench.com/@3898679 Interface
   /* ---------- icons: the Font Awesome kit when it loads, a small free set otherwise ---------- */
   let kit = false;
   // An icon is the cover of an entity on Mench: the entity born @Icon and the icon's name (registry.js writes them, under

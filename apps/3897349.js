@@ -35,7 +35,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   const leftOut = async () => { const feed = Number(await born.idOf(q, 'feed')); return [...(await entities.blocked(q, [feed])).get(feed)]; };
   const TELLS = (p, out) => `NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = ${p}.id AND o.entity_in = ANY(${out}) AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
   const IS_OPEN = (p, limits) => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', limits);
-  const MEANT = `(l.type <> ${social.TYPE.repost} OR l.creator = l.entity_in)`;      // of the pins only a member's own: a repost (social.js)
+  const MEANT = `(l.type <> ${social.TYPE.repost} OR l.creator = l.entity_in)`;      // of the pins only a member's own: a repost (apps/3453406.js)
   let feedPool = { at: 0, rows: null };                         // the intents the feed may show, with their worth: see api.timeline
   const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
   // What is trending is worked out from the interactions of the last hours (@HoursThatMakeATrend: a day), which takes several seconds on a Mench of production's size

@@ -7,7 +7,7 @@
 //                  where files are kept, their S3 bucket
 //   What it is for a site that follows the connection (server.js, "the connection a site uses") sends its sign-in codes
 //                  and notices through it (Amazon SES), and the home site keeps its photos and videos in its bucket
-//                  (Amazon S3). server.js and media.js do that with Amazon's own SDK, given the key by keys() below
+//                  (Amazon S3). server.js and apps/12524.js do that with Amazon's own SDK, given the key by keys() below
 //   What is read   onto Mench: the account itself (which entity the key is, in which account), as Stripe's is.
 //                  Nothing else is brought in
 //   When it is made  the key is tried at once: Amazon is asked who it is (STS). Where a bucket is named it is asked

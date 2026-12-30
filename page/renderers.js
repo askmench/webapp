@@ -1,3 +1,4 @@
+  // https://mench.com/@3898679 Interface
   /* ---------- small renderers ---------- */
   const ago = t => { const s = (Date.now() - new Date(t).getTime()) / 1000; if (!(s >= 0)) return ''; return s < 60 ? Tx('SayNow3bn6', "now") : s < 3600 ? Tx('SayM26r3', "{}m", Math.floor(s / 60)) : s < 86400 ? Tx('SayH7zlk', "{}h", Math.floor(s / 3600)) : s < 31536000 ? Tx('SayD9grl', "{}d", Math.floor(s / 86400)) : Tx('SayY2e51', "{}y", Math.floor(s / 31536000)); };
   const secs = x => { const d = Math.round(Number(x || 0) * 10) / 10; return d < 60 ? Tx('SayS4n1c', "{} s", d) : Tx('SayMinS6f9y', "{} min {} s", Math.floor(d / 60), Math.round(d % 60)); };      // seconds of video

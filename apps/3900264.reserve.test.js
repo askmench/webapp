@@ -1,5 +1,5 @@
 // Tests for apps/3900264.reserve.js. Run: node apps/3900264.reserve.test.js
-// Mench (portfolio.js), the connection (apps/3900164.js) and the PMS are stood in for: what is tested is who may make a
+// Mench (apps/3900176.js), the connection (apps/3900164.js) and the PMS are stood in for: what is tested is who may make a
 // booking, what is refused before anything is sent, and that nothing is sent until it is confirmed.
 'use strict';
 const assert = require('assert');

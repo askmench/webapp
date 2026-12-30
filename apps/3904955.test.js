@@ -60,7 +60,7 @@ function world(over = {}) {
     words: () => ({ want: 1087, held: 1087, lists: 47 }), icons: async () => ({ want: 57, missing: [] }), names: async () => ({ want: 240, missing: [], terms: 90, bare: [] }), types: async () => ({ want: 30, missing: [], loose: [] }),
     menuNumbers: async () => ({ counts: 53, unknown: [], silent: [] }), menu: async () => [{ says: {} }, { says: { profile: true } }, { says: { button: true } }, { says: { button: true, visitor: true } }],
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
-    skills: () => ({ at: Date.now(), of: 47, held: 47, missing: [], troubles: [] }), lacking: () => [], pagesHeld: async () => ({ want: 32, missing: [] }), site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench', host: 'mench.com' }),
+    skills: () => ({ at: Date.now(), of: 47, held: 47, missing: [], troubles: [] }), whose: async () => ({ files: 900, entities: 170, strange: [], bare: [] }), lacking: () => [], pagesHeld: async () => ({ want: 32, missing: [] }), site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench', host: 'mench.com' }),
     apps: async () => [{ handle: 'apps', name: 'Apps', cover: '🧩', about: 'The apps', path: '/apps', data: '/api/apps' }, { handle: 'Loops', name: 'Loops', cover: '', about: '', path: '/loops', data: '/api/loops' }, { handle: 'login', name: 'Login', cover: '', about: '', path: '/login', data: null }],
     endpoints: async () => [{ handle: 'APINumbers', name: 'Mench in numbers', cover: '', about: '', method: 'GET', path: '/api/v1/numbers', needs: 'none' }, { handle: 'APIMe', name: 'Who a key acts as', cover: '', about: '', method: 'GET', path: '/api/v1/me', needs: 'read' },
       { handle: 'APIWritePost', name: 'Publish an intent', cover: '', about: '', method: 'POST', path: '/api/v1/intents', needs: 'write' }, { handle: 'APIPostList', name: 'Read a list of an intent', cover: '', about: '', method: 'GET', path: '/api/v1/intents/{hashtag}/{list}', needs: 'none' },
@@ -131,7 +131,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ ...copy(null), started: T - 4 * 3600000 }, 'TestInteractionsCopied', /There is no copy of Mench in the bucket/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [{ cache: 'links', held: 3000, same: 2999, lacks: 0, extra: 0, differ: 1 }] } }), 'TestInteractionCaches', /have come apart, .*links 2,999 \/ 3,000/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [], open: ['SLetter', 'SPlan'] } }), 'TestClosedStays', /for is gone.*: #SLetter, #SPlan$/);
-    await fails({ numbers: async () => ({ asked: 466, held: 465, lost: ['IntentsAnHour'], missing: [] }) }, 'TestNumbersThatDecide', /^@IntentsAnHour has no number on its list/);
+    await fails({ numbers: async () => ({ asked: 466, held: 465, lost: ['IntentsAnHour'], missing: [] }) }, 'TestNumbersThatDecide', /^@IntentsAnHour has no number on its list/); await fails({ numbers: async () => ({ asked: 466, held: 466, lost: [], missing: [], idle: ['oldlimit'] }) }, 'TestNumbersThatDecide', /nothing goes by them any more: @oldlimit$/);
     await fails({ linksSay: async () => ({ asked: 95, held: 94, missing: ['GenieAnswerSent'] }) }, 'TestWhatLinksSay', /^1 of the 95 entities that links say something by are not on Mench: @GenieAnswerSent$/);
     for (const over of [copy(null, false), copy(null)]) { const r = await health(world(over).x).run(); assert.ok(caseOf(r, 'TestInteractionsCopied').ok && caseOf(r, 'TestInteractionCaches').ok); }
     await fails({ bareKeys: async () => 3 }, 'TestNothingSealed', /^3 keys and tokens of connections are not locked$/);
@@ -156,6 +156,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ pagesHeld: async () => ({ want: 32, missing: ['/calendar'] }) }, 'TestAppsHeld', /1 page has no app on Mench, so no address: \/calendar/);
     await fails({ skills: () => ({ at: Date.now(), of: 47, held: 46, missing: ['ReviewAnAnswer'], troubles: [{ skill: 'RankTheSameThings', why: 'it has to keep "ranks"' }] }) }, 'TestSkillsHeld', /#ReviewAnAnswer, #RankTheSameThings \(it has to keep "ranks"\)/);
     await fails({ lacking: () => ['nosuchsource'] }, 'TestSourcesHeld', /@nosuchsource/);
+    await fails({ whose: async () => ({ files: 900, entities: 170, strange: ['apps/12.js'], bare: [] }) }, 'TestCodeMapped', /number of no entity on Mench: apps\/12\.js/); await fails({ whose: async () => ({ files: 900, entities: 170, strange: [], bare: ['treemap'] }) }, 'TestCodeMapped', /no file of it says their number: @treemap/);
     await fails({ email: async () => ({ set: false }) }, 'TestEmailGoes', /No Amazon Web Services connection serves this site, so no sign-in code/);
     await fails({ email: async () => ({ set: true, via: 'OurAWS', sending: false }) }, 'TestEmailGoes', /stopped this account from sending/);
     await fails({ email: async () => ({ set: true, via: 'OurAWS', sending: true, max: 200, sent: 200 }) }, 'TestEmailGoes', /allowance of 200 emails is used up/);

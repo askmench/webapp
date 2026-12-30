@@ -5,7 +5,7 @@ const assert = require('assert'), { fits, writes } = require('../tools/standin')
 const make = require('./5707369.a2aout');
 const { outgoing, shapeOf, STATE, RECORD, MOST } = make, ASKED = make.asked();
 const { PmsError } = require('./43017');
-const guardRules = require('../guard');
+const guardRules = require('./5706500');
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } })());
 const until = async (cond, ms = 400) => { for (let t = 0; t < ms; t += 2) { if (await cond()) return true; await new Promise(r => setTimeout(r, 2)); } return false; };
@@ -57,7 +57,7 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
   const write = async work => work(q), add = async (run, site, by, type, c) => { const l = links.find(x => x.id === c.replaces); if (l) l.gone = true; return ++nextId; };
   const masker = () => guardRules.masker({ kinds: new Set(mask ? ['emails'] : []), words: [] });
   let allowed = 60;
-  // (protocol: as ai.js makes an answer's words safe, a reference that may not be one is kept as words)
+  // (protocol: as apps/3467924.js makes an answer's words safe, a reference that may not be one is kept as words)
   const out = make({ q, pool: {}, pub, pms, idsOf, log: l => logs.push(l), now: () => clock, sleep: async ms => { clock += ms; }, write, add,
     protocol: async text => String(text).replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2​'), keepOf: async () => keep, standsNow: async p => (intents.has(p.id) ? { hashtag: intents.get(p.id).hashtag, keep } : { hashtag: '', keep: [';@Shervin'] }), marks: async () => ({ mark: id => ({ 31834: '+#', 31835: '@', 3453361: '_@' })[id] || '' }),
     guardOf: async () => ({ set: { never, neverAnswer }, mask: masker(), field: k => ({ never: 'Never Send', neverAnswer: 'Never In An Answer' })[k], born: k => ({ never: 'aineversend' })[k] }), spacesFor: async () => [],

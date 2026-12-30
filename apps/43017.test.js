@@ -293,7 +293,7 @@ function stub(c, routes) {
   });
 
   await test('reading every conversation goes on where the server before it was, and one it had read and not written is read again', async () => {
-    const c = clock(), handover = require('../handover'), born$ = new Date(c.now() - 864e5).toISOString(), pages = { '': ['c1', 'c2'], two: ['c3', 'c4'], three: [] };
+    const c = clock(), handover = require('./6172865.handover'), born$ = new Date(c.now() - 864e5).toISOString(), pages = { '': ['c1', 'c2'], two: ['c3', 'c4'], three: [] };
     const s = stub(c, call => { const m = /^\/v1\/communication\/conversations(?:\/(\w+)\/posts)?$/.exec(call.path); if (!m) return null; if (m[1]) return answer(200, { data: { posts: call.query.cursorAfter ? [] : [{ _id: 'm-' + m[1], createdAt: born$, body: 'Hello', sentBy: 'guest' }], cursor: {} } });
       const at = call.query.cursorAfter || ''; return answer(200, { data: { conversations: pages[at].map(id => ({ _id: id, createdAt: born$, meta: { guest: { _id: 'g', fullName: 'Ana' } } })), cursor: { after: at === '' ? 'two' : at === 'two' ? 'three' : '' } } }); });
     const ctx = { account: { id: 'a1' }, known: async () => 'same' }, server = () => { const g = guesty({ fetch: s.fetch, ...c }); return { talks: g.kinds.find(k => k.born === 'Conversations'), cl: g.open({ lane: 'l' + Math.random(), token: 'T' }) }; }, posts = () => s.calls.filter(x => /posts$/.test(x.path)).map(x => x.path.split('/')[4]);

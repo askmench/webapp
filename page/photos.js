@@ -1,3 +1,4 @@
+  // https://mench.com/@12524 Uploads
   /* Photos and videos added to a form: the receipt of an expense, what is broken in a home (apps/7703504.page.js, page/saidapp.js). Each is sent as soon as it is chosen, sealed, so that it opens only for those who may
      read what is written with it, and stands small beside the others, where its cross takes it out again.
        photoField(key, { label, video, paper, most })   the field. `video`, `paper`: it takes a video, a PDF, too. What was added stays with its key while the page is open, however often the form is drawn again

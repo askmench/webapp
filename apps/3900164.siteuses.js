@@ -14,7 +14,7 @@
 //
 // Only a follow written by whoever may choose what a site uses counts (@MayChooseSiteConnections, rights.js), at a connection one of them made that still
 // stands in Connectors (pms.ofApp): a connection that was removed serves nobody. This file reads and writes those links and nothing else; what
-// is sent through a connection is server.js's to say (the senders) and media.js's (the files).
+// is sent through a connection is server.js's to say (the senders) and apps/12524.js's (the files).
 'use strict';
 const mench = require('../interactions');
 const together = require('../together');

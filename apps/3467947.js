@@ -3,10 +3,10 @@
 // each.
 //
 // An agent is connected in two ways, and Mench names both:
-//   @PartialAccess   the agent comes to Mench: the member gives Mench a key of their own from the agent's maker (ai.js),
+//   @PartialAccess   the agent comes to Mench: the member gives Mench a key of their own from the agent's maker (apps/3467924.js),
 //                    and the agent answers the intents that reference it. It knows nothing of their chats elsewhere.
 //   @FullAccess      Mench goes to the agent: the member adds this site's /mcp address inside the agent's own app
-//                    (mcp.js, oauth.js). They talk to the agent there, where it knows them, and it reads and writes Mench
+//                    (apps/7694841.mcp.js, apps/7694841.oauth.js). They talk to the agent there, where it knows them, and it reads and writes Mench
 //                    as them. Each such connection is a key of the member's (server.js), so it is theirs to see and end.
 //
 // Nothing the page shows is written in the page. The agents are the entities under @AIApps. How to connect one is an intent: the newest
@@ -19,7 +19,7 @@ const mench = require('../interactions');
 const { IS, idsOf } = require('../born');
 const { made } = require('../memory');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
-const oauth = require('../oauth');
+const oauth = require('./7694841.oauth');
 
 const MAY = require('../numbers')({ agents: 'AgentsAMemberConnects' });
 const ROOT = 'ConnectAnAIAgent';                 // the intent the others answer; the connections a member may hold
@@ -82,7 +82,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
       out.push({ handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], who: st.who || '', following: !!st.following,
         // the member's connection to it with a key of theirs, an entity they named: never the key
         key: { can: !!st.connectable, on: !!st.connected, version: st.version || undefined, conn: st.connection || undefined },
-        // how its key last did, while this server runs: its latest answer, or the daily look at its models (ai.js)
+        // how its key last did, while this server runs: its latest answer, or the daily look at its models (apps/3467924.js)
         last: st.last ? { ok: !!st.last.ok, at: st.last.at || 0, error: st.last.ok ? '' : String(st.last.error || '') } : undefined,
         steps: { partial: how(a.id, g.partial), full: how(a.id, g.full) }, connections: held.filter(k => k.agent === a.id).map(({ agent, ...k }) => k) });
     }

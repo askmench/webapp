@@ -1,3 +1,4 @@
+  // https://mench.com/@44403 New
   /* ---------- writing an intent ---------- */
   const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '', poll: null });
   let draft = BLANK();                                      // kept while you move around the site, so a half-written intent is not lost
@@ -66,7 +67,7 @@
       + (x.id ? '<code class="dim" title="' + Hx('SayHowMenchStoresIt5okk', "How {Mench} stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
     box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
-      + (ME && !draft.edit ? spvLine() : '')      // what an AI model it asks would be told, before it is published (sendpreview.js)
+      + (ME && !draft.edit ? spvLine() : '')      // what an AI model it asks would be told, before it is published (apps/7724804.js)
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or {@English}.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL3j37', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the {intent}.") + '</p>' : '');
@@ -130,7 +131,7 @@
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Space
   const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisIntentAsksFor52ri', "The {replies} this {intent} asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisIntentAsksForFromPeopleOrFromA7ara', "The {replies} this {intent} asks for: from people or from AI");
-  /* The bar and its menus are a tree on Mench (menus.js): @NewMenu, the entries placed under it, and what is placed
+  /* The bar and its menus are a tree on Mench (apps/7748583.js): @NewMenu, the entries placed under it, and what is placed
      under each of those. Every button, every line of a menu and every headline is an entity there: it says that entity's name, wears
      its cover, and stands where it stands among its parent's followers. Renamed, sorted, unlinked or added to on Mench, the
      bar follows (menuKids, start.js). What this code keeps is what a press does, for the entries it knows by the handle they
@@ -620,7 +621,7 @@
   const wsetTicks = (box, on, text) => box.querySelectorAll('[data-wset]').forEach(b => { const is = on.has(b.dataset.wset.toLowerCase()), v = is ? lineOf(text, b.dataset.wset) : null, sm = b.querySelector('small');
     b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
     if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
-  /* How the AI an intent asks is to answer it: the AI commands (commands.js), inside the line of that AI in the list of
+  /* How the AI an intent asks is to answer it: the AI commands (apps/7661794.js), inside the line of that AI in the list of
      references under the words, as a form's settings stand in the form's.
        where         in the line of the first AI the intent names, and it holds for every AI the intent names: the panel says
                      which. A command with no AI beside it is answered by the writer's Default AI, and then the panel
@@ -640,7 +641,7 @@
     if (by && !names.length) return said || draft.how ? { home: 'rehow', names: [by.name] } : null;
     return one ? { at: one.handle, names: [...(by ? [by.name] : []), ...names.map(u => u.name)] } : null;
   }
-  /* Who answers a reply (ai.js, whoHears). The rule: the AI you reply to answers, told the whole conversation, and nobody
+  /* Who answers a reply (apps/3467924.js, whoHears). The rule: the AI you reply to answers, told the whole conversation, and nobody
      else hears it unless you name them.
        the row     every AI of the conversation is a button at the top of the window, and the ones ticked answer. The one
                    whose intent is replied to is ticked from the start. Another, ticked, is referenced in the reply; All ticks
@@ -664,7 +665,7 @@
     const ticked = all.filter(u => hearsOn(u, on)), who = [...ticked, ...aiEntries().filter(u => hasRef(on, u.handle) && !all.some(a => a.handle.toLowerCase() === u.handle.toLowerCase()))].map(u => u.name);
     el.querySelectorAll('[data-rew]').forEach(b => { const is = ticked.some(u => u.handle === b.dataset.rew); b.classList.toggle('on', is); b.setAttribute('aria-pressed', String(is)); });
     const every = el.querySelector('[data-rewall]'); if (every) { const is = ticked.length === all.length; every.classList.toggle('on', is); every.setAttribute('aria-pressed', String(is)); }
-    const shut = !!draft.keep && !!draft.pub;      // a reply made public under an intent that is not: no AI is told what everyone who reads the answer may not read (conversation.js)
+    const shut = !!draft.keep && !!draft.pub;      // a reply made public under an intent that is not: no AI is told what everyone who reads the answer may not read (apps/7723776.conversation.js)
     const say = who.length ? (h.intents > 1 && !shut ? (who.length > 1 ? Tx('SayAnswerEachToldThisConversationFromItsFirstIn1vpe', "{} answer, each told this {conversation} from its first {intent} on.", namesOf(who)) : Tx('SayAnswersToldThisConversationFromItsFirstInten9ot7', "{} answers, told this {conversation} from its first {intent} on.", who[0]))
         : who.length > 1 ? Tx('SayAnswerYourReply0dp3', "{} answer your {reply}.", namesOf(who)) : Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", who[0])) + (shut ? ' ' + Tx('SayYourReplyIsPublicAndTheIntentsAboveItAreNotS26di', "Your {reply} is public and the {intents} above it are not, so their words are not told.") : '')
       : h.not && !hasRef(on, h.none) ? Tx('SayWroteThatIntentConnectItWithYourOwnKeyAndItA4d1j', "{} wrote that {intent}. Connect it with your own key, and it answers your {reply}.", h.not.name) : Tx('SayNoAIAnswersThisReply9d8o', "No AI answers this {reply}.");
@@ -719,7 +720,7 @@
     time: { type: 'datetime-local', ok: v => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v), bad: () => Tx('SayChooseADayAndATime', "Choose a day and a time"), put: v => v.replace('T', ' ').slice(0, 16), read: v => String(v).replace(' ', 'T') },
     boolean: { pick: true, ok: v => v === 'yes' || v === 'no', bad: () => Tx('SayChooseYesOrNo', "Choose yes or no") },
     text: { type: 'text', ok: v => v.length > 0 && v.length <= 200, bad: () => Tx('SayEnterUpTo200Characters76k6', "Enter up to 200 characters") } };
-  const setKind = x => x && x.kind ? SET_KINDS[x.kind.k] || SET_KINDS.text : null;      // (k: what the page calls its data type, fieldlines.js)
+  const setKind = x => x && x.kind ? SET_KINDS[x.kind.k] || SET_KINDS.text : null;      // (k: what the page calls its data type, apps/4592.js)
   // (one value is asked for at a time, in whichever panel its setting is)
   const setsShut = () => document.querySelectorAll('.wsets .wsval').forEach(v => { v.hidden = true; v.innerHTML = ''; v.dataset.set = ''; });
   function setAsk(x, box) {

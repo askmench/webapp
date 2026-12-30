@@ -3,7 +3,7 @@
 'use strict';
 const mench = require('../interactions');
 const { ANSWERS } = require('../readers');
-const born = require('../born'), claimsOf = require('../claims'), mail = require('../mail'), pub = require('../publish'),
+const born = require('../born'), claimsOf = require('./6172865.claims'), mail = require('./7817864'), pub = require('../publish'),
   registry = require('../registry'), engine = require('../skills'), entities = require('../entities'),
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
@@ -57,7 +57,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
       return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
   }
   async function loopBrief(me, loop) {
-    // whether its answer is emailed is said by the AI command the intent references, @EmailAnswer (harness.js)
+    // whether its answer is emailed is said by the AI command the intent references, @EmailAnswer (apps/5705434.js)
     const refs = await loopRefs(loop.intent), mailer = (await ai.apps().catch(() => [])).find(a => a.emails), email = !!mailer && refs.includes(Number(mailer.id));
     // Mench's numbers take the database five seconds to count, and a model that is told them says them whatever it was asked. So they are for a loop that asks somebody and references @Stats
     const asks = refs.length > 0 && ((await ai.modelsAmong(refs).catch(() => [])).length > 0 || (await ai.apps().catch(() => [])).some(a => refs.includes(Number(a.id)))), counts = refs.includes(STATS);
@@ -160,10 +160,10 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
         if (cs && (await loopRefs(loop.intent)).includes(cs)) { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) throw new pub.Say(refused()); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
       catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheCheckoutCleaningTasksWereNotSynced19ho', "the checkout cleaning {tasks} were not synced: {}", e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))] }]; }
       // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
-      // time, so an answer of this run that a restart cuts off is not asked again: ai.js, cutShort)
+      // time, so an answer of this run that a restart cuts off is not asked again: apps/3467924.js, cutShort)
       // a loop that references @CodeCheck asks an AI itself, about one part of the code at a time: none is asked to answer the loop besides
       const checks = Number(await born.idOf(q, 'CodeCheck').catch(() => 0)), ofCode = checks > 0 && (await loopRefs(loop.intent)).includes(checks);
-      run.asked = ofCode ? [] : await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack)
+      run.asked = ofCode ? [] : await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (apps/3467924.js, loopBack)
       run.stopped = !!run.asked.stopped;
       // a loop that asks for an email sends what its agent answered to the members its intent is limited to, where its writer has authority over each of them
       if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: [Sx('SayTheEmailWasNotSentItDidNotWorkThisTime7wte', "the email was not sent: it did not work this time")] }; });
@@ -210,7 +210,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     ['NewEmojis', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
     ['CodeCheck', (site, me, loop) => codeCheck.loopRun(site, me, loop), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time")]      // parts of the code read by an AI model, its changes in a pull request (apps/3904406.codecheck.js)
   ];
-  // Unicode's list of today, and what is new in it (emoji.js)
+  // Unicode's list of today, and what is new in it (apps/7755079.js)
   async function newEmojiRun(site, me) {
     if (!(await can(me.id, 'MayImportFacts').catch(() => false))) throw new pub.Say(refused());
     const added = await emoji.look({ site, creator: me.id }), names = added.slice(0, 12).map(e => e.emoji + ' ' + e.name).join(', ') + (added.length > 12 ? ' …' : '');
@@ -262,7 +262,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     }
     return { ok: true, loops: out };
   }
-  // The choices @AIOrchestrator offers a member (harness.js): one for each AI model that answers, an entity of its own placed under
+  // The choices @AIOrchestrator offers a member (apps/5705434.js): one for each AI model that answers, an entity of its own placed under
   // the field and under its model, so that choosing one places the member under a choice and never under the model. Its handle is
   // made of the one the model was born with, which never changes. Written when Mench holds none for a model yet
   async function leadChoices() {

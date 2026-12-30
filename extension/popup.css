@@ -1,3 +1,4 @@
+/* https://mench.com/@7722704 Mench for Chrome */
 body.popup { width: 380px; min-height: 200px; max-height: 590px; overflow-y: auto; }
 .top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--bg); border-bottom: 1px solid var(--line); }
 #who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }

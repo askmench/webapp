@@ -1,6 +1,7 @@
 // #!/usr/bin/env node
+// https://mench.com/@6287 Apps
 // An app's files follow its id. An app's own files are named by the id of its entity on mench.com (apps/README.md). When that
-// entity is merged into another one (merge.js), the app is that other entity from then on, with its id, so its files, and every
+// entity is merged into another one (apps/7688806.js), the app is that other entity from then on, with its id, so its files, and every
 // place the code names the old number, take the new one. The server says at its start which files are still under an old id:
 // "[apps] the files apps/<was>.* are an app that was merged into entity <now>: run  node tools/appid.js <was> <now>".
 //

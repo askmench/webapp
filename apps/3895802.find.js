@@ -4,7 +4,7 @@
 const mench = require('../interactions');
 const Sx = require('../say');
 const listOrder = require('../listorder');
-const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('../aimakers'), { INCLUDE, ENTITY, REMOVAL } = require('../ids');
+const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('./3467924.makers'), { INCLUDE, ENTITY, REMOVAL } = require('../ids');
 const N = Number;
 module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf, twinAmong, PLAIN, tryIt, held, last }) => {
   /* ---------- New Models ----------
@@ -29,7 +29,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
        its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
   const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
   // `also`: the ids Mench says a model goes by besides the one it is listed under (@OtherModelIDs): model id → the other. An id is read as the line it belongs to
-  // an early model without the word that says so, and what follows it ("gemini-4-pro-preview-09" is the preview of gemini-4-pro): aimakers.js, NAMED
+  // an early model without the word that says so, and what follows it ("gemini-4-pro-preview-09" is the preview of gemini-4-pro): apps/3467924.makers.js, NAMED
   const plainly = id => { const w = String(id).split('-'), at = w.findIndex((x, i) => i > 0 && NAMED.means('early', x)); return at > 0 ? w.slice(0, at).join('-') : String(id); };
   const canon = (id, also) => (also && also.get(plainly(snapOf(id)))) || String(id);
   const genOf = (id, also) => { const m = /(\d+(?:\.\d+)?)/.exec(canon(id, also).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };

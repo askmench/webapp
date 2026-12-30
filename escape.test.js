@@ -1,3 +1,4 @@
+// https://mench.com/@3904955 Test Cases
 // What is put into the page as HTML is escaped first: the site's own texts (Tx, W and menuSay give a text as it is, Hx gives it safe) and
 // whatever a member wrote. A name with a script in it would otherwise run in the browser of whoever reads it. Run: node escape.test.js
 'use strict';

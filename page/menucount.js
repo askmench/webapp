@@ -1,4 +1,5 @@
-  /* ---------- the number beside each entry of the left menu (menucount.js) ----------
+  // https://mench.com/@7950527 Numbers in the Left Menu
+  /* ---------- the number beside each entry of the left menu (apps/7950527.js) ----------
      The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew and draws each number at
      the entry's right edge (on the icon's corner when the menu is folded; in a phone's bar only what is new). It asks as a page is drawn, at once
      after whatever it writes (post, page/start.js), and as soon as Mench moved, which it hears within five seconds (sync, page/current.js): the

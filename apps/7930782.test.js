@@ -1,7 +1,7 @@
 // Reconciliation (apps/7930782.js): when the money of a stay is due, which money pays for which stay, what the words of a bank mean, and what is shown and written. On a stand-in Mench.
 // Run: node apps/7930782.test.js. What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), app = require('./7930782'), M = require('./7930782.match'), bank = require('./7930782.words'), rules = require('../rules'), MENU = require('./7930782.menus'), { INCLUDE } = require('../ids'), { dayNo, dayOf } = require('./7930787.pace'), { fits, writes } = require('../tools/standin');
+const assert = require('assert'), app = require('./7930782'), M = require('./7930782.match'), bank = require('./7930782.words'), rules = require('./7949897.rules'), MENU = require('./7930782.menus'), { INCLUDE } = require('../ids'), { dayNo, dayOf } = require('./7930787.pace'), { fits, writes } = require('../tools/standin');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const T = dayNo('2026-12-28'), rule = (h, does, when = [['nights', '>=', 1]]) => M.ruleOf({ id: h, h, title: h, about: '', odd: [], when: when.map(([key, op, n]) => ({ key, op, n })), does: Object.entries(does).map(([key, to]) => (to === true ? { key } : { key, to })) });
 const RULES = [rule('Air', { 'ch airbnb': true, bank: true, in: 1, arrives: 9 }, [['nights', '<', 28]]), rule('AirLong', { 'ch airbnb': true, bank: true, in: 1, every: 30, arrives: 9 }, [['nights', '>=', 28]]), rule('Book', { 'ch bookingcom': true, bank: true, stripe: true, out: 1, arrives: 14, less: 20 }), rule('Direct', { 'ch direct': true, stripe: true, in: 0, arrives: 3 })];

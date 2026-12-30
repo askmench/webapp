@@ -1,3 +1,4 @@
+# https://mench.com/@3904955 Test Cases
 # After every push whose tests pass, a new Mench is started from the file mench.com then gives out, and ten things are changed on it: a name, a sentence, the order of a menu, a
 # picture, a number, a color, who may do a thing, a rule, how often a loop runs, and an app that did not exist. The site has to follow each of them, and as it is
 # changed back, while the same server runs on: what Mench is made of stands on Mench, and not in this code (tools/proof.js).

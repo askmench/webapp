@@ -1,10 +1,10 @@
 // App 7694841 on mench.com: Context Server (@ContextServer). What Mench is, in full: https://mench.com/about
 'use strict';
 /* The context an AI app outside Mench is given: Claude, ChatGPT or any other a member connected (through /mcp or the API, signed in once or
-   with a key: mcp.js, oauth.js, apps/3901682.js). Two things such an app can do here, each an endpoint of the API and so a tool of /mcp:
+   with a key: apps/7694841.mcp.js, apps/7694841.oauth.js, apps/3901682.js). Two things such an app can do here, each an endpoint of the API and so a tool of /mcp:
 
      get_context   for some words: what an AI model on Mench would be told, were they an intent of this member's. Of each entity and each intent
-                   the words name, by the one rule there is (context.js)
+                   the words name, by the one rule there is (apps/7723776.context.js)
      remember      a line to keep, about an entity. It waits: an intent of its member's, for them alone, that is about nothing until they say
                    yes. Only then does it reference the entity, and is told to anybody
 
@@ -13,9 +13,9 @@
 
      themselves    the intents kept to them alone
      a project     the intents kept to it and to the projects under it, but not what is for who runs it alone
-     connections   what they connected on Mench, a line each (acts.js)
+     connections   what they connected on Mench, a line each (apps/5699954.js)
 
-   What their guardrails mask is masked here too, and an intent their guardrails never tell is not given (guard.js).
+   What their guardrails mask is masked here too, and an intent their guardrails never tell is not given (apps/5706500.js).
    On Mench: @ContextServed says of the member (listed.js) each entity they turned on: that is its number (the field that switches the
    connections line stands for that). Its value is the key it is for (the link that key is kept by), nothing for every app; one that names
    @ContextServer itself, with a key, says that this app has settings of its own. A line that waits references @ContextServer with the number of the
@@ -45,7 +45,7 @@ const keptText = (body, app, of) => String(body || '').split('\n').flatMap(l => 
 const waitsFor = v => (/^\d{1,18}$/.test(String(v || '').trim()) ? N(v) : 0);
 
 /* spaces: the member's projects, as spaces.js tells them ([{ id, handle, name, cover, opens, above }]); keys: the keys and agents of a member
-   ([{ id, name, may, via }], apps/3901682.keys.js); context: the one rule (context.js); connections(me): what they connected, a line each;
+   ([{ id, name, may, via }], apps/3901682.keys.js); context: the one rule (apps/7723776.context.js); connections(me): what they connected, a line each;
    guard(me): { never(text), mask(text) }; brings(me): how to bring Mench into an app outside it, and what they connected (apps/3467947.js); limitsOf(ids): whom each intent is kept to (readers.js); remove: an intent taken off Mench, as its writer */
 module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null, loose: [] }), context, depth = async _me => 2, connections = async _me => null, guard = async _me => ({ never: null, mask: t => t }), spaces = async _me => [], keys = async _me => [], limitsOf = async ids => new Map(ids.map(id => [N(id), ''])), remove, log = () => {} }) => {
   const { Say } = pub;

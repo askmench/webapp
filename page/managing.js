@@ -1,3 +1,4 @@
+  // https://mench.com/@14980 Dropdowns
   /* ---------- managing: Mench's dropdowns, the editor, removals ----------
      An entity, an intent or a link carries a dropdown where the reader may change it. The dropdowns and their entries are
      Mench's own (the eight lists under @Dropdowns), each under its entity's name and picture; the page shows the entries

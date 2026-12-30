@@ -30,7 +30,7 @@
     return '<section class="sguide" aria-label="' + esc(W('SearchGuide')) + '"><h2>' + icon('search') + '<span>' + esc(W('SearchGuide')) + '</span></h2>'
       + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndEntitiesCom2hb9', "Type what you are looking for. People and {entities} come first, then {intents}. Press an example to try it.") + '</p>'
       + (eg => menuChoices('SearchGuide').map(p => '<div><h3>' + menuFill(esc(p.name), [esc(SITE.name)]) + '</h3>' + (p.about ? '<p class="say">' + esc(p.about) + '</p>' : '') + '<ul>'
-          + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul></div>').join(''))({      // the guide is Mench's (@SearchGuide, menus.js); the examples are made of this site's own names
+          + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul></div>').join(''))({      // the guide is Mench's (@SearchGuide, apps/7748583.js); the examples are made of this site's own names
         every: [say], quotes: ['"' + say + '"'], minus: [say.replace(/ (?=\S+$)/, ' -')], at: ['@' + site.toLowerCase()], hash: ['#' + (intent || Tx('SayProtocol7fhn', "protocol")).toLowerCase()],
         all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: [Tx('SayProtocol7fhn', "protocol") + ' ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
         ...(intent ? { intent: [':#' + intent, ':#'], intents: [Tx('SayHow9g0q', "how") + ' ;#' + intent, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })

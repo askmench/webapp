@@ -53,7 +53,7 @@ const entities = require('../entities');
 
 const spaces = require('../spaces');      // which spaces there are, who is in each and what they open
 const given = require('../given');      // who the work of an intent is given to: +@, and _@ on the older ones
-const { units } = require('../fieldlines');      // what a number counts: minutes, or money in a currency
+const { units } = require('./4592');      // what a number counts: minutes, or money in a currency
 const { onList } = require('../listed');      // an intent on a list: a task on that of its state, or put away
 // a line that is one reference to an entity, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
 const refOf = line => { const m = /^\s*([;:_.,!+|=?~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
@@ -131,7 +131,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // The terms of a task (what it pays, how long it should take): the entities placed under @TaskTerms, in its order. A task or
   // a step names one on a line of its own, with its value after it ("@EstimatedMinutes 30"); the value is read from the
-  // words as the reader is shown them, so a private task reads too. `unit`: what the number counts (fieldlines.js), 'min' for
+  // words as the reader is shown them, so a private task reads too. `unit`: what the number counts (apps/4592.js), 'min' for
   // minutes, else a currency's three letters.
   const termsList = () => made('the terms of a task', async () => {
     const list = ((await entities.tree(q, 'TaskTerms')) || {}).kids || [], counts = list.length ? await units(q) : new Map();
@@ -202,7 +202,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         const o = own.get(root), on = [];
         for (const n of nodes) for (const c of kids.get(n) || []) {
           if (forms.has(n)) continue;      // a form's choices: the task's own, or those of a step that asks to pick
-          if (!level && given$.has(N(c))) continue;      // what was answered at a step of the form the task was written with, as in an order for supplies (saidapp.js)
+          if (!level && given$.has(N(c))) continue;      // what was answered at a step of the form the task was written with, as in an order for supplies (apps/7938657.js)
           const closed = !opened.has(c);
           if (c === root || (closed && !(all && isTask.get(c))) || o.list.includes(c) || o.list.length >= MAY.steps) continue;
           o.list.push(c); if (closed) o.shut.add(c);
@@ -961,7 +961,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const a = (await asksOf(q, [String(node.id)], k)).get(String(node.id));
     if (!a) throw new Say(Sx('SayThisStepAsksForNothingCheckItOffInstead14v7', "This {step} asks for nothing: check it off instead"));
     const lines = [String(node.body || '').split('\n')[0].trim() || '#' + node.hashtag], refs = ['#' + node.hashtag];
-    // what a person wrote stays words: an @ or a # in it does not reference anything (as an AI's answer is kept, ai.js)
+    // what a person wrote stays words: an @ or a # in it does not reference anything (as an AI's answer is kept, apps/3467924.js)
     const words = v => pub.clean(String(v ?? '')).trim().replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2\u200b');
     // the photos and videos: entities that stand for files, at least as many as the step says
     const files = [...new Set((Array.isArray(body.files) ? body.files : []).slice(0, 40).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))];
@@ -1160,7 +1160,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The two things publishing asks of a task whenever an intent is changed by anyone, from anywhere (pub.editWith):
   // who else may change the intent, and what a change of it may not do.
   //   A task's intent is changed by its creator and by whoever runs its space, and by nobody it is only given to, however it names them (rightsOf). `any`: of an intent that is no task, whether
-  //   it names the member as its admin (_@): whoever runs an intent changes what its fields say (fieldlines.js).
+  //   it names the member as its admin (_@): whoever runs an intent changes what its fields say (apps/4592.js).
   async function adminOf(run, me, intent, any = false) {
     if (!me || !intent) return false;
     const k = await ids();

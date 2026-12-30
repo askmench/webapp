@@ -2,7 +2,7 @@
 // A member's Google Calendar, both ways: its events are read into Mench, and added, changed and removed from here. What Mench is:
 // https://mench.com/about
 //
-//   how it connects   as the Gmail connector does (google.js): an application of the member's own, then a sign-in at Google
+//   how it connects   as the Gmail connector does (apps/12193.js): an application of the member's own, then a sign-in at Google
 //   what it may do    read which calendars there are (calendar.calendarlist.readonly); read, add, change and remove events
 //                     (calendar.events). Nothing else of the account
 //   what is read      the calendars the member has ticked in Google Calendar, the holidays and birthdays Google makes left out; and every
@@ -15,7 +15,7 @@
 //                     everything is read again four times a day. Where one that repeats changed, all its days are read again: Google
 //                     gives a day another id when its hour changes, and says nothing of the day it was before
 //   from here         an event is added, changed or removed from Calendar (apps/44349.events.js), or by an AI model, once the member
-//                     approves what it proposes (acts.js). Google emails the guests only where the member asks for that
+//                     approves what it proposes (apps/5699954.js). Google emails the guests only where the member asks for that
 //
 // Read from Google's reference (developers.google.com/workspace/calendar/api/v3/reference, 22 December 2026):
 //   GET    /users/me/calendarList                      { items: [{ id, summary, summaryOverride, timeZone, accessRole, primary, selected }], nextPageToken }
@@ -24,9 +24,9 @@
 //   POST | PATCH | DELETE /calendars/{id}/events[/{event}]   ?sendUpdates=all|none. A day without a clock is { date }, its end the day after the last
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { PmsError } = require('./43017'), google = require('../google');
-// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
-const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { event: 'a Google event has', calendar: 'a Google calendar has' });
+const { PmsError } = require('./43017'), google = require('./12193');
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
+const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { event: 'a Google event has', calendar: 'a Google calendar has' });
 const LOOKS = require('../numbers')({ ahead: 'DaysReadAheadInACalendar', repeats: 'DaysReadAheadOfWhatRepeats' });
 const N = Number, DAY = 86400000;
 const BASE = 'https://www.googleapis.com/calendar/v3', SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
@@ -113,7 +113,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
     if (g.guests !== undefined) { const was = new Map(((had && had.attendees) || []).filter(a => a && a.email).map(a => [a.email.toLowerCase(), a])), who = people(g.guests); if (who.length > 100) asked(Sx('SayThatIsMoreThan100GuestsForOneEvent1fq5', "That is more than 100 {guests} for one event")); out.attendees = [...who.map(email => was.get(email) || { email }), ...[...was.values()].filter(a => a.self && !who.includes(a.email.toLowerCase()))]; }
     return out;
   }
-  // What an AI app may do through the connection (acts.js): find events at once, and propose one, which is made only once the member approves it
+  // What an AI app may do through the connection (apps/5699954.js): find events at once, and propose one, which is made only once the member approves it
   const told = x => { const r = event(x) || {}, f = r.fields || {}; return { id: idOf(x), title: r.title, starts: f.EventStarts, ends: f.EventEnds, place: f.EventPlace, guests: f.EventGuests, words: (r.text || '').slice(0, 1500) || undefined }; };
   const calendarFor = async (client, name) => { const all = (await client.calendars()).filter(c => ['owner', 'writer'].includes(c.role)), want = line(name).toLowerCase(), c = want ? all.find(x => x.id.toLowerCase() === want || x.name.toLowerCase() === want) : all[0]; if (!c) throw new PmsError(want ? Sx('SayThereIsNoCalendarOfThatNameToWriteIn', "There is no calendar of that name to write in") : Sx('SayThisAccountHasNoCalendarToWriteIn', "This account has no calendar to write in"), { kind: 'missing' }); return c; };
   const lines = (g, cal) => [[Sx('SayCalendar', "Calendar"), cal], [Sx('SayStarts', "Starts"), g.start], [Sx('SayEnds', "Ends"), g.end], [Sx('SayPlace', "Place"), g.place], [Sx('SayGuests', "{Guests}"), g.guests === undefined ? '' : people(g.guests).join(', ')]].filter(x => x[1]).map(x => x[0] + ': ' + x[1]).concat(g.words ? ['', ...String(g.words).split('\n')] : []);

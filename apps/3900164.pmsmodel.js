@@ -4,7 +4,7 @@
 // born with. What each is called, how it looks and what it says of itself are Mench's; here is how the code reads them.
 //
 //   a kind       what a record is (@Listings, @Guests, @Reservations): a dynamic entity, so whatever is placed under it
-//                takes on its profiles (profiles.js)
+//                takes on its profiles (apps/42145.js)
 //   a profile    the fields a kind is asked: an entity under @DynamicProfiles that lists them in order
 //   a field      an entity under @FormSettings with a data type. Its value on one object is the value of the link that
 //                places the object under the field, a private value. A field is one entity whatever kind uses it: a listing's
@@ -101,7 +101,7 @@ const KINDS = {
     about: () => Sx('SayAPhoneNumberOfAMessagingAccountTheNumberItse62o2', "A phone number of a messaging account. The number itself and where what it receives goes are shown to the {members} of the {connection} that brought it in.") },
   // DevOps apps and coding apps. A service and a repository are objects like any other: what each is called and where it stands
   // are private values on it. Nothing of what a repository holds is written on Mench: its code is read from its service when
-  // an AI app is asked about it, through the connection (acts.js)
+  // an AI app is asked about it, through the connection (apps/5699954.js)
   PMSServices: { as: 'object', one: () => Sx('SayService', "{Service}"), profiles: ['PMSServiceProfile'], title: ['Title'], sub: ['ServiceType', 'Region'],
     about: () => Sx('SayAServiceOfAHostingAccountWhatItIsCalledAndWh5y0d', "A service of a hosting account. What it is called and where it runs are shown to the {members} of the {connection} that brought it in.") },
   PMSRepositories: { as: 'object', one: () => Sx('SayRepository', "{Repository}"), profiles: ['PMSRepositoryProfile'], title: ['Title'], sub: ['Visibility', 'CodeLanguage'],
@@ -111,7 +111,7 @@ const KINDS = {
     about: () => Sx('SayAFolderOfAConnectedAccountWhatItIsCalledIsSh60gj', "A folder of a connected account. What it is called is shown to the {members} of the {connection} that brought it in.") },
   // AI tool apps. A tool of an MCP server is an object like any other: what it is called and what it does are private values
   // on it. What a tool answers is never written on Mench: it is read from the server when an AI app is asked, through
-  // the connection (acts.js, apps/5707023.js)
+  // the connection (apps/5699954.js, apps/5707023.js)
   PMSTools: { as: 'object', one: () => Sx('SayTool', "{Tool}"), profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
     about: () => Sx('SayAToolOfAConnectedMCPServerWhatItIsCalledAndW112v', "A tool of a connected {MCP server}. What it is called and what it does are shown to the {members} of the {connection} that brought it in.") },
   // A skill of an A2A agent is an object too: what its card says of it. What the agent answers is never an object: it is

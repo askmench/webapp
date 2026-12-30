@@ -1,3 +1,4 @@
+// https://mench.com/@5734145 Projects
 'use strict';
 /* Spaces: who is in one, and what that opens. The one rule, which every screen and every check goes by.
 
@@ -23,7 +24,7 @@
                    it and whoever opens it from above
 
    The shape of the spaces (which there are, which stands under which, who is in each) is held in memory and read again whenever
-   Mench has moved, once a second at the most (pulse.js, the first pulse: it says who may read what). Where a reader is
+   Mench has moved, once a second at the most (apps/4341.pulse.js, the first pulse: it says who may read what). Where a reader is
    placed is read from Mench in the question itself, once for a question, however many intents it goes through: walked for every intent, one count of a much named member's intents would run for up to an hour.
 
    What Mench is, in full: https://mench.com/about */
@@ -88,7 +89,7 @@ const READS = (col, intent, w) => {
 
 /* What a reply to this intent says beside its readers, where the intent goes no further than its space, or than who runs it: the
    reply is not the task or the payroll the intent is, so by its limits alone it would speak to the spaces under. '@OnlyThisSpace',
-   '@OnlyWhoRunsTheSpace', '@OnlyItsPeople', or '' (readers.js for what people write, ai.js for what an AI does). `run` asks the database. */
+   '@OnlyWhoRunsTheSpace', '@OnlyItsPeople', or '' (readers.js for what people write, apps/3467924.js for what an AI does). `run` asks the database. */
 async function stops(run, intent) {
   return !held.kept.length && !held.own.length && !held.folk.length ? '' : stopOf(await mench.links(run, { intent_in: intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.type, l.entity_in'));
 }

@@ -1,5 +1,5 @@
 // App 3541686 on mench.com: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
-// What they are called, how they look and their order are Mench's (menus.js). What Mench is, in full: https://mench.com/about
+// What they are called, how they look and their order are Mench's (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 // what one entity can do that another is told of (3541686.actions.js), and what happens to a booking (3541686.js)
 const ACTIONS = { task: 'ActionTaskGiven', sign: 'ActionSignature', mention: 'ActionMention', reply: 'ActionReply', closed: 'ActionTaskClosed', handed: 'ActionTaskHandedOn', moved: 'ActionDateMoved', paid: 'ActionPayment', placed: 'ActionAddedToSpace', asks: 'ActionAsksToJoin',
@@ -29,6 +29,6 @@ module.exports = {
   MessagesSnooze: { _: 'values', at: 'MessagesSnoozeCustom' },      // the others: for so many hours
   QuickReactions: { _: 'all' },      // the emoji offered first when somebody reacts to a message: whichever stand there
   DeviceKinds: { _: 'names', iphone: 'DeviceKindsIPhone', ipad: 'DeviceKindsIPad', android: 'DeviceKindsAndroid', mac: 'DeviceKindsMac', windows: 'DeviceKindsWindows', other: 'DeviceKindsOther' },
-  // the emails Mench writes to a member, each of which they can stop (reach.js). A sign-in code is not among them
+  // the emails Mench writes to a member, each of which they can stop (apps/7817864.reach.js). A sign-in code is not among them
   EmailsYouGet: { _: 'tips', messages: 'EmailsYouGetMessages', answers: 'EmailsYouGetAnswers', loops: 'EmailsYouGetLoops', requests: 'EmailsYouGetRequests', alerts: 'EmailsYouGetAlerts', domains: 'EmailsYouGetDomains', newsletters: 'EmailsYouGetNewsletters', safety: 'EmailsYouGetSafety' },
 };

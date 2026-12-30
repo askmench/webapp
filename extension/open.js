@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: can a stranger open this page? What Mench is, in full: https://mench.com/about
 //
 // Snap makes an entity of a page for everyone to see: its title and its address. So first the same address is asked for once more from this

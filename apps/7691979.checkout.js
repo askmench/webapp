@@ -102,11 +102,11 @@ function managersOf(groups) {
   return shared.length > 1 ? new Set(shared[0].people.map(p => p.id).filter(id => shared.every(g => g.people.some(p => p.id === id)))) : new Set();
 }
 // Which checkouts need a cleaning, and why the others do not (exported for the tests). A stay at a listing with no template (0) needs none from here.
-// `home`: a listing → the one that stands for the home it is, where that is listed more than once (Mappings, portfolio.js)
+// `home`: a listing → the one that stands for the home it is, where that is listed more than once (Mappings, apps/3900176.js)
 function plan(bookings, home = id => id) {
   const out = [];
   for (const b of bookings) {
-    const booked = b.taken !== false && !b.gone;             // its status holds its nights (bookings.js), and its PMS has it still
+    const booked = b.taken !== false && !b.gone;             // its status holds its nights (apps/3900264.bookings.js), and its PMS has it still
     const next = booked && b.guest ? bookings.find(c => c.id !== b.id && home(c.listing) === home(b.listing) && c.guest === b.guest && c.in === b.out && c.taken !== false) : null;
     out.push({ b, need: booked && !next && !!b.listing, why: b.gone ? 'deleted' : !booked ? 'cancelled' : next ? 'extended' : !b.listing ? 'elsewhere' : '', ...times(b) });
   }

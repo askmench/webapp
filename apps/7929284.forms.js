@@ -1,4 +1,4 @@
-// What the forms of app 7929284 on mench.com, Inventory, sends (forms.js). What Mench is, in full: https://mench.com/about
+// What the forms of app 7929284 on mench.com, Inventory, sends (apps/6016312.trees.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
   InventoryItems: { app: 'Inventory', to: 'inventory', with: { do: 'track' }, fields: { name: 'text', should: 'InventoryColumnsShouldBe', listings: 'GenieActivated' } },

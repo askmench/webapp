@@ -229,7 +229,7 @@ const ENDPOINTS = [
       if (!['name', 'handle', 'cover', 'about'].some(has)) throw new Fail(400, Sx('SaySendWhatChangesNameHandleCoverOrAbout4nes', "Send what changes: name, {handle}, cover or about"));
       const r = got(await c.inner('POST', '/api/manage/entity/' + enc(u.id), { name: has('name') ? c.body.name : u.name, handle: has('handle') ? handleOf(c.body.handle) : u.handle, cover: has('cover') ? str(c.body.cover) : u.coverRef || u.cover, bio: has('about') ? c.body.about : u.bio }));
       if (r.ok === false) throw new Fail(409, Sx('SayThatChangeWouldGiveUpAnswersOfThisEntitysPro1r5j', "That change would give up answers of this {entity}'s {profile}, which the {site} asks about first. Make it on the {site}"));
-      const kin = has('name') && c.body.name !== u.name && ed.related ? ed.related.names.map(x => '@' + x.handle) : [];      // the names that come from the one it had: whoever renames it may want to rename them too (related.js)
+      const kin = has('name') && c.body.name !== u.name && ed.related ? ed.related.names.map(x => '@' + x.handle) : [];      // the names that come from the one it had: whoever renames it may want to rename them too (apps/31912.related.js)
       return { handle: r.handle, url: c.where + '/@' + r.handle, interactions: num(r.interactions), namedAfterIt: kin.length ? kin : undefined }; } },
   { key: 'APIRemoveUser', group: 'write', needs: 'write', method: 'DELETE', path: '/entities/{handle}',
     params: [P.handle, P.confirm], answer: x => ({ removed: '@' + x.entity.handle, interactions: 1 + x.entity.links }),
@@ -358,7 +358,7 @@ function markdown(d) {
       ('- ' + Sx('SayTheMemberChoosesWhetherTheAgentMayReadOrRead89jn', "The {member} chooses whether the {agent} may read, or read and write. {A connection} is never {an administrator}, opens `{}/mcp` and nothing else, and is ended by its {member} at {}{}, where every {agent} is listed with the steps to connect it.", where, where, d.agents || '')),
       ('- ' + Sx('SayAKeyMadeByHandOpensMcpTooSentAsAuthorization1mp7', "A key made by hand opens `{}/mcp` too, sent as `Authorization: Bearer <key>`, for a tool that takes a fixed header and no sign-in.", where)),
       ('- ' + Sx('SayRemovingSomethingIsAskedTwiceThereAsHereTheF5gwa', "Removing something is asked twice there as here: the first call answers with what would go, the second, with `confirm` set to the name, removes it.")), ''] : []),
-    // the same site as an agent other agents call (a2a.js)
+    // the same site as an agent other agents call (apps/5707369.a2a.js)
     ('## ' + Sx('SayThisSiteAsAnAgentTheA2AProtocol925f', "This {site} as {an agent}: the A2A protocol")), '',
     (Sx('SayWellKnownAgentCardJsonIsThisSitesAgentCardAn01bf', "`{}/.well-known/agent-card.json` is this {site}'s Agent Card, and `{}/a2a` speaks the Agent2Agent (A2A) protocol, version 1.0, in its JSON-RPC binding. Send the header `A2A-Version: 1.0` and a key made by hand as `Authorization: Bearer <key>`.", where, where)), '',
     ('- ' + Sx('SaySendMessagePublishesTheMessageAsAnIntentWrit9vlx', "`SendMessage` publishes the {message} as {an intent} written by the key's {member}. The {AI models} it names with @ answer it with that {member}'s own AI keys; {a message} that names none is answered by {@Auto}. The {task} it answers with is that {intent}: its id is the {intent}'s id, and each answer is one of its artifacts.")),

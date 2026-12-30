@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@7883095 Key Actions
 // Rights: who may take a key action of the site, as Mench says it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* What only some members may do is a key action: an entity under @KeyActions, such as @MayMergeEntities. Whoever an administrator placed under one may

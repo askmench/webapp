@@ -2,7 +2,7 @@
 // Everything the page of an intent shows: its words, the intents inside it, where it leads next, and each kind of link it has.
 'use strict';
 const mench = require('../interactions'); const { may } = require('../rights');
-const conversation = require('../conversation'), leftmenu = require('../leftmenu'), listOrder = require('../listorder'), pub = require('../publish');
+const conversation = require('./7723776.conversation'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish');
 
 module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named, present, q, quiet,
@@ -68,7 +68,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
       const k = KNOWN[e.id];
       e.types = await k.types();
       e.hidden = e.types.filter(t => HIDE.has(t));
-      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === LEGEND.references && marks.includes(T.startEntity)));      // (the steps of a walk are met one at a time: inside.js)
+      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === LEGEND.references && marks.includes(T.startEntity)));      // (the steps of a walk are met one at a time: apps/7766231.js)
       e.args = [p.id, e.types, LIMITS]; counts[e.id] = e.id === ctx ? null : await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
     }
     const tabs = menu.filter(e => counts[e.id] === null || counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
@@ -111,7 +111,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
       if (!paging) list.types = (await counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args) || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     }
     // The conversation above it, as X shows it: the intent it answers, the one that answers, and so on up to where the
-    // conversation began, oldest first (conversation.js, as an AI that is replied to is told it: an idea of an answer stands
+    // conversation began, oldest first (apps/7723776.conversation.js, as an AI that is replied to is told it: an idea of an answer stands
     // under that answer). An intent above this reader may not open is shown as closed, by its hashtag alone.
     const over = await conversation.up(q, p.id, 40), near = over.slice(0, 12).map(r => r.id).reverse(), more = over.length > near.length;
     const thread = near.length ? await mench.intents(q, { id: near, given: { limits: LIMITS, near } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`, 'array_position(:near::bigint[], p.id)') : [];
@@ -120,11 +120,11 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     // its translations, and whether this reader can ask for one: only with an AI app of their own connected
     const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];
     const tongues = translators.length ? [...(await pub.languages(q)).byId.values()].map(x => ({ handle: x.handle, name: x.name, code: x.code })).sort((a, b) => a.name.localeCompare(b.name)) : undefined;
-    const flow = await ai.flow.card(site, me, p.id).catch(() => null) || undefined;      // a workflow (workflow.js): its steps, and for its writer its latest runs
+    const flow = await ai.flow.card(site, me, p.id).catch(() => null) || undefined;      // a workflow (apps/5706747.js): its steps, and for its writer its latest runs
     const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // an intent that asks for a signature: whether this reader signed, and for who manages it how many did (apps/7660434.js)
     const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under an intent: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
-    const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from Mench
-    const agreed = await agree.of(me, p.id, { ranking, mine: !!mine && Number(p.creator) === mine }).catch(e => { console.error('[agree] the answers to an intent were not laid side by side: ' + quiet(e)); return null; }) || undefined;      // what several models answered, side by side (agree.js)
+    const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (apps/5710276.js): the things, each order given, and the average place of each, read from Mench
+    const agreed = await agree.of(me, p.id, { ranking, mine: !!mine && Number(p.creator) === mine }).catch(e => { console.error('[agree] the answers to an intent were not laid side by side: ' + quiet(e)); return null; }) || undefined;      // what several models answered, side by side (apps/7880240.js)
     const told = storyMark && marks.includes(storyMark) ? await story.of(me, p.id).catch(e => { console.error('[story] what articles say was not laid side by side: ' + quiet(e)); return undefined; }) : undefined;      // a story: what several articles say, side by side (apps/7722704.story.js)
     // who follows this hashtag, and whether this reader does (follow a #topic as a person)
     const [tf] = await mench.links(q, { type: social.TYPE.follow, intent_out: p.id, entity_in: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE, given: { mine } }, 'count(*) AS n, coalesce(bool_or(entity_in = :mine), false) AS mine');

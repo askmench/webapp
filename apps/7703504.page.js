@@ -2,7 +2,7 @@
      sees something of: until it was approved, and then until the payroll that has it is paid; and behind a press what is settled (page/reports.js). For whoever runs a payroll, everybody's, each with a yes and a no
      beside it. The form stands in a window, opened there or from a task about a home. It asks for the home, found by its nickname or its address (page/homepick.js), the amount, what it was for, and the receipt, a
      photo of what was bought, or both (page/photos.js); once the home is picked it says which payroll that is, in which currency, who approves it, and what the amount does to it. Who logs it is fixed; whom it is for is
-     chosen only by whoever may log for others, who may also leave the home out and say which payroll it goes on. What it asks it asks in the words of the tree of intents it is on Mench (forms.js), where the reader may
+     chosen only by whoever may log for others, who may also leave the home out and say which payroll it goes on. What it asks it asks in the words of the tree of intents it is on Mench (apps/6016312.trees.js), where the reader may
      read one. */
   const ex = { home: null, to: null, who: '', amount: '', words: '', busy: false, space: '', any: false, own: [], most: 1, asks: null };
   // a question of the form as its tree asks it, or in the site's own words where this reader may read none; and what is said under it

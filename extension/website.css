@@ -1,3 +1,4 @@
+/* https://mench.com/@7722704 Mench for Chrome */
 /* Mench for Chrome: a whole website, read page by page in a tab of its own. Its parts are those of the panel (snap.css), laid out wide. */
 body.website { display: flex; flex-direction: column; min-height: 100vh; font-size: 14.5px; -webkit-font-smoothing: antialiased; }
 .website .top { height: 64px; gap: 14px; padding: 0 clamp(20px, 4.1vw, 56px); }

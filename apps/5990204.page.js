@@ -67,7 +67,7 @@
      what keeps it in that folder. A folder Mench adds later starts New Intent. Nothing is written until Publish (or Save). */
   const drvMake = t => {
     const at = '/' + String(t.handle || '').toLowerCase() + '/';
-    if (t.key === 'entities') return newEntity(null);
+    if (t.key === 'entities') return late('newEntity', null);
     if (t.key === 'files') { const f = $('drvfile'); if (f) f.click(); return; }
     if (t.key === 'credentials') return late('vaultOpen', true);
     if (t.key === 'forms') return composer({ text: '\n@' + H('start'), atStart: true, open: at });

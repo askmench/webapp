@@ -25,7 +25,7 @@
     const parts = menuChoices('AtWorkStates').filter(e => r[e.key] && (r[e.key].length || e.key === 'waits'));
     ready = () => { phoneDraw(); menuPaint(); };
     return appHead('Messages') + parts.map(e => '<section class="work"><h2>' + esc(e.name) + (r[e.key].length ? ' <i>' + n(r[e.key].length) + '</i>' : '') + '</h2>' + (r[e.key].length ? '<ul class="notes">' + r[e.key].map(x => workLine(e.key, x)).join('') + '</ul>' : '<p class="hint pad">' + esc(e.about) + '</p>') + '</section>' + (e.key === 'waits' ? '<section class="work" data-phone></section>' : '')).join('')
-      + '<p class="hint pad nmail"><a class="u" href="/api/stop" target="_self">' + pic('EmailsYouGet', 'envelope') + ' ' + Hx('SayChooseWhichEmailsYouGet', "Choose which emails you get") + '</a></p>';      // (the page an email's own link opens: reach.js)
+      + '<p class="hint pad nmail"><a class="u" href="/api/stop" target="_self">' + pic('EmailsYouGet', 'envelope') + ' ' + Hx('SayChooseWhichEmailsYouGet', "Choose which emails you get") + '</a></p>';      // (the page an email's own link opens: apps/7817864.reach.js)
   }
   /* The phones and computers that are told while Mench is not open on them (apps/3541686.phone.js on the server, web/sw.js in the browser). A browser is asked for its leave when the member presses, never before */
   const deviceKind = () => { const ua = navigator.userAgent; return /iPhone/.test(ua) ? 'iphone' : onApple() ? 'ipad' : /Android/.test(ua) ? 'android' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'other'; };

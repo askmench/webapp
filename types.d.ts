@@ -1,3 +1,4 @@
+// https://mench.com/@4341 Interactions
 // The shapes of Mench, for the type notes (JSDoc) in the server's sources.
 //
 // Nothing here runs: no file requires this one, and there is no build step. An editor reads it, and so does

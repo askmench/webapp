@@ -16,7 +16,7 @@ const dayNo = s => Math.round(Date.parse(String(s).slice(0, 10) + 'T00:00:00Z') 
 const weekday = n => (n + 4) % 7, isWeekend = n => weekday(n) === 5 || weekday(n) === 6;      // the nights of Friday and Saturday
 const stood = (s, at) => s.b <= at && (!s.c || s.c > at), round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d, share = (a, b) => b ? round(a / b * 100) : null;
 
-/* The homes behind what the bookings say (portfolio.js, paces): a listing's id → its unit, one with no stay where nothing was ever booked. What stands on a multi-unit itself is a stay in the first of its
+/* The homes behind what the bookings say (apps/3900176.js, paces): a listing's id → its unit, one with no stay where nothing was ever booked. What stands on a multi-unit itself is a stay in the first of its
    units that is free. Where a home is listed twice, or as a whole and by the room, a stay on one listing takes the night from the other too, and is told of only once. `of`: the stay as the bookings say it */
 function unitsOf(got, today) {
   const by = new Map(got.listings.map(l => [l.id, l])), units = new Map(), no = s => s ? dayNo(s) : 0;

@@ -1,10 +1,11 @@
+// https://mench.com/@6287 Apps
 // What an app opens on stands behind it in its address, the same way in every app: /app/@Handle, /app/Hashtag, or both (page/start.js, appOn and
 // onOf; page/shell.js, route). Run: node page/addresses.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), start = read('page/start.js'), shell = read('page/shell.js');
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-const { plains, ROWS, WHOLE } = require('../menus');
+const { plains, ROWS, WHOLE } = require('../apps/7748583');
 const code = cut(start, '  const APP_VIEWS = ', '  const $ = id =>') + cut(shell, '  // What an app opened on stood in a field', '  // The menu has no Home:');
 // the page at an address: what it opens, and the address its reader sees then. History keeps its @ as the browser's does (page/start.js wraps both of its functions)
 function at(address, ME = null) {

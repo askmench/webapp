@@ -1,6 +1,7 @@
 // @ts-check
+// https://mench.com/@4341 Interactions
 // Writing on Mench what the code needs and Mench does not hold yet (tray.js): entities, and where they stand. And
-// taking off it the texts the site says no more (words.js).
+// taking off it the texts the site says no more (apps/3901966.js).
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const mench = require('./interactions');

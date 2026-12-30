@@ -1,3 +1,4 @@
+  // https://mench.com/@3901966 Words
   /* ---------- the words of the page: Alt and a click on any of them opens its entity on Mench ---------- */
   document.addEventListener('click', e => {
     if (!e.altKey || e.button || !e.target || !e.target.closest) return;

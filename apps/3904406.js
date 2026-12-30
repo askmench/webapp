@@ -54,7 +54,7 @@ function outcome(run) {
   const asked = run.asked || [], synced = run.synced || [], scouted = run.scouted || null, found = [], trouble = [], open = [];
   if (asked.length) found.push(askedSaid(asked));
   if (run.why) trouble.push(String(run.why));
-  for (const h of asked.held || []) if (h.stopped) trouble.push('@' + h.handle + ' ' + h.why);      // a model that has stopped answering is left out (ai.js, wakeApps)
+  for (const h of asked.held || []) if (h.stopped) trouble.push('@' + h.handle + ' ' + h.why);      // a model that has stopped answering is left out (apps/3467924.js, wakeApps)
   for (const s of synced) {
     const sent = !N(s.sent) ? '' : N(s.sent) === 1 ? Sx('Say1ChangeSent4qmb', "1 change sent") : Sx('SayChangesSent4j5h', "{} changes sent", N(s.sent));
     if (!s.started) { if (sent) found.push('@' + s.handle + ': ' + sent); trouble.push(s.said || Sx('SayWasNotUpdated2q04', "{} was not updated", '@' + s.handle)); continue; }

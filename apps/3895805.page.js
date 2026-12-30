@@ -107,7 +107,7 @@
       + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly')
       + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : B.policy === 'picks' ? 'RouteMyPicks' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop')
         + (B.answer ? val('AIBudgetAnswer', cash(B.answer)) : '') + (B.loopEvery ? val('AILoopEvery', n(B.loopEvery)) : '') + '</p>'
-      // the member's guardrails (guard.js): which masks are on and how many words each list holds, by Mench's names. The words themselves are in the editor, and nowhere else.
+      // the member's guardrails (apps/5706500.js): which masks are on and how many words each list holds, by Mench's names. The words themselves are in the editor, and nowhere else.
       + (G && G.profile ? '<h2 class="sec ugh"><span data-glance="@' + esc(G.profile.handle) + '">' + coverIcon(G.profile.cover, 'shield') + ' ' + esc(G.profile.name) + '</span>'
           + '<button type="button" class="btn small line" data-uharness="' + esc(G.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
         + '<p class="uopts">' + (G.mask ? '<span class="ubo"><span data-glance="@' + esc(G.mask.handle) + '">' + esc(G.mask.name) + '</span> ' + (G.masks.length ? G.masks.map(m => '<b data-glance="@' + esc(m.handle) + '">' + icon('check') + esc(m.name) + '</b>').join(' ') : '<small class="dim">' + Hx('SayNothing', "Nothing") + '</small>') + '</span>' : '')
@@ -164,7 +164,7 @@
       + (x.answers > x.priced ? '<small title="' + Hx('SayAnswersByVersionsMenchHasNoPriceFor28oa', "Answers by {versions} {Mench} has no price for") + '">' + Hx('SayUnpriced6ib2', "+{} unpriced", (n(x.answers - x.priced))) + '</small>' : '');
     const media = t.images > 0 || t.seconds > 0;      // the columns for pictures and video show once an answer has made one
     const cells = x => menuCells('AIUsageColumns', { answers: '<td>' + n(x.answers) + '</td>', input: '<td>' + n(x.input) + (x.cached ? '<small title="' + esc(W('CachedInputTokens')) + '">' + Hx('SayCached1njm', "{} cached", num(x.cached)) + '</small>' : '') + '</td>', output: '<td>' + n(x.output) + '</td>', images: media ? '<td>' + n(x.images || 0) + '</td>' : '', seconds: media ? '<td>' + secs(x.seconds || 0) + '</td>' : '', cost: '<td>' + money(x) + '</td>' });
-    // the columns are Mench's (@AIUsageColumns, menus.js); the cost says its currency where there is only one
+    // the columns are Mench's (@AIUsageColumns, apps/7748583.js); the cost says its currency where there is only one
     const head = first => '<thead><tr><th scope="col">' + first + '</th>' + menuChoices('AIUsageColumns').filter(e => media || (e.key !== 'images' && e.key !== 'seconds')).map(e => '<th scope="col">' + esc(e.key === 'cost' && r.currencies.length === 1 ? r.currencies[0].name : e.name) + '</th>').join('') + '</tr></thead>';
     const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
     /* Traces: how each model did over the stretch of time, each answer in it with what it says of itself, and the apps
@@ -199,7 +199,7 @@
             + (a.billed || []).map(b => '<span>' + Hx('SayFor6xk3', "for {}", '<a href="/@' + esc(b.handle) + '" data-glance="@' + esc(b.handle) + '">' + esc(b.name) + '</a>') + '</span>').join('') + '</div>'
         + (why(a).length ? '<details class="utd"><summary>' + why(a).map(([k]) => '<span>' + esc(k) + '</span>').join('') + '</summary>' + why(a).map(([k, v]) => '<p class="utw1"><b>' + esc(k) + '</b> ' + esc(v) + '</p>').join('') + '</details>' : '') + '</li>').join('') + '</ul>';
     const TROUBLE = Object.fromEntries(['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'error', 'restart', 'again'].map(k => [k, esc(menuSay('AIAnswerTroubles', k))]));
-    TROUBLE.againloop = TROUBLE.again;      // the same, for an answer a loop asked for (ai.js, CUT)
+    TROUBLE.againloop = TROUBLE.again;      // the same, for an answer a loop asked for (apps/3467924.js, CUT)
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget' };      // stopped by a rule of the member's own: named as Mench names the rule
     const lost = !TR.failed.length ? '' : '<h2 class="sec"><span>' + esc(W('FailedAnswer')) + '</span><small class="dim">' + n(TR.failed.length) + '</small></h2><ul class="utr">'
       + TR.failed.map(x => '<li><div class="utr1"><a class="utq" href="/' + esc(x.question) + '">#' + esc(x.question) + '</a><span class="utm">' + esc(x.model) + (x.app ? (x.model ? ' · ' : '') + '<a href="/@' + esc(x.app) + '" data-glance="@' + esc(x.app) + '">' + esc(x.appName) + '</a>' : '') + '</span><time class="dim">' + esc(when(x.at)) + '</time></div><div class="utr2"><span class="ufail">' + (RULE[x.why] ? esc(W(RULE[x.why])) : TROUBLE[x.why] || TROUBLE.error) + '</span>' + (x.took ? '<span>' + Hx('SayInOut2jj3', "{} in, {} out", num(x.took.input), num(x.took.output)) + '</span>' + (x.took.cost ? '<span>' + cash(x.took.cost) + '</span>' : '') : '') + '</div></li>').join('') + '</ul>';

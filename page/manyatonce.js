@@ -1,3 +1,4 @@
+  // https://mench.com/@4997 Entity Mass Updates
   /* ---------- many at once: select rows, then do one thing to all of them ----------
      An administrator can turn a list into a list to pick from. Each row or card that carries a dropdown can be picked; a bar
      at the foot of the window says how many are, and offers what can be done to them all. Those are Mench's own
@@ -43,7 +44,7 @@
     if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
     selBar();
   }, true);
-  // what a change asks for: the entries of @MassEditorAsks on Mench (menus.js), each with what stands in its box
+  // what a change asks for: the entries of @MassEditorAsks on Mench (apps/7748583.js), each with what stands in its box
   const askOf = k => { const e = menuEntry('MassEditorAsks', k) || { name: k, about: '' }; return [e.name, k === 'cover' ? Tx('SayAnEmojiAnIconSuchAsFarFaUserOrTheHttpsAddres3cml', "An emoji, an icon such as far fa-user, or the https address of an image") : e.about || '']; };
   document.addEventListener('change', e => {
     if (e.target.id !== 'selact' || !e.target.value) return;

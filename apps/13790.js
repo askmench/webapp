@@ -3,7 +3,7 @@
 'use strict';
 const mench = require('../interactions');
 const { may } = require('../rights');
-const answersOf = require('../answers'), leftmenu = require('../leftmenu'), listOrder = require('../listorder'), pub = require('../publish');
+const answersOf = require('./6016312.answers'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish');
 const ID = require('../ids');
 
 const SHOWS = require('../numbers')({ rows: 'RowsInASheet', columns: 'ColumnsInASheet' });
@@ -86,7 +86,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
       cells.get(N(r.entity_out))['u' + field] = hiddenValue({ type: pub.INCLUDE, entity_in: field }) ? { s: 1 } : !v ? 1 : /^https?:\/\/\S+$/.test(v) ? { u: v.slice(0, 500) } : { t: v.slice(0, 500) };
     }
     if (intentCols.length && members.length) {
-      for (const r of await mench.links(q, { intent_in: intentCols, entity_in: members, type: went, if: `NOT (l.type = ${T.choose} AND coalesce(l.num, 0) > 0)` }, `l.type, l.entity_in, l.intent_in, l.intent_out, ${answersOf.SAID('l')} AS value, (SELECT x.creator FROM mench.intents x WHERE x.id = l.intent_out) AS top_by`, 'l.id')) {      // (a choice with a number is one among new versions of the intent: versions.js)
+      for (const r of await mench.links(q, { intent_in: intentCols, entity_in: members, type: went, if: `NOT (l.type = ${T.choose} AND coalesce(l.num, 0) > 0)` }, `l.type, l.entity_in, l.intent_in, l.intent_out, ${answersOf.SAID('l')} AS value, (SELECT x.creator FROM mench.intents x WHERE x.id = l.intent_out) AS top_by`, 'l.id')) {      // (a choice with a number is one among new versions of the intent: apps/7775451.js)
         if (!all && !ownIntent(N(r.intent_in)) && N(r.top_by) !== me.id) continue;
         const row = cells.get(N(r.entity_in)), key = 'p' + r.intent_in, cell = row[key] && row[key] !== 1 ? row[key] : {};
         const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers read as their parts; a signature as its name)      // a drawn signature (apps/7660434.js) is its name here: the drawing is shown in Agreements

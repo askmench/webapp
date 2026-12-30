@@ -8,11 +8,11 @@
      @CalendarSync     a booking of the first closes the second. Written by the connection that reads the PMS, and changed there alone
      @SameRentalUnit   the two are one rental unit, listed more than once. Written as the member who says so, here or in Arbitrage
 
-   Who wrote a link is where it comes from (apps/3900164.pmsimport.js, tie; joinsOf in portfolio.js). What a member's links of one kind join, one listing to the next, is
+   Who wrote a link is where it comes from (apps/3900164.pmsimport.js, tie; joinsOf in apps/3900176.js). What a member's links of one kind join, one listing to the next, is
    one group, a home below: two listings or ten, tied at once or over time, by one member or by several. Arbitrage (apps/7816010.js) shows what either kind joins as one line
    with one rent, what its listings earned added up. Everywhere else each listing stays as it is.
 
-   Tied are the listings whose settings the member may change, whether Genie is on for them or not (settable in portfolio.js); a price and a calendar are shown of those it is on for. A multi-unit stands for its units: tied to another listing it brings
+   Tied are the listings whose settings the member may change, whether Genie is on for them or not (settable in apps/3900176.js); a price and a calendar are shown of those it is on for. A multi-unit stands for its units: tied to another listing it brings
    them all, and tied by itself, which is a link to the first of them, it says that its units belong together. One that is tied to nothing is no home, only its units are. */
 const mench = require('../interactions');
 const together = require('../together'), { titles } = require('../listorder');

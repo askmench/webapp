@@ -112,7 +112,7 @@ function unzip(buf) {
     assert.ok(newer('1.0.10', '1.0.9')); assert.ok(newer('1.1', '1.0.9')); assert.ok(!newer('1.0.0', '1.0.0')); assert.ok(!newer('', '1.0.0')); assert.ok(!newer('1.0.0', '1.0.1'));
   });
   await test('every text of its windows is an entity on Mench, and what Mench calls it goes out with the version and the download', async () => {
-    const h = require('../words').handleOf, here = { [h('Save to Mench')]: 'Keep in Mench', [h('Snap this page to Mench')]: 'Snap it' };
+    const h = require('./3901966').handleOf, here = { [h('Save to Mench')]: 'Keep in Mench', [h('Snap this page to Mench')]: 'Snap it' };
     said = { ...here, SayOpenTheChat: 'a text of the site, not of the extension' }; require('../say').told(said);
     const v = await call('GET', '/api/ext/version'); assert.deepStrictEqual(v.data.words, here);
     const back = unzip((await b.download('https://atlascamp.org')).data), read = name => JSON.parse(back.find(f => f.name === 'mench-for-chrome/' + name).data);
@@ -124,7 +124,7 @@ function unzip(buf) {
     const says = fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8'), page = fs.readFileSync(path.join(__dirname, '7722704.page.js'), 'utf8'); for (const [where, text] of [['the window', says], ['the page', page]]) assert.ok(/"Agree and connect"/.test(text) && /and the ideas you pick go to \{Mench\}\./.test(text) && /and can open none\./.test(text), where);
     assert.strictEqual(v.data.policy, undefined); policyIs = 77; assert.strictEqual((await call('GET', '/api/ext/version')).data.policy, '/HowMenchKeepsYourData'); policyIs = 0;
     said = {}; require('../say').told({});
-    // what words.js says: Mench's words where it has others, a value as it is given, and the words made safe inside HTML
+    // what the extension's words.js says: Mench's words where it has others, a value as it is given, and the words made safe inside HTML
     global.chrome = { storage: { local: { get: async () => ({ latest: { words: { SayA: 'Now <b>{}</b> of {}' } } }) } }, runtime: { getURL: x => x } };
     const w = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(EXT, 'words.js'), 'utf8'))); await w.ready(); delete global.chrome;
     assert.deepStrictEqual([w.Tx('SayA', 'Was {}', 1, 2), w.Hx('SayA', 'Was {}', '<i>1</i>', 2), w.Mx('SayA', 'Was {}', 1, 2), w.Tx('SayB', 'Was {}', 1), w.Hx('SayB', 'It\'s {}')], ['Now <b>1</b> of 2', 'Now &lt;b&gt;<i>1</i>&lt;/b&gt; of 2', 'Now <b>1</b> of 2', 'Was 1', 'It&#39;s ']);
@@ -141,7 +141,7 @@ function unzip(buf) {
     assert.ok(!m.permissions.includes('tabs') && !m.permissions.includes('clipboardRead'), 'it asks for no new permission');
   });
   await test('a text with a place for a value is said with the value, in a page as in a window', async () => {
-    // the script in a page has its own copy of what words.js says; both are run here, on a text with a place in it
+    // the script in a page has its own copy of what the extension's words.js says; both are run here, on a text with a place in it
     new (require('vm').Script)(fs.readFileSync(path.join(EXT, 'content.js'), 'utf8'));      // (it parses: Chrome says nothing of a script that does not, and nothing is offered)
     const lines = fs.readFileSync(path.join(EXT, 'content.js'), 'utf8').split('\n'), from = lines.findIndex(l => /^  const plain = /.test(l)), esc = s => String(s).replace(/</g, '&lt;');
     const page = new Function('now', 'esc', lines.slice(from, from + 3).join('\n') + '\n  return { Tx, Hx };'), win = await import('../extension/words.js');

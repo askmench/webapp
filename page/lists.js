@@ -1,3 +1,4 @@
+  // https://mench.com/@3898679 Interface
   /* ---------- lists that go on ----------
      The next batch of a list loads by itself when the reader comes within a window's height of its end, on every list
      that has more: a profile's intents and links, an intent's links, the home feed. Nothing is pressed. */
@@ -69,5 +70,5 @@
     // N: a new intent, for anyone signed in. U: a new entity, where the New Entity button is shown. Each does what its button in the
     // menu does
     else if (bare && !e.repeat && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }
-    else if (bare && !e.repeat && ME && $('memberbtn') && !$('memberbtn').hidden && e.key.toLowerCase() === 'u') { e.preventDefault(); newEntity(null); }
+    else if (bare && !e.repeat && ME && $('memberbtn') && !$('memberbtn').hidden && e.key.toLowerCase() === 'u') { e.preventDefault(); late('newEntity', null); }
   });

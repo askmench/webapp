@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: what another password app wrote into a file, read as credentials. What Mench is, in full: https://mench.com/about
 // It is read in this browser and nowhere else. (It asks nothing of Chrome, so Node's tests read it as it is.)
 export const FIELDS = ['title', 'url', 'username', 'password', 'notes', 'otp'];

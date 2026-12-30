@@ -1,3 +1,4 @@
+-- https://mench.com/@4341 Interactions
 -- ============================================================================
 -- Mench: the append-only list of interactions and its three caches     PostgreSQL 14+ (tested on 16)
 --
@@ -295,7 +296,7 @@ $$;
 --
 -- Through an app:    append_via(app, domain, creator, type, ...) is every one of the above, and the interaction also says which
 --                    app it was written through: an entity under @apps. The server sends every append this way, with the app
---                    in hand (applayer.js). append() itself is append_via() with no app, so a caller that names none
+--                    in hand (apps/6287.layer.js). append() itself is append_via() with no app, so a caller that names none
 --                    writes an interaction whose app is 0.
 CREATE FUNCTION mench.append_via(
   p_app     bigint,

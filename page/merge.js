@@ -1,5 +1,6 @@
+  // https://mench.com/@7688806 Merge
   /* Merge: from an entity's dropdown, into another entity that is typed in. Picking it shows both, what moves and what is taken
-     back, and which of the two names, handles, pictures and descriptions the merged entity keeps; Merge writes it (merge.js)
+     back, and which of the two names, handles, pictures and descriptions the merged entity keeps; Merge writes it (apps/7688806.js)
      and opens the merged entity. */
   const mgCard = (u, said) => '<div class="mgcard">' + avatar({ handle: u.handle, name: u.name, cover: u.cover }) + '<div class="mgwho"><b>' + esc(u.name || u.handle) + '</b><span class="dim">@' + esc(u.handle) + '</span>'
     + (said ? '<span class="dim small">' + said + '</span>' : '') + '</div></div>';

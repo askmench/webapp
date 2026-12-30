@@ -92,7 +92,7 @@ test('a program that changes an intent and leaves out who reads it does not open
   assert.deepStrictEqual(await door({ rows: only.slice(1) }).still(50, 'New words'), [], 'an open intent stays open');
 });
 test('an intent shows no photo that is not open to its writer, by its handle or by its number: showing it would open it', async () => {
-  const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return /FROM mench\.entities u/.test(sql) ? rows : []; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: () => 'false', FILE_SEEN: (a, w) => 'SEEN(' + a + ',' + w + ')' });
+  const seen = [], social = rows => require('./apps/3453406')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return /FROM mench\.entities u/.test(sql) ? rows : []; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: () => 'false', FILE_SEEN: (a, w) => 'SEEN(' + a + ',' + w + ')' });
   await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@900'), /@900 is a photo or a video that is not open to you/, 'by its number, without the name it leads to');
   await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@image12AB'), /@Image12ab is a photo/);
   const { sql, args } = seen[seen.length - 1]; assert.match(sql, /NOT SEEN\(u,1\)/); assert.deepStrictEqual(args, [['image12ab'], []]);
@@ -105,7 +105,7 @@ test('whoever\'s key pays for an answer reads it too, so what is told beside the
   assert.deepStrictEqual([...await rules.tells(await rules.everyone({ only: [1], also: [5] }), [10, 11])], [10]);
 });
 test('an intent names no intent that is not open to its writer, by its hashtag or by its number', async () => {
-  const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });
+  const seen = [], social = rows => require('./apps/3453406')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });
   await assert.rejects(social([{ id: 5, hashtag: 'S0a', handle: null }]).guard(me, 'Look\n#5'), /#5 is not open to you/, 'said by the number it was named by, never by its hashtag');
   await assert.rejects(social([{ id: 6, hashtag: 'Plan', handle: 'Bob' }]).guard(me, '+#Plan'), /@Bob has blocked you/);
   await social([]).guard(me, 'See #Plan, #5 and mail a#b', 77); const { sql, args } = seen[seen.length - 1];

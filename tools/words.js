@@ -1,5 +1,6 @@
 // @ts-check
-// Wraps every text the page writes itself in a call that names its entity on Mench (see ../words.js).
+// https://mench.com/@3901966 Words
+// Wraps every text the page writes itself in a call that names its entity on Mench (see apps/3901966.js).
 //
 //   node tools/words.js              what would change: how many texts are still written bare, and where
 //   node tools/words.js --write      wrap them in place (the page's parts, and the server's sources)
@@ -17,7 +18,7 @@
 // own line and run this again. The page is read whole, as the one program its parts make when joined (pageparts.js), and
 // what is found is said and written part by part.
 //
-// What Mench calls a thing is said by its entity (terms.js): a text that says one bare ("Open the space") has it put in braces
+// What Mench calls a thing is said by its entity (apps/7780728.js): a text that says one bare ("Open the space") has it put in braces
 // ("Open the {space}") as it is wrapped, and by --fix when it was edited by hand. A word that means something else there (a voice note,
 // the link to a page) is written in the list OTHER below, or, for the words that often do (OFTEN), simply left without its braces.
 //
@@ -28,7 +29,7 @@
 // as Sx('', "…"), and --fix gives it its handle.
 'use strict';
 const fs = require('fs'), path = require('path');
-const words = require('../words.js'), pageparts = require('../pageparts.js'), terms = require('../terms.js');
+const words = require('../apps/3901966.js'), pageparts = require('../pageparts.js'), terms = require('../apps/7780728.js');
 
 const SHOWN_ATTR = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const INLINE = new Set(['b', 'i', 'em', 'strong', 'code', 'a', 'span', 'small', 'u', 'kbd', 'mark', 'sup', 'sub', 'abbr', 'cite', 'q', 's']);
@@ -72,7 +73,7 @@ const NEVER = new Set(['Mench', 'MENCH']);
 // parts of the page whose text is not wrapped here (none today: About's prose is texts like the rest)
 const LATER = [];
 
-/* ---------- the terms of a text (terms.js) ---------- */
+/* ---------- the terms of a text (apps/7780728.js) ---------- */
 const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = s => s.slice(s.lastIndexOf(' ') + 1);
 const SAID = new RegExp('(?<![A-Za-z0-9_@#/.&$\\-’\'{])(?:an? )?(' + Object.keys(terms.TERMS).flatMap(k => [k, k.slice(0, k.length - lastOf(k).length) + terms.many(lastOf(k))]).sort((a, b) => b.length - a.length).map(escaped).join('|') + ')(?![A-Za-z0-9_/@}]|-[A-Za-z]|\\.[A-Za-z])', 'gi');
 const CALLED = new RegExp('(?<![A-Za-z0-9_@#/.&$\\-’\'{\\[])(?:[Aa]n? )?(' + terms.CALLED.map(escaped).join('|') + ')(?![A-Za-z0-9_/@}\\]]|-[A-Za-z]|\\.[A-Za-z])', 'g');

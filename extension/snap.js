@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: Snap, the panel beside a page. One press shows what Mench knows of the page and what is new; one more puts the new part on Mench.
 // What Mench is, in full: https://mench.com/about
 //

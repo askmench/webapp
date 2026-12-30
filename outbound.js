@@ -1,5 +1,6 @@
+// https://mench.com/@3900164 Connectors
 // A request to an address somebody typed: the endpoint of an AI app that an administrator named on Mench
-// (@AIEndpoint), or that a member gave for a service of their own (ai.js).
+// (@AIEndpoint), or that a member gave for a service of their own (apps/3467924.js).
 //
 // An address of this site's own network must never be asked because somebody named it. So:
 //   the address   https, a host name with a dot in it (never a bare number, never a name of a local network), the
@@ -15,7 +16,7 @@
 'use strict';
 const https = require('https'), net = require('net'), dns = require('dns').promises;
 const { StringDecoder } = require('string_decoder');
-const { publicAddress } = require('./oauth');
+const { publicAddress } = require('./apps/7694841.oauth');
 
 const PORTS = new Set(['', '443', '8443']);
 const LOCAL = /\.(local|localhost|internal|intranet|lan|home|corp|private|test|invalid|example)$/i;

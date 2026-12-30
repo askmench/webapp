@@ -1,7 +1,7 @@
 // Model Arena (apps/7694832.js): the rules that need no database, and that the two commands are wired where they must be.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const A = require('./7694832'), harness = require('../harness');
+const A = require('./7694832'), harness = require('./5705434');
 require('../skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });

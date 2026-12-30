@@ -17,7 +17,7 @@
      free      put a task in a space they are in     that nobody has. It belongs to that space's conversation
                or was the last who had a task there  and stepped off it, or was taken off (`said`: off). Of a task that is in no space, its writer is told
      follow, like, paid
-     trouble   an AI model stopped answering them, or its maker offers it no more (misses.js)
+     trouble   an AI model stopped answering them, or its maker offers it no more (apps/3467924.misses.js)
      loop      a loop of theirs did something        loopfail: could not do its work, where the run before could (apps/3904406.run.js)
      sides     a connection: a value they changed was changed at its app too, and they are asked which stands (3900164.both.js)
      erase     asked to be erased, and wrote for a space they run: what is still needed there is to be kept before that day (apps/7663199.erase.js)
@@ -29,7 +29,7 @@ const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, INCLUDES_ALL, LIKE, REMOVA
 const born = require('../born'), given = require('../given'), spaces = require('../spaces'), { ROLE } = spaces, { made } = require('../memory');
 // what a link said before in other words, and says again since: nothing happened that anybody is told of
 const anew = () => `EXISTS (SELECT 1 FROM mench.interactions o WHERE o.id = c.replaces AND o.entity_in = c.entity_in AND o.entity_out = c.entity_out AND ${ROLE.same('c.value', 'o.value')})`;
-const harness = require('../harness'), { saysFor, wasPut, putOn, firstId } = require('../listed');      // an intent on a list: a task on that of its state
+const harness = require('./5705434'), { saysFor, wasPut, putOn, firstId } = require('../listed');      // an intent on a list: a task on that of its state
 const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../listorder'), { losers } = require('./7663199.erase');
 const N = Number, ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;      // a reference of an intent to an entity; a link between two entities

@@ -1,3 +1,4 @@
+// https://mench.com/@3904955 Test Cases
 // What a file asks of another file is there. Most files are a function that is handed what it needs (`module.exports = ({ q, ai }) => …`), so a function
 // that is asked for and was never handed, or that left the file it stood in, would fail only in front of whoever presses the button. This reads every file
 // and fails before that: for a name a file takes and is not handed, and for a function it asks of a thing whose functions are all written out.

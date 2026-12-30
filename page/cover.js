@@ -1,3 +1,4 @@
+  // https://mench.com/@6198 Entity Cover
   /* ---------- an entity's cover: typed, picked or sent ----------
      The picture of an entity is one line: an emoji, icon classes ("far fa-unicorn"), the address of an image, or a reference to
      an entity that stands for a photo. The field shows what the line draws as it is typed, and three buttons fill it in: an
@@ -63,7 +64,7 @@
      words, or else a Font Awesome icon of the same word. Neither is touched once the person has changed it, and the
      description is always theirs to write. No AI is asked: the matching is by words. A handle is letters and digits
      only, after an @ that stays. */
-  async function pictureFor(use, icon) {                     // use: the words of the name that say how the thing looks; icon: the one they ask for (iconfor.js)
+  async function pictureFor(use, icon) {                     // use: the words of the name that say how the thing looks; icon: the one they ask for (apps/3898679.iconfor.js)
     if (!use.length) return '';
     await emoLoad().catch(() => {});
     let best = null, score = 0;

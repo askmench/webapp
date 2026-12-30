@@ -4,7 +4,7 @@
 
      what is offered   an Include from one of these to a space, by whoever runs it. For an hour, `num` is what it costs, in hundredths of the currency of the stay, and the value is the hour; for nights, `num` is how many of a hundred they cost
                        less. Where there is no such link, it is offered to nobody
-     where it fits     is worked out from the calendar each time (portfolio.js room) and kept nowhere: earlier where nobody sleeps there the night before, later where nobody does the night they leave, and as many nights as are free right beside
+     where it fits     is worked out from the calendar each time (apps/3900176.js room) and kept nowhere: earlier where nobody sleeps there the night before, later where nobody does the night they leave, and as many nights as are free right beside
                        the stay. Fewer than the listing takes at least are a gap: nobody else could book them
      what it costs     an hour, what whoever runs the space said. A night, what a night of this very stay costs, with its taxes and without the cleaning, less what they said
      who pays how      a guest who pays the host themselves (direct, apps/7930782.js) pays by card, where whoever runs the space chose a Stripe connection of it (an Include from @UpsellAccount). Everybody else booked on a channel that
@@ -19,7 +19,7 @@
 const mench = require('../interactions');
 const together = require('../together'), named = require('../named'), spaces = require('../spaces');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { inert } = require('./7704290'), MENU = require('./7970737.menus'), { siteOf } = require('../bookings');
+const { inert } = require('./7704290'), MENU = require('./7970737.menus'), { siteOf } = require('./3900264.bookings');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), HOUR = /^([01]\d|2[0-3]):[03]0$/, own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_'));
 const OFFER = named(own(MENU.UpsellOffers)), STATE = named(own(MENU.UpsellStates)), SAYS = named({ app: 'Upsells', price: 'UpsellPrice', paid: 'UpsellPayment', account: 'UpsellAccount', arrive: 'PMSCheckInDate', leave: 'PMSCheckOutDate' });
@@ -31,7 +31,7 @@ const clock = at => { const [h, m] = String(at).split(':').map(N); return new Da
 // what a night of this stay costs, in hundredths: with its taxes, and without the cleaning, which is not done once more. 0 where that is not known
 const nightOf = b => { const sub = (b.total || 0) - (b.taxes || 0), share = sub > 0 ? Math.max(0, sub - (b.cleaning || 0)) / sub : 0; return b.nights > 0 ? Math.round((b.total || 0) * share / b.nights * 100) : 0; };
 /* What can be added to a stay as the calendar stands: [{ key, side: of nights, 'after' or 'before' the stay; at: the hour; was: the hour without it; nights: how many at most; off: of a hundred; cents: what it costs, of nights each }].
-   `b`: the stay and the room around it (portfolio.js room); `offers`: what its space offers (offersOf); `most`: how many nights at most */
+   `b`: the stay and the room around it (apps/3900176.js room); `offers`: what its space offers (offersOf); `most`: how many nights at most */
 function possible(b, offers, most) {
   const out = [], early = offers.get('early'), late = offers.get('late'), night = nightOf(b), before = b.day < b.in, going = b.day < b.out;
   if (early && before && b.first && (!b.from || early.at < b.from)) out.push({ key: 'early', at: early.at, was: b.from, cents: early.cents });

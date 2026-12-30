@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: the ideas of a page, marked in the page itself while the panel beside it is open. What Mench is, in full: https://mench.com/about
 //
 // inPage() runs inside the page (handed to chrome.scripting, so it carries all it uses). It lays yellow behind the words an idea was taken from, a

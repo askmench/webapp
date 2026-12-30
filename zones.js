@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@7883005 Time zone of a project
 // Time zones: what day it is, and what time, where a space works and where a home stands. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A day and a time are kept on Mench as the clock on the wall there says them, "2026-12-25 16:00", and name no zone. So whatever asks whether one

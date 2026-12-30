@@ -80,7 +80,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
      newest of it, last: the second it happened, waits, unread, … its marks } */
   const lists = new Map();
   const forget = me => { if (me) lists.delete(me.id); else lists.clear(); };
-  const hears = ids => { if (!ids) return lists.clear(); for (const id of ids) lists.delete(N(id)); };      // new interactions by them, or about them (pulse.js)
+  const hears = ids => { if (!ids) return lists.clear(); for (const id of ids) lists.delete(N(id)); };      // new interactions by them, or about them (apps/4341.pulse.js)
   async function index(me) {
     const had = lists.get(me.id); if (had && (had.busy || now() - had.at < FRESH)) return had.busy || had;
     const work = build(me).then(got => { if (lists.size > 500) lists.clear(); lists.set(me.id, got); return got; }, e => { lists.delete(me.id); throw e; });

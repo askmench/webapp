@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: the lock on a member's vault. What Mench is, in full: https://mench.com/about
 //
 // The vault's key is 32 random bytes, made in the browser of its member. Every credential is locked with it before it leaves that

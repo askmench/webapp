@@ -14,7 +14,7 @@
 'use strict';
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const colors = require('../colors');
+const colors = require('./7888518');
 const lib = require('./7663199.browser.js');
 const { onList } = require('../listed');
 const { outer } = require('./7663199');

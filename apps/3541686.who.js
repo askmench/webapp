@@ -25,7 +25,7 @@ const first = (/** @type {string} */ guest) => String(guest || '').trim().split(
 
 /** @typedef {{ h: string, guest: string, code: string, said: boolean, by: string, in: string, out: string, booked: boolean, phase: string, listing: { h: string, t: string, live: boolean } | null }} Stay */
 /**
- * Who it is, from the stays their number and the codes they gave are on (portfolio.js, staysBy) and from what they wrote. `called`: the name their service gives them
+ * Who it is, from the stays their number and the codes they gave are on (apps/3900176.js, staysBy) and from what they wrote. `called`: the name their service gives them
  * @param {{ stays?: Stay[], said?: string, called?: string }} at
  * @returns {{ step: 'unknown' | 'number' | 'proved', name: string, stays: Stay[], stay: Stay | null, several: string[], other: string, away: boolean }}
  */

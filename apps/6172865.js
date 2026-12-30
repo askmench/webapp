@@ -6,7 +6,7 @@
 //                intent says how often to do waits
 //   a turn       each time a job's time comes. It did something (and says what), had nothing to do, failed (and says
 //                why), was passed over because its last turn was still going, was paused, or was another server's:
-//                a job that must be one server's at a time claims its turn first (claims.js)
+//                a job that must be one server's at a time claims its turn first (apps/6172865.claims.js)
 //   the log      every turn that did something or failed is a line of the server's log, with how long it took; a turn that
 //                had nothing to do is counted and not said, and once in ten minutes one line says how every job stands.
 //                The last turns of each job since this server started are kept in memory for Background View
@@ -19,7 +19,7 @@
 const Sx = require('../say');                                  // what a turn that is kept says: Background View shows it
 
 const CLAIM = 'mench-job-';
-const warns = require('../warns');                            // when it is late, and when it is stuck, is said by rules on Mench
+const warns = require('./7949897');                            // when it is late, and when it is stuck, is said by rules on Mench
 // the shortest and the longest a job waits for its turn, whatever Mench says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
 const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000;
 
@@ -27,7 +27,7 @@ const quiet = e => ((e && e.name && e.name !== 'Error' ? e.name + ': ' : '') + S
 const span = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min';
 const every = ms => ms < 60000 ? Math.round(ms / 1000) + ' s' : ms < 3600000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 360000) / 10 + ' h';
 
-// now(): the time. log(line). claims: claims.js, for the jobs that are one server's at a time. as(app, work): runs work as
+// now(): the time. log(line). claims: apps/6172865.claims.js, for the jobs that are one server's at a time. as(app, work): runs work as
 // the doing of an app (applayer). paused(): the jobs paused on Mench, as a Map or a Set of their keys. record(job,
 // entry): keeps a turn on Mench. pace(): how often each job has its turn, as Mench has it, a Map of key → milliseconds.
 // keep: how many turns of each job are kept in memory.

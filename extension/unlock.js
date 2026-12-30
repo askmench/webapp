@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: the window a vault is locked and opened in. What Mench is, in full: https://mench.com/about
 //
 //   a vault with no lock yet   its key is made here, then a passkey that opens it, then the recovery code, which is printed and typed back. Only

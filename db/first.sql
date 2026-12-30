@@ -1,3 +1,4 @@
+-- https://mench.com/@4341 Interactions
 -- The first interactions of a Mench: the entities the database itself knows by their ids (mench.typed in db/schema.sql), the
 -- first link, which places Include under Follows, and the three types that say most things beside it (listed.js). The tests
 -- that write a Mench begin from here. A new Mench does not: the Fork app gives it a copy of what this one holds.

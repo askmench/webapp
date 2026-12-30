@@ -1,7 +1,7 @@
 // Pace Report (apps/7930787.js): how a window stood on a day, what a goal needs by now, what is measured of a home, what the rules make of it, and what is written. On a stand-in Mench.
 // Run: node apps/7930787.test.js. What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), { writes } = require('../tools/standin'), app = require('./7930787'), P = require('./7930787.pace'), rules = require('../rules'), MENU = require('./7930787.menus');
+const assert = require('assert'), { writes } = require('../tools/standin'), app = require('./7930787'), P = require('./7930787.pace'), rules = require('./7949897.rules'), MENU = require('./7930787.menus');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const T = P.dayNo('2026-12-28'), stay = (a, nights, booked, more = {}) => ({ a: T + a, z: T + a + nights, b: T + booked, c: 0, night: 100, own: undefined, ch: '', h: 'R', ...more }), unit = (stays, more = {}) => ({ id: 1, since: T - 800, shut: [], stays, ...more });
 const all = x => [P.sum(x.open), P.sum(x.sold), P.sum(x.paid)];

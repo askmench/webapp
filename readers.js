@@ -1,3 +1,4 @@
+// https://mench.com/@12273 Intents
 'use strict';
 /* Who reads a reply: whoever may read the intent it answers, until its writer says otherwise.
 
@@ -100,7 +101,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     return !rows.some(limit) ? [] : rows.filter(r => !gone(r) && (limit(r) || !says(r))).map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag || r.entity_in || r.intent_out) + said(r.value));
   }
   /** The intents a deletion opened: their words name a reader who is gone, and the link that kept them closed was taken back with that reader. A deletion leaves such a link standing
-      (manage.js), so there is none since. Every limit ever written is looked through, so it is asked once a night (copies.js). Their hashtags, the newest first */
+      (apps/31912.js), so there is none since. Every limit ever written is looked through, so it is asked once a night (apps/7880109.js). Their hashtags, the newest first */
   const opened = async (run = q) => (await mench.interactions(run, { with: { p: 'intent_in' }, type: LIMITS, if: `((c.entity_in IS NOT NULL AND c.entity_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.entity_in) AND p.body ~ ('@' || c.entity_in || '(?![0-9])')) OR (c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.intents o WHERE o.id = c.intent_out) AND p.body ~ ('#' || c.intent_out || '(?![0-9])'))) AND ${OPEN.replace('$L', ':limits')}`, given: { limits: LIMITS } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 500)).map(r => r.hashtag);
   /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
       (but that it goes no further than its space, where the intent it answers does not), where it answers no intent, and where

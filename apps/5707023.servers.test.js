@@ -5,7 +5,7 @@ const assert = require('assert');
 const { fits, writes } = require('../tools/standin');
 const { INCLUDE, REMOVAL } = require('../ids'), HOUR = 3600000, T0 = Math.floor(Date.parse('2026-12-28T10:00:00Z') / HOUR) * HOUR, HOME = 2738, OWNER = 1, LIST = 900, CONNS = 901;
 const born = require('../born'); born.idOf = async (q, h) => (h === born.OWNER ? OWNER : h === 'PMSConnections' ? CONNS : 0);      // (before it is read by what is tested here)
-const mcp = require('./5707023'), servers = require('./5707023.servers'); require('../acts'); require('../skills').stub();
+const mcp = require('./5707023'), servers = require('./5707023.servers'); require('./5699954'); require('../skills').stub();
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n' + (e && e.stack)); process.exitCode = 1; } };
 
 // a network of servers: { host: what it answers }. `shut` answers nothing, `page` is no MCP server, `open` asks for nothing, the others ask for a sign-in

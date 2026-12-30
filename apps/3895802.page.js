@@ -5,7 +5,7 @@
   // Artificial Analysis's three: "the intelligence score, the time per task score, the cost per task score ... Indicate that
   // it's a reference to that website": each column says so, and the sources below it
   const AM_AA = { iq: 1, tpt: 1, cpt: 1 };
-  // the columns are Mench's (@ModelsColumns, menus.js), in the order of its followers, each under its own name
+  // the columns are Mench's (@ModelsColumns, apps/7748583.js), in the order of its followers, each under its own name
   const amMoney = v => v === null || v === undefined ? '–' : '$' + (v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
   // a model's price: $0 / $0 while it is free, with an asterisk where the free period has an end, which resting on it
   // tells, and the price after it; dashes where the price is not known

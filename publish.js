@@ -1,3 +1,4 @@
+// https://mench.com/@12273 Intents
 // Writing intents. A member types names (@handle, #hashtag). Mench stores ids (@1, #107766), so a handle or a
 // hashtag can change without breaking a reference; names are put back whenever an intent is shown.
 // The grammar is the engine's. What each prefix means (":@" opens an intent only to people under that entity,
@@ -10,10 +11,10 @@ const { made } = require('./memory'), { may, mayAll } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 const Mench = require('./engine/mench.js');
-const { mergedInto } = require('./merge'), { whoHad } = require('./refnames');
-const lang = require('./lang.js');
+const { mergedInto } = require('./apps/7688806'), { whoHad } = require('./apps/31912.refnames');
+const lang = require('./apps/3287.js');
 const born = require('./born');
-const naming = require('./naming');                            // the hashtag a title makes, by fixed rules
+const naming = require('./apps/7697939');                            // the hashtag a title makes, by fixed rules
 
 const MOST = require('./numbers')({ text: 'CharactersInAnIntent', refs: 'ReferencesInAnIntent' }), many = (/** @type {number} */ n) => n.toLocaleString('en-US');      // how long an intent may be, and how much it may reference
 const KIND = { follows: FOLLOWS, views: VIEWS, mentions: MENTIONS, ideas: IDEAS };   // the four kinds of link: each is an entity that lists its types
@@ -35,7 +36,7 @@ async function lookup(q, texts, entityIds = []) {
   const lost = [...[...uids].filter(id => !un.has(id)).map(id => ['@', id]), ...[...pids].filter(id => !pn.has(id)).map(id => ['#', id])];
   const ask = lost.filter(([sign, id]) => !((gone.get(sign + id) || {}).until > Date.now()));
   if (ask.length) {
-    // an entity merged into another (merge.js): its id in an intent's words names the entity it is now
+    // an entity merged into another (apps/7688806.js): its id in an intent's words names the entity it is now
     const asked = sign => ask.filter(x => x[0] === sign).map(x => x[1]), into = await mergedInto(q, asked('@')).catch(() => new Map());
     const now = into.size ? await mench.entities(q, { id: [...new Set(into.values())] }, 'id, handle, name, cover') : [];
     for (const [id, to] of into) { const u = now.find(x => Number(x.id) === to); if (u) un.set(id, u); }
@@ -150,7 +151,7 @@ const baseTag = title => {
   if (base.length < 3 || !/[A-Za-z]/.test(base)) base = Sx('SayIntent', "{Intent}").replace(/[^A-Za-z0-9]/g, '') + base;
   return base;
 };
-// An intent's hashtag (base), made from its title by the rules of naming.js; and the words it keeps coming back to, which find the
+// An intent's hashtag (base), made from its title by the rules of apps/7697939.js; and the words it keeps coming back to, which find the
 // intents that may say the same and the entities an AI may refer to. Where nothing gives it a name, its letters as they are.
 const intentTag = (text, title) => { const { words, tag } = naming.nameOf(text, title); return { words, base: tag || baseTag(title) }; };
 // The names of intents and of apps are one space: /name opens the app whose handle it is, or else the intent whose hashtag it is. So
@@ -181,7 +182,7 @@ async function readLanguages(q) {
     byCode: new Map(rows.filter(r => r.code).map(r => [r.code, { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])) };
 }
 // The text as it will be written: with its language referenced, when it is not English and names none. `code` may be
-// given by whoever wrote the text (an AI says which language it answered in); otherwise the text is read (lang.js).
+// given by whoever wrote the text (an AI says which language it answered in); otherwise the text is read (apps/3287.js).
 async function spoken(q, text, parsed, code) {
   const L = await languages(q);
   if (!L.ids.size || parsed.refs.some(r => r.sign === '@' && !r.creates && r.node && L.ids.has(r.node.id))) return { text, added: null };
@@ -274,7 +275,7 @@ const guardWith = g => { guarded = g; };
 //   words(run, { me, text, parsed })         why an intent that says this is not kept, a new one too, or '' (a connector described on Mench that cannot work: apps/3900164.said.js)
 //   changed(intent)                           said once a change of an intent is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
-// `only` (the same) says that an edit changes one line, which speaks of these entities (fieldlines.js): it touches the links to them, and every other link stands as it did. A name that
+// `only` (the same) says that an edit changes one line, which speaks of these entities (apps/4592.js): it touches the links to them, and every other link stands as it did. A name that
 // the words of an old intent say and no link says stays words, and a link that they do not say stays.
 //   own(run, { text, author, fresh })       the words of an intent with nothing in them that names its writer as its admin, and those of a new task with nobody named so (given.js)
 //   within(refs, me, author, run)           the lines that keep an intent written inside this one to the readers of this one (readers.js)
@@ -411,7 +412,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   }
 }
 // An intent, written in one transaction.
-// `first`: what is written before it, in the same change, and gives back its words (the pages of the web an answer cites, ai.js)
+// `first`: what is written before it, in the same change, and gives back its words (the pages of the web an answer cites, apps/3467924.js)
 async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form, first, only }) {
   const out = await together(pool, async run => writeOne(run, { site, me, text: clean(String((first ? await first(run) : text) || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true, only: edit ? only : undefined }))
     .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That {hashtag} is taken. Choose another")) : e; });

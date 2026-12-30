@@ -1,4 +1,5 @@
-  /* What several AI models answered to one intent, side by side (agree.js on the server), under the intent: what most of them put first, each thing they name with
+  // https://mench.com/@7880240 Side by Side
+  /* What several AI models answered to one intent, side by side (apps/7880240.js on the server), under the intent: what most of them put first, each thing they name with
      the place every answer gave it, and under each thing what they say of it, a thought once with everybody who says it. One press of whoever asked has a
      small model find the thoughts that are the same. */
   const SBS_OPEN = 12;                                       // so many thoughts, or fewer, stand open

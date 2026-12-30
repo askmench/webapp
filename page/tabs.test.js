@@ -1,16 +1,17 @@
+// https://mench.com/@7748583 Menus
 // An app that is a tab of another (page/start.js, page/shell.js): where it opens, where its old address leads, and that every place that has
 // to know of a tab does. Run: node page/tabs.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const start = fs.readFileSync(path.join(__dirname, 'start.js'), 'utf8'), shell = fs.readFileSync(path.join(__dirname, 'shell.js'), 'utf8');
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-const { MENUS, ROWS, WHOLE, plains } = require('../menus'), renderers = fs.readFileSync(path.join(__dirname, 'renderers.js'), 'utf8');
+const { MENUS, ROWS, WHOLE, plains } = require('../apps/7748583'), renderers = fs.readFileSync(path.join(__dirname, 'renderers.js'), 'utf8');
 const code = cut(start, '  const APP_VIEWS = ', '  const $ = id =>') + cut(start, '  const SAID_APPS = ', '  /* The app in front.') + cut(shell, '  // What an app opened on stood in a field', '  // The menu has no Home:');
 // the page at an address: which view it is, and the address the reader sees then. `H`: what Mench calls a handle today
 function at(address, H, inMenu = [], row = (menu, all) => all, alone = ['calendar', 'gueststay'], me = null) { H = H || (h => ({ ListingChannels: 'Channels', Channels: 'Reviews', DirectRentals: 'Arbitrage', Mapping: 'Mappings', operations: 'Reports', Operations: 'Reports', fix: 'RequestFix', supplyorders: 'OrderSupply', Expenses: 'LogExpense', YourStay: 'GuestStay' }[h] || h));
   const u = new URL(address, 'https://mench.com'), location = { pathname: u.pathname, search: u.search, hash: u.hash }, history = { replaceState: (a, b, to) => { const v = new URL(to, 'https://mench.com'); Object.assign(location, { pathname: v.pathname, search: v.search, hash: v.hash }); } };
   const page = new Function('H', 'location', 'history', 'ME', 'menuChoices', 'W', 'esc', 'menuHas', 'LEGEND', 'views', 'saidApp', 'let appsOpen = "";' + code + cut(renderers, '  const tabRow = ', "  // an app's own name and icon over its page") + ' const view = route(); menuApps = new Set(menuHas); return { view, APP_VIEWS, TAB_OF, TABS, firstOf, standsIn, ALONE, PAGES, urlOf, appOn, overOf, appPath, partAt, tabRow };')(
-    H, location, history, me, menu => row(menu, [...(menu === 'OperationsTabs' ? [{ key: 'fix', handle: 'RequestFix', name: 'Request Fix' }, { key: 'supplyorders', handle: 'OrderSupply', name: 'Order Supply' }] : []), ...plains()[menu.toLowerCase()].kids]), h => h, String, inMenu, { saidApps: [{ born: 'fix' }, { born: 'supplyorders' }, { born: 'repairs' }], tabs: { rows: ROWS, whole: WHOLE, alone, any: ['unassign', 'attention'], were: { supplies: 'supplyorders', tenancy: 'directrentals' } } }, {}, () => '');      // (three apps that are said on Mench, saidapp.js: two of them tabs of Reports, one by itself)
+    H, location, history, me, menu => row(menu, [...(menu === 'OperationsTabs' ? [{ key: 'fix', handle: 'RequestFix', name: 'Request Fix' }, { key: 'supplyorders', handle: 'OrderSupply', name: 'Order Supply' }] : []), ...plains()[menu.toLowerCase()].kids]), h => h, String, inMenu, { saidApps: [{ born: 'fix' }, { born: 'supplyorders' }, { born: 'repairs' }], tabs: { rows: ROWS, whole: WHOLE, alone, any: ['unassign', 'attention'], were: { supplies: 'supplyorders', tenancy: 'directrentals' } } }, {}, () => '');      // (three apps that are said on Mench, apps/7938657.js: two of them tabs of Reports, one by itself)
   return { ...page, sees: location.pathname + location.search + location.hash };
 }
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };

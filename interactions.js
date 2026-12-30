@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@4341 Interactions
 // The one way to read what Mench holds, and to write on it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Mench holds entities, intents and the links between them, each written as an interaction. Every module asks for them here and writes them here, in the

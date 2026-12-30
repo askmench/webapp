@@ -1,3 +1,4 @@
+// https://mench.com/@6287 Apps
 /* A reference to an app leads to its entity, and a second link beside it loads the app (page/intents.js). */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');

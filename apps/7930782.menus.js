@@ -1,5 +1,5 @@
 // App 7930782 on mench.com, Reconciliation: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
-// What they are called, how they look and their order are Mench's (menus.js). What Mench is, in full: https://mench.com/about
+// What they are called, how they look and their order are Mench's (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
   // the views of the app
@@ -10,6 +10,6 @@ module.exports = {
   ReconcileOrders: { oldest: 'ReconcileOrderOldest', newest: 'ReconcileOrderNewest', largest: 'ReconcileOrderLargest' },
   // what is said of a transaction, each a field of it (apps/3900164.pmsmodel.js)
   ReconcileColumns: { _: 'names', day: 'PMSTransactionDate', cents: 'PMSTransactionAmount', acct: 'PMSTransactionAccount', details: 'PMSTransactionDetails', category: 'PMSTransactionCategory', tags: 'PMSTransactionTags', code: 'PMSTransactionReservation', place: 'PMSTransactionProperty', tid: 'PMSTransactionID' },
-  // what a payout rule says (rules.js): where the money comes in, how many days after which day it is sent, how long it takes, how much may come off, and how often a part of it comes
+  // what a payout rule says (apps/7949897.rules.js): where the money comes in, how many days after which day it is sent, how long it takes, how much may come off, and how often a part of it comes
   PayoutTerms: { _: 'server', bank: 'PayoutIntoTheBank', stripe: 'Stripe', in: 'PayoutDaysAfterCheckIn', out: 'PayoutDaysAfterCheckOut', arrives: 'PayoutDaysToArrive', less: 'PayoutPercentOff', every: 'PayoutInPartsEvery' },
 };

@@ -1,5 +1,5 @@
   /* The page of an entity, its profile: who or what it is, and each kind of link it has. */
-  /* Points (points.js): what a member earned by discovering intents, and by writing intents others discover. They stand on a
+  /* Points (apps/7764008.js): what a member earned by discovering intents, and by writing intents others discover. They stand on a
      person's profile, under their description, and at the end of a walk. Asked for once the page is drawn, so no page waits for them. */
   const pointsLine = (r, own) => '<a href="/@' + esc(H('Points')) + '" data-glance="@' + esc(H('Points')) + '">' + pic('Points', 'star') + ' <b>' + n(r.points) + '</b> ' + esc(W('Points')) + '</a> <span>'
     + [r.reading ? (own ? Hx('SayForIntentsYouDiscovered0xgy', "{} for {intents} you discovered", n(r.reading)) : Hx('SayForIntentsTheyDiscovered5s9q', "{} for {intents} they discovered", n(r.reading))) : '', r.written ? (own ? Hx('SayForIntentsOfYoursOthersDiscovered1lnk', "{} for {intents} of yours others discovered", n(r.written)) : Hx('SayForIntentsOfTheirsOthersDiscovered6ib7', "{} for {intents} of theirs others discovered", n(r.written))) : ''].filter(Boolean).join(', ') + '</span>';

@@ -8,14 +8,14 @@
 
    One reading does all of it. A guest's message is read once by the AI app its member chose for the AI feature
    @GenieGuestReplies (apps/3895805.js), with that member's own key: Mench pays for no AI. What it is told is the context of the
-   message by the one rule (context.js): the property and the stay, as far as a guest may read them. That is what a listing says to anyone, a
-   booked guest's own booking, and what lets someone in only near the stay (portfolio.js genieFacts), and what whoever runs the space wrote
-   about them for everyone. Then the conversation, as any is told (conversation.js), what guests want, as a numbered tree (apps/7704294.wants.js), and
+   message by the one rule (apps/7723776.context.js): the property and the stay, as far as a guest may read them. That is what a listing says to anyone, a
+   booked guest's own booking, and what lets someone in only near the stay (apps/3900176.js genieFacts), and what whoever runs the space wrote
+   about them for everyone. Then the conversation, as any is told (apps/7723776.conversation.js), what guests want, as a numbered tree (apps/7704294.wants.js), and
    the space's skills in force for that property (apps/7704290.js), numbered, each with all it leads to and every fact in its place: of those that
    answer one want, the nearest alone. Never another guest's conversation. It answers with the guest's intent, which want of the tree that is, the one
    skill that answers it or none, the reply written from that skill and the facts alone, and how sure it is. Nothing here has a table of its own:
 
-       the reading      an intent by the version that read, kept as every use of an AI is (ai.js aside), with what it took.
+       the reading      an intent by the version that read, kept as every use of an AI is (apps/3467924.js aside), with what it took.
                         Its words are the reply. It leads to what the guest wants, where the tree has it, and references
                         @GenieAsked with the message read, @GenieIntent with the intent in a sentence, @GenieSkillUsed with the skill's hashtag, @GenieConfidence with the number, the property
                         and the stay, and @GenieAI with where it belongs (WHERE): a chat and its key, a guest's conversation and its intent, or the page of a stay and the stay
@@ -50,9 +50,9 @@ const skill = require('../skills').reads({
   ShowGenieASkill: { needs: 'name, when, how', may: 'for this property' }
 });                                                            // what a model is told, as Mench has it
 const crypto = require('crypto');
-const lang = require('../lang');                               // which language a text is in, told with no service asked
+const lang = require('./3287');                               // which language a text is in, told with no service asked
 const { inert, REF_LINE, appliesTo } = require('./7704290'), { spoken } = require('./3541686');
-const { rank, near } = require('../context'), { fit } = require('../conversation'), { keysOf } = require('../naming');      // the one rule of what a model is told
+const { rank, near } = require('./7723776.context'), { fit } = require('./7723776.conversation'), { keysOf } = require('./7697939');      // the one rule of what a model is told
 const { INCLUDE, LISTED_INTENT: LISTED, NEXT } = require('../ids');      // what is said of a space, an intent on a list, and what a reading leads to
 const Wants = require('./7704294.wants');                      // what guests want, which skill answers each, and the facts
 
@@ -64,10 +64,10 @@ const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson'
 const MOST = require('../numbers')({ skills: 'SkillsGenieWeighs', skill: 'CharactersOfASkillForGenie', short: 'CharactersOfASkillInShort', catalogue: 'CharactersOfAllSkills',
   all: 'CharactersOfAQuestionToGenie', talk: 'CharactersOfAConversationForGenie', turn: 'CharactersOfEachMessageGenieReads',
   ask: 'CharactersOfAGuestQuestion', facts: 'CharactersOfFactsForGenie', wrote: 'CharactersWrittenOfAStayForGenie', reply: 'CharactersInAnAnswerOfGenie',
-  chats: 'ConversationsGenieShows' });      // in characters, but for skills and chats. (all: what one question holds, under what ai.js aside() sends of it; talk: a conversation, turn: one message of it)
+  chats: 'ConversationsGenieShows' });      // in characters, but for skills and chats. (all: what one question holds, under what apps/3467924.js aside() sends of it; talk: a conversation, turn: one message of it)
 const SURE = require('../numbers')({ usual: 'PercentSureToAnswerByItself', least: 'PercentSureAtTheLeast' });
 const WAITS = require('../numbers')({ fresh: ['MinutesAGuestMessageIsNew', 60], quiet: ['QuietSecondsBeforeGenieReads', 1000] });                                        // seconds: a message older than this as it is written came with an import, and is history
-const { genie: told } = require('../portfolio'), TIERS = told.TIERS;      // who a field is told to (portfolio.js genieMay says what each covers)
+const { genie: told } = require('./3900176'), TIERS = told.TIERS;      // who a field is told to (apps/3900176.js genieMay says what each covers)
 const TELLS = named(told.AT), OF = named({ Listings: 'Listings', Reservations: 'Reservations' });
 const AGAIN = require('../numbers')({ times: 'TimesGenieLooksAgain', wait: ['SecondsBeforeGenieLooksAgain', 1000] });                      // a message that came while the listings were still being read is looked at again
 
@@ -75,7 +75,7 @@ const AGAIN = require('../numbers')({ times: 'TimesGenieLooksAgain', wait: ['Sec
 const one = (v, most) => String(v ?? '').replace(/[​⁠]/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
 // The skills as they are told, numbered: those written for this property first, then the rest. Each is told whole while there
 // is room (`room`, in characters), and by its name and its start after that: first the ones written for this property, then
-// the ones that share words with what the guest wrote (`about`), as intents are chosen everywhere (context.js, rank), then as they come.
+// the ones that share words with what the guest wrote (`about`), as intents are chosen everywhere (apps/7723776.context.js, rank), then as they come.
 // { text, byNumber: Map(n → skill), short: Set(the skills told by their start only) }
 function catalogue(skills, listingId = 0, { room = MOST.catalogue, about = '' } = {}) {
   const mine = skills.filter(s => s.scope && !s.scope.every && appliesTo(s.scope, listingId)), rest = skills.filter(s => !mine.includes(s));
@@ -113,7 +113,7 @@ const talk = turns => fit(turns.map(m => ({ ...m, words: String(m.text || '').tr
 // [{ number: its place in the tree, name, says, skill: the number of the skill that answers it }]
 const askFor = ({ space = '', facts, wrote = [], turns = [], asked, skills, wants = [] }) => skill.both('AnswerAGuestFromOneSkill', { space, 'a placeholder': '{{guest_first}}', facts: factsText(facts, { asked, wrote }), asked: String(asked || '').trim().slice(0, MOST.ask), skills, wants,
   turns: talk(turns).map(m => ({ gap: m.gap || '', guest: m.way === 'in', who: m.way === 'in' && m.who ? one(m.who, 60) : '', time: m.time ? String(m.time).slice(0, 16).replace('T', ' ') : '', words: m.words })) });
-const HIDDEN = /\[\s*(?:key|card|email|phone|masked)\s*\d{1,4}\s*\]/i;      // a stand-in of guard.js still in a text
+const HIDDEN = /\[\s*(?:key|card|email|phone|masked)\s*\d{1,4}\s*\]/i;      // a stand-in of apps/5706500.js still in a text
 // What the AI answered, read: { intent, want (its place in the tree, or ''), skill (the one it named, or null), confidence, reply, person }, or null where it cannot be read
 function readAnswer(raw, byNumber) {
   const words = String(raw || '').replace(/\r/g, '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), a = words.indexOf('{'), b = words.lastIndexOf('}');
@@ -127,7 +127,7 @@ function readAnswer(raw, byNumber) {
   if (!skill || !reply) confidence = Math.min(confidence, skill ? 40 : 0);      // no skill, or nothing to say: never sure
   if (!intent && !reply) return null;
   let person = one(j.person, 240);
-  // A stand-in a guardrail of the member's left in (guard.js: "[key 1]" where a password stood, which is never put back): the
+  // A stand-in a guardrail of the member's left in (apps/5706500.js: "[key 1]" where a password stood, which is never put back): the
   // answer lacks what it stands for, so it is a person's to finish and never goes by itself
   if (skill && HIDDEN.test(reply)) { confidence = Math.min(confidence, SURE.least - 1); person = person || Sx('SayAValueYourGuardrailsHideFromTheModelIsMissin7zyd', "A value your guardrails hide from the {model} is missing from the answer: put it in before you send it"); }
   return { intent, want: /^\d+(\.\d+)*$/.test(one(j.want, 20)) ? one(j.want, 20) : '', skill, confidence, reply: skill ? reply : '', person };
@@ -391,7 +391,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return { ok: true, loading: list === null || undefined, stays: list || [] };
   }
   // What Genie AI would be told of a property and a stay, for the member to see before they ask: the same lines, by the
-  // same tiers (portfolio.js genieTold), of what they themselves read. GET /api/genieai/facts?listing=&stay=
+  // same tiers (apps/3900176.js genieTold), of what they themselves read. GET /api/genieai/facts?listing=&stay=
   async function known(me, query = {}) {
     if (!me) return { signin: true };
     const lh = String(query.listing || '').replace(/^@/, ''), sh = String(query.stay || '').replace(/^@/, '');

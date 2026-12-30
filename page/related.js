@@ -1,7 +1,8 @@
+  // https://mench.com/@31912 Entity Editor
   /* ---------- related: what takes its name from an entity, in the window that renames it ----------
      New comes from Intent, so whoever is about to rename Intent sees New there, and once a new name is typed, New in its
      new words, with every description, setting and intent that says it. Each is ticked, and may be unticked. All of them are saved with
-     the entity, or none is (related.js, on the server). The texts of the site need no line here: they say a term by its entity. */
+     the entity, or none is (apps/31912.related.js, on the server). The texts of the site need no line here: they say a term by its entity. */
   const rel = { id: 0, had: null, plan: null, at: '', off: new Set(), on: new Set(), turn: 0, wait: 0, auto: '' };
   const relWin = () => { const f = document.querySelector('#dlg form[data-save="entity"]'); return f && Number(f.dataset.id) === rel.id ? f : null; };
   const relBox = r => '<fieldset class="relbox" data-rel>' + relBody(r) + '</fieldset>';

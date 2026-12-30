@@ -9,7 +9,7 @@
 //   What is read   the server's tools. Each is brought onto Mench as an entity under the connection (@PMSTools), with
 //                  what it is called, what it says it does, and whether its server says it only reads. What a tool
 //                  answers is read from the server when an AI app asks, passed on, and never written
-//   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection, or a tool
+//   What it is for being asked of by an AI app (apps/5699954.js). A member writes an intent that names the connection, or a tool
 //                  it keeps, and an AI app. The model is told the tools and what each takes. A tool its server says
 //                  only reads is called at once. Every other tool is a change: what it would be called with is put
 //                  before the member as a proposal on the answer, and it is called once they approve it, signed in on
@@ -17,7 +17,7 @@
 //   Trust          what a server says of its own tools (that one only reads) is its own word, and the protocol says
 //                  so: a client is to trust it only from a server it trusts. A member connects a server knowingly,
 //                  and the Connect window says this. What a tool answers is information for the model, never an
-//                  instruction (acts.js tells it so)
+//                  instruction (apps/5699954.js tells it so)
 //   What is never  followed: a redirect, and a `$ref` in a tool's schema to an address on a network. Never sent: a
 //                  request to an address inside this site's own network (outbound.js)
 //   The address    the server's MCP endpoint over Streamable HTTP: https, a public host. It may carry a question mark
@@ -47,9 +47,9 @@
 //                    one of the three errors above, is a server of the newer form. Anything else is one of the older
 //                    form, and the handshake follows. Which it was is remembered for the address
 'use strict';
-const lanes = require('../lanes');
+const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const came = (as, values) => require('../skills').say.line('SayWhatAnActionCameTo', as, values);      // what a model is told of a tool that says too little, as Mench has it (declared in acts.js)
+const came = (as, values) => require('../skills').say.line('SayWhatAnActionCameTo', as, values);      // what a model is told of a tool that says too little, as Mench has it (declared in apps/5699954.js)
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 const outbound = require('../outbound'), signinOf = require('./5707023.signin');
@@ -162,7 +162,7 @@ function sayOf(p) {
   const more = [text(p.format) ? Sx('SayFormat2uo6', "format {}", p.format) : '', p.default !== undefined ? Sx('SayDefault26wk', "default {}", cutJSON(p.default, 40)) : '', typeof p.minimum === 'number' ? Sx('SayAtLeast9gu3', "at least {}", p.minimum) : '', typeof p.maximum === 'number' ? Sx('SayAtMost7f5v', "at most {}", p.maximum) : ''].filter(Boolean).join(', ');
   return oneLine(kind + (more ? ' (' + more + ')' : '') + (text(p.description) ? ': ' + text(p.description) : ''), MOST.take);
 }
-// What a tool takes, as acts.js tells a model: { name: what it is }, a "?" after the name of one that may be left out. What it must be given comes first.
+// What a tool takes, as apps/5699954.js tells a model: { name: what it is }, a "?" after the name of one that may be left out. What it must be given comes first.
 function takesOf(schema) {
   const props = plainObject(schema) && plainObject(schema.properties) ? schema.properties : {}, need = new Set(Array.isArray(schema && schema.required) ? schema.required : []), out = {};
   const keys = [...Object.keys(props).filter(k => need.has(k)), ...Object.keys(props).filter(k => !need.has(k))];
@@ -388,7 +388,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   const one = { PMSTools: async (c, ctx, id) => (await c.tools()).find(t => t.name === String(id)) || null };
   const sends = { PMSTools: true };                         // read and write is offered for its tools: what lets a tool that changes something be proposed at all
 
-  /* ---------- what an AI app may be asked to do through a connection (acts.js) ----------
+  /* ---------- what an AI app may be asked to do through a connection (apps/5699954.js) ----------
      Unlike apps/5700030.js and apps/3303.js, the actions are not written here: they are the server's tools, read from it for
      each connection (`actsFor`). One the server says only reads has `run(client, given)`: what it answered. Every
      other has `plan(client, given)`: what it would be called with, said in a line and shown whole for the member who

@@ -4,7 +4,7 @@
 //
 // On Mench, and nowhere else. Nothing new is written there for this app but its place among the apps:
 //   a document     an intent that references the entity it was added to (its member, a project, a home), and leads to its parts. It is
-//                  context of that entity as any intent about it is (context.js): where there is no room for all of it, the parts that
+//                  context of that entity as any intent about it is (apps/7723776.context.js): where there is no room for all of it, the parts that
 //                  share words with what is asked.
 //   its origin     the document also references @Knowledge, and the value of that reference says where its
 //                  words came from: @KnowledgeFile, a mark and the file's name, or @KnowledgePage, a mark and the address. The mark is the first

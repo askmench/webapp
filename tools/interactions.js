@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@4341 Interactions
 // Every module reads what Mench holds, and writes on it, in the same few words (../interactions.js). This finds a question, or an interaction that is written, that
 // is still said in SQL and that those words can say.
 // What Mench is, in full: https://mench.com/about

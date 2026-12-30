@@ -1,5 +1,6 @@
 // @ts-check
-// What the server says in its own words, as entities on Mench (see words.js).
+// https://mench.com/@3901966 Words
+// What the server says in its own words, as entities on Mench (see apps/3901966.js).
 //
 // The rule: the site invents no names. A text the server writes itself, a refusal, a note under a report, a line of
 // an email, is an entity on Mench like every text of the page: born with that text as its name, written by the
@@ -15,7 +16,7 @@
 // Sx('', "…") and run `node tools/words.js --fix`, which gives the call its handle.
 //
 // What Mench calls a thing stands in braces, "Nobody else is in this {space}", and is said as its own entity is called today
-// (terms.js).
+// (apps/7780728.js).
 //
 // The server reads Mench for the texts that were renamed, and for the terms (server.js, saidNow and meantNow), and tells
 // this file, whenever Mench moves. Until it has, and for every text nobody renamed, a text is said as the source has it. A call must be
@@ -23,7 +24,7 @@
 // follow Mench. tools/words.js says so when it finds one.
 'use strict';
 
-const terms = require('./terms');
+const terms = require('./apps/7780728');
 
 let SAID = Object.create(null);                               // the handle of a text's entity → what it says now, for the texts that were renamed
 let MEANT = Object.create(null);                              // what stands in braces → what its entity is called now, for those called something else than the text has it

@@ -1,5 +1,5 @@
 'use strict';
-// The menus of Domains (@Domains), by the handles they and their entries were born with (menus.js says how to read this): what a site can be
+// The menus of Domains (@Domains), by the handles they and their entries were born with (apps/7748583.js says how to read this): what a site can be
 // for, how far a domain is, the records it needs and who keeps them. What Mench is, in full: https://mench.com/about
 module.exports = {
   // (its page lists every kind Mench places there, apps/7763693.js: these three are the ones it has first words of its own for)

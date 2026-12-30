@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@7885069 Numbers That Decide
 // The numbers Mench decides by: how often, how many, how long, how large. What Mench is, in full: https://mench.com/about
 'use strict';
 /* None is typed where it decides. Each is an entity on Mench, in one of the lists under @NumbersThatDecide, and how much it is, is the
@@ -18,7 +19,8 @@
                                                                           DELAYS.of(born) the number of the one born with that handle
 
    A new one is laid in tray.js, with its number, and stands from the first start. One that is taken off its list, or no longer written as a number, goes on as
-   the last Mench had for it: a slip of the hand opens no door. Test Cases says which (@TestNumbersThatDecide). A test, which has no database, reads
+   the last Mench had for it: a slip of the hand opens no door. Test Cases says which (@TestNumbersThatDecide), and which stand on a list and decide
+   nothing any more: whoever takes one out of the code takes it off its list in the tray (`apart`). A test, which has no database, reads
    numbers.test.json: what they were on the day each was written. So does a copy to develop on (MENCH_DEV) that is older than a number. */
 const mench = require('./interactions');
 const born = require('./born'), { made } = require('./memory'), { INCLUDE } = require('./ids'), { UNDER } = require('./listorder');
@@ -87,7 +89,8 @@ async function ask(q) {
 }
 /** Read them, or take them as they are kept: asked of the database again only once an interaction changed one of them. @param {Mench.Query} q */
 async function look(q) { read = await made('the numbers the site decides by', () => ask(q)); return state(); }
-const state = () => ({ asked: asked.size + lists.size, held: asked.size + lists.size - read.lost.length - read.missing.length, lost: read.lost, missing: read.missing });
+// (`idle`: on a list, and asked for by no line of the code)
+const state = () => ({ asked: asked.size + lists.size, held: asked.size + lists.size - read.lost.length - read.missing.length, lost: read.lost, missing: read.missing, idle: [...read.now.keys()].filter(h => !asked.has(h)) });
 
 if (/\.test\.js$/.test(process.argv[1] || '')) read = { now: held(), of: heldOf(), lost: [], missing: [] };
 const live = (/** @type {any} */ onto, /** @type {any} */ what) => Object.defineProperties(onto, Object.getOwnPropertyDescriptors(what));

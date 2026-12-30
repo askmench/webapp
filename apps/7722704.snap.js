@@ -9,17 +9,17 @@
      story  several articles that tell of the same, side by side (7722704.story.js)
      gather the ideas of a whole website under one intent, a branch for each of its sections
      undo   all of that taken back, for as long as MinutesToTakeAPageBack says
-     always whether their AI reads every page they snap (keeps.js)
+     always whether their AI reads every page they snap (apps/5736774.keeps.js)
 
    An idea on Mench is an intent of the member's own, since they read it and ticked it:
 
      Kelowna goes first, on 1 June 2026. It was the only city to ask.      the idea, clear without the page
-     @Fact                                                                its kind, as an AI's answer says it (answer.js). What somebody only holds to be so has none
+     @Fact                                                                its kind, as an AI's answer says it (apps/7880038.js). What somebody only holds to be so has none
      @Kelowna                                                             what it is about, a line for each
      @SaidBy Ministry of Housing                                          who says it
-     @TownsLeaveTheRentalRulesSooner                                      the page it is from, an entity (webpages.js)
+     @TownsLeaveTheRentalRulesSooner                                      the page it is from, an entity (apps/7722709.js)
 
-   Nothing is there twice. A page is known by its address, a thing by its name (things.js), an idea by what it says: one of the member's own that says
+   Nothing is there twice. A page is known by its address, a thing by its name (apps/7880057.js), an idea by what it says: one of the member's own that says
    the same takes this page as a line more, and somebody else's is answered with it.
 
    Who reads it. Kept to its member or to a space of theirs, no entity is made that everyone would see: the page is one only whoever reads those intents sees,
@@ -28,8 +28,8 @@
 
    What a page says, and what a model says of it, is information: no sign in it references anything, and nothing in it is carried out. */
 const mench = require('../interactions');
-const crypto = require('crypto'), often = require('../often'), together = require('../together'), standard = require('../answer'), { canonical } = require('../webpages');
-const { plain } = require('../rank'), { same: key } = require('../things'), { inert, oneLine, whole } = require('./7663199');
+const crypto = require('crypto'), often = require('../often'), together = require('../together'), standard = require('./7880038'), { canonical } = require('./7722709');
+const { plain } = require('./5710276'), { same: key } = require('./7880057'), { inert, oneLine, whole } = require('./7663199');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({ FindTheIdeasOfAPage: { needs: 'words', may: 'title, website, writer, day, most ideas, most names, kinds, kinds of entity, there', holds: ['"ideas"', '"t"', '"k"', '"by"', '"a"', '"q"', '"same"', '"names"', '"n"', '"w"'], both: true } });
 
@@ -74,7 +74,7 @@ const limitsIn = words => String(words || '').split('\n').map(l => l.trim()).fil
 const intentOf = ({ t, limits = [], kind = 0, about = [], said = 0, by = '', from = [], answers = 0 }) => [inert(oneLine(t, MOST.idea)).replace(/^[\s`~]+/, '') || '-', ...limits, ...(kind ? ['@' + N(kind)] : []), ...about.map(id => '@' + N(id)),
   ...(said && by ? ['@' + N(said) + ' ' + inert(oneLine(by, MOST.by))] : []), ...from, ...(answers ? ['+#' + N(answers)] : [])].join('\n');
 
-/* q, pool, pub; webPages, things, spaces: webpages.js, things.js and spaces.js; bodies(rows, me): the words of intents as this member may read them; ai: { smallest, aside, say(model) };
+/* q, pool, pub; webPages, things, spaces: apps/7722709.js, apps/7880057.js and spaces.js; bodies(rows, me): the words of intents as this member may read them; ai: { smallest, aside, say(model) };
    manage: { removeIntent, removeEntity }; may: { make(me), once(me) }, who makes an entity and how many an hour; fresh(me): is this account new; keeps: { of(me), keep(site, me, what, value) }; sign(text): what only this site can have written;
    ids(...births): the entities born so; page(address, me): the page's entity, where this member may see it; opens(me): the choice their next intent starts with */
 module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, may, fresh = async () => false, keeps, ids, page, opens = async () => '', sign, moved = () => {}, log = () => {} }) => {

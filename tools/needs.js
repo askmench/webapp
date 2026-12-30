@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// https://mench.com/@6287 Apps
 // What a stretch of a source needs from the rest of its file, and what the rest takes from it.
 //
 // The use: before a group of functions is taken out of server.js into an app's own file (apps/<id>.js), this says

@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@4341 Interactions
 // Memory: what the server has read of Mench's entities and of the lists they stand in, kept, so that a page asks the
 // database nothing for them. What Mench is, in full: https://mench.com/about
 'use strict';
@@ -10,7 +11,7 @@
                          again: the parts of a page need the same few things, and each asks for itself
 
    An answer more than five minutes old is given as it is, and read again behind whoever asked. A new interaction that is about
-   what an answer was made of (told by pulse.js) drops that answer alone, so what is renamed, placed or put in another
+   what an answer was made of (told by apps/4341.pulse.js) drops that answer alone, so what is renamed, placed or put in another
    order on the site shows at once, and an import that writes a thousand entities drops nothing it has no part in.
 
    Never for an intent, a link with an intent in it, or a count of either: those change all day, and are asked of the database. */
@@ -96,7 +97,7 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
     return pass(await run(false));
   };
   /**
-   * What new interactions are about, as pulse.js tells it: [an entity, null, the handle it now has] for an entity written or
+   * What new interactions are about, as apps/4341.pulse.js tells it: [an entity, null, the handle it now has] for an entity written or
    * renamed, [an entity, an entity] for a link between two that was made or taken back. null: more than can be told.
    * @param {[number, number | null, (string | null)?][] | null} changes
    */

@@ -47,7 +47,7 @@ test('a setting that was turned off stays in its place, with as many of them as 
   assert.deepStrictEqual([V.editsOf({ hashtag: 'Eat' }), V.editsOf({ hashtag: 'Other' }), V.editsOf({ hashtag: 'Other', edits: true })], ['Eat', '', 'Other'], 'an intent whose last field was turned off is still theirs to change'); V.turned.clear();
 });
 test('the Editor opens what fits each kind, and every kind of value has a way to be changed', () => {
-  const page = read('../apps/31911.page.js'), kinds = Object.values(require('../fieldlines').KIND), typed = cut(read('writing.js'), '  const SET_KINDS = {', '  const setKind = '); assert.ok(/kind === 'date' \|\| kind === 'time'\) return feDay/.test(page) && /kind === 'boolean'\) return feMenu/.test(page) && /kind === 'one'\) return feChoice/.test(page) && /kind === 'on' \|\| kind === 'off'\) return feTurn/.test(page));
+  const page = read('../apps/31911.page.js'), kinds = Object.values(require('../apps/4592').KIND), typed = cut(read('writing.js'), '  const SET_KINDS = {', '  const setKind = '); assert.ok(/kind === 'date' \|\| kind === 'time'\) return feDay/.test(page) && /kind === 'boolean'\) return feMenu/.test(page) && /kind === 'one'\) return feChoice/.test(page) && /kind === 'on' \|\| kind === 'off'\) return feTurn/.test(page));
   for (const k of kinds.filter(k => !['date', 'time', 'boolean'].includes(k))) assert.ok(new RegExp('^    ' + k + ': ', 'm').test(typed), k + ' is typed by SET_KINDS');
 });
 console.log('the value of a field: ' + passed + ' tests passed');

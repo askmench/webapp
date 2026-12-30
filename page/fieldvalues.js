@@ -1,6 +1,7 @@
+  // https://mench.com/@4592 Data Types
   /* ---------- the value of a field, as a person says it ----------
      A line of an intent that opens with a reference to a field gives the rest of the line to it: "@DueDate 2026-12-31 17:00". What a field holds comes with the
-     references of the intent, behind its name (fieldlines.js on the server): ":date hour", ":decimal CAD". The reference stays as it is written, and the value is said
+     references of the intent, behind its name (apps/4592.js on the server): ":date hour", ":decimal CAD". The reference stays as it is written, and the value is said
      as a person says it: a day by its weekday, a number with what it counts, an address as the way there. Where it is not what the field holds, it stands as it was written.
      Whoever may change the intent presses a value and changes it where it stands. What does that is the Editor's own code, which comes with the first press (data-fv, apps/31911.page.js). */
   const fieldOf = (real, name) => { const says = (real && real.at && real.at.get('@' + low(name))) || ''; return says[0] === ':' ? says.slice(1).split(' ') : null; };      // [what it holds, what else is said of that], or null: no field

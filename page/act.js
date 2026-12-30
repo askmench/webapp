@@ -1,3 +1,4 @@
+  // https://mench.com/@14980 Dropdowns
   async function websiteAsk() {
     const d = dialog(W('VerifyWebsite') || Tx('SayVerifyMyWebsite', "Verify my website"), pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
       + fl('wsdomain', Tx('SayYourDomain', "Your {domain}"), '<input class="field" id="wsdomain" name="domain" placeholder="' + Hx('SayExampleCom8car', "example.com") + '" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
@@ -65,7 +66,7 @@
     if (does === 'duplicate' && c.entity) {                    // the entity's name with "copy" after it, its picture and its description, in the window a new entity is made in
       const ed = await get('/api/manage/entity/' + encodeURIComponent(c.entity)).catch(() => null);
       if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", c.entity));
-      return newEntity(null, ed.entity);
+      return late('newEntity', null, ed.entity);
     }
     if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
     if (does === 'sortFollowers') return sortFollowers(c.entity);
@@ -83,7 +84,7 @@
         '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAnIntentOfYoursTh7mxo', "This goes to the moderators of {}, as {an intent} of yours that only they and you can open.", esc(SITE.name)) + '</p>'
         + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.intent ? '#' + c.intent : '@' + c.entity)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
         + dlgEnd(doName(does), true), { save: 'report', intent: c.intent && does === 'reportIntent' ? c.intent : '', entity: does === 'reportEntity' ? c.entity : '' });
-      if (does === 'treeMap') return treeMap(entry, c.intent);
+      if (does === 'treeMap') return late('treeMap', entry, c.intent);
       if (does === 'editEntity') {
         const ed = await get('/api/manage/entity/' + encodeURIComponent(c.entity) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));
         if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", c.entity));

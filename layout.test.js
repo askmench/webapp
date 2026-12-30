@@ -1,10 +1,10 @@
-// The layout of the repository holds: "only create files on the server that are named after the ID of the entity that is
-// corresponding to that file's app ... If the file did not match an app with a specific ID, then you're just going to
-// have it as a standard filename." Run: node layout.test.js
+// https://mench.com/@3904955 Test Cases
+// The layout of the repository holds: every file belongs to one entity on Mench, and says which by its number (apps/6287.code.js). Run: node layout.test.js
 //
-//   apps/     a file that is one app's own, named by the id of the app's entity on mench.com (apps/README.md)
+//   apps/     a file that is one entity's own, an app's, a list's, a command's: its name begins with the number (apps/README.md)
 //   page/     the parts of the page every app shares; page/order.json lists every part, these and each app's own
-//   the root  the server's shared modules, each under a name of its own and named in docs/files.md
+//   the root  what the whole site stands on, each under a name of its own, named in docs/files.md
+//   There, and in every other folder, the number stands in the first lines: // https://mench.com/@4341 Interactions
 //
 // What is checked here is what would otherwise go wrong quietly: a file nobody can place, a part of the page that is
 // never joined, a require() that names a file that moved, a test that is never run.
@@ -25,6 +25,11 @@ const apps = ls('apps').filter(f => f !== 'README.md');
 test('every file of apps/ is named by the id of its app', () => {
   const odd = apps.filter(f => !APP_FILE.test(f));
   assert.deepStrictEqual(odd, [], 'a file of apps/ begins with the id of its app\'s entity, then says which part of the app it is (apps/README.md): ' + odd.join(', '));
+});
+
+test('every file of the code belongs to an entity on Mench, and says which by its number', () => {
+  const none = [...require('./apps/6287.code').whose()].filter(([, id]) => !id).map(([f]) => f);
+  assert.deepStrictEqual(none, [], 'whose is it? A file that is one entity\'s own goes to apps/, its name begun with the number of that entity; one the whole site stands on says it in its first lines, as in "// https://mench.com/@4341 Interactions" (apps/6287.code.js): ' + none.join(', '));
 });
 
 test('every file of apps/ is in the index, and the index names no file that is not there', () => {
@@ -74,10 +79,10 @@ test('a comment, and a page beside the code, says what the code does and why, an
 });
 
 // Whatever happens on Mench is an interaction, and all of them together are Mench (AGENTS.md). What each was called before stands in no file, but for the
-// list of the words no text says (words.test.js) and what changes a text of Mench that says one still (tray.js)
+// list of the words no text says (apps/3901966.test.js) and what changes a text of Mench that says one still (tray.js)
 test('an interaction has one name, in the code, in the database and in these notes', () => {
   const OLD = /chain|ledger|void/i, NOTHING = /\bvoid(?= [\w(!\[])|(?:=> |<|\bRETURNS )void\b|'void'|avoid|Keychain/gi, odd = [];      // what JavaScript and SQL call nothing at all, what a style sheet keeps from happening, and what Apple keeps passwords in
-  (function walk(dir) { for (const f of ls(dir)) { const p = dir ? dir + '/' + f : f; if (/^(node_modules|\.git|coverage)$/.test(f) || ['layout.test.js', 'words.test.js', 'tray.js', 'package-lock.json'].includes(p)) continue;
+  (function walk(dir) { for (const f of ls(dir)) { const p = dir ? dir + '/' + f : f; if (/^(node_modules|\.git|coverage)$/.test(f) || ['layout.test.js', 'apps/3901966.test.js', 'tray.js', 'package-lock.json'].includes(p)) continue;
     if (OLD.test(f)) odd.push(p + ' is named by one'); if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.(js|ts|css|html|json|md|sql|yml)$/.test(f)) read(p).split('\n').forEach((l, i) => { const w = OLD.exec(l.replace(NOTHING, '')); if (w) odd.push(p + ':' + (i + 1) + ' says ' + w[0]); }); } })('');
   assert.deepStrictEqual(odd, [], 'what happens on Mench is an interaction, what takes the place of another replaces it, what takes it away is a removal, what no longer stands is archived, and all of them together are Mench: ' + odd.slice(0, 20).join('; '));
 });
@@ -93,7 +98,7 @@ test('every require() names a file that is there', () => {
 
 test('every shared module is named in docs/files.md', () => {
   const guide = read('docs/files.md'), shared = ls('').filter(f => /^[a-z0-9]+\.js$/.test(f)), unnamed = shared.filter(f => !guide.includes('`' + f + '`'));
-  assert.deepStrictEqual(unnamed, [], 'a module at the root is shared by several apps, or is nobody\'s: say in one line of docs/files.md what it is. One app\'s own file goes to apps/ under that app\'s id instead: ' + unnamed.join(', '));
+  assert.deepStrictEqual(unnamed, [], 'a module at the root is what the whole site stands on: say in one line of docs/files.md what it is. What is one entity\'s own goes to apps/ under its number instead: ' + unnamed.join(', '));
 });
 
 test('every Markdown file points to the About page', () => {

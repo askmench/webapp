@@ -1,10 +1,10 @@
 // Tests for apps/3900264.change.js and apps/43017.change.js. Run: node apps/3900264.change.test.js
-// Mench (portfolio.js), the connection (apps/3900164.js) and Guesty are stood in for: what is tested is whose bookings can be changed and by whom, that nothing is sent until it is
+// Mench (apps/3900176.js), the connection (apps/3900164.js) and Guesty are stood in for: what is tested is whose bookings can be changed and by whom, that nothing is sent until it is
 // confirmed, that a taken night is never passed over, what is said where Guesty does not answer, and what Guesty is told in the end. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert');
 const { PmsError } = require('./43017'), entities = require('../entities'), Change = require('./3900264.change'), Guesty = require('./43017.change');
-require('../bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', canceled: 'off' } });
+require('./3900264.bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', canceled: 'off' } });
 Object.assign(entities, { tree: async (q, born) => (born === 'OwnChannels' ? { id: 1, kids: [{ id: 11 }, { id: 12 }] } : null), called: async () => new Map([[11, ['Direct']], [12, ['By hand', 'Manual']]]) });      // (a channel is found by every name it ever had)
 
 let passed = 0;

@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: an AI model that asks to sign in, and its member's yes. What Mench is, in full: https://mench.com/about
 //
 // An AI model that works in this browser comes to a page that wants a password, and asks for it at Mench (apps/7722704.asks.js). While a sign-in form is in front,

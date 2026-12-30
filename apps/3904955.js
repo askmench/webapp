@@ -38,7 +38,7 @@
 'use strict';
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const warns = require('../warns');                            // what the rules on Mench call late, or say asks for a task
+const warns = require('./7949897');                            // what the rules on Mench call late, or say asks for a task
 const { SLOWLY } = require('../db/measure');
 
 // Three groups whose cases are a list Mench already holds, after any of their own: its pages, its endpoints, its sites
@@ -73,7 +73,7 @@ const RUN = {
     const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.entities) && (N(r.entities) === 1 ? Sx('Say1Entity3xke', "1 {entity}") : Sx('SayEntities8fr6', "{} {entities}", N(r.entities))), N(r.intents) && (N(r.intents) === 1 ? Sx('Say1Intent2zao', "1 {intent}") : Sx('SayIntents0htp', "{} {intents}", N(r.intents)))].filter(Boolean);
     return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoInteract06kl', "Among the newest the pages read, {} go back to no {interaction}: what the pages show and what {Mench} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents0cka', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {interaction}"));
   },
-  // every interaction says through which app it was written (applayer.js)
+  // every interaction says through which app it was written (apps/6287.layer.js)
   async TestInteractionsNameTheirApp(x) {
     const [r] = await mench.interactions(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.app = 0) AS none, max(c.id) FILTER (WHERE c.app = 0) AS last');
     return N(r.none) ? fail(Sx('SayOfTheInteractionsOfTheLastHourDoNotSayThroug193t', "{} of the {} {interactions} of the last hour do not say through which {app} they were made. The last is {}", N(r.none), N(r.n), String(r.last))) : pass(Sx('SayEachOfTheInteractionsOfTheLastHourSaysThroug7b1v', "Each of the {} {interactions} of the last hour says through which {app} it was made", N(r.n)));
@@ -92,17 +92,18 @@ const RUN = {
     return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayInteractionsTheNewestWritten8tsd', "{} {interactions}, the newest written {}", got.data.interactions, (ago(last.time, x.now()))))
       : fail(Sx('SayEveryoneIsToldTheNewestInteractionIsAndMench439s', "Everyone is told the newest {interaction} is {}, and {Mench} holds {}, written {}: the pages are not being told when something is written", last.id, a.id, (ago(a.time, x.now()))));
   },
-  // Every number the site decides by is an entity on Mench with a number on it (numbers.js). One that is not goes on as it last was, and is said here
+  // Every number the site decides by is an entity on Mench with a number on it (numbers.js). One that is not goes on as it last was, and is said here; and so is one that nothing goes by any more
   async TestNumbersThatDecide(x) {
     const n = await x.numbers(), off = [...n.lost, ...n.missing];
     return off.length ? fail(off.length === 1 ? Sx('SayHasNoNumberOnItsListTheSiteGoesOnWithTheLast2py3', "@{} has no number on its list. The {site} goes on with the last it had", off[0]) : Sx('SayHaveNoNumberOnTheirListsTheSiteGoesOnWithThe85v9', "{} have no number on their lists: {}. The {site} goes on with the last they had", off.length, list(off.map(h => '@' + h))))
+      : n.idle && n.idle.length ? fail(Sx('SayOnTheListsOfNumbersAndNothingGoesByThemAnyMo1ztp', "On the lists of numbers, and nothing goes by them any more: {}", list(n.idle.map(h => '@' + h))))
       : pass(Sx('SayAllNumbersTheSiteDecidesByAreOnMench0k6f', "All {} numbers the {site} decides by are on {Mench}", n.asked));
   },
   // What tells one link from another is said by an entity it names (named.js). One that is gone leaves the links that say it unread
   async TestWhatLinksSay(x) {
     const n = await x.linksSay(); return n.missing.length ? fail(Sx('SayOfTheEntitiesThatLinksSaySomethingByAreNotOn382i', "{} of the {} {entities} that {links} say something by are not on {Mench}: {}", n.missing.length, n.asked, list(n.missing.map(h => '@' + h)))) : pass(Sx('SayAllEntitiesThatLinksSaySomethingByAreOnMench7dpv', "All {} {entities} that {links} say something by are on {Mench}", n.asked));
   },
-  // The locked copy of all of Mench, made every night (copies.js): it is there, was read back, and is no older than a night
+  // The locked copy of all of Mench, made every night (apps/7880109.js): it is there, was read back, and is no older than a night
   async TestInteractionsCopied(x, m) {
     const c = await (m.copy = m.copy || x.copy()), n = c.night; if (!c.on) return pass(Sx('SayThisSiteKeepsNoFilesSoItKeepsNoCopyEither6r61', "This {site} keeps no files, so it keeps no copy either"));
     if (!n) return x.now() - x.started < 3 * 3600000 ? pass(Sx('SayTheFirstCopyIsOnItsWay', "The first copy is on its way")) : fail(Sx('SayThereIsNoCopyOfMenchInTheBucket1v62', "There is no copy of {Mench} in the bucket"));
@@ -189,7 +190,7 @@ const RUN = {
   async TestNamesHeld(x) {
     const n = await x.names();
     return n.missing.length ? fail((n.missing.length === 1 ? Sx('Say1NameThePagesBorrowHasNoEntityOnMenchSoThePa2j0y', "1 name the pages borrow has no {entity} on {Mench}, so the page shows the {handle} instead: {}", list(n.missing.map(h => '@' + h))) : Sx('SayNamesThePagesBorrowHaveNoEntityOnMenchSoTheP8z7y', "{} names the pages borrow have no {entity} on {Mench}, so the page shows the {handle} instead: {}", n.missing.length, list(n.missing.map(h => '@' + h)))))
-      // what the texts call a thing by its entity (terms.js): one that has none is said as the code has it, and nobody can rename it
+      // what the texts call a thing by its entity (apps/7780728.js): one that has none is said as the code has it, and nobody can rename it
       : n.bare.length ? fail(Sx('SaySaidByTheTextsAndNoEntityOnMenchSoRenamingCh8cd1', "Said by the texts and no {entity} on {Mench}, so renaming changes nothing: {}", list(n.bare.map(h => '@' + h))))
       : pass(Sx('SayNamesAndTermsEachAnEntity2as5', "{} names and {} terms, each {an entity}", n.want, n.terms));
   },
@@ -202,7 +203,7 @@ const RUN = {
     const lacks = [!plain && Sx('SayAnEntryForEveryone6ydm', "an entry for everyone"), !has('profile') && Sx('SayTheMembersOwnProfile3yyd', "the {member}'s own {profile}"), !menu.some(e => e.says.button && !e.says.visitor && !e.says.admin) && Sx('SayTheButtonForAMember2b4m', "the button for {a member}"), !menu.some(e => e.says.button && e.says.visitor) && Sx('SayTheButtonForAVisitor2qju', "the button for a visitor")].filter(Boolean);
     return !menu.length ? fail(Sx('SayMenchHoldsNoLeftMenuThePageFallsBackOnTheFew27q2', "{Mench} holds no {@LeftMenu}: the page falls back on the few entries the code keeps")) : lacks.length ? fail(Sx('SayTheLeftMenuLacks2z7m', "The {left menu} lacks {}", lacks.join(', '))) : pass(Sx('SayEntriesUnderLeftMenu5ne4', "{} entries under {@LeftMenu}", menu.length));
   },
-  // Each number of the left menu is one this server can count, and each app with a page stands under one or among the apps without (menucount.js)
+  // Each number of the left menu is one this server can count, and each app with a page stands under one or among the apps without (apps/7950527.js)
   async TestMenuNumbers(x) {
     const n = await x.menuNumbers(); if (!n.counts) return fail(Sx('SayMenchHoldsNothingTheLeftMenuCouldCount', "{Mench} holds nothing the {left menu} could count"));
     return n.unknown.length ? fail(Sx('SayAmongTheNumbersOfTheLeftMenuAndNothingTheSer3ivv', "Among the numbers of the {left menu}, and nothing the server can count: {}", list(n.unknown.map(h => '@' + h))))
@@ -220,6 +221,12 @@ const RUN = {
   async TestSkillsHeld(x) {
     const s = x.skills(), said = [...s.missing.map(k => '#' + k), ...s.troubles.map(t => '#' + t.skill + ' (' + t.why + ')')];
     return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The {site} is without these {skills}, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachAnIntentReadAgain1ium', "{} {skills}, each {an intent}, read again {}", s.of, ago(s.at, x.now())));
+  },
+  // Both ways between the code and Mench: each file is of an entity in force, by the number in its name or in its first lines, and each app this code draws has a file of its own (apps/6287.code.js)
+  async TestCodeMapped(x) {
+    const c = await x.whose();
+    return c.strange.length ? fail(Sx('SayTheseFilesSayTheNumberOfNoEntityOnMench962k', "These files say the number of no {entity} on {Mench}: {}", list(c.strange))) : c.bare.length ? fail(Sx('SayTheCodeDrawsTheseAppsAndNoFileOfItSaysTheirN89zv', "The code draws these {apps}, and no file of it says their number: {}", list(c.bare.map(b => '@' + b))))
+      : pass(Sx('SayFilesEachOfOneOfEntitiesAndEveryAppTheCodeDr8v3i', "{} files, each of one of {} {entities}, and every {app} the code draws has its own", c.files, c.entities));
   },
   async TestSourcesHeld(x) {
     const gone = x.lacking();

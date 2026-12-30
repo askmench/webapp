@@ -12,9 +12,9 @@
   const mdDay = ms => { try { return ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : ''; } catch (e) { return ''; } };
   const mdProv = key => ((md.data && md.data.providers) || []).find(p => p.key === key) || null;
   const mdName = p => p && p.app ? p.app.name : Tx('SayAnotherAIService7c3v', "Another AI service");
-  const MD_KEEP = 300 * 1048576;                            // the largest file that is kept (media.js)
+  const MD_KEEP = 300 * 1048576;                            // the largest file that is kept (apps/12524.js)
   // What each service hands over, and where to ask for it: the steps as its own help pages give them. (each service's steps
-  // are a list on Mench, in the order of its followers: menus.js)
+  // are a list on Mench, in the order of its followers: apps/7748583.js)
   const mdSteps = key => { const list = { chatgpt: 'MyDataFromChatGPT', claude: 'MyDataFromClaude', gemini: 'MyDataFromGemini', grok: 'MyDataFromGrok', muse: 'MyDataFromMetaAI' }[key]; return list ? menuChoices(list).map(e => menuRich(e.name)) : []; };
   const mdNotes = key => key === 'chatgpt' ? Hx('SayABusinessOrEnterpriseTeamCannotExportThisWay0ke1', "A Business or Enterprise team cannot export this way: its owner can.")
     : key === 'claude' ? Hx('SayTheFilesYouAttachedToAChatAreNotInTheExport3q73', "The files you attached to a chat are not in the export.")

@@ -15,7 +15,7 @@
                      browser, and for what the server does in their name. Nothing goes on past the last day, and nothing that was begun before the link of
                      now: so a new link, or closing it, ends all of it at once
      what it may     as much as a new account may, however old it is (isFresh, server.js), and of the key actions none but keeping passwords (rights.js), where
-                     {an administrator} said so. Nobody is merged with it (merge.js), and an administrator is never opened by a link */
+                     {an administrator} said so. Nobody is merged with it (apps/7688806.js), and an administrator is never opened by a link */
 const mench = require('../interactions');
 const crypto = require('crypto');
 const Sx = require('../say');

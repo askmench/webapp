@@ -39,8 +39,8 @@ read live with its own name, picture and description. A list is the entities pla
 **What a thing is called is Mench's to say**, today entity, intent, project and AI model, and the texts in the code say it in braces, by the
 word they were written with (`{intent}`, `{space}`). The code, the tables and the addresses of the API say entity and intent too. Only the
 handle something was **born** with keeps an older word, because it never changes: `'users'` finds @Entities, `'Post'` @Intent, `'NewIdea'` the
-button New, `Workspaces` the spaces (`TERMS` and `NAMES` in `terms.js`). No text, name or description says user, post, source, note or AI app
-to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). Whatever happens on Mench is an **interaction**, here, in the code, in the database
+button New, `Workspaces` the spaces (`TERMS` and `NAMES` in `apps/7780728.js`). No text, name or description says user, post, source, note or AI app
+to a reader (`#CallThingsByOneName`; `apps/3901966.test.js` fails where one would). Whatever happens on Mench is an **interaction**, here, in the code, in the database
 and to a reader: writing an entity or an intent, changing it, tying two of them together, taking that back. One that takes the place of another names it
 (`replaces`), one that only takes it away is a removal, and what no longer stands is archived. No file has another word for any of it (`layout.test.js`).
 
@@ -59,11 +59,14 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 
 ## Where things are
 
+**Every file belongs to one entity on Mench, and says which by its number**: in its name (`apps/43017.js` is of Guesty), or, where the whole site stands on it, in its first lines (`// https://mench.com/@4341 Interactions`). From an entity to its
+files leads its text, `https://mench.com/@Handle.md`. `layout.test.js` takes no file that says nobody's.
+
 | Path | What is there |
 |---|---|
 | `server.js` | The web server: sites, sign-in, the API's own table (`api`), the request handler, what runs at a start, the background jobs. Still very large (`#MoveAnAppOutOfTheSharedFiles`). |
-| `*.js` at the root | What several apps share, or none owns: `docs/files.md` says what each is, a line for each. |
-| `apps/` | **Each app's own files, named by the id of the app's entity on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. `apps/<id>.md` begins with the address of the intent that says what the app does, and goes on with how it does it: read both before you change the app, and say there what you changed. |
+| `*.js` at the root | What the whole site stands on: `docs/files.md` says what each is, a line for each. |
+| `apps/` | **Each entity's own files, named by its id on mench.com**: an app's, a list's, a command's. `apps/43017.js` is Guesty's, `apps/3467924.js` that of the AI models. `apps/README.md` is the index: every id, whose it is, and what each file is. `apps/<id>.md` begins with the address of the intent that says what the app does, and goes on with how it does it: read both before you change the app, and say there what you changed. |
 | `page/` | The page's code that every page shares, in parts. `page/order.json` lists every part in the order they are joined: these, and each app's own (`apps/<id>.page.js`). `page/bring.js` brings the code of an app when it is needed, and `page/alike.js` holds what several apps say alike. |
 | `pageparts.js` | Joins the parts as a browser asks for them, and leaves out the comments and the spaces lines begin with; every line stays where it was. What every page shares is `/app.js`; what is one app's own is `/app.<id>.js`, which comes when a page of the app opens, something it does is called, or something it answers is pressed. So **a shared part says no name of an app's own, and an app's part says another app's only through `late('taskOpen', …)`, or with that app beside its own in `page/needs.json`** (`#ChangeAPageInItsPart`; `page/bring.test.js` names each line that does otherwise). `node pageparts.js <line>` says which part a line of `/app.js` is in, `node pageparts.js <id>:<line>` of an app's own; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |

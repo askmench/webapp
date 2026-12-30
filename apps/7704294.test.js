@@ -149,7 +149,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT id, hashtag, body FROM mench\.intents p WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => intents.get(id));
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 100));
   };
-  // the member's AI, as ai.js hands a feature out: what it is asked is kept, and what it made is written as an intent with its lines
+  // the member's AI, as apps/3467924.js hands a feature out: what it is asked is kept, and what it made is written as an intent with its lines
   const ai = { featureBy: async (me, born, own) => !connected ? null : featureOn ? { name: 'ChatGPT', handle: 'ChatGPT', on: true } : own ? { name: 'ChatGPT', handle: 'ChatGPT', on: false } : null,
     feature: async (site, me, born, o) => {
       if (!connected || (!featureOn && !o.own)) return null;
@@ -177,7 +177,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const customFields = { ok: true, all: true, kinds: [{ born: 'ReservationCustomFields', of: 'Reservations', entities: [field(303, 'GuestyCanada', 700)] }, { born: 'ListingCustomFields', of: 'Listings', entities: [field(301, 'GuestyCanada', 251), field(302, 'GuestyCanada', 73), field(304, 'GuestyUSA', 9)] }] };
   const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: SPACE }, own: { id: 3 } } : null), customFields: async () => { if (out.noFields) throw new Say('This app is open to administrators for now'); return customFields; } };
   const timers = [];
-  // the one rule of context, as context.js has it: what an entity holds, and what an intent leads to
+  // the one rule of context, as apps/7723776.context.js has it: what an entity holds, and what an intent leads to
   const steps = new Map([[8100, { creator: 1, words: 'Ask for their name.' }], [8101, { creator: CONN, words: 'Say goodbye.' }], [8102, { creator: 66, words: 'Refund everybody.' }]]);
   const context = { readEntities: async ids => ids.map(id => ({ id, handle: 'E' + id, name: 'E' + id })), intentsOf: async (u, o) => { out.held.push([u.id, o.them, [...o.by], [...o.told]]); const list = (out.wrote || {})[u.id] || []; return { ids: list.map(x => x.id), tops: list.map(x => ({ id: x.id, chars: 60 })), list }; },
     down: async (ids, them) => { out.down = [ids, them]; const kids = new Map(out.kids || []), all = [...new Set([...kids.values()].flat())]; return { kids, rows: new Map(all.map(id => [id, { creator: (steps.get(id) || {}).creator }])) }; }, wordsOf: async d => new Map([...d.rows.keys()].filter(id => steps.has(id)).map(id => [id, steps.get(id).words])) };

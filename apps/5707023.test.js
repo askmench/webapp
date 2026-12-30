@@ -3,7 +3,7 @@
 const assert = require('assert');
 const mcp = require('./5707023');
 const { PmsError } = require('./43017');
-require('../acts'); require('../skills').stub();                                   // what a model is told is on Mench; here each skill is the bare list of what it holds
+require('./5699954'); require('../skills').stub();                                   // what a model is told is on Mench; here each skill is the bare list of what it holds
 const { addressOf, tokenOf, headerValue, mirrorsOf, mirrored, toolOf, tool, takesOf, sayOf, resultOf, META } = mcp;
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } })());

@@ -23,9 +23,9 @@
 // @DefaultAI is an entity under @AIApps, as @Auto is, and it says of a member (listed.js), as a feature does, which AI app, or
 // which one version of it, is their default: that is its number. Where it says nothing their default is the AI
 // app they connected first, so a first connection is the default without an interaction being written. An intent that references
-// @DefaultAI is answered by it (ai.js), and a feature given to it is done by whoever it is that day.
+// @DefaultAI is answered by it (apps/3467924.js), and a feature given to it is done by whoever it is that day.
 //
-// A feature too says of a member who does it for them, as @AIAppBudget says what an app may cost them (harness.js): the feature,
+// A feature too says of a member who does it for them, as @AIAppBudget says what an app may cost them (apps/5705434.js): the feature,
 // the member, and as its number who does it. The newest stands:
 //   nothing at all    the feature is off
 //   a Block           they turned it off by hand: whoever is left out of a feature is blocked from it, and then nobody does it for them, asked by hand or not
@@ -109,13 +109,13 @@ function suggestionOf(raw) {
 // what the model is told and shown: { system, text }
 const askTag = words => skill.both('SuggestAHashtagThatSaysWhatANoteIsFor', { words });
 
-/* The part that reads and writes Mench, handed what it needs from ai.js:
+/* The part that reads and writes Mench, handed what it needs from apps/3467924.js:
      q, idsOf, write, add    Mench: a read, the ids of entities by the handles they were born with, the writer's lock, one interaction
-     apps()                  the AI apps as ai.js has them: [{ id, handle, name, cover, service }]
+     apps()                  the AI apps as apps/3467924.js has them: [{ id, handle, name, cover, service }]
      connections(me)         the member's connections: [{ id, app, ... }]
      versions(app)           an app's versions as Mench lists them: [{ id, handle, name, model }]
-     auto(me, share)         who @Auto's rules would choose for work that needs a model this good, as a share of the best: { app, h, name, cost } or null (ai.js)
-     did(me, ids)            what each of these features did for the member in the last 30 days: Map(id → { times, cost, last }) (ai.js)
+     auto(me, share)         who @Auto's rules would choose for work that needs a model this good, as a share of the best: { app, h, name, cost } or null (apps/3467924.js)
+     did(me, ids)            what each of these features did for the member in the last 30 days: Map(id → { times, cost, last }) (apps/3467924.js)
      REMOVAL, Say, Refuse       the type that takes an interaction back, and the two refusals */
 const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, did = async () => new Map(), REMOVAL, Say, Refuse }) => {
   const ids = () => idsOf(q, Object.values(BORN));
@@ -134,7 +134,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   }
   // (one that took the place of a model its maker shut down answers for whoever chose that one: `was`, apps/3895802.retired.js)
   const versionMap = conns => new Map(conns.flatMap(c => c.versions.flatMap(v => [N(v.id), ...(v.was || [])].map(id => [id, { app: c.app.id, model: v.model, handle: v.handle, name: v.name }]))));
-  // who does one feature for a member (see doer): null, or { app: the app as ai.js has it (null where @Auto's rules are to choose), model, version, how, share }
+  // who does one feature for a member (see doer): null, or { app: the app as apps/3467924.js has it (null where @Auto's rules are to choose), model, version, how, share }
   async function doerOf(me, born) {
     const at = await ids(), feature = at[born]; if (!me || !feature) return null;
     const picks = await chosenBy(me, [feature, at[BORN.dflt]].filter(Boolean)), chosen = picks.get(feature) || 0; if (!chosen) return null;
@@ -146,7 +146,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const at = await ids(), of = FEATURES.filter(f => f.writes && at[f.handle.toLowerCase()]), picks = await chosenBy(me, of.map(f => at[f.handle.toLowerCase()]));
     return of.filter(f => picks.get(at[f.handle.toLowerCase()])).map(f => f.writes);
   }
-  // the member's Default AI: null with no AI app connected, or { app: the app as ai.js has it, model, version, how, handle, name }
+  // the member's Default AI: null with no AI app connected, or { app: the app as apps/3467924.js has it, model, version, how, handle, name }
   // (handle and name: of the version where they chose one, else of the app)
   async function defaultOf(me, given) {
     const at = await ids(); if (!me) return null;
@@ -156,7 +156,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const app = conns.find(c => c.app.id === d.app).app, v = d.version ? vmap.get(d.version) : null;
     return { ...d, app, handle: v ? v.handle : app.handle, name: v ? v.name : app.name };
   }
-  // whether a member turned a feature off by hand: then not even a question of their own is answered through it (ai.js, feature)
+  // whether a member turned a feature off by hand: then not even a question of their own is answered through it (apps/3467924.js, feature)
   async function isOff(me, born) { const feature = (await ids())[born]; return !!me && !!feature && (await mench.links(q, { type: BLOCK, entity_in: feature, entity_out: me.id, alone: true }, '1', '', 1)).length > 0; }
   // what AI Settings shows: the list, its features with what the member chose for each, and who can do them
   async function shown(me) {

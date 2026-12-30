@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: the websites its member has read page by page (website.js), told in the popup, and looked at again after some days. What Mench is, in full: https://mench.com/about
 //
 // Here only a website's own list is asked for: which pages came, and which it says have changed since they were read. No page is read for that and no AI

@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: the pages of a website, as the website itself lists them. What Mench is, in full: https://mench.com/about
 //
 //   rulesOf    what a site asks of programs (robots.txt): the parts it wants left alone, how long to wait between two pages, where its list is

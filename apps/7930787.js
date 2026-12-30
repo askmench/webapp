@@ -13,13 +13,13 @@
                                                         before, so what a market was on any day can be read back. No list or search shows them (@PrivateValues)
      @PaceSetAside -> a listing                         a suggestion somebody does not want for now: its value names the rule (#id), its number the day it comes back
 
-   What it suggests is said by rules, each an intent that references @PaceRules (rules.js): the measures it asks about are the entities of @PaceMeasures, what it may propose those of @PaceChanges.
+   What it suggests is said by rules, each an intent that references @PaceRules (apps/7949897.rules.js): the measures it asks about are the entities of @PaceMeasures, what it may propose those of @PaceChanges.
    Nothing here changes a price: a change is reviewed and sent through the connection (settings and nights, apps/3900164.js), by an administrator.
 
-   Who: whoever may change the settings of a listing, as in Arbitrage (settable, portfolio.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
+   Who: whoever may change the settings of a listing, as in Arbitrage (settable, apps/3900176.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
 const mench = require('../interactions');
 const { may } = require('../rights');
-const together = require('../together'), rules = require('../rules'), often = require('../often'), P = require('./7930787.pace'), MENU = require('./7930787.menus');
+const together = require('../together'), rules = require('./7949897.rules'), often = require('../often'), P = require('./7930787.pace'), MENU = require('./7930787.menus');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '');

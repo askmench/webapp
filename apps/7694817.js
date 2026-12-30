@@ -6,11 +6,11 @@
 //
 // It spends tokens, so: only at its member's own press, signed in on the site, never through a key, an agent or a loop; with
 // their own key, on the model they choose (their Default AI unless they say another); within their budget and their guardrails
-// (ai.js, aside); and what it took is written on the intent that came of it, as for any answer. What will be read, and about how
+// (apps/3467924.js, aside); and what it took is written on the intent that came of it, as for any answer. What will be read, and about how
 // many tokens that is, is said before anything is asked.
 //
 // On Mench, and nowhere else:
-//   a distillation   the intent the model wrote (ai.js, kept): its pieces, one a line, numbered, and under them the names they
+//   a distillation   the intent the model wrote (apps/3467924.js, kept): its pieces, one a line, numbered, and under them the names they
 //                    are about, each with what it is and the pieces that are. Written by the exact version that read,
 //                    limited to the member who asked, ending with what it took.
 //   @Distilled       a list (listed.js): a distillation stands on it for its member. Its value says what was read, the intent by its
@@ -19,13 +19,13 @@
 //                    Taken back when the member takes the distillation off their list. With @DistilledName and a number: the entity chosen for that one of its names.
 //   what was read    pasted words and a web page are kept as a document only their member reads (apps/7694820.js, written): an intent
 //                    that references @Distill, as @DistilledSource with a mark of its words, and, of a page, the entity that page is
-//                    (webpages.js), and leads to its parts. The same words are kept once. No AI model is told it, but where
+//                    (apps/7722709.js), and leads to its parts. The same words are kept once. No AI model is told it, but where
 //                    somebody references the page or the document itself. It goes with the distillation where no kept piece answers it
 //   a kept piece     an intent its member wrote by ticking it: the piece's words; @todo for a task; of which kind it is, as an AI's
-//                    answer says it (answer.js: a task is a step); a reference to @Distill whose
+//                    answer says it (apps/7880038.js: a task is a step); a reference to @Distill whose
 //                    value is @DistilledPiece, the distillation's number and the piece's; the entities it is about, each on a line of its
 //                    own (the one it was distilled for, and those chosen for the names in it), so that whoever references one of
-//                    them has it told (context.js); and what was read, so the piece leads back to it: the intent it is, or, of pasted
+//                    them has it told (apps/7723776.context.js); and what was read, so the piece leads back to it: the intent it is, or, of pasted
 //                    words and a page, an answer to the document they were kept as, so that whoever is told the piece is not told
 //                    all of that too.
 //

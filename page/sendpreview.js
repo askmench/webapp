@@ -1,4 +1,5 @@
-  /* What an intent that asks an AI model would be answered with (sendpreview.js, ai.js previewDraft): one row under the words of the writing window,
+  // https://mench.com/@7724804 Send Preview
+  /* What an intent that asks an AI model would be answered with (apps/7724804.js, apps/3467924.js previewDraft): one row under the words of the writing window,
      read again when they rest. It says which entities each model will be told of and how many of their intents, how far those are followed
      (@ContextDepth, written into the intent as a line when it is chosen here), and what is held back; the button that publishes says what that is
      taken to cost. Opened, it says who answers and what each part comes to. Looking asks no AI and writes nothing. */

@@ -88,7 +88,7 @@
   function lcBar(r) {
     const chip = (v, label, k) => '<button type="button" class="pfchip' + (lc.show === v ? ' on' : '') + '" data-lcshow="' + v + '"' + (lc.show === v ? ' aria-pressed="true"' : '') + '>' + esc(label) + (k === undefined ? '' : ' <small>' + n(k) + '</small>') + '</button>';
     const tab = (v, label) => '<a href="#" role="tab" class="pfchip" data-lctab="' + v + '"' + (lc.tab === v ? ' aria-current="page"' : '') + '>' + esc(label) + '</a>';      // (small: the tabs of Listings stand above)
-    // the tabs and the filters are Mench's (@LicensesTabs and @LicensesShow, menus.js): each entry under its own name, in the order of its menu's followers
+    // the tabs and the filters are Mench's (@LicensesTabs and @LicensesShow, apps/7748583.js): each entry under its own name, in the order of its menu's followers
     const count = { '': r.total, none: r.missing, soon: r.soon, expired: r.expired, cityno: r.cityno, unseen: r.unseen, exempt: r.exempt, unread: r.unread, required: r.total - r.exempt, set: r.licensed };
     return '<div class="pfrow lctabs" role="tablist">' + menuChoices('LicensesTabs').map(e => tab(e.key, e.name)).join('') + '</div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="lcq" type="search" value="' + esc(lc.q) + '" aria-label="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by {listing}, holder or number")) + '"></div>'

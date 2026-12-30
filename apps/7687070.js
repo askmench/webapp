@@ -228,7 +228,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const { sheets: each } = await compute(me, k, co, x, b, list); for (const p of list.reverse()) out.push({ period: p, ...await sheets.write(site, me, k, x, p, each.get(p.start), loop) }); return out;
   });
   const soon = (site, me, k, x, co) => { refresh(site, me, k, x, co).catch(e => log('[payroll] the payrolls of project ' + x.id + ' were not written anew: ' + String((e && e.message) || e).slice(0, 200))); };      // (never waited for)
-  /** What follows when somebody changes how a task stands (setsoff.js). A payroll that was marked as paid finishes what it paid, and one that was not paid after all opens it again; an expense that was approved or declined is in
+  /** What follows when somebody changes how a task stands (apps/7931624.js). A payroll that was marked as paid finishes what it paid, and one that was not paid after all opens it again; an expense that was approved or declined is in
       the payrolls that are open, or is not */
   async function follows(site, me, id) {
     const k = await ids(); if (!ready(k)) return; const refs = (await mench.links(q, { intent_in: id, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.entity_in, l.value', 'l.id')).map(l => ({ u: N(l.entity_in), v: String(l.value || '').trim().slice(0, 10) })), of = u => refs.find(r => u && r.u === u);

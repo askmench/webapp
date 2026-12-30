@@ -37,7 +37,7 @@
 //   A call from Twilio carries X-Twilio-Signature: HMAC-SHA1, keyed with the Auth Token, of the address it called
 //   followed by every posted name and value, sorted by name; in base64
 'use strict';
-const lanes = require('../lanes');
+const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
@@ -69,8 +69,8 @@ const isCode = body => {
 const ENDED = new Set(['completed', 'busy', 'failed', 'no-answer', 'canceled']);
 const LOST = new Set(['failed', 'undelivered']), UNSENT = new Set(['scheduled', 'canceled']);
 
-// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
-const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a Twilio number has' });
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
+const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a Twilio number has' });
 // One of the account's numbers. Its id is the number itself, which is how a thread names the number it runs through.
 function number(n) {
   if (!n || typeof n !== 'object') return null;
@@ -190,7 +190,7 @@ const ringing = (phone, { to, screen = '', seconds = 25 }) => '<Dial timeout="' 
 const key = (to, words) => '<Gather numDigits="1" timeout="7" action="' + xml(to) + '" method="POST">' + say(words) + '</Gather>' + hangup();
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, mostTexts = 20000, mostCalls = 5000 } = {}) => {
-  const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
+  const laneFor = lanes({ gap, sleep, now });                // one for each account (apps/3900164.lanes.js)
 
   // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'sid', born: 'TwilioAccountSID' }, { key: 'token', born: 'TwilioAuthToken', secret: true }];

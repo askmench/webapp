@@ -4,7 +4,7 @@ const { plan, times, clock, addDays, managersOf } = require('./7691979.checkout'
 let passed = 0;
 const t = (name, f) => { f(); passed++; console.log('ok - ' + name); };
 
-const b = (id, o) => ({ id, listing: 1, guest: 10, in: '2026-12-10', out: '2026-12-15', taken: true, leaves: '', ...o });      // taken: its status holds its nights (bookings.js)
+const b = (id, o) => ({ id, listing: 1, guest: 10, in: '2026-12-10', out: '2026-12-15', taken: true, leaves: '', ...o });      // taken: its status holds its nights (apps/3900264.bookings.js)
 
 t('a confirmed checkout needs a cleaning from 11:00 to 16:00', () => {
   const [x] = plan([b(1)]);

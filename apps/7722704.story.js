@@ -15,9 +15,9 @@
      tells   once an article is on Mench: the others that share names with it and are of about the same day, and the stories they stand in
      make    a story of them, or one more article in a story of theirs
 
-   An article is a page inside a website (webpages.js), an outlet the website it stands under, and its day the value of that link. */
+   An article is a page inside a website (apps/7722709.js), an outlet the website it stands under, and its day the value of that link. */
 const mench = require('../interactions');
-const together = require('../together'), standard = require('../answer'), { LEADS } = require('../listorder'), { inert, oneLine } = require('./7663199');
+const together = require('../together'), standard = require('./7880038'), { LEADS } = require('../listorder'), { inert, oneLine } = require('./7663199');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 
 const { MENTION, INCLUDE, NEXT, REPLY } = require('../ids'), N = Number, BORN = 'ArticlesSideBySide';

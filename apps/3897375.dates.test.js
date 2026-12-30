@@ -14,7 +14,7 @@ test('in a row the start is only said, before the day it is due, which is what i
   const has = { ...t, set: false }; assert.deepStrictEqual(['start', 'due', 'space', 'people'].map(k => !!pressed(cell({ ...has, space: { handle: 'Homes', name: 'Homes' }, people: [{ handle: 'Bo' }] }, k, false, true))), [false, true, false, false], 'whoever has it says when it is due, and nothing else of these');
   assert.deepStrictEqual([/data-ttake="Clean"/.test(cell({ ...has, people: [], pick: true }, 'people')), /<button/.test(cell({ ...has, people: [] }, 'people'))], [true, false], 'one that nobody has is taken with a press, by whoever may');
   const row = cut('function taskRow(', "+ '</div></li>'"), start = row.indexOf("fieldCell(t, 'start')"); assert.ok(start > 0 && start < row.indexOf("fieldCell(t, 'due'") && row.indexOf('(t.start ? ') < start && !row.includes("t.set ? '<span class=\"tsa\">'"), 'a row with no start says nothing of it');
-  assert.ok(!require('../menus').plains().taskmenu.kids.some(e => e.key === 'start') && require('../menus').plains().taskmenu.kids.some(e => e.key === 'due'), 'nor does the menu of a row (@TaskMenu)');
+  assert.ok(!require('./7748583').plains().taskmenu.kids.some(e => e.key === 'start') && require('./7748583').plains().taskmenu.kids.some(e => e.key === 'due'), 'nor does the menu of a row (@TaskMenu)');
 });
 test('what is searched for is only put out of sight, so all of the list is back as soon as the box is cleared, whatever was drawn meanwhile', () => {
   const li = says => ({ textContent: says, hidden: false }), group = (...rows) => { const n = { textContent: '' }; return { hidden: false, rows, n, querySelectorAll: () => rows, querySelector: q => q === 'h2 button span' ? n : null }; };

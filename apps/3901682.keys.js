@@ -5,8 +5,8 @@ const mench = require('../interactions');
 const { mayAll } = require('../rights');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
-const applayer = require('../applayer'), born = require('../born'), handover = require('../handover'), listOrder = require('../listorder'),
-  mcp = require('../mcp'), oauth = require('../oauth'), pub = require('../publish'), siteKey = require('../sitekey'),
+const applayer = require('./6287.layer'), born = require('../born'), handover = require('./6172865.handover'), listOrder = require('../listorder'),
+  mcp = require('./7694841.mcp'), oauth = require('./7694841.oauth'), pub = require('../publish'), siteKey = require('../sitekey'),
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
 
@@ -20,14 +20,14 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
   // of the key's digest, by which the server finds the link when the key is sent; its value, a private value, holds that
   // digest, the name the member gave the key, what it may do, and its last four characters.
   // Revoking a key takes back the link. Written by the member, never logged, never sent to anyone again.
-  // A connection an agent signed in for (oauth.js) is such a key too, made the moment the member allowed it. Its value also
+  // A connection an agent signed in for (apps/7694841.oauth.js) is such a key too, made the moment the member allowed it. Its value also
   // holds the address it was made for (this site's /mcp: it opens nothing else) and where the agent sent the member back
   // to, by which Mench tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
   const keyMemo = new Map(), apiSeen = new Map();
   const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
   const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
-  // when each key was last used, to the minute: what Connectors says of an agent's connection. In memory alone, and handed to the next server (handover.js)
+  // when each key was last used, to the minute: what Connectors says of an agent's connection. In memory alone, and handed to the next server (apps/6172865.handover.js)
   const keyUsed = handover.map('keys', new Map());
   const keyOwner = async token => { const k = await ownerOf(token); return k && await letIn(k.member, { link: k.link }) ? k : null; };      // (letIn: a key of a made-up account is good for as long as the link that opens it, apps/27238.link.js)
   async function ownerOf(token) {

@@ -1,5 +1,6 @@
+  // https://mench.com/@3900176 PMS Objects
   /* ---------- Listings, People, Reservations and Channels ----------
-     What a member's PMS connections brought in, opened for them by the server (portfolio.js). Listings come whole and
+     What a member's PMS connections brought in, opened for them by the server (apps/3900176.js). Listings come whole and
      are filtered here, so a filter answers at once and a mass change takes exactly what it shows; people and bookings
      are many, so the server filters them and sends a page at a time. While the server is still opening them the first
      time, the page says how far it has come and asks again. */

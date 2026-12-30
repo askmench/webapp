@@ -111,7 +111,7 @@ test('what waits to be written is whole: every entity has a handle, a name and a
   for (const h of Object.keys(tray.waits)) assert.ok(!seen.has(h.toLowerCase()), '@' + h + ' is said to wait, and would be written');
 });
 test('what stands in braces is a word with "a" or "an" at the most: "the" stands before them, or nothing on Mench is found by it', () => {
-  assert.deepStrictEqual(require('./terms').keysIn(JSON.stringify(tray)).filter(k => /^the /i.test(k)), []);
+  assert.deepStrictEqual(require('./apps/7780728').keysIn(JSON.stringify(tray)).filter(k => /^the /i.test(k)), []);
 });
 test('no new type of link is laid from the code: only whoever made the four kinds adds one, by hand', async () => {
   assert.deepStrictEqual(registry.newTypes(tray), [], 'say it with a type there is, and with the entity the link names (#KeepTheTypesOfLinkFew)');

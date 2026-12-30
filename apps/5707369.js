@@ -41,7 +41,7 @@
 //   a task that is not over is asked for again with GetTask (apps/5707369.a2aout.js), so no stream is opened and no address is given
 //   for the agent to call back.
 'use strict';
-const lanes = require('../lanes');
+const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');

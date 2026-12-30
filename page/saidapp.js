@@ -1,4 +1,5 @@
-  /* An app that has no code of its own (saidapp.js on the server): an intent says its words, the form it draws, what it lists, in which columns, and what else it opens. No app is named here.
+  // https://mench.com/@7938657 App Page
+  /* An app that has no code of its own (apps/7938657.js on the server): an intent says its words, the form it draws, what it lists, in which columns, and what else it opens. No app is named here.
      Its page is the list. Its form stands in a window, opened from the button of its page, by a link with ?p=<nickname>, or from a task about a home (page/reports.js), which is picked then. It is drawn step by step: a home
      is found by its nickname or its address (page/homepick.js), what is picked from a list by typing, a choice shows its answers side by side, a number is counted up and down, photos are added (page/photos.js), and the
      rest is written in. The list is narrowed by what is typed and by what its lines say, and put in order by a press on a heading; the lists of the other reports are drawn by it as well (sapList) */

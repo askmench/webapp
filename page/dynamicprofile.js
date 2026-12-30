@@ -1,5 +1,6 @@
+  // https://mench.com/@42145 Profiles
   /* ---------- an entity's dynamic profile, in the editor ----------
-     What Mench asks of an entity beyond its handle, name, picture and description (profiles.js on the server). The
+     What Mench asks of an entity beyond its handle, name, picture and description (apps/42145.js on the server). The
      entities it is placed under that Mench lists as dynamic entities (@AtlasCamp, @ActiveMembers...) give it their profiles;
      each profile is a part that opens, under its own name and picture, holding its fields under theirs. A field is
      answered as its data type says: typed in, or chosen among the entities Mench places under it. Every name and

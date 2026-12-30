@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: the passwords a project shares, and who can open them. What Mench is, in full: https://mench.com/about
 //
 // A project's passwords are locked with a key of its own: 32 random bytes, made in the browser of whoever shares the first one. Whoever is let in has that

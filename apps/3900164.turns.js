@@ -4,7 +4,7 @@
 /* Every kind a connection reads has its pace, in minutes (PACE, 3900164.js). The clock is the wall's, cut into turns of that length and shifted for each connection by its number, so that two
    connections do not come due in the same minute. A kind is due once its turn is another than the one it was last read in, however that reading was started.
 
-   The site is updated many times a day, and each update is a new server. What was read whole, and when it was begun, is handed to it (`ended`: handover.js), so that it reads neither again what the
+   The site is updated many times a day, and each update is a new server. What was read whole, and when it was begun, is handed to it (`ended`: apps/6172865.handover.js), so that it reads neither again what the
    one before it had read a minute ago, nor leaves out what no server had the time for. What was begun and cut short is not handed on: it is read again. Of a kind nothing is known of, it is read
    where its turn came within `grace` before the start, and else at its next one. */
 const N = Number;

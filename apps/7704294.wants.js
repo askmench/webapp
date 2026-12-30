@@ -13,14 +13,14 @@
    unit of, the whole space); there the newest; and a want with none of its own is answered by the skill of the want above it.
 
    The facts. A skill that references a field, such as @LaundryPrice, is told with what that field says of this home: what Genie may tell the guest already
-   (portfolio.js genieFacts), else the value whoever runs the space gave it, on the home, on its multi-unit or on the space (an Include from the field, with the value). One
+   (apps/3900176.js genieFacts), else the value whoever runs the space gave it, on the home, on its multi-unit or on the space (an Include from the field, with the value). One
    that says nothing for this home is named as missing, and then no answer goes by itself. What stands in double braces in a saved reply, such as {{checkin_time}}, is a
    fact by another name: #KnowWhichFactAPlaceholderStandsFor says which. */
 'use strict';
 const mench = require('../interactions'), { made } = require('../memory');
 const Sx = require('../say');
 const { MENTION, NEXT, REPLY, INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed');
-const { parse } = require('./7704290'), { rank } = require('../context');
+const { parse } = require('./7704290'), { rank } = require('./7723776.context');
 const N = Number, BORN = { wants: 'GuestWants', answers: 'AnswersWhatAGuestWants', facts: 'SkillFacts' };
 const HOLDS = require('../theirwords').of('KnowWhichFactAPlaceholderStandsFor', { which: { fact: 'a placeholder is', first: 'the first word of' } });
 const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' });

@@ -1,3 +1,4 @@
+// https://mench.com/@5703569 Private Values
 // The site key, and the plain forms of an email and a phone number.
 //
 // What is on Mench is written as it reads, and the database is kept private to whoever runs it. Two kinds of value are the exception, and lie
@@ -10,11 +11,11 @@
 //     index        the fingerprint of a value (blind below): the identity an import gives a record it brought in, so it
 //                  finds that record again; and the mark by which a member is found from an email or an API key
 //     files        the key of a file of a limited intent: the file store is a public bucket, so such a file is kept there
-//                  encrypted and handed only to a reader who may open the intent (media.js)
+//                  encrypted and handed only to a reader who may open the intent (apps/12524.js)
 //     connections  the lock of what a connection holds: its keys, its passwords and its tokens (lock and unlock below), so a copy of
 //                  the database without this key opens none of them
 //     vault        the lock a member's credentials had before they made one of their own (apps/5840354.js)
-//     copies       the key of the copies of Mench that are kept in the file store every night (copies.js)
+//     copies       the key of the copies of Mench that are kept in the file store every night (apps/7880109.js)
 //     phones       what the messages to members' phones and computers are signed with (apps/3541686.phone.js)
 //
 // It lives outside the database, in the host's settings, where no change to the database can lose it and no copy of the

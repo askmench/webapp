@@ -23,7 +23,7 @@
 //   a document     of a project: the same, its parts written by the member; one the member means AIs to draw on also names
 //                  the member
 //   memory         what a service remembered of its member, a thing an intent, and what the member told it to do, each naming what
-//                  it is about, the member or a space of theirs: it goes with every question of theirs that asks for that (context.js).
+//                  it is about, the member or a space of theirs: it goes with every question of theirs that asks for that (apps/7723776.context.js).
 //                  Only the lines the member said yes to, one by one, each with the day the service last changed it
 // Every one of those intents is limited to its member (;@ naming themselves): nobody else opens it on any site of
 // Mench. Nothing is encrypted on Mench, so whoever runs its database can read it, as with every intent; and
@@ -332,7 +332,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
 
   /* ---------- the file itself, kept ---------- */
-  // A file of an import was kept in the site's file store, sealed (media.js): the link that says where. An export that comes in parts keeps each of them; the same file is kept once.
+  // A file of an import was kept in the site's file store, sealed (apps/12524.js): the link that says where. An export that comes in parts keeps each of them; the same file is kept once.
   async function fileKept(site, me, id, kept) {
     const k = await ready(), imp = await importOf(me, id);
     if (!imp || !k.files) throw new Say(Sx('SayThatImportIsNotYours', "That import is not yours"));
@@ -380,7 +380,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
         if (!more.n) await drop(N(root.intent));               // (what it still leads to and was not brought in by this member stays, and so the intent goes without it)
       }
       const left = await count(run);
-      if (!left) {                                           // nothing of it is left: the import comes off its lists, its file can no longer be opened, and the entity that stood for it goes (as an entity its maker removes does, manage.js)
+      if (!left) {                                           // nothing of it is left: the import comes off its lists, its file can no longer be opened, and the entity that stood for it goes (as an entity its maker removes does, apps/31912.js)
         const own = await mench.links(run, { if: '(entity_out = :imp OR entity_in = :imp)', given: { imp: imp.id } }, 'id', 'id'), [u] = await mench.entities(run, { id: imp.id, creator: me.id }, 'version');
         for (const id of [...own.map(l => l.id), ...(u ? [u.version] : [])]) { await mench.takeBack(run, N(site.id), me.id, id); interactions++; }
       }
@@ -460,7 +460,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       messages: rows.map(x => ({ r: isAi.has(N(x.creator)) ? 'a' : 'u', by: isAi.has(N(x.creator)) ? names.get(N(x.creator)) || '' : '', t: wordsOf(x.body), hashtag: x.hashtag })).filter(x => x.t),
       agents: mine.map(a => ({ handle: a.handle, name: a.name, cover: a.cover || '' })) };
   }
-  // What goes with every question of the member's, in words another service can be given: the intents they wrote that name them (context.js)
+  // What goes with every question of the member's, in words another service can be given: the intents they wrote that name them (apps/7723776.context.js)
   async function memory(site, me) {
     mayUse(me);
     const [u] = await context.readEntities([N(me.id)], N(me.id)), got = u ? await context.entity(u, { me, them: { who: [N(me.id)], limits: '', stop: 0, far: false }, room: MOST.held, asker: true }) : { intents: [] };

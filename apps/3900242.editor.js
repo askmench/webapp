@@ -1,7 +1,7 @@
 // App 3900242 on mench.com: Listings (@Listings), and its tab Editor (@ListingEditor): many listings changed at once, in three sheets.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* A line is a listing, a column something its PMS keeps of it. Which listings: the ones whose settings the member may change (settable in portfolio.js), kept by a connection whose PMS takes such a
+/* A line is a listing, a column something its PMS keeps of it. Which listings: the ones whose settings the member may change (settable in apps/3900176.js), kept by a connection whose PMS takes such a
    change (`writes` of its adapter). What is changed goes the way every change to a PMS goes (record in apps/3900164.js): written on Mench as its member's, sent, and read back from the PMS. Here it is
    only looked at, unless the member saves it (`confirmed`).
 

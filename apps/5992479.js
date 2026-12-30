@@ -19,7 +19,7 @@ module.exports = ({ ai, api, myData, q }) => {
     // a conversation brought in from another service (apps/7663199.js) is one of them: an intent of theirs that carries an import's mark. It references no agent, and its answers are the intents it leads to
     const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
     // (nor is a guide to connecting one, or a skill the engine works by, which reference it and ask it nothing)
-    // a command with no AI beside it is answered by the Default AI (commands.js), so it starts one too; not in an intent that is itself what an AI is told
+    // a command with no AI beside it is answered by the Default AI (apps/7661794.js), so it starts one too; not in an intent that is itself what an AI is told
     const cmds = every.filter(a => a.beside && a.command && !a.emails).map(a => Number(a.id)), told = (await ai.contextKinds().catch(() => [])).map(Number), named1 = ids => `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY('{${ids.join(',')}}'::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
     const START = `p.creator = $1 AND p.body IS NOT NULL AND NOT ${await api.asksNothing('p.id')} AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
       AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY($2::bigint[]))))`;

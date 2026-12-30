@@ -7,7 +7,7 @@
 
      Several apps show a walk, each in its own way: Discover, below, a step on the page's own ground with its one picture beside it; Slide its photos and videos over the whole screen, with everything else on
      top of them (apps/44172.page.js). What is read, answered, saved, signed and bought is this one code, so a walk goes on in the other app at the step where it stands. Which one opens is a choice Mench
-     keeps (discoveryapps.js). Each has an address that opens a tree in it, whatever that choice is: /slide/Hashtag.
+     keeps (apps/7989085.js). Each has an address that opens a tree in it, whatever that choice is: /slide/Hashtag.
 
      How an app shows a walk is what it hands over (`fx.look`; Discover's own is fxPlain):
        app     the handle its entity was born with
@@ -27,7 +27,7 @@
   /* An intent of several forms: "the same intent can be a starting intent ... but it could also collect text, and it could collect a
      URL. If all of those options are selected, the entity would only complete that form when they submit all those answers
      together." Such an intent says every form it asks in `inputs`; each is answered on the one slide and they go to Mench
-     in one step, kept together in the value of that step (answers.js). */
+     in one step, kept together in the value of that step (apps/6016312.answers.js). */
   const FX_WRITTEN = ['text', 'date', 'number', 'url'];
   const fxKinds = p => p.inputs && p.inputs.length ? p.inputs : p.input ? [p.input] : [];
   const fxMulti = p => fxKinds(p).length > 1;
@@ -87,7 +87,7 @@
   // (in the form of an app what an answer says stands beside it, so its walk stops at none)
   const fxWords = p => rich(p.text, p.known, [], true).html.replace(/<[^>]*>|[\s\u200b]/g, '');      // its own words, without the lines that only say what it asks and where it leads
   const fxEcho = tag => { const p = fxIntent(tag), picked = () => fx.path.some(x => fxChoice(fxIntent(x.tag)) && fxAns(x.tag).picks.includes(tag)); return !!p && fxApp() ? picked() : !!p && !p.input && !p.invoice && !p.unsold && !p.wait && !(p.files || []).length && picked() && !fxWords(p); };
-  /* A form of an app (forms.js on the server says so, and how each step is answered). It is walked as any tree, but nothing is written on the way: what is filled in stays here until its end, where all of it is shown once
+  /* A form of an app (apps/6016312.trees.js on the server says so, and how each step is answered). It is walked as any tree, but nothing is written on the way: what is filled in stays here until its end, where all of it is shown once
      more and sent to the app, as the form on the app's own page is. What that page picks and counts with is what is picked and counted with here: a home (page/homepick.js), one of a list, how many of each thing, photos
      (page/photos.js). The things that are counted under one heading stand on its slide together. */
   const fxApp = () => (fx.data && fx.data.signed && fx.data.app) || null, fxStep = tag => ((fxApp() || {}).steps || {})[tag] || {}, fxPhotos = tag => 'fx:' + tag, fxHome = () => (fxApp() && fxApp().homes ? fxAns(fxApp().homes).home || null : null);
@@ -96,7 +96,7 @@
     for (const p of Object.values(data.intents)) { const each = p.input || p.hashtag === data.root ? [] : p.next.filter(t => (data.app.steps[t] || {}).kind === 'number' && !data.intents[t].next.length); if (each.length > 1) { p.counts = each; p.next = p.next.filter(t => !each.includes(t)); } }
   }
   const fxThings = tag => { const p = fxIntent(tag); return p.counts ? p.counts.map(t => ({ key: t, name: fxIntent(t).title, about: fxStep(t).about, cover: fxStep(t).cover })) : fxRows(tag).map(x => ({ key: x.h, name: x.t, about: x.about, cover: x.cover })); };
-  // what a step can pick from: of a list that hangs on another, what belongs to what was picked there (formlists.js)
+  // what a step can pick from: of a list that hangs on another, what belongs to what was picked there (apps/6016312.lists.js)
   const fxRows = tag => (fxApp().picks[tag] || []).filter(x => !x.in || fx.path.some(y => x.in.includes(fxAns(y.tag).value)));
   const fxTold = v => Number(v) > 0 || (!!fxApp().zero && v === '0');      // (where what is there is counted, none is a number too)
   const fxDay = (tag, o) => { const day = fxStep(tag).day ? sapWhen(fxStep(tag).out.includes(o), fxHome(), fxApp().today) : ''; return day ? ' <small>' + esc(day) + '</small>' : ''; };
@@ -465,7 +465,7 @@
     fx.failed = ''; fxFoot(); fxSums();
   }
   /* The apps a tree can be gone through in, as they stand under @DiscoveryApps, each by the handle it was born with: the page at its address, the icon that stands in for its own, what the window wears while it is in front, and how it shows a walk.
-     The one a tree opens in: the one that was asked for, else the reader's own choice, else the site's (discoveryapps.js) */
+     The one a tree opens in: the one that was asked for, else the reader's own choice, else the site's (apps/7989085.js) */
   const FX_LOOKS = { tree: { view: 'discover', or: 'bars', wears: [], does: () => fxPlain }, slide: { view: 'slide', or: 'film', wears: ['sl', 'ondark'], does: () => late('slideLook') } };
   const fxApps = () => menuChoices('DiscoveryApps').filter(e => FX_LOOKS[e.key]), fxOther = () => fxApps().find(e => e.key !== fx.box.dataset.app);
   const fxWhich = asked => [asked, ME && ME.discovers, SITE.discovers, ...fxApps().map(e => e.key), 'tree'].find(k => FX_LOOKS[k]);
@@ -532,7 +532,7 @@
   }
   // back from PayPal's own page: what waited for the payment is read again
   document.addEventListener('visibilitychange', () => { if (!document.hidden && fx.box && fx.box.open && fx.data && !fx.done && fxIntent(fxCur().tag).wait) fxPaid(true); });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); treeMap({ name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
+  document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); late('treeMap', { name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
 
   holds.push(() => (fx.box && fx.box.open ? 'over' : '')); backs.push(() => { if (fx.box && fx.box.open) fxShut(); });      // the page under a walk is out of sight, and the way back closes the walk

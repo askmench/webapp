@@ -11,7 +11,7 @@
 //   @AgentModel        says of an agent (listed.js) which AI app, or which one version of it, answers as it: that is its number.
 //                      With none, its maker's Default AI answers (apps/3895805.js)
 //   its skills         the intents of its maker that reference @Skill and the agent: how it answers and what it knows. They are told
-//                      when the agent answers (context.js). Any other intent that names it asks it something
+//                      when the agent answers (apps/7723776.context.js). Any other intent that names it asks it something
 //   @AgentConnections  says of an agent which connection of its maker's it may use, one line for each: that is its number. With one that
 //                      names @Connections, the list of all of them, it may use those alone; without, whichever its member may
 //   @AIAgentBudget     says of an agent, by its maker, the most the answers written as it may cost in any 30 days, in US dollars,
@@ -34,7 +34,7 @@
 // no notebook of that: what one person said is not told to the next.
 //
 // The notebook spends no question of its own: the answer's own JSON carries the notebook as it should stand after it
-// (ai.js), which is kept as an intent by the version that wrote it, limited to the agent's maker. Their own words, written
+// (apps/3467924.js), which is kept as an intent by the version that wrote it, limited to the agent's maker. Their own words, written
 // in the app, stand as the notebook until the agent's next answer rewrites it.
 'use strict';
 const mench = require('../interactions');
@@ -58,17 +58,17 @@ const intentOf = said => { const t = String(said ?? '').replace(/\r/g, '').repla
 // a name a member typed for an agent: one line, no marks of the protocol
 const nameOf = typed => String(typed ?? '').replace(/[\r\n@#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MOST.name);
 
-/* The part that reads and writes Mench, handed what it needs from ai.js:
+/* The part that reads and writes Mench, handed what it needs from apps/3467924.js:
      q, idsOf, write, add, freeHandle   Mench
      features                           apps/3895805.js: resolve(me, chosen), choiceId(me, handle), choices(me)
      readAs(row, me)                    an intent's words as this member may read them, or null
-     keep(site, me, { ... })            ai.js, kept: what a model wrote, kept as an intent by that version
+     keep(site, me, { ... })            apps/3467924.js, kept: what a model wrote, kept as an intent by that version
      forAlone(me)                       the line that limits an intent to one member
-     madeFrom(id, of), numbersOf(ids)   the closed intents something in a kept intent came from, as the line that says what it is (`of`) numbers them, and those numbers as it is written (ai.js)
+     madeFrom(id, of), numbersOf(ids)   the closed intents something in a kept intent came from, as the line that says what it is (`of`) numbers them, and those numbers as it is written (apps/3467924.js)
      connections(me)                    the connections a member made: [{ id, handle, name, service }]
      paidAs(agent's id)                 what the answers written as an agent cost in the last 30 days, in US dollars
      publish(site, me, text)            an intent of the member's own
-     context                            the one rule of what a model is told (context.js)
+     context                            the one rule of what a model is told (apps/7723776.context.js)
      ENTITY, REMOVAL, Say, Refuse */
 const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], numbersOf = () => '', kindIds = async () => [], connections = async () => [], paidAs = async () => 0, ENTITY = ID.ENTITY, REMOVAL = ID.REMOVAL, Say, Refuse, log = () => {} }) => {
   const ids = () => idsOf(q, Object.values(BORN));
@@ -123,7 +123,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function over(agent) { const cap = await limitOf(agent); if (!cap) return null; const spent = await paidAs(agent.id); return spent >= cap ? { cap, spent } : null; }
   /* What it is told besides its role when it answers somebody outside Mench for this space: { skills, space }, each [{ when, words }]. Its skills, where everyone
      may read them or they are kept to that space: what its maker keeps to themselves is not said to a stranger. And what whoever runs the space wrote of it for
-     everyone. What shares words with what was said (`asked`) comes first, as everywhere (context.js). With no agent, where Genie AI is who answers: the second alone */
+     everyone. What shares words with what was said (`asked`) comes first, as everywhere (apps/7723776.context.js). With no agent, where Genie AI is who answers: the second alone */
   async function toldOutside(me, agent, space, asked = '') {
     const [[a], [t]] = await Promise.all([agent ? context.readEntities([agent.id]) : [], space ? context.readEntities([N(space)]) : []]), told = new Set();
     const of = async (u, how) => { if (!u) return []; const got = await context.intentsOf(u, { me, asked, told, ...how }); for (const id of got.ids) told.add(id); return got.list.map(x => ({ when: x.when, words: x.words })); };
@@ -154,8 +154,8 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       return had.length + (intentId === null ? 0 : 1);
     });
   }
-  // After an answer written as an agent: the notebook it handed back is kept, by the version that wrote it (ai.js)
-  // It numbers each closed intent it holds something of (`had`, and `id` where the question was closed), on the line that says it is a notebook: it is told where they may be (ai.js, notebookFor). It leads to none of them: under a question stand its answers
+  // After an answer written as an agent: the notebook it handed back is kept, by the version that wrote it (apps/3467924.js)
+  // It numbers each closed intent it holds something of (`had`, and `id` where the question was closed), on the line that says it is a notebook: it is told where they may be (apps/3467924.js, notebookFor). It leads to none of them: under a question stand its answers
   async function intentKeep(site, me, agent, said, by, { had = [], id = 0, closed = false } = {}) {
     const text = intentOf(said); if (!text) return null;
     const at = await ids(), [nu] = await mench.entities(q, { id: at[BORN.notebooks] || 0 }, 'handle'), alone = await forAlone(me); if (!nu || !alone) return null;

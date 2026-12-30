@@ -7,7 +7,7 @@
 //   What is read   the account's services, each with what it is, where it runs and what it is built from. That is all
 //                  that is brought onto Mench. A service's deploys and its logs change by the minute, so they are
 //                  read from Render when they are asked for and never written
-//   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection and an AI
+//   What it is for being asked of by an AI app (apps/5699954.js). A member writes an intent that names the connection and an AI
 //                  app; the model is told what the connection holds and what may be done through it (`acts`, below),
 //                  reads what it needs at once, and proposes what would change something: a deploy, a restart, a
 //                  rollback, a cancelled deploy, a suspension. A change is carried out only once its member has read
@@ -49,7 +49,7 @@
 //   GET  /v1/logs?ownerId=&resource=&startTime=&endTime=&direction=backward&limit=&type=&text=&level=
 //                                                      { hasMore, logs: [{ id, timestamp, message, labels: [{ name, value }] }] }
 'use strict';
-const lanes = require('../lanes');
+const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
@@ -65,8 +65,8 @@ const when = v => { const t = Date.parse(String(v || '')); return Number.isFinit
 const typeOf = t => ({ web_service: () => Sx('SayWebService', "Web service"), static_site: () => Sx('SayStaticSite', "Static site"), private_service: () => Sx('SayPrivateService', "Private service"), background_worker: () => Sx('SayBackgroundWorker', "Background worker"), cron_job: () => Sx('SayCronJob', "Cron job") }[t] || (() => ''))();
 // The repository a service is built from, as its owner and its name: never the whole address, which may carry a token.
 const repoOf = url => { const m = /^(?:https?:\/\/|ssh:\/\/|git@)?(?:[^/@\s]+@)?(?:github\.com|gitlab\.com|bitbucket\.org)[/:]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(String(url || '').trim()); return m ? m[1] + '/' + m[2] : undefined; };
-// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
-const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { service: 'a Render service has' });
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
+const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { service: 'a Render service has' });
 const link = v => { const s = text(v); return s && /^https:\/\/[^\s]+$/.test(s) ? s : undefined; };
 // One service as Render gives it, alone or beside its cursor in a list.
 function service(s) {
@@ -102,7 +102,7 @@ function domain(d) {
 const DONE = new Set(['live', 'deactivated', 'build_failed', 'update_failed', 'canceled', 'pre_deploy_failed']);      // a deploy that is over, however it ended
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
-  const laneFor = lanes({ gap, sleep, now });                // one for each key (lanes.js)
+  const laneFor = lanes({ gap, sleep, now });                // one for each key (apps/3900164.lanes.js)
 
   // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];
@@ -198,7 +198,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
   const one = { PMSServices: async (c, ctx, id) => c.one(id) };
   const sends = { PMSServices: true };                      // read and write is offered for its services: what lets a change be proposed at all
 
-  /* ---------- what an AI app may be asked to do through a connection (acts.js) ----------
+  /* ---------- what an AI app may be asked to do through a connection (apps/5699954.js) ----------
      Each: `key` what a model asks for it by; `is` the skill that tells it (skills.js); `kind` the kind of thing it is about, whose word (read, or read and write)
      decides whether it is offered; `takes` what it is given, a `?` after the name of one that may be left out. What it does
      and what each thing it is given means stands in that skill, an intent under #WorkInRender. One that reads has `run(client, given)`: what it found, as

@@ -1,14 +1,14 @@
 // App 7930776 on mench.com: Financials (@Financials). The first of its tabs, Upcoming (@Upcoming): what the reservations ahead bring in. What Mench is, in full: https://mench.com/about
 'use strict';
-/* The reservations are the ones Reservations counts beside its name in the left menu, by the same rule (aheadNow, portfolio.js): confirmed, of a listing Genie is on for, with a guest who is staying
+/* The reservations are the ones Reservations counts beside its name in the left menu, by the same rule (aheadNow, apps/3900176.js): confirmed, of a listing Genie is on for, with a guest who is staying
    now or still to arrive. Of each there are four amounts, in the currency it was booked in, as its PMS says them: what the whole stay comes to with its taxes (the total Reservations shows), what its
    homeowner gets of it, its cleaning fee and its taxes.
 
-   They are added up in each currency by itself, then all of them in US dollars at the average rate of the day (rates.js), by currency and by channel. That sum is an estimate, and says so: it is the
+   They are added up in each currency by itself, then all of them in US dollars at the average rate of the day (apps/7970176.js), by currency and by channel. That sum is an estimate, and says so: it is the
    number beside Financials in the left menu.
 
-   Who: whoever may change the settings of a listing, as in the other tabs (settable, portfolio.js): whoever made the connection that brings it in, and whoever runs a space it is shared with. */
-const { inDollars, USD } = require('../rates');
+   Who: whoever may change the settings of a listing, as in the other tabs (settable, apps/3900176.js): whoever made the connection that brings it in, and whoever runs a space it is shared with. */
+const { inDollars, USD } = require('./7970176');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const PARTS = ['total', 'owner', 'cleaning', 'taxes'], HOW = require('../numbers')({ rows: 'ReservationsOnAPage' });
 const low = s => String(s ?? '').trim().toLowerCase(), cents = v => (v === null || v === undefined ? null : Math.round(v * 100)), none = () => ({ total: 0, owner: 0, cleaning: 0, taxes: 0 });

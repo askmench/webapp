@@ -1,13 +1,14 @@
 // @ts-check
+// https://mench.com/@7885069 Numbers That Decide
 // How often: so many times in an hour, for each member (or address, or connection). What somebody did is counted in this server's
-// memory, handed to the one that takes its place (handover.js), and forgotten an hour later. What Mench is: https://mench.com/about
+// memory, handed to the one that takes its place (apps/6172865.handover.js), and forgotten an hour later. What Mench is: https://mench.com/about
 //
 //   const intents = often(30);  if (!intents(me.id)) throw …      may they once more? then it is counted
 //   intents(id, 5)              another most, this time
 //   intents.did(id)             when they did, within the hour: a list of times
 //   intents.back(id)            the last one is not counted after all
 'use strict';
-const handover = require('./handover');
+const handover = require('./apps/6172865.handover');
 /* Every one there is, by a name that is the same on the next server: the file it stands in and how its limit is written there ("server.js () => MAY.intents"), and where several
    are written alike, which of them it is. One that is written otherwise by then begins at none. */
 /** @type {Map<string, { times: Map<string | number, number[]>, did: (who: string | number) => number[] }>} */ const all = new Map();

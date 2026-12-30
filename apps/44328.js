@@ -22,7 +22,7 @@ const often = require('../often');
 const ID = require('../ids'), { INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK, REMOVAL } = ID;
 const together = require('../together');
 const Sx = require('../say');
-const together$ = require('../answers'), { unpack, SAID } = together$;      // several answers to one intent, each a link of its own
+const together$ = require('./6016312.answers'), { unpack, SAID } = together$;      // several answers to one intent, each a link of its own
 
 const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE };
 // What an intent asks of whoever walks through it: each is an entity the intent mentions, as Mench lists them under @HumanReplies.
@@ -96,7 +96,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       d.skipped = t === TYPE.skip;
       const v = String(r.value || '');
       if (v && !QUIET.test(v)) d.value = v; else delete d.value;
-      const parts = d.value ? unpack(d.value) : null; if (parts) d.values = parts; else delete d.values;      // several answers given together (answers.js)
+      const parts = d.value ? unpack(d.value) : null; if (parts) d.values = parts; else delete d.values;      // several answers given together (apps/6016312.answers.js)
       if (r.file) d.file = r.file; else delete d.file;
     }
     // what was gone through from another start counts here too, for an intent that does not reference @ViewPerStart
@@ -146,7 +146,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
 
       // what was answered. An intent asks for whatever forms it references, all together: what it picks among, the file it is
       // sent, and each thing it is answered in writing. One written answer is kept as its words; several, each as a link of its
-      // own (answers.js). Where it asks for several, they are given together or not at all.
+      // own (apps/6016312.answers.js). Where it asks for several, they are given together or not at all.
       const kinds = m.inputs && m.inputs.length ? m.inputs : m.input ? [m.input] : [], many = kinds.length > 1;
       const pickKind = kinds.find(k => k === 'single' || k === 'multi') || null, choice = !!pickKind, written = kinds.filter(k => WRITTEN.includes(k)), asksFile = kinds.includes('file'), asksSign = kinds.includes('sign');
       let picks = [], value = '', file = null; const parts = {}, missing = [];
@@ -213,4 +213,4 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
 
   return { TYPE, ASKS, marksOf: async ids => marksOf(q, ids, await sign()), mine, step };
 };
-module.exports.clean = clean;                                 // what was written in at a step, as Mench keeps it, or why it cannot be (saidapp.js asks it too)
+module.exports.clean = clean;                                 // what was written in at a step, as Mench keeps it, or why it cannot be (apps/7938657.js asks it too)

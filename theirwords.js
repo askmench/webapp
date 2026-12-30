@@ -1,15 +1,16 @@
 // @ts-check
+// https://mench.com/@3900164 Connectors
 // What the words of other services mean here, as Mench says it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A booking system, an AI maker or somebody on WhatsApp says a thing in words of their own: "NOT_LISTED", "insufficient_quota",
    "STOP". What each means here, one intent says for all, the skill #KnowWhatOtherServicesMean, a line for each meaning. A service
    that begins to say it otherwise is answered by adding its word there, and with no such line nothing is taken to mean it. How a
-   phrase is written is in phrases.js.
+   phrase is written is in apps/3901966.phrases.js.
 
    A service that says much in words of its own has a skill to itself (`of`): #KnowWhatGuestyMeans. There a line may stand for an
    entity, which it references:   booked through @Airbnb: ... airbnb* ...
    The code says which kind of line it looks in, and never which entities there are. */
-const phrases = require('./phrases');
+const phrases = require('./apps/3901966.phrases');
 const KEY = 'KnowWhatOtherServicesMean';
 const MEANS = { live: 'a listing is live', off: 'a listing is off', never: 'a listing was never there', stop: 'write to me no more', small: 'a small version', credit: 'out of credit', busy: 'asked too often' };
 const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not at all', room: 'less room for an answer than was asked for', used: 'the room for an answer is used up',      // a line the intent may go without: nothing is taken to mean it then, and nothing goes wrong

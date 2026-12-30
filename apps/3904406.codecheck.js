@@ -18,7 +18,7 @@ const mench = require('../interactions');
 const vm = require('vm');
 const { INTENT, ENTITY } = require('../ids');
 const { ANSWERS } = require('../readers');
-const { objectIn } = require('../acts');
+const { objectIn } = require('./5699954');
 const pub = require('../publish'), defaultBorn = require('../born');
 const { PmsError } = require('./43017');
 const Sx = require('../say');

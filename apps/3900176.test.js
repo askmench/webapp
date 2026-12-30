@@ -1,0 +1,282 @@
+// The store of what connections brought in reads its small part first (apps/3900176.js, FIRST). A stand-in Mench that
+// takes its time: the people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000
+// and 600 objects).
+const assert = require('assert'), spaces = require('../spaces');
+spaces.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
+// what Mench says where a booking stands, how a listing is built and what a booking site means by its words (apps/3900264.bookings.js, theirwords.js)
+require('./3900264.bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', 'checked in': 'in', 'checked out': 'over', completed: 'over', canceled: 'off', cancelled: 'off', declined: 'off', expired: 'off' }, built: { 'multi-unit': 'multi', 'sub-unit': 'sub' } });
+const KIND = { Listings: 1, Reservations: 2, Guests: 3, TeamUsers: 4, HomeOwners: 5 }, SLOW = { 1: 5, 2: 120, 3: 80 };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function make() {
+  const read = [], asked = [];
+  const q = async (sql, args) => {
+    if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.links/.test(sql)) { const kind = Number(args[0][0]); asked.push(kind); await wait(SLOW[kind] || 5); return []; }      // the objects of a part
+    if (/max\(id\)/.test(sql)) return [{ id: 100 }];
+    return [];
+  };
+  const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries(KIND)), field: new Map(), choice: new Map() }) };
+  const p = require('./3900176')({ q, pool: null, engine, readable: async () => [{ id: 11, handle: 'Conn', name: 'Conn' }], Say: class extends Error {}, Refuse: class extends Error {}, log: m => read.push(String(m).replace(/^\[portfolio\] (\w+) read.*$/, '$1')) });
+  return { p, read, asked };
+}
+(async () => {
+  let n = 0;
+  const test = async (name, fn) => { await fn(); n++; };
+  const ME = { id: 1 };
+  await test('listings asked for last are read before the bookings that were waiting', async () => {
+    const { p, read } = make();
+    // the left menu's numbers and the page, at the same moment: People, Reservations, then Listings
+    const people = p.people(ME, {}), bookings = p.counts(ME, 'reservations'), t0 = Date.now(), listings = await p.listings(ME);
+    assert.ok(!listings.loading, 'the listings are there in the first answer'); assert.ok(Date.now() - t0 < 1000);
+    await Promise.all([people, bookings]); await wait(250);
+    assert.deepStrictEqual(read.filter(x => /^(listings|people|bookings)$/.test(x)), ['listings', 'people', 'bookings'], 'the small part first, whatever the order asked');
+  });
+  await test('a part being read is not broken off, and each part is read once', async () => {
+    const { p, read, asked } = make();
+    const a = p.counts(ME, 'reservations'); while (!asked.includes(2)) await wait(2);      // the listings are read, the bookings are being read
+    const b = p.people(ME, {}), c = p.listings(ME), d = p.listings(ME);
+    await Promise.all([a, b, c, d]); await wait(250);
+    assert.deepStrictEqual(read.filter(x => /^(listings|people|bookings)$/.test(x)), ['listings', 'bookings', 'people']);
+    assert.strictEqual(asked.filter(k => k === 1).length, 1, 'the listings are listed once, whoever asks');
+  });
+  await test('read ahead of anyone asking: listings, people, bookings, and the next answer waits for nothing', async () => {
+    const { p, read } = make();
+    assert.strictEqual(await p.warm(ME), true); await wait(400);
+    assert.deepStrictEqual(read.filter(x => /^(listings|people|bookings)$/.test(x)), ['listings', 'people', 'bookings']);
+    const t0 = Date.now(), r = await p.listings(ME); assert.ok(!r.loading && Date.now() - t0 < 100);
+  });
+  await test('a channel stands as its PMS words it: live, not live, or a state between that needs a look', async () => {
+    const says = require('./3900176').pmsSays;
+    for (const w of ['ACTIVE', 'active', 'COMPLETED', 'Listed', 'connected', '', undefined]) assert.strictEqual(says(w), 'live', String(w));
+    for (const w of ['INACTIVE', 'unlisted', 'Not listed', 'ERROR', 'disconnected', 'Rejected', 'paused']) assert.strictEqual(says(w), 'off', w);
+    for (const w of ['pending', 'PENDING_REVIEW', 'in review', 'syncing']) assert.strictEqual(says(w), 'attention', w);
+  });
+  await test('Genie is switched by whoever made the connection and whoever runs a space it is shared with, and by nobody who only reads it', async () => {
+    const conns = [{ id: 11, spaces: [50] }, { id: 12, own: true, spaces: [] }, { id: 13, spaces: [51] }], may = async id => require('./3900176').theirs(conns, await spaces.of({ id })).map(c => c.id);
+    assert.deepStrictEqual(await may(1), [11, 12], 'runs the space, and made the other'); assert.deepStrictEqual(await may(2), [12], 'a member of the space reads it, and switches nothing'); assert.deepStrictEqual(await may(9), [11, 12, 13], 'a site administrator');
+    const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
+  });
+  // What two connections brought in, as links of a stand-in Mench: the questions the store asks of it are answered from the list
+  function store(more = () => {}, { reviews = [], cleaned = null } = {}) {      // (reviews: what guests wrote of a stay; cleaned: who cleaned before it, apps/3900252.cleaned.js)
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314, PlannedArrival: 315, PlannedDeparture: 316, BalanceDue: 317, FullyPaid: 318, Title: 319, Picture: 320, MinNights: 321, CheckInTime: 322, CheckOutTime: 323 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
+    const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
+    const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
+    for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
+    const put = (kind, id, pms, fields, under = [], by = 11) => { link(KIND[kind], id, { num: id, value: pms + '\nprint', creator: by }); for (const [k, v] of Object.entries(fields)) link(F[k], id, { value: String(v), creator: by }); for (const u of under) link(u, id, { creator: by }); };
+    const q = async (sql, args) => {
+      const inc = (list, x) => [].concat(list).map(Number).includes(x);
+      if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
+      if (/max\(id\)/.test(sql)) return [{ id: 100 }]; if (/SELECT DISTINCT ON \(r\.intent_in\)/.test(sql)) return reviews;
+      if (/SELECT DISTINCT l\.entity_out AS id/.test(sql)) return [...new Set(links.filter(l => l.num !== null && inc(args[0], l.entity_in) && inc(args[1], l.creator)).map(l => l.entity_out))].map(id => ({ id }));
+      if (/u\.name FROM mench\.links l JOIN mench\.entities u/.test(sql)) return links.filter(l => inc(args[0], l.entity_in)).map(l => ({ ...l, name: names[l.entity_out] }));
+      if (/c\.time FROM mench\.links l JOIN mench\.interactions c/.test(sql)) return links.filter(l => inc(args[0], l.entity_in) && l.type === args[1] && (!args[2] || (inc(args[0], l.entity_out) && args[2].includes(l.value)))).map(l => ({ ...l, time: '2026-12-01' }));
+      if (/SELECT id, handle, name, coalesce\(cover/.test(sql)) return args[0].map(id => ({ id, handle: 'E' + id, name: { 1: 'Ana', 11: 'Mine', 13: 'Theirs' }[id], cover: '' }));
+      if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[2].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
+      if (/SELECT id, handle FROM mench\.entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
+      if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).reverse();
+      if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
+      if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));
+      if (/l\.creator, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
+      return [];
+    };
+    // two listings of one home, each blocked while the other is booked; a house of two rooms; one that is turned off; and one of a connection somebody else runs
+    put('Listings', 101, 'pFam', { Nickname: 'Home, family', Active: 'yes', Currency: 'CAD', CalendarBlocks: '2026-12-24 2027-01-02 owner r1 -' }, [411]);
+    put('Listings', 102, 'pPar', { Nickname: 'Home, party', Active: 'yes', Listed: 'no', Currency: 'CAD', CalendarBlocks: '* 2026-11-30 limit - -\n2026-12-24 2027-01-02 linked r1 pFam\n2027-01-04 2027-01-05 linked - pFam\n2026-12-28 2026-12-29 hand - - Painters in\n2027-01-10 * closed - -' }, [411, 412]);
+    put('Listings', 103, 'pHouse', { Nickname: 'House', Active: 'yes', Currency: 'CAD', Street: '1 Main Street' }, [431]); put('Listings', 104, 'pRoom', { Nickname: 'Room 1', Active: 'yes', Currency: 'CAD' }, [432, 103]);
+    put('Listings', 105, 'pOff', { Nickname: 'Turned off', Active: 'no', Currency: 'CAD' }); put('Listings', 106, 'pTheirs', { Nickname: 'Theirs', Active: 'yes' }, [], 13);
+    const stay = (id, pms, a, z, pay, on, status = 421, by = 11) => put('Reservations', id, pms, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, Currency: 'CAD', ...(pay === null ? {} : { OwnerRevenue: pay }) }, [...on, status], by);
+    stay(201, 'r1', '2026-12-24', '2027-01-03', '900.5', [101]); stay(202, 'r2', '2026-12-05', '2026-12-07', '200', [103, 104]); stay(203, 'r3', '2026-12-31', '2027-02-02', null, [103]); stay(204, 'r4', '2026-12-06', '2026-12-09', '300', [101], 422); stay(205, 'r5', '2026-12-06', '2026-12-09', '300', [106], 421, 13);
+    for (const id of [101, 102, 103, 105, 106]) link(GENIE, id, { creator: 1 });
+    // the home listed twice is mapped, and somebody who reads another connection alone says so of one more; its price and its calendar are linked where they are kept, the price said once more by a
+    // connection that is no longer there; a house closes with its room, one that is turned off with another space's; and a value that is none of these ties nothing
+    link(101, 102, { value: '@' + SAME, creator: 1 }); link(105, 101, { value: '@' + SAME, creator: 66 }); link(101, 102, { value: '@' + PRICE }); link(101, 102, { value: '@' + PRICE, creator: 12 });
+    link(102, 101, { value: '@' + CALENDAR }); link(101, 102, { value: '@' + CALENDAR }); link(103, 104, { value: '@' + CALENDAR }); link(106, 105, { value: '@' + CALENDAR, creator: 1 }); link(101, 105, { value: 'the same', creator: 1 });
+    more({ put, link, links });
+    const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries({ ...KIND, GuestReviews: 6 })), field: new Map(Object.entries({ ...F, ReviewRating: 331, ReviewedAt: 332 })), choice: new Map(Object.entries(C)) }) };
+    return require('./3900176')({ q, pool: null, engine, cleaned, readable: async m => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50], app: { name: 'Guesty' }, kin: [12] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }].filter(c => m.id !== 66 || c.id === 13), Say: class extends Error {}, Refuse: class extends Error {} });
+  }
+  await test('Multi Calendar draws the nights a listing is blocked: which reservation of a linked listing blocks them, and never its own twice', async () => {
+    const r = await store().reservations(ME, { view: 'calendar', status: 'booked', every: true, from: '2026-12-20', days: '30' }), lane = t => r.lanes.find(l => l.t === t);
+    assert.deepStrictEqual(lane('Home, family').bars.map(b => [b.in, b.out]), [['2026-12-24', '2027-01-03']]); assert.deepStrictEqual(lane('Home, family').blocks, [], 'its own booking is its bar');
+    const [linked, over, hand, closed, ...more] = lane('Home, party').blocks; assert.deepStrictEqual(more, [], 'one that ended before these days is not among them');
+    assert.deepStrictEqual([linked.why, linked.a, linked.z, linked.of, linked.guest, linked.in, linked.out], ['linked', '2026-12-24', '2027-01-02', 'Home, family', 'Guest 201', '2026-12-24', '2027-01-03']); assert.ok(linked.stay && linked.oh);
+    assert.deepStrictEqual([over.why, over.of, over.stay], ['linked', 'Home, family', undefined], 'one a rule carried over from a block set by hand says the listing it was set on');
+    assert.deepStrictEqual([hand.why, hand.note, hand.of], ['hand', 'Painters in', undefined]); assert.deepStrictEqual([closed.a, closed.z], ['2027-01-10', '']);
+  });
+  await test('each row of it says how it stands with its PMS and its tags, and a listing turned off there is given only where all are asked for', async () => {
+    const p = store(), all = await p.reservations(ME, { view: 'calendar', every: true, from: '2026-12-20', days: '14' }), row = t => all.lanes.find(l => l.t === t);
+    assert.deepStrictEqual(all.lanes.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Theirs', 'Turned off']); assert.deepStrictEqual([row('Turned off').inactive, row('Home, party').unlisted, row('House').inactive], [true, true, undefined]);
+    assert.deepStrictEqual(all.tags, [{ id: 412, name: 'Sea view' }, { id: 411, name: 'Zone: VA' }]); assert.deepStrictEqual(row('Home, party').tags, [411, 412]);
+    assert.ok(!(await p.reservations(ME, { view: 'calendar', from: '2026-12-20', days: '14' })).lanes.some(l => l.t === 'Turned off'));
+  });
+  await test('Users and Homeowners open on the ones Genie is on for where there are several, stay as they were left, and a guest follows the listing they booked', async () => {
+    const world = (on, off = []) => store(({ put, link, links }) => { for (const id of [701, 702, 703]) put('TeamUsers', id, 'u' + id, {}); put('Guests', 801, 'g1', {}); put('Guests', 802, 'g2', {});
+      link(801, 201); link(802, 204); link(802, 202); for (const id of on) link(501, id, { creator: 1 }); for (const l of off) links.splice(links.findIndex(x => x.entity_in === 500 && x.entity_out === l), 1); });
+    const see = async (p, query) => { const r = await p.people(ME, query); return [r.view, r.rows.map(x => +x.h.slice(1)), r.kinds.find(k => k.kind === query.kind).n]; }, users = views => ({ kind: 'TeamUsers', views });
+    const two = world([701, 702]); assert.deepStrictEqual(await see(two, users('')), ['on', [701, 702], 2]); assert.deepStrictEqual(await see(two, users('TeamUsers:all')), ['', [701, 702, 703], 3]); assert.deepStrictEqual(await see(two, users('TeamUsers:off')), ['off', [703], 1]);
+    assert.deepStrictEqual(await see(two, { kind: 'TeamUsers' }), ['', [701, 702, 703], 3], 'an API that asks for all is given all'); assert.deepStrictEqual(await see(world([701]), users('')), ['', [701, 702, 703], 3], 'one alone does not hide the rest');
+    assert.deepStrictEqual((await see(two, { kind: 'Guests', views: 'TeamUsers:off' }))[1], [801, 802]);
+    const off = world([], [101]); assert.deepStrictEqual((await see(off, { kind: 'Guests', views: '' }))[1], [802], 'a listing turned off takes its guests with it, and not the ones of another');
+    const g = async (p, id) => (await p.person(ME, 'S' + String(id).padStart(14, '0'))).person.g; assert.deepStrictEqual([await g(two, 801), await g(off, 801), await g(off, 802), await g(two, 703)], ['auto', 'away', 'auto', 'off']);
+    assert.strictEqual((await off.genieFacts(ME, { reservation: 'S' + String(201).padStart(14, '0') })).listing.live, false, 'and Genie AI does not answer them');
+    const stay = await store(({ put, link }) => { put('Guests', 801, 'g1', {}); link(801, 201); put('Listings', 108, 'pBay', { Nickname: 'VA2-Bay', Title: 'Bright suite by the bay', Picture: '/f/bay.jpg', Active: 'yes' }); put('Reservations', 207, 'b207', { CheckInDate: '2026-12-24', CheckOutDate: '2026-12-30' }, [108, 421]); link(801, 207); }).genieFacts(ME, { reservation: 'S' + String(207).padStart(14, '0') }); assert.deepStrictEqual([stay.listing.t, stay.listing.title, stay.listing.photo, stay.stay.who], ['VA2-Bay', 'Bright suite by the bay', '/f/bay.jpg', 801], 'and the page of a stay is told whose it is, and the home by the name guests know');
+  });
+  await test('Arbitrage is given the listings a member may change, and each confirmed stay by its check-in, on the room it is in before its house', async () => {
+    const p = store(), got = await p.payouts(ME, [500], { from: '2026-12-01', to: '2026-12-31' }), by = id => got.listings.find(l => l.id === id);
+    assert.deepStrictEqual(got.listings.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off'], 'none of a connection of a space they do not run'); assert.deepStrictEqual([by(104).up, by(103).multi, by(103).up, by(103).street], [103, true, 0, '1 Main Street']);
+    assert.deepStrictEqual(got.stays.map(s => [s.listing, s.in, s.paid]), [[101, '2026-12-24', 900.5], [104, '2026-12-05', 200], [103, '2026-12-31', null]], 'a cancelled one earns nothing'); assert.strictEqual((await p.payouts(ME, [500], { from: '2026-12-20', to: '2026-12-31' })).first.get(104), '2026-12-05', 'the first check-in of a listing, though it was before'); assert.deepStrictEqual(got.links.map(l => l.listing), [101, 102, 105], 'what stands on a multi-unit is not given: its units are rented, not the house');
+    assert.strictEqual((await p.payouts({ id: 77 }, [500])).any, false, 'whoever only reads them runs nothing');
+  });
+  await test('the room around a stay: the nights nothing stands on in that home, whichever of its listings they stand on, and never what this very stay blocks itself', async () => {
+    const on = k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10), at = async more => { const m = await store(({ put, link }) => {
+      const stay = (id, a, z, where, status = 421) => put('Reservations', id, 'm' + id, { CheckInDate: on(a), CheckOutDate: on(z), Subtotal: 300, TotalTaxes: 36, CleaningFare: 60, Nights: z - a }, [...where, status]);
+      put('Listings', 110, 'pA', { Nickname: 'Loft, family', Active: 'yes', Currency: 'CAD', MinNights: '2', CheckInTime: '16:00', CheckOutTime: '11:00' }); put('Listings', 111, 'pB', { Nickname: 'Loft, party', Active: 'yes', CalendarBlocks: on(30) + ' ' + on(32) + ' linked m301 pA' + (more.block ? '\n' + more.block(on) : '') }); link(110, 111, { value: '@600', creator: 1 });
+      put('Listings', 120, 'pH', { Nickname: 'Hotel', Active: 'yes', MinNights: '3' }, [431]); put('Listings', 121, 'pU1', { Nickname: 'Unit 1', Active: 'yes', CheckInTime: '9:30' }, [432, 120]); put('Listings', 122, 'pU2', { Nickname: 'Unit 2', Active: 'yes' }, [432, 120]);
+      stay(301, 30, 33, [110]); stay(302, 40, 42, [121, 120]); stay(303, 38, 45, [122, 120]); for (const [id, a, z, where, status] of more.stays || []) stay(id, a, z, where, status); }).room(ME, [301, 302, 999], { most: 5 }); return id => { const x = m.get(id); return x && [x.before, x.after, x.first, x.last]; }; };
+    let r = await at({}); assert.deepStrictEqual([r(301), r(302), r(999)], [[5, 5, true, true], [5, 5, true, true], undefined], 'the twin is blocked by this very stay, and what stands on another unit of the building leaves this one free');
+    r = await at({ stays: [[311, 27, 28, [111]], [312, 36, 37, [111]], [313, 42, 44, [120]], [314, 25, 30, [110], 422]] }); assert.deepStrictEqual([r(301), r(302)], [[2, 3, true, true], [5, 0, true, false]], 'a stay of the twin counts, one of the building that names no unit may be in this one, and one that was called off is none');
+    r = await at({ block: d => d(33) + ' ' + d(33) + ' hand - - Painters in' }); assert.deepStrictEqual(r(301), [5, 0, true, false]); r = await at({ block: d => d(35) + ' * closed - -' }); assert.deepStrictEqual(r(301), [5, 2, true, true], 'a block with no end');
+    const [x, u] = await store(({ put }) => { put('Listings', 120, 'pH', { Nickname: 'Hotel', Active: 'yes', MinNights: '9', CheckOutTime: '10:00' }, [431]); put('Listings', 121, 'pU1', { Nickname: 'Unit 1', Active: 'yes', CheckInTime: '9:30', Currency: 'usd' }, [432, 120]); put('Guests', 801, 'g1', {}); put('Reservations', 302, 'm302', { CheckInDate: on(0), CheckOutDate: on(2), Subtotal: 300, TotalTaxes: 36, CleaningFare: 60 }, [121, 120, 801, 421]); }).room(ME, [302], { most: 5 }).then(m => [m.get(302), m.size]);
+    assert.deepStrictEqual([u, x.before, x.after, x.least, x.from, x.till, x.cur, x.cleaning, x.taxes, x.total, x.who, x.listing.t], [1, 0, 9, 9, '09:30', '10:00', 'USD', 60, 36, 336, 801, 'Unit 1'], 'what the unit does not say its building says, and as many nights are looked at as the listing takes at least'); assert.strictEqual((await store().room({ id: 66 }, [201])).size, 0, 'nor is anybody told of a stay they do not read');
+  });
+  await test('Financials adds up the very reservations that Reservations counts: confirmed, not over, of a listing Genie is on for, and for whoever may change that listing', async () => {
+    const p = store(({ put, link }) => { put('Listings', 107, 'pOut', { Nickname: 'Not Genie', Active: 'yes', Currency: 'CAD' }); const more = (id, a, z, on, status, money = {}, by = 11) => put('Reservations', id, 'm' + id, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, ...money }, [on, status], by);
+      more(301, '2026-12-20', '2026-12-28', 101, 421); more(302, '2026-12-20', '2026-12-29', 101, 421, { Subtotal: 1470.33, TotalTaxes: 272.01, CleaningFare: 89, OwnerRevenue: 1248.37 }); more(303, '2027-01-05', '2027-01-09', 101, 422); more(304, '2027-01-05', '2027-01-09', 107, 421); more(305, '2027-01-05', '2027-01-09', 106, 421, {}, 13); });
+    const got = await p.ahead(ME, { day: '2026-12-28' }), count = who => p.counts(who, 'reservations', { day: '2026-12-28' }), codes = got.stays.map(s => s.guest).sort();
+    assert.deepStrictEqual([codes, got.any, got.today], [['Guest 201', 'Guest 203', 'Guest 302'], true, '2026-12-28'], 'not one that leaves today, that was cancelled, or of a listing Genie is not on for, nor one of a space they do not run');
+    assert.strictEqual(await count(ME), 4, 'which they read and do not run: Reservations counts it'); assert.strictEqual((await p.ahead({ id: 9 }, { day: '2026-12-28' })).stays.length, await count({ id: 9 }), 'whoever runs all of them has the same number in both');
+    const s = got.stays.find(x => x.guest === 'Guest 302'); assert.deepStrictEqual([Math.round(s.total * 100), s.owner, s.cleaning, s.taxes, s.cur, s.listing.t], [174234, 1248.37, 89, 272.01, 'CAD', 'Home, family'], 'in the currency of its listing where it says none'); assert.strictEqual(s.who, 0, 'and no guest where its PMS names none'); assert.strictEqual((await p.ahead({ id: 77 }, {})).any, false);
+  });
+  await test('Mappings is given what ties two listings, each by what the value of an Include link says, with who wrote it', async () => {
+    const p = store(), got = await p.linked(ME), says = got.links.map(l => [l.kind, l.a, l.b, l.by]);
+    assert.deepStrictEqual(says, [['SameRentalUnit', 101, 102, 1], ['MirrorPricing', 101, 102, 11], ['CalendarSync', 102, 101, 11], ['CalendarSync', 101, 102, 11], ['CalendarSync', 103, 104, 11], ['CalendarSync', 106, 105, 1]], 'not from whoever does not read both, nor from a connection another took the place of');
+    assert.deepStrictEqual(got.ties.map(l => [l.kind, l.a, l.b]), [['SameRentalUnit', 101, 102]], 'what members say of them besides'); assert.deepStrictEqual(got.ends.map(l => [l.id, l.t, l.off]), [[106, 'Theirs', undefined]], 'the listing at the other end, though it is not theirs to change');
+    assert.deepStrictEqual([...got.by].map(([id, u]) => [id, u.name, u.app]), [[1, 'Ana', ''], [11, 'Mine', 'Guesty']]); assert.deepStrictEqual(Object.keys(got).sort(), ['any', 'by', 'called', 'ends', 'links', 'listings', 'over', 'priced', 'ties']); assert.deepStrictEqual([got.priced.map(l => [l.a, l.b]), [...got.over], got.called(103)], [[[101, 102]], [[104, 103]], 'House']); assert.strictEqual((await p.linked({ id: 77 })).any, false);
+    assert.deepStrictEqual((await p.payouts(ME, [500])).ties.length, 1, 'and Arbitrage is given that too');
+    const row = (await p.listings(ME)).listings.find(l => l.t === 'Home, party'); assert.ok(!row.parent && !row.up, 'what ties two listings makes neither a unit of the other');
+  });
+  await test('what day it is at a home: by its own time zone, a room by its house\'s, one that says none by that of the space its connection is shared with', async () => {
+    const zones = require('../zones'), real = Date.now, ms = Date.parse('2026-12-08T07:30:00Z');      // half past midnight on the 8th in Vancouver, half past eleven on the 7th in Los Angeles
+    zones.stub({ site: 'America/Vancouver', own: { 50: 'America/Cancun' } }); Date.now = () => ms;
+    try {
+      const p = store(({ link }) => { for (const [id, value] of [[101, 'America/Vancouver'], [103, 'America/Los_Angeles'], [105, 'Nowhere/Land']]) link(311, id, { value }); }), rows = (await p.genieChoices(ME, null, { next: true })).rows, by = Object.fromEntries(rows.map(r => [r.t, r]));
+      assert.deepStrictEqual(['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off', 'Theirs'].map(t => [t, by[t].day]), [['Home, family', '2026-12-08'], ['Home, party', '2026-12-08'], ['House', '2026-12-07'], ['Room 1', '2026-12-07'], ['Turned off', '2026-12-08'], ['Theirs', '2026-12-08']]);
+      assert.deepStrictEqual([by['Room 1'].next, by['Home, family'].next], ['2026-12-07', '2027-01-03'], 'who leaves on the 7th leaves today there, though it is over in Vancouver');
+      const book = await p.checkoutBook(ME); assert.deepStrictEqual(book.listings.map(l => [l.title, l.zone]), [['Home, family', 'America/Vancouver'], ['Home, party', 'America/Cancun'], ['House', 'America/Los_Angeles'], ['Room 1', 'America/Los_Angeles'], ['Turned off', 'America/Cancun'], ['Theirs', 'America/Vancouver']]);
+      assert.deepStrictEqual((await p.genieStays(ME, by['Room 1'].h)).map(x => x.out), ['2026-12-07']); assert.deepStrictEqual((await p.parked(ME)).rows.map(x => [x.multi.t, x.day]), [['House', '2026-12-07']]);
+      assert.deepStrictEqual(await p.zonesNear(ME), ['America/Vancouver', 'America/Los_Angeles'], 'offered where the time zone of a space is chosen'); assert.deepStrictEqual(await store().zonesNear(ME), [], 'and none while nothing is read');
+      const plain = Object.fromEntries((await store().genieChoices(ME)).rows.map(r => [r.t, r.day])); assert.strictEqual(plain.House, undefined, 'said only where the days are asked for');
+    } finally { Date.now = real; zones.stub(); }
+  });
+  await test('a home that is turned off at its PMS counts until its last guest has left', async () => {
+    const zones = require('../zones'), real = Date.now; zones.stub({ site: 'America/Vancouver' }); Date.now = () => Date.parse('2026-12-08T20:00:00Z');
+    try {
+      const active = async (a, z, status = 421) => { const p = store(({ put }) => { if (a) put('Reservations', 209, 'r9', { GuestName: 'Guest 209', CheckInDate: a, CheckOutDate: z }, [105, status]); }); await p.genieChoices(ME, null, { next: true }); return (await p.genieChoices(ME, null, { active: true })).rows; };
+      const has = async (...of) => (await active(...of)).some(r => r.t === 'Turned off'); assert.deepStrictEqual([await has(), await has('2026-12-20', '2026-12-24'), await has('2026-12-05', '2026-12-08'), await has('2026-12-01', '2026-12-07'), await has('2026-12-20', '2026-12-24', 422)], [false, true, true, false, false], 'on the day they leave too, and not for a stay that was canceled');
+      assert.ok((await active('2026-12-20', '2026-12-24')).every(r => !('next' in r) && !('day' in r)), 'when the next one leaves is said only where it is asked for');
+    } finally { Date.now = real; zones.stub(); }
+  });
+  await test('every stay is given at the home it is at, a room and not its house, with whether it goes ahead, for what follows one from another', async () => {
+    const s = await store().stays(ME), of = id => s.stays.find(x => x.id === id);
+    assert.deepStrictEqual([of(201), of(202), of(203), of(204).taken], [{ id: 201, home: 101, in: '2026-12-24', out: '2027-01-03', taken: true }, { id: 202, home: 104, in: '2026-12-05', out: '2026-12-07', taken: true }, undefined, false], 'one that is held on the house alone is at no home yet');
+    assert.deepStrictEqual([s.home(102), s.home(103), s.home(104), s.listings.includes(103)], [101, 0, 104, false], 'a home listed twice is one, and a house of rooms is none');
+  });
+  await test('whoever cleaned before a stay counts by its review, by the latest ten, those of a home Genie is on for no more too; the list is narrowed to one of them, and each review says who it was', async () => {
+    const ANN = { id: 801, h: 'Ann', name: 'Ann', cover: '' }, BO = { id: 802, h: 'Bo', name: 'Bo', cover: '' }, asked = [], cleaned = async x => { asked.push(x); return { stays: new Map([[201, [{ tag: 'CleanA', by: [ANN] }]], [202, [{ tag: 'CleanB', by: [ANN, BO] }]], [301, [{ tag: 'CleanC', by: [BO] }]]]), people: [{ ...ANN, done: 4 }, { ...BO, done: 2 }, { id: 803, h: 'Cy', name: 'Cy', cover: '', done: 1 }] }; };
+    const review = (intent, value, day, listing, stay) => ({ intent, value: String(value), hashtag: 'Rev' + intent, creator: 701, body: 'x\n[y]\nWords ' + intent, time: '2026-12-01', names: [[6, null], [331, String(value)], [332, day + 'T10:00:00Z'], [listing, null], [stay, null], [11, null]] });
+    const p = store(({ put }) => { put('Listings', 107, 'pOut', { Nickname: 'Not Genie', Active: 'yes' }); put('Reservations', 301, 'm301', { GuestName: 'Guest 301', CheckInDate: '2026-11-01', CheckOutDate: '2026-11-04' }, [107, 421]); }, { cleaned, reviews: [review(901, 9, '2027-01-04', 101, 201), review(902, 6, '2026-12-08', 104, 202), review(903, 10, '2026-11-05', 107, 301), review(904, 2, '2026-12-01', 102, 204)] });
+    const all = await p.ratings(ME, { tab: 'cleaners' }); assert.deepStrictEqual([all.tab, all.last, all.rolling.total, all.rows.map(x => [x.h, x.rating, x.of, x.ratings, x.done, x.last.slice(0, 10), x.spread])], ['cleaners', 10, 3,
+      [['Bo', 8, 2, 2, 2, '2026-12-08', [0, 0, 0, 0, 0, 1, 0, 0, 0, 1]], ['Ann', 7.5, 2, 2, 4, '2027-01-04', [0, 0, 0, 0, 0, 1, 0, 0, 1, 0]], ['Cy', null, 0, 0, 1, '', Array(10).fill(0)]]], 'the headline is still that of the homes Genie is on for'); assert.ok(asked[0].stays.includes(301) && asked[0].listings.includes(107));
+    const list = await p.ratings(ME, {}); assert.deepStrictEqual([list.rows.map(x => [x.tag, (x.cleaned || []).map(c => c.tag + ' ' + c.by.map(u => u.h).join('+') + ' ' + ('id' in c.by[0]))]), list.filters.cleaners.map(c => [c.h, c.n])], [[['Rev901', ['CleanA Ann false']], ['Rev902', ['CleanB Ann+Bo false']], ['Rev904', []]], [['Ann', 2], ['Bo', 2]]]);
+    const bo = await p.ratings(ME, { cleaner: '@bo' }); assert.deepStrictEqual([bo.rows.map(x => [x.tag, x.rank]), bo.rolling.rating, bo.of], [[['Rev902', 1], ['Rev903', 2]], 8, 2], 'as many as the menu says there are');
+    assert.strictEqual((await p.ratings(ME, { rating: 'Rev903' })).rating.cleaned[0].tag, 'CleanC', 'and each of them opens');
+  });
+  await test('one day of the homes, each by its own clock: who arrives, who leaves, who is in the way of whom, and who has not paid; a guest who goes on does neither, and a home listed twice is one', async () => {
+    const zones = require('../zones'), real = Date.now, ms = Date.parse('2026-12-08T07:30:00Z');      // the 8th in Vancouver, still the 7th in Los Angeles
+    zones.stub({ site: 'America/Vancouver', own: { 50: 'America/Vancouver' } }); Date.now = () => ms;
+    try {
+      const p = store(({ put, link }) => { link(311, 103, { value: 'America/Los_Angeles' }); link(500, 104, { creator: 1 }); put('Guests', 701, 'g1', {}); const more = (id, a, z, on, fields = {}, status = 421) => put('Reservations', id, 'm' + id, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, Currency: 'CAD', ...fields }, [...on, status]);
+        more(301, '2026-12-05', '2026-12-08', [101], { PlannedDeparture: '9:30' }); more(302, '2026-12-08', '2026-12-11', [102], { PlannedArrival: '15:00', BalanceDue: '997.930001' }); more(303, '2026-12-08', '2026-12-11', [101], {}, 422);      // the same home under two names, and a cancelled one
+        more(304, '2026-12-07', '2026-12-09', [103]); more(305, '2026-12-08', '2026-12-09', [103]); more(306, '2026-12-03', '2026-12-07', [104, 701]); more(307, '2026-12-07', '2026-12-10', [104, 701]);      // in Los Angeles: nobody knows the room yet, tomorrow there, and one guest who goes on
+        more(308, '2026-12-06', '2026-12-09', [106], { BalanceDue: '80' }); more(309, '2026-12-06', '2026-12-09', [106], { BalanceDue: '50', FullyPaid: 'yes' }); more(310, '2026-12-08', '2026-12-09', [105]); });      // staying, one of them paid in full; and a listing the PMS has turned off, which is booked all the same
+      const direct = async () => new Set(['']), r = await p.dayBook(ME, { direct }), says = x => [x.guest, x.listing.t, x.at, x.given, x.owes]; assert.deepStrictEqual([r.day, r.homes, r.taken, r.on], ['2026-12-08', 4, 4, 1]);
+      assert.deepStrictEqual(r.arrivals.map(says), [['Guest 302', 'Home, party', '15:00', true, 997.93], ['Guest 304', 'House', '', false, undefined], ['Guest 310', 'Turned off', '', true, undefined]], 'the earliest first, then by its name');
+      assert.deepStrictEqual(r.departures.map(x => [...says(x), x.next]), [['Guest 301', 'Home, family', '09:30', true, undefined, '15:00'], ['Guest 202', 'Room 1', '', true, undefined, undefined]], 'in Los Angeles it is still the 7th'); assert.deepStrictEqual([r.arrivals[0].turn, r.arrivals[1].turn], [r.departures[0].h, undefined], 'the home they arrive in is left the same day, under its other name');
+      assert.deepStrictEqual(r.staying.map(says), [['Guest 308', 'Theirs', '', true, 80]], 'of those who are staying, the ones who owe'); assert.deepStrictEqual((await p.dayBook(ME)).staying, [], 'nobody owes where nobody says that they pay the host'); const next = await p.dayBook(ME, { shift: 1 }); assert.deepStrictEqual([next.day, next.arrivals.map(x => x.guest)], ['2026-12-09', ['Guest 305']]); assert.deepStrictEqual(await p.dayBook({ id: 66 }), { day: '2026-12-08', homes: 1, taken: 1, on: 0, arrivals: [], staying: [], departures: [] }, 'nothing of a listing they do not read');
+      const { owesOf } = require('./3900176'), own = new Set(['manual']); assert.deepStrictEqual([owesOf({ ch: 'Airbnb' }, { BalanceDue: '900' }, own), owesOf({ ch: 'Manual' }, { BalanceDue: '900' }, own), owesOf({ ch: 'Manual' }, {}, own), owesOf({ ch: 'Manual' }, { BalanceDue: '-20' }, own), owesOf({ ch: 'Manual' }, { BalanceDue: '900', FullyPaid: 'yes' }, own)], [0, 900, 0, 0, 0], 'whoever booked on a channel that pays the host has paid the channel');
+    } finally { Date.now = real; zones.stub(); }
+  });
+  await test('a listing Genie is off for can be mapped and rented too, and says so; a price or a calendar is shown only where Genie is on for one of the two', async () => {
+    const p = store(({ put, link }) => { for (const id of [107, 108]) put('Listings', id, 'p' + id, { Nickname: 'Quiet ' + id, Active: 'yes', Currency: 'CAD' }); link(107, 108, { value: '@602' }); link(107, 101, { value: '@602' }); link(107, 108, { value: '@600', creator: 1 }); }), got = await p.linked(ME), of = id => got.listings.find(l => l.id === id);
+    assert.deepStrictEqual([of(107).off, of(108).off, of(101).off], [true, true, undefined]); assert.deepStrictEqual(got.links.filter(l => l.a === 107).map(l => [l.kind, l.b]).sort(), [['CalendarSync', 101], ['SameRentalUnit', 108]]); assert.ok((await p.payouts(ME, [500])).listings.some(l => l.id === 107 && l.off));
+  });
+  // Genie AI: what it is told of a property and a stay, by who the guest is
+  const G = require('./3900176').genie, TODAY = '2026-12-16', under = (tier, keys) => keys.split(' ').map(key => ({ key, tier, name: key }));
+  // which field is told to whom, as Mench lists them
+  const LIST = G.list([...under('anyone', 'Title PropertyType RoomType City CheckInTime CheckOutTime HouseRules Amenities GuestName ReservationStatus Channels CheckInDate CheckOutDate Nights GuestsCount'),
+    ...under('confirmed', 'ConfirmationCode CheckIn CheckOut Adults Currency TotalPaid BalanceDue Address'), ...under('near', 'KeyCode CheckInInstructions')]);
+  const LF = { Title: 'Suite 201', City: 'Vancouver', CheckInTime: '16:00', CheckOutTime: '11:00', HouseRules: 'No smoking.', CheckInInstructions: 'The lockbox is by the side door.', ListingNotes: 'Owner is away until March', CleaningInstructions: 'Two sets of linen', BasePrice: '210' };
+  const LO = { PropertyType: ['Apartment'], RoomType: ['Entire home'], Amenities: ['Wifi', 'Washer'], ListingTags: ['VIP owner'] };
+  const BF = (cin, cout) => ({ GuestName: 'Ana Lopez', ConfirmationCode: 'HM123', CheckInDate: cin, CheckOutDate: cout, Nights: '3', GuestsCount: '2', TotalPaid: '900', BalanceDue: '0', KeyCode: '4321', HostPayout: '700', CleaningNotes: 'Guest left a mess last time', GuestNotes: 'Complained twice', OtherNotes: 'x' });
+  const told = (status, cin, cout) => { const r = G.told({ list: LIST, lf: LF, lo: LO, bf: status === null ? null : BF(cin, cout), bo: { ReservationStatus: status ? [status] : [], Channels: ['Airbnb'] }, guest: 'Ana Lopez', address: '5658 Elizabeth Street, Vancouver, BC V5Y 3J9', today: TODAY });
+    return { stay: r.stay, s: new Map(r.stay ? r.stay.facts : []), p: new Map(r.place), all: JSON.stringify(r) }; };
+  await test('where a booking stands for Genie AI: confirmed or not, and where today is in it', async () => {
+    for (const w of ['Confirmed', 'confirmed', 'Checked In', 'Checked Out', 'Completed']) assert.strictEqual(G.stands(w, '2026-12-25', '2026-12-28', TODAY).booked, true, w);
+    for (const w of ['Inquiry', 'Reserved', 'Awaiting Payment', 'Canceled', 'Declined', 'Expired', 'Closed', 'Alteration', 'something new', '', undefined]) assert.deepStrictEqual(G.stands(w, '2026-12-16', '2026-12-18', TODAY), { booked: false, phase: '' }, String(w));
+    const phase = (a, z) => G.stands('Confirmed', a, z, TODAY).phase;
+    assert.deepStrictEqual([phase('2026-12-25', '2026-12-28'), phase('2026-12-20', '2026-12-22'), phase('2026-12-19', '2026-12-22'), phase('2026-12-16', '2026-12-18'), phase('2026-12-10', '2026-12-16'), phase('2026-12-10', '2026-12-15'), phase('', '')],
+      ['before', 'before', 'soon', 'during', 'during', 'after', '']);
+  });
+  await test('nothing is read of Mench that will not be told', async () => {
+    const has = (r, k) => r.stay.includes(k) || r.place.includes(k);
+    const none = G.reads(LIST, { booked: false, phase: '' }), before = G.reads(LIST, { booked: true, phase: 'before' }), soon = G.reads(LIST, { booked: true, phase: 'soon' }), after = G.reads(LIST, { booked: true, phase: 'after' });
+    assert.deepStrictEqual(none.stay, []); assert.ok(none.place.includes('HouseRules') && !has(none, 'PostalCode') && !has(none, 'CheckInInstructions') && !has(none, 'KeyCode'));
+    assert.ok(before.stay.includes('TotalPaid') && has(before, 'PostalCode') && !has(before, 'KeyCode') && !has(before, 'CheckInInstructions'));
+    assert.ok(has(soon, 'KeyCode') && has(soon, 'CheckInInstructions') && has(soon, 'PostalCode'));
+    assert.ok(after.stay.includes('TotalPaid') && !has(after, 'KeyCode') && !has(after, 'CheckInInstructions') && !has(after, 'PostalCode'));
+    for (const r of [none, before, soon, after]) for (const k of ['HostPayout', 'CleaningNotes', 'GuestNotes', 'OtherNotes', 'ListingNotes', 'CleaningInstructions', 'BasePrice']) assert.ok(!has(r, k), k);
+  });
+  await test('anyone is told what a listing says of itself; where it is and how to get in, only a confirmed guest near their stay', async () => {
+    const lets = t => [t.s.has('KeyCode'), t.p.has('CheckInInstructions'), t.p.has('Address')];
+    const nobody = told(null);
+    assert.strictEqual(nobody.stay, null); assert.deepStrictEqual(lets(nobody), [false, false, false]);
+    assert.deepStrictEqual([nobody.p.get('PropertyType'), nobody.p.get('CheckOutTime'), nobody.p.get('HouseRules'), nobody.p.get('Amenities')], ['Apartment', '11:00', 'No smoking.', 'Wifi, Washer']);
+    // who asked, holds the dates or has yet to pay, even for a stay that starts today: the dates they asked about, and no more
+    for (const w of ['Inquiry', 'Reserved', 'Awaiting Payment', 'Canceled', 'Alteration']) { const t = told(w, '2026-12-16', '2026-12-19');
+      assert.deepStrictEqual(lets(t), [false, false, false], w); assert.deepStrictEqual([...t.s.keys()], ['GuestName', 'ReservationStatus', 'Channels', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount'], w); assert.strictEqual(t.stay.booked, false); }
+    const before = told('Confirmed', '2026-12-26', '2026-12-29'), soon = told('Confirmed', '2026-12-18', '2026-12-21'), during = told('Checked In', '2026-12-15', '2026-12-18'), after = told('Checked Out', '2026-12-10', '2026-12-13');
+    assert.deepStrictEqual(lets(before), [false, false, true], 'ten days ahead: where it is, not how to get in');
+    assert.deepStrictEqual([before.s.get('ConfirmationCode'), before.s.get('TotalPaid'), before.p.get('Address')], ['HM123', '900', '5658 Elizabeth Street, Vancouver, BC V5Y 3J9']);
+    assert.deepStrictEqual(lets(soon), [true, true, true]); assert.deepStrictEqual([soon.s.get('KeyCode'), soon.p.get('CheckInInstructions')], ['4321', 'The lockbox is by the side door.']);
+    assert.deepStrictEqual(lets(during), [true, true, true]);
+    assert.deepStrictEqual(lets(after), [false, false, false], 'once the stay is over'); assert.strictEqual(after.s.get('TotalPaid'), '900');
+    // the space's own is told to nobody
+    for (const t of [nobody, told('Inquiry', '2026-12-16', '2026-12-19'), before, soon, during, after]) for (const w of ['700', 'mess', 'Complained', 'Owner is away', 'linen', 'VIP owner', '210']) assert.ok(!t.all.includes(w), w);
+  });
+  await test('who is told a field is Mench\'s to say, but for where a home is and what lets someone in: those open no earlier, wherever somebody places them', async () => {
+    const list = G.list([...under('anyone', 'KeyCode CheckInInstructions Address PostalCode Title HostPayout'), ...under('confirmed', 'Title TotalPaid'), ...under('nobody', 'City')]);
+    assert.deepStrictEqual(list.map(x => x.key + ' ' + x.tier), ['Title anyone', 'HostPayout anyone', 'Address confirmed', 'PostalCode confirmed', 'TotalPaid confirmed', 'KeyCode near', 'CheckInInstructions near']);
+    const say = (status, cin, cout) => { const r = G.told({ list, lf: LF, lo: LO, bf: BF(cin, cout), bo: { ReservationStatus: [status] }, guest: 'Ana', address: '5658 Elizabeth Street', today: TODAY }); return [...r.stay.facts, ...r.place].map(x => x[0]); };
+    assert.deepStrictEqual(say('Inquiry', '2026-12-16', '2026-12-19'), ['HostPayout', 'Title']); assert.deepStrictEqual(say('Confirmed', '2026-12-26', '2026-12-29'), ['HostPayout', 'TotalPaid', 'Title', 'Address']); assert.deepStrictEqual(say('Confirmed', '2026-12-17', '2026-12-20'), ['HostPayout', 'TotalPaid', 'KeyCode', 'Title', 'Address', 'CheckInInstructions']);
+    assert.deepStrictEqual(G.told({ lf: LF, lo: LO, today: TODAY }).place, [], 'with nothing listed, nothing is told'); assert.deepStrictEqual(G.reads([], { booked: true, phase: 'soon' }), { stay: [], place: [], options: [] });
+  });
+  await test('a custom field a space chose is told to whom its tier says, and to nobody under a word that is no tier', async () => {
+    const at = (booked, phase) => ({ booked, phase });
+    assert.deepStrictEqual(['anyone', 'confirmed', 'near', 'off', '', 'everyone'].map(t => G.may(t, at(false, ''))), [true, false, false, false, false, false]);
+    assert.deepStrictEqual(['anyone', 'confirmed', 'near'].map(t => G.may(t, at(true, 'before'))), [true, true, false]);
+    assert.deepStrictEqual(['anyone', 'confirmed', 'near'].map(t => G.may(t, at(true, 'soon'))), [true, true, true]);
+    assert.deepStrictEqual(['anyone', 'confirmed', 'near'].map(t => G.may(t, at(true, 'during'))), [true, true, true]);
+    assert.deepStrictEqual(['anyone', 'confirmed', 'near'].map(t => G.may(t, at(true, 'after'))), [true, false, false]);
+    assert.deepStrictEqual(['confirmed', 'near'].map(t => G.may(t, at(true, ''))), [false, false], 'a confirmed booking with no dates');
+    const also = { place: [{ name: 'Pool Information', value: 'Open 8 to 10.', tier: 'anyone' }, { name: 'Instructions Checkout', value: 'Leave the key on the table.', tier: 'confirmed' }, { name: 'Instructions Checkin', value: 'The fob is in lockbox 7.', tier: 'near' },
+      { name: 'Unit Lockbox Code', value: '9988', tier: 'off' }, { name: 'Cleaning Budget Dollars', value: '85', tier: 'everyone' }, { name: 'Gym Information', value: '  ', tier: 'anyone' }], stay: [{ name: 'Purpose of your visit', value: 'Work', tier: 'confirmed' }] };
+    const say = (status, cin, cout) => { const r = G.told({ list: LIST, lf: LF, lo: LO, bf: status === null ? null : BF(cin, cout), bo: { ReservationStatus: status ? [status] : [] }, guest: 'Ana', today: TODAY, also }); return { p: new Map(r.place), s: new Map(r.stay ? r.stay.facts : []), all: JSON.stringify(r) }; };
+    const names = t => ['Pool Information', 'Instructions Checkout', 'Instructions Checkin'].map(k => t.p.has(k)).concat(t.s.has('Purpose of your visit'));
+    assert.deepStrictEqual(names(say(null)), [true, false, false, false]);
+    assert.deepStrictEqual(names(say('Inquiry', '2026-12-16', '2026-12-19')), [true, false, false, false]);
+    assert.deepStrictEqual(names(say('Confirmed', '2026-12-26', '2026-12-29')), [true, true, false, true]);
+    assert.deepStrictEqual(names(say('Confirmed', '2026-12-17', '2026-12-19')), [true, true, true, true]);
+    assert.deepStrictEqual(names(say('Checked Out', '2026-12-10', '2026-12-13')), [true, false, false, false]);
+    for (const t of [say(null), say('Confirmed', '2026-12-17', '2026-12-19')]) for (const w of ['9988', 'Lockbox Code', 'Cleaning Budget', 'Gym Information']) assert.ok(!t.all.includes(w), w);
+  });
+  console.log('portfolio: ' + n + ' tests passed');
+})().catch(e => { console.error('portfolio: FAILED', e); process.exit(1); });

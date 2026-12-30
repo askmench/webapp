@@ -1,3 +1,4 @@
+# https://mench.com/@44348 Documents
 # The rules Mench is built by and the ways of working on its code are intents on mench.com, and are changed there. After every push, once
 # its tests are done and what it changed is on Mench, and once an hour, they are printed into the branch "guide" of this repository, for
 # whoever works where mench.com cannot be reached (tools/guide.js).

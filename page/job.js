@@ -1,4 +1,5 @@
-  /* A job (job.js on the server): what a model plans to do, its member's yes with the most it may cost, and each step as it is done. It stands under the question, on the plan's own
+  // https://mench.com/@7888390 AI Job
+  /* A job (apps/7888390.js on the server): what a model plans to do, its member's yes with the most it may cost, and each step as it is done. It stands under the question, on the plan's own
      page and in At Work. What its member writes under the plan is told to the next step. */
   const jobMoney = v => '$' + (Number(v) || 0).toFixed(2);
   function jobBar(j) {

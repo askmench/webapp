@@ -5,7 +5,7 @@
 'use strict';
 const assert = require('assert');
 const { EventEmitter } = require('events');
-const claimsOf = require('../claims'), clockOf = require('./3904406.loopclock'), cron = require('./3904406.cron'), loops = require('./3904406');
+const claimsOf = require('./6172865.claims'), clockOf = require('./3904406.loopclock'), cron = require('./3904406.cron'), loops = require('./3904406');
 
 function database() {
   const locks = new Map(); let n = 0;
@@ -15,7 +15,7 @@ function database() {
       if (c.dead) throw new Error('the connection is closed');
       if (/pg_try_advisory_lock/.test(sql)) { const by = locks.get(name); if (by && by !== id) return { rows: [{ got: false }] }; locks.set(name, id); return { rows: [{ got: true }] }; }
       if (/pg_advisory_unlock/.test(sql)) { if (locks.get(name) === id) locks.delete(name); return { rows: [{}] }; }
-      throw new Error('not a statement of claims.js: ' + sql);
+      throw new Error('not a statement of apps/6172865.claims.js: ' + sql);
     };
     c.end = async () => { c.dead = true; drop(); c.emit('end'); };
     c.die = () => { c.dead = true; drop(); c.emit('error', new Error('terminating connection')); };

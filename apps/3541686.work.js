@@ -3,9 +3,9 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Nothing is written for it. Each line is read from where it is kept, by whoever keeps it:
-     waits    what nobody but the member can decide: a change an AI model proposed through a connection (acts.js), an answer that broke off, a question whose
-              price waits for a yes (ai.js, workOf), somebody who asks to join a space they run (spaces.js), an agreement that names them and that they have
-              not signed (apps/7660434.js), and how many things wait in an app of their own (menucount.js)
+     waits    what nobody but the member can decide: a change an AI model proposed through a connection (apps/5699954.js), an answer that broke off, a question whose
+              price waits for a yes (apps/3467924.js, workOf), somebody who asks to join a space they run (spaces.js), an agreement that names them and that they have
+              not signed (apps/7660434.js), and how many things wait in an app of their own (apps/7950527.js)
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */

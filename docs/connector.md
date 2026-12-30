@@ -1,6 +1,6 @@
 Bring the homes of HomeBook in, with their guests and stays
 
-Every home comes in with its address, its price and what it offers. Every stay comes in with its days, on the home it is at and with who stays there. (HomeBook does not exist: this is an example of how a connector is described. What Mench is, in full: https://mench.com/about)
+Every home comes in with its address, its price and what it offers. Every stay comes in with its days, on the home it is at and with who stays there. (HomeBook does not exist: this is an example of how a connector, https://mench.com/@3900164, is described. What Mench is, in full: https://mench.com/about)
 
 @ConnectorSpeaksTo @HomeBook
 @ConnectorSaidAt https://developers.homebook.com/reference

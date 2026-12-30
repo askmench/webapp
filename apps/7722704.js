@@ -25,9 +25,9 @@ const mench = require('../interactions');
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
-const handover = require('../handover');
-const words = require('../words'), terms = require('../terms');
-const { canonical } = require('../webpages');
+const handover = require('./6172865.handover');
+const words = require('./3901966'), terms = require('./7780728');
+const { canonical } = require('./7722709');
 
 const MAY = require('../numbers')({ browsers: 'BrowsersAMemberConnects', pages: 'WebPagesAddedAnHour', searches: 'SearchesAMinuteFromABrowser', refs: 'WebPagesAddedAtOnce',
   clock: ['SecondsABrowserClockMayBeOff', 1000] });
@@ -64,7 +64,7 @@ function extensionFiles(dir = FOLDER, base = '') {
 }
 const version = () => { try { return JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8')).version || ''; } catch (e) { return ''; } };
 
-// the texts of the extension's own windows, by the handles its files call them by (words.js)
+// the texts of the extension's own windows, by the handles its files call them by (apps/3901966.js)
 let calls = null;
 const textsOf = () => calls || (calls = new Map(words.EXTENSION.flatMap(f => words.calls(fs.readFileSync(path.join(FOLDER, '..', f), 'utf8')).map(c => [c.handle, c.text]))));
 
@@ -88,7 +88,7 @@ function letterOf(what, { name = '', link = '', space = '' } = {}) {
 module.exports = function browserExt(d) {
   const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, letIn = async () => true, apiMay, enterApp, can = async () => false, agents = async () => 0, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
   // what those texts say today, where that is something else than the extension was written with: the text renamed, or what it
-  // speaks of (a word in braces, terms.js). Each is sent whole, so that a browser that has an older one says it too
+  // speaks of (a word in braces, apps/7780728.js). Each is sent whole, so that a browser that has an older one says it too
   const says = async () => { const now = await said().catch(() => ({})), out = {};
     for (const [handle, text] of textsOf()) { const says = terms.fill(now[handle] || text, Sx.meant()); if (says !== terms.plain(text)) out[handle] = says; }
     return out; };
@@ -100,7 +100,7 @@ module.exports = function browserExt(d) {
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const readValue = v => { try { const o = JSON.parse(v); return o && typeof o.d === 'string' ? o : null; } catch (e) { return null; } };
-  const memo = new Map(), used = handover.map('browsers', new Map()), counts = handover.map('browsers, this hour', new Map());      // (handed to the next server: handover.js)
+  const memo = new Map(), used = handover.map('browsers', new Map()), counts = handover.map('browsers, this hour', new Map());      // (handed to the next server: apps/6172865.handover.js)
   // how many of something a member did this hour (or minute): false once they did `most`
   const within = (key, most, span = 3600000) => { const now = Date.now(), slot = Math.floor(now / span), had = counts.get(key);
     if (counts.size > 20000) counts.clear();

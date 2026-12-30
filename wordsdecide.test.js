@@ -1,3 +1,4 @@
+// https://mench.com/@3904955 Test Cases
 // No word decides anything: what the site does hangs on an entity or an intent, and never on the words something is called by.
 // Run: node wordsdecide.test.js. What Mench is: https://mench.com/about
 //
@@ -6,13 +7,13 @@
 // So this reads every file of the server and of the page with a parser, and finds what looks for words of a language in a text:
 // a pattern with words in it, a text that begins or ends with a phrase, one held to be a phrase. Each has to stand below with the
 // reason it is no word of ours. A new one is answered in one of these ways, best first:
-//   - what is meant is an entity or a list of them: entities.js, bookings.js, a menu (menus.js), a reference in an intent
+//   - what is meant is an entity or a list of them: entities.js, apps/3900264.bookings.js, a menu (apps/7748583.js), a reference in an intent
 //   - another service says it in words of its own: a line of the skill #KnowWhatOtherServicesMean (theirwords.js)
 //   - it is a format, a word this code writes itself, or how something was written long ago: say so below
 // The files under OUTSIDE read what another service sends, as it sends it, and hand on entities and fields: they are left out.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369|5711512|6290|3900252\.ratings|3904545|7930792|5840354|5700030|20144\.folder)|guard|media|outbound|oauth|a2a|registry)\.js$/;
+const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369(\.a2a)?|5711512|6290|3900252\.ratings|3904545|7930792|5840354|5700030|20144\.folder|5706500|12524|7694841\.oauth)|outbound|registry)\.js$/;
 // words of formats, not of a language: addresses, kinds of file, tags, keys, statements to the database, names of the platform
 const FORMAT = new Set(`http https html json true false null javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench interactions links with begin
   image video audio plain markdown application bearer basic textarea button input arrow left right home meta property description content title class href appref iphone ipad ipod macintosh windows cros android linux brave script style head charame charset nbsp quot apos code strong small mark email time datetime month color font family text null numbers before find name look pmsr
@@ -26,7 +27,7 @@ const REASONS = {
   lock: 'it can only hide more: what is private is said by @PrivateValues'
 };
 const ACCEPTED = {
-  own: ['/^(0|none)$/i', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(words|say|tray)\\.js$/',
+  own: ['/^(0|none)$/i', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(say|tray)\\.js$/',
     '/^@?personal$/i', '/^last (\\d{1,4})$/', '/,\\s*default$/i', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/^(followers|replies)$/i', '/^(followings|references)$/i', '/texts/',
     '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const APP_VIEWS = \\{([^}]*)\\}/',      // how the page's code is written, which pageparts.js reads

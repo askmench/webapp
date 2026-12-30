@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // The Public Suffix List (https://publicsuffix.org/list/public_suffix_list.dat), as it was on 2026-12-22, in as few words as say it:
 // the ending first on each line, then the names that stand before it. Written by tools/suffixes.js; site.js reads it.
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not

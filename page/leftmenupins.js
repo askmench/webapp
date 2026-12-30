@@ -1,8 +1,9 @@
+  // https://mench.com/@3904759 Left Menu
   /* ---------- pinned in the left menu, and sorted there ----------
      Every signed-in member pins an intent or an entity, an app among them, from its extended menu (@IntentDropdown,
      @EntityDropdown and the other six, and those of a task and of a space), and unpins it there. What is pinned comes
      last in the menu, before the member's profile. An entry of the menu is then carried up or down among the others with
-     a mouse; the window of the cog sorts on every screen (page/leftmenueditor.js). Both are written at once (leftmenu.js
+     a mouse; the window of the cog sorts on every screen (page/leftmenueditor.js). Both are written at once (apps/3904759.js
      pin, save), and the line that says so takes it back. */
   // an entry of the menu in words, as the server reads one: "@handle", "#hashtag", and either with the app that opens it
   const menuKey = x => !x ? '' : (x.pin === 'intent' ? '#' + x.hashtag : x.handle ? '@' + x.handle : '') + (x.app ? ' @' + x.app : '');

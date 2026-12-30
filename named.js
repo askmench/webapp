@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@42189 Link Types
 // What a link says by naming an entity, in place of a word. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A link's value that tells one thing from another (who runs a space, who paid for an answer, what became of a message) is no word typed in the code. It names an entity by its
@@ -64,7 +65,7 @@ async function ask(q) {
 async function look(q) { const got = await made('what links say by an entity, ' + asked.size + ' of them', () => ask(q)); for (const [h, u] of got) held.set(h, u); return state(); }
 /** @param {any} value */
 const marks = value => { const m = /^@(\d+)(?=\s|$)/.exec(String(value ?? '')); return !!m && [...inTexts].some(h => idOf(h) === N(m[1])); };
-/** Whether the code asks for this entity, so that a value typed by hand names it by its number too (manage.js) @param {any} id */
+/** Whether the code asks for this entity, so that a value typed by hand names it by its number too (apps/31912.js) @param {any} id */
 const asks = id => !!N(id) && [...asked.values()].some(h => idOf(h) === N(id));
 const state = () => ({ asked: asked.size, held: [...asked.keys()].filter(h => held.has(h)).length, missing: [...asked].filter(([h]) => !held.has(h)).map(([, h]) => h) });
 module.exports = Object.assign(named, { look, state, marks, asks, asked, use: (/** @type {Map<string, { id: number, handle: string, name: string }>} */ ids) => { held = ids; } });

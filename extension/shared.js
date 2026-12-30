@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: what the background, the popup and the panel of Snap share. The server is the Mench site the extension
 // was downloaded from (defaults.json), or the one chosen in the popup; the browser's key is kept in this browser alone.
 

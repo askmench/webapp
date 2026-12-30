@@ -1,3 +1,4 @@
+  // https://mench.com/@7661209 Left Menu Editor
   /* The Left Menu window: one editor for every left menu. It opens from the cog at the foot of the open menu, for every signed-in member, and from a site's own settings.
 
        at the top    whose menu it is: the member's own, everyone's on this site, or a space's; and who sees it, in one line. Whoever
@@ -13,7 +14,7 @@
 
      In a member's own menu, what the site or their space put in it stays: an x is on what they pinned themselves, and on everything for who may
      take entries out. On a phone it is one column: the menu, with the library in a sheet over it. Every choice of the window is Mench's
-     (menus.js: LeftMenuWhose, LeftMenuSeenAs, LeftMenuViews, LeftMenuLibrary). Nothing is written before Save menu.
+     (apps/7748583.js: LeftMenuWhose, LeftMenuSeenAs, LeftMenuViews, LeftMenuLibrary). Nothing is written before Save menu.
 
      Reset to default is there only while there is something to reset: what stands in the window is held against the menu underneath (the site's, for a member's own; everyone's, for a site's; the
      site's, or that of the space above it, for a space's) at every change. The button comes with the first difference, an entry added, taken out or moved, another app that opens one, a widget turned on, off or moved,
@@ -232,17 +233,3 @@
       + fl('nu_bio', W('EntityBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
       + dlgEnd(Tx('SayMakeTheSpace', "Make the {space}")), { save: 'newspace' });
   }
-  // A new entity, written by the member who makes it, in a window of its own. Opened from a list of entities it is placed
-  // there too.
-  function newEntity(under, from) {
-    if (!ME) return;
-    dialog(W('NewEntity'), pic('NewEntity', 'user'),
-      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" value="' + esc(from ? Tx('SayCopy4hip', "{} copy", from.name).slice(0, 233) : '') + '" maxlength="233" autocomplete="off" required>')
-      + fl('nu_handle', W('entityhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
-      + coverField('nu_cover', from ? { cover: from.cover, coverRef: from.coverRef, name: from.name } : { cover: '', name: '' }, true)
-      + fl('nu_bio', W('EntityBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="' + longest('about') + '">' + esc(from ? from.bio || '' : '') + '</textarea>')
-      // Duplicate: the copy takes the original's links to other entities with it
-      + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherEntitiesW2ici', "Saving also copies every {link} @{} has to other {entities}, with its value: who follows it, whom it follows, the lists it is in and the {entities} under it. Not copied: its views, the {intents} that reference it, its email and phone number, and {private values}.", esc(from.handle)) + '</p>' : '')
-      + dlgEnd(W('NewEntity')), { save: 'newentity', of: under ? under.of : '', side: under ? under.side : '', copyof: from && from.handle ? from.handle : '' });
-  }
-

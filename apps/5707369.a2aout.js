@@ -1,6 +1,6 @@
 // App 5707369 on mench.com: A2A Agent (@A2AAgent). Asking an agent. An intent its writer wrote, signed in on the site, that names an
 // A2A agent they connected is sent to that agent, and what the agent answers is published under the intent in the connection's own
-// name. apps/5707369.js knows how an agent is asked; apps/3900164.js keeps the connection; ai.js hands this file what every
+// name. apps/5707369.js knows how an agent is asked; apps/3900164.js keeps the connection; apps/3467924.js hands this file what every
 // answer on this site goes through; this file is everything in between, and has no table of its own.
 //
 //   who            the member who made the connection, and nobody else, signed in on the site: never through an API
@@ -26,7 +26,7 @@
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017');
-const guardRules = require('../guard'), harness = require('../harness');
+const guardRules = require('./5706500'), harness = require('./5705434');
 
 const asked = () => Sx('SayAskedThroughAConnectionOfTheirOwn8xnd', "asked, through {a connection} of their own");      // what the line that names the asker says, on an agent's answer
 const STATE = { waiting: 1, answered: 2, asks: 5 };
@@ -52,7 +52,7 @@ function shapeOf(words, name) {
   const first = i < 0 ? '' : lines[i].replace(/^[*_`>\s-]+|[*_`\s]+$/g, '').replace(/\s+/g, ' ').trim(), rest = i < 0 ? '' : lines.slice(i + 1).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return first && first.length <= MOST.title && rest ? { title: first, body: rest } : { title: Sx('SayAnswered6ay1', "{} answered", plainName(name)), body: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() };
 }
-// Why an agent did not answer, in the one word a failed answer is noted with (ai.js, AI Usage): its key, busy, empty, or an error.
+// Why an agent did not answer, in the one word a failed answer is noted with (apps/3467924.js, AI Usage): its key, busy, empty, or an error.
 const kindOf = e => (!(e instanceof PmsError) ? 'error' : e.kind === 'pair' || e.kind === 'refused' ? 'key' : e.kind === 'busy' ? 'busy' : 'error');
 
 module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)), write, add, protocol, keepOf, standsNow, marks, guardOf, spacesFor, failedAt, mayAsk, openBody }) => {
@@ -92,7 +92,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     const out = []; out.held = [];
     if (!me || !me.id || me.viaKey || me.viaLoop) return out;      // asked by a person signed in on the site: never through an API key, an agent or a loop
     const t = await pub.types(q), kinds = (t.kinds.find(k => k.key === 'mentions') || { types: [] }).types.map(x => x.id);
-    // an edited intent asks only the agents its edit added, as ai.js does (`intent.added`, publish.js); a new intent asks all it names
+    // an edited intent asks only the agents its edit added, as apps/3467924.js does (`intent.added`, publish.js); a new intent asks all it names
     const only = intent && intent.added ? { entities: (intent.added.entities || []).map(N), intents: (intent.added.intents || []).map(N) } : null;
     const refs = (await mench.links(q, { intent_in: intent.id, entity_in: mench.SOME, type: kinds, entity_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in)).filter(id => !only || only.entities.includes(id));
     const above = (await mench.links(q, { with: { p: 'intent_out' }, intent_in: intent.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT p.id, p.creator')).filter(r => !only || only.intents.includes(N(r.id)));
@@ -105,7 +105,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     p.body = await openBody(p, me);                         // a limited intent is read only by those it is for
     if (p.body === null) return out;
     const hold = (a, why) => out.held.push({ handle: a.conn.handle, why });
-    // Guardrails (guard.js): an intent that holds a word its writer never sends is sent to no agent either
+    // Guardrails (apps/5706500.js): an intent that holds a word its writer never sends is sent to no agent either
     const g = await guardOf(me, await spacesFor(me, p.id)), said = pub.named(String(p.body || ''), await pub.lookup(q, [p.body], []));
     const word = g.set.never.length ? guardRules.holds(said, g.set.never) : '';
     if (word) {
@@ -168,7 +168,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       if (got.state === 'auth') return await fail(site, me, p, conn, 'key', rec, 'the agent asks for a sign-in');
       let words = got.state === 'input' ? [got.text, got.says].filter(Boolean).join('\n\n') : got.text || got.says;
       if (!String(words || '').trim()) return await fail(site, me, p, conn, got.state === 'completed' || got.state === 'input' ? 'empty' : 'error', rec, 'it ended ' + got.state + ' and said nothing');
-      const list = await listOf(), m = await marks(), stands = await standsNow(p, me, m), keep = stands.keep;      // the intent as it stands now: its limits, and its name (ai.js)
+      const list = await listOf(), m = await marks(), stands = await standsNow(p, me, m), keep = stands.keep;      // the intent as it stands now: its limits, and its name (apps/3467924.js)
       if (keep === null || !list) return await fail(site, me, p, conn, 'error', rec, 'a limit an answer could not keep');
       // an answer written a moment ago by another turn of this (a restart between the intent and its record): the record follows it, and nothing is written twice
       let done = null;

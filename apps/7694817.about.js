@@ -16,8 +16,8 @@ const mench = require('../interactions');
 const { mayAll } = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const born = require('../born');
-const { plain, handleFor } = require('../rank');              // how a name is made plain
-const { same: key } = require('../things');                    // what two names of one thing share
+const { plain, handleFor } = require('./5710276');              // how a name is made plain
+const { same: key } = require('./7880057');                    // what two names of one thing share
 const { made } = require('../memory');
 const { named } = require('../entities');
 
@@ -54,11 +54,11 @@ function linesRead(words, kinds) {
   return out;
 }
 
-/* q; things: the look-up of names (things.js); freeHandle(run, name); may: { make(me) → whether they make entities here, once(me) → whether one more this hour } */
+/* q; things: the look-up of names (apps/7880057.js); freeHandle(run, name); may: { make(me) → whether they make entities here, once(me) → whether one more this hour } */
 module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false, once: async () => true } }) => {
   const { Say } = pub;
   const kinds = () => made('the kinds of entity Distill names', async () => { const at = await named(q, Object.values(KINDS)); return Object.fromEntries(Object.entries(KINDS).map(([k, h]) => [k, at[h.toLowerCase()]]).filter(([, s]) => s).map(([k, s]) => [k, { id: s.id, handle: s.handle, name: s.name, cover: s.cover }])); });
-  // The entities each of these names may be of (things.js): name → the likeliest first. `intents`: the intents that were read
+  // The entities each of these names may be of (apps/7880057.js): name → the likeliest first. `intents`: the intents that were read
   const found = async (me, names, intents = []) => { const hits = await things.found(names.map(name => ({ name })), { me, asked: intents }); return new Map(names.map((n, i) => [n, hits[i].slice(0, MOST.found)])); };
   // The entities a member chose for names of a distillation: Map(which name → the entity's id)
   async function chosen(me, list, intent, run = q) {

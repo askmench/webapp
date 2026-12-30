@@ -1,3 +1,4 @@
+  // https://mench.com/@44403 New
   /* ---------- writing in a window over the page ----------
      A new intent, a reply and a change to an intent are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
@@ -380,7 +381,7 @@
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newentity]');
     if (r) { e.preventDefault(); e.stopPropagation(); return composer({ reply: r.dataset.replyTo, limited: r.dataset.limited === '1' }); }
-    if (nu) { e.preventDefault(); e.stopPropagation(); return newEntity(nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); }
+    if (nu) { e.preventDefault(); e.stopPropagation(); return late('newEntity', nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); }
     if (e.target.closest('[data-compose]')) { e.preventDefault(); e.stopPropagation(); composer(); }
   }, true);
 

@@ -13,7 +13,7 @@
    many there should be, change the numbers, and ask for a check. Listings that are mapped as one rental (homesOf, apps/3900242.js) are one home here with one inventory, whichever of them the links stand on; the
    newest link says. A multi-unit has none, only its units have.
 
-   Who checks it: whoever may ask something for a home (homes.js), as for a repair or for supplies, once something was set there; they need to read no listing for it. What they send is one intent of theirs, a report
+   Who checks it: whoever may ask something for a home (apps/3900242.homes.js), as for a repair or for supplies, once something was set there; they need to read no listing for it. What they send is one intent of theirs, a report
    like the others, and a task of whoever runs the project that looks after the home: it references @InventoryReport, the home, and each item with how many there are and how many there should be (@BathTowels 3/6), and
    its title says how it stands. Where everything is there it is finished as it is sent; where something is short it is pending, until somebody has seen to it. The numbers of the home are then what they counted.
 
@@ -35,7 +35,7 @@ const nameOf = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/^[@#]+/
 // a listing's name in a text that is written as an intent: it names nobody and makes no intent
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
-/* `homes`: the homes a member may ask something for (homes.js); `write`: an intent as its member writes one; `asks`: what the form of a check asks, in the words of the tree of intents it is (forms.js) */
+/* `homes`: the homes a member may ask something for (apps/3900242.homes.js); `write`: an intent as its member writes one; `asks`: what the form of a check asks, in the words of the tree of intents it is (apps/6016312.trees.js) */
 module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHandle, write, asks = async () => undefined, iconFor = () => ({ icon: '' }), log = () => {} }) => {
   async function ids() { const at = await born.idsOf(q, [LIST, REPORT, 'Listings', 'todo']), out = { list: N(at[low(LIST)]) || 0, report: N(at[low(REPORT)]) || 0, kind: N(at.listings) || 0, todo: N(at.todo) || 0 }; return out.list && out.report ? out : null; }      // (kind: what every listing stands under)
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
@@ -117,9 +117,9 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     const at = me.viaKey ? null : await ids(); if (!at) return null; const n = await open(me); if (n) return n;
     const [all, mine] = await Promise.all([read(me, at, 3000), theirs(me, at)]); return [...(all ? all.homes : []), ...(mine || [])].some(x => x.items.size) ? 0 : null;
   }
-  // The homes a check can be of, by the number homes.js knows each by: what its form finds one among
+  // The homes a check can be of, by the number apps/3900242.homes.js knows each by: what its form finds one among
   const sets = async me => { const at = me && !me.viaKey ? await ids() : null, all = at && await theirs(me, at); return new Set((all || []).map(x => x.on)); };
-  // May this member check this home (homes.js)? Where something is set there
+  // May this member check this home (apps/3900242.homes.js)? Where something is set there
   const takes = async (me, home) => (await sets(me)).has(home.id);
 
   // GET /api/inventory?report=<the task's hashtag>: what a check that was asked for is of, for whoever may set the state of its task: what is kept track of there, and how many there were when it was last counted
@@ -139,7 +139,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     return { at, x, faces: await facesOf([...x.items.keys()]) };
   }
   const asked$ = r => !r.made && r.mine && !r.done;      // one that somebody asked this member for, and that they have not made yet
-  // Every home the member may check with its items, for the form as a tree of intents (formlists.js), the ones they were asked to check first
+  // Every home the member may check with its items, for the form as a tree of intents (apps/6016312.lists.js), the ones they were asked to check first
   async function forms(me) {
     const at = me && !me.viaKey ? await ids() : null, all = at && await theirs(me, at); if (!all || !all.length) return [];
     const faces = await facesOf(all.flatMap(x => [...x.items.keys()])), due = new Map((await reports(me, at)).filter(asked$).map(r => [low(r.listing), r.due || '']));

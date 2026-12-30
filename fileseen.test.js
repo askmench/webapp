@@ -1,3 +1,4 @@
+// https://mench.com/@3904955 Test Cases
 // Who may see a photo. A photo is an entity of its own, read by whoever may open an intent that shows it.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');

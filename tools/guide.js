@@ -1,3 +1,4 @@
+// https://mench.com/@44348 Documents
 // The rules Mench is built by and the ways of working on its code, printed from mench.com, where they are written and changed. What Mench is, in full: https://mench.com/about
 // Run: node tools/guide.js [folder]      One file for each intent, by its hashtag, and one for each tree of them. A workflow keeps them in the branch `guide` (.github/workflows/guide.yml), for
 // whoever works where mench.com cannot be reached: git fetch origin guide && git show origin/guide:BuildMenchByTheseRules.md

@@ -1,3 +1,4 @@
+  // https://mench.com/@12524 Uploads
   /* ---------- photos and videos in an intent ----------
      A file is sent to the server by itself, which answers its address; the address goes into the intent on a line of its
      own, where a card shows it as a picture or a video. A photo is made smaller here first (at most 2560 points on its

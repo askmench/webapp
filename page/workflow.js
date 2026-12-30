@@ -1,4 +1,5 @@
-  /* A workflow (workflow.js on the server): its steps and what each of them does, and a run of it as it stands: what came of every step, what is about to go and waits for its member's
+  // https://mench.com/@5706747 AI Workflow
+  /* A workflow (apps/5706747.js on the server): its steps and what each of them does, and a run of it as it stands: what came of every step, what is about to go and waits for its member's
      yes, and why it stopped. A run is shown at the intent that set it off, on the workflow's own page and in At Work. */
   const flowDoes = { task: ['MakeATask', 'square-check'], message: ['SendAMessage', 'comment'], value: ['ChangeAValue', 'pen'], yes: ['WaitForAYes', 'hand'] };
   const flowKind = s => { const all = [flowDoes[s.does], s.waits && s.does !== 'yes' && flowDoes.yes].filter(Boolean); return !all.length ? '' : '<span class="fldo">' + all.map(([h, or]) => pic(h, or) + ' ' + esc(W(h))).join(' · ') + '</span>'; };

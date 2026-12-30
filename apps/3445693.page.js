@@ -11,7 +11,7 @@
      types out (@ExcludesAny) and the list of types that can be left out in one press (@HiddenLinks). */
   const HS_KEYS = ['kind', 'type', 'not', 'site', 'app', 'by', 'up', 'down', 'left', 'right', 'entity', 'intent', 'from', 'to', 'state', 'q', 'order', 'at'];
   const HS_AT = ['app', 'by', 'up', 'down', 'entity'], HS_TAG = ['left', 'right', 'intent'];     // the filters that name an entity, and the ones that name an intent
-  const HS_BY = { new: 'id', old: 'id', late: 'time', early: 'time', long: 'value' };      // the field each order goes by; the orders themselves are Mench's (@InteractionOrders, menus.js)
+  const HS_BY = { new: 'id', old: 'id', late: 'time', early: 'time', long: 'value' };      // the field each order goes by; the orders themselves are Mench's (@InteractionOrders, apps/7748583.js)
   const hs = { open: false, rows: new Map(), entities: {}, intents: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
   const hsParams = () => { const sp = new URLSearchParams(location.search), on = onOf(route()[1]), p = {}; for (const k of HS_KEYS) { const v = ((k === 'q' && typedAt()) || (k === 'entity' && on.entity) || (k === 'intent' && hsNamed(on.intent) && on.intent) || sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
   const hsNamed = tag => /\D/.test(tag || '');                // (an intent named by its number is asked for in a field: a number alone behind the app is an interaction)

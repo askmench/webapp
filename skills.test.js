@@ -127,14 +127,14 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   });
 
   await test('the files that ask a model hold no sentence of their own: what it is told, and what stands under its answer, is said by a skill or a text of Mench', () => {
-    const FINE = { 'aimakers.js': /^a reply with no words$|^no reply in time$/,      // what the log says of a maker that did not answer
-      'harness.js': /^([a-z0-9]+ )+[a-z0-9]+$|^no reply in time$/, 'theirwords.js': /./, 'mcp.js': /^\/\.well-known\//, 'apps/3904406.run.js': /^ was run by hand|^(nothing to add|something was added) or change/ };      // handles; the names of its lines; what the protocol asks for; the log
+    const FINE = { 'apps/3467924.makers.js': /^a reply with no words$|^no reply in time$/,      // what the log says of a maker that did not answer
+      'apps/5705434.js': /^([a-z0-9]+ )+[a-z0-9]+$|^no reply in time$/, 'theirwords.js': /./, 'apps/7694841.mcp.js': /^\/\.well-known\//, 'apps/3904406.run.js': /^ was run by hand|^(nothing to add|something was added) or change/ };      // handles; the names of its lines; what the protocol asks for; the log
     const name = n => n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' && n.property ? n.property.name || '' : '', textOf = n => n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateLiteral' ? n.quasis.map(x => x.value.cooked).join(' ') : '';
     const each = (n, see) => { if (!n || typeof n.type !== 'string' || see(n) === false) return; for (const k in n) if (k !== 'loc') for (const x of [n[k]].flat()) if (x && typeof x === 'object') each(x, see); };
-    const read = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\./.test(f) && !['server.js', 'manage.js', 'skills.js'].includes(f)).map(f => path.join(d, f)))
+    const read = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\./.test(f) && !['server.js', 'apps/31912.js', 'skills.js'].includes(f)).map(f => path.join(d, f)))
       .map(f => [f, fs.readFileSync(path.join(__dirname, f), 'utf8')]).filter(([, src]) => /require\('\.\.?\/skills'\)|\bskill: '/.test(src)).map(([f, src]) => [f, acorn.parse(src, { ecmaVersion: 'latest', locations: true, allowReturnOutsideFunction: true, allowHashBang: true })]);
     const names = new Set(), found = [];      // the names a skill's values and lines go by, as each file declares them (reads)
-    const declares = n => /^(reads|fieldsOf)$/.test(name(n.callee)) || (name(n.callee) === 'of' && n.arguments.length > 1 && /^[A-Z][A-Za-z]+$/.test(textOf(n.arguments[0])));      // (the words of a service, or of a thing: theirwords.js; its fields: theirfields.js)
+    const declares = n => /^(reads|fieldsOf)$/.test(name(n.callee)) || (name(n.callee) === 'of' && n.arguments.length > 1 && /^[A-Z][A-Za-z]+$/.test(textOf(n.arguments[0])));      // (the words of a service, or of a thing: theirwords.js; its fields: apps/3900164.theirfields.js)
     for (const [, tree] of read) each(tree, n => { if (n.type === 'CallExpression' && declares(n)) each(n, x => { for (const t of [textOf(x), x.type === 'Property' ? textOf(x.key) : '']) for (const w of [t, ...t.split(',')]) names.add(w.trim().replace(/\?$/, '')); }); });
     for (const [f, tree] of read) { const see = n => {
       // said to a person, asked of the database or of the memory by a name, written in the log, or an error of the code's own

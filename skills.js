@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@7704290 Skills
 // Skills: every instruction the core engine works by is a skill, an intent on Mench that references @Skill. The code holds
 // none of their words. What Mench is, in full: https://mench.com/about
 'use strict';
@@ -32,7 +33,7 @@
 const mench = require('./interactions');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const tray = require('./tray');                                // the ones Mench is still to be given
-const terms = require('./terms');                              // the words a text takes from entities: { space }
+const terms = require('./apps/7780728');                              // the words a text takes from entities: { space }
 const born = require('./born');
 const Mench = require('./engine/mench');                        // the grammar: which words of a text are references
 
@@ -145,7 +146,7 @@ function reads(specs) {
   }
   return say;
 }
-/** What an AI model may do through an app (acts.js), each told by a skill of its own (`is`: the hashtag it was born with): what it does, then a line for each thing it
+/** What an AI model may do through an app (apps/5699954.js), each told by a skill of its own (`is`: the hashtag it was born with): what it does, then a line for each thing it
  *  is given. The line of what it has to be given stays; one whose skill is removed is not offered. @template {{ is: string, takes: string[] }} A @param {A[]} acts @param {string} [may] the values its words may hold @returns {A[]} */
 const actions = (acts, may = '') => { reads(Object.fromEntries(acts.map(a => [a.is, { may, spared: true, lines: Object.fromEntries(a.takes.filter(t => !t.endsWith('?')).map(t => [t, ''])) }]))); return acts; };
 /** what a skill says with these values @param {string} key @param {Record<string, any>} [values] */
@@ -249,7 +250,7 @@ const at = key => (held.get(String(key).toLowerCase()) || {}).hashtag || key;
 const isCore = id => state.all.has(N(id));
 /** every skill of the core engine, by id */
 const all = () => [...state.all];
-/** the skills whose lines each stand for an entity, by id: such a line only names it, and says nothing of it (context.js) */
+/** the skills whose lines each stand for an entity, by id: such a line only names it, and says nothing of it (apps/7723776.context.js) */
 const tables = () => [...ids].filter(([k]) => ((declared.get(k) || {}).kinds || []).length).map(([, id]) => id);
 /** ...and one the code reads by name, which the site cannot do without? @param {number} id */
 const needed = id => [...ids].some(([k, i]) => i === N(id) && declared.has(k));

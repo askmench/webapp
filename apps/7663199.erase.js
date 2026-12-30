@@ -7,7 +7,7 @@
      asked       by themselves, signed in on the site, or for somebody who wrote to us by whoever may take the key action @MayEraseEntities. It is one link, from
                  @ToBeErased to them, whose value is the day, DaysUntilErased ahead, and the spaces that lose something by it. Until then it is taken back with one
                  press. Their email address is told at once, so whoever sits down at somebody else's computer erases nobody unseen
-     told        whoever runs such a space, by email (what this sets off, setsoff.js) and in Messages (3541686.actions.js): they have until that day to keep what the
+     told        whoever runs such a space, by email (what this sets off, apps/7931624.js) and in Messages (3541686.actions.js): they have until that day to keep what the
                  space still needs. Of it being taken back too
      goes        their name, handle, picture and description; how they sign in and are reached; where they are placed and what was noted of them; their passwords,
                  those they shared with a space too, their keys and connections; every intent they wrote, for a space as well, with the versions before it, the ones
@@ -15,14 +15,14 @@
      stays       what references an entity of the list @StaysWhenErased, and a link of a type on it: what was signed with somebody, what was paid
                  what others wrote, of them too. Where it named them it now names @Erased and their number
      in its way  what somebody has to settle first: an administrator, a space nobody else runs, a connection a space works with, a skill the site works by
-     and then    the copies of each night hold it for DaysACopyIsKept more, and are deleted (copies.js)
+     and then    the copies of each night hold it for DaysACopyIsKept more, and are deleted (apps/7880109.js)
 
    On the day everything is worked out anew from Mench, and done a few hundred interactions at a time, so nobody waits for it. What is blank is done: cut off half
    way, it goes on at the next turn of its job (@JobErase). Their own entity is last, in one change with the request. */
 const mench = require('../interactions');
 const Sx = require('../say');
 const born = require('../born'), pub = require('../publish'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together');
-const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs, mayAll } = require('../rights'), { SHAPE } = require('../merge');
+const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs, mayAll } = require('../rights'), { SHAPE } = require('./7688806');
 const { ENTITY, INTENT, REMOVAL, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUDIO } = require('../ids'), { sorted } = require('./5840354.share');
 
 const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
@@ -34,9 +34,9 @@ const ids$ = rows => rows.map(r => N(r.id)), losers = value => [...String(value 
    admins         who administers the site.  powered(id)  was it given a key action, or is it one?  holds(id)  does the site itself read this entity?
    lent(id)       is it a made-up account that a link opens?
    realPeople     who among these has an account.  limits  the types that say who reads an intent.  models()  every AI model and its versions
-   connections    { remove(me, handle) }: a connection ended as its member would.  files  media.js: { namesIn(text), drop(name), undeletable() }
+   connections    { remove(me, handle) }: a connection ended as its member would.  files  apps/12524.js: { namesIn(text), drop(name), undeletable() }
    tell(id, { subject, text, site })  an email to them.  reached(id)  do they keep an address?
-   after(what, x)  what this sets off (setsoff.js) */
+   after(what, x)  what this sets off (apps/7931624.js) */
 module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent = async () => false, realPeople, limits, models, connections, files, tell, reached, after = async () => ({}), moved = () => {}, now = Date.now, wait = ms => new Promise(done => setTimeout(done, ms)), log = () => {} }) => {
   const write = work => together(pool, work), Say = pub.Say;
   const cut = async (list, size, work) => { for (let i = 0; i < list.length; i += size) await work(list.slice(i, i + size)); };
@@ -132,7 +132,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
   const isPerson = async id => (await realPeople([id])).human.has(id) || (await mench.interactions(q, { entity_in: [EMAIL, PHONE], entity_out: id, alone: true }, '1', '', 1)).length > 0;
   const say = (id, mail) => tell(id, mail).then(no => { if (no) log('[erase] entity ' + id + ' was not emailed: ' + no); }, e => log('[erase] entity ' + id + ' was not emailed: ' + String(e && e.message).slice(0, 160)));
   /* Whoever runs the spaces that lose something is emailed once, of those they run: how much of each and on which day, or, with no day, that it was taken back. One of the works a change
-     sets off (@EmailWhoRunsTheirSpaces, setsoff.js). `but`: who knows it already */
+     sets off (@EmailWhoRunsTheirSpaces, apps/7931624.js). `but`: who knows it already */
   const many = (n, one, more) => (n ? [n === 1 ? one() : more(n)] : []), lost = s => '- @' + s.handle + ': ' + [...many(s.intents, () => Sx('Say1Intent2zao', "1 {intent}"), n => Sx('SayIntents0htp', "{} {intents}", n)), ...many(s.shared, () => Sx('Say1SharedCredential0fhl', "1 shared {credential}"), n => Sx('SaySharedCredentials2h7x', "{} shared {credentials}", n))].join(', ');
   async function emailRunners({ site, u, day, list, but }) {
     const p = await spaces.now(), who = new Map(); for (const s of list) for (const w of near(p, s.id, but)) (who.get(w) || who.set(w, []).get(w)).push(s);
@@ -201,7 +201,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
   async function nodes(by, x, list, side) {
     const table = side === 'intent' ? 'intents' : 'entities', ends = a => side === 'intent' ? `(${a}.intent_in = ANY($1::bigint[]) OR ${a}.intent_out = ANY($1::bigint[]))` : `(${a}.entity_in = ANY($1::bigint[]) OR ${a}.entity_out = ANY($1::bigint[]))`;
     /* Nothing opens on the way. What says who reads an intent goes in the one change that takes the intent off, and what keeps an intent of somebody else closed (to whoever saw this one)
-       stays, as it does when an intent or an entity is deleted (manage.js) */
+       stays, as it does when an intent or an entity is deleted (apps/31912.js) */
     const says = `(l.type IN (${limits.join(', ')}) AND l.intent_in IS NOT NULL)`, theirs = side === 'intent' ? `(${says} AND l.intent_in <> ALL($1::bigint[]))` : says;
     // a line of an intent, and a tie of an entity, says what they wrote; what somebody else said at it is theirs, and is only taken off
     const words = r => x.ids.includes(N(r.creator)) || (side === 'intent' ? !x.views.includes(N(r.type)) : true);

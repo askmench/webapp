@@ -13,7 +13,7 @@
      never twice       what got no answer is not sent again: the PMS is asked how the booking stands, and that is said
 
    Who may: the member who made the connection, signed in on the site and never through a key, while the connection is given Read and write for Reservations. */
-const often = require('../often'), standing = require('../bookings'), entities = require('../entities');
+const often = require('../often'), standing = require('./3900264.bookings'), entities = require('../entities');
 const Sx = require('../say');
 const { made } = require('../memory');
 const { PmsError } = require('./43017');
@@ -93,7 +93,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
   }
   const show = (l, s) => ({ in: s.in, out: s.out, nights: nightsOf(s.in, s.out), listing: l ? { h: l.h, t: l.t, parent: l.parent } : null, money: s.money || null });
 
-  /** The reservations of one's own that are still to come or under way, to pick one from (formlists.js): what is changed on one of a booking site is changed there @param {any} me */
+  /** The reservations of one's own that are still to come or under way, to pick one from (apps/6016312.lists.js): what is changed on one of a booking site is changed there @param {any} me */
   async function mine(me) {
     signed(me); const P = await portfolio.forBooking(me); if (P.none || P.loading) return []; const out = [], day = new Date(now() - 864e5).toISOString().slice(0, 10);
     for (const b of P.bookings(day)) if (out.length < 400 && await isOwn(b)) out.push({ h: b.h, t: b.guest || b.code || b.h, about: [b.in + ' → ' + b.out, b.listing ? b.listing.t : '', b.code].filter(Boolean).join(' · ') });

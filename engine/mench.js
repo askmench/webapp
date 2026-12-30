@@ -1,3 +1,4 @@
+// https://mench.com/@13550 Mentions
 /* The grammar of the Mench protocol: how a reference is written in a text, and how a text is read, with no DOM. Runs in a browser
    and in Node. What each mark means, and which there are, is Mench's: the types of link are entities on it. */
 const Mench = (() => {

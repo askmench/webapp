@@ -2,7 +2,7 @@
 // Two things of a member's own Google Drive, either or both: a spreadsheet that holds the transactions of their bank accounts, read for Reconciliation (apps/7930782.js), and a folder whose documents
 // Knowledge keeps in step (apps/20144.folder.js). What Mench is: https://mench.com/about
 //
-//   how it connects   as the Gmail connector does (google.js): an application of the member's own, then a sign-in at Google; and the address of the spreadsheet, of the folder, or of both
+//   how it connects   as the Gmail connector does (apps/12193.js): an application of the member's own, then a sign-in at Google; and the address of the spreadsheet, of the folder, or of both
 //   what it may do    read spreadsheets (spreadsheets.readonly); with a folder, read what is in the Drive (drive.readonly), since Google lets nobody be asked for one folder. Nothing is written at
 //                     Google, and no file is read but that spreadsheet and what lies in that folder
 //   which tab         the one its member names; else the one a bank's transactions stand in (#KnowWhatABankStatementSays), else the one the address was copied from
@@ -16,7 +16,7 @@
 //   GET /spreadsheets/{id}/values/{'Tab'!A1:AZ1}      ?valueRenderOption=UNFORMATTED_VALUE → { values: [[...]] }: numbers as numbers, and a date as a number of days, the first of them 31 December 1899
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { PmsError } = require('./43017'), google = require('../google'), bank = require('./7930782.words'), folder = require('./20144.folder');
+const { PmsError } = require('./43017'), google = require('./12193'), bank = require('./7930782.words'), folder = require('./20144.folder');
 const BASE = 'https://sheets.googleapis.com/v4', SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly', DAY = 86400000, AT_ONCE = 4000, WIDE = 'BZ';
 const N = Number, line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), low = s => line(s).toLowerCase();
 const sheetOf = v => { const s = String(v || '').trim(), m = /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/.exec(s) || /^([A-Za-z0-9_-]{30,})$/.exec(s); return m ? m[1] : ''; };

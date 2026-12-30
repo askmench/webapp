@@ -7,7 +7,7 @@
    expected, along with the dates that those tasks were created on MENCH for the corresponding checkouts."
 
    What it reads, for the member who opens it, and nothing it writes:
-     the checkouts   every reservation of a listing Genie is on for (portfolio.js checkoutBook) that is booked and checks out
+     the checkouts   every reservation of a listing Genie is on for (apps/3900176.js checkoutBook) that is booked and checks out
                      from today, by the clock where the home stands (zones.js), through the days asked for: 14 by default, as
                      far as the checkout sync makes tasks
      its task        a task (@todo) that references the reservation, as every task the checkout sync makes does (7691979.checkout.js);

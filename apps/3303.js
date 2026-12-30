@@ -8,8 +8,8 @@
 //   What is read   the repositories the sign-in reaches, each with what it says it is, who can see it and the branch
 //                  it opens on. That is all that is brought onto Mench. What a repository holds (its code) is
 //                  read from GitHub when an AI app is asked about it. What was read for an answer is kept for the
-//                  member who asked alone (acts.js), unless they chose that nothing is
-//   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection and an AI
+//                  member who asked alone (apps/5699954.js), unless they chose that nothing is
+//   What it is for being asked of by an AI app (apps/5699954.js). A member writes an intent that names the connection and an AI
 //                  app; the model is told what the connection holds and what may be done through it (`acts`, below),
 //                  reads what it needs at once (files, commits, branches, pull requests), and proposes what would
 //                  change something: a commit, a pull request, a merge. A change is made only once its member has
@@ -56,7 +56,7 @@
 //   PUT  /repos/{o}/{r}/pulls/{n}/merge                { merge_method: merge | squash | rebase, sha } → { merged, sha }
 //   GET  /search/code?q=<words>+repo:<o>/<r>           { total_count, items: [{ path, text_matches: [{ fragment }] }] }
 'use strict';
-const lanes = require('../lanes');
+const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017'), { means } = require('../theirwords');
@@ -71,8 +71,8 @@ const MOST = Object.assign(require('../numbers')({ files: 'FilesChangedInOneProp
 const text = v => typeof v === 'string' && v.trim() ? v.trim() : undefined;
 const when = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : undefined; };
 const FULL = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;      // an owner and a name, as GitHub allows them
-// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
-const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { repository: 'a GitHub repository has' });
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
+const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { repository: 'a GitHub repository has' });
 const link = v => { const s = text(v); return s && /^https:\/\/[^\s]+$/.test(s) ? s : undefined; };
 // One repository as GitHub gives it. Its id is GitHub's number for it, which a new name does not change.
 function repository(r) {
@@ -100,7 +100,7 @@ const times = (hay, needle) => { let n = 0; for (let i = hay.indexOf(needle); i 
 const goes = (was, now, most = 60) => { const cut = (s, mark) => { const all = String(s).split('\n'); if (all.length > 1 && all[all.length - 1] === '') all.pop(); return [...all.slice(0, most).map(l => mark + ' ' + l.slice(0, 300)), ...(all.length > most ? [mark + ' … ' + Sx('SayMoreLines4vu7', "({} more lines)", all.length - most)] : [])]; }; return [...(was === null ? [] : cut(was, '-')), ...(now === null ? [] : cut(now, '+'))]; };
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, tokenUrl = TOKEN, gap = 60, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
-  const laneFor = lanes({ gap, sleep, now });                // one for each connection (lanes.js)
+  const laneFor = lanes({ gap, sleep, now });                // one for each connection (apps/3900164.lanes.js)
   // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
   const looksRight = c => !/^[A-Za-z0-9._-]{12,80}$/.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeTheClientIDOfAGitHubAppli4g4p', "That does not look like the client ID of {a GitHub} application")
@@ -197,7 +197,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
   const one = { PMSRepositories: async (c, ctx, id) => { const hit = (await c.repos()).find(r => String(r.id) === String(id)); return hit ? c.one(hit.full_name) : null; } };
   const sends = { PMSRepositories: true };                  // read and write is offered for its repositories: what lets a change be proposed at all
 
-  /* ---------- what an AI app may be asked to do through a connection (acts.js; the shape is said in apps/5700030.js) ---------- */
+  /* ---------- what an AI app may be asked to do through a connection (apps/5699954.js; the shape is said in apps/5700030.js) ---------- */
   // The repository a model means: by its owner and name, or by its name alone when one repository alone goes by it.
   async function found(client, given, writes = false) {
     const want = String(given && given.repository !== undefined ? given.repository : '').trim().replace(/^https:\/\/github\.com\//i, '').replace(/\.git$|\/$/g, ''), all = await client.repos();

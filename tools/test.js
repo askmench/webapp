@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-check
+// https://mench.com/@3904955 Test Cases
 // Every test of the repository, one after another: `npm test`.
 //
 // A test is a file whose name ends in .test.js, wherever it lies (beside the code it tests: the root, apps/, page/,

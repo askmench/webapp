@@ -68,7 +68,7 @@
 // and every member may connect their own.
 'use strict';
 const mench = require('../interactions');
-const often = require('../often'), handover = require('../handover');
+const often = require('../often'), handover = require('./6172865.handover');
 const together = require('../together');
 const { made } = require('../memory'), rights = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -149,7 +149,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
   const runs = new Map();                                    // connection id → its preview or its import as far as it has come. A preview is in memory only: it writes nothing
   const starts = often(Infinity, { now });                   // imports started an hour by one member
-  const checked = handover.map('connections', new Map());      // connection id → when its last run ended: a run by the schedule that changed nothing leaves no report behind, so the next server is told (handover.js)
+  const checked = handover.map('connections', new Map());      // connection id → when its last run ended: a run by the schedule that changed nothing leaves no report behind, so the next server is told (apps/6172865.handover.js)
   const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved });
   const sayValue = require('./3900164.pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
   const totalsMemo = new Map();                              // what a connection brought in, counted on Mench, kept a minute
@@ -253,7 +253,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const rows = await q(`SELECT x.* FROM (${CONNS(at)} AND ${KEEPS(at)} <> $4) x WHERE EXISTS (SELECT 1 FROM unnest(x.companies) w(id) WHERE w.id <> x.creator AND w.id = ANY($6::bigint[])) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), me.id, at.pmscompanyof, [...opens]]);
     return rows.map(r => connOf(r, all));
   }
-  // The connections shared with a space this member is in, or with one above it, whoever made them: which homes a form may ask them for (homes.js). What
+  // The connections shared with a space this member is in, or with one above it, whoever made them: which homes a form may ask them for (apps/3900242.homes.js). What
   // came through one that is shared above them is not theirs to read, and nothing of it is handed to them from here.
   async function around(me) {
     const at = await ids(); if (!me || !at.pmsconnections || !at.pmscompanyof) return []; const near = (await spaces.told(me)).map(t => t.id), all = near.length ? await pmss(at) : []; if (!all.length) return [];
@@ -271,7 +271,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, spaces: c.spaces || [], app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: kin.get(c.id) || [] });
     return out;
   }
-  // Every connection a member may read, with what each is given, for the line an AI is told of them (acts.js, lineFor). Nothing of a credential, an account or an
+  // Every connection a member may read, with what each is given, for the line an AI is told of them (apps/5699954.js, lineFor). Nothing of a credential, an account or an
   // address is read here: the name the member gave it, the service, the spaces it imports for, and the permission on each
   // kind. [{ id, handle, name, creator, own, spaces, ready, adapter, kinds: Map(born → 'none' | 'read' | 'write'), names: Map(born → name) }]
   async function overview(me) {
@@ -498,7 +498,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   /* ---------- the spaces a connection belongs to ---------- */
   // A link under @PMSCompanyOf for each, the first being the one it imports for. Whoever opens one of them reads the
   // connection (sharedWith, above; which spaces a member opens is spaces.js). Taken out of the last, it is its maker's own again.
-  let changed = () => {};                                    // told when who reads which connections changed (portfolio.js forgets what it read)
+  let changed = () => {};                                    // told when who reads which connections changed (apps/3900176.js forgets what it read)
   const onChange = fn => { changed = fn; };
   // The spaces of a connection, by who made it: { do: 'place', connection, spaces, confirmed } all at once, or one: { do: 'share' |
   // 'unshare', connection, space, confirmed }
@@ -1656,7 +1656,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       moved();
       { const t = setTimeout(() => { sendWaiting(conn.id).catch(() => {}); }, 1500); if (t.unref) t.unref(); }      // what was changed on Mench while it ran is sent, and read back
       if (c && run.state === 'done') try { checkLost(conn, [...c.lost].filter(([born]) => run.kinds.some(k => k.born === born && k.state === 'done'))); } catch (e) { log('[pms] what the lists of connection ' + conn.id + ' left out was not asked for: ' + String(e && e.message).slice(0, 160)); }
-      if (tell && tell.read) tell.read(site, me, new Set(run.kinds.filter(k => k.state === 'done').map(k => k.born)));      // what a reading sets off (setsoff.js)
+      if (tell && tell.read) tell.read(site, me, new Set(run.kinds.filter(k => k.state === 'done').map(k => k.born)));      // what a reading sets off (apps/7931624.js)
       if (after) { try { await after(told, run); } catch (e) { log('[pms] what followed the run of connection ' + conn.id + ' did not go through: ' + String(e && e.message).slice(0, 160)); } }
       log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'sync' ? 'sync' : how === 'proof' ? 'proof' : how === 'loop' ? 'update by a loop' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.interactions + ' interactions, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '') + (k.left ? ', left out ' + k.left : '')).join('; '));
     })();
@@ -1986,7 +1986,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       return { ...out, sent: n };
     } finally { changing.delete(conn.id); }
   }
-  // For the editor of an entity (manage.js, profiles.js). What an import keeps is an entity like any other, placed under its
+  // For the editor of an entity (apps/31912.js, apps/42145.js). What an import keeps is an entity like any other, placed under its
   // kind, so the editor shows the kind's dynamic profile; its values are private values, and are shown
   // here for a reader who may read that connection: the member who made it, and the members of its company.
   //   links: the entity's links under its profile's fields, [{ id, field, creator, value }]
@@ -2078,7 +2078,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     for (const ms of [700, 7000]) { const t = setTimeout(() => { sendWaiting(conn.id).catch(e => log('[pms] the changes of connection ' + conn.id + ' were not sent: ' + String(e && e.message).slice(0, 160))); }, ms); if (t.unref) t.unref(); }
   }
   const tooMany = () => new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
-  // Inside the transaction that saves the entity (profiles.js save): list = [{ field: a field's id, name, to }]. Gives the interactions written.
+  // Inside the transaction that saves the entity (apps/42145.js save): list = [{ field: a field's id, name, to }]. Gives the interactions written.
   async function record(run, site, me, objId, list, part = '') {
     const { at, conn, can, whole, born } = await changer(me, objId, part), some = list.filter(it => can.has(N(it.field))).slice(0, 40), own = { id: conn.site }; if (!some.length) return 0;
     const olds = (await changesOf(at, conn.id, objId)).filter(o => isOf(o, whole, born)), to = merged(can, (await holdsNow(conn, can, born, [N(objId)])).get(N(objId)) || new Map(), olds, some);
@@ -2233,7 +2233,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return r ? N(r.id) : 0;
   }
   // An intent a connection keeps under one of this file's lists beside others like it, found again by a word
-  // (`mark`, kept as a blind index): what acts.js keeps of each change an AI app proposed, by the intent that proposed it.
+  // (`mark`, kept as a blind index): what apps/5699954.js keeps of each change an AI app proposed, by the intent that proposed it.
   // `by` writes it; `swap` is the intent it takes the place of. Gives the new intent's link.
   async function note$(site, by, connId, list, mark, text, swap = 0) {
     const at = await ids();

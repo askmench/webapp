@@ -36,7 +36,7 @@
     if (item && tk.menu) { e.preventDefault(); e.stopPropagation(); const m = tk.menu; taskMenuClose(); return dotsDo(item.dataset.tdo, m); }
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
-      // the entries are Mench's (@TaskMenu, menus.js), in the order of its followers; which of them this task offers is said here
+      // the entries are Mench's (@TaskMenu, apps/7748583.js), in the order of its followers; which of them this task offers is said here
       const pin = pinCan({ intent: t.hashtag }), can = { edit: t.edit, duplicate: true, pin: pin === 'pin', unpin: pin === 'unpin', copyHashtag: true, leave: t.forMe, space: t.set, people: t.give, due: t.dates, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || given('MayRemoveIntents') }, had = { space: t.space, due: t.due };
       return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
   }, true);

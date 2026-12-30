@@ -24,7 +24,7 @@ const mench = require('../interactions');
 const { may } = require('../rights');
 const together = require('../together');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
-const { publicAddress } = require('../oauth');
+const { publicAddress } = require('./7694841.oauth');
 const Sx = require('../say');
 const entities = require('../entities');                     // what Mench places under an entity, and what it leaves out
 const { INCLUDE, REMOVAL, ENTITY, INTERACTION_DOMAIN: SITES, PIN } = require('../ids');
@@ -270,7 +270,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
       const handle = await freeHandle(run, name), id = await add(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + (line ? '\n' + line : '') });
       await add(run, site.id, me.id, INCLUDE, { entity_in: k.spaces, entity_out: id });                 // a space, whose first member is its maker
       await add(run, site.id, me.id, INCLUDE, { entity_in: id, entity_out: me.id });
-      await menu(run, { domain: site.id, by: me.id, site: { id, handle, name, host: t.host }, add: kind.apps.map(a => a.id), out: kind.out });      // its left menu: an entity of its own, which says what is in it (leftmenu.js begin)
+      await menu(run, { domain: site.id, by: me.id, site: { id, handle, name, host: t.host }, add: kind.apps.map(a => a.id), out: kind.out });      // its left menu: an entity of its own, which says what is in it (apps/3904759.js begin)
       await add(run, site.id, me.id, INCLUDE, { entity_in: k.waiting, entity_out: id, value: t.host });
       if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { entity_in: k.proof, entity_out: id, value: t.host });
       return { id, handle };

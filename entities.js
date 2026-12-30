@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@12274 Entities
 // Entities: what Mench says of an entity the code names by the handle it was born with, and of the lists that stand
 // under it. What Mench is, in full: https://mench.com/about
 'use strict';

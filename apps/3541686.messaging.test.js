@@ -1,5 +1,5 @@
 // Tests for apps/3541686.messaging.js. Run: node apps/3541686.messaging.test.js
-// Mench's side (apps/3900164.js, apps/3541686.js, ai.js) and the two services are stood in for by a small world that keeps what it
+// Mench's side (apps/3900164.js, apps/3541686.js, apps/3467924.js) and the two services are stood in for by a small world that keeps what it
 // was handed; time only moves when a test runs the timers.
 'use strict';
 const assert = require('assert');
@@ -70,7 +70,7 @@ function world(opts = {}) {
 }
 const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
 
-// what became of a text, and STOP (reach.js)
+// what became of a text, and STOP (apps/7817864.reach.js)
 const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; return { h, textSaid: async (c, tel, words) => { h.said.push([c, tel, words]); }, textFate: async (c, x) => { h.fates.push([c, x]); }, textStop: async (c, tel, on = true) => { if (on) h.stopped.add(tel); else h.stopped.delete(tel); }, textHeld: async (c, tel) => h.stopped.has(tel) }; };
 
 (async () => {

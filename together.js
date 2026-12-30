@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@4341 Interactions
 // One change on Mench, all of it or none. What is written in `work` stands together or not at all, and is made under the writer
 // lock, so nothing is written between what it reads and what it writes. What Mench is: https://mench.com/about
 //

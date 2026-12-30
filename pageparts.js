@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@3898679 Interface
 // The page's code, in parts.
 //
 // The page is one program: its parts are written beside each other as if inside one function, so each reads the names of every

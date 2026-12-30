@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@4341 Interactions
 // The database, kept as db/schema.sql has it: its own functions, and its indexes. What Mench is, in full: https://mench.com/about
 //
 // schema.sql says what a Mench database is, and a new one is made from it. One made before a function was changed, or an

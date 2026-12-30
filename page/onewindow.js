@@ -1,3 +1,4 @@
+  // https://mench.com/@3898679 Interface
   /* One window at a time, asked for once: "when I click on it, sometimes it doesn't open. It takes a few seconds, and
      then I click multiple times, and it opens multiple times ... there should be checks and controls for every modal to
      be requested once. As soon as it's requested, the modal should open instantly and show a loading bar ... it's only

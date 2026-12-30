@@ -1,11 +1,11 @@
-// Context (apps/7723776.js): the context of an entity and of an intent as a page shows it, and Optimize Context. (The rule itself: context.test.js.)
+// Context (apps/7723776.js): the context of an entity and of an intent as a page shows it, and Optimize Context. (The rule itself: apps/7723776.context.test.js.)
 // Mench and the AI are stood in for. With a scratch PostgreSQL database named in MENCH_TEST_PG the page is read from a real database too.
 // Run: node apps/7723776.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const C = require('./7723776'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-require('../ai'); require('../context');                      // each names the skills it reads
+require('./3467924'); require('./7723776.context');                      // each names the skills it reads
 const S = require('../skills'); S.stub(); for (const id of [110, 111, 112, 113, 114]) S.put(id, 'Do this.');      // what a model is told is on Mench: here each skill stands in as the bare list of what it holds, and one is about each option
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.stack); process.exitCode = 1; } })());
@@ -81,7 +81,7 @@ test('a new version is saved only as the member read it, with the intent\'s own 
 });
 
 test('the page chooses nothing itself and writes nothing but a new version: what brings which context is said in one place', () => {
-  const own = read('apps/7723776.js'); assert.ok(!/UPDATE |DELETE |mench\.append\(/.test(own)); assert.ok(!/31835|34513/.test(own), 'it asks context.js which intents, and looks for none itself');
+  const own = read('apps/7723776.js'); assert.ok(!/UPDATE |DELETE |mench\.append\(/.test(own)); assert.ok(!/31835|34513/.test(own), 'it asks apps/7723776.context.js which intents, and looks for none itself');
 });
 
 // The page on a real database: a home with intents some may read and some may not, an intent with a tree, and an answer
@@ -99,7 +99,7 @@ async function whole(url) {
     const ask = await intent('AskHeron', 'What of the roof?', { at: ['Heron', 'Claude'], to: ['Shervin'] }), answer = await intent('HeronSays', 'It cost 9,000', { to: ['Shervin'], by: 'Claude' });
     spaces.use({ q, idsOf: async () => ({}), admins: new Set(), members: async () => [], pulse: async () => '1' });
     const pub = { Say, lookup: async () => null, named: t => t }, readers = require('../readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => [U.Shervin, U.Bob].includes(i))) }) });
-    const context = require('../context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: async rows => new Map(rows.map(r => [String(r.id), r.body])) }), me = { id: U.Shervin, handle: 'Shervin', name: 'Shervin' };
+    const context = require('./7723776.context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: async rows => new Map(rows.map(r => [String(r.id), r.body])) }), me = { id: U.Shervin, handle: 'Shervin', name: 'Shervin' };
     const reads = (row, who) => { const shut = [P.HeronBid, P.AskHeron, P.HeronSays].includes(N(row.id)); return shut && !(who && who.id === U.Shervin) ? null : row.body; };
     const ai = { readAs: async (row, who) => reads(row, who), depthOf: async () => 2, modelChoices: async () => [], resolveModel: async () => null, answeredFor: async (who, ids) => new Set(who.id === U.Shervin ? ids.filter(i => i === answer) : []), toldOf: async (who, id, text, them) => context.of({ me: who, p: { id }, text, them }) };
     const m = C({ pool, q, pub, readers, ai, context, under: async () => [] }), site = { id: 1 };

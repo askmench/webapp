@@ -1,3 +1,4 @@
+  // https://mench.com/@6287 Apps
   /* ---------- what several apps say alike ----------
      An app's own part of the page (apps/<id>.page.js) is there while something of that app is. What more than one of them says stands here, so none has to bring another along for a word:
      a day and how long ago it was, how often something runs, a sum, the address of an app on something, the choice of an AI model. */

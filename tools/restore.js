@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
-// Opens the locked copy of a Mench that the site keeps in its bucket every night (copies.js), checks it, and writes it into an empty database.
+// https://mench.com/@7880109 Copy Mench
+// Opens the locked copy of a Mench that the site keeps in its bucket every night (apps/7880109.js), checks it, and writes it into an empty database.
 // What Mench is, in full: https://mench.com/about
 //
 //   node tools/restore.js <where>                 which night the last copy is of, and whether every file of it opens and holds what it held
@@ -12,7 +13,7 @@
 // A database that holds a Mench already is left as it is.
 'use strict';
 const fs = require('fs'), path = require('path');
-const siteKey = require('../sitekey'), copies = require('../copies'), N = Number;
+const siteKey = require('../sitekey'), copies = require('../apps/7880109'), N = Number;
 
 /** Reads a file of the copies, or null where there is none. @param {string} where @returns {(name: string) => Promise<Buffer | null>} */
 function reader(where) {

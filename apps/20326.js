@@ -48,7 +48,7 @@ const BASE = 'https://api.stripe.com', VERSION = '2022-11-15';      // VERSION: 
 const N = Number;
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
 const text = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
-const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { account: 'a Stripe account has' });
+const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { account: 'a Stripe account has' });
 // a form body, as Stripe reads one: nested objects as a[b], lists as a[]
 function form(obj, pre = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj || {})) {
@@ -134,7 +134,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
       spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('stripe:' + key).digest('hex').slice(0, 32) };
   }
 
-  // Which account the key opens, and what it is called. Which name of Stripe's fills which field: the skill #KnowWhichFieldOfAServiceIsWhich (theirfields.js)
+  // Which account the key opens, and what it is called. Which name of Stripe's fills which field: the skill #KnowWhichFieldOfAServiceIsWhich (apps/3900164.theirfields.js)
   async function account(client) {
     const a = await client.account();
     if (!a || !a.id) throw new PmsError(Sx('SayStripeDidNotSayWhichAccountThisKeyOpens', "{Stripe} did not say which account this key opens"), { kind: 'error' });

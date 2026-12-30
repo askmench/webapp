@@ -1,4 +1,5 @@
 // @ts-check
+// https://mench.com/@42189 Link Types
 'use strict';
 /* What a link says without a type of its own. What Mench is, in full: https://mench.com/about
 
@@ -8,7 +9,7 @@
 
      of an entity    it is placed under what is said of it: Include. entity_in what is said (a field, under @PrivateValues where only
                      its member and administrators read it), entity_out whom it is said of, num a second entity it names or a place,
-                     value the rest. A second entity follows a merge (merge.js, by the list @SaysOfTwo)
+                     value the rest. A second entity follows a merge (apps/7688806.js, by the list @SaysOfTwo)
      of an intent    it stands on a list: List Intent, one of the hidden types. entity_out the list, entity_in for whom or for what it
                      stands there, the intent in intent_in or intent_out (the other one says within which), num and value the rest
      of two entities  it is the type that says how they are connected, and the value references the entity that says what for: a project under
@@ -28,7 +29,7 @@ const onList = (l, list) => `${l}.type = ${LISTED} AND ${l}.entity_out = ${list}
 const onLists = (l, lists) => `${l}.type = ${LISTED} AND ${l}.entity_out = ANY(${lists})`;
 /** `l` says `what` of an entity (its entity_out) @param {string} l @param {string | number} what */
 const saysOf = (l, what) => `${l}.type = ${INCLUDE} AND ${l}.entity_in = ${what} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
-/** `l` leaves an entity (its entity_out) out of `list`, by whoever may place there. The Block somebody presses on an entity is their own, and keeps it from them alone (social.js)
+/** `l` leaves an entity (its entity_out) out of `list`, by whoever may place there. The Block somebody presses on an entity is their own, and keeps it from them alone (apps/3453406.js)
     @param {string} l @param {string | number} list */
 const leftOut = (l, list) => `${l}.type = ${BLOCK} AND ${l}.entity_in = ${list} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.creator <> ${l}.entity_out`;
 /** the same of any of these @param {string} l @param {string} whats */

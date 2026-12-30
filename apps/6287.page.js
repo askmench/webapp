@@ -132,7 +132,8 @@
     const said = { does: x.does.map(d => esc(stOne(d))).join(', '), group: r.group ? '<a href="' + esc(x.does.includes('agent') ? partUrl('apps', menuEntry('AppsTabs', 'agent')) : urlOf('pms') + '&group=' + plainly(r.group.handle)) + '">' + esc(r.group.name) + '</a>' : '', address: to ? (view && !stTo(x) ? '<span>' + esc(location.host + to) + '</span>' : '<a href="' + esc(to) + '">' + esc(location.host + to) + '</a>') : '',
       takes: !x.inputs ? '' : x.inputs === 'intent|entity' ? Hx('SayAnIntentOrAnEntity', "{An intent} or {an entity}") : x.inputs === 'intent' ? Hx('SayAnIntent', "{An intent}") : x.inputs === 'entity' ? Hx('SayAnEntity', "{An entity}") : Hx('SayAnIntentAndAnEntity', "{An intent} and {an entity}"),
       who: r.open.kind === 'power' ? Hx('SayWhoeverWasGiven7ay9', "Whoever was given {}", esc(r.open.name)) : r.open.kind === 'members' ? Hx('SayMembers', "{Members}") : Hx('SayEveryone', "Everyone"),
-      by: r.by ? ref(r.by.handle, r.by.name) : '', since: r.since ? esc(new Date(r.since).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })) : '', mench: ref(x.handle, '@' + x.handle) };
+      by: r.by ? ref(r.by.handle, r.by.name) : '', since: r.since ? esc(new Date(r.since).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })) : '', mench: ref(x.handle, '@' + x.handle),
+      code: (r.code || []).map(f => '<a href="' + esc(f.to) + '" target="_blank" rel="noopener">' + esc(f.file.replace('apps/', '')) + '</a>').join(', ') };
     return '<dl class="apxl">' + menuChoices('AppFacts').filter(e => said[e.key]).map(e => '<div><dt>' + esc(e.name) + '</dt><dd>' + said[e.key] + '</dd></div>').join('') + '</dl>';
   }
   async function stApp(arg) {
@@ -172,11 +173,11 @@
     const p = ain.got.intent ? ain.got.intent.hashtag : '', u = ain.got.entity ? ain.got.entity.handle : '';
     const to = String(x.open).replace('{intent}', plainly(p)).replace('{entity}', plainly(u)).replace(/\{(Followers|Followings)\}/, (m, k) => encodeURIComponent(H(k)));
     const d = $('dlg'); if (d && d.open) d.close();
-    if (to.startsWith('map:')) return treeMap({ name: x.name, cover: x.cover }, p);
+    if (to.startsWith('map:')) return late('treeMap', { name: x.name, cover: x.cover }, p);
     if (to.startsWith('ask:')) return composer({ reply: p, text: '@' + x.handle + ' ' });
     // the windows that write an intent or an entity are apps: each opens as its window, over the page
     if (to === 'new:intent') return composer();
-    if (to === 'new:entity') return newEntity(null);
+    if (to === 'new:entity') return late('newEntity', null);
     if (to.startsWith('edit:@')) return act('editEntity', { k: 'entity', entity: u, own: !!ME && ME.handle.toLowerCase() === u.toLowerCase() });
     if (to.startsWith('edit:')) return composer({ edit: p });
     go(to);
@@ -229,7 +230,7 @@
     const x = appShelf.get(f.dataset.appin.toLowerCase()); if (x && !f.querySelector('button[type=submit]').disabled) appEnter(x);
   });
   /* ---------- The site kept as an app ----------
-     The server says what the app is called and shows (sharecard.js, /manifest.webmanifest). A browser that can install it
+     The server says what the app is called and shows (apps/7763693.sharecard.js, /manifest.webmanifest). A browser that can install it
      says so by an event, kept here until somebody presses Install. An iPhone and an iPad say nothing and do it from their
      Share menu, so there the line says how. It is one line at the top of the Apps page, and there is none where the site
      is open as an app already. */

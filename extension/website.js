@@ -1,3 +1,4 @@
+// https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: a whole website, read page after page in a tab of its own. What Mench is, in full: https://mench.com/about
 //
 //   its pages   as the site itself lists them, by section (pages.js). Its reader ticks what to read, and is told first what that comes to on their own key

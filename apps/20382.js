@@ -34,7 +34,7 @@
 //   user_id }], messages [{ from, from_user_id, id, timestamp, type, text { body } }], statuses [{ id, status,
 //   recipient_id, recipient_user_id, errors }] }
 'use strict';
-const lanes = require('../lanes');
+const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
@@ -53,8 +53,8 @@ const userOf = v => { const s = String(v ?? '').trim(); return /^[A-Za-z]{2}\.[A
 const idOf = v => { const s = String(v ?? '').trim(); return /^[0-9]{5,30}$/.test(s) ? s : ''; };
 const calm = v => String(v ?? '').replace(/[_-]+/g, ' ').trim().toLowerCase();
 
-// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
-const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a WhatsApp number has' });
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
+const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a WhatsApp number has' });
 // One of the account's numbers. Its id is the number itself, which is how a chat names the number it runs through;
 // `at.id` is what Meta calls it by, which is what a message is sent from.
 function number(n) {
@@ -148,7 +148,7 @@ function told(e) {
 }
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSION, gap = 40, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
-  const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
+  const laneFor = lanes({ gap, sleep, now });                // one for each account (apps/3900164.lanes.js)
 
   // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'waba', born: 'PMSAccountID' }, { key: 'token', born: 'PMSPersonalToken', secret: true }, { key: 'secret', born: 'PMSAPISecret', secret: true }];

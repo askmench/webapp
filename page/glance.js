@@ -1,3 +1,4 @@
+  // https://mench.com/@3898679 Interface
   /* ---------- a glance: the card that opens over a reference ----------
      Resting the pointer on an @entity or a #intent anywhere (or reaching it with the keyboard) opens a small card: who or what
      it is, and its numbers. Each number is a button that opens its first eight, as everywhere else, so a reader can look

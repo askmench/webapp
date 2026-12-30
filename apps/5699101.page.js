@@ -20,7 +20,7 @@
     Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, view: r.view || '', bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can }); if (PFP_SWITCHED.includes(pf.p.kind)) pf.p.views[pf.p.kind] = r.view || 'all'; };
   /* Genie for people: team entities and home owners are switched on or off for Genie, one at a time on their row or
      everyone the search and filters show at once; a guest follows the listing they booked. Under the search, which of them are
-     shown (those Genie is on for, to begin with, where there are several: portfolio.js peopleFit) and a filter by the connection that brought each person in. Each row says what the person is tied to: their bookings, the listings
+     shown (those Genie is on for, to begin with, where there are several: apps/3900176.js peopleFit) and a filter by the connection that brought each person in. Each row says what the person is tied to: their bookings, the listings
      they own or stayed at, and those listings' tags. */
   const PFP_SWITCHED = ['TeamUsers', 'HomeOwners'];
   const PFP_GENIE = () => (Object.fromEntries(['auto', 'on', 'off'].map(k => [k, menuSay('PeopleGenieStates', k)])));
@@ -79,7 +79,7 @@
     const open = t => !t.done, tasks = r.tasks.slice().sort((a, b) => (open(b) - open(a)) || (open(a) ? String(a.due || '9').localeCompare(String(b.due || '9')) : String(b.due).localeCompare(String(a.due))));
     dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.pic) + '<div><span class="pfkind">' + pic(p.k, PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
       + '<p class="pfbtns">' + pfEditBtn(p.h) + '</p>'
-      // the parts are Mench's (@PersonSections, menus.js), in the order of its followers; what the person's profile holds stands after the listings
+      // the parts are Mench's (@PersonSections, apps/7748583.js), in the order of its followers; what the person's profile holds stands after the listings
       + menuCells('PersonSections', { genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as {a guest}: every {guest} of {a Genie} {listing} is enrolled.") + '</p>'
         : p.g === 'away' ? '<p class="hint">' + Hx('SayOffGenieIsOnForNoListingThisGuestBookedSoItD0p4w', "Off: {Genie} is on for no {listing} this {guest} booked, so it does not write to them.") + '</p>'
         : '<p class="pfgline"><button type="button" class="pfsw" role="switch" aria-checked="' + (p.g === 'on') + '" data-pfpgenie="' + esc(p.h) + '" data-in="1"><i></i><span>' + (p.g === 'on' ? Hx('SayOnGenie2rd9', "On {Genie}") : Hx('SayNotOnGenie31xk', "Not on {Genie}")) + '</span></button>'

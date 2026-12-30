@@ -1,6 +1,6 @@
 // App 5733853 on mench.com: Billing (@GenieBilling): what each company Genie works for owes, the cards it is charged to, its
 // invoices, as PDF files too, and what was paid. The arithmetic is apps/5733853.billing.js; an invoice drawn as a PDF,
-// apps/5733853.pdf.js; the properties and their stays are portfolio.js (billingOf); Stripe is apps/20326.js, reached through
+// apps/5733853.pdf.js; the properties and their stays are apps/3900176.js (billingOf); Stripe is apps/20326.js, reached through
 // the Stripe connection an administrator made in Connectors.
 //
 //   who is billed      a company: the entity a connection imports for (apps/3900164.js), which becomes a space. Its members (those

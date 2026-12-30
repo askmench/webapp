@@ -1,3 +1,4 @@
+/* https://mench.com/@7722704 Mench for Chrome */
 /* Mench for Chrome: Snap, the panel beside a page. Black on white with one yellow, for what is new and what to press next. */
 :root { --yellow: #ffe94d; --on: #000; --chip: #e2e5e9; --link: #1557d6; }
 @media (prefers-color-scheme: dark) { :root { --chip: #2b3037; --link: #7fa9ff; } }

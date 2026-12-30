@@ -5,7 +5,7 @@
      none, with its rating there; a dashed one for a channel it is not on yet. The line of filters narrows the list to a
      channel, to what needs attention, and puts it in order.
 
-     What each channel is expected of (portfolio.js, planOf): under each channel's name a box, ticked from the start for
+     What each channel is expected of (apps/3900176.js, planOf): under each channel's name a box, ticked from the start for
      every channel the connections brought in and unticked for the space the member is in when it should not count; a
      ticked channel is expected on every listing that qualifies, and a missing one counts against the score. A cell is N/A
      by itself where the channel takes none of the listing's room types. Cells are pressed to pick them, as many as wanted,
@@ -106,7 +106,7 @@
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + pfPill('data-chsel="channel"', esc(menuSay('ChannelsFilters', 'channel')), [['', Hx('SayAllChannels', "All {channels}")], ...r.channels.map(c => [c.name, esc(c.name), c.listings])], s.channel)
       + pfPill('data-chsel="state"', esc(menuSay('ChannelsFilters', 'state')), menuPairs('ChannelsShow', { '': r.rows.length, live: by(x => x.channels.some(c => c.state === 'live')), off: by(x => x.channels.some(c => c.state === 'off')), attention: by(x => x.channels.some(c => c.state === 'attention')), soon: by(x => x.channels.some(c => c.quiet)), quiet: by(x => x.channels.some(c => c.quiet === r.quietDays)), missing: by(x => x.missing.length > 0), na: by(x => Object.values(x.cell || {}).some(v => v.na)), none: by(x => !x.channels.length) }, { soon: [r.soonDays], quiet: [r.quietDays] }), s.state)
-      + pfPill('data-chsel="sort"', esc(W('ChannelsOrder')), menuChoices('ChannelsOrder').map(e => [e.key, esc(e.name)]), s.sort)      // the orders are Mench's (@ChannelsOrder, menus.js)
+      + pfPill('data-chsel="sort"', esc(W('ChannelsOrder')), menuChoices('ChannelsOrder').map(e => [e.key, esc(e.name)]), s.sort)      // the orders are Mench's (@ChannelsOrder, apps/7748583.js)
       + (s.channel || s.state ? '<button type="button" class="pfchip clear" data-chclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   function chDraw() {
