@@ -334,7 +334,7 @@ No list is typed in the page any more: 128 menus with their choices stand on Men
 
 What stays a text of the page is a sentence, a button of its own (Save, Cancel) and the label of a field: each is an entity under `@Words` (apps/3901966.js), and the words in the code are only what it was born with.
 
-The same holds for structure. `/stats` is `@stats` as Mench lays it out: one total, and under it the three parts of it, each with a line for what it is made of (`apps/33292.js`): the nodes, which are the entities and the intents, the four kinds of link, in Mench's order (the number on the listing link, and among equal numbers the newest link first), and what is archived. How often the page refreshes is the value Mench keeps for `@stats` under `@PlatformDefault`.
+The same holds for structure. `/stats` is `@stats` as Mench lays it out: how many interactions are active, and under that number its two parts, each with a line for what it is made of (`apps/33292.js`): the nodes, which are the entities and the intents, and the four kinds of link, in Mench's order (the number on the listing link, and among equal numbers the newest link first). How many are archived, and how many both make, stand short beside the name of the number. How often the page refreshes is the value Mench keeps for `@stats` under `@PlatformDefault`.
 
 The two menus are Mench's as well. A profile's is `@EntityMenu` ("Entity Menu") and an intent's is `@IntentMenu` ("Intent Menu"): the entries each lists, in its order, under their own names, covers and descriptions. What an entry holds is what the earlier platform listed under it:
 

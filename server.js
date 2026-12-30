@@ -427,7 +427,7 @@ const menuNumbers = require('./apps/7950527'), { share, dollars, seen: withSeen 
 const menuCount = menuNumbers({
   CountConversationsWaiting: withSeen(async (site, me) => inbox.pending(me)),
   CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
-  CountEntitiesAndIntents: async () => { const l = await api.numbers(); return Number(l.entities || 0) + Number(l.intents || 0); }, CountInteractions: async () => (await api.numbers()).interactions,
+  CountEntitiesAndIntents: async () => { const l = await api.numbers(); return Number(l.entities || 0) + Number(l.intents || 0); }, CountInteractions: async () => { const l = await api.numbers(); return l.entities + l.intents + l.links; },
   CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, opensAny(me)]))[0].n),
   CountTasksOpen: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;      // (done: a status @CompletedTasks lists, apps/3897375.js)

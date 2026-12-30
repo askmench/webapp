@@ -7,7 +7,7 @@
   },
   "NumbersOfHowMany": {
     "CountEntitiesAndIntents": { "name": "Active entities and intents on Mench", "apps": "Search" },
-    "CountInteractions": { "name": "Interactions on Mench, in total", "apps": "stats" },
+    "CountInteractions": { "name": "Active interactions on Mench", "apps": "stats" },
     "CountIntentsSaved": { "name": "Intents you saved", "apps": "saved" },
     "CountTasksOpen": { "name": "Your open tasks, not finished or cancelled", "apps": "tasks" },
     "CountReportsOpen": { "name": "Reports that are not settled yet", "apps": "Operations" },

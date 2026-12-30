@@ -386,7 +386,7 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
    on the same line and every number ends on the same line, so a long one is read against the next. On a phone the bar goes under the name. */
 .stall { padding: 26px 16px 20px; }
 .stall > b { display: block; width: fit-content; font: 700 clamp(46px, 13vw, 78px)/1 "Bodoni Moda", Georgia, serif; }
-.stall > span { color: var(--muted); } .stall a:hover { text-decoration: underline; }
+.stall > p { margin: 0; line-height: 1.5; } .stsum { color: var(--muted); white-space: nowrap; } .stsum b { font-weight: 600; cursor: help; } .stall a:hover { text-decoration: underline; }
 .stpart { padding: 10px 0 12px; border-top: 1px solid var(--line); }
 .stpart h2 { margin: 0; font-size: 24px; line-height: 1.25; } .stpart .hint { margin: 0; padding: 0 16px 8px 62px; }
 .stats { container-type: inline-size; padding-bottom: 32px; }
@@ -395,7 +395,7 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .strow .ico { text-align: center; font-size: 17px; color: var(--muted); } .strow .nm { min-width: 0; overflow-wrap: anywhere; }
 .strow .pc, .strow b { text-align: right; white-space: nowrap; font: 400 13px var(--mono); color: var(--muted); } .strow b { font-size: 14px; color: var(--ink); } h2 .strow b { font-weight: 600; font-size: 16px; }
 .stbar { height: 6px; border-radius: 3px; overflow: hidden; background: var(--soft); } h2 .stbar { height: 10px; border-radius: 5px; }
-.stbar i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: currentColor; transition: width .6s ease; } .st-archived .stbar { color: var(--muted); }
+.stbar i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: currentColor; transition: width .6s ease; }
 @media (max-width: 690px) { .strow { grid-template-columns: 34px minmax(0, 1fr) 96px; } .strow.two { --in: 22px; } .strow .stbar { grid-area: 2 / 2; } .strow .pc { grid-area: 2 / 3; font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .stbar i { transition: none; } }
 .hint code { font: 400 12.5px var(--mono); }

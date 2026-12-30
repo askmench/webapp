@@ -141,7 +141,7 @@ day; what several apps share is in `docs/`.
 | 5736954 | **Recently Created** `@RecentlyCreated`<br>a hidden app | `5736954.md` how it works<br>`5736954.js` every entity and intent a member created<br>`5736954.page.js` its part of the page |
 | 3895562 | **Saved** `@saved`<br>a hidden app | `3895562.page.js` its part of the page |
 | 7256 | **Search** `@Search`<br>an app of the App Store | `7256.md` how it works<br>`7256.js` what a search finds, and the indexes it reads<br>`7256.page.js` the box, its guide and its results<br>tests: `7256.test.js` |
-| 33292 | **Stats** `@stats`<br>an app of the App Store | `33292.js` how many interactions there are in all, and the parts of that number: what stands as nodes and as links, each by what it is, and what is archived<br>`33292.page.js` the same as a page, in one column<br>tests: `33292.test.js` |
+| 33292 | **Stats** `@stats`<br>an app of the App Store | `33292.js` how many interactions are active, and the parts of that number: nodes and links, each by what it is; how many are archived, and how many both make<br>`33292.page.js` the same as a page, in one column<br>tests: `33292.test.js` |
 | 3895642 | **Who to Follow** `@WhoToFollow`<br>a hidden app | `3895642.js` the entities a member does not follow yet, best first<br>`3895642.page.js` its part of the page |
 | 42819 | **New Entity** `@NewEntity`, born `@newsource`<br>a hidden app | `42819.page.js` the window a new entity is made in |
 | 44335 | **Tree Map** `@TreeMap`<br>a hidden app, and an entry of an intent's dropdown | `44335.page.js` the window that shows the whole tree of an intent |
