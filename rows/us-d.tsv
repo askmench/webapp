@@ -114,7 +114,7 @@ NY|mgr-estate|RPP 440;RPP 440-A||
 NY|work-ctrl|LAB 511||
 NY|comp-one|WKC 3;WKC 50||
 NY|sub-ask|RPP 226-B||
-NY|lost-cap|GBS 200;GBS 201|?|
+NY|lost-cap|GBS 200;GBS 201|$1,500 for what is in the safe, and $500 for the rest|
 NY|traf-both|GBS 205;GBS 206-F||
 OH|lic-lodging|3731.03;3731.01||
 OH|city-ban|713.07||
@@ -195,7 +195,7 @@ SC|rec-one|17-30-30||
 SC|mgr-pm|40-57-30;40-57-20||
 SC|trust-yes|40-57-136||
 SC|comp-few|42-1-360|four employees|
-SC|lost-cap|45-1-40|?|
+SC|lost-cap|45-1-40|$500|
 SC|traf-post|16-3-2100||
 SD|lic-state|34-18-9;34-18-1||A vacation home establishment needs a licence of the Department of Health.
 SD|city-ban|11-4-1||
@@ -263,7 +263,7 @@ WA|mgr-estate|18.85.011||
 WA|trust-yes|18.85.285||
 WA|work-abc|50.04.140||
 WA|comp-one|51.14.010||
-WA|lost-cap|19.48.030;19.48.070|?|
+WA|lost-cap|19.48.030;19.48.070|$1,000 for what is in the safe, and $200 for the rest|
 WA|ins-sum|64.37.050|$1,000,000|A platform with as much cover counts.
 WA|other-rule|64.37.030||Post the address, the emergency numbers and the way out inside the home in Washington~Whoever rents for short stays gives every guest a number that is answered during the stay, and posts the address, the emergency numbers, the plan of the exits and the maximum number of guests.
 WI|lic-state|97.605;97.01||A tourist rooming house licence, before the first night.
@@ -289,11 +289,11 @@ WV|ctax-cap|7-18-2|6%|
 WV|coll-platform|7-18-4||
 WV|long-days|7-18-3|30 days in a row or more|
 WV|skip-crime|61-3-40||
-WV|fair-base|5-11-9||
+WV|fair-base|16B-17-9||
 WV|animal-right|5-15-4||
 WV|cam-crime|61-8-28||
 WV|leak-soon|46A-2A-102||
 WV|rec-one|62-1D-3||
 WV|mgr-estate|30-40-4||
 WV|comp-one|23-2-1||
-WV|lost-cap|16-6-22|?|
+WV|lost-cap|16-6-22|$250|

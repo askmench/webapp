@@ -27,7 +27,7 @@ const URL = {
   PA: s => 'https://www.palegis.us/statutes/consolidated',
   SC: s => { const [t, c] = s.split('-'); return `https://www.scstatehouse.gov/code/t${pad(t, 2)}c${pad(c, 3)}.php` },
   SD: s => `https://sdlegislature.gov/Statutes/${s}`,
-  TX: s => { const [c, n] = s.split(' '); return `https://statutes.capitol.texas.gov/Docs/${c}/htm/${c}.${n.split('.')[0]}.htm` },
+  TX: s => { const [c, n] = s.split(' '); return `https://${typeof window === 'undefined' ? 'statutes.capitol.texas.gov/Docs' : 'tcss.legis.texas.gov/resources'}/${c}/htm/${c}.${n.split('.')[0]}.htm` },
   WA: s => `https://app.leg.wa.gov/rcw/default.aspx?cite=${s}`,
   WI: s => `https://docs.legis.wisconsin.gov/document/statutes/${s}`,
   WV: s => `https://code.wvlegislature.gov/${s}/`,

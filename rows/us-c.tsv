@@ -110,12 +110,12 @@ MO|rec-one|542.402||
 MO|mgr-estate|339.010||
 MO|work-ctrl|288.034||
 MO|comp-few|287.030|five employees|
-MO|lost-cap|419.010|?|
+MO|lost-cap|419.010|$200|
 MO|traf-post|595.120||
 MT|lic-state|50-51-201;50-51-102||A tourist home is a public accommodation, licensed by the Department of Public Health and Human Services.
 MT|city-ban|76-2-304||
 MT|tax-both|15-65-111;15-68-102|4% and another 4%|
-MT|long-days|15-65-101|30 days or more|
+MT|long-days|15-65-111|30 days or more|
 MT|ten-out|70-24-104||
 MT|skip-crime|45-6-305||
 MT|fair-base|49-2-304||
@@ -127,9 +127,9 @@ MT|mgr-pm|37-56-102||
 MT|work-ctrl|39-71-417||
 MT|comp-one|39-71-401||
 MT|hoa-old|70-17-901||
-MT|lost-cap|70-6-501;70-6-502|?|
+MT|lost-cap|70-6-501;70-6-502|$500|
 NE|tax-both|77-2701.02;81-3715|5.5% and 1%|
-NE|ctax-cap|81-1254;81-1255|4%|
+NE|ctax-cap|81-3717;81-3718|4%|
 NE|ten-out|76-1408||
 NE|skip-crime|28-515||
 NE|fair-base|20-134||
@@ -140,7 +140,7 @@ NE|rec-one|86-290||
 NE|mgr-estate|81-885.01||
 NE|work-abc|48-604||
 NE|comp-one|48-106||
-NE|lost-cap|41-208|?|
+NE|lost-cap|41-208|$500|
 NV|lic-local|244.353545;268.0957||Large counties and their cities have to license them.
 NV|num-both|244.353545;268.0957||
 NV|tax-none|244.3352||
@@ -176,4 +176,4 @@ NH|data-act|507-H:4||
 NH|rec-all|570-A:2||
 NH|mgr-estate|331-A:2||
 NH|comp-one|281-A:5||
-NH|lost-cap|353:1|?|
+NH|lost-cap|353:1|$1,000 for what is in the safe, and $300 for the rest|
