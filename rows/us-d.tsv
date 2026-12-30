@@ -124,10 +124,11 @@ NY|comp-one|WKC 3;WKC 50||
 NY|sub-ask|RPP 226-B||
 NY|lost-cap|GBS 200;GBS 201|$1,500 for what is in the safe, and $500 for the rest|
 NY|traf-both|GBS 205;GBS 206-F||
-OH|lic-lodging|3731.03;3731.01||
+OH|lic-local|713.07||The state itself licenses only a place with more than five sleeping rooms.
+OH|other-rule|3731.03;3731.01||Get the hotel licence of the state in Ohio from six sleeping rooms up~A place with more than five sleeping rooms, let to travellers for 30 days or less, is a transient hotel. The state fire marshal licenses it, and the licence ends on 31 December of each year. A home with five sleeping rooms or fewer needs none from the state.
 OH|city-ban|713.07||
-OH|tax-sales|5739.02;5739.01|5.75%|The definition of a hotel in the tax law starts at five rooms.
-OH|ctax-cap|5739.09;5739.08|3%|
+OH|tax-sales|5739.01;5739.02|5.75%|!Charge the sales tax of 5.75% on a short stay in Ohio only where you let five rooms or more~The tax is on lodging in a hotel, and a hotel in this law has five rooms or more for guests, in one building or in several. Below that the state taxes no stay. Where it is due, the county’s sales tax comes on top.
+OH|ctax-cap|5739.09;5739.091;5739.08|3%|A city or a township may add one too, and some counties go higher. For this tax they may count a home with fewer than five rooms as a hotel: ask yours whether it does.
 OH|long-days|5739.01|30 days in a row or more|
 OH|ten-out|5321.01||
 OH|skip-crime|2913.41||
@@ -136,11 +137,11 @@ OH|animal-right|955.43||
 OH|cam-crime|2907.08||
 OH|leak-days|1349.19|45 days|
 OH|rec-one|2933.52||
-OH|mgr-estate|4735.01||
+OH|mgr-estate|4735.01||It speaks of renting or managing buildings for their owners to the public as tenants. Whether that takes in homes let to guests, ask the Division of Real Estate.
 OH|trust-yes|4735.18||
 OH|work-ctrl|4141.01||
 OH|comp-one|4123.35;4123.01||
-OH|lost-cap|4721.01|?|
+OH|lost-cap|4721.01;4721.02|$500 for what was handed over for the safe|More can be agreed in writing. It holds where there is a safe, the doors lock, and the section hangs where guests see it.
 OK|lic-lodging|63 § 1-1201||
 OK|city-ban|11 § 43-101||
 OK|tax-sales|68 § 1354|4.5%|
@@ -276,23 +277,24 @@ WA|comp-one|51.14.010||
 WA|lost-cap|19.48.030;19.48.070|$1,000 for what is in the safe, and $200 for the rest|
 WA|ins-sum|64.37.050|$1,000,000|A platform with as much cover counts.
 WA|other-rule|64.37.030||Post the address, the emergency numbers and the way out inside the home in Washington~Whoever rents for short stays gives every guest a number that is answered during the stay, and posts the address, the emergency numbers, the plan of the exits and the maximum number of guests.
-WI|lic-state|97.605;97.01||A tourist rooming house licence, before the first night.
+WI|lic-state|97.605;97.01;66.1014||A tourist rooming house licence, new every year, before the first night. A home let for more than 10 nights a year needs the licence of its city as well, where the city asks for one.
+WI|other-rule|66.1014||Tell the clerk of your city in writing when the first stay of a year begins in Wisconsin~It holds for a home that is rented out for stays of 7 to 29 days: the clerk of the city, village, town or county is told when the first one within 365 days begins.
 WI|city-rules|66.1014||A city may not ban stays of seven days or more. It may hold a home let for between 7 and 29 days to 180 days a year.
 WI|tax-sales|77.52|5%|
 WI|ctax-cap|66.0615|8%|
-WI|coll-platform|66.0615||A lodging marketplace collects it.
+WI|coll-platform|66.0615||The local tax is on what a marketplace provider, such as a booking site, takes for a stay as well.
 WI|long-days|77.52|a month or more|
 WI|skip-crime|943.21||
-WI|alarm-both|101.645;101.647||
-WI|fair-base|106.52||Sex, sexual orientation and disability are on the list as well.
+WI|alarm-both|101.645;101.149||The section on carbon monoxide names a tourist rooming house. It asks for the alarm where something in the home burns fuel.
+WI|fair-base|106.52||Sex, sexual orientation and disability are on the list as well, and in lodging no adult is turned away or charged more for their age.
 WI|animal-right|106.52||
 WI|cam-crime|942.08;942.09||
 WI|leak-days|134.98|45 days|
 WI|rec-one|968.31||
-WI|mgr-estate|452.01||
+WI|mgr-estate|452.01||Whoever finds or negotiates a rental for somebody else, for money, is a broker there.
 WI|work-ctrl|108.02||
 WI|comp-few|102.04|three employees|One is enough where the wages come to $500 in a quarter.
-WI|lost-cap|254.80|?|
+WI|lost-cap|97.633;97.635|$300 for what was handed over for the safe, and $50 for clothing and personal things|A trunk counts for $200 and a suitcase for $75. A notice about the safe has to hang in each room.
 WV|city-ban|8A-7-2||
 WV|tax-sales|11-15-3|6%|
 WV|ctax-cap|7-18-2|6%|

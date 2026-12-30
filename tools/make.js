@@ -3,10 +3,10 @@ const fs = require('fs'), path = require('path'), D = path.join(__dirname, '..')
 const { TOPICS, QUESTIONS } = require('./questions.js'), { PLACES, CANADA } = require('./places.js'), { URL } = require('./urls.js'), { ACTS } = require('./acts.js')
 const rowsOf = f => fs.readFileSync(path.join(D, 'rows', f), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('|'))
 const COPY = { TN: '2022', GA: '2023', MS: '2022', AR: '2022', NC: '2022' }
-const READ = new Set('AZ AK CA-S CO CT DC FL ID IL KS KY ME MD MA MI MN MO MT NE ND NH NM NY OK OR PA RI SC SD TX UT VA VT WA WV WY IA IN LA AL BC MB NB NL NS ON PE QC SK YT US CA'.split(' '))
+const READ = new Set('AZ AK CA-S CO CT DC FL ID IL KS KY ME MD MA MI MN MO MT NE ND NH NM NY OK OR PA RI SC SD TX UT VA VT WA WI WV WY IA IN LA AL BC MB NB NL NS ON PE QC SK YT US CA'.split(' '))
 const NOT = new Set(['LA lost-cap', 'NS comp-few', 'PA lost-cap', 'MN comp-one', 'MN traf-both'])
 /* read on an official page although the rest of the place was not */
-const ALSO = new Set(['NJ tax-both', 'NJ ctax-cap', 'NJ coll-platform', 'NJ long-days', 'TN tax-sales', 'TN long-days', 'NT tax-none', 'NU tax-none'])
+const ALSO = new Set(['OH other-rule', 'OH tax-sales', 'OH ctax-cap', 'OH long-days', 'OH mgr-estate', 'OH lost-cap', 'NJ tax-both', 'NJ ctax-cap', 'NJ coll-platform', 'NJ long-days', 'TN tax-sales', 'TN long-days', 'NT tax-none', 'NU tax-none'])
 const TODAY = '30 December 2026', LANDING = { HI: 'https://www.capitol.hawaii.gov', NV: 'https://www.leg.state.nv.us/nrs/', NJ: 'https://www.njleg.state.nj.us/statutes', NM: 'https://nmonesource.com', OK: 'https://www.oscn.net', TN: 'https://www.tn.gov/tga/statutes.html', GA: 'https://www.legis.ga.gov/laws/en-US/code', KY: 'https://apps.legislature.ky.gov/law/statutes/', CO: 'https://leg.colorado.gov/colorado-revised-statutes', ND: 'https://ndlegis.gov/general-information/north-dakota-century-code', MS: 'https://www.sos.ms.gov/communications-publications/mississippi-law', AR: 'https://www.arkleg.state.ar.us/ArkansasLaw', WY: 'https://wyoleg.gov/StateStatutes/StatutesDownload' }
 const NC = s => `https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_${s.split('-')[0]}/GS_${s}.html`
 const MORE = { ID: s => { const [t, n] = s.split('-'); const c = n.length > 3 ? n.replace(/[A-Z]+$/, '').slice(0, -2) : '0'; return `https://legislature.idaho.gov/statutesrules/idstat/Title${t}/T${t}CH${c}/SECT${s}/` }, VA: s => `https://law.lis.virginia.gov/vacode/${s}/`, NC, RI: s => { const [t, c] = s.split('-'); return `http://webserver.rilegislature.gov/Statutes/TITLE${t}/${t}-${c}/${s}.htm` }, AK: s => `https://www.akleg.gov/basis/statutes.asp?media=print&secStart=${s}&secEnd=${s}`, VT: s => { const [t, n] = s.split(' § '); return `https://legislature.vermont.gov/statutes/title/${t.padStart(2, '0')}` }, HI: URL.HI, NV: URL.NV }
@@ -80,6 +80,7 @@ const one = (P, key, secs, v, note, city, at) => {
   let title, says, extra = note; const unknown = v === '?'; if (unknown) v = ''
   if (key === 'other-rule') { const i = note.indexOf('~'); title = note.slice(0, i); says = note.slice(i + 1); extra = '' } else if (city && CITY[key]) [title, says] = CITY[key]; else { title = unknown ? 'Look up how much is owed for what a guest loses in {place}' : a.rule; says = a.says }
   if (/^=/.test(extra)) { says = extra.slice(1); extra = '' }
+  if (/^!/.test(extra)) { const i = extra.indexOf('~'); title = extra.slice(1, i); says = extra.slice(i + 1); extra = '' }      // a rule of the same kind that holds only for some: said in words of its own
   if (['YT', 'NT', 'NU'].includes(P.code)) says = says.replace('Cities, counties and boroughs may', 'A city or town may')
   const name = city ? city.name : P.name, bare = name.replace(/^the /, '')
   title = fill(title, P, v, name).replace('in the USA', 'in the USA'); says = city ? fill(says, P, v, name).replace(/the state or province|the state|the province/g, m => m) : fill(says, P, v, name)
