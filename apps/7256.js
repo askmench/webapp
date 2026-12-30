@@ -267,7 +267,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     await privateFields();
     const onSite = !!me && !me.viaKey && !me.viaLoop, all = onSite && may(me, 'MayReadPrivateValues'), mine = onSite ? Number(me.id) : 0;
     const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
-    const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed, ...(await facts.fields(q)).list.map(f => f.id)])].filter(f => f !== EMAIL && f !== PHONE);      // (nor the facts: a number that a hundred thousand of them hold somewhere finds nothing)
+    const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed, ...(await facts.fields(q)).map(f => f.id)])].filter(f => f !== EMAIL && f !== PHONE);      // (nor the facts: a number that a hundred thousand of them hold somewhere finds nothing)
     const keepers = me && imported.length && !all ? await portfolio.keepersOf(me).catch(() => []) : [];
     // a phone number is found by its digits, however it was typed or kept (604-555-0123 finds +1 604 555 0123): looked for
     // among the phone fields alone, since a run of digits is in a great many other values

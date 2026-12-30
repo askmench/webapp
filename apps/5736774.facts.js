@@ -11,28 +11,28 @@
 
    Where an entity is, is said by a link of the type Locate Entity: Vancouver is in British Columbia, that in Canada, that on Earth. The page shows the last three of those.
 
-     fields(q)      the fields of the list, in its order: { locate, list: [{ id, handle, name, holds: the type of its data, and what its numbers count }] }
+     fields(q)      the fields of the list, in its order: [{ id, handle, name, holds: the type of its data, and what its numbers count }]
      of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, to: [{ handle, name, cover }] }] }
      told(q, id)    the same as an AI model is told it: [{ field, value }]
      rank(q, u)     as SQL, how well known the entity `u` is among those of its kind, 1 the most: its place on a list of @Encyclopedia. Nothing for one that stands on none */
 const mench = require('../interactions'), entities = require('../entities'), { idsOf } = require('../born'), { made } = require('../memory');
-const { INCLUDE } = require('../ids'), /** @type {Record<number, string>} */ KIND = /** @type {any} */ (require('./4592')).KIND, { UNDER } = require('../listorder');
+const { INCLUDE, LOCATE_ENTITY } = require('../ids'), /** @type {Record<number, string>} */ KIND = /** @type {any} */ (require('./4592')).KIND, { UNDER } = require('../listorder');
 const N = Number, FAR = 8, SHOWN = 3;
 
-/** @param {Mench.Query} q @returns {Promise<{ locate: number, list: { id: number, handle: string, name: string, holds: string }[] }>} */
+/** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, holds: string }[]>} */
 const fields = q => made('the fields anybody may read', async () => {
-  const at = await idsOf(q, ['Facts', 'LocateEntity']), list = at.facts ? await entities.under(q, N(at.facts)) : [], ids = list.map(f => f.id);
+  const at = await idsOf(q, ['Facts']), list = at.facts ? await entities.under(q, N(at.facts)) : [], ids = list.map(f => f.id);
   const types = new Map((ids.length ? await mench.links(q, { entity_in: Object.keys(KIND).map(N), entity_out: ids, type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out', 'l.id') : []).map(l => [N(l.entity_out), KIND[N(l.entity_in)]]));
-  return { locate: N(at.locateentity) || 0, list: list.map(f => ({ id: f.id, handle: f.handle, name: f.name, holds: [types.get(f.id) || 'text', f.value].filter(Boolean).join(' ') })) };
+  return list.map(f => ({ id: f.id, handle: f.handle, name: f.name, holds: [types.get(f.id) || 'text', f.value].filter(Boolean).join(' ') }));
 });
 
 /** @param {Mench.Query} q @param {number} id @returns {Promise<{ where: any[], facts: any[] }>} */
 async function of(q, id) {
-  const { locate, list } = await fields(q), place = new Map(list.map((f, i) => [f.id, i]));
+  const list = await fields(q), place = new Map(list.map((f, i) => [f.id, i]));
   const [said, up] = await Promise.all([
     list.length ? mench.links(q, { entity_out: id, entity_in: [...place.keys()], type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
-    locate ? q(`WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.links l WHERE l.entity_out = up.id AND l.type = ${N(locate)} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})
-      SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id]) : []]);
+    q(`WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.links l WHERE l.entity_out = up.id AND l.type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})
+      SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
   const named = [...new Set(said.flatMap(s => [...String(s.value).matchAll(/@(\d+)/g)].map(m => N(m[1]))))], by = new Map((named.length ? await mench.entities(q, { id: named }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
   return { where: up.slice(-SHOWN).map(u => ({ handle: u.handle, name: u.name, cover: u.cover })),
     facts: said.map(s => ({ f: list[place.get(N(s.entity_in)) ?? 0], at: place.get(N(s.entity_in)) ?? 0, value: String(s.value) })).sort((a, b) => a.at - b.at)
@@ -41,7 +41,7 @@ async function of(q, id) {
 
 /** @param {Mench.Query} q @param {number} id */
 async function told(q, id) {
-  const { where, facts } = await of(q, id), { locate } = await fields(q), [l] = where.length ? await mench.entities(q, { id: locate }, `coalesce(nullif(name, ''), handle) AS name`) : [];
+  const { where, facts } = await of(q, id), [l] = where.length ? await mench.entities(q, { id: LOCATE_ENTITY }, `coalesce(nullif(name, ''), handle) AS name`) : [];
   return [...(l ? [{ field: String(l.name), value: where.map(u => '@' + u.handle).join(', ') }] : []), ...facts.map(f => ({ field: f.name, value: f.to ? f.to.map(u => '@' + u.handle).join(', ') : f.value + (f.holds.includes(' ') ? ' ' + f.holds.slice(f.holds.indexOf(' ') + 1) : '') }))];
 }
 
