@@ -27,15 +27,15 @@ Whenever a text, a name or a description says entity, intent, project, AI model,
 
 The words Mench speaks in are entities, listed under @Terminology, and so is every app, service and company a text names. A text says one in braces, as the code calls it, and it is said as that entity is called today. The code never knows: it says `{space}`, whatever that entity is called by now.
 
-- `"Nobody else is in this {space}"`, `"Share it with {a space}"`, `"{Spaces} you belong to"`: one or several, small or capital. The article stands inside, because a new word may need the other one. `TERMS` in `terms.js` says which entity is behind a word.
-- `{model}` is the last word of a longer name. `{AI Settings}`, `{Stripe}`, `{a PMS}` is what one app, page, service or company is called, letter for letter. The ones that mean nothing else are in `CALLED` (`terms.js`), and the tool puts them in braces by itself.
+- `"Nobody else is in this {space}"`, `"Share it with {a space}"`, `"{Spaces} you belong to"`: one or several, small or capital. The article stands inside, because a new word may need the other one. `TERMS` in `apps/7780728.js` says which entity is behind a word.
+- `{model}` is the last word of a longer name. `{AI Settings}`, `{Stripe}`, `{a PMS}` is what one app, page, service or company is called, letter for letter. The ones that mean nothing else are in `CALLED` (`apps/7780728.js`), and the tool puts them in braces by itself.
 - `{[Publish]}` is what a button says, where another text speaks of it. `{@Skill}` is the handle an entity goes by today.
 - One thing has one name in every text: a stay somebody booked is a `{reservation}`, a place that is let a `{listing}`, a program that answers an `{AI model}`.
 - `node tools/words.js` fails where a term stands bare, `--write` puts the braces in a text of the page and `--fix` in one of the server. The words that mean something else as often as not (a link to a page, to reply) it leaves to whoever writes the text.
 - Never put a sentence together from a name (`W('X').toLowerCase()`): write the sentence, with the term in it. What a sentence is handed is a word too: `W(t.state)` says a state by its name, and a key of the code is never shown.
 - What the server writes itself is a text too: the description of an entity it makes, the title of an intent, the lines of an email, what a loop did. So is a name or a description laid in `tray.js`, which is written with the word of that day.
 
-An entity whose name comes from another follows it, and the value of that link names the entity born NamedAfter: New Entity follows Entities. Whoever renames the one is shown every other in the new words, with the descriptions and intents that say it, and changes them together (`related.js`). A new entity whose name holds such a word says so in the tray: `named: 'users'`, the handle the one behind it was born with.
+An entity whose name comes from another follows it, and the value of that link names the entity born NamedAfter: New Entity follows Entities. Whoever renames the one is shown every other in the new words, with the descriptions and intents that say it, and changes them together (`apps/31912.related.js`). A new entity whose name holds such a word says so in the tray: `named: 'users'`, the handle the one behind it was born with.
 The word is left out where it is plain without it. An intent is what everything here is, so the button says New, a dropdown Delete, and a line "Only you can read this". It is said where a reader would otherwise ask what is meant: "2 intents", "That intent does not exist".
 
 #SayInBracesWhatMenchCallsAThing @Skills @MENCH @Terminology @Words
@@ -76,11 +76,11 @@ Whenever the code is to do one thing for some entities or intents and another fo
 
 It is https://mench.com/LetAReferenceDecideAndNeverAWord in the code: whoever renames an entity or writes in another language would change what the site does, and nobody would see it. `wordsdecide.test.js` reads every file and fails where a new word decides.
 
-- What stands under an entity decides: whether a reservation holds its nights is the stage its status is placed under (`bookings.js`), what a number counts is the unit its term is placed under. Moving the entity changes what the site does. Renaming it does not.
+- What stands under an entity decides: whether a reservation holds its nights is the stage its status is placed under (`apps/3900264.bookings.js`), what a number counts is the unit its term is placed under. Moving the entity changes what the site does. Renaming it does not.
 - What an intent references decides what is done with it.
 - A word that comes from elsewhere (a booking system, a maker of AI models, a person on WhatsApp) is matched once to what it means here, by a line of the skill https://mench.com/KnowWhatOtherServicesMean: `means('credit', text)`. Where it stands for an entity, the line references that entity: `G.which('channel', word)` (`theirwords.js`).
 - What is kept by its name, because it was read from another service, is found by every name its entity was ever called (`called` in `entities.js`).
-- What a member keeps for themselves goes on Mench (`keeps.js`), never in one browser alone.
+- What a member keeps for themselves goes on Mench (`apps/5736774.keeps.js`), never in one browser alone.
 
 #LetWhatStandsWhereDecide @Skills @MENCH
 
@@ -94,7 +94,7 @@ What tells one link from another of the same type (who runs a project, whose key
 2. `const SAID = require('./named')({ sent: 'GenieAnswerSent' })`. Write `SAID.sent`, or `SAID.say('piece', of, n)` with more after it. Read it with `SAID.of(value)` and `SAID.rest(value)`, and ask for it in SQL with `SAID.is('l.value', 'sent')` and `SAID.at(…)`. `{ marks: true }` where an app writes it on a line of a text: such a line is no words of its writer.
 3. Read `SAID.sent` where it is needed, never once as a file is loaded.
 
-One link says one thing. Several facts of one event are several links, each on a list or a field of its own, written one after the other and read back together (`answers.js`, `apps/3900164.changes.js`). A number, a time or another entity has a place of its own in the link (`num`, `entity_in`), where a question can find it.
+One link says one thing. Several facts of one event are several links, each on a list or a field of its own, written one after the other and read back together (`apps/6016312.answers.js`, `apps/3900164.changes.js`). A number, a time or another entity has a place of its own in the link (`num`, `entity_in`), where a question can find it.
 
 #SayWhatALinkIsAboutByAnEntity @Skills @MENCH @WhatLinksSay
 
@@ -157,11 +157,11 @@ What stays in the code is what is no decision: a type's number, a day in millise
 
 Whenever something on screen or in an email is given a color.
 
-Every color is an entity under @Colors, and how it looks is the value of the link that places it there: `#1f6bff, #5b93ff`, on a light page and on a dark one. Neither the sheet nor the page writes one: `colors.test.js` fails where one is.
+Every color is an entity under @Colors, and how it looks is the value of the link that places it there: `#1f6bff, #5b93ff`, on a light page and on a dark one. Neither the sheet nor the page writes one: `apps/7888518.test.js` fails where one is.
 
 - In `web/styles.css`, name it: `var(--blue)` is the entity born ColorBlue. A part of it is `color-mix(in srgb, var(--blue) 12%, transparent)`. White and black stand as they are over a picture and in a shadow.
 - On the server, where there is no sheet (an email): `colors.of('blue')`.
-- Use one there is. A new one is a line of `tray.js`, `{ handle: 'ColorTeal', name, cover, under: [['Colors', 17, '#0a7d7d, #4fc3c3']], bio }`, and one of `colors.test.json`.
+- Use one there is. A new one is a line of `tray.js`, `{ handle: 'ColorTeal', name, cover, under: [['Colors', 17, '#0a7d7d, #4fc3c3']], bio }`, and one of `apps/7888518.test.json`.
 
 #DrawInAColorOfMench @Skills @MENCH @Colors
 
@@ -177,7 +177,7 @@ What the server does by itself is a loop that Mench keeps for itself: an intent 
 
 Whenever Mench is to have a new app, page or tab.
 
-First see whether it needs code at all. An app that draws a form and lists what was written with it, or lists the intents that reference something, is said on Mench and nowhere else: https://mench.com/MakeAnAppWithoutCode says how, and https://mench.com/ShowTheSuppliesOrdered is one. What such an app cannot do yet is best added to `saidapp.js`, for all of them.
+First see whether it needs code at all. An app that draws a form and lists what was written with it, or lists the intents that reference something, is said on Mench and nowhere else: https://mench.com/MakeAnAppWithoutCode says how, and https://mench.com/ShowTheSuppliesOrdered is one. What such an app cannot do yet is best added to `apps/7938657.js`, for all of them.
 
 One that does need code is three things: an entity under the one born apps (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its handle in `DRAWN` (`apps/6287.js`), what the code has a page or a window for. Whether it is open is Mench's to say: placed under another group of AppStoreGroups than Live it is closed to everyone, with all it does, and under a superpower it is open to whoever was given that (`rights.js`). Only an app with a view, a page of its own (`page` in `DRAWN`), can stand in a left menu. Then give it its own files from the first day:
 
@@ -185,9 +185,9 @@ One that does need code is three things: an entity under the one born apps (laid
 2. The server's side goes in `apps/<id>.js`, as a function that is handed what it needs (`module.exports = ({ pool, q, pub }) => ({ … })`), required once in `server.js`. What its page reads is one line in `READS`: its address, under whom it answers (`anyone`, `member`, `here`: signed in on the site itself, `known`: a refusal for anybody else), and what it gives. What a member writes through it goes through one line in `DOORS`, its address under whom it opens to (`anyone`, `member`, `here`, `person`: signed in on the site, and no loop). Either gives back the answer, or throws what it has to say: `pub.Say` for a mistake, `pub.Refuse` for what is not theirs to do. `doors.test.js` holds that every address the page asks for is there and belongs to its app (`DOING`), so that an app that is closed is closed whole.
 3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
 4. Its tests go in `apps/<id>.test.js`. Say what it does in an intent of its own (https://mench.com/SayWhatAnAppDoesInAnIntent), how it does it in `apps/<id>.md`, and add its line to `apps/README.md`.
-5. Say what the number beside it counts: an entity born Count and a name under NumbersOfHowMany, or under NumbersThatWait for what waits for the member, with the app under it (both laid in `tray.js`, each with a line in `menucount.test.json`), and how it is counted in `menuCount` (`server.js`). An app with nothing to count stands under AppsWithoutANumber. `menucount.test.js` names a page that does neither, and so do the Test Cases of the site.
+5. Say what the number beside it counts: an entity born Count and a name under NumbersOfHowMany, or under NumbersThatWait for what waits for the member, with the app under it (both laid in `tray.js`, each with a line in `apps/7950527.test.json`), and how it is counted in `menuCount` (`server.js`). An app with nothing to count stands under AppsWithoutANumber. `apps/7950527.test.js` names a page that does neither, and so do the Test Cases of the site.
 
-An app that is a tab of another (Licenses, in Listings) is all of the above, with its entity placed in the row of tabs of that app (`ROWS` in `menus.js` names each) and nothing in the code to say so. Its own address then leads to the tab, and taken out of there it is an app by itself. One that is an app by itself as well (Calendar, in Tasks) stands under TabsThatStandAlone too, one shown only while it has something under TabsWhileThereAreAny. What an app opens on is listed the same way, under AppsThatOpenOnAnIntent and AppsThatOpenOnAnEntity. A tab that is only a part of its app (a kind of person, in People) is an entry of that menu and nothing more: `partAt('people')` says which one the address opens, and `partNums` keeps the number each shows.
+An app that is a tab of another (Licenses, in Listings) is all of the above, with its entity placed in the row of tabs of that app (`ROWS` in `apps/7748583.js` names each) and nothing in the code to say so. Its own address then leads to the tab, and taken out of there it is an app by itself. One that is an app by itself as well (Calendar, in Tasks) stands under TabsThatStandAlone too, one shown only while it has something under TabsWhileThereAreAny. What an app opens on is listed the same way, under AppsThatOpenOnAnIntent and AppsThatOpenOnAnEntity. A tab that is only a part of its app (a kind of person, in People) is an entry of that menu and nothing more: `partAt('people')` says which one the address opens, and `partNums` keeps the number each shows.
 Until the number is known the files may carry a working name at the root. Rename them before the work is called done.
 
 #AddAnAppToMench @Skills @MENCH @apps
@@ -196,14 +196,14 @@ Until the number is known the files may carry a working name at the root. Rename
 
 Whenever somebody is to choose or read from a list: a menu, tabs, a filter, the columns of a table, the states of a thing, a dropdown.
 
-`menus.typed.test.js` fails where one is typed in the page.
+`apps/7748583.typed.test.js` fails where one is typed in the page.
 
 1. Lay the menu and its new entries in `tray.js`: the menu under its app's group, which stands under @Menus, each entry under the menu with its place in it. An entry that is there already is a line under `links`.
-2. Say what the code calls each choice, and nothing else: `{ TheMenu: { key: 'TheHandleOfTheEntry' } }`, an app's own in `apps/<id>.menus.js`, one of several apps or none in `menus.js`. `_: 'names'` where the page asks for one name at a time (`menuSay`), `_: 'tips'` where it says the descriptions. A choice with choices of its own is `['ItsHandle', { key: 'Handle' }]`. A choice that stands for a number (3 hours, the last 30 days, 7 am) is not named at all: `_: 'values'`, and its key is the value of the link that places it, so whoever places another there with its number offers one more. `7, default` is the one that holds where nothing was chosen. Where the code knows none of them (`_: 'all'`), whichever entity stands there is a choice, and its key is its number.
+2. Say what the code calls each choice, and nothing else: `{ TheMenu: { key: 'TheHandleOfTheEntry' } }`, an app's own in `apps/<id>.menus.js`, one of several apps or none in `apps/7748583.js`. `_: 'names'` where the page asks for one name at a time (`menuSay`), `_: 'tips'` where it says the descriptions. A choice with choices of its own is `['ItsHandle', { key: 'Handle' }]`. A choice that stands for a number (3 hours, the last 30 days, 7 am) is not named at all: `_: 'values'`, and its key is the value of the link that places it, so whoever places another there with its number offers one more. `7, default` is the one that holds where nothing was chosen. Where the code knows none of them (`_: 'all'`), whichever entity stands there is a choice, and its key is its number.
 3. On the page, by the handle the menu was born with, and each time it is drawn, never once as a file is loaded: `menuPairs('X', { key: extra }, { key: [values] })` gives the key, the name (safe for HTML) and the extra of each choice; `menuOpts('X', now)` the options of a select; `menuHeads('X')` the headings of a table and `menuCells('X', { key: html })` one row of it in the same order; `menuSay('X', key, ...values)` one name, as plain text; `menuChoices('X')` the choices whole, each with `key, name, cover, about, handle, kids`. For a tree, `menuKids(...)` gives the entries: decide what a press does by `e.k`. An entry with no `k` was placed there by somebody since: draw it where a press can mean something (it is referenced). The menu's own title is `W('X')`.
 4. Type no title in the page: not the menu's, not an entry's.
 5. Never place a menu under an app's own entity: what stands there often means something else (the reservations under Reservations).
-6. An entry of a dropdown (on an entity, an intent, a link) is an entity placed under that dropdown, named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
+6. An entry of a dropdown (on an entity, an intent, a link) is an entity placed under that dropdown, named in `DOES` or `BORN_DOES` of `apps/31912.js`, with who may in `mayDo` (`page/managing.js`).
 
 The trees are part of the legend (`LEGEND.tree` on the page, `(await legend()).tree` on the server), kept in memory: sort a menu on Mench, rename an entry or take one out, and every page follows within seconds.
 
