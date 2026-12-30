@@ -21,6 +21,6 @@ test('a line says who somebody is and what they are tied to, and never the kind 
   assert.ok(html.includes('1 reservation · 1 listing') && html.includes('3 reservations · 2 listings')); assert.ok(!html.includes('pfkind') && !html.includes('[picture]'));
 });
 test('every kind of person the server brings has its tab, by the name the server calls it', () => {
-  const [, are] = portfolio.match(/const PEOPLE = \[([^\]]+)\]/); assert.deepStrictEqual(Object.keys(MENUS.PeopleTabs).sort(), are.split(',').map(s => s.trim().slice(1, -1)).sort());
+  const [, are] = portfolio.match(/const PEOPLE = \[([^\]]+)\]/); assert.deepStrictEqual(Object.keys(MENUS.PeopleTabs).filter(k => k !== 'Leads').sort(), are.split(',').map(s => s.trim().slice(1, -1)).sort());      // (whom somebody wants to win is no record of a PMS)
 });
 console.log('people: ' + passed + ' tests passed');

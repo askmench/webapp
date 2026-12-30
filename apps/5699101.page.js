@@ -5,21 +5,24 @@
   views.people = async () => {
     document.title = W('People') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    pf.p.kind = partAt('people'); pf.p.seq++;
-    const r = await get(pfPeopleUrl(0));
+    pf.p.kind = partAt('people'); pf.p.seq++; if (pf.p.kind === 'Leads') return plPage();      // (apps/5699101.page.leads.js: they are no records of a PMS)
+    const r = await get(pfPeopleUrl(0)); if (r && r.none) for (const k of r.kinds) partNums[k.kind] = k.n;
     if (r && r.loading) return pfLoading('People', 'people', r);
     if (!r || r.none) return pfNone('People');
-    pfPeopleTake(r, false, 0);
+    pfPeopleTake(r, false, 0); return pfPeopleFrame(pfPeopleFilters(), pfPeopleList());
+  };
+  // what every tab stands in: the search, the line of filters under it, and the list
+  function pfPeopleFrame(line, list) {
     ready = () => { const i = $('pfpq'); if (i) i.value = pf.p.q; };
     return appHead('People') + '<div class="pf"><div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="pfpq" class="field" placeholder="' + Hx('SaySearchByNameEmailOrPhone2ivn', "Search by name, email or phone") + '" aria-label="' + Hx('SaySearchThePeople', "Search the people") + '" autocomplete="off"></div>'
-      + '<div id="pfpline">' + pfPeopleFilters() + '</div></div><div id="pfplist">' + pfPeopleList() + '</div></div>';
-  };
+      + '<div id="pfpline">' + line + '</div></div><div id="pfplist">' + list + '</div></div>';
+  }
   const pfPeopleUrl = skip => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&views=' + encodeURIComponent(pfPeopleViews()) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip;
   const pfPeopleViews = () => Object.entries(pf.p.views).map(([k, v]) => k + ':' + v).join(',');
   // (which of a tab's people are shown is the server's to say the first time; from then on it stays as it was, whatever is switched)
   const pfPeopleTake = (r, more, skip) => { for (const k of r.kinds) partNums[k.kind] = k.n;
     Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, view: r.view || '', bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can }); if (PFP_SWITCHED.includes(pf.p.kind)) pf.p.views[pf.p.kind] = r.view || 'all'; };
-  // how many each tab holds, where Projects is the one that is open and nobody read the people yet (partsDrawn, page/menucount.js): asked for past the last of them, so none of them is sent
+  // how many each tab holds, where Projects is the one that is open and nobody read the people yet (partsDrawn, page/menucount.js), or Leads: asked for past the last of them, so none of them is sent
   async function pfPeopleNums(tries = 0) {
     const r = await ask(pfPeopleUrl(1e6)); if (r && r.loading && tries < 20) { await new Promise(done => setTimeout(done, 1500)); return pfPeopleNums(tries + 1); }
     if (!r) throw new Error('not answered'); for (const k of r.kinds || []) partNums[k.kind] = k.n;
@@ -79,6 +82,7 @@
     return r;
   }
   async function pfPeopleLoad(more) {
+    if (pf.p.kind === 'Leads') { if (!more) plOthers(); return plLoad(more); }
     const s = pf.p, seq = ++s.seq, skip = more ? s.skip + 60 : 0, r = await ask(pfPeopleUrl(skip));
     if (seq !== s.seq || !r || !$('pfplist')) return;
     if (r.loading) { setTimeout(() => { if (seq === s.seq) pfPeopleLoad(more); }, 1200); return; }

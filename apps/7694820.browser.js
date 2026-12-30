@@ -93,16 +93,17 @@
     return out;
   }
   const columnOf = ref => { let n = 0; for (const c of (/^[A-Z]+/.exec(ref) || [''])[0]) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
-  function sheetRows(xml, { shared = [], days = new Set(), from = 0 } = {}) {
-    const out = [];
+  // the rows of a sheet that hold something. `places`, where somebody hands over a list, is given the number each of them has in the sheet
+  function sheetRows(xml, { shared = [], days = new Set(), from = 0, places = [] } = {}) {
+    const out = []; let line = 0;
     for (const row of String(xml).matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-      const cells = []; let next = 0;
+      const cells = []; let next = 0; line = Number(attr(row[0].slice(0, row[0].indexOf('>')), 'r')) || line + 1;
       for (const c of (row[1] || '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const ref = attr(c[1], 'r'), at = ref ? columnOf(ref) : next, type = attr(c[1], 't').replace(/^n$/, ''), inside = c[2] || '', v = type === 'inlineStr' ? '' : told(inside, 'v'), n = v.trim() ? Number(v) : NaN; next = at + 1; if (at < 0 || at > 16383) continue;
         const says = type === 's' ? shared[n] || '' : type === 'inlineStr' ? told(inside, 't') : type === 'b' ? (v ? (n ? 'TRUE' : 'FALSE') : '') : type === 'e' ? '' : type || isNaN(n) ? v : days.has(Number(attr(c[1], 's'))) ? dayText(n, from) : String(Number(n.toPrecision(15)));
         if (says.trim()) cells[at] = says.replace(/\s+/g, ' ').trim();
       }
-      if (cells.length) out.push(cells);
+      if (cells.length) { out.push(cells); places.push(line); }
     }
     return out;
   }
@@ -112,11 +113,22 @@
     const at = widest < 2 ? -1 : rows.slice(0, 12).findIndex(r => { const c = held(r); return c.length > 1 && c.length >= widest * 0.6 && c.every(x => x.length <= 80 && !/^[-+$€£(]?[\d.,:/ -]+%?\)?$/.test(x)) && new Set(c).size === c.length; }), names = at < 0 ? [] : rows[at];
     return rows.map((r, i) => i === at ? '' : at < 0 || i < at ? held(r).join(' | ') : Array.from(r, (x, k) => x ? (names[k] ? names[k] + ': ' : '') + x : '').filter(Boolean).join('; ')).filter(Boolean).join('\n');
   }
-  async function bookText(get) {
+  // the sheets of a book, each with its rows and the number of each: [{ name, rows: [[cell]], at }]. A hidden one is left out
+  async function bookRows(get) {
     const book = await get('xl/workbook.xml'), at = leads(await get('xl/_rels/workbook.xml.rels'), 'xl/'), from = /<workbookPr\b[^>]*date1904="(?:1|true)"/.test(book) ? 1462 : 0, days = dayLooks(await get('xl/styles.xml')), out = [];
     const shared = [...(await get('xl/sharedStrings.xml')).matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(m => told((m[1] || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''), 't')), sheets = [...book.matchAll(/<sheet\b[^>]*>/g)].map(m => m[0]).filter(t => !/hidden/i.test(attr(t, 'state')));
-    for (const t of sheets) { const words = tableText(sheetRows(await get(at.get(attr(t, 'r:id')) || ''), { shared, days, from })); if (words) out.push((sheets.length > 1 ? '## ' + attr(t, 'name') + '\n\n' : '') + words); }
-    return out.join('\n\n');
+    for (const t of sheets) { const places = []; out.push({ name: attr(t, 'name'), rows: sheetRows(await get(at.get(attr(t, 'r:id')) || ''), { shared, days, from, places }), at: places }); }
+    return out;
+  }
+  async function bookText(get) { const sheets = await bookRows(get); return sheets.map(x => ({ name: x.name, words: tableText(x.rows) })).filter(x => x.words).map(x => (sheets.length > 1 ? '## ' + x.name + '\n\n' : '') + x.words).join('\n\n'); }
+  // The rows of a table written as text, its cells kept apart by the mark that stands most often in its first line (a comma, a semicolon or a tab). A cell in quotation marks may hold that mark, a line break,
+  // and a quotation mark written twice. An empty row is left out; `places` as for a sheet
+  function csvRows(text, places = []) {
+    const t = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), first = t.slice(0, 20000).replace(/"[^"]*"/g, '').split('\n').find(l => l.trim()) || '', mark = [',', ';', '\t'].map(m => [m, first.split(m).length]).sort((a, b) => b[1] - a[1])[0][0], out = [[]]; let at = '', inside = false;
+    for (let i = 0; i < t.length; i++) { const c = t[i];
+      if (inside) { if (c !== '"') at += c; else if (t[i + 1] === '"') { at += '"'; i++; } else inside = false; }
+      else if (c === '"' && !at.trim()) { inside = true; at = ''; } else if (c === mark || c === '\n') { out[out.length - 1].push(at.trim()); at = ''; if (c === '\n') out.push([]); } else at += c; }
+    out[out.length - 1].push(at.trim()); return out.filter((r, i) => r.some(Boolean) && places.push(i + 1));
   }
 
   /* ---------- a presentation: ppt/presentation.xml and its slides ---------- */
@@ -337,6 +349,17 @@
     return { text, pages: pages.length, why: '' };
   }
 
+  /* ---------- a file that holds a table ---------- */
+  // { sheets: [{ name, rows, at }], why }: the sheets of an Excel file, or the one table of a file of text; `at` is the number each row has there. `why` as read says it, and 'empty' where no row holds anything
+  async function tables(file, lib) {
+    if (file.size > MOST.file) return { sheets: [], why: 'large' }; const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    if (head[0] === 0xD0 && head[1] === 0xCF) return { sheets: [], why: 'olddoc' };
+    if (head[0] === 0x50 && head[1] === 0x4B) {
+      const list = new Map((await lib.zipList(file).catch(() => [])).map(e => [e.name, e])), had = { left: MOST.inflated }, get = async name => { const e = list.get(name); return e ? bytesText(await whole((await lib.zipStream(file, e)).getReader(), had)) : ''; }; if (!list.has('xl/workbook.xml')) return { sheets: [], why: 'kind' };
+      try { const sheets = (await bookRows(get)).map(x => ({ ...x, rows: x.rows.map(r => Array.from(r, c => c || '')) })).filter(x => x.rows.length); return { sheets, why: sheets.length ? '' : 'empty' }; } catch (e) { if (e && e.code === 'large') return { sheets: [], why: 'large' }; throw e; } }
+    const u8 = new Uint8Array(await file.arrayBuffer()); if (!looksText(u8)) return { sheets: [], why: 'kind' }; const at = [], rows = csvRows(bytesText(u8), at); return { sheets: rows.length ? [{ name: '', rows, at }] : [], why: rows.length ? '' : 'empty' };
+  }
+
   /* ---------- one file ---------- */
   // { kind, title, text, pages, why }. `lib` is My Data's reader (apps/7663199.browser.js): a .zip opened where it lies, tags as lines.
   // why: 'large', 'kind' (not a file this reads), 'olddoc' (.doc, .xls, .ppt), 'locked', 'scan', 'none', 'empty'
@@ -361,5 +384,5 @@
   // A document's words as its parts: none longer than a part holds, cut where a paragraph ends. { parts, over } (over: how many more there were)
   function partsOf(text, lib) { const all = lib.pieces(text, MOST.each); return { parts: all.slice(0, MOST.parts), over: Math.max(0, all.length - MOST.parts) }; }
 
-  return { MOST, bytesText, looksText, wordy, unent, htmlDoc, docxText, dayLooks, sheetRows, tableText, slideText, cmap, val, pdfText, read, partsOf };
+  return { MOST, bytesText, looksText, wordy, unent, htmlDoc, docxText, dayLooks, sheetRows, bookRows, csvRows, tables, tableText, slideText, cmap, val, pdfText, read, partsOf };
 });

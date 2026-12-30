@@ -1,7 +1,7 @@
   /* A new teammate: somebody with no account yet is given one, and a place in a space, in one window (apps/5734145.js, `teammate`). It opens from a space's people and from People, for whoever may
      (@MayAddTeammates). Who has an account already is said to, and is added like any member. It ends on how they log in, in words that are sent from the member's own phone or mailbox: the site
      itself writes to nobody here.
-       newTeammate({ space, typed, done })     space: the one it begins with; typed: a name, an email address or a phone number that was typed already; done: what the page it was opened from does once somebody was added */
+       newTeammate({ space, typed, done })     space: the one it begins with; typed: a name, an email address or a phone number that was typed already, or what is known of them, { name, email, phone }; done: what the page it was opened from does once somebody was added, with { handle } */
   const mateNow = { space: '', done: null, made: null };      // the space the last one went to is the one the next begins with
   newTeammate = windowOnce(newTeammate);
   async function newTeammate({ space = '', typed = '', done = null, again = false } = {}) {
@@ -9,23 +9,23 @@
     const r = await get('/api/spaces').catch(() => null); if (!wsSeen || !ws.busy) spacesTake(r, ws.n);
     const list = spacesList().filter(w => w.runs && !w.shut && !spacesAway(w)), at = String(space || mateNow.space).toLowerCase(), title = Tx('SayNewTeammate', "New teammate"); if (!again) mateNow.done = done;
     if (!list.length) return dialog(title, icon('user-plus'), '<p class="say">' + Hx('SayYouRunNoSpaceYetMakeOneFirstThenAddPeopleToI7qzc', "You run no {space} yet. Make one first, then add people to it.") + '</p>' + dlgEnd(''), {});
-    const say = typed.trim(), mail = /\S@\S+\.\S/.test(say), tel = !mail && /^[+(\d][\d\s().-]{6,}$/.test(say), roles = menuPairs('TeamRoles').filter(([k]) => k === 'member' || k === 'admin').sort((a, b) => (a[0] === 'admin') - (b[0] === 'admin'));
+    const say = String(typed).trim(), mail = /\S@\S+\.\S/.test(say), known = typed && typeof typed === 'object' ? typed : { [mail ? 'email' : /^[+(\d][\d\s().-]{6,}$/.test(say) ? 'phone' : 'name']: say }, roles = menuPairs('TeamRoles').filter(([k]) => k === 'member' || k === 'admin').sort((a, b) => (a[0] === 'admin') - (b[0] === 'admin'));
     dialog(title, icon('user-plus'),
-      fl('mt_name', Tx('SayName', "Name"), '<input class="field" id="mt_name" name="name" maxlength="80" autocomplete="off" autocapitalize="words" value="' + esc(mail || tel ? '' : say) + '">')
-      + fl('mt_email', Tx('SayEmailAddress', "Email address"), '<input class="field" id="mt_email" name="email" type="email" inputmode="email" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(mail ? say : '') + '">')
-      + fl('mt_phone', Tx('SayPhoneNumber', "Phone number"), '<input class="field" id="mt_phone" name="phone" type="tel" inputmode="tel" maxlength="40" autocomplete="off" value="' + esc(tel ? say : '') + '">', Hx('SayOneOfTheTwoIsEnoughTheyLogInWithEitherByACod0lvs', "One of the two is enough. They log in with either, by a code we send them."))
+      fl('mt_name', Tx('SayName', "Name"), '<input class="field" id="mt_name" name="name" maxlength="80" autocomplete="off" autocapitalize="words" value="' + esc(known.name || '') + '">')
+      + fl('mt_email', Tx('SayEmailAddress', "Email address"), '<input class="field" id="mt_email" name="email" type="email" inputmode="email" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(known.email || '') + '">')
+      + fl('mt_phone', Tx('SayPhoneNumber', "Phone number"), '<input class="field" id="mt_phone" name="phone" type="tel" inputmode="tel" maxlength="40" autocomplete="off" value="' + esc(known.phone || '') + '">', Hx('SayOneOfTheTwoIsEnoughTheyLogInWithEitherByACod0lvs', "One of the two is enough. They log in with either, by a code we send them."))
       + fl('mt_space', Tx('SaySpace', "{Space}"), '<select class="field" id="mt_space" name="space"><option value="">' + Hx('SayChooseASpace', "Choose {a space}") + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '"' + (w.handle.toLowerCase() === at ? ' selected' : '') + '>' + '\u2003'.repeat(w.depth) + esc(w.name) + '</option>').join('') + '</select>', Hx('SayTheyHaveAccessToItAndToEverySpaceUnderIt1he5', "They have access to it and to every {space} under it."))
       + fl('mt_role', Tx('SayRole', "Role"), '<select class="field" id="mt_role" name="role">' + roles.map(([k, name]) => '<option value="' + k + '">' + name + '</option>').join('') + '</select>')
       + dlgEnd(Tx('SayAddTeammate', "Add teammate")), { save: 'teammate' });
   }
-  const mateAfter = r => { if (r && r.now && spacesTake(r.now, ws.n)) spacesDraw(); const w = spacesBy(ws.open); if (w && document.querySelector('.wstree')) spaceLook(w); if (mateNow.done) mateNow.done(); };
+  const mateAfter = r => { if (r.now && spacesTake(r.now, ws.n)) spacesDraw(); const w = spacesBy(ws.open); if (w && document.querySelector('.wstree')) spaceLook(w); if (mateNow.done) mateNow.done(r); };
   saves.teammate = async (form, d) => {
     const w = spacesList().find(x => x.handle === d.get('space')); if (!w) return Tx('SayChooseASpace', "Choose {a space}");
     const role = d.get('role'), r = await post('/api/spaces', { do: 'teammate', space: w.handle, name: d.get('name'), email: d.get('email'), phone: d.get('phone'), role, list: true });
     if (r.there) {      // nobody is given a second account
       if (r.already) return Tx('SayIsInAlready41ih', "{} is in {} already", r.there.name, w.name);
       if (!(await sure(Tx('SayAddTo28a3', "Add {} to {}?", r.there.name, w.name), Tx('SayAdd', "Add"), r.ask, true))) return r.ask;
-      $('dlg').close(); mateNow.space = w.handle; await spaceAdd(w, { k: 'member', handle: r.there.handle, name: r.there.name, role }); return void mateAfter();
+      $('dlg').close(); mateNow.space = w.handle; await spaceAdd(w, { k: 'member', handle: r.there.handle, name: r.there.name, role }); return void mateAfter({ handle: r.there.handle });
     }
     if (!r.ok) return r.error || '';
     mateNow.space = w.handle; mateNow.made = r; mateAfter(r); mateSay(r);

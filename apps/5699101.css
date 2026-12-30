@@ -36,3 +36,51 @@
   .pfp { cursor: pointer; transition: background-color .12s ease; }
   .pfp:hover { background: var(--hover); }
 }
+/* Leads (apps/5699101.page.leads.js): nobody in it yet, one in the list, one in its window, and a list that is brought in */
+.plstart { display: grid; gap: 6px; max-width: 760px; padding: 28px 16px 40px; }
+.plstart h2 { margin: 0; font-size: 22px; }
+.plstart p { margin: 0; color: var(--muted); line-height: 1.5; }
+.plways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; margin-top: 14px; }
+.plway { display: grid; gap: 4px; justify-items: start; align-content: start; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.plway:hover { border-color: var(--ink); background: var(--soft); }
+.plway:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.plway :is(.ic, i) { width: 22px; height: 22px; margin-bottom: 6px; fill: currentColor; font-size: 20px; }
+.plway b { font-size: 16px; }
+.plway small { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.plnext { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.plnext .ic { width: 13px; height: 13px; fill: currentColor; }
+.plnext.due { color: var(--red); font-weight: 600; }
+.plstage { flex: none; width: 138px; margin-right: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.plstage:hover { border-color: var(--ink); }
+.plform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+.plform .fl:has(textarea) { grid-column: 1 / -1; }
+.plform .field { width: 100%; min-width: 0; box-sizing: border-box; }
+.plfoot { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.pldoes { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: -8px; }
+.plform:focus { outline: none; }
+.plwin { display: grid; gap: 14px; min-width: 0; }
+.plwin h3 { margin: 4px 0 -6px; font-size: 15px; }
+.pldrop { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 26px 16px; border: 1.5px dashed var(--line); border-radius: 14px; cursor: pointer; }
+.pldrop:hover, .pldrop.over { border-color: var(--ink); background: var(--soft); }
+.pldrop:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pldrop > :is(.ic, i) { width: 24px; height: 24px; fill: currentColor; font-size: 22px; }
+.pldrop span { display: grid; gap: 2px; }
+.pldrop small { color: var(--muted); font-size: 13px; }
+.pldrop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.plfrom { display: flex; align-items: center; gap: 10px; margin: 0; }
+.plfrom span { display: grid; flex: 1; min-width: 0; }
+.plfrom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plfrom small { color: var(--muted); }
+.plfrom > :is(.ic, i) { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.plmap, .plpre, .plwhy { display: grid; margin: 0; padding: 0; list-style: none; }
+.plmap { max-height: 38vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.plmap li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 40%); gap: 12px; align-items: center; padding: 7px 12px; }
+.plmap li + li { border-top: 1px solid var(--line); }
+.plmap span { display: grid; min-width: 0; }
+.plmap b, .plmap small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plmap small, .plmap .off b { color: var(--muted); font-weight: 400; }
+.plpre { gap: 8px; }
+.plpre li { display: grid; padding: 8px 12px; border-radius: 10px; background: var(--soft); }
+.plpre small { color: var(--muted); overflow-wrap: anywhere; }
+.plwhy { gap: 4px; max-height: 30vh; overflow: auto; color: var(--muted); font-size: 14px; }
+@media (max-width: 640px) { .plform { grid-template-columns: minmax(0, 1fr); } .pfpl:has(.plstage) { flex-wrap: wrap; padding-bottom: 10px; } .pfpl:has(.plstage) .pfp { flex: 1 1 100%; padding-bottom: 4px; } .plstage { margin: 0 0 0 68px; } .pfpl .plnext { align-self: start; margin-top: 3px; } }

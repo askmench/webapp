@@ -1,0 +1,172 @@
+// App 5699101 on mench.com: People (@People): Leads, its tab of whom a member wants to win. What Mench is, in full: https://mench.com/about
+'use strict';
+/* A lead is somebody, or a company, that a member would like as a teammate, a homeowner or a guest, and has not won yet.
+
+     what it is      one intent of whoever brought it in, kept to a space, and there to whoever opens it and to none of the spaces under it (@Leads stands under @OnlyThisSpace), or to them alone. Its title says who it is, the words under it are the
+                     details, and on lines of their own stand @Leads, what they would be (one of @LeadKinds), where they are (@LeadPlace), the page they were found on (@LeadLink), the day of the next step
+                     (@LeadNextStep) and how they came in (@LeadSource). So a form or an AI model that writes such an intent has made a lead, and what is said of one is a reply to it
+     how to reach    an email address and a phone number are no words of it: each is noted beside the intent on a private list (@LeadEmail, @LeadPhone; listed.js). No list, History, download or AI
+                     model is told them. Whoever reads the lead is, signed in on the site
+     how it stands   the list it was put on last, one of @LeadStages; on none of them it is new
+     one of each     somebody who is there already in that space, by the same email address, phone number or web page, or by the same name and place where one of the two has none of those, is left as they
+                     are: a list brought in twice adds nobody twice
+
+   A list is read in the browser (apps/7694820.browser.js, tables), and only its rows are sent, some at a time. What a cell holds that does not fit its column is left out and said, by the number of its row. Nothing
+   of the file is kept. The site itself writes to no lead. */
+const mench = require('../interactions'), spaces = require('../spaces'), sitekey = require('../sitekey'), often = require('../often'), together = require('../together'), zones = require('../zones');
+const Sx = require('../say');
+const { dayOf } = require('./20144');
+const { MENTION, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids');
+const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = s => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
+
+// what the code calls each thing, and the handle it was born with
+const KINDS = ['TeamUsers', 'HomeOwners', 'Guests'], STAGES = { new: 'LeadNew', contacted: 'LeadContacted', talks: 'LeadInConversation', won: 'LeadWon', lost: 'LeadNotNow' }, OPENS = ['new', 'contacted', 'talks'];
+const FIELDS = { place: 'LeadPlace', link: 'LeadLink', next: 'LeadNextStep', from: 'LeadSource' }, WAYS = { email: 'LeadEmail', phone: 'LeadPhone' }, APART = ['Skill', 'Loops', 'AppPage'];      // (a skill, a loop or a page that speaks of leads is none)
+const BORN = ['Leads', ...KINDS, ...Object.values(STAGES), ...Object.values(FIELDS), ...Object.values(WAYS)];
+const MOST = require('../numbers')({ rows: 'LeadsBroughtInAtOnce', list: 'LeadsInOneList', hour: 'LeadsAddedAnHour', shown: 'PeopleOnAPage', bytes: ['LargestListInMB', 1048576], text: 'CharactersInAnImportedField' });
+
+/* ---------- pure ---------- */
+// what somebody typed names nobody and leads nowhere; the details keep their lines
+const inert = v => one(v).replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b'), linesOf = v => String(v ?? '').replace(/\u0000/g, '').replace(/\r\n?/g, '\n').split('\n').map(inert).filter(Boolean);
+const plain = s => one(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const siteOf = link => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+/** What was typed of one, or stands in a row: { f, bad: [[the field, what is wrong with it]] }. A lead has a name, a way to reach them, a place or a web page: `none` says it has nothing of these */
+function read(values = {}) {
+  const f = {}, bad = [], typed = k => one(values[k]), say = v => v.slice(0, 80);
+  if (typed('name')) f.name = typed('name').slice(0, 120);
+  if (typed('email')) { const e = sitekey.email(typed('email')); if (e) f.email = e; else bad.push(['email', Sx('SayIsNotAnEmailAddress9g36', "{} is not an email address", say(typed('email')))]); }
+  if (typed('phone')) { const v = typed('phone'); if ((v.match(/\d/g) || []).length >= 5) f.phone = sitekey.phone(v) || v.slice(0, 60); else bad.push(['phone', Sx('SayIsNotAPhoneNumber21jk', "{} is not a phone number", say(v))]); }
+  if (typed('place')) f.place = typed('place').slice(0, 200);
+  if (typed('link')) { const v = /^[a-z][a-z0-9+.-]*:/i.test(typed('link')) ? typed('link') : 'https://' + typed('link'); if (/^https?:\/\/[^\s"<>]+\.[^\s"<>]+$/i.test(v) && siteOf(v)) f.link = v.slice(0, 1000); else bad.push(['link', Sx('SayIsNotAWebAddress7wr0', "{} is not a web address", say(typed('link')))]); }
+  if (typed('next')) { const d = dayOf(typed('next')); if (d) f.next = d; else bad.push(['next', Sx('SayIsNotADaySuchAs202701316ayq', "{} is not a day, such as 2027-01-31", say(typed('next')))]); }
+  const details = linesOf(values.details).join('\n').slice(0, MOST.text); if (details) f.details = details;
+  return { f, bad, none: !['name', 'email', 'phone', 'place', 'link'].some(k => f[k]) };
+}
+/** what a lead is called: who it is, else where, else the page; and where it only has a way to be reached, that nobody knows their name yet */
+const titleOf = f => f.name || f.place || (f.link && siteOf(f.link)) || Sx('SayNoNameYet', "No name yet");
+/** The words of a lead. `at`: the handles its lines name; `more`: the lines somebody wrote in it besides; `keeps`: the ones that say who reads it */
+const textOf = (f, { kind, from, at, more = [], keeps }) => [inert(titleOf(f)), ...(f.details ? ['', f.details] : []), '', '@' + at.Leads, '@' + at[kind], ...(f.place ? ['@' + at.LeadPlace + ' ' + inert(f.place)] : []), ...(f.link ? ['@' + at.LeadLink + ' ' + f.link] : []),
+  ...(f.next ? ['@' + at.LeadNextStep + ' ' + f.next] : []), ...(from ? ['@' + at.LeadSource + ' ' + inert(from).slice(0, 120)] : []), ...more, ...keeps].join('\n');
+const LINE = /^\s*[;:_+.,]?[@#]([A-Za-z0-9_.]+)/;      // a line that opens with a reference
+/** the title and the details of a lead, out of its words: whatever is no line of a reference */
+function saidIn(text) { const [title, ...rest] = String(text || '').split('\n'); return { title: one(title), details: rest.filter(l => !LINE.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim() }; }
+/** Who of those that are there somebody is. A lead: { email, phone, link, title, place } */
+function finder(there) {
+  const by = new Map(), put = (k, x) => { if (k && !by.has(k)) by.set(k, x); }, ways = x => [x.email && 'e' + low(x.email), x.phone && 'p' + (sitekey.phone(x.phone) || x.phone.replace(/\D/g, '')), x.link && 'l' + low(x.link).replace(/\/+$/, '')].filter(Boolean), called = x => 'n' + plain(x.title) + '|' + plain(x.place);
+  const add = x => { for (const k of ways(x)) put(k, x); const c = called(x), had = by.get(c); if (!had || (ways(had).length && !ways(x).length)) by.set(c, x); }; there.forEach(add);
+  return { add, find: x => ways(x).map(k => by.get(k)).find(Boolean) || (y => (y && (!ways(x).length || !ways(y).length) ? y : null))(by.get(called(x))) };
+}
+
+/* `reads`: whose intents a member may read, as SQL for the intent p with the values it takes; `mine`: the spaces they open, lightly (apps/5734145.js, brief); `brings`: the ones their homes came in for; `remove`: an intent taken back (apps/31912.js) */
+module.exports = ({ q, pool, pub, born, reads, mine, brings = async () => [], remove, now = Date.now, log = () => {} }) => {
+  const adds = often(() => MOST.hour, { now }), HOLDS = 8000, kept = new Map();      // what a member reads, held for a moment: the numbers of the tabs, the filters and each letter of a search go by it
+  const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
+  // every entity a lead is written with, by the handle it was born with: its number, and what it goes by today. Null until Mench holds them all
+  let names = null;
+  async function ids() {
+    const t = await born.idsOf(q, [...BORN, ...APART]), of = b => N(t[b.toLowerCase()]); if (BORN.some(b => !of(b))) return null;
+    if (!names || now() - names.at > 60000) names = { at: now(), of: new Map((await mench.entities(q, { id: BORN.map(of) }, 'id, handle')).map(u => [N(u.id), u.handle])) };
+    return { of, at: Object.fromEntries(BORN.map(b => [b, names.of.get(of(b))])), apart: APART.map(of).filter(Boolean), stages: new Map(Object.entries(STAGES).map(([k, b]) => [of(b), k])), kinds: new Map(KINDS.map(b => [of(b), b])), fields: new Map(Object.entries(FIELDS).map(([k, b]) => [of(b), k])), ways: new Map(Object.entries(WAYS).map(([k, b]) => [of(b), k])) };
+  }
+  const changed = () => kept.clear();
+
+  /** Every lead this member may read, the newest first. `reach`: how to reach them is for a person signed in on the site */
+  async function load(me, t, fresh = false) {
+    const had = kept.get(me.id); if (had && !fresh && now() - had.at < HOLDS) return had.list;
+    const may = reads(me), rows = await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, if: `p.id IN (SELECT o.intent_in FROM mench.links o WHERE o.type = ${MENTION} AND o.entity_in = :leads AND o.entity_out IS NULL AND o.intent_out IS NULL) AND ${may.sql}
+      AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.entity_in = ANY(:apart::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL)`, given: { leads: t.of('Leads'), apart: t.apart, ...may.given } }, 'p.id, p.hashtag, p.body, p.creator, c.time', 'p.id DESC');
+    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), h: r.hashtag, by: N(r.creator), time: new Date(r.time).toISOString(), ...saidIn(r.body), kind: '', stage: 'new', spaces: [] }])), some = [...by.keys()], reach = !me.viaKey && !me.viaLoop;
+    for (const l of some.length ? await mench.links(q, { intent_in: some, type: [MENTION, INCLUDES_ANY], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.type, l.value', 'l.id') : []) {
+      const x = by.get(N(l.intent_in)), e = N(l.entity_in), v = one(l.value); if (N(l.type) === INCLUDES_ANY) x.spaces.push(e); else if (t.kinds.has(e)) x.kind = x.kind || t.kinds.get(e); else if (t.fields.has(e) && v) x[t.fields.get(e)] = v; }
+    for (const l of some.length ? await mench.links(q, { with: { c: 'id' }, intent_in: some, type: LISTED, entity_out: [...t.stages.keys(), ...t.ways.keys()] }, 'l.id, l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
+      const x = by.get(N(l.intent_in)), e = N(l.entity_out); if (t.stages.has(e)) Object.assign(x, { stage: t.stages.get(e), stood: N(l.id), since: new Date(l.time).toISOString(), became: N((/^@(\d+)/.exec(l.value || '') || [])[1]) || undefined }); else if (reach) { x[t.ways.get(e)] = l.value; (x.said = x.said || {})[t.ways.get(e)] = N(l.id); } }
+    const list = [...by.values()].filter(x => x.kind); kept.set(me.id, { at: now(), list }); if (kept.size > 200) kept.delete(kept.keys().next().value); return list;
+  }
+  const hay = x => x.hay || (x.hay = plain([x.title, x.place, x.link && siteOf(x.link), x.from, x.email, x.details].filter(Boolean).join(' ')) + ' ' + low(x.email) + ' ' + String(x.phone || '').replace(/\D/g, '')), asked = text => { const s = one(text).toLowerCase(), tel = /^[+(\d][\d\s().-]{4,}$/.test(s) ? s.replace(/\D/g, '') : ''; return tel ? [tel] : s.includes('@') ? s.split(' ') : plain(s).split(' ').filter(Boolean); };
+  // somebody may have named an entity or an intent in the title or the details since: said as they are called today
+  async function named(list) { const some = list.filter(x => /[@#]\d/.test(x.title + x.details)); if (!some.length) return; const to = await pub.lookup(q, some.map(x => x.title + '\n' + x.details)); for (const x of some) { x.title = pub.named(x.title, to); x.details = pub.named(x.details, to); } }
+  const shown = x => ({ h: x.h, name: x.title, kind: x.kind, stage: x.stage, place: x.place === x.title ? undefined : x.place, link: x.link, next: x.next, from: x.from, email: x.email, phone: x.phone && sitekey.spaced(x.phone), details: x.details ? x.details.slice(0, 160) : undefined, time: x.time });
+
+  /** GET /api/people/leads?q=&kind=&stage=&skip=: the leads of a member. `stage`: one of them, `open` (the ones still to be won, which it begins with) or `all`. Whose next step is due go first; the others the newest first */
+  async function page(me, query = {}) {
+    if (!me) return { signin: true }; const t = await ids(); if (!t) return { ok: true, ready: false };
+    const all = await load(me, t), words = asked(query.q), found = words.length ? all.filter(x => words.every(w => hay(x).includes(w))) : all, want = STAGES[query.stage] || query.stage === 'all' ? query.stage : 'open', kind = KINDS.find(k => low(k) === low(query.kind)) || '';
+    const stands = x => want === 'all' || (want === 'open' ? OPENS.includes(x.stage) : x.stage === want), kinds = Object.fromEntries(KINDS.map(k => [k, 0])), stages = { open: 0, all: 0, ...Object.fromEntries(Object.keys(STAGES).map(k => [k, 0])) }, list = [];
+    for (const x of found) { const k = !kind || x.kind === kind, s = stands(x); if (s) kinds[x.kind]++; if (k) { stages.all++; stages[x.stage]++; if (OPENS.includes(x.stage)) stages.open++; } if (k && s) list.push(x); }
+    const today = zones.dayIn((await zones.now(q)).of(0)), due = x => !!x.next && x.next <= today && OPENS.includes(x.stage); list.sort((a, b) => due(b) - due(a) || (due(a) ? a.next.localeCompare(b.next) : b.id - a.id));
+    const skip = Math.max(0, N(query.skip) || 0), rows = list.slice(skip, skip + MOST.shown); await named(rows);
+    return { ok: true, ready: true, rows: rows.map(x => ({ ...shown(x), due: due(x) || undefined })), total: list.length, more: list.length > skip + rows.length, kinds, stages, open: found.filter(x => OPENS.includes(x.stage)).length, any: all.length > 0 };
+  }
+  /** how many are still to be won, of those a search finds: the number beside the tab (page() says it too, as `open`) */
+  async function count(me, text = '') { const t = me ? await ids() : null; if (!t) return null; const words = asked(text); return (await load(me, t)).filter(x => OPENS.includes(x.stage) && words.every(w => hay(x).includes(w))).length; }
+
+  // The spaces somebody may keep a lead to: the ones they open. The one their homes came in for goes first, and last themselves alone
+  async function places(me) {
+    const list = (await mine(me)).filter(s => !s.archived), near = new Set((await brings(me)).map(N)), first = list.find(s => near.has(N(s.id)) && s.runs) || list.find(s => near.has(N(s.id))) || list.find(s => s.runs) || list[0];
+    return { list, first: first ? first.handle : '' };
+  }
+  /** GET /api/people/leads?view=form: what the windows that add leads need: where they can be kept, and how large a list may be */
+  async function form(me) { if (!me) return { signin: true }; if (!(await ids())) return { ok: true, ready: false }; const { list, first } = await places(me), p = await spaces.now(), here = new Set(list.map(s => N(s.id))); return { ok: true, ready: true, spaces: list.map(s => ({ h: s.handle, name: s.name, deep: spaces.above(p, s.id).filter(id => here.has(id)).length })), first, most: { rows: MOST.rows, list: MOST.list, bytes: MOST.bytes } }; }
+  /** GET /api/people/leads?lead=: one, whole */
+  async function whole(me, h) {
+    if (!me) return { signin: true }; const t = await ids(), x = t && (await load(me, t)).find(l => low(l.h) === low(h)); if (!x) return { ok: false, error: Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more") };
+    await named([x]); const p = await spaces.now(), who = new Map((await mench.entities(q, { id: [x.by, x.became].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), { h: u.handle, name: u.name }])), in$ = x.spaces.map(id => p.byId.get(id)).filter(Boolean);
+    return { ok: true, lead: { ...shown(x), place: x.place, details: x.details, since: x.since, by: who.get(x.by), became: x.became ? who.get(x.became) : undefined, spaces: in$.map(s => ({ h: s.handle, name: s.name })), alone: !in$.length, mine: await changes(me, x) } };
+  }
+  // whoever brought it in, and whoever runs the space it is kept to, may change it
+  async function changes(me, x) { if (me.viaKey || me.viaLoop) return false; if (x.by === N(me.id)) return true; const p = await spaces.now(); return x.spaces.some(id => p.byId.has(id) && spaces.runners(p, id).has(N(me.id))); }
+
+  /** Rows that are brought in, [{ n: which row, values }]: how many were made, how many were there already, who was left out and why, and what was left out of whom */
+  async function bring(site, me, t, { space = '', kind, rows, from = '', strict = false }) {
+    const to = low(space) ? (await mine(me)).find(s => !s.archived && low(s.handle) === low(space)) : null; if (low(space) && !to) throw new pub.Refuse(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    const at = to ? N(to.id) : 0, made = [], there = finder((await load(me, t, true)).filter(x => at ? x.spaces.includes(at) : x.by === N(me.id) && !x.spaces.some(id => id !== N(me.id)))), keeps = [';@' + (to || me).handle], left = [], notes = [], some = []; let had = 0, last = null;
+    for (const row of rows) {
+      const { f, bad, none } = read(row.values); if (strict && bad.length) throw new pub.Say(bad[0][1]);
+      if (none) { if (strict) throw new pub.Say(Sx('SayWriteTheirNameOrAWayToReachThem8se3', "Write their name, or a way to reach them")); left.push({ n: row.n, why: bad.length ? bad[0][1] : Sx('SayNoNameAndNoWayToReachThem016p', "No name, and no way to reach them") }); continue; }
+      for (const [, what] of bad) notes.push({ n: row.n, what }); const x = { ...f, title: titleOf(f) }, is = there.find(x); if (is) { had++; last = is; continue; } there.add(x); some.push({ f, x });
+    }
+    if (some.length && !adds(me.id, () => MOST.hour, some.length)) throw new pub.Say(Sx('SayThatIsALotOfLeadsInOneHourTryAgainALittleLat3w1s', "That is a lot of {leads} in one hour. Try again a little later"));
+    for (let i = 0; i < some.length; i += 25) await together(pool, async run => { for (const s of some.slice(i, i + 25)) {      // (a few in one change, so that nobody else who writes waits long)
+      const done = await pub.writeOne(run, { site, me: { id: me.id, handle: me.handle }, text: textOf(s.f, { kind, from, at: t.at, keeps }), language: 'en', closed: true }); s.x.h = done.hashtag; made.push(done.hashtag);
+      for (const k of Object.keys(WAYS)) if (s.f[k]) await mench.write(run, site.id, me.id, LISTED, { entity_in: at || N(me.id), entity_out: t.of(WAYS[k]), intent_in: done.id, value: s.f[k] }); } });
+    changed(); return { made, had, left, notes, lead: (some[0] || {}).x || last };
+  }
+
+  /** POST /api/people/leads: { do: 'add', space, kind, values }, { do: 'import', space, kind, rows, from }, { do: 'change', lead, kind, values }, { do: 'stage', leads, stage, became }, { do: 'remove', leads, confirmed } */
+  async function act(site, me, body = {}) {
+    signedIn(me); const t = await ids(); if (!t) throw new pub.Say(Sx('SayLeadsAreNotReadyOnThisSiteYetTryAgainInAMinu7xtu', "{Leads} are not ready on this {site} yet. Try again in a minute"));
+    const does = String(body.do || ''), kind = KINDS.find(k => low(k) === low(body.kind)), needsKind = () => { if (!kind) throw new pub.Say(Sx('SayChooseWhatTheyWouldBe', "Choose what they would be")); };
+    if (does === 'add') { needsKind(); const got = await bring(site, me, t, { space: body.space, kind, rows: [{ n: 1, values: body.values }], from: Sx('SayAddedByHand', "Added by hand"), strict: true }); log('[leads] member ' + me.id + (got.made.length ? ' added one' : ' typed one that is there')); return { ok: true, made: got.made.length, lead: got.lead.h, name: got.lead.title }; }
+    if (does === 'import') {
+      needsKind(); const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, MOST.rows).map(r => ({ n: N(r && r.n) || 0, values: (r && r.values) || {} })); if (!rows.length) throw new pub.Say(Sx('SayThereIsNobodyInThatList', "There is nobody in that list"));
+      const { lead, ...got } = await bring(site, me, t, { space: body.space, kind, rows, from: one(body.from).slice(0, 120) || Sx('SayAList', "A list") }); log('[leads] member ' + me.id + ' brought in ' + got.made.length + ', ' + got.had + ' were there, ' + got.left.length + ' left out'); return { ok: true, ...got };
+    }
+    const all = await load(me, t, true), of = h => all.find(l => low(l.h) === low(h)), gone = () => new pub.Say(Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more"));
+    if (does === 'change') {
+      needsKind(); const x = of(body.lead); if (!x) throw gone(); if (!(await changes(me, x))) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInAndWhoeverRunsItsSp9egd', "Only whoever brought {a lead} in, and whoever runs its {space}, changes it"));
+      const { f, bad, none } = read(body.values); if (bad.length) throw new pub.Say(bad[0][1]); if (none) throw new pub.Say(Sx('SayWriteTheirNameOrAWayToReachThem8se3', "Write their name, or a way to reach them"));
+      const p = await spaces.now(), in$ = x.spaces.map(id => p.byId.get(id)).filter(Boolean), alone = in$.length ? [] : (await mench.entities(q, { id: x.spaces.length ? x.spaces : [x.by] }, 'handle')).map(u => ';@' + u.handle), keeps = [...in$.map(s => ';@' + s.handle), ...alone];
+      const [row] = await mench.intents(q, { id: x.id, body: mench.SOME }, 'body'), said = row ? pub.named(row.body, await pub.lookup(q, [row.body])) : '', ours = new Set([...Object.values(t.at), ...keeps].map(low)), more = said.split('\n').slice(1).filter(l => LINE.test(l) && !/^\s*[;:.,]/.test(l) && !ours.has(low(LINE.exec(l)[1])));
+      const done = await together(pool, async run => {
+        const res = await pub.writeOne(run, { site, me: { id: me.id, handle: me.handle }, text: textOf(f, { kind, from: x.from, at: t.at, more, keeps }), edit: x.id, trusted: true, closed: true });      // (who may was settled above)
+        for (const k of Object.keys(WAYS)) { const was = (x.said || {})[k]; if ((f[k] || '') === (x[k] || '')) continue; if (f[k]) await mench.write(run, site.id, me.id, LISTED, { entity_in: x.spaces[0] || x.by, entity_out: t.of(WAYS[k]), intent_in: x.id, value: f[k], replaces: was || undefined }); else await mench.takeBack(run, site.id, me.id, was); }
+        return res; });
+      changed(); return { ok: true, lead: done.hashtag, name: titleOf(f) };
+    }
+    const some = [...new Set([].concat(body.leads || []).map(low))].slice(0, MOST.list).map(of).filter(Boolean); if (['stage', 'remove'].includes(does) && !some.length) throw gone();
+    if (does === 'stage') {      // whoever reads a lead says how it stands
+      const to = STAGES[body.stage]; if (!to) throw new pub.Say(Sx('SayChooseHowItStands', "Choose how it stands")); const [u] = body.became && some.length === 1 ? await mench.entities(q, { named: low(body.became) }, 'id') : [], turn = some.filter(x => x.stage !== body.stage || (u && x.became !== N(u.id)));
+      for (let i = 0; i < turn.length; i += 200) await together(pool, run => mench.writeAll(run, site.id, me.id, turn.slice(i, i + 200).map(x => ({ type: LISTED, entity_in: me.id, entity_out: t.of(to), intent_in: x.id, intent_out: x.id, value: u ? '@' + u.id : undefined, replaces: x.stood || undefined }))));
+      changed(); log('[leads] member ' + me.id + ' put ' + turn.length + ' on ' + body.stage); return { ok: true, changed: turn.length, stage: body.stage };
+    }
+    if (does === 'remove') {
+      const may = []; for (const x of some) if (await changes(me, x)) may.push(x); if (!may.length) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInAndWhoeverRunsItsSp9egd', "Only whoever brought {a lead} in, and whoever runs its {space}, changes it"));
+      if (body.confirmed !== true) throw new pub.Say(Sx('SayConfirmThatTheyAreToBeRemoved', "Confirm that they are to be removed")); let out = 0;
+      for (const x of may) { try { await remove(site, x.by === N(me.id) ? me : { ...me, admin: true }, String(x.id), { confirm: '#' + x.h }); out++; } catch (e) { if (!(e instanceof pub.Say) && !(e instanceof pub.Refuse)) throw e; if (some.length === 1) throw e; } }      // (who may was settled above: whoever runs its space, too)
+      changed(); log('[leads] member ' + me.id + ' removed ' + out); return { ok: true, removed: out, left: some.length - out };
+    }
+    throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
+  }
+  return { page: (me, query = {}) => (query.view === 'form' ? form(me) : query.lead ? whole(me, query.lead) : page(me, query)), act, count };
+};
+require('../numbers').live(module.exports, { read, titleOf, textOf, saidIn, finder, STAGES, KINDS });
