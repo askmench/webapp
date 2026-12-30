@@ -289,7 +289,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     const kept = await genie.readingsOf(live.map(r => N(r.intent_in))), stays = new Map((await mench.entities(q, { id: [...new Set(live.map(r => N(WHERE.rest(r.value))))] }, 'id, handle')).map(u => [N(u.id), u.handle])), facts = new Map(), out = [];
     for (const r of live) {
       const k = kept.get(N(r.intent_in)), h = stays.get(N(WHERE.rest(r.value))); if (!k || !h) continue; if (!facts.has(h)) facts.set(h, await portfolio.genieFacts(me, { reservation: h }, 2500).catch(() => null)); const f = facts.get(h);
-      if (f && f.stay) out.push({ reading: k.tag, stay: h, page: true, title: f.stay.guest, in: f.stay.in, out: f.stay.out, listing: f.listing ? f.listing.t : '', time: k.time, asked: k.asked, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply, by: k.by });
+      if (f && f.stay) out.push({ reading: k.tag, stay: h, page: true, title: f.stay.guest, in: f.stay.in, out: f.stay.out, listing: f.listing ? f.listing.t : '', time: k.time, asked: k.asked, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply, law: k.law, by: k.by });
     }
     return out;
   }

@@ -110,7 +110,7 @@ t('the words of a reading: what follows its title, without the lines that only r
 class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18, GenieDraftWasGood: 19, GenieDraftWasNotGood: 20, AICostUSD: 21 };
 const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, REMOVAL = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
-function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
+function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true, laws = null } = {}) {
   const out = { told: [], held: [] };
   const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const intents = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
@@ -128,7 +128,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT id FROM mench\.active_entities u WHERE u\.handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
     if (/FROM mench\.active_intents p JOIN mench\.active_entities u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
     if (/SELECT intent_in, entity_in, value FROM mench\.active_links l/.test(sql)) return about();
-    if (/SELECT l\.intent_in, p\.hashtag, p\.body FROM mench\.active_links l/.test(sql)) return links.filter(l => l.type === NEXT && args[0].includes(l.intent_in)).map(l => ({ intent_in: l.intent_in, ...intents.get(l.intent_out) }));
+    if (/SELECT l\.intent_in, l\.intent_out, p\.hashtag, p\.body FROM mench\.active_links l/.test(sql)) return links.filter(l => l.type === NEXT && args[0].includes(l.intent_in)).map(l => ({ intent_in: l.intent_in, intent_out: l.intent_out, ...intents.get(l.intent_out) }));
     if (/SELECT hashtag, body FROM mench\.active_intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
     if (/^SELECT l\.value FROM mench\.active_links l/.test(sql)) return about().sort((a, b) => b.id - a.id).slice(0, 1);
     if (/SELECT l\.intent_in AS id, l\.value FROM mench\.active_links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : null, me = args[args.length - 1];
@@ -168,7 +168,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const skillsList = [{ id: 8000, hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
   const skills = { spacesOf: async () => [p], forSpace: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
-  const portfolio = { genieTells: async () => [{ key: 'Title', tier: 'anyone', name: 'Title' }, { key: 'KeyCode', tier: 'near', name: 'Key Code' }], genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
+  const portfolio = { whereIs: async () => ({ city: 'West Hollywood', state: 'CA', country: 'USA' }), genieTells: async () => [{ key: 'Title', tier: 'anyone', name: 'Title' }, { key: 'KeyCode', tier: 'near', name: 'Key Code' }], genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
   const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], intent: intents.get(HEAD) } : null) };
   const messaging = { genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
   // the member's custom fields, as apps/3900164.js lists them: two of this space's connection, one of another's
@@ -183,7 +183,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     down: async (ids, them) => { out.down = [ids, them]; const kids = new Map(out.kids || []), all = [...new Set([...kids.values()].flat())]; return { kids, rows: new Map(all.map(id => [id, { creator: (steps.get(id) || {}).creator }])) }; }, wordsOf: async d => new Map([...d.rows.keys()].filter(id => steps.has(id)).map(id => [id, steps.get(id).words])) };
   const wants = { tree: async () => out.tree || [], linked: async (p, list) => list.map(s => ({ ...s, wants: (out.replies || {})[s.id] || [] })), inWords: async (p, list, f) => { out.facts = f; return list; } };      // (what guests want is tested by itself, 7704294.wants.test.js)
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /mench\./.test(sql) ? await q(sql, args) : [] }), release: () => {} }) };
-  const a = make({ q, pool, pub: { Say }, wants, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) },
+  const a = make({ q, pool, pub: { Say }, wants, laws, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) },
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => STANDS.of('@' + l.entity_in) + ' ' + l.num);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
@@ -209,6 +209,13 @@ t('it is told what guests want, with the skill that answers each, and the readin
   // two skills for one want: the newest is told and the other is not
   const y = world(); y.tree = w.tree; y.skillsList.push({ ...y.skillsList[0], id: 8001, hashtag: 'Newer', name: 'Newer rule', how: 'Until noon.' }); y.replies = { 8000: [7001], 8001: [7001] }; await y.a.consider(EVENT);
   assert.ok(y.asks[0].text.includes('Newer rule') && !y.asks[0].text.includes('Late checkout\n'));
+});
+t('the law of the place stands before it, and beside the draft the rules it kept to: a person sees them, and what goes to the guest holds none', async () => {
+  const rule = { tag: 'SayYouAreAnAI', name: 'Say that you are an AI', at: 'California' }, laws = { toldFor: async home => (home.city === 'West Hollywood' ? [{ ...rule, says: 'Say that you are an AI. [California, s. 1]' }] : []), rulesAmong: async ids => new Map(ids.filter(id => id === 7100).map(id => [id, rule])) };
+  const w = world({ laws, answer: { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '', law: ['#SayYouAreAnAI', '#NoSuchRule'] } }); w.intents.set(7100, { id: 7100, hashtag: 'SayYouAreAnAI', body: 'Say that you are an AI', creator: 2738 });
+  assert.strictEqual(await w.a.consider(EVENT), 'read'); assert.match(w.asks[0].text, /- #SayYouAreAnAI Say that you are an AI\. \[California, s\. 1\]/);
+  const [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual([x.law, x.want, x.reply], [[rule], undefined, 'Until 1 pm it is free.'], 'a rule it named that it was not told is none, and a rule is not what the guest wants');
+  assert.strictEqual((await world({ laws }).a.waitingFor(ME, w.p)).length, 0);
 });
 t('a guest\'s new message is read once they have stopped writing; one from an import, of another kind or already answered over is not', () => {
   const w = world();

@@ -77,6 +77,8 @@
     return x.unit && x.unit !== 'min' && v !== '' && isFinite(n) ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: Math.min(20, Math.max(2, (v.split('.')[1] || '').length)) }) + ' ' + x.unit : v; };      // (as many decimals as were written: what an answer of an AI model cost is far less than a cent)
   // the address of an app on something: Context, a conversation (its key: a thread of a connection, people, an AI model), a search
   const ctxAt = of => appOn('context', of), ctxTokens = v => n(Math.round(v || 0));      // `of`: '@Handle', or '#Hashtag'
+  // the rules of the law an answer of Genie AI kept to (apps/9347229.js), each a press away: for whoever looks at a draft, never for the guest
+  const lawKept = list => (list && list.length ? '<p class="lawkept">' + pic('GenieLaw', 'scale-balanced') + '<span>' + Hx('SayItKeptToTheLaw0ljm', "It kept to the law: {}", list.map(r => '<a class="u" href="/' + esc(r.tag) + '">' + esc(r.name) + '</a>' + (r.at ? ' <small>(' + esc(r.at) + ')</small>' : '')).join(', ')) + '</span></p>' : '');
   const chatHref = key => appOn('messages', /^in:/i.test(key) ? key.slice(3) : '') + (/^in:/i.test(key) ? '' : '/' + key.replace(/^ai:/i, '').split('+').map(h => '@' + plainly(h.replace(/^@/, '') || ME.handle)).join('+'));
   const chatKey = arg => { const at = String(arg || ''); return !at || /^(in|ai):/i.test(at) ? at : at.includes('@') ? at.split('+').map(h => h.replace(/^@/, '')).join('+') : 'in:' + at; };
   const searchAt = text => urlOf('explore') + typedTo(String(text || '').trim());

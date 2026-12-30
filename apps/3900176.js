@@ -588,6 +588,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
      today }, facts as [[what it is, value]]; null while the listings or the bookings are still being read. */
   /* `tells`: what whoever runs the space has Genie AI tell besides, each a custom field of a PMS: [{ id (its entity), name,
      tier (anyone | confirmed | near), of (Listings | Reservations) }]. One whose tier does not cover this guest is not read. */
+  /** Where a listing stands: { city, state, country }, as it says or as its multi-unit does; null where it is not one of theirs @param {any} me @param {any} id */
+  async function whereIs(me, id) { const { st } = await begin(me), o = st && st.objs.get(N(id)), p = o && parentOf(st, o), f = k => String((o && o.f[k]) || (p && p.f[k]) || '').trim(); return o ? { city: f('City'), state: f('State'), country: f('Country') } : null; }
   async function genieFacts(me, { listing = '', reservation = '', tells = [] } = {}, wait = 8000) {
     const { r, st } = await begin(me);
     if (!st) return { listing: null, stay: null };
@@ -2184,7 +2186,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, tookIn, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, tookIn, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, whereIs, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

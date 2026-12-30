@@ -160,6 +160,7 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .go .btn { min-height: 46px; padding: 0 26px; background: var(--yellow); color: #000; }
 .err { color: var(--red); margin-top: 10px; font-weight: 500; }
 .hint { color: var(--muted); font-size: 13px; }
+.lawkept { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .done:not(.ask) { padding: 26px 16px; text-align: center; border-bottom: 1px solid var(--line); }
 .done:not(.ask) b { font-size: 22px; display: block; }
 

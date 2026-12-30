@@ -40,9 +40,11 @@
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone. One with a view, an interface to whoever reads, is offered to every left menu by that; under a kind of @AppKinds it is found there where the window lists them. */
 const ID = require('./ids');
+// Genie Law: what a rule of the law says, the numbers it goes by, and what it does (apps/9347229.js)
+const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
     // how wide a member drew the columns of Editor (apps/5736774.keeps.js)
     { handle: 'EditorColumnWidths', name: 'My column widths in Editor', cover: 'far fa-table-columns', under: [['PrivateValues']], bio: 'How wide you drew the columns of Editor, so that they are the same on every device.' },
     // the App Menu of a site: which apps its phone app holds (apps/31916.js)
@@ -50,7 +52,7 @@ module.exports = {
     { handle: 'DataAppMenu', name: 'Menu of a Phone App', cover: 'far fa-list-check', under: [[ID.DATA_TYPES, 15]], bio: 'A data type: the field says which apps the phone app of a site holds, and opens the window that changes it.' },
     { handle: 'AppMenu', name: 'App Menu', cover: 'far fa-mobile-screen', under: [['WebsiteSettings'], [ID.FORM_SETTINGS], ['DataAppMenu']], bio: 'The apps in the phone app of this site, in this order. It opens on the first. A site with none has no phone app.' }
   ],
-  /** @type {any[][]} */ links: [
+  /** @type {any[][]} */ links: [...law.links,
     // Tasks, Operations, Messages, Today, Genie AI, Reservations, Listings, Reviews, Financials, People, Feed, Slide, Search, Saved, Calendar
     ...[3897375, 7929278, 3541686, 7970729, 7704294, 3900264, 3900242, 3900252, 7930776, 5699101, 3897349, 44172, 7256, 3895562, 44349].map((id, i) => ['PhoneApps', id, i + 1])
   ],
@@ -60,11 +62,11 @@ module.exports = {
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
-  /** @type {any[]} */ changes: [
+  /** @type {any[]} */ changes: [...law.changes
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [...law.skills
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [...law.intents
   ]
 };

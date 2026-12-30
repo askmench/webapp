@@ -16,7 +16,7 @@
    skill that answers it or none, the reply written from that skill and the facts alone, and how sure it is. Nothing here has a table of its own:
 
        the reading      an intent by the version that read, kept as every use of an AI is (apps/3467924.js aside), with what it took.
-                        Its words are the reply. It leads to what the guest wants, where the tree has it, and references
+                        Its words are the reply. It leads to what the guest wants, where the tree has it, and to the rules of the law it kept to, and references
                         @GenieAsked with the message read, @GenieIntent with the intent in a sentence, @GenieSkillUsed with the skill's hashtag, @GenieConfidence with the number, the property
                         and the stay, and @GenieAI with where it belongs (WHERE): a chat and its key, a guest's conversation and its intent, or the page of a stay and the stay
        the chat         a member asks as a guest would, about a property and a stay they choose: each turn is a reading
@@ -44,7 +44,7 @@ const often = require('../often'), together = require('../together');
 const listOrder = require('../listorder');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const skill = require('../skills').reads({
+const skill = require('../skills').reads({ KeepToTheLawOfAHome: { needs: 'rules' },
   AnswerAGuestFromOneSkill: { needs: 'facts, asked, skills', may: 'space, a placeholder', lists: { turns: 'gap?, guest?, who?, time?, words', 'wants?': 'number, name, says?, skill?' }, holds: ['"intent"', '"skill"', '"confidence"', '"reply"', '"person"'], both: true },
   TellGenieAboutAStay: { needs: 'property, facts of the property, stay, facts of the stay, no booking, far off', may: 'over, today', lists: { 'wrote?': 'when?, words' } },
   ShowGenieASkill: { needs: 'name, when, how', may: 'for this property' }
@@ -130,7 +130,8 @@ function readAnswer(raw, byNumber) {
   // A stand-in a guardrail of the member's left in (apps/5706500.js: "[key 1]" where a password stood, which is never put back): the
   // answer lacks what it stands for, so it is a person's to finish and never goes by itself
   if (skill && HIDDEN.test(reply)) { confidence = Math.min(confidence, SURE.least - 1); person = person || Sx('SayAValueYourGuardrailsHideFromTheModelIsMissin7zyd', "A value your guardrails hide from the {model} is missing from the answer: put it in before you send it"); }
-  return { intent, want: /^\d+(\.\d+)*$/.test(one(j.want, 20)) ? one(j.want, 20) : '', skill, confidence, reply: skill ? reply : '', person };
+  const law = (Array.isArray(j.law) ? j.law : []).map(t => one(t, 60).replace(/^#/, '').toLowerCase());      // the rules of the law it kept to, by their signs (KeepToTheLawOfAHome)
+  return { intent, want: /^\d+(\.\d+)*$/.test(one(j.want, 20)) ? one(j.want, 20) : '', skill, confidence, reply: skill ? reply : '', person, ...(law.length ? { law } : {}) };
 }
 /* What the answer comes to by the rules, which a model does not settle. `tree`: what guests want; `answers`: which skill answers each, there (Wants.answering). The want is the one the
    model named, else the one its skill was written for. An answer from a skill that answers something else, or from one a fact is missing for, is a person's to check */
@@ -151,7 +152,7 @@ const sends = (r, auto) => { if (!auto || !r.skill || !r.reply || r.person) retu
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- Mench ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS = [], wants = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS = [], wants = null, laws = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
   wants = wants || Wants({ q, pub, born, skills, limits: LIMITS, byWhom, log, tells: () => portfolio.genieTells() });
   const read = often(Infinity, { now });                        // readings an hour for one member: a flood of messages does not run a key dry
@@ -168,13 +169,15 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
   /* What whoever runs the space wrote of this stay, of this property and of the multi-unit it is a unit of, where everyone may read it: a guest is told no
-     more of them than that. What shares words with what they ask comes first: [{ when, words }]. (Not what they wrote of the space: that is for owners,
+     more of them than that. What shares words with what they ask comes first: [{ when, words, law: the rules of the law these words are }]. (Not what they wrote of the space: that is for owners,
      or for whoever visits its site. What it has to say to guests are its skills) */
   async function wroteOf(me, p, facts, asked = '') {
     const of = [facts && facts.stay && facts.stay.id, facts && facts.listing && facts.listing.id, facts && facts.listing && facts.listing.pid].map(N).filter(Boolean), told = new Set(), out = []; let left = MOST.wrote;
     for (const u of await context.readEntities([...new Set(of)])) { if (left < 200) break;
       const got = await context.intentsOf(u, { me, them: { open: true }, by: p.runners, asked, room: left, told });
       for (const id of got.ids) told.add(id); for (const x of got.tops) left -= x.chars; out.push(...got.list.map(x => ({ when: x.when, words: x.words }))); }
+    // and the law that holds where the home stands, so that no answer breaks a rule of it (apps/9347229.js)
+    const law = laws && facts && facts.listing && portfolio.whereIs ? await portfolio.whereIs(me, facts.listing.id).then(w => laws.toldFor(w || {})).catch(e => { log('[genie] the law of a home was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; if (law.length) out.push({ when: '', words: skill('KeepToTheLawOfAHome', { rules: law.map(r => '- #' + r.tag + ' ' + r.says).join('\n') }), law });
     return out;
   }
   // Each skill with everything it leads to, to the last intent, as any intent is told: of what this member reads, and written by whoever may write a skill of the space
@@ -220,19 +223,20 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const usable = () => !!(found && found.skill && found.reply);      // a skill that fits with nothing to send is told in words, and never kept as an answer
     const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, HOUR.readings), ...askFor({ space: p.name, facts, wrote, turns, asked: words, skills: cat.text, wants: wanted(cat.byNumber) }),
       limits, language: (words.length >= 12 && lang.detect(words)) || 'en',
-      reshape: raw => { found = readAnswer(raw, cat.byNumber); if (found) found = settled(found, tree, answers);
+      reshape: raw => { found = readAnswer(raw, cat.byNumber); if (found) { const said = found.law || []; found = settled(found, tree, answers); found.law = wrote.flatMap(w => w.law || []).filter(r => said.includes(r.tag.toLowerCase())); }
         // a skill it could read only the start of: its answer is for a person to check, never sure enough to go by itself
         if (found && found.skill && cat.short.has(found.skill)) { found.confidence = Math.min(found.confidence, SURE.least - 1); found.person = found.person || Sx('SayTheSkillWasReadByItsStartOnlyCheckTheAnswerA6ra8', "The {skill} was read by its start only: check the answer against it"); }
         return found ? found.reply || noReply(found) : ''; },
       title: () => Sx('SayGenieAI9eco', "{Genie AI}: {}", found.intent || one(words, 100)),
-      more: () => ['@' + U.handle('app') + ' ' + where, '@' + U.handle('asked') + ' ' + inert(one(words, MOST.ask)), ...(found.intent ? ['@' + U.handle('intent') + ' ' + inert(found.intent)] : []), ...(found.want ? ['#' + found.want.tag] : []),
+      more: () => ['@' + U.handle('app') + ' ' + where, '@' + U.handle('asked') + ' ' + inert(one(words, MOST.ask)), ...(found.intent ? ['@' + U.handle('intent') + ' ' + inert(found.intent)] : []), ...(found.want ? ['#' + found.want.tag] : []), ...found.law.map(r => '#' + r.tag),
         ...(usable() ? ['@' + U.handle('skill') + ' ' + found.skill.hashtag] : []), '@' + U.handle('sure') + ' ' + (usable() ? found.confidence : 0),
         ...(facts && facts.listing ? ['@' + facts.listing.h] : []), ...(facts && facts.stay ? ['@' + facts.stay.h] : [])] });
     if (!made) return { none: 'off' };
     return { reading: { tag: made.hashtag, id: made.id, by: made.by, app: made.app, model: made.model }, intent: found.intent, want: found.want ? { id: N(found.want.id), tag: found.want.tag, name: found.want.name } : null, skill: usable() ? { tag: found.skill.hashtag, name: found.skill.name } : null, confidence: usable() ? found.confidence : 0,
-      reply: usable() ? found.reply : '', note: usable() ? '' : made.text, person: found.person, skills: all.length };
+      reply: usable() ? found.reply : '', note: usable() ? '' : made.text, person: found.person, skills: all.length, law: lawIn(found.law) };
   }
-  // Readings as they are kept, read back: Map(intent id → { tag, time, by, asked, intent, want, skill, confidence, reply, where, listing?, stay? })
+  const lawIn = list => (list.length ? list.map(({ tag, name, at }) => ({ tag, name, at })) : undefined);
+  // Readings as they are kept, read back: Map(intent id → { tag, time, by, asked, intent, want, skill, confidence, reply, where, law: the rules of the law it kept to, listing?, stay? })
   async function readingsOf(ids) {
     const U = await entities(), out = new Map();
     if (!ids.length || !U.ready) return out;
@@ -247,8 +251,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const tags = [...new Set([...out.values()].map(r => r.skill).filter(Boolean))];
     const named = new Map((tags.length ? await mench.intents(q, { named: tags.map(t => t.toLowerCase()), body: mench.SOME }, 'hashtag, body') : []).map(s => [s.hashtag.toLowerCase(), one(String(s.body).split('\n')[0], 160)]));
     for (const r of out.values()) r.skill = r.skill ? { tag: r.skill, name: named.get(r.skill.toLowerCase()) || '#' + r.skill } : null;
-    // what the guest wants, which a reading leads to
-    for (const l of await mench.links(q, { with: { p: 'intent_out' }, intent_in: [...out.keys()], type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, p.hashtag, p.body', 'l.id')) out.get(N(l.intent_in)).want = { tag: l.hashtag, name: one(String(l.body || '').split('\n')[0], 160) };
+    // a reading leads to what the guest wants, and to the rules of the law it kept to
+    const leads = await mench.links(q, { with: { p: 'intent_out' }, intent_in: [...out.keys()], type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out, p.hashtag, p.body', 'l.id'), rules = laws ? await laws.rulesAmong([...new Set(leads.map(l => N(l.intent_out)))]) : new Map();
+    for (const l of leads) { const r = out.get(N(l.intent_in)), rule = rules.get(N(l.intent_out)); if (rule) (r.law || (r.law = [])).push(rule); else r.want = { tag: l.hashtag, name: one(String(l.body || '').split('\n')[0], 160) }; }
     return out;
   }
 
@@ -421,7 +426,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const turns = before.flatMap(t => [{ way: 'in', text: t.asked }, ...(t.skill ? [{ way: 'out', text: t.reply }] : [])]);      // what found no skill was never said to the guest
     const r = await reading(site, me, { p, facts, turns, asked: text, where: WHERE.say('chat', key), limits: [';@' + me.handle], own: true });
     if (r.none) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
-    return { ok: true, chat: key, turn: { tag: r.reading.tag, time: new Date(now()).toISOString(), by: r.reading.by, asked: text, intent: r.intent, want: r.want || undefined, skill: r.skill, confidence: r.confidence, reply: r.reply || r.note }, skills: r.skills };
+    return { ok: true, chat: key, turn: { tag: r.reading.tag, time: new Date(now()).toISOString(), by: r.reading.by, asked: text, intent: r.intent, want: r.want || undefined, skill: r.skill, confidence: r.confidence, reply: r.reply || r.note, law: r.law }, skills: r.skills };
   }
 
   /* ---------- a guest's message, as a connection writes it ---------- */
@@ -516,7 +521,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!live.length) return [];
     const kept = await readingsOf(live.map(r => at.get(r.intent).reading)), heads = new Map((await mench.intents(q, { id: live.map(r => r.intent) }, 'id, hashtag, body')).map(x => [N(x.id), x]));
     return live.map(r => { const k = kept.get(at.get(r.intent).reading), h = heads.get(r.intent), l = r.listing ? (ix.listings || new Map()).get(r.listing) : null;
-      return k && h ? { reading: k.tag, thread: h.hashtag, title: one(String(h.body || '').split('\n')[0], 120), listing: l ? l.name : '', time: r.last ? new Date(r.last * 1000).toISOString() : null, asked: k.asked, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply, by: k.by } : null; }).filter(Boolean);
+      return k && h ? { reading: k.tag, thread: h.hashtag, title: one(String(h.body || '').split('\n')[0], 120), listing: l ? l.name : '', time: r.last ? new Date(r.last * 1000).toISOString() : null, asked: k.asked, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply, law: k.law, by: k.by } : null; }).filter(Boolean);
   }
   // a reading the member may act on: the reading, its conversation and where it stands. `any`: one that a newer one took the place of, too
   async function mine(me, tag, any = false) {
@@ -599,7 +604,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const st = (await standing([f.row.intent], writersOf(me, p, f.source))).get(f.row.intent);
     if (!st) return null;
     const k = (await readingsOf([st.reading])).get(st.reading);
-    return k ? { reading: k.tag, state: st.state === 'edited' ? 'sent' : st.state, current: st.message === f.row.tail, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply } : null;
+    return k ? { reading: k.tag, state: st.state === 'edited' ? 'sent' : st.state, current: st.message === f.row.tail, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply, law: k.law } : null;
   }
 
   const readBy = me => ai.featureBy(me, BORN.feature, true);      // whose AI model reads for a member, and whether they turned that on
