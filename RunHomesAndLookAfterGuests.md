@@ -61,6 +61,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - One search goes through all three kinds of people, and says how many fit in each.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a teammate to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
+- Leads holds whoever you would like as a teammate, a homeowner or a guest next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The projects you keep them to read them, and nobody else.
 - Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
 - Somebody met again with the same email or phone and a name that fits is one person, whichever connection they came through.
 - New teammate, over Teammates, gives somebody an account and adds them to a project you run, in one window.
