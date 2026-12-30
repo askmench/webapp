@@ -67,9 +67,10 @@ if (process.env.DATABASE_URL) {
   applayer.track(answerPool);
 }
 const asking = (sql, args) => { const { took } = reader.getStore() || {}; return took ? took.asks(sql, args) : () => {}; };      // one more question of a page whose time was asked for (apps/6172865.timed.js)
+const asOne = a => (Array.isArray(a) && a.length > 50 && a.every(Number.isSafeInteger) ? '{' + a.join(',') + '}' : a);      // (a long list of numbers as the database reads it: left to its driver each is quoted by itself, and some lists have thirty thousand)
 const ask = async (sql, args = []) => { const at = Date.now(), via = pagePool && reading.getStore() ? pagePool : pool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
   const had = asking(sql, args);
-  try { return (await via.query(sql, args)).rows; } finally { had(); if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
+  try { return (await via.query(sql, args.map(asOne))).rows; } finally { had(); if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
 // A count on a page. Nothing on a page needs it to be read, and on an entity with a great deal under it one can take minutes:
 // each has four seconds, after which the database stops it (countPool). Gives the rows, or null where it was stopped; that
 // same count is then not tried again for ten minutes, so the next reader does not wait for it either.

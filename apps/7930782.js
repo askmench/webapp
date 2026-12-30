@@ -115,12 +115,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   }
   const sourceOf = (all, c) => { const its = all.pays.filter(p => p.conn && N(p.conn.id) === c.id), accts = new Map(); for (const p of its) accts.set(p.acct, (accts.get(p.acct) || 0) + 1); return { h: c.handle, name: c.name, app: c.service, born: (c.adapter && c.adapter.born) || '', own: c.own, n: its.length, first: its.length ? its.map(p => p.date).sort()[0] : '', last: its.length ? its.map(p => p.date).sort().pop() : '', accts: [...accts].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) }; };
   // The number beside the tab: of the payouts that should have come by now, the share that is reconciled, in percent. null while they are still being read
-  async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, at, { wait: 3000 }); if (!all) return null; const its = all.any && all.pays.length ? all.stays.filter(s => s.counts && !s.l.off) : []; return its.length ? Math.floor(its.filter(s => s.is === 'done').length / its.length * 100) : 0; }
+  async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const came = await portfolio.tookIn(me, { wait: 3000 }); if (!came || !came.some) return came && 0; const all = await read(me, at, { wait: 3000 }); if (!all) return null; const its = all.any ? all.stays.filter(s => s.counts && !s.l.off) : []; return its.length ? Math.floor(its.filter(s => s.is === 'done').length / its.length * 100) : 0; }
 
   /** For Today (apps/7970729.js): the payouts that should have come by now and did not, the one due longest first: { n, sums, rows }. `none`: no account is connected that would say what came, so nothing is called late. null while it is still
       being read @param {any} me @param {{ most?: number, wait?: number }} [how] */
   async function late(me, { most = 10, wait = 3000 } = {}) {
-    const none = { n: 0, sums: [], rows: [] }, at = !me || me.viaKey ? null : await ids(), all = at ? await read(me, at, { wait }) : { any: false }; if (!all) return null; if (!all.any) return none; if (!all.pays.length) return { ...none, none: true };
+    const none = { n: 0, sums: [], rows: [] }, at = !me || me.viaKey ? null : await ids(), came = at ? await portfolio.tookIn(me, { wait }) : { any: false }; if (!came || !came.some) return came && (came.any ? { ...none, none: true } : none); const all = await read(me, at, { wait }); if (!all || !all.any) return all && none;
     const its = all.stays.filter(s => s.is === 'open' && s.by < all.today && !s.l.off).sort(ORDER.oldest); return { n: its.length, sums: money(its.map(s => [s.cur, s.due])), rows: its.slice(0, most).map(s => stayRow(all, s)) };
   }
 
