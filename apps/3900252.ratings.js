@@ -23,7 +23,7 @@ const skill = require('../skills').reads({ LearnFromAGuestRating: { needs: 'patt
 const N = v => Number(v) || 0;
 const one = (s, max) => String(s == null ? '' : s).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);      // one line of plain words: nothing in it references anything
 
-const COUNTS = require('../numbers')({ windows: 'RatingsAveragedAtATime', window: 'ReviewsARatingIsCountedOver' });
+const COUNTS = require('../numbers')({ windows: 'RatingsAveragedAtATime', window: 'ReviewsARatingIsCountedOver', cleaner: 'ReviewsACleanersAverageIsOver' });
 /* ---------- the windows ---------- */
 const windowOf = v => COUNTS.windows.includes(N(v)) ? N(v) : COUNTS.window;
 // The average of the latest `size` of these ratings (they stand latest first): { rating, of, total }
@@ -31,6 +31,8 @@ function rolling(rows, size = COUNTS.window) {
   const last = rows.slice(0, size), sum = last.reduce((t, x) => t + x.value, 0);
   return { rating: last.length ? Math.round(sum / last.length * 100) / 100 : null, of: last.length, total: rows.length };
 }
+// How many of these ratings are a 1, a 2 and so on up to 10. A 7.5 is a 7, as the filter for one rating reads it
+const spread = rows => { const n = Array(10).fill(0); for (const x of rows) n[Math.min(10, Math.max(1, Math.floor(x.value))) - 1]++; return n; };
 
 /* ---------- the score filter ----------
    min: this and up; below: under this; min and max together: between the two, both counted in; min equal to max: that
@@ -61,6 +63,10 @@ const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, 
 const MOST = require('../numbers')({ batch: 'ReviewsReadAtOnce', reasons: 'ReasonsInAReview', tasks: 'TasksFromAReview', title: 'CharactersInTheTitleOfSuchATask',
   what: 'CharactersInWhatToDo', why: 'CharactersInAReason', words: 'CharactersReadOfAReview' });
 const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the {guest} what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW6vmh', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the {channel}, thank them, and ask what one thing would have made it a 10. Note the answer on this {rating} so it can be mapped.", rating);
+// what the guest wrote: the intent without its first line, the lines that name things, and the line that says who wrote it when
+const wordsOf = body => { const lines = String(body || '').split('\n'), at = lines.findIndex((l, i) => i > 0 && /^\[.*\]$/.test(l.trim()));
+  const rest = (at >= 0 ? lines.slice(at + 1) : lines.slice(1).filter(l => !/^[;:.,_]?@\S/.test(l.trim()))).join('\n').trim();
+  return /^\d+(\.\d+)? out of 10$/.test(rest) || rest === '(no words)' ? '' : rest.replace(/\n{3,}/g, '\n\n').slice(0, MOST.words); };
 const needsAI = row => !!String(row.words || '').trim();
 // whether a rating asks for a task, as the rules say it: every one below 10
 const asks = row => warns.of('Channels').says({ score: row.value }).includes('suggest');
@@ -128,4 +134,4 @@ function addLines(sets) {
   return [...said, ...[...sums].map(([h, v]) => '@' + h + ' ' + amount(v))];
 }
 
-module.exports = { get WINDOWS() { return COUNTS.windows; }, get WINDOW() { return COUNTS.window; }, windowOf, rolling, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };
+module.exports = { get WINDOWS() { return COUNTS.windows; }, get WINDOW() { return COUNTS.window; }, get CLEANER() { return COUNTS.cleaner; }, windowOf, rolling, spread, wordsOf, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };

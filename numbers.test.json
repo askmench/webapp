@@ -418,6 +418,7 @@
  "TasksMadeAtOnce": 300,
  "ListingsTiedAtOnce": 500,
  "ReviewsARatingIsCountedOver": 100,
+ "ReviewsACleanersAverageIsOver": 10,
  "ReviewsReadAtOnce": 8,
  "ReasonsInAReview": 4,
  "TasksFromAReview": 3,

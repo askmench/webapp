@@ -142,7 +142,7 @@ const warns = require('./warns'), onChannel = warns.of('ListingChannels'), WARNS
 const KNOWN = require('./numbers')({ after: 'DaysAGuestIsKnownAfterTheirStay' }), sameNumber = (theirs, phone) => { const p = sitekey.phone(String(theirs || '').replace(/^00/, '+')); return !!p && p === phone; };      // (a guest's number as their PMS has it, with or without its marks)
 const COUNTS = require('./numbers')({ rolling: 'ReviewsInARollingRating', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce' });
 const ROWS = require('./numbers')({ people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
-module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpace = null, licensing = null, listingPages = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpace = null, licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
@@ -443,6 +443,16 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     // the time each guest said they will leave
     const said = await fieldsOf(st, stays.map(b => b.id), ['PlannedDeparture']); if (said.size) for (const b of stays) b.leaves = (said.get(b.id).PlannedDeparture || '').trim();
     return { listings, bookings: stays, home: await homesOf(r, st), title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; }, zone: id => days.zone(st.objs.get(N(id))) };
+  }
+  /* Every stay at the home it is at, for what follows one from another (apps/3900252.cleaned.js): { stays: [{ id, home, in, out, taken }], home: a listing → the one that stands for the home it is, or 0 for one that is none
+     (a building with units), zone: a listing → its time zone, listings: the homes by their number, teams: the Cleaning Task Groups the listings name }. A stay that is held on a building is at no home yet. null while they are being read */
+  async function stays(me, { wait = 90000 } = {}) {
+    const { r, st } = await begin(me); if (!st) return { stays: [], home: () => 0, zone: () => '', listings: [], teams: [] };
+    if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const one = await homesOf(r, st), days = await daysOf(r, st), values = await cleanValues(st), all = [...st.objs.values()], lists = all.filter(o => o.kind === 'Listings'), over = new Set(lists.map(o => parentOf(st, o)).filter(Boolean).map(o => o.id));
+    const homes = new Map(lists.filter(o => !over.has(o.id)).map(o => [o.id, one(o.id)])), at = o => o.rel.find(id => homes.has(id)) || 0;
+    return { home: id => homes.get(N(id)) || 0, zone: id => days.zone(st.objs.get(N(id))), listings: [...homes.keys()], teams: [...new Set(lists.map(o => cleanOf(st, values, o).group).filter(Boolean))],
+      stays: all.filter(o => o.kind === 'Reservations' && at(o)).map(o => ({ id: o.id, home: homes.get(at(o)), in: day(o.f.CheckInDate), out: day(o.f.CheckOutDate), taken: standing.taken((o.o.ReservationStatus || [])[0]) })) };
   }
   /* Custom Fields. The columns: every entity the member's connections mark as one of their fields under @ListingCustomFields,
      each with what each connection's PMS calls it. The rows: every listing Genie is on for, a multi-unit before its rooms. A
@@ -1088,10 +1098,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
      A rating is a guest review these connections brought in that carries one: an intent in its guest's name, limited to its
      connection (apps/3900164.pmsimport.js), which names its listing, its booking site, its rating and when it was given with links. */
   const AVG = (sum, n) => n ? Math.round(sum / n * 100) / 100 : null;
-  // what the guest wrote: the intent without its first line, the lines that name things, and the line that says who wrote it when
-  const wordsOf = body => { const lines = String(body || '').split('\n'), at = lines.findIndex((l, i) => i > 0 && /^\[.*\]$/.test(l.trim()));
-    const rest = (at >= 0 ? lines.slice(at + 1) : lines.slice(1).filter(l => !/^[;:.,_]?@\S/.test(l.trim()))).join('\n').trim();
-    return /^\d+(\.\d+)? out of 10$/.test(rest) || rest === '(no words)' ? '' : rest.replace(/\n{3,}/g, '\n\n').slice(0, RT.MOST.words); };
   // the category scores a site gave beside the rating (apps/3900164.pmsmodel.js), by the name each is read under
   const SUBS = ['Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'];
   // What Ratings keeps on the ledger besides the ratings: the patterns, each an entity under @RatingPatterns; the marker of a
@@ -1142,7 +1148,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
         for (const r of got) {
           const value = num(r.value);
           if (value === null || value < 0 || value > 10) continue;
-          const row = { intent: N(r.intent), tag: r.hashtag, value, at: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: wordsOf(r.body), refs: [], sub: {}, reasons: [], tasks: [] };
+          const row = { intent: N(r.intent), tag: r.hashtag, value, at: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: RT.wordsOf(r.body), refs: [], sub: {}, reasons: [], tasks: [] };
           for (const [id, v] of r.names || []) {
             const u = N(id), o = st.objs.get(u);
             if (u === when) { const t = Date.parse(v); if (Number.isFinite(t)) row.at = t; }
@@ -1180,15 +1186,15 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const tiesOf = (st, x) => { const near = x.refs.map(id => st.objs.get(id)).filter(Boolean);
     return { b: st.objs.get(x.booking) || near.find(o => o.kind === 'Reservations') || null, g: [st.objs.get(x.guest), ...near].find(o => o && PEOPLE.includes(o.kind)) || null }; };
   const day = v => String(v || '').slice(0, 10);
-  // a rating as the page shows it. `full`: everything read of it, for its own window; otherwise what a line of the list needs
-  function ratingOut(st, x, K, { rank, counts, conns, propOf, full = false }) {
+  // a rating as the page shows it. `full`: everything read of it, for its own window; otherwise what a line of the list needs. `by`: who cleaned before that stay (apps/3900252.cleaned.js)
+  function ratingOut(st, x, K, { rank, counts, conns, propOf, by = [], full = false }) {
     const o = propOf(x), c = conns.get(x.keeper), { b, g } = tiesOf(st, x), open = x.tasks.filter(t => t.state === 'suggested');
     const pat = id => { const p = K.byId.get(id); return p ? { key: p.key, h: p.handle, name: p.name, cover: p.cover } : null; };
     const task = t => ({ tag: t.tag, title: t.title, what: full ? t.what : undefined, state: t.state, pattern: pat(t.p) || undefined });
     return { tag: x.tag, rank, counts, rating: x.value, at: x.at ? new Date(x.at).toISOString() : '', channel: x.site, guest: (g && g.f.FullName) || (b && b.f.GuestName) || '', words: full ? x.words : x.words.slice(0, 700),
       listing: o ? { h: o.handle, t: titleOf(o) || '@' + o.handle } : null, connection: c ? { h: c.handle, name: c.name } : null,
       reservation: b ? { h: b.handle, code: b.f.ConfirmationCode || '', from: day(b.f.CheckInDate), to: day(b.f.CheckOutDate) } : null, person: g ? { h: g.handle, name: g.f.FullName || '@' + g.handle } : null,
-      read: isRead(x), sub: full && Object.keys(x.sub).length ? x.sub : undefined,
+      read: isRead(x), sub: full && Object.keys(x.sub).length ? x.sub : undefined, cleaned: by.length ? by.map(c => ({ tag: c.tag, by: c.by.map(({ id, ...u }) => u) })) : undefined,
       reasons: x.reasons.map(z => ({ ...(pat(z.p) || { key: '', name: '' }), feel: z.feel, why: full ? z.why : undefined })).filter(z => z.key),
       tasks: (full ? x.tasks : open.slice(0, 2)).map(task), open: open.length, made: x.tasks.filter(t => t.state !== 'suggested' && t.state !== 'dismissed').length };
   }
@@ -1196,25 +1202,28 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true };
     if (!(await ensure(st, ['listings']))) return waiting(st);
-    const tab = query.tab === 'properties' ? 'listings' : ['connections', 'channels', 'listings', 'patterns'].includes(query.tab) ? query.tab : 'ratings';
+    const tab = query.tab === 'properties' ? 'listings' : ['connections', 'channels', 'listings', 'patterns', 'cleaners'].includes(query.tab) ? query.tab : 'ratings';
     if (query.property && !query.listing) query = { ...query, listing: query.property };
     // a rating's reservation and its guest are read with Reservations and People: the list does not wait long for them
-    const tied = tab !== 'ratings' && !query.rating ? true : await ensure(st, ['bookings', 'people'], query.rating ? 8000 : 2500);
-    const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), K = await ratingIds();
+    const tied = !['ratings', 'cleaners'].includes(tab) && !query.rating ? true : await ensure(st, ['bookings', 'people'], query.rating || tab === 'cleaners' ? 8000 : 2500);
+    const on = await genieOf(st), live = liveOf(st, on), every = (await ratingRows(st)).filter(x => x.listing), rows = every.filter(x => live(x.listing)), conns = connOf(r), K = await ratingIds();      // (every: whoever cleaned counts by all of theirs, those of a home Genie is on for no more too, as they see them themselves)
     // On Listings the window is each listing's own latest ratings, 10 unless another is chosen; the headline keeps the latest 100 of all
     const size = tab === 'listings' ? RT.WINDOW : RT.windowOf(query.window), each = tab === 'listings' ? (RT.WINDOWS.includes(N(query.window)) ? N(query.window) : RT.WINDOWS[0]) : 0;
     // perfect and imperfect: a 10 out of 10, and everything else, among the latest that count
     const mixOf = list => { const last = list.slice(0, size), perfect = last.filter(x => x.value >= 10).length; return { perfect, imperfect: last.length - perfect }; };
     // the spread of the latest that count over the ratings 1 to 10: a 7.5 is a 7, as the one-rating filter reads it
-    const spreadOf = list => { const n = Array(10).fill(0); for (const x of list.slice(0, size)) n[Math.min(10, Math.max(1, Math.floor(x.value))) - 1]++; return n; };
+    const spreadOf = (list, most = size) => RT.spread(list.slice(0, most));
     const head = { ok: true, tab, rolling: RT.rolling(rows, size), mix: mixOf(rows), spread: spreadOf(rows), window: size, windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(rows, w) })), genie: on.size, unread: rows.filter(x => !isRead(x)).length };
-    const prop = new Map(); for (const x of rows) if (x.listing && !prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
+    const prop = new Map(); for (const x of every) if (!prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
     const propOf = x => (x.listing && prop.get(x.listing)) || null;
+    // who cleaned the home before the guest of each came in: rating → [{ tag: the cleaning, by: [{ id, h, name, cover }] }]
+    const stayOf = x => (tiesOf(st, x).b || {}).id || 0, who = !tied || !cleaned || !(['ratings', 'cleaners'].includes(tab) || query.rating) ? { stays: new Map(), people: [] } : await cleaned({ stays: every.map(stayOf).filter(Boolean), listings: tab === 'cleaners' ? [...st.objs.values()].filter(o => o.kind === 'Listings').map(o => o.id) : [] });
+    const byOf = x => who.stays.get(stayOf(x)) || [], cleanersOf = x => [...new Map(byOf(x).flatMap(c => c.by).map(u => [u.id, u])).values()];
     // one rating, with everything read of it: where it stands among all of them, what it is tied to, why, and what to do
     if (query.rating) {
-      const want = low(String(query.rating).replace(/^#/, '')), i = rows.findIndex(x => low(x.tag) === want);
+      const want = low(String(query.rating).replace(/^#/, '')), is = x => low(x.tag) === want, all = rows.some(is) ? rows : every.filter(x => byOf(x).length), i = all.findIndex(is);
       if (i < 0) throw new Say(Sx('SayThatIsNotARatingOfAListingGenieIsOnFor1j8y', "That is not {a rating} of {a listing} {Genie} is on for"));
-      return { ok: true, tied, window: size, rating: ratingOut(st, rows[i], K, { rank: i + 1, counts: i < size, conns, propOf, full: true }) };
+      return { ok: true, tied, window: size, rating: ratingOut(st, all[i], K, { rank: i + 1, counts: i < size, conns, propOf, by: byOf(all[i]), full: true }) };
     }
     if (tab === 'ratings') {
       // what the list can be narrowed by, each with how many ratings it holds
@@ -1223,12 +1232,13 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const filters = { channels: tally(x => x.site, x => ({ name: x.site })).sort((a, b) => b.n - a.n || byName(a, b)),
         connections: tally(x => (conns.get(x.keeper) || {}).handle || null, x => { const c = conns.get(x.keeper); return { h: c.handle, name: c.name }; }).sort(byName),
         listings: tally(x => (propOf(x) || {}).handle || null, x => { const o = propOf(x); return { h: o.handle, name: titleOf(o) || '@' + o.handle }; }).sort(byName),
+        cleaners: [...every.reduce((m, x) => { for (const u of cleanersOf(x)) m.set(u.id, { h: u.h, name: u.name, n: (m.get(u.id) || { n: 0 }).n + 1 }); return m; }, new Map()).values()].sort(byName),
         patterns: K.patterns.map(p => ({ key: p.key, name: p.name, n: rows.filter(x => x.reasons.some(z => z.p === p.id)).length })).filter(p => p.n) };
-      // A channel, a connection or a listing narrows which ratings are ranked: the latest of them is number 1, and the
+      // A channel, a connection, a listing or whoever cleaned narrows which ratings are ranked: the latest of them is number 1, and the
       // window is the latest 10, 100 or 1,000 of them. A score, a pattern or "with a task" narrows what is shown, and
       // every rating keeps the number it has: so the ones that still count are seen among those that fit.
-      const ch = low(query.channel), cn = low(String(query.connection || '').replace(/^@/, '')), pr = low(String(query.listing || '').replace(/^@/, ''));
-      const scope = rows.filter(x => (!query.channel || low(x.site) === (ch === '-' ? '' : ch)) && (!cn || low((conns.get(x.keeper) || {}).handle) === cn) && (!pr || low((propOf(x) || {}).handle) === pr));
+      const ch = low(query.channel), cn = low(String(query.connection || '').replace(/^@/, '')), pr = low(String(query.listing || '').replace(/^@/, '')), cl = low(String(query.cleaner || '').replace(/^@/, ''));
+      const scope = (cl ? every : rows).filter(x => (!query.channel || low(x.site) === (ch === '-' ? '' : ch)) && (!cn || low((conns.get(x.keeper) || {}).handle) === cn) && (!pr || low((propOf(x) || {}).handle) === pr) && (!cl || cleanersOf(x).some(u => low(u.h) === cl)));
       const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1';
       const fit = [];
       const only = query.inwindow === '1';
@@ -1237,7 +1247,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const untied = tied ? { reservation: scope.filter(x => !tiesOf(st, x).b).length, guest: scope.filter(x => !tiesOf(st, x).g).length } : undefined;
       return { ...head, rolling: RT.rolling(scope, size), mix: mixOf(scope), spread: spreadOf(scope), windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(scope, w) })), narrowed: narrowed || undefined, shown: fit.length !== scope.length || undefined, tied,
         filters, total: fit.length, of: scope.length, inWindow: fit.filter(z => z[1] <= size).length, average: AVG(fit.reduce((t, z) => t + z[0].value, 0), fit.length), untied, skip, more: skip + page.length < fit.length ? skip + page.length : undefined,
-        rows: page.map(([x, rank]) => ratingOut(st, x, K, { rank, counts: rank <= size, conns, propOf })) };
+        rows: page.map(([x, rank]) => ratingOut(st, x, K, { rank, counts: rank <= size, conns, propOf, by: byOf(x) })) };
     }
     // Patterns: what lies behind the ratings, added up. For each pattern, how many ratings found it lacking (and how many
     // of those are among the latest that count), how many praised it, the average of the ratings that found it lacking,
@@ -1257,6 +1267,13 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
         rows: K.patterns.map(p => { const t = sum.get(p.id); return { key: p.key, h: p.handle, name: p.name, cover: p.cover, about: p.about, lacking: t.lacking, counting: t.counting, praised: t.praised, rating: AVG(t.sum, t.lacking), open: t.open, made: t.made,
           fixes: top(t.fix, 3).map(([, f]) => ({ title: f.title, n: f.n })), at: top(t.at, 3).map(([id, n]) => { const o = st.objs.get(id); return o ? { h: o.handle, t: titleOf(o) || '@' + o.handle, n } : null; }).filter(Boolean), done: t.done, last: t.last ? new Date(t.last).toISOString() : '' }; })
           .filter(x => x.lacking || x.praised || x.open || x.made || x.done).sort((a, b) => b.counting - a.counting || b.lacking - a.lacking || b.praised - a.praised || a.name.localeCompare(b.name)) };
+    }
+    // Cleaners: whoever did a cleaning at these homes, with the average of the latest ratings of the stays that followed, how all of those spread from 1 to 10, and how many cleanings they did
+    if (tab === 'cleaners') {
+      const last = RT.CLEANER, of = new Map(who.people.map(({ id, ...u }) => [id, { ...u, all: [], last: 0 }]));
+      for (const x of every) for (const u of cleanersOf(x)) { const t = of.get(u.id); if (t) { t.all.push(x); if (x.at > t.last) t.last = x.at; } }
+      return { ...head, last, rows: [...of.values()].map(({ all, last: at, ...u }) => ({ ...u, ratings: all.length, ...(r => ({ rating: r.rating, of: r.of }))(RT.rolling(all, last)), spread: spreadOf(all, all.length), last: at ? new Date(at).toISOString() : '' }))
+        .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || b.ratings - a.ratings || b.done - a.done || ledgerOrder.titles(a.name, b.name)) };
     }
     const sums = key => { const m = new Map(); for (const x of rows) { const k = key(x); if (k === null || k === undefined) continue; const t = m.get(k) || { n: 0, sum: 0, last: 0 }; t.n++; t.sum += x.value; if (x.at > t.last) t.last = x.at; m.set(k, t); } return m; };
     const iso = t => t ? new Date(t).toISOString() : '';
@@ -2091,7 +2108,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, dayBook, room, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, owesOf });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

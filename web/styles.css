@@ -3689,6 +3689,10 @@ body.folded .railtools .mcog { display: none; }
 dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .rtdlg form > * { min-width: 0; }
 .rtrow[role=button] { cursor: pointer; }
+.rtrow.still { cursor: default; } .rtrow.still:hover { background: none; }
+.rtclean { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 13px; } .rtclean svg, .rtclean i { width: 13px; height: 13px; font-size: 13px; } a.rtclean:hover { color: var(--ink); text-decoration: underline; }
+.rttab td a:has(.rtscore) { color: inherit; } .rtface { display: inline-flex; align-items: center; gap: 8px; } .rttab td .rtscore + small, .rttab td a + small { display: block; font-size: 12px; }
+.rtsmall { display: inline-grid; grid-template-columns: repeat(10, 7px); gap: 2px; align-items: end; height: 26px; border-bottom: 1px solid var(--line); } .rtsmall i { border-radius: 2px 2px 0 0; background: var(--red); } .rtsmall i.mid { background: var(--amber); } .rtsmall i.hi { background: var(--green); }
 .rtone { display: grid; gap: 12px; min-width: 0; }
 .rtoh { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; }
 .rtoh p { flex: 1 1 220px; margin: 0 0 0 10px; color: var(--muted); font-size: 14px; }

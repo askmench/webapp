@@ -46,6 +46,7 @@ const LIST = ROWS.map(r => ({ ...r, words: wordsOf(r) })), found = typed => find
   });
   await test('what a task names leads to its home, and a form that is for some homes alone finds only those', async () => {
     assert.deepStrictEqual([(await homes.among(dan, [999, 3])).h, await homes.among(dan, [999]), await homes.among(dan, []), await homes.among(null, [3])], ['L3', null, null, null]);
+    assert.deepStrictEqual([[...await homes.called(dan, [999, 3, 1])].sort(), [...await homes.called(dan, [])], [...await homes.called(null, [3])]], [[[1, 'VAWEST-1168P-201'], [3, 'SFROOM 2131-R1']], [], []], 'what each is called');
     const only = new Set([2]), r = await homes.page(dan, { only }); assert.deepStrictEqual([r.rows.map(x => x.h), r.total, (await homes.page(dan, { is: 'l2', only })).rows.length, (await homes.page(dan, { is: 'l3', only })).rows.length], [['L2'], 1, 1, 0]);
   });
   await test('while the listings are still being read it says so, and asks again', async () => { homes.forget(); kept.set('reading', 1); assert.deepStrictEqual(await homes.page(dan), { ok: true, loading: true, rows: [] }); kept.clear(); assert.strictEqual((await homes.page(dan)).total, 3); });

@@ -75,7 +75,7 @@ const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r &
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, IS_FILE = null, readers = null }) => {      // (reports: what this member can report of the home a task names)
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, called = async () => new Map(), IS_FILE = null, readers = null }) => {      // (reports: what this member can report of the home a task names; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -538,8 +538,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const isTask = (await mench.links(q, { intent_in: row.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
     const known = await theirSpaces(q, me);
     const [t] = await describe([row], me, k, known), refs = isTask ? await mench.links(q, { intent_in: row.id, type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in, value', ledgerOrder.LEADS('')) : [], told = refs.length ? reports(me, refs.map(r => N(r.entity_in))).catch(() => undefined) : undefined;
-    // what it names that no field of its window says, such as a home and a booking: each by its name and its picture
-    const things = refs.filter(r => !r.value && ![k.todo, k.due, k.start].includes(N(r.entity_in)) && !known.has(N(r.entity_in))).map(r => N(r.entity_in)), about = things.length ? (await mench.entities(q, { id: things }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).sort((a, b) => things.indexOf(N(a.id)) - things.indexOf(N(b.id))).map(({ id, ...u }) => u) : undefined;
+    // what it names that no field of its window says, such as a home and a booking: each by its name and its picture. One that a connection brought in is called nothing but what it is there ("Listing"): it is said by the
+    // name its connection has for it to whoever may read that, and left out for everybody else
+    const things = refs.filter(r => !r.value && ![k.todo, k.due, k.start].includes(N(r.entity_in)) && !known.has(N(r.entity_in))).map(r => N(r.entity_in)), it = things.length ? (await mench.entities(q, { id: things }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).sort((a, b) => things.indexOf(N(a.id)) - things.indexOf(N(b.id))) : [], says = it.length ? await called(me, it).catch(() => new Map()) : new Map();
+    const about = it.length ? it.map(({ id, ...u }) => ({ ...u, name: says.has(N(id)) ? says.get(N(id)) : u.name })).filter(u => u.name) : undefined;
     const [card] = await present([row]);
     // the steps: the tree the task leads to, in its author's order. A step that is a task carries what a task carries
     // (its own state, when it is due, how far its own steps are), and its steps follow under it.

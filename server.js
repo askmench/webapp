@@ -438,7 +438,7 @@ const menuCount = menuNumbers({
   CountPeople: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
   CountReservationsUpcoming: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }), CountGuestsStaying: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // (the member's own day)
   CountChannelsLive: share(async (site, me) => portfolio.counts(me, 'exposure')), CountLicensed: share(async (site, me) => portfolio.counts(me, 'licenses')),
-  CountRatings: share(async (site, me) => { const of10 = await portfolio.counts(me, 'ratings'); return of10 === null ? null : of10 * 10; }),
+  CountRatings: share(async (site, me) => { const of10 = (await portfolio.keepersOf(me)).length ? await portfolio.counts(me, 'ratings') : await cleaned.average(me); return of10 === null ? null : of10 * 10; }),      // (for whoever reads no connection: of the stays they cleaned for)
   CountPayoutsReconciled: share(async (site, me) => reconcile.count(me)), CountUpcomingIncome: dollars(async (site, me, { day } = {}) => financials.value(me, { day })),
   CountCredentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total, CountMembersToSignInAs: async (site, me) => (await loginAsList(me, '').catch(() => ({ total: null }))).total,
   CountBrowsersConnected: async (site, me) => (await browserExt.list(me)).total, CountKeyActions: async () => (await rights.actions()).length,
@@ -2264,6 +2264,7 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   asked: () => saidApps.asked(),              // the steps of the forms that write tasks: none of them is a step to check off (saidapp.js)
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
   reports: (me, refs) => reportsOf(me, refs),      // what can be reported of the home it names
+  called: (me, rows) => calledFor(me, rows),      // what that home is called to them
   ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup, named,
@@ -2414,7 +2415,7 @@ async function widgetsFor(site, me) {
   return { ok: true, widgets: out };
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
-const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
+const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
 const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, pms, pool, portfolio, present,
   privateFields, privateValues, q, quietEntities, slowPool, social }); Object.assign(api, searchApp);      // Search
@@ -2484,6 +2485,11 @@ async function reportsOf(me, refs) {
   const home = await homes.among(me, refs), may = home ? (await Promise.all(Object.entries(REPORTS).map(async ([key, takes]) => (await takes(me, home).catch(() => false)) && key))).filter(Boolean) : [];
   return may.length ? { home: homes.shown(home), may } : undefined;
 }
+// What those of some entities that a connection brought in are called to a member: every one to whoever reads that connection, a home also to whoever looks after it (homes.js), and '' is one they are not told the name of. entity → name
+async function calledFor(me, rows) {
+  const brought = rows.filter(r => IMPORTED.test(r.handle)).map(({ id, handle }) => ({ id: Number(id), handle, title: '' })); if (brought.length) await importedNames(brought, me);
+  const rest = brought.filter(r => !r.title).map(r => r.id), theirs = rest.length ? await homes.called(me, rest) : new Map(); return new Map(brought.map(r => [r.id, r.title || theirs.get(r.id) || '']));
+}
 // The forms of all apps, each a tree of intents: filled in on the page of its app, or walked on Mench and sent at its end (forms.js)
 const forms = require('./forms')({ q, born, said: saidApps, byWhom, ...require('./formlists')({ q, mench, spacesApp, payroll, inventory: { page: me => inventory.page(me), forms: me => inventory.forms(me) }, reserve: { form: me => reserve.form(me) }, rebook: { mine: me => rebook.mine(me) }, calEvents, models: async me => (await ai.agents.page(HOME, me)).choices || [], tasks: me => tasks.list(HOME, me), portfolio }), wordOf: b => ((((legendHeld.data || {}).words || {})[b.toLowerCase()]) || { name: b }).name, placeOf: b => (hasPage(b.toLowerCase()) ? placeOf(b.toLowerCase(), x => (((legendHeld.data || {}).words || {})[x] || { handle: x }).handle) : '') });
 // Skills: a skill is an intent that references @Skill; the app lists a space's skills, adds one, and asks whoever runs the space about one somebody else wrote
@@ -2537,6 +2543,7 @@ const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, por
 const rebook = require('./apps/3900264.change')({ q, pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a space switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
+const cleaned = require('./apps/3900252.cleaned')({ q, pool, portfolio, members, born, engine: pms.engine, called: (me, rows) => calledFor(me, rows), log: m => console.log(m) });      // whose cleaning each review is of
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // Every rating that comes in is read (@JobNewRatings): for each member who has read their ratings before, the ones not
 // read yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member
@@ -2795,6 +2802,7 @@ jobs.add({ key: 'JobNextCheckouts', app: 'Operations', single: true, run: () => 
 jobs.add({ key: 'JobExchangeRates', app: 'Financials', single: true, run: () => rates.read() });      // what each currency money is in is worth in US dollars (rates.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
+jobs.add({ key: 'JobReviewsToCleaners', app: 'Channels', single: true, run: async () => { const did = await cleaned.look({ id: HOME.id }, memberAs); if (did) beat.at = 0; return did; } });      // each cleaning that is done is tied to whoever did it and to the guest who came next (apps/3900252.cleaned.js)
 jobs.add({ key: 'JobFollowNames', run: () => namesTick() });      // each server from the newest chain it saw at its start (refnames.js)
 jobs.add({ key: 'JobAdministrators', fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
@@ -3424,7 +3432,7 @@ const READS = new Map(Object.entries({
     reservations: (site, me, arg) => portfolio.reservations(me, some(arg, 'view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days')), 'reservations/new': (site, me, arg) => reserve.form(me, some(arg, 'from', 'listing')),
     'reservations/change': (site, me, arg) => rebook.form(me, some(arg, 'booking')),
     'reservations/one': async (site, me, arg) => { const { about, ...got } = await portfolio.reservation(me, arg('booking')); return about ? { ...got, chats: await inbox.about(me, about).catch(() => []), change: await rebook.may(me, arg('booking')).catch(() => undefined) } : got; },      // with its guest's conversations, to open in Messages
-    channels: async (site, me, arg) => ({ ...(await portfolio.ratings(me, some(arg, 'tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'))), reading: ratingsRead.status(me) || undefined }), 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
+    channels: async (site, me, arg) => { const asked = some(arg, 'tab', 'channel', 'connection', 'listing', 'property', 'cleaner', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'), r = await portfolio.ratings(me, asked), own = r.none || (r.rolling && !r.rolling.total) ? await cleaned.mine(site, me, asked) : null; return own && (r.none || (own.rolling || {}).total) ? own : { ...r, reading: ratingsRead.status(me) || undefined }; }, 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
     listingchannels: (site, me, arg) => portfolio.exposure(me, some(arg, 'day')), licenses: (site, me, arg) => portfolio.licenses(me, some(arg, 'day')), 'licenses/holders': (site, me, arg) => portfolio.licenseHolders(me, some(arg, 'q', 'listing')),
     multicalendar: (site, me, arg) => portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, ...some(arg, 'from', 'days') }), taskmapper: (site, me, arg) => taskMapper.page(site, me, some(arg, 'days')), today: (site, me, arg) => todayApp.page(site, me, some(arg, 'day')),
     customfields: (site, me) => { if (me.viaKey) throw tell(401, Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); return portfolio.customGrid(me); }      // (values a connection brought in, door codes among them: read by a member signed in on the site, as search reads them)

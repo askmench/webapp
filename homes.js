@@ -89,6 +89,8 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
   async function one(me, what, how) { const want = String(what || '').replace(/^@/, '').trim().toLowerCase(), got = want ? await of(me, how) : null; return (got && (got.rows.find(x => x.all.some(y => y.h.toLowerCase() === want)) || got.rows.find(x => x.all.some(y => y.t.trim().toLowerCase() === want)))) || null; }
   /** the one that some entities are about, by their numbers: what a task names, such as the listing it cleans @param {any} me @param {number[]} ids @returns {Promise<Home | null>} */
   async function among(me, ids) { const got = me && ids.length ? await of(me) : null, some = new Set(ids.map(N)); return (got && got.rows.find(x => x.all.some(y => some.has(y.id)))) || null; }
+  /** what those of these entities that are such homes are called: entity → nickname @param {any} me @param {number[]} ids @returns {Promise<Map<number, string>>} */
+  async function called(me, ids) { const got = me && ids.length ? await of(me) : null, some = new Set(ids.map(N)); return new Map(((got && got.rows) || []).flatMap(x => x.all.filter(y => some.has(y.id)).map(y => /** @type {[number, string]} */ ([y.id, y.t])))); }
   /** GET /api/homes?find=&next=&is=&of=: those that fit what is typed, as a page shows them; `is`: the one a link names; `only`: the numbers of the ones a form is for, such as those whose inventory was set (?of=inventory)
       @param {any} me @param {{ find?: string, next?: any, is?: string, only?: Set<number> }} [query] */
   async function page(me, query = {}) {
@@ -104,6 +106,6 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, one, among, page, goesTo, shown, forget: () => held.clear() };
+  return { of, one, among, called, page, goesTo, shown, forget: () => held.clear() };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });
