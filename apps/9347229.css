@@ -1,0 +1,45 @@
+/* App 9347229 on mench.com, Genie Law: how its page looks. What Mench is, in full: https://mench.com/about */
+.lawpg { padding: 14px 16px 40px; }
+.lawpg .pfchips { padding: 0; gap: 6px; }
+#lawrest, .lawsays { scroll-margin-top: 72px; }
+.lawabout { margin: 0 0 14px; }
+.lawask { display: flex; gap: 8px; align-items: flex-end; margin: 0 0 8px; }
+.lawask textarea { flex: 1; min-width: 0; resize: vertical; }
+.lawnote { margin: 8px 0 18px; }
+.lawtalk:empty { display: none; }
+.lawme { margin: 0 0 10px auto; padding: 10px 14px; width: fit-content; max-width: 86%; border-radius: 14px; background: var(--soft); }
+.lawsays { margin: 0 0 16px; }
+.lawsays p { margin: 0 0 8px; }
+.lawpg .lawtabs { margin: 0 -16px 12px; padding: 10px 16px; border-block: 1px solid var(--line); }
+.lawsec { margin: 22px 0 0; }
+.lawsec h2 { margin: 0 0 4px; font-size: 17px; }
+.lawsec h2 small, .lawans h3 small, .lawpg .pfchip small { font-weight: 400; opacity: .65; }
+.lawsec > p { margin: 0 0 8px; }
+.lawlist { border-top: 1px solid var(--line); }
+.lawrow { border-bottom: 1px solid var(--line); }
+.lawrow > summary { padding: 11px 2px; cursor: pointer; }
+.lawrow > summary b { font-weight: 500; }
+.lawby { font-size: 12px; opacity: .6; white-space: nowrap; }
+.lawmore { padding: 0 2px 14px 18px; }
+.lawmore p { margin: 0 0 8px; }
+.lawfacts { margin: 0 0 10px; padding-left: 18px; }
+.lawfacts li { margin: 3px 0; overflow-wrap: anywhere; }
+.lawgo { margin: 0; }
+.lawplaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 0; }
+.lawplace { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.lawplace b { font-weight: 500; }
+.lawplace small { opacity: .6; }
+.lawpick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.lawpick select { flex: 1 1 200px; }
+.lawqs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; }
+.lawqs b { flex: 1 0 100%; font-weight: 500; }
+.lawans { margin: 14px 0 0; }
+.lawans h3 { margin: 0 0 6px; font-size: 15px; }
+.lawans p { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.lawchip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+.lawchip small { opacity: .65; }
+.lawpair { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.lawpair > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lawpair small { opacity: .65; }
+.lawpair.same { opacity: .75; }
+@media (max-width: 700px) { .lawpair { grid-template-columns: 1fr; gap: 8px; } .lawask { flex-direction: column; align-items: stretch; } }

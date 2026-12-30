@@ -50,7 +50,7 @@ const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor
 const N = Number;
 
 // `writes`: asked by the New window, as its writer writes
-const FEATURES = [{ handle: 'PostHashtagSuggestion', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', writes: 'refs' }, { handle: 'GenieGuestReplies' }];
+const FEATURES = [{ handle: 'PostHashtagSuggestion', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', writes: 'refs' }, { handle: 'GenieGuestReplies' }, { handle: 'GenieLawAnswers' }];
 // How good a model each needs, in percent of the best its member connected: the value of the link that places it in @AIFeatures. With none there, what a usual intent needs
 const GOOD = require('../numbers').choices('AIFeatures'), USUAL = require('../numbers')({ share: 'PercentOfTheBestForAUsualIntent' });
 // each, by the handle it was born with: what the code looks them up by
