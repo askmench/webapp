@@ -6,7 +6,7 @@ What Mench connects to and what it shows are apps, and Apps holds them all, with
 - A view shows or changes something on Mench. Open it to use it.
 - A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
-- Each app says how many skills it has, its loops among them, and lists them on its page.
+- Each app says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
