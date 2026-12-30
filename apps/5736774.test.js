@@ -38,5 +38,47 @@ test('the line that says what a link is stands in a row on every page: no app na
   // the box of Context must not wear that line's class: it once stood the line in a column on every page of an entity
   const css = require('../pageparts').styles(); assert.strictEqual((css.match(/^\.ctx \{/gm) || []).length, 1); assert.ok(!/class="ctx"/.test(read('apps/7723776.page.js')));
 });
+/* A booking's page named its guest and its home to anybody: a visitor read which guest stayed where. What a connection brought in is listed for
+   who reads that connection, on the page of the record and wherever else it would stand. Asked of a real database (MENCH_TEST_PG), which is emptied. */
+test('what a connection brought in is listed for who reads it, on its page and off it, and to nobody else', async () => {
+  if (!process.env.MENCH_TEST_PG) return;
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(read('db/schema.sql'));
+    const U = {}, INCLUDE = 4230; let last = 5000;
+    const entity = async (handle, by = 1) => (U[handle] = N((await q(`SELECT mench.append(1, $1, 12274, p_value => $2) AS id`, [by, '@' + handle + '\n\n' + handle]))[0].id));
+    const link = async (above, below, by) => q(`INSERT INTO mench.links(id, type, creator, entity_in, entity_out) VALUES ($1, $2, $3, $4, $5)`, [++last, INCLUDE, U[by], U[above], U[below]]);
+    for (const h of ['Owner', 'Stranger', 'Reader', 'Guesty', 'Reservations', 'Confirmed']) await entity(h);
+    const GUEST = 'S0000000000000a', HOME = 'S0000000000000b', STAY = 'S0000000000000c';
+    for (const h of [GUEST, HOME, STAY]) await entity(h, U.Guesty);
+    // what the import writes: the booking under its kind, its home, its guest and its status, each by the connection itself
+    for (const [above, below] of [['Reservations', STAY], [HOME, STAY], [GUEST, STAY], ['Confirmed', STAY], ['Guesty', HOME]]) await link(above, below, 'Guesty');
+
+    const pub = require('../publish'), LEGEND = { entityMenu: 1, intents: 2, entities: 3, followings: 4, followers: 5, entityOrder: 6, evenEmpty: 7 };
+    const entry = (id, handle) => ({ id, handle, name: handle }), menu = [entry(LEGEND.entities, 'Entities'), entry(LEGEND.followings, 'Followings'), entry(LEGEND.followers, 'Followers'), entry(pub.KIND.follows, 'Follows')];
+    const none = async () => null, empty = async () => new Set(), deps = {
+      context: { tabOf: async () => 0 }, CARD: 'p.id', COUNTS_ONLY: {}, EMAIL: 0, PHONE: 0, FILE_SEEN: () => 'TRUE', GRANTED: () => 'FALSE', IMPORTED: /^S[0-9a-f]{14}$/, LEGEND, LIMITS: [1], NOISE: /(?!)/, OPEN: 'TRUE',
+      T: { start: 999 }, TITLE: () => "''", ai: { stateOf: none, retired: { said: none } }, countOf: async (sql, args) => N((await q(sql, args))[0].n), counted: q, countsOf: async () => new Map(), fileShut: async () => false, mayBeShut: () => false,
+      filesAmong: async () => new Map(), formerly: none, hiddenTypes: empty, hiddenValue: () => false, importedNames: async () => {}, legend: async () => ({ perPage: 30 }), linkValues: { any: async () => false }, listedPrivate: empty,
+      lookup: async () => new Map(), merging: { mergedInto: async () => new Map() }, named: x => x, ownContact: none, pms: { isPms: async () => false }, portfolio: { keepersOf: async me => me.reads || [] }, present: async x => x,
+      privateFields: async () => {}, privateValues: { imported: new Set(), kinds: new Map() }, profileCounts: new Map(), q, realPeople: async () => ({ human: new Set(), followed: new Set() }), sideTypes: async () => [INCLUDE],
+      social: { unheard: async () => '', around: none, TYPE: { follow: 2 } }, spacesApp: { runsSpace: async () => false }, typesNow: async () => ({ kinds: ['views', 'ideas', 'mentions', 'follows'].map(key => ({ key, types: key === 'follows' ? [{ id: INCLUDE }] : [] })) }),
+      under: async () => [], viaOf: () => ({ name: 'Include' }), viewless: empty, websiteOf: async () => '', pageMenu: { of: async () => ({ entries: menu }), offers: async () => menu, mayOf: async () => false },
+      listBar: { empties: async () => [], takes: none, finds: none }, opensAll: () => false, HIDDEN_VALUE: () => 'FALSE', READABLE: () => 'TRUE', EVERY_LIST: {} };
+    const api = require('./5736774')(deps);
+    const visitor = null, stranger = { id: U.Stranger }, reader = { id: U.Reader, reads: [U.Guesty] }, owner = { id: U.Owner, powers: ['mayreadprivatevalues'] };
+    const rows = async (of, tab, me) => { deps.profileCounts.clear(); const page = await api.entity({ id: 1 }, of, me, tab), t = page.tabs.find(x => x.key === tab); return { n: t ? t.count : 0, list: page.tab === tab ? page.rows.map(r => r.handle) : [] }; };
+    for (const me of [visitor, stranger]) {
+      for (const [of, tab] of [[STAY, 'Followings'], [HOME, 'Followers'], [GUEST, 'Followers'], ['Reservations', 'Followers'], ['Guesty', 'Followers'], ['Guesty', 'Entities'], ['Guesty', 'Follows']])
+        assert.deepStrictEqual(await rows(of, tab, me), { n: 0, list: [] }, (me ? 'a stranger' : 'a visitor') + ' is told nothing on ' + of + ' ' + tab);
+    }
+    for (const me of [reader, owner]) {
+      assert.deepStrictEqual((await rows(STAY, 'Followings', me)).list.sort(), ['Confirmed', GUEST, HOME, 'Reservations'].sort());
+      assert.deepStrictEqual(await rows(HOME, 'Followers', me), { n: 1, list: [STAY] });
+      assert.deepStrictEqual(await rows('Reservations', 'Followers', me), { n: 1, list: [STAY] });
+      assert.strictEqual((await rows('Guesty', 'Follows', me)).n, 4, 'the links the connection wrote between others');
+    }
+  } finally { await pool.end(); }
+});
 (async () => { for (const [name, fn] of all) { try { await fn(); n++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } }
   console.log(process.exitCode ? 'the page of an entity: some tests failed' : 'the page of an entity: ' + n + ' tests passed'); })();
