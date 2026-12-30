@@ -6,12 +6,14 @@ const src = fs.readFileSync(path.join(__dirname, 'menucount.js'), 'utf8'), wait 
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 // a page with these entries: what it asks the server, answered by hand, and the clock it sets
-function page(entries, bar) {
+// (`tabs`: the row of tabs of an app on it, { parts: those of the app itself, over: the app, '' where it is the one open, reads: what that app says its parts hold })
+function page(entries, bar, tabs) {
   const p = { asked: [], timers: [], foot: 0, heard: {} }, box = k => ({ hidden: true, textContent: '', classList: { toggle() {} }, setAttribute() {}, k }), nav = entries.map(k => { const b = box(k); return { dataset: { mkey: k }, b, querySelector: () => b, closest: s => (bar && s === '#tabbar' ? {} : null) }; });
-  const document = { hidden: false, addEventListener: (ev, f) => { p.heard[ev] = f; }, querySelector: () => null, querySelectorAll: s => s === '[data-mkey]' ? nav : [] };
+  const document = { hidden: false, addEventListener: (ev, f) => { p.heard[ev] = f; }, querySelector: () => null, querySelectorAll: s => s === '[data-mkey]' || (tabs && s === '#main [data-mkey]') ? nav : tabs && s === '#main .apptabs [data-part]' ? row : [] }, row = ((tabs || {}).parts || []).map(k => ({ ...box(k), dataset: { part: k }, closest: () => null })); p.brought = [];
   const has = { document, ME: { id: 1 }, pfToday: () => '2026-12-10', W: x => x, Tx: (h, t, ...v) => v.join(' '), urlOf: x => '/' + x, n: x => Number(x).toLocaleString('en-US'), shortNum: x => x > 9999 ? Math.round(x / 1000) + 'K' : String(x), footAgain: () => { p.foot++; },
+    overOf: () => (tabs || {}).over || '', route: () => ['here'], bring: async (what, quiet) => { p.brought.push(what + (quiet ? ' quietly' : '')); }, late: async (what, ...a) => tabs.reads(p.partNums, ...a),
     ask: url => new Promise(r => p.asked.push({ url, answer: async o => { r(o); await wait(); } })), setTimeout: (f, ms) => { p.timers.push({ f, ms }); return p.timers.length; }, clearTimeout: id => { if (id) p.timers[id - 1].off = true; } };
-  Object.assign(p, new Function(...Object.keys(has), src + '\nreturn { menuNums, nums };')(...Object.values(has)), { document, titles: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.title])), shows: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.hidden ? null : a.b.textContent])), last: () => p.timers[p.timers.length - 1] }); return p;
+  Object.assign(p, new Function(...Object.keys(has), src + '\nreturn { menuNums, nums, tabsDrawn, partNums };')(...Object.values(has)), { document, titles: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.title])), shows: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.hidden ? null : a.b.textContent])), last: () => p.timers[p.timers.length - 1] }); return p;
 }
 
 (async () => {
@@ -33,6 +35,13 @@ function page(entries, bar) {
   await test('a page out of sight asks for nothing, and asks at once when it is seen again; a server that does not answer is asked later', async () => {
     const p = page(['saved']); p.menuNums(); await p.asked[0].answer(null); assert.deepStrictEqual(p.shows(), { saved: null }); assert.strictEqual(p.last().ms, 60000);
     p.document.hidden = true; p.last().f(); p.heard.visibilitychange(); assert.strictEqual(p.asked.length, 1); p.document.hidden = false; p.heard.visibilitychange(); assert.strictEqual(p.asked.length, 2);
+  });
+  await test('where an app that stands among the parts of another is the one open, that other is asked once, behind it, how many each part holds', async () => {
+    let answer; const p = page(['workspaces'], false, { parts: ['TeamUsers', 'Guests'], over: 'people', reads: nums => new Promise(done => { answer = () => { Object.assign(nums, { TeamUsers: 13, Guests: 0 }); done(); }; }) }), parts = () => p.document.querySelectorAll('#main .apptabs [data-part]').map(b => (b.hidden ? null : b.textContent));
+    p.tabsDrawn(); p.tabsDrawn(); await wait(); assert.deepStrictEqual([p.brought, parts()], [['pfPeopleNums quietly'], [null, null]], 'as its page begins to load, and as it is drawn: asked once');
+    answer(); await wait(); await wait(); assert.deepStrictEqual(parts(), ['13', null], 'a 0 is not shown'); p.tabsDrawn(); await wait(); assert.strictEqual(p.brought.length, 1, 'what is known is not asked again');
+    for (const over of ['', 'genieai']) { const q = page(['tasks'], false, { parts: ['chat'], over, reads: () => { throw new Error('asked'); } }); q.tabsDrawn(); await wait(); assert.deepStrictEqual(q.brought, [], 'its own page counts them, or it has none to count'); }
+    const no = page(['workspaces'], false, { parts: ['Guests'], over: 'people', reads: async () => { throw new Error('no answer'); } }); no.tabsDrawn(); await wait(); await wait(); no.tabsDrawn(); await wait(); assert.strictEqual(no.brought.length, 2, 'and asked again when the next page is drawn');
   });
   console.log('menu numbers on a page: ' + passed + ' tests passed');
 })();

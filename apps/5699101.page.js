@@ -19,6 +19,11 @@
   // (which of a tab's people are shown is the server's to say the first time; from then on it stays as it was, whatever is switched)
   const pfPeopleTake = (r, more, skip) => { for (const k of r.kinds) partNums[k.kind] = k.n;
     Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, view: r.view || '', bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can }); if (PFP_SWITCHED.includes(pf.p.kind)) pf.p.views[pf.p.kind] = r.view || 'all'; };
+  // how many each tab holds, where Projects is the one that is open and nobody read the people yet (partsDrawn, page/menucount.js): asked for past the last of them, so none of them is sent
+  async function pfPeopleNums(tries = 0) {
+    const r = await ask(pfPeopleUrl(1e6)); if (r && r.loading && tries < 20) { await new Promise(done => setTimeout(done, 1500)); return pfPeopleNums(tries + 1); }
+    for (const k of (r && r.kinds) || []) partNums[k.kind] = k.n;
+  }
   /* Genie for people: team entities and home owners are switched on or off for Genie, one at a time on their row or
      everyone the search and filters show at once; a guest follows the listing they booked. Under the search, which of them are
      shown (those Genie is on for, to begin with, where there are several: apps/3900176.js peopleFit) and a filter by the connection that brought each person in. Each row says what the person is tied to: their bookings, the listings

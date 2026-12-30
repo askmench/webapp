@@ -45,7 +45,14 @@
   // the page was just drawn: each tab of its app, and whatever else on it says one of these numbers, says it, the ones known at once and the rest once they are asked for
   function tabsDrawn() {
     const said = [...document.querySelectorAll('#main [data-mkey]')]; if (!said.length && !document.querySelector('#main .apptabs')) return;
-    menuPaint(); if (said.some(a => !(a.dataset.mkey in menuNumsGot.counts))) menuNums();
+    menuPaint(); if (said.some(a => !(a.dataset.mkey in menuNumsGot.counts))) menuNums(); partsDrawn();
+  }
+  /* The parts of an app are counted by its own page. Where an app that stands among them is the one open (Projects, in People), that page may not have been drawn yet: the app is asked then how many each of
+     its parts holds, once. It comes behind the page that is open, and so is there for the next press */
+  const partsRead = { people: () => bring('pfPeopleNums', true).then(() => late('pfPeopleNums')) }, partsDue = new Set();
+  function partsDrawn() {
+    const app = overOf(route()[0]), of = partsRead[app]; if (!of || partsDue.has(app) || [...document.querySelectorAll('#main .apptabs [data-part]')].every(b => b.dataset.part in partNums)) return;
+    partsDue.add(app); of().then(menuPaint, () => { /* they have no number until their page is opened */ }).finally(() => partsDue.delete(app));
   }
   // Where that row is wider than the page the open tab stands in its middle, and again as the numbers widen it, until the reader moves the row
   function tabInSight() {
