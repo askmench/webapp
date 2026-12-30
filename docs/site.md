@@ -274,7 +274,7 @@ Somebody who is no administrator is offered no app only administrators open, and
 - **What belongs to something stands under it**, never beside it: the menu and the lists of somebody under who they are, what was said to an intent under the intent, what a form made under the form, the chosen day under the month.
 - **Small squares** stand as many to a line as fit: the apps, photos, folders, a number with its name, the short fields of a form.
 - **What has columns of its own keeps them**: a table, a sheet, the answers Model Arena compares, the second menu of Tasks and of Messages, the tree of a document. A task is one line where its list is 900px wide or more, with its status, its dates and its project in columns, and two where it is not. A day of the calendar of every listing is as wide as the page makes it, 34px at the least.
-- **Words** stay as long as one reads with ease: 50em in a document, 720px in a message. The tabs of a page stand at its left, beside the menu, and nine or more of them closer to each other, so that all of them are in sight.
+- **Words** stay as long as one reads with ease: 50em in a document, 720px in a message. The tabs of a page stand at its left, beside the menu, and seven or more of them closer to each other, so that all of them are in sight.
 
 On a phone (690px and under) it is the same column, over the bar at the foot. A page is looked at with a window of 1920, 1440, 1100, 820 and 390px before it goes live, and nothing on it may run past the edge.
 

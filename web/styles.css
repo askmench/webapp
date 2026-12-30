@@ -6720,7 +6720,7 @@ body.folded #memberbtn { width: 50px; }
 @media (min-width: 691px) {
   .tabs, .tabs.sub { padding-inline: 4px; }
   .tabs a, .tabs.sub a, .tabs.sub.apptabs a { flex: 0 0 auto; padding-inline: 18px; }
-  .tabs.sub:has(> a:nth-child(9)) a { padding-inline: 8px; }      /* nine and more stand closer, so that all of them are in sight */
+  .tabs.sub:has(> a:nth-child(7)) a { padding-inline: 10px; } .tabs.sub:not(.apptabs):has(> a:nth-child(9)) a { padding-inline: 6px; font-size: 14px; }      /* the more there are, the closer they stand, so that all of them are in sight, the nine of an entity with their icons and numbers too */
 }
 /* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */
 @container (min-width: 900px) {
