@@ -41,19 +41,15 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
   /** @type {any[][]} */ links: [],
-  /** @type {any[][]} */ apart: [
-    // What was named after @Ledger says Mench today, and so is named after it no more. Orders of the Interactions stays, and is named after what that one is now
-    ...['WordsTheLedger', 'WordsTheLedgerInNumbers', 'APINumbers', 'TestInteractionWriter', 'TestInteractionsKept', 'TestDatabaseIndexes', 'TestNothingSealed', 'TestSourcesHeld', 'TestNamesHeld', 'TestWordsHeld',
-      'TestIconsHeld', 'TestPrivateListed', 'TestMenuHeld', 'TestAppsHeld', 'TestLists', 'TestTypesHeld', 'TestSkillsHeld'].map(h => [7780730, h, ID.FOLLOW]),
-  ],
+  /** @type {any[][]} */ apart: [['Terminology', 7780730]],      // (History is an app, and no word of its own)
   /** @type {any[][]} */ merged: [
-    [7780730, ID.INTERACTIONS],                                 // @Ledger, the word there was for all of them together
-    ['WordsTheLedger', 'WordsHistory'], ['WordsTheLedgerInNumbers', 'WordsMenchInNumbers'],      // the texts of History and of Stats, each in one list under @Words
+    [7780730, ID.HISTORY],                                      // @Ledger: the list of everything that happened is what History shows
+    ['WordsTheLedger', 'WordsHistory'],                         // and its texts are in one list under @Words
   ],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    { intent: 'LayInTheTrayWhatTheCodeNeeds', was: 'Two {entities} that are there already are placed by a line under `links`.', now: 'Two {entities} that are there already are placed by a line under `links` and taken apart by one under `apart`. Two that turned out to be the same are merged by one under `merged`.' },
+    { handle: 'InteractionOrders', was: 'Orders of the Interactions', now: 'Orders of {History}' },      // (it is named after what @Ledger is now)
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],

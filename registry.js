@@ -81,14 +81,14 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   return made;
 }
 /* Two that are one from now on (tray.js, merged): [[who ends, who it is from then on]], handed to `merge` by the handles they go by today. Once: whoever
-   was merged away is found no more. Gives how many. */
-/** @param {Mench.Query} q @param {any[][]} pairs @param {(from: string, into: string) => Promise<any>} merge */
-async function join(q, pairs, merge) {
+   was merged away is found no more. One that may not be is said, and the next is done. Gives how many. */
+/** @param {Mench.Query} q @param {any[][]} pairs @param {(from: string, into: string) => Promise<any>} merge @param {(line: string) => void} [log] */
+async function join(q, pairs, merge, log = () => {}) {
   let n = 0;
   for (const pair of pairs) {
     const of = await idsOf(q, pair.filter(h => typeof h === 'string')), [a, b] = pair.map(h => typeof h === 'number' ? h : N(of[low(h)]) || 0); if (!a || !b || a === b) continue;
     const goes = new Map((await mench.entities(q, { id: [a, b] }, 'id, handle')).map(u => [N(u.id), String(u.handle)]));
-    if (goes.has(a) && goes.has(b)) { await merge(String(goes.get(a)), String(goes.get(b))); n++; }
+    const from = goes.get(a), into = goes.get(b); if (from && into) await merge(from, into).then(() => { n++; }, e => log('@' + from + ' was not merged into @' + into + ': ' + String(e && e.message)));
   }
   return n;
 }

@@ -2857,7 +2857,7 @@ async function start() {
     console.log('[start] sign-in is open');
     await searchReady().catch(failed('search'));
     if (!laid) await lay();
-    await registry.join(q, laid.merged, async (from, into) => merging.into(HOME, { id: Number(await born.idOf(q, born.OWNER)), admin: true }, from, into)).catch(failed('registry', 'two were not made one: '));
+    await registry.join(q, laid.merged, async (from, into) => merging.into(HOME, { id: Number(await born.idOf(q, born.OWNER)), admin: true }, from, into), line => console.error('[registry] ' + line)).catch(failed('registry', 'two were not made one: '));
     await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));

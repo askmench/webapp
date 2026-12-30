@@ -80,6 +80,7 @@ test('two that are one from now on are merged once, each named by its birth or b
   const merge = async (from, into) => { done.push([from, into]); delete live[90]; }, pairs = [['Older', 'Newer'], ['NobodyKnows', 'Newer'], ['Newer', 'Newer']];
   assert.strictEqual(await registry.join(asks, pairs, merge), 1); assert.deepStrictEqual(done, [['WhatItWas', 'Newer']], 'by the handles they go by today'); assert.strictEqual(await registry.join(asks, pairs, merge), 0, 'and once');
   assert.strictEqual(await registry.join(asks, [[95, 'Newer'], [90, 91]], merge), 1, 'one that is named by its number, and one that is gone'); assert.deepStrictEqual(done.at(-1), ['Fifth', 'Newer']);
+  const said = []; live[90] = 'WhatItWas'; assert.strictEqual(await registry.join(asks, [['Older', 'Newer'], [95, 'Newer']], async (from, into) => { if (from === 'WhatItWas') throw new Error('it may not be'); return merge(from, into); }, line => said.push(line)), 1, 'the next is done'); assert.deepStrictEqual(said, ['@WhatItWas was not merged into @Newer: it may not be']);
 });
 test('what comes back to a list it had left is placed there again, once, and only where it is said to be', async () => {
   const left = [{ k: '50:51', last: 400, live: false }], of = async (since, more = []) => { const w = world({ menus: 50, oldentry: 51 }); w.left = [...left, ...more]; const n = await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 1, null, undefined, since]] }); return [n.links, w.wrote.length, w.locks]; };
