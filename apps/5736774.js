@@ -2,7 +2,7 @@
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
 const mench = require('../interactions');
-const answersOf = require('./6016312.answers'), born = require('../born'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
+const answersOf = require('./6016312.answers'), known = require('./5736774.facts'), born = require('../born'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
@@ -94,7 +94,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', intents: [], rows: [], more: null, only: null };
     if (!paging) {                                                                    // what the page shows beside the list, asked all at once
-      const [contact, files, aiState, around, website, lv, isPms, people, shut, erases] = await Promise.all([
+      const [contact, files, aiState, around, website, lv, isPms, people, shut, erases, said] = await Promise.all([
         own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
         filesAmong([Number(u.id)]),                                                   // an entity that stands for a photo or a video shows it
         ai.stateOf(me, u.id),                                                         // an AI app: whether this member is connected to it. Never the key
@@ -104,7 +104,8 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
         mine ? pms.isPms(Number(u.id)).catch(() => false) : false,                    // a PMS: its page lists the member's connections to it, asked only there
         realPeople([u.id]).catch(() => null),                                         // a person: their points are asked for once the page is drawn
         ai.retired.said(Number(u.id)).catch(() => null),
-        !own && may(me, 'MayEraseEntities') ? erasable(Number(u.id)).catch(() => false) : false]);                            // an AI model with a last day: when, and who answers in its place
+        !own && may(me, 'MayEraseEntities') ? erasable(Number(u.id)).catch(() => false) : false,
+        known.of(q, Number(u.id)).catch(() => null)]);                            // an AI model with a last day: when, and who answers in its place
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
       if (mine) out.runs = (await spacesApp.runsSpace(me, u).catch(() => false)) || undefined;      // a space or a site they run: they are offered to edit it too, as the server lets them (apps/31912.js, `owns`)
@@ -112,6 +113,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       if (aiState) out.ai = aiState;
       out.social = around;
       if (people && people.human.has(Number(u.id))) out.person = true;
+      if (said && said.where.length) out.where = said.where; if (said && said.facts.length) out.facts = said.facts;      // where it is, and what anybody may read of it
       out.website = website || undefined;
       if (mine) out.linkValues = lv || undefined;
       if (isPms) out.pms = true;

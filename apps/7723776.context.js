@@ -45,7 +45,7 @@
    #ShowWhatAnEntityHolds. */
 const mench = require('../interactions');
 const { made } = require('../memory');
-const listOrder = require('../listorder');
+const listOrder = require('../listorder'), facts = require('./5736774.facts');
 const spaces = require('../spaces');
 const naming = require('./7697939');
 const harness = require('./5705434');                          // which settings an intent may say for itself
@@ -209,11 +209,11 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   const subjects = async ids => { const list = [...new Set(ids.map(N).filter(Boolean))], [part, file] = await Promise.all([parts(list), isFile(list)]); return list.filter(id => !part.has(id) && !file.has(id)); };
   // Its fields: the links that place it under one with a value, those every reader may read, what shares words with the question first. Never an email address or a phone number
   async function fieldsOf(u, { me, them, want }) {
-    if (them.open) return [];
+    const open = (await facts.told(q, u.id).catch(() => [])).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.value) })).slice(0, MOST.fields); if (them.open) return open;      // where it is, and what anybody may read of it
     const rows = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.value, l.creator, f.handle, coalesce(nullif(f.name, ''), f.handle) AS name FROM (SELECT * FROM mench.links WHERE entity_out = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL AND coalesce(value, '') <> '' OFFSET 0) l JOIN mench.entities f ON f.id = l.entity_in
       WHERE NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_out = l.entity_in AND t.entity_in = ANY($3::bigint[]) AND t.type = $2 AND t.intent_in IS NULL AND t.intent_out IS NULL) ORDER BY l.id LIMIT 500`, [u.id, INCLUDE, CONTACT]);
-    const out = [], had = new Set(), told = rows.length ? await values(rows, them, me) : [], names = told.some(r => /@\d/.test(r.value)) ? await pub.lookup(q, told.map(r => r.value), []) : null, said = v => (names ? pub.named(v, names) : v);      // (what a value names by its number is told by its handle)
-    for (const r of told.map(x => ({ ...x, value: said(x.value) })).map((x, i) => ({ ...x, i, score: near(want, x.name, x.value) })).sort((a, b) => b.score - a.score || a.i - b.i)) {
+    const listed = new Set((await facts.fields(q)).list.map(f => f.id)), out = [...open], had = new Set(), told = rows.length ? await values(rows, them, me) : [], names = told.some(r => /@\d/.test(r.value)) ? await pub.lookup(q, told.map(r => r.value), []) : null, said = v => (names ? pub.named(v, names) : v);      // (what a value names by its number is told by its handle)
+    for (const r of told.filter(x => !listed.has(N(x.entity_in))).map(x => ({ ...x, value: said(x.value) })).map((x, i) => ({ ...x, i, score: near(want, x.name, x.value) })).sort((a, b) => b.score - a.score || a.i - b.i)) {
       const value = oneLine(r.value, r.score ? MOST.matched : MOST.value), key = r.name + ' ' + value; if (!value || had.has(key)) continue;      // (two connections that keep one listing say the same of it)
       had.add(key); out.push({ field: oneLine(r.name, 60), value }); if (out.length >= MOST.fields) break; }
     return out;

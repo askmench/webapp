@@ -4,7 +4,7 @@
 const mench = require('../interactions'); const { may } = require('../rights');
 const { LISTED_INTENT: LISTED, MENCH } = require('../ids');
 const crypto = require('crypto');
-const born = require('../born'), pub = require('../publish'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
+const born = require('../born'), pub = require('../publish'), facts = require('./5736774.facts'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
 
 // The skills of apps are written by the site itself, by the thousand (3900164.catalogue.js), each a reference to @Skills (born @Skill) and to its app, on two lines of their own.
 // They come after what people wrote (a skill of the engine, which references @MENCH, does not), unless the hashtag or the number of one is what was typed (tier 100 and up).
@@ -116,7 +116,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     };
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
-    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.intents c WHERE c.creator = u.id) AS intents`;
+    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.intents c WHERE c.creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is among those of its kind, 1 the most)
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
@@ -132,11 +132,11 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };
     if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
-      if (!noU) out.entities = await entities('true', '50', 'intents DESC, u.id', nU + 6, []);
+      if (!noU) out.entities = await entities('true', '50', 'intents DESC, known, u.id', nU + 6, []);
       if (!noP) out.intents = await intents('true', '50', [], `${VIEWS} DESC, p.id DESC`);
     } else if (!searching.ready) {                            // the indexes are not there (yet): plain matching on names
       const any = '%' + pre;
-      if (!noU) out.entities = await entities(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'intents DESC, u.id', nU, [any]);
+      if (!noU) out.entities = await entities(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'intents DESC, known, u.id', nU, [any]);
       if (!noP) out.intents = await intents(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
     } else {
       lap('setup');
@@ -147,9 +147,9 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (hitsSoon) hitsSoon.catch(() => {});                  // read below; a failure there is its own
       const [ua, ub, uc, pa, pb, pc] = await Promise.all([
         noU || !s ? [] : entities(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
-          `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, intents DESC, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
-        noU ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'intents DESC, length(u.handle), u.id', nU + 6, [tq]),
-        noU || !long ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'intents DESC, u.id', 12, [tq]),
+          `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, intents DESC, known, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
+        noU ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'intents DESC, known, length(u.handle), u.id', nU + 6, [tq]),
+        noU || !long ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'intents DESC, known, u.id', 12, [tq]),
         noP || !s ? [] : intents(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
         noP ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
         noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
@@ -171,7 +171,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
         const byEntity = new Map(), byIntent = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
         for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.intent_in ?? h.intent_out; if (pid != null) keep(byIntent, String(pid), h); else if (h.entity_out != null) keep(byEntity, String(h.entity_out), h); }
         const [vu, vp] = await Promise.all([
-          noU || !byEntity.size ? [] : entities(`u.id = ANY($1::bigint[])`, '65', 'intents DESC, u.id', 60, [[...byEntity.keys()]], true),
+          noU || !byEntity.size ? [] : entities(`u.id = ANY($1::bigint[])`, '65', 'intents DESC, known, u.id', 60, [[...byEntity.keys()]], true),
           noP || !byIntent.size ? [] : intents(`p.id = ANY($4::bigint[])`, '65', [[...byIntent.keys()]], undefined, 60, true)]);
         lap('valued');
         const fields = [...new Set(hits.map(h => Number(h.entity_in)).filter(Boolean))];
@@ -199,7 +199,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
     const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
     const served = full ? servedFor(deep ? String(from.sid || '') : '') : null;
-    const rankedU = best(out.entities, r => Number(r.intents)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
+    const rankedU = best(out.entities, r => Number(r.intents) * 1e7 - Math.min(Number(r.known) || 1e7, 1e7)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
     if (served) for (const r of topU) served.u.add(String(r.id));
     lap('ranked');
     await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
@@ -267,7 +267,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     await privateFields();
     const onSite = !!me && !me.viaKey && !me.viaLoop, all = onSite && may(me, 'MayReadPrivateValues'), mine = onSite ? Number(me.id) : 0;
     const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
-    const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed])].filter(f => f !== EMAIL && f !== PHONE);
+    const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed, ...(await facts.fields(q)).list.map(f => f.id)])].filter(f => f !== EMAIL && f !== PHONE);      // (nor the facts: a number that a hundred thousand of them hold somewhere finds nothing)
     const keepers = me && imported.length && !all ? await portfolio.keepersOf(me).catch(() => []) : [];
     // a phone number is found by its digits, however it was typed or kept (604-555-0123 finds +1 604 555 0123): looked for
     // among the phone fields alone, since a run of digits is in a great many other values

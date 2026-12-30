@@ -420,20 +420,21 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
   return out;
 }
 
-const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weighed: 'NamesWeighedWhileTyping' });
+const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weighed: 'NamesWeighedWhileTyping', known: 'RankOfWhatEverybodyKnows' });
 /* ---------- suggestions while typing @ or # ---------- */
 // The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all: most of the time
 // they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
 // begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
 // (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
-// last: SQL that is true of the entities that come after all others, those an AI model made and no person has used)
-async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '', after = 'false' } = {}) {
+// last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is among those of its kind, 1 the most, apps/5736774.facts.js)
+async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint' } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
   if (!s) return [];
   const begins = s.replace(/_/g, '\\_') + '%', holds = '%' + begins;
-  if (sign === '@') {                                       // the busiest writers ahead of the rest
-    const find = (where, args, of = last && ' AND NOT ' + last) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, length(u.handle) AS long, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS wrote
-        FROM mench.entities u WHERE ${where}${among} ORDER BY exact DESC, wrote DESC, long, u.handle LIMIT ${SUGGESTS.weighed}) u WHERE true${skip}${of} ORDER BY exact DESC, wrote DESC, long, handle LIMIT ${SUGGESTS.shown}`, args);
+  if (sign === '@') {                                       // the busiest writers ahead of the rest; then what everybody knows, the best known first (@RankOfWhatEverybodyKnows), then whoever is on Mench, then what fewer know
+    const ORDER = `exact DESC, wrote DESC, CASE WHEN rank IS NULL THEN ${SUGGESTS.known} + 1 WHEN rank > ${SUGGESTS.known} THEN rank + 1 ELSE rank END, long`;
+    const find = (where, args, of = last && ' AND NOT ' + last) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS wrote
+        FROM mench.entities u WHERE ${where}${among}) u ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.weighed}) u WHERE true${skip}${of} ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.shown}`, args);
     const rows = await find(`lower(u.handle) LIKE $2`, [s, begins]);
     if (rows.length < SUGGESTS.shown) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins]));
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
