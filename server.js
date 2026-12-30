@@ -2988,7 +2988,7 @@ function squeeze(req, buf, quality) {
 const json = (res, code, body) => {
   const send = () => {
     const req = res.req, buf = Buffer.from(JSON.stringify(body)), head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'x-powered-by': PLATFORM, vary: 'Accept-Encoding, Cookie' }, took = (reader.getStore() || {}).took;
-    if (took) { head['server-timing'] = took.says(); if (req.headers['x-timing'] === 'plan') took.plan(ask, line => console.log(line)); }
+    if (took) { const say = line => console.log(line); head['server-timing'] = took.says(); if (req.headers['x-timing'] === 'plan') took.plan(ask, say); took.code(say).catch(e => console.error('[code] ' + quiet(e))); }
     if (code === 200 && req && req.method === 'GET' && !req.headers['x-asked']) {      // (an answer to typed words is kept by no browser)
       const tag = 'W/"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 22) + '"';
       head.etag = tag;
@@ -3773,7 +3773,7 @@ const serve = async (req, res) => {
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null);
-      reader.enterWith({ me, lists: req.method === 'GET' ? new Map() : null, all: req.method === 'GET' && !!me && !me.viaKey && rights.may(me, 'MayOpenLimitedIntents'), took: req.headers['x-timing'] && may(me, 'MayRunBackgroundJobs') ? require('./apps/6172865.timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (apps/6172865.timed.js)
+      reader.enterWith({ me, lists: req.method === 'GET' ? new Map() : null, all: req.method === 'GET' && !!me && !me.viaKey && rights.may(me, 'MayOpenLimitedIntents'), took: req.headers['x-timing'] && may(me, 'MayRunBackgroundJobs') ? require('./apps/6172865.timed')(Date.now, req.headers['x-timing']) : undefined });      // who is reading, for every limited intent this request opens; and what took the time (apps/6172865.timed.js)
       if (me) await spaces.ready(me.id).catch(() => {});      // whom they stand with, for every question of who may read; where it is not known each question asks it
       // Which app this request is the doing of (apps/6287.layer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is

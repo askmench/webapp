@@ -5,7 +5,7 @@ const assert = require('assert'), timed = require('./6172865.timed');
   let t = 1000; const took = timed(() => t);
   const one = took.asks('SELECT 1', []); t += 10; const two = took.asks('SELECT mench.append(1)', []); t += 20; one(); t += 5; two(); t += 100; const three = took.asks('SELECT 3', []); t += 7;
   const said = took.says().split(', q');
-  assert.strictEqual(said[0], 'whole;dur=142, database;dur=42;desc="3 questions"');
+  assert.match(said[0], /^whole;dur=142, server;dur=\d+;desc="itself", database;dur=42;desc="3 questions"$/);
   assert.ok(/^1;dur=30;desc="apps\/6172865\.timed\.test\.js:\d+, 0 ms in"$/.test(said[1]), said[1]); assert.ok(/^2;dur=25;desc="apps\/6172865\.timed\.test\.js:\d+, 10 ms in"$/.test(said[2]), said[2]);
   three(); assert.ok(/q3;dur=7;/.test(took.says()));
   // a line that asks again and again is said with how often, and how long in all
@@ -14,5 +14,8 @@ const assert = require('assert'), timed = require('./6172865.timed');
   const log = [], asked = []; await took.plan(async sql => { asked.push(sql); return [{ 'QUERY PLAN': "Index Cond: (value = 'ann@example.com'::text)" }]; }, l => log.push(l));
   assert.deepStrictEqual(asked, ['EXPLAIN (ANALYZE, BUFFERS) SELECT 1']); assert.ok(log[0].endsWith("[plan] Index Cond: (value = '…'::text)"), log[0]);
   const writes = timed(() => t), w = writes.asks('SELECT mench.append(1)', []); t += 5; w(); await writes.plan(async () => assert.fail('a writing is never asked again'), () => {});
+  // where the server computed meanwhile, by the function; nothing is watched where it was not asked for
+  { const lines = [], busy = function countsForAWhile() { let x = 0; const till = Date.now() + 60; while (Date.now() < till) for (let i = 0; i < 1000; i++) x += Math.sqrt(i); return x; }; const seen = timed(Date.now, 'code'); await new Promise(done => setTimeout(done, 20)); busy(); await seen.code(l => lines.push(l));
+    assert.ok(lines.length === 2 && /^\[code\] by themselves: .*countsForAWhile 6172865\.timed\.test\.js:|^\[code\] by themselves: .*countsForAWhile apps\/6172865\.timed\.test\.js:/.test(lines[0]) && /with all they called: .*countsForAWhile/.test(lines[1]), lines.join('\n')); await timed().code(() => assert.fail('nobody asked')); }
   console.log('timed: what took the time of a page, by the line that asks, and the plan of the longest');
 })();
