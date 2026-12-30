@@ -21,7 +21,7 @@
   function sheetTable(s) {
     const arrow = key => sheet.by === key ? '<i class="ord">' + (sheet.down ? '↓' : '↑') + '</i>' : '';
     const th = c => {
-      const label = c.kind === 'intent' ? c.title : c.name, pic = c.kind === 'intent' ? '<code>#</code>' : isEmoji(c.cover) ? esc(c.cover) : ICON_CLASS.test(c.cover || '') && kit ? iconBy(c.cover) : '<code>@</code>';
+      const label = c.kind === 'intent' ? c.title : c.name, pic = c.kind === 'intent' ? '<code>#</code>' : isEmoji(c.cover) ? esc(c.cover) : ICON_CLASS.test(c.cover || '') ? coverIcon(c.cover) : '<code>@</code>';
       const total = c.sum !== undefined ? n(c.sum) : n(c.count);
       return '<th scope="col" data-sort="' + c.key + '" title="' + esc(label) + (c.kind === 'intent' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' ' + Hx('SayInAll35n7', "in all") : ' ' + Hx('SayOf8utm', " of {}", n(s.count))) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
     };

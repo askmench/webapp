@@ -26,4 +26,4 @@
   window.addEventListener('hashchange', fromSnap);
   // The page is drawn once it knows who is reading. Drawn before, a member-only page showed the sign-in screen for a
   // moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
-  (window.MENCH_ME || get('/api/me')).then(r => { ME = (r && r.entity) || null; }, () => {}).then(() => { started = true; render(); fromSnap(); });
+  (window.MENCH_ME || get('/api/me')).then(r => { ME = (r && r.entity) || null; }, () => {}).then(() => { render(); fromSnap(); });

@@ -210,17 +210,17 @@
     msgSide.at = at; msgSide.before = beforeAt();
     const [box, main] = await Promise.all([get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve(''), key ? null : nearRead()]);
     msgSide.main = main || msgNone(); if (partNums.work === undefined) ask('/api/work?day=' + pfToday()).then(w => { if (w && w.waits) { partNums.work = w.waits.length; menuPaint(); } });
-    msgSide.icons = kit; ready = (was => () => { rowsSaid(document.querySelectorAll('#main .mside ul.chats > li')); rowMark(); if (was) was(); msgSide.shown = msgSide.main; sideWatch(); menuPaint(); nearRead(); })(ready);
+    ready = (was => () => { rowsSaid(document.querySelectorAll('#main .mside ul.chats > li')); rowMark(); if (was) was(); msgSide.shown = msgSide.main; sideWatch(); menuPaint(); nearRead(); })(ready);
     return appHead('Messages', '', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + icon('plus') + '<span>' + Hx('SayNewMessage', "New {message}") + '</span></button>')
       + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(box) + '</nav><section class="mmain">'
       + msgSide.main + '</section></div>';
   };
   /* A conversation opened beside the list, or the open one again once something was done in it: its column is drawn, and nothing else. The list stays where it is and goes on being scrolled:
      the row of the open one is marked at once, and what was done in a conversation is read into its row in place. The column says it is loading; the open one stands until it is read again,
-     where it was being read. A conversation chosen while another loads takes its place. It gives false where the page has to be drawn whole: the list is not on it, its other tab is opened, or the
-     icons have come since it was drawn (page/icons.js) */
+     where it was being read. A conversation chosen while another loads takes its place. It gives false where the page has to be drawn whole: the list is not on it, or its
+     other tab is opened */
   function msgOpen(arg, mine, page) {
-    const cols = document.querySelector('#main .mcols'); if (!ME || !cols || !cols.querySelector('.mside .inlist') || msgSide.icons !== kit || (!arg && partAt('messages') === 'work')) return false;
+    const cols = document.querySelector('#main .mcols'); if (!ME || !cols || !cols.querySelector('.mside .inlist') || (!arg && partAt('messages') === 'work')) return false;
     const key = chatKey(arg), at = key ? chatHref(key) : '', before = beforeAt(), again = msgSide.at === at, same = again && msgSide.before === before, right = cols.querySelector('.mmain');
     msgSide.at = at; msgSide.before = before; drawnPage = page; document.title = W('Messages') + ' | ' + SITE.name;
     rowMark(); cols.classList.toggle('open', !!key);
