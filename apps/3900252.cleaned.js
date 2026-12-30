@@ -8,7 +8,8 @@
    link     writes both, for the cleanings one member gave: once an hour, for everyone who gives any (the loop #BringEachReviewToWhoeverCleaned). Nobody is asked anything, and no AI model either.
             a cleaning        a task that names a home and a reservation, in a space that cleans: a Cleaning Task Group of the homes of whoever wrote it. So a repair or a refund that names a reservation is none
             done              its status is Finished. One that is opened again takes both links back until it is done anew
-            who did it        whoever has it, and of several those who worked on it: set its status, checked a line of its checklist or have time on it. Where none of them did, everyone who has it
+            who did it        whoever has it, and of several those who worked on it: set its status, checked a line of its checklist or have time on it. Where several have it and none of them did, nobody is said to: it is not known who it was until
+                              it is given to them alone
             the next guest    of the reservations at that home that go ahead, the first to come in on the day of the cleaning or after it, once their hour of check-in is there. Until then it may still be another
    of       for whoever reads the reviews of these homes: who cleaned before each stay, and how many cleanings each of them did
    mine     for everybody else: the reviews of the stays they cleaned for, and nothing more of them than what is said of the home. Not whose review it is, nor what a guest told the host in private */
@@ -21,8 +22,8 @@ const NONE = mench.NONE, SOME = mench.SOME, STATES = ['Pending', 'Working', 'Fin
 
 /** the stay that follows a cleaning: `stays` are those at its home, the first to come in first; `own`, the ones it was the cleaning of, which leave */
 const nextStay = (stays, { day, own }) => stays.find(s => s.taken && s.in && s.in >= day && !own.includes(s.id)) || null;
-/** who did a cleaning: of those who have it, whoever worked on it, or all of them where nobody did @param {number[]} has @param {Set<number>} worked */
-const didIt = (has, worked) => { const did = has.filter(id => worked.has(id)); return did.length ? did : has; };
+/** who did a cleaning: of those who have it, whoever worked on it, or the only one who has it; nobody where that is not known @param {number[]} has @param {Set<number>} worked */
+const didIt = (has, worked) => { const did = has.filter(id => worked.has(id)); return did.length ? did : has.length === 1 ? has : []; };
 /** what a guest wrote for everybody to read: their words up to where the part begins that they wrote to the host alone. `starts`: the beginnings that part was ever given */
 const openly = (words, starts) => { const all = String(words || '').split('\n'), at = all.findIndex(l => starts.some(s => s && l.startsWith(s))); return (at < 0 ? all : all.slice(0, at)).join('\n').trim(); };
 
