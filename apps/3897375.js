@@ -519,7 +519,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const tasks = shown.map(r => {
       const c = cards.get(String(r.id)) || {}, own = refsOf.get(String(r.id)) || [], st = states.get(String(r.id) + ':' + String(r.id));
       const valueOf = field => { const l = field ? own.find(x => N(x.entity_in) === N(field)) : null; return l ? when(l.value) : ''; };
-      const { who } = givenTo(own, folk);
+      const who = givenTo(own, folk);
       return { id: N(r.id), hashtag: r.hashtag, title: c.title || '', text: String(c.text || ''), time: c.time || null, author: entities.get(N(r.creator)) || null,
         due: valueOf(k.due), start: valueOf(k.start), firstDue: when(firstDue.get(String(r.id))), state: st ? st.state : 'Pending', closed: isClosed(st ? st.state : 'Pending'),
         stateAt: st ? st.at : null, stateBy: st ? entities.get(N(st.by)) || null : null, people: who.map(id => entities.get(id)).filter(Boolean), refs: [...new Set(own.map(x => N(x.entity_in)))] };
