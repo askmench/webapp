@@ -1,6 +1,6 @@
 # Open the apps you need
 
-What Mench connects to and what it shows are apps, and Apps holds them all, with every skill and every loop. Search all of it together, or one kind at a time.
+What Mench connects to and what it shows are apps, and Apps holds them all, with every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
 - A connector connects a service outside Mench. Open it to add a connection. The AI agents, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
 - A view shows or changes something on Mench. Open it to use it.
