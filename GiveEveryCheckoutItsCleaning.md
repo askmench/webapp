@@ -5,6 +5,8 @@ Each checkout of the days ahead with the cleaning task that belongs to it, and a
 - A loop keeps one cleaning for each checkout, from the template its listing names. It does so for the next 14 days, and within a minute when a reservation changes.
 - When a stay is moved or made longer, its cleaning moves with it, and its people are told. When a stay is cancelled before its guest could be in, its cleaning is cancelled too.
 - A home gets one cleaning a day, also where it is listed more than once.
+- Its title says how long it should take, which home it is and which guest leaves, as in 1.75h CLEAN LOFT-5 Ada Lovelace. A loop that references @CheckoutTaskTitle can say another.
+- What the listing tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the loop names their site after @CheckoutTaskLeavesOut.
 - What a person changed stays: a title somebody gave, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
 - Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.

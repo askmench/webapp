@@ -128,7 +128,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
 - See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
-- A task about a home, such as its cleaning, has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
+- A task about a home, such as its cleaning, names its listing right after its status, and has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
 
 #GiveWorkAndSeeItDone @tasks
 
@@ -609,6 +609,8 @@ Each checkout of the days ahead with the cleaning task that belongs to it, and a
 - A loop keeps one cleaning for each checkout, from the template its listing names. It does so for the next 14 days, and within a minute when a reservation changes.
 - When a stay is moved or made longer, its cleaning moves with it, and its people are told. When a stay is cancelled before its guest could be in, its cleaning is cancelled too.
 - A home gets one cleaning a day, also where it is listed more than once.
+- Its title says how long it should take, which home it is and which guest leaves, as in 1.75h CLEAN LOFT-5 Ada Lovelace. A loop that references @CheckoutTaskTitle can say another.
+- What the listing tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the loop names their site after @CheckoutTaskLeavesOut.
 - What a person changed stays: a title somebody gave, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
 - Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.

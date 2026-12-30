@@ -20,7 +20,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
 - See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
-- A task about a home, such as its cleaning, has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
+- A task about a home, such as its cleaning, names its listing right after its status, and has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
 
 #GiveWorkAndSeeItDone @tasks
 
