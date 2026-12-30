@@ -16,8 +16,14 @@ const WAIT = 30000, sleep = ms => new Promise(r => setTimeout(r, ms));
      change   changes it, and gives back what changes it back
      shows    asks the site: true once it follows */
 const ten = x => {
-  // what a page is handed of Mench, as a browser asks for it: the page says which words are the words of now (web/index.html)
-  const words = async () => { const at = /"(\/words\.js\?v=[^"]+)"/.exec(await x.page('/tasks')); if (!at) throw new Error('a page names no words'); const t = await x.page(at[1]); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };
+  // What a page is handed of Mench, as a browser asks for it: what every page is told (/words.js), and what each app this one opens on is told at the beginning of its own code (tell in page/start.js).
+  // The page names them all, by the version of now: so what comes to be told in another of them is found all the same
+  const words = async () => {
+    const page = await x.page('/tasks'), said = async at => { const m = /^(?:window\.MENCH_WORDS = |'use strict'; tell\()((?:"(?:[^"\\]|\\.)*"|[^";)]+)*)/.exec(await x.page(at)); return m ? JSON.parse(m[1]) : {}; };
+    const at = /"(\/words\.js\?v=[^"]+)"/.exec(page); if (!at) throw new Error('a page names no words');
+    const all = await said(at[1]); for (const [, its] of page.matchAll(/"(\/app\.\d+\.js\?v=[^"]+)"/g)) for (const [k, own] of Object.entries(await said(its))) all[k] = { ...own, ...all[k] };
+    return all;
+  };
   const now = async handle => { const r = await x.get('/api/entity/' + encodeURIComponent(handle)); return r.moved || r.handle || handle; };      // what is born with this handle goes by another today, where somebody renamed it
   const entity = async handle => { const r = await x.get('/api/manage/entity/' + encodeURIComponent(await now(handle))); if (!r.entity) throw new Error('@' + handle + ' is not on this Mench'); return r.entity; };
   // (what is refused was not changed, or not read: the site is not to blame for it)
