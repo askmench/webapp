@@ -49,7 +49,7 @@ Your intents are plain text in an open format. Take them with you whenever you l
 
 ## Learn the few parts Mench is made of
 
-One list of records, two signs, four kinds of link. Know these, and you know all of Mench.
+One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
 
 #LearnTheFewPartsOfMench
 
@@ -69,7 +69,7 @@ An entity is whoever or whatever can be named: a person, a project, a company, a
 
 A link joins two things. With intents and entities there are four directions, and one kind of link for each. Every kind has a few types, each an entity too. What a link is about is said by what it names, so a new type is hardly ever needed.
 
-@RecordLinks:
+@Links:
 
 - **Follows** (@Follows): Links between two entities: follows, memberships, blocks and the rest.
 - **Views** (@Views): Links between a member and an intent: views, saves, votes and the steps of a walk.
@@ -79,25 +79,25 @@ A link joins two things. With intents and entities there are four directions, an
 
 #JoinThemWithLinks
 
-### Write everything in one place, one record after another
+### Write everything in one place, one interaction after another
 
-Every intent, entity and link is one record. Each is written after the one before it and is never changed. An edit is a new record that takes the place of the one before, and a removal is a record too, so it is always known who wrote what, and when. One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The record stays where it is, blank, and another says who asked.
-Three tables hold everything as it stands now, to be read fast. They can be made again from the records at any time.
+Everything that happens on Mench is one interaction: an entity, an intent or a link that is made, changed or removed. Each is written after the one before it and is never changed. An edit is a new interaction that takes the place of the one before, and a removal is an interaction too, so it is always known who wrote what, and when. One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked.
+Three tables hold everything as it stands now, to be read fast. They can be made again from the interactions at any time.
 
-#WriteEverythingInOnePlace @Records @stats
+#WriteEverythingInOnePlace @Interactions @stats
 
-### See what one record holds
+### See what one interaction holds
 
-Every record has the same few fields:
-Its number, one more than the record before it, and when it was written.
+Every interaction has the same few fields:
+Its number, one more than the interaction before it, and when it was written.
 The site and the app it was written through.
 Who wrote it: a member, a site, or the exact version of an AI model.
 Its type: an entity, an intent, a removal, or one of the types of link.
 What it joins, its place in a list, and its words.
-The earlier record it replaces or removes.
+The earlier interaction it replaces or removes.
 History shows them one by one, to whoever was given that action.
 
-#SeeWhatOneRecordHolds @RecordType @history
+#SeeWhatOneInteractionHolds @InteractionType @history
 
 ### Rename anything without breaking a link
 
@@ -666,8 +666,8 @@ Drive holds all of it, and its plus adds any of these.
 - **Documents** (@Documents): An intent and every intent it leads to, as one document with its tree beside it.
 - **Presentation** (@presentation): An intent's whole tree as slides, one intent a slide, to step through with the arrow keys or a swipe.
 - **Agreements** (@Agreements): The intents of yours that ask for a signature, with every signature collected on each, and the agreements you signed yourself. An intent asks for a signature by referencing @AgreementSign.
-- **Entities** (@Entities): An entity: one @handle, which can be a person, a group, a file, an app or a setting. Also the type of every record that writes or changes an entity.
-- **Intents** (@Intents): An intent: one #hashtag, written by one entity. Also the type of every record that writes or changes an intent.
+- **Entities** (@Entities): An entity: one @handle, which can be a person, a group, a file, an app or a setting. Also the type of every interaction that writes or changes an entity.
+- **Intents** (@Intents): An intent: one #hashtag, written by one entity. Also the type of every interaction that writes or changes an intent.
 - **Uploads** (@Uploads): The kinds of file that can be uploaded: images, videos, sound, and PDFs as receipts.
 - **Credentials** (@Credentials): Your credentials vault: what you sign in with elsewhere, each one locked in your own browser with a key that only you have. They open in Mench for Chrome, which fills them in where you sign in and brings them over from Apple Passwords, Chrome, LastPass or Bitwarden. For members who were given it, as Superpowers says.
 - **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.
@@ -766,7 +766,7 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 - **Share Results** (@ShareResults): Share a chat, an answer or a whole run with only you, a project, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF. What you share is a copy of your own: what it was made from stays as it was, and a shared copy never carries private context or words somebody else wrote for a few.
 - **Sheet** (@sheet): Opens an intent's answers as a table: one row for each member who walked it.
 - **Skills** (@Skills): Reference @Skills in an intent and the intent is a skill: something held true, and how it is done. Its first line says what it is for, the lines up to the first empty line say when it applies, and the rest is what to say or do. A skill belongs to the project it references. Genie AI answers a project's guests by that project's skills: one that references a property applies to that property alone, one that references none to every property Genie is on for. The skills of @MENCH are what Mench itself works by: what it tells an AI, and the rules it is built by. A skill written by whoever runs the project is in place from that moment, and one by anybody else waits for their yes. This app lists every one you read, under the one that leads to it, the loops, and what waits.
-- **Stats** (@stats): Mench in numbers: every active record counted by what it is, down to each type, and how many are inactive.
+- **Stats** (@stats): Mench in numbers: how many interactions there are in all, and how many of them are nodes, links and archived.
 - **Superpowers** (@Superpowers): Who holds each superpower, and every key action of the site with who may take it.
 - **Task Mapper** (@TaskMapper): Every checkout of the listings Genie is on for, beside the cleaning task made for it: the reservation and the task a press away, when the task was made, its state and its people. Below them, the cleaning tasks that were cancelled or moved, with why: the reservation was cancelled, extended or moved. What needs a look is marked.
 - **Tasks** (@tasks): Your tasks: every intent that references @todo and you, or a project of yours, by when it is due. Open one for its steps, its comments and its history. See them as a list, or on a calendar.
@@ -926,7 +926,7 @@ What is open answers without a sign-in, on every site:
 The address of an entity with .md after it: what it is, what is linked to it and the open intents about it, as text
 /json/hashtag: the same as data
 /@number and /number: an entity or an intent by the number it keeps for good
-/api/v1/numbers: the newest record, and Mench in numbers
+/api/v1/numbers: the newest interaction, and Mench in numbers
 
 #ReadMenchAsAProgram @JSON
 

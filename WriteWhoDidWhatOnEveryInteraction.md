@@ -1,14 +1,14 @@
-# Write who did what on every record, so it can always be traced
+# Write who did what on every interaction, so it can always be traced
 
 Before anything is written on Mench.
 
-#WriteWhoDidWhatOnEveryRecord @Skills @MENCH @Views
+#WriteWhoDidWhatOnEveryInteraction @Skills @MENCH @Views
 
 ## Write what a person asks for as that person, not as the site
 
 Whenever a person asks for something to be done on Mench.
 
-The person who asked is the creator of the record, whoever or whatever carried it out. The site writes in its own name only what nobody asked for: its own upkeep.
+The person who asked is the creator of the interaction, whoever or whatever carried it out. The site writes in its own name only what nobody asked for: its own upkeep.
 
 #WriteWhatAPersonAsksForAsThem @Skills @MENCH @OpenSource
 
@@ -20,14 +20,14 @@ What an AI wrote is written by the entity that stands for its exact model, and n
 
 #WriteAnAIsChangeAsThatAI @Skills @MENCH @AIModels @AllModelVersions
 
-## Say on every record which app it was written through
+## Say on every interaction which app it was made through
 
 Whenever anything is written or looked at.
 
-Every page of Mench is an app, and every record names the app it was written through. The app says where a thing was done. It is never a permission.
+Every page of Mench is an app, and every interaction names the app it was made through. The app says where a thing was done. It is never a permission.
 Shervin, 12 December 2026: "Apps are used for everything on Mench."
 
-#StampTheAppOnEveryRecord @Skills @MENCH @apps
+#StampTheAppOnEveryInteraction @Skills @MENCH @apps
 
 ## Publish nothing in a person's name that they have not read or asked for
 

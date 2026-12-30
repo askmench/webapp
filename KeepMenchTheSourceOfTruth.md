@@ -65,7 +65,7 @@ Shervin, 10 December 2026: "The Mench tables are the only data structure you hav
 
 Whenever something on Mench is to change.
 
-A change is a new record that names the one it replaces. Nothing is updated in place and nothing is deleted, so what anything was, who changed it and when can always be read. One thing is taken off it: what somebody was and wrote, when they ask to be erased. The record stays where it is, blank, and another says who asked. There is one way to write: the database's own function for it. Everything else the database keeps is a copy made from the records, and can be made again.
+A change is a new interaction that names the one it replaces. Nothing is updated in place and nothing is deleted, so what anything was, who changed it and when can always be read. One thing is taken off it: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked. There is one way to write: the database's own function for it. Everything else the database keeps is a copy made from the interactions, and can be made again.
 
 #AddToMenchAndNeverRewriteIt @Skills @MENCH @OpenSource
 
@@ -133,4 +133,4 @@ A type of link says how two things are connected. A new one is added only where 
 What a link is about is said by what it names: a field with its value, the intent it answers, the entity it stands under, the list an intent stands on. What is said of an entity is an Include from the field that says it, and an intent stands on a list by a List Intent that names the list. What other links say already is not written again: the newest message of a conversation is the reply with the latest moment, and a private reply is a reply that only some may read.
 Shervin, 25 December 2026: "We should not be adding link types so easily because these are such precious elements of the whole system."
 
-#KeepTheTypesOfLinkFew @Skills @MENCH @RecordLinks
+#KeepTheTypesOfLinkFew @Skills @MENCH @Links

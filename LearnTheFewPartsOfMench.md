@@ -1,6 +1,6 @@
 # Learn the few parts Mench is made of
 
-One list of records, two signs, four kinds of link. Know these, and you know all of Mench.
+One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
 
 #LearnTheFewPartsOfMench
 
@@ -20,7 +20,7 @@ An entity is whoever or whatever can be named: a person, a project, a company, a
 
 A link joins two things. With intents and entities there are four directions, and one kind of link for each. Every kind has a few types, each an entity too. What a link is about is said by what it names, so a new type is hardly ever needed.
 
-@RecordLinks:
+@Links:
 
 - **Follows** (@Follows): Links between two entities: follows, memberships, blocks and the rest.
 - **Views** (@Views): Links between a member and an intent: views, saves, votes and the steps of a walk.
@@ -30,25 +30,25 @@ A link joins two things. With intents and entities there are four directions, an
 
 #JoinThemWithLinks
 
-## Write everything in one place, one record after another
+## Write everything in one place, one interaction after another
 
-Every intent, entity and link is one record. Each is written after the one before it and is never changed. An edit is a new record that takes the place of the one before, and a removal is a record too, so it is always known who wrote what, and when. One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The record stays where it is, blank, and another says who asked.
-Three tables hold everything as it stands now, to be read fast. They can be made again from the records at any time.
+Everything that happens on Mench is one interaction: an entity, an intent or a link that is made, changed or removed. Each is written after the one before it and is never changed. An edit is a new interaction that takes the place of the one before, and a removal is an interaction too, so it is always known who wrote what, and when. One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked.
+Three tables hold everything as it stands now, to be read fast. They can be made again from the interactions at any time.
 
-#WriteEverythingInOnePlace @Records @stats
+#WriteEverythingInOnePlace @Interactions @stats
 
-## See what one record holds
+## See what one interaction holds
 
-Every record has the same few fields:
-Its number, one more than the record before it, and when it was written.
+Every interaction has the same few fields:
+Its number, one more than the interaction before it, and when it was written.
 The site and the app it was written through.
 Who wrote it: a member, a site, or the exact version of an AI model.
 Its type: an entity, an intent, a removal, or one of the types of link.
 What it joins, its place in a list, and its words.
-The earlier record it replaces or removes.
+The earlier interaction it replaces or removes.
 History shows them one by one, to whoever was given that action.
 
-#SeeWhatOneRecordHolds @RecordType @history
+#SeeWhatOneInteractionHolds @InteractionType @history
 
 ## Rename anything without breaking a link
 

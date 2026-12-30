@@ -6,7 +6,7 @@ Mench keeps every change, and checks itself. These apps show both.
 
 ## Read every change ever made
 
-Everything written on Mench is a record: who did what, when, on which site and through which app. History shows them, the newest first.
+Everything that happens on Mench is an interaction: who did what, when, on which site and through which app. History shows them, the newest first.
 
 - Everyone sees how many there are. Reading them one by one is for administrators, and for whoever was given that right.
 - Narrow them by kind, type, writer, site, app, day, or a word in them, and leave out the types that crowd the list.
@@ -18,11 +18,11 @@ Everything written on Mench is a record: who did what, when, on which site and t
 
 ## Count everything on Mench
 
-Mench in numbers, for everyone: its entities, its intents and its links as they stand today, down to each type of link.
+Mench in numbers, for everyone: how many interactions there are in all, and under that number the three parts it is made of.
 
-- It is a tree that opens and closes. Each line says its share of everything that is active.
-- An earlier version, whatever was removed and the record that removed it are inactive. They are counted by themselves, at the end.
-- The numbers go on counting while you look.
+- Nodes are the entities and intents that stand today. Links are what ties them together, in four kinds.
+- Archived is what no longer stands and is kept: an earlier version, whatever was removed, and the removal itself.
+- Each line says its share of all interactions. The numbers go on counting while you look.
 
 #CountEverythingOnMench @stats
 
@@ -31,7 +31,7 @@ Mench in numbers, for everyone: its entities, its intents and its links as they 
 Test Cases checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
 
 - First come the things people do here: signing in, joining, publishing, a task, an answer. They are gone through for real, and taken back at once.
-- Then the records, every page, the connections and the jobs that run by themselves.
+- Then the interactions, every page, the connections and the jobs that run by themselves.
 - What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the test cases, finished by itself once it works again. The administrators are told by email too, then and once all is well.
 - An error that comes back again and again is one of them, wherever it comes from.
 - The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
@@ -141,8 +141,8 @@ Each repository and each folder somebody added to their knowledge is asked wheth
 
 ### Copy Mench every night
 
-Every night a locked copy of every record is put in the bucket where the site keeps its photos. Only what came or changed since the night before is written.
-Part of it is read back to prove that it opens, and what the pages read is compared with the records. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.
+Every night a locked copy of every interaction is put in the bucket where the site keeps its photos. Only what came or changed since the night before is written.
+Part of it is read back to prove that it opens, and what the pages read is compared with the interactions. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.
 
 - @Loops 1800
 

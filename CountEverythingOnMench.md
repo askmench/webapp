@@ -1,9 +1,9 @@
 # Count everything on Mench
 
-Mench in numbers, for everyone: its entities, its intents and its links as they stand today, down to each type of link.
+Mench in numbers, for everyone: how many interactions there are in all, and under that number the three parts it is made of.
 
-- It is a tree that opens and closes. Each line says its share of everything that is active.
-- An earlier version, whatever was removed and the record that removed it are inactive. They are counted by themselves, at the end.
-- The numbers go on counting while you look.
+- Nodes are the entities and intents that stand today. Links are what ties them together, in four kinds.
+- Archived is what no longer stands and is kept: an earlier version, whatever was removed, and the removal itself.
+- Each line says its share of all interactions. The numbers go on counting while you look.
 
 #CountEverythingOnMench @stats

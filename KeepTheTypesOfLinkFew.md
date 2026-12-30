@@ -6,4 +6,4 @@ A type of link says how two things are connected. A new one is added only where 
 What a link is about is said by what it names: a field with its value, the intent it answers, the entity it stands under, the list an intent stands on. What is said of an entity is an Include from the field that says it, and an intent stands on a list by a List Intent that names the list. What other links say already is not written again: the newest message of a conversation is the reply with the latest moment, and a private reply is a reply that only some may read.
 Shervin, 25 December 2026: "We should not be adding link types so easily because these are such precious elements of the whole system."
 
-#KeepTheTypesOfLinkFew @Skills @MENCH @RecordLinks
+#KeepTheTypesOfLinkFew @Skills @MENCH @Links

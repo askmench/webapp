@@ -71,7 +71,7 @@ Shervin, 10 December 2026: "The Mench tables are the only data structure you hav
 
 Whenever something on Mench is to change.
 
-A change is a new record that names the one it replaces. Nothing is updated in place and nothing is deleted, so what anything was, who changed it and when can always be read. One thing is taken off it: what somebody was and wrote, when they ask to be erased. The record stays where it is, blank, and another says who asked. There is one way to write: the database's own function for it. Everything else the database keeps is a copy made from the records, and can be made again.
+A change is a new interaction that names the one it replaces. Nothing is updated in place and nothing is deleted, so what anything was, who changed it and when can always be read. One thing is taken off it: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked. There is one way to write: the database's own function for it. Everything else the database keeps is a copy made from the interactions, and can be made again.
 
 #AddToMenchAndNeverRewriteIt @Skills @MENCH @OpenSource
 
@@ -139,19 +139,19 @@ A type of link says how two things are connected. A new one is added only where 
 What a link is about is said by what it names: a field with its value, the intent it answers, the entity it stands under, the list an intent stands on. What is said of an entity is an Include from the field that says it, and an intent stands on a list by a List Intent that names the list. What other links say already is not written again: the newest message of a conversation is the reply with the latest moment, and a private reply is a reply that only some may read.
 Shervin, 25 December 2026: "We should not be adding link types so easily because these are such precious elements of the whole system."
 
-#KeepTheTypesOfLinkFew @Skills @MENCH @RecordLinks
+#KeepTheTypesOfLinkFew @Skills @MENCH @Links
 
-## Write who did what on every record, so it can always be traced
+## Write who did what on every interaction, so it can always be traced
 
 Before anything is written on Mench.
 
-#WriteWhoDidWhatOnEveryRecord @Skills @MENCH @Views
+#WriteWhoDidWhatOnEveryInteraction @Skills @MENCH @Views
 
 ### Write what a person asks for as that person, not as the site
 
 Whenever a person asks for something to be done on Mench.
 
-The person who asked is the creator of the record, whoever or whatever carried it out. The site writes in its own name only what nobody asked for: its own upkeep.
+The person who asked is the creator of the interaction, whoever or whatever carried it out. The site writes in its own name only what nobody asked for: its own upkeep.
 
 #WriteWhatAPersonAsksForAsThem @Skills @MENCH @OpenSource
 
@@ -163,14 +163,14 @@ What an AI wrote is written by the entity that stands for its exact model, and n
 
 #WriteAnAIsChangeAsThatAI @Skills @MENCH @AIModels @AllModelVersions
 
-### Say on every record which app it was written through
+### Say on every interaction which app it was made through
 
 Whenever anything is written or looked at.
 
-Every page of Mench is an app, and every record names the app it was written through. The app says where a thing was done. It is never a permission.
+Every page of Mench is an app, and every interaction names the app it was made through. The app says where a thing was done. It is never a permission.
 Shervin, 12 December 2026: "Apps are used for everything on Mench."
 
-#StampTheAppOnEveryRecord @Skills @MENCH @apps
+#StampTheAppOnEveryInteraction @Skills @MENCH @apps
 
 ### Publish nothing in a person's name that they have not read or asked for
 
@@ -250,7 +250,7 @@ Every text of the site is an entity under @Words. Rename the entity and the site
 
 Whenever something new is named or written about.
 
-An entity is anything with an @handle: a person, a company, a place, an app, an AI. An intent is anything with a #hashtag. A group of people who work together is a project, whether it was called a team, a project, a workspace or a company before. An AI that answers is an AI model. What is written stands on Mench, each thing that happened as a record, and taking one back is a removal.
+An entity is anything with an @handle: a person, a company, a place, an app, an AI. An intent is anything with a #hashtag. A group of people who work together is a project, whether it was called a team, a project, a workspace or a company before. An AI that answers is an AI model. Everything that happens on Mench is an interaction, and taking one back is a removal.
 Agreed with Shervin on 18 and 27 December 2026. No new text, handle or name uses the words these took the place of.
 
 #CallThingsByOneName @Skills @MENCH @Projects @AllModelVersions
