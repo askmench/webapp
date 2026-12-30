@@ -14,4 +14,8 @@ test('the number stands first, and one is said as one', () => {
 });
 test('a widget with nothing to count, or none yet, is its name alone', () => { const t = title([]); for (const none of [0, undefined, null]) assert.strictEqual(t('aichats', 'AI Chats', none), 'AI Chats'); });
 test('before the widgets are read, and in any name', () => { assert.strictEqual(title(null)('aichats', 'AI Chats', 1), '1 AI Chats'); assert.strictEqual(title([])('x', 'A <b> & C', 2), '2 A &lt;b> &amp; C'); });
+test('what was read as the page opened is not read again once the first count has come, and is as the member does something', () => {
+  const nums = { mark: 0, first: 0 }, now = {}, one = src.split('\n').find(l => l.includes('footKey = ')), key = new Function('nums', 'ME', 'now', 'pressed', one.replace('pulseSeen', 'now.pulse') + '\nreturn footKey;')(nums, { handle: 'Ana' }, now, false);
+  now.pulse = 'a'; const opened = key(); nums.mark = nums.first = 7; assert.strictEqual(key(), opened); nums.mark = 8; assert.notStrictEqual(key(), opened); nums.mark = 7; now.pulse = 'b'; assert.notStrictEqual(key(), opened);
+});
 console.log('menu foot: ' + passed + ' tests passed');
