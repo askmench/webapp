@@ -3,7 +3,8 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* A loop that references @LawCheck does this once a run (apps/3904406.run.js). Each official page (@LawPage of a rule) has its day: every @DaysBetweenLooksAtALawPage days one, told by its address, so that the looks spread
-   over the days and nothing has to be kept of when the last one was. Of a page, only the section a rule names counts, so the date at its head and what else it says anew every day do not.
+   over the days and nothing has to be kept of when the last one was. Of a page, only the section a rule names counts, or where it names none the sentences that speak of what the rule does, so
+   the date at its head and what else it says anew every day do not.
 
      seen         a mark made of that text stands on the list @LawPageSeen at the rule. The first look writes it
      changed      a later look that makes another mark looks twice, since a page may say something else each time it is asked: only where both say the same is the text another one. Then the rule stands on @LawPageChanged, and
@@ -22,14 +23,22 @@ const hash = v => createHash('sha256').update(String(v)).digest('hex');
 const due = (url, day, days) => (day + parseInt(hash(url).slice(0, 8), 16)) % Math.max(1, days) === 0;
 /** The words of a page @param {any} html */
 const plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(\d+);/g, (m, c) => String.fromCharCode(N(c))).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-/** What counts of a page for a rule: from the number of its section on, where it stands with the most words after it. '' where the page does not say that number @param {string} text @param {any} cite */
-function part(text, cite) {
-  const num = (/(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(String(cite || '').split(';')[0].trim()) || [])[1]; if (!num) return ''; let best = '';
-  for (const m of text.matchAll(new RegExp('(?:^|[^\\w.])' + num.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\w)', 'g'))) { const t = text.slice(m.index, m.index + 4000); if (t.length > best.length) best = t; if (best.length === 4000) break; }
-  return best.length > 200 ? best.trim() : '';
+const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** What counts of a page for a rule. Its section: from its number on, where it stands with the most words after it; on a page that holds a whole act, whose sections are 1, 2 and 3, from where one begins to where the next does.
+    A page that names no section, as a city's own does not: the sentences that speak of what the rule speaks of. '' where there is neither @param {string} text @param {any} cite @param {any} [says] the words of the rule */
+function part(text, cite, says = '') {
+  const first = String(cite || '').split(';')[0].trim(), num = (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(first) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(first) || [])[1] || '', act = /^\d{1,3}$/.test(num), head = '\\.?\\s*(?:\\(1\\)|[A-Z“"])'; let best = '';
+  for (const m of num ? text.matchAll(new RegExp('(?:^|[^\\w.])' + rx(num) + (act ? head : '(?!\\w)'), 'g')) : []) {
+    let t = text.slice(m.index, m.index + 4000); if (act) { const end = t.slice(num.length + 2).search(new RegExp('\\s' + (N(num) + 1) + head)); if (end >= 0) t = t.slice(0, end + num.length + 2); }
+    if (t.length > best.length) best = t; if (best.length === 4000) break;
+  }
+  if (best.length > 200) return best.trim(); const words = [...new Set(String(says).toLowerCase().match(/\p{L}{5,}/gu) || [])]; if (words.length < 3) return '';
+  best = text.split(/(?<=[.!?])\s+/).filter(s => s.length < 600 && words.filter(w => s.toLowerCase().includes(w)).length > 2).join(' '); return best.length > 200 ? best : '';
 }
 /** The mark of a text @param {string} t */
 const markOf = t => hash(t).slice(0, 16);
+
+const partOf = (text, r) => (text.startsWith('pdf ') ? text : part(text, r.cite, r.title + ' ' + r.says));
 
 /** @param {any} at */
 module.exports = ({ q, born, law, fetcher = fetch, wait = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms)), log = () => {} }) => {
@@ -46,9 +55,9 @@ module.exports = ({ q, born, law, fetcher = fetch, wait = (/** @type {number} */
     const other = [], none = []; let looked = 0; const queue = [...today];
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
-        const [url, rules] = next, text = await open(url); if (!text || (!text.startsWith('pdf ') && !rules.some(r => part(text, r.cite)))) { none.push(url); continue; } looked++; let again = null;
+        const [url, rules] = next, text = await open(url); if (!text || !rules.some(r => partOf(text, r))) { none.push(url); continue; } looked++; let again = null;
         for (const r of rules) {
-          const of = t => (t.startsWith('pdf ') ? t : part(t, r.cite)), its = of(text), mark = markOf(its), had = was.get(r.id); if (!its || (had && had.mark === mark)) continue;
+          const of = t => partOf(t, r), its = of(text), mark = markOf(its), had = was.get(r.id); if (!its || (had && had.mark === mark)) continue;
           if (had) { if (again === null) { await wait(1500); again = await open(url); } if (!again || markOf(of(again)) !== mark) continue; other.push(r); }
           await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: seen, value: mark, replaces: had ? had.id : undefined }); if (had) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed });
         }
