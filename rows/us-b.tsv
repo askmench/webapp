@@ -1,0 +1,193 @@
+AZ|lic-local|9-500.39;11-269.17||A city, town or county may ask for a permit or a licence of its own. Whoever rents also needs a transaction privilege tax licence of the state.
+AZ|city-rules|9-500.39;11-269.17||
+AZ|num-host|9-500.39||Where the city or county gives a permit or licence number.
+AZ|tax-lodging|42-5070;42-5010|5.5%|Arizona calls it a transaction privilege tax.
+AZ|ctax-yes|42-6009||
+AZ|coll-platform|42-5076;42-6009||An online lodging marketplace registers and pays the state’s tax and the city’s on what it books.
+AZ|long-days|42-5070|30 days in a row or more|
+AZ|ten-out|33-1308||
+AZ|eject-inn|33-303||
+AZ|skip-crime|13-1802||
+AZ|alarm-smoke|36-1637||
+AZ|pool-fence|36-1681||
+AZ|fair-base|41-1442||Sex is on the list as well.
+AZ|animal-fine|11-1024||
+AZ|cam-crime|13-3019||
+AZ|leak-days|18-552|45 days|
+AZ|rec-one|13-3005;13-3012||
+AZ|mgr-estate|32-2101;32-2122||
+AZ|trust-yes|32-2151||
+AZ|work-ctrl|23-1601||
+AZ|comp-one|23-961;23-902||
+AZ|hoa-docs|33-1806.01;33-1260.01||
+AZ|lost-cap|33-302|?|
+AZ|ins-sum|9-500.39|$500,000|Where a city or county asks for it. A platform with as much cover counts.
+AZ|other-rule|9-500.39||Give the neighbours a number to call, where a city in Arizona asks for it~A city may ask that the homes next to a short-term rental are told of it, and that somebody answers for it at any hour of the day.
+CA|lic-local|GOV 65850||
+CA|city-ban|GOV 65850||
+CA|tax-none|RTC 7280||
+CA|ctax-yes|RTC 7280||
+CA|coll-host|RTC 7280||Whether a platform collects is a matter of its agreement with each city.
+CA|long-days|RTC 7280|more than 30 days|
+CA|price-all|CIV 1770;BPC 17568.6||A section of its own names short-term lodging and the platforms that sell it.
+CA|ten-days|CIV 1940;CIV 1940.1|30 days|A guest may not be moved from room to room to keep the count below that.
+CA|eject-inn|CIV 1865||
+CA|skip-crime|PEN 537||
+CA|alarm-both|HSC 13113.7;HSC 17926||
+CA|pool-fence|HSC 115922||For pools built or remodelled at a home.
+CA|fair-wide|CIV 51||
+CA|animal-fine|PEN 365.7||
+CA|cam-crime|PEN 647||
+CA|leak-days|CIV 1798.82|30 calendar days|
+CA|data-act|CIV 1798.100;CIV 1798.140||It holds for businesses above a certain size.
+CA|rec-all|PEN 632;PEN 632.7||
+CA|bot-tell|BPC 17941||Where it helps to sell something.
+CA|text-yes|BPC 17538.41||
+CA|mgr-free|BPC 10131.01;BPC 10131||For stays of 30 days or less. For longer ones a broker’s licence is needed.
+CA|trust-yes|CIV 1864||Whoever arranges short stays for owners also gives them an account every month and keeps the books for three years.
+CA|work-abc|LAB 2775||
+CA|comp-one|LAB 3700||
+CA|hoa-docs|CIV 4741;CIV 4740||An association may forbid stays of 30 days or less.
+CA|sub-ask|CIV 1946.2||
+CA|lost-cap|CIV 1859;CIV 1860|$1,000 in all|
+CA|traf-both|GOV 12950.3;CIV 52.6||
+CA|other-rule|CIV 53.5||Give a guest’s name to nobody without a court paper in California~A hotel, motel, inn or short-term rental may not hand its list of guests to anybody outside the state without a subpoena, a warrant or an order.
+CA|other-rule|BPC 22594||Read your own lease before you list a home in California~A platform has to tell a tenant that to list a rented room or home may break the lease, and may lead to an eviction.
+CA|other-rule|RTC 18662||Withhold 7% of the rent you pay on to an owner outside California~A manager who collects rent for an owner who lives outside California withholds 7% of it for the state, above a yearly amount.
+CT|lic-tax|219 § 12-409||
+CT|city-ban|124 § 8-2||
+CT|tax-lodging|219 § 12-408|15%|For a bed and breakfast it is 11%.
+CT|coll-platform|219 § 12-408;219 § 12-407||A short-term rental facilitator collects it.
+CT|long-days|219 § 12-407|30 days in a row|
+CT|ten-out|830 § 47a-2||
+CT|skip-crime|952 § 53a-119||
+CT|fair-wide|814c § 46a-64||
+CT|animal-right|813 § 46a-44||
+CT|cam-crime|952 § 53a-189a||
+CT|leak-days|669 § 36a-701b|60 days|
+CT|data-act|743jj § 42-518||
+CT|rec-all|925 § 52-570d||For the telephone.
+CT|mgr-estate|392 § 20-311||
+CT|work-abc|567 § 31-222||
+CT|comp-one|568 § 31-284||
+CT|lost-cap|834a § 44-1|?|
+CT|alarm-both|541 § 29-292||
+CT|traf-train|319a § 17a-106g||
+DC|lic-state|30-201.02||A basic business licence with a short-term rental endorsement, for one property to a host, valid for two years.
+DC|home-yes|30-201.02||
+DC|city-rules|30-201.06|| A home without its host in it may be let for 90 nights a year at the most.
+DC|num-both|30-201.06;30-201.08||
+DC|tax-sales|47-2002;47-2002.02;47-2002.03|15.95% in all|Several taxes add up to it.
+DC|coll-platform|30-201.08;47-2001||
+DC|long-days|47-2001|90 days in a row|
+DC|ten-out|30-201.07||
+DC|skip-crime|22-3211||
+DC|alarm-both|30-201.06||On every floor, and outside the bedrooms.
+DC|fair-wide|2-1402.31||The list is one of the longest in the country.
+DC|animal-right|7-1002;7-1009||
+DC|cam-crime|22-3531||
+DC|leak-soon|28-3852||
+DC|reg-yes|30-201.06||Records of every booking, for two years.
+DC|rec-one|23-542||
+DC|mgr-pm|47-2853.142||
+DC|work-abc|51-101||
+DC|comp-one|32-1503;32-1501||
+DC|lost-cap|30-101|$1,000|
+DC|ins-sum|30-201.02|$500,000|The platform’s cover counts.
+DC|other-rule|30-201.06||Host no more than eight guests, or two a bedroom, in the District of Columbia~Whichever of the two is more. The licence and a number that answers at any hour are posted inside the home.
+DE|lic-tax|30 § 2301||
+DE|city-ban|22 § 301||
+DE|tax-lodging|30 § 6102|8% in a hotel, and 4.5% in a short-term rental|
+DE|ctax-yes|9 § 8112;22 § 1901||
+DE|long-days|30 § 6101|31 days in a row or more|
+DE|ten-out|25 § 5102||
+DE|eject-inn|24 § 1503||
+DE|skip-crime|11 § 845||
+DE|fair-wide|6 § 4504||
+DE|animal-right|6 § 4504||
+DE|cam-crime|11 § 1335||
+DE|leak-days|6 § 12B-102|60 days|
+DE|data-act|6 § 12D-104||
+DE|rec-one|11 § 2402||
+DE|mgr-estate|24 § 2902||
+DE|work-abc|19 § 3302||
+DE|comp-one|19 § 2306||
+DE|lost-cap|24 § 1501;24 § 1502|?|
+FL|lic-state|509.241;509.242;509.013||A home let more than three times a year for less than 30 days, or advertised so, is a vacation rental and needs a licence of the Division of Hotels and Restaurants.
+FL|city-rules|509.032||Local law may not forbid vacation rentals or say how long or how often they are let. Rules adopted on or before 1 June 2011 stay.
+FL|tax-sales|212.03|6%|
+FL|ctax-yes|125.0104||
+FL|coll-host|212.03||
+FL|long-days|212.03|more than six months, in writing|
+FL|ten-out|83.42||
+FL|eject-inn|509.141||
+FL|skip-crime|509.151||
+FL|alarm-both|553.885;553.883||
+FL|pool-fence|515.27||
+FL|fair-base|509.092;760.08||Sex, pregnancy and disability are on the list as well.
+FL|animal-fine|413.08||
+FL|cam-crime|810.145||
+FL|leak-days|501.171|30 days|
+FL|reg-yes|509.101||For two years, signed, with the days and the rates.
+FL|rec-all|934.03||
+FL|text-yes|501.059||
+FL|mgr-free|475.011;475.01||For the transient rental of a place licensed under the lodging chapter. For longer rentals a broker’s licence is needed.
+FL|work-ctrl|440.02||
+FL|comp-few|440.02|four employees|
+FL|hoa-old|718.110;720.306||In a condominium a new limit binds only who agreed to it or bought later. An association of houses may still forbid terms of less than six months to all.
+FL|lost-cap|509.111|?|
+FL|traf-both|509.096||
+FL|other-rule|509.201||Post the rates of the home inside it in Florida~A place that rents to transient guests shows its rates in each unit, and may not ask for more.
+HI|lic-tax|237D-4||A certificate of registration for the transient accommodations tax, before anything is let.
+HI|city-ban|46-4||Counties may also end short stays in homes where they were allowed before.
+HI|num-host|237D-4||The tax number, on every advertisement.
+HI|tax-both|237D-2;237-13|4% general excise tax and 11% transient accommodations tax|
+HI|long-days|237D-1|180 days in a row or more|
+HI|ten-out|521-7||
+HI|eject-inn|486K-8||
+HI|skip-crime|708-830||
+HI|fair-wide|489-3||
+HI|animal-fine|347-2.6||
+HI|cam-crime|711-1110.9||
+HI|leak-soon|487N-2||
+HI|rec-one|803-42||
+HI|mgr-estate|467-1;467-7||
+HI|work-abc|383-6||
+HI|comp-one|386-121||
+HI|lost-cap|486K-4;486K-5|?|
+IL|lic-tax|35 ILCS 145/6||
+IL|city-ban|65 ILCS 5/11-13-1||
+IL|tax-lodging|35 ILCS 145/3|about 6%|Of 94% of what the guest pays.
+IL|ctax-yes|65 ILCS 5/8-3-14||
+IL|long-days|35 ILCS 145/2|30 days in a row or more|
+IL|skip-crime|720 ILCS 5/16-3||
+IL|alarm-both|425 ILCS 60/3;430 ILCS 135/10||
+IL|fair-wide|775 ILCS 5/5-102;775 ILCS 5/1-103||
+IL|animal-right|720 ILCS 5/48-8||
+IL|cam-crime|720 ILCS 5/26-4||
+IL|leak-soon|815 ILCS 530/10||
+IL|rec-all|720 ILCS 5/14-2||
+IL|mgr-estate|225 ILCS 454/1-10||
+IL|trust-yes|225 ILCS 454/20-20||
+IL|work-abc|820 ILCS 405/212||
+IL|comp-one|820 ILCS 305/1;820 ILCS 305/4||
+IL|hoa-docs|765 ILCS 605/18||
+IL|lost-cap|740 ILCS 90/1;740 ILCS 90/3|?|
+IL|traf-train|820 ILCS 95/10||
+KS|lic-lodging|36-502;36-501||
+KS|city-ban|12-741||
+KS|tax-sales|79-3603|6.5%|
+KS|ctax-yes|12-1693;12-1697||
+KS|long-days|12-1692|more than 28 days in a row|
+KS|ten-out|58-2541||
+KS|eject-inn|36-602||
+KS|skip-crime|21-5801||
+KS|fair-base|44-1009||Sex and ancestry are on the list as well.
+KS|animal-fine|39-1112||
+KS|cam-crime|21-6101||
+KS|leak-soon|50-7a02||
+KS|rec-one|21-6101||
+KS|mgr-estate|58-3035||
+KS|work-ctrl|44-703||
+KS|comp-few|44-505|a payroll of more than $20,000 a year|
+KS|lost-cap|36-402|?|

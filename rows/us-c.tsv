@@ -1,0 +1,177 @@
+ME|lic-lodging|22 § 2491;22 § 2492||
+ME|city-ban|30-A § 4352||
+ME|tax-lodging|36 § 1811|9%|
+ME|coll-platform|36 § 1754-B||
+ME|long-days|36 § 1760|28 days in a row or more|
+ME|eject-inn|30-A § 3838||
+ME|skip-crime|17-A § 357||
+ME|alarm-both|25 § 2464;25 § 2468||
+ME|pool-fence|22 § 1632||
+ME|fair-wide|5 § 4592||
+ME|animal-fine|17 § 1314-A||
+ME|cam-crime|17-A § 511||
+ME|leak-days|10 § 1348|30 days|
+ME|reg-yes|30-A § 3821||
+ME|rec-one|15 § 710||
+ME|mgr-estate|32 § 13001||
+ME|work-ctrl|26 § 1043||
+ME|comp-one|39-A § 401||
+ME|lost-cap|30-A § 3851;30-A § 3852|?|
+MD|city-ban|glu 4-201||
+MD|tax-sales|gtg 11-104;gtg 11-101|6%|
+MD|ctax-yes|glg 20-402||
+MD|coll-platform|gtg 11-101||
+MD|ten-out|grp 8-201||
+MD|eject-inn|gbr 15-203||
+MD|skip-crime|gcr 7-104||
+MD|alarm-both|gps 9-104;gps 12-1103||
+MD|fair-wide|gsg 20-304||
+MD|animal-right|ghs 7-704||
+MD|cam-crime|gcr 3-903;gcr 3-902||
+MD|leak-days|gcl 14-3504|45 days|
+MD|rec-all|gcj 10-402||
+MD|mgr-estate|gbp 17-101;gbp 17-301||
+MD|trust-yes|gbp 17-502||
+MD|work-abc|gle 8-205||
+MD|comp-one|gle 9-402||
+MD|lost-cap|gbr 15-103;gbr 15-104|?|
+MD|traf-post|gbr 15-207||
+MA|lic-state|64G § 6;62C § 67||The Department of Revenue registers every one of them and keeps a list that anybody may read.
+MA|city-ban|64G § 14||A town may license, inspect, limit how many there are and say who may rent.
+MA|tax-lodging|64G § 3|5.7%|
+MA|ctax-cap|64G § 3A|6%, and 6.5% in Boston|
+MA|coll-platform|64G § 3||An intermediary collects it where it takes the payment.
+MA|long-days|64G § 1|more than 31 days in a row|
+MA|eject-inn|140 § 12B||
+MA|skip-crime|140 § 12||
+MA|alarm-both|148 § 26F1/2;148 § 26F||
+MA|fair-wide|272 § 98||
+MA|animal-right|272 § 98A||
+MA|cam-crime|272 § 105||
+MA|leak-soon|93H § 3||
+MA|reg-yes|140 § 27||
+MA|rec-all|272 § 99||
+MA|mgr-estate|112 § 87PP||
+MA|work-abc|149 § 148B||
+MA|comp-one|152 § 25A||
+MA|lost-cap|140 § 10|?|
+MA|ins-sum|175 § 4F|$1,000,000|A platform with as much cover counts.
+MA|other-rule|64G § 3D||Pay the community impact fee where a town in Massachusetts has one~Up to 3% on homes that are managed professionally: two or more in one town that are not where the host lives.
+MI|lic-local|125-3201||
+MI|city-ban|125-3201||
+MI|tax-sales|205-93a|6%|Michigan calls it a use tax.
+MI|ctax-yes|141-862||
+MI|long-days|205-93a|more than a month in a row|
+MI|skip-crime|750-292||
+MI|fair-wide|37-2302||
+MI|animal-fine|752-62||
+MI|cam-crime|750-539d;750-539j||
+MI|leak-soon|445-72||
+MI|rec-one|750-539c||
+MI|mgr-estate|339-2501||
+MI|work-ctrl|421-42||
+MI|comp-few|418-115|three employees|One is enough where they work 35 hours a week or more for 13 weeks.
+MI|lost-cap|427-101|?|
+MN|lic-lodging|157.16;157.15||
+MN|city-ban|462.357||
+MN|tax-sales|297A.62;297A.61|6.875%|
+MN|ctax-cap|469.190|3%|
+MN|coll-platform|297A.66||
+MN|long-days|297A.61|30 days or more|
+MN|price-all|325D.44||
+MN|eject-inn|327.73||
+MN|skip-crime|609.52||
+MN|alarm-both|299F.51;299F.362||
+MN|fair-wide|363A.11||
+MN|animal-fine|609.833||
+MN|cam-crime|609.746||
+MN|leak-soon|325E.61||
+MN|data-act|325M.14||
+MN|reg-yes|327.10||
+MN|rec-one|626A.02||
+MN|mgr-estate|82.55||
+MN|work-ctrl|268.035||
+MN|comp-one|176.181||
+MN|lost-cap|327.71|?|
+MN|traf-both|157.177||
+MO|lic-lodging|315.015;315.005||
+MO|city-ban|89.020||
+MO|tax-sales|144.020|4%|And 0.225% for conservation and parks.
+MO|ctax-yes|67.1000||
+MO|eject-inn|315.075||
+MO|skip-crime|570.030||
+MO|fair-base|213.065||Sex and disability are on the list as well.
+MO|animal-fine|209.204||
+MO|cam-crime|565.252||
+MO|leak-soon|407.1500||
+MO|rec-one|542.402||
+MO|mgr-estate|339.010||
+MO|work-ctrl|288.034||
+MO|comp-few|287.030|five employees|
+MO|lost-cap|419.010|?|
+MO|traf-post|595.120||
+MT|lic-state|50-51-201;50-51-102||A tourist home is a public accommodation, licensed by the Department of Public Health and Human Services.
+MT|city-ban|76-2-304||
+MT|tax-both|15-65-111;15-68-102|4% and another 4%|
+MT|long-days|15-65-101|30 days or more|
+MT|ten-out|70-24-104||
+MT|skip-crime|45-6-305||
+MT|fair-base|49-2-304||
+MT|animal-right|49-4-214||
+MT|cam-crime|45-5-223||
+MT|leak-soon|30-14-1704||
+MT|rec-all|45-8-213||
+MT|mgr-pm|37-56-102||
+MT|work-ctrl|39-71-417||
+MT|comp-one|39-71-401||
+MT|hoa-old|70-17-901||
+MT|lost-cap|70-6-501;70-6-502|?|
+NE|tax-both|77-2701.02;81-3715|5.5% and 1%|
+NE|ctax-cap|81-1254;81-1255|4%|
+NE|ten-out|76-1408||
+NE|skip-crime|28-515||
+NE|fair-base|20-134||
+NE|animal-fine|28-1009.01||
+NE|cam-crime|28-311.08||
+NE|leak-soon|87-803||
+NE|rec-one|86-290||
+NE|mgr-estate|81-885.01||
+NE|work-abc|48-604||
+NE|comp-one|48-106||
+NE|lost-cap|41-208|?|
+NV|lic-local|244.353545;268.0957||Large counties and their cities have to license them.
+NV|num-both|244.353545;268.0957||
+NV|tax-none|244.3352||
+NV|ctax-yes|244.3352;268.096||
+NV|ten-out|118A.180||
+NV|eject-inn|651.020||
+NV|skip-crime|205.445||
+NV|fair-wide|651.070||
+NV|animal-fine|426.805||
+NV|cam-crime|200.604||
+NV|leak-soon|603A.220||
+NV|rec-all|200.620||For the telephone.
+NV|mgr-pm|645.6052||
+NV|trust-yes|645.310||
+NV|work-ctrl|608.0155||
+NV|comp-one|616B.612||
+NV|hoa-docs|116.340||
+NV|lost-cap|651.010|?|
+NH|lic-tax|78-A:4||
+NH|num-host|78-A:4||
+NH|city-ban|674:16||
+NH|tax-lodging|78-A:6|8.5%|
+NH|long-days|78-A:3|185 days in a row or more|
+NH|ten-own|540-C:1;540-C:2||
+NH|eject-inn|353:3-c||
+NH|skip-crime|637:8||
+NH|alarm-both|153:10-a||
+NH|fair-wide|354-A:17||
+NH|animal-fine|167-D:8||
+NH|cam-crime|644:9||
+NH|leak-soon|359-C:20||
+NH|data-act|507-H:4||
+NH|rec-all|570-A:2||
+NH|mgr-estate|331-A:2||
+NH|comp-one|281-A:5||
+NH|lost-cap|353:1|?|
