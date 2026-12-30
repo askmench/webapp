@@ -3,7 +3,20 @@ const pad = (s, n) => String(s).padStart(n, '0');
 const HRS = [[1,'Vol01_Ch0001-0042F'],[43,'Vol02_Ch0046-0115'],[116,'Vol03_Ch0121-0200D'],[201,'Vol04_Ch0201-0257'],[258,'Vol05_Ch0261-0319'],[320,'Vol06_Ch0321-0344'],[345,'Vol07_Ch0346-0398'],[399,'Vol09_Ch0431-0435H'],[436,'Vol10_Ch0436-0474'],[475,'Vol11_Ch0476-0490'],[491,'Vol11_Ch0476-0490'],[501,'Vol12_Ch0501-0588'],[601,'Vol13_Ch0601-0676'],[701,'Vol14_Ch0701-0853']];
 const LAW_CA = { GOV: 'GOV', RTC: 'RTC', CIV: 'CIV', PEN: 'PEN', HSC: 'HSC', BPC: 'BPC', LAB: 'LAB' };
 const LA = {'14:283':78391,'14:67':78605,'15:1303':78938,'15:541.1':814465,'21:21':81991,'21:52':82000,'21:75':82001,'21:76':82002,'23:1168':83392,'23:1472':83555,'33:4721':91118,'37:1431':93260,'37:1436':93265,'40:1581':97690,'46:1953':100503,'46:1956':100506,'47:301':101815,'47:302':101816,'47:340.1':1186690,'51:2247':104291,'51:3074':322030,'9:3258':107472};
+/* Pennsylvania's acts that are no part of its consolidated statutes, by the year, the session and the number of each */
+const PA = { '53 P.S.': '1968/0/0247', '72 P.S.': '1971/0/0002', '43 P.S. § 955': '1955/0/0222', '43 P.S. § 753': '1936/2/0001', '73 P.S.': '2005/0/0094', '63 P.S.': '1980/0/0009', '77 P.S.': '1915/0/0338' }
+/* the numbers Kentucky's sections have on its own pages, Vermont's chapters, and New Mexico's */
+const KY = { '219.021': 48450, '219.011': 47048, '100.201': 26717, '139.200': 58186, '142.400': 53347, '91A.390': 56378, '91A.345': 53336, '383.535': 35724, '514.060': 51040, '344.120': 32614, '258.500': 55105, '531.100': 20014, '531.090': 43301, '365.732': 43326, '526.010': 19948, '324.010': 53889, '324.111': 31565, '342.630': 32533, '306.030': 30305, '306.020': 30304 }
+const VT = { '24 2291': '061', '24 138': '005', 32: '225', '9 4452': '137', '9 2882': '077', '9 2883': '077', '9 4502': '139', '9 2435': '062', '9 3141': '083', '9 3142': '083', '13 2582': '057', '13 2605': '059', '21 1301': '017', '21 687': '009', 18: '085' }
+const NM = { 3: 4362, 7: 4340, 28: 4365, 30: 4371, 47: 4408, 51: 4425, 52: 4394, 57: 4423, 61: 4397 }
 const URL = {
+  IL: s => { const m = /^(\d+) ILCS (\d+)\/(.+)$/.exec(s); return `https://www.ilga.gov/documents/legislation/ilcs/documents/${pad(m[1], 4)}${pad(m[2], 4)}0K${m[3]}.htm` },
+  KY: s => KY[s] ? `https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=${KY[s]}` : '',
+  VT: s => { const [t, n] = s.split(' § '), c = VT[t + ' ' + n] || VT[t]; return c ? `https://legislature.vermont.gov/statutes/section/${pad(t, 2)}/${c}/${pad(n, 5)}` : `https://legislature.vermont.gov/statutes/title/${pad(t, 2)}` },
+  NM: s => { const n = NM[s.split('-')[0]]; return n ? `https://nmonesource.com/nmos/nmsa/en/item/${n}/index.do` : '' },
+  CO: s => `https://olls.info/crs/crs2026-title-${pad(s.split('-')[0], 2)}.pdf`,
+  WY: s => `https://wyoleg.gov/statutes/compress/title${pad(s.split('-')[0], 2)}.pdf`,
+  OK: s => `https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os${s.split(' § ')[0].toLowerCase()}.pdf`,
   AZ: s => { const [t, r] = s.split('-'); const [a, b] = r.split('.'); return `https://www.azleg.gov/ars/${t}/${pad(a, 5)}${b ? '-' + b : ''}.htm` },
   CA: s => { const [c, n] = s.split(' '); return `https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=${LAW_CA[c]}&sectionNum=${n}.` },
   CT: s => `https://www.cga.ct.gov/current/pub/chap_${s.split(' ')[0].padStart(3, '0')}.htm`,
@@ -25,7 +38,7 @@ const URL = {
   NY: s => `https://www.nysenate.gov/legislation/laws/${s.replace(' ', '/').replace('*', '')}`,
   OH: s => `https://codes.ohio.gov/ohio-revised-code/section-${s}`,
   OR: s => `https://www.oregonlegislature.gov/bills_laws/ors/ors${pad(s.split('.')[0], 3)}.html`,
-  PA: s => { const [t, n] = s.split(' § '); if (/P\.S\./.test(t)) return 'https://www.palegis.us/statutes/unconsolidated'; const [a, b = 0] = n.split('.'); return typeof window === 'undefined' ? `https://www.palegis.us/statutes/consolidated/view-statute?txtType=HTM&ttl=${t}&div=0&chpt=${a.slice(0, -2)}&sctn=${+a.slice(-2)}&subsctn=${b}` : `https://www.palegis.us/statutes/consolidated/view-statute?45&iFrame=true&txtType=HTM&ttl=${t}&div=00.&chpt=${pad(a.slice(0, -2), 3)}.&sctn=${pad(a.slice(-2), 3)}.&subsctn=${pad(b, 3)}.` },
+  PA: s => { const [t, n] = s.split(' § '); if (/P\.S\./.test(t)) { const act = PA[s] || PA[t]; return act ? `https://www.legis.state.pa.us/WU01/LI/LI/US/HTM/${act}..HTM` : 'https://www.palegis.us/statutes/unconsolidated' }; const [a, b = 0] = n.split('.'); return typeof window === 'undefined' ? `https://www.palegis.us/statutes/consolidated/view-statute?txtType=HTM&ttl=${t}&div=0&chpt=${a.slice(0, -2)}&sctn=${+a.slice(-2)}&subsctn=${b}` : `https://www.palegis.us/statutes/consolidated/view-statute?45&iFrame=true&txtType=HTM&ttl=${t}&div=00.&chpt=${pad(a.slice(0, -2), 3)}.&sctn=${pad(a.slice(-2), 3)}.&subsctn=${pad(b, 3)}.` },
   SC: s => { const [t, c] = s.split('-'); return `https://www.scstatehouse.gov/code/t${pad(t, 2)}c${pad(c, 3)}.php` },
   SD: s => `https://sdlegislature.gov/Statutes/${s}`,
   TX: s => { const [c, n] = s.split(' '); return `https://${typeof window === 'undefined' ? 'statutes.capitol.texas.gov/Docs' : 'tcss.legis.texas.gov/resources'}/${c}/htm/${c}.${n.split('.')[0]}.htm` },
@@ -38,7 +51,7 @@ const URL = {
   IN: s => `https://iga.in.gov/ic/2026/Title_${s.split('-')[0]}.html`,
   IA: s => `https://www.legis.iowa.gov/docs/code/${s}.pdf`,
   VA: s => `https://law.lis.virginia.gov/vacode/${s}/`,
-  ID: s => { const [t, n] = s.split('-'), c = n.length > 3 ? n.replace(/[A-Z]+$/, '').slice(0, -2) : '0'; return `https://legislature.idaho.gov/statutesrules/idstat/Title${t}/T${t}CH${c}/SECT${s}/` },
+  ID: s => { const p = s.split('-'), t = p[0], n = p[p.length - 1], c = p.length > 2 ? p[1] : n.length > 2 ? n.replace(/[A-Z]+$/, '').slice(0, -2) : '0'; return `https://legislature.idaho.gov/statutesrules/idstat/Title${t}/T${t}CH${c}/SECT${s}/` },
   NC: s => `https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_${s.split('-')[0]}/GS_${s}.html`,
   RI: s => { const [t, c] = s.split('-'); return `https://webserver.rilegislature.gov/Statutes/TITLE${t}/${t}-${c}/${s}.htm` },
   AK: s => `https://www.akleg.gov/basis/statutes.asp?media=print&secStart=${s}&secEnd=${s}`,

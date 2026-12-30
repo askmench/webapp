@@ -3,7 +3,7 @@ TN|city-ban|13-7-603||A home that was let lawfully before the rule came, with it
 TN|tax-sales|67-6-205;67-6-202|7%|Each county and city adds a local sales tax on top.
 TN|ctax-yes|67-4-1402||
 TN|coll-platform|67-4-1503;67-6-515||A short-term rental marketplace files the local occupancy tax with the Department of Revenue, and the sales tax beside it.
-TN|long-days|67-4-1401|30 days in a row or more|That is for the local occupancy tax.
+TN|long-days|67-6-205;67-4-1402|90 days in a row or more|That is for the sales tax. The local occupancy tax is on the first 30 days of every stay in a short-term rental since July 2025, however long the stay is.|https://www.tn.gov/revenue/news/2025/5/7/important-notice--short-term-rental-unit--30-day-occupancy.html
 TN|ten-out|66-28-102||
 TN|eject-inn|68-14-605;68-14-602||For not paying, for a disturbance, for unlawful use of the room, and for a few other reasons the section lists.
 TN|skip-crime|62-7-107||A Class C misdemeanor up to $200, and a felony above that.
@@ -60,7 +60,7 @@ KY|lost-cap|306.030;306.020|$100, and $300 for what is in the safe|
 CO|lic-local|30-15-401||Counties may license whoever rents out or advertises a home for short stays, and fix the fees. Cities do so by powers of their own.
 CO|city-ban|31-23-301||
 CO|tax-sales|39-26-106;39-26-104|2.9%|Many cities collect a sales tax of their own, apart from the state’s.
-CO|ctax-cap|30-11-107.5|2% for a county|Cities with a charter of their own set their lodging tax themselves.
+CO|ctax-cap|30-11-107.5|6% for a county|It was 2% until 2025, and a higher one needs a vote. Cities with a charter of their own set their lodging tax themselves.
 CO|coll-platform|39-26-105||A marketplace facilitator is the retailer for what it sells.
 CO|long-days|39-26-704|30 days in a row or more, agreed in writing|
 CO|ten-out|38-12-511||For a stay in a hotel or motel of less than 30 days.
@@ -143,8 +143,8 @@ WY|mgr-estate|33-28-102;33-28-103||A resident manager employed by the owner or a
 WY|work-ctrl|27-3-104||
 WY|comp-one|27-14-108||For the kinds of business it lists as extra hazardous, lodging among them. The state’s own fund insures.
 WY|lost-cap|33-17-101|what the notice says, where a safe is provided|
-ID|lic-local|67-6539||
-ID|city-rules|67-6539||A city or county may protect health, safety and the character of a neighbourhood, and tax platforms no differently.
+ID|lic-tax|63-3620;67-6539||=The state gives no licence to rent, and since July 2026 no city or county may ask for a licence, a fee, a permit or a registration for a short-term rental. Whoever takes rent for short stays registers for the tax on them.
+ID|city-little|67-6539||Since July 2026 a city or county may not limit how many there are, how far apart, for how many nights, or ask that the owner lives there. It may ask for smoke alarms where people sleep, an extinguisher and a carbon monoxide alarm on each floor, a way out from the upper floors, a limit on how many stay, and a leaflet with the exits and a number to call.
 ID|tax-both|63-3619;67-4718;63-3612|6% sales tax and 2% travel tax|
 ID|ctax-yes|50-1044||In resort cities, after a vote.
 ID|coll-platform|63-1804||A short-term rental marketplace registers and collects, and only for what is booked on it.
@@ -152,7 +152,7 @@ ID|long-days|67-4711|30 days in a row or more|
 ID|eject-inn|39-1805||After the bill was due and payment was asked for.
 ID|fair-base|67-5909||Sex and disability are on the list as well.
 ID|animal-fine|18-5811A||
-ID|cam-crime|18-6609||
+ID|cam-crime|18-6605||
 ID|leak-soon|28-51-105||
 ID|reg-yes|39-1803||For one year after the guest left.
 ID|rec-one|18-6702||
@@ -184,7 +184,7 @@ VA|pool-fence|15.2-921||A city or county may require a fence of at least four fe
 VT|lic-local|24 § 2291||
 VT|city-ban|24 § 2291||A town may regulate short-term rentals by an ordinance of their own, a permit among it.
 VT|num-host|32 § 9282||The number is that of the meals and rooms tax account.
-VT|tax-lodging|32 § 9241|9%|
+VT|tax-lodging|32 § 9241;32 § 9301|9%, and 3% more for a short-term rental|
 VT|ctax-cap|24 § 138|1%|
 VT|long-days|32 § 9202|30 days in a row or more|
 VT|ten-out|9 § 4452||
@@ -202,7 +202,7 @@ RI|lic-state|42-63.1-14||The Department of Business Regulation keeps the registr
 RI|city-ban|45-24-31||
 RI|num-both|42-63.1-14||
 RI|ten-out|34-18-8||
-RI|eject-inn|5-14-4||
+RI|eject-inn|5-14-4.1||
 RI|skip-crime|11-18-26||
 RI|fair-wide|11-24-2||
 RI|animal-right|40-9.1-2||
@@ -213,6 +213,11 @@ RI|comp-one|28-29-6||
 RI|work-ctrl|28-42-7||By the factors of the federal tax office.
 RI|lost-cap|5-14-1;5-14-2|$500 for what is in the safe|
 RI|traf-post|5-14.1-2||In English and in any other language that a tenth of the staff speaks.
+RI|tax-both|44-18-18;44-18-36.1|7% sales tax and 5% whole-home tax|For a room in a home the state’s hotel tax of 5% takes the place of the whole-home tax.
+RI|ctax-cap|44-18-36.1|2%|It rose from 1% in January 2026, and the state collects it for the town.
+RI|coll-platform|44-18-7.3||
+RI|long-days|42-63.1-2|more than 30 days|
+RI|other-rule|44-72-4;44-72-5||Know the yearly tax on homes above a million dollars that nobody lives in, in Rhode Island~It holds since July 2026: $2.50 for each $500 of value above $1,000,000. A home that is let and taxed as a short-term rental, or let for more than 183 days a year, is left out.
 AK|lic-local|43.70.020||Whoever does business in Alaska needs a business licence of the state, as every business does. The rest is up to boroughs and cities.
 AK|city-ban|29.40.040||
 AK|tax-none|29.45.650||

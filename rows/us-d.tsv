@@ -32,7 +32,7 @@ IA|comp-one|87.1||
 IA|lost-cap|671.1;671.4|$500 for valuables, and $100 for the rest|
 IA|traf-train|80.45A||A lodging place has to have its staff trained before a public body may pay for a stay there.
 IN|lic-local|36-1-24-11||A city or county may ask for a permit, at a fee of $150 at the most for the first.
-IN|city-rules|36-1-24-8||
+IN|city-rules|36-1-24-8;36-1-20-3.6||Since July 2026 no city or county may forbid rentals or cap how many there are. A place that had such a rule before 2026 has until 2028 to end it, and one that had rules on short-term rentals before 2018 may keep them.
 IN|tax-sales|6-2.5-2-2;6-2.5-4-4|7%|
 IN|ctax-cap|6-9-18-3|5% in most counties|
 IN|coll-platform|6-2.5-4-4;6-2.5-4-18||
@@ -66,10 +66,10 @@ LA|lost-cap|CC 2971|$500|
 LA|traf-post|15:541.1||
 NJ|city-ban|40:55D-62;40:52-1||
 NJ|lic-local|40:52-1||
-NJ|tax-both|54:32B-3;54:32D-1|6.625% and 5%|
-NJ|ctax-cap|40:48F-1|3%|
-NJ|coll-platform|54:32B-3||
-NJ|long-days|54:32B-2|90 days in a row or more|
+NJ|tax-both|54:32B-3;54:32D-1|6.625% and 5%|It is on a home that is booked and paid through a platform or a travel agency, and on any home of somebody who offers three or more in a year. Some shore towns and cities have rates of their own.|https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
+NJ|ctax-cap|40:48F-1|3%|Newark, Elizabeth, Jersey City, Atlantic City and the Wildwoods have taxes of their own instead.|https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
+NJ|coll-platform|54:32B-3||Who offers three homes or more in a year registers and collects it on the others.|https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
+NJ|long-days|54:32B-2|90 days in a row or more||https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
 NJ|ten-out|2A:18-61.1||
 NJ|skip-crime|2C:20-8||
 NJ|alarm-both|52:27D-198.1||
@@ -87,7 +87,7 @@ NJ|lost-cap|29:2-2;29:2-3|?|
 NJ|ins-sum|40A:10A-1|$500,000|For whoever owns a home and rents it out. A small house where the owner lives needs $300,000.
 NM|lic-local|3-38-15||
 NM|city-ban|3-21-1||
-NM|tax-sales|7-9-4|4.875%|New Mexico calls it a gross receipts tax.
+NM|tax-sales|7-9-4|4.875%|New Mexico calls it a gross receipts tax. It goes up to 5.125% in a year after the state took in clearly less than before.
 NM|ctax-cap|3-38-15|5%|
 NM|ten-out|47-8-9||
 NM|skip-crime|30-16-16||
@@ -99,8 +99,9 @@ NM|rec-one|30-12-1||
 NM|mgr-estate|61-29-2||
 NM|work-abc|51-1-42||
 NM|comp-few|52-1-6|three employees|
-NM|lost-cap|57-6-1|?|
+NM|lost-cap|57-6-1|$1,000|Nothing for valuables that were not put in the safe, where one is offered and a notice says so.
 NM|traf-post|30-52-2.1||
+NM|long-days|3-38-16|30 days in a row or more|For the city’s and county’s lodging tax.
 NY|lic-local|RPP 447-B||Each county decides whether it keeps a register. New York City has one of its own.
 NY|city-ban|TWN 261;GCT 20||
 NY|tax-sales|TAX 1105;TAX 1101|4%|Short-term rentals are in it since March 2025.
@@ -152,11 +153,11 @@ OK|leak-soon|24 § 163||
 OK|rec-one|13 § 176.4||
 OK|mgr-estate|59 § 858-102||
 OK|comp-one|85A § 38||
-OK|lost-cap|15 § 503a|?|
+OK|lost-cap|15 § 503a;15 § 503b|$300 for what is in the safe, and $250 for the rest|
 OK|eject-inn|15 § 506||
 OR|lic-lodging|446.320;446.310||A traveler’s accommodation has two units or more in one place.
 OR|city-ban|197.175||
-OR|tax-lodging|320.305|1.5%|
+OR|tax-lodging|320.305|1.5%, and 2.75% from 1 January 2027|
 OR|ctax-yes|320.350||
 OR|coll-platform|320.305;320.300||A transient lodging intermediary collects it.
 OR|long-days|320.308|30 days in a row or more|
@@ -186,6 +187,8 @@ PA|mgr-estate|63 P.S. § 455.201||
 PA|work-ctrl|43 P.S. § 753||
 PA|comp-one|77 P.S. § 501||
 PA|lost-cap|37 P.S. § 61|?|
+PA|coll-platform|72 P.S. § 7210||
+PA|animal-right|43 P.S. § 955||
 SC|city-ban|6-29-720||
 SC|tax-sales|12-36-920|7%|
 SC|ctax-cap|6-1-520|3%|
@@ -250,7 +253,7 @@ UT|rec-one|77-23a-4||
 UT|bot-ask|13-77-103||
 UT|mgr-estate|61-2f-201;61-2f-102||
 UT|comp-one|34A-2-201||
-UT|lost-cap|29-2-103|?|
+UT|lost-cap|29-1-1;29-1-2|$250 for what is in the safe|
 WA|lic-tax|64.37.020||
 WA|city-ban|35.63.080||
 WA|tax-sales|82.08.020;82.04.050|6.5%|

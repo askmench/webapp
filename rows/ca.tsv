@@ -1,7 +1,7 @@
-BC|lic-state|STRAA 6;STRAA 10||The provincial registry opened in 2025. Hotels and motels are left out.
+BC|lic-state|STRAA 6;STRAA 10||Each unit is registered and renewed every year: $100 for the home the host lives in, $450 for any other. Hotels, motels, homes on reserve land and stays of more than 90 days are left out.|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/registry/host-registration
 BC|city-ban|STRAA 16;LGA 479||A city may be stricter than the province, and may ask for a business licence of its own.
 BC|home-some|STRAA 14;STRAA 15||The home of the host, and one secondary suite or other dwelling on the same land. It holds in most communities of 10,000 people or more; others may ask to be under it, or to be taken out.
-BC|num-both|STRAA 13;STRAA 17||The registration number, and the business licence number where a city asks for a licence.
+BC|num-both|STRAA 13;STRAA 17||The registration number, the business licence number where a city asks for a licence, and the address the home is registered under.
 BC|tax-lodging|PST 122|8%|It is the provincial sales tax on accommodation.
 BC|ctax-cap|PST 123;PST 240|3%|It is the municipal and regional district tax. Vancouver adds 2.5% for major events.
 BC|coll-platform|PST 122||An online accommodation platform registers and collects it for the hosts on it.
@@ -23,6 +23,7 @@ BC|lost-cap|HKA 3|nothing, unless it is the innkeeper’s own fault or was hande
 BC|other-rule|STRAA 12||Put nothing false in a registration or a listing in British Columbia~A host may not give the registry or a platform wrong information about the home, the host or the number.
 BC|other-rule|STRAA 26;STRAA 27||Know what a breach of the short-term rental act costs in British Columbia~The province itself may fine a host or a platform, for each day a breach goes on, beside what a city does. To offer a home that is not registered costs $5,000 the first time and up to $10,000 after that.
 BC|other-rule|BPCPA 4||Say nothing in a listing that misleads a guest in British Columbia~A photo, a price or a description that could mislead is a deceptive act, whether or not it was meant so.
+BC|other-rule|STRAA 1;STRAA 6||Register as the property manager, not as the host, when you run somebody else’s home in British Columbia~The manager gives the registry the host’s name, contact details, date of birth and Social Insurance Number. Whoever applies as the host by mistake has to start again. A new host needs a new registration, and any other change is told to the registry within 14 days.|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/registry/host-registration
 AB|city-ban|MGA 640||
 AB|lic-tax|TLA 3||
 AB|tax-lodging|TLA 2|6%|It was 4% until April 2026. There is no sales tax.
@@ -38,20 +39,26 @@ AB|comp-one|WCA 14||
 AB|lost-cap|INN 8|?|
 SK|city-ban|PDA 52||
 SK|tax-sales|PST 5|6%|
-SK|coll-platform|PST 5||A marketplace facilitator and an online accommodation platform collect it.
-SK|ten-vac|RTA 5||
+SK|coll-platform|PST 3.1||An online accommodation platform counts as the seller.
+SK|ten-vac|RTA 5||The act leaves out a hotel, a bed and breakfast, a cabin and the like, where somebody stays for less than six months in a row.
 SK|fair-wide|HRC 12||
-SK|mgr-pm|REA 18||
-SK|comp-one|WCA 2||
+SK|mgr-pm|REA 18;REA 2||To agree a lease for an owner, or to hold the rent, is property management under the act.
+SK|comp-one|WCA 3||
+SK|eject-inn|HKA 12||
+SK|reg-yes|HKA 14||Name, usual place of residence and the number of the room.
+SK|lost-cap|HKA 8;HKA 9|nothing, unless it is the hotel keeper’s own fault or was handed over|Those sections have to hang at the entrance.
+SK|other-rule|PAR 3.1;PAR 5.1||Keep a place for travellers clean, sound and at 18°C at the least in Saskatchewan~The rules for public accommodation name hotels, bed and breakfasts and rental cabins let for less than 30 days as a rule. They ask for drinking water, toilets, light, heat and air, and that bedbugs, cockroaches and mice are got rid of.
 MB|city-ban|PLA 71||Winnipeg licenses short-term rentals and holds most of them to the host’s own home.
-MB|tax-sales|RST 2|7%|
-MB|ctax-yes|MFA 6||
-MB|coll-platform|RST 9||
+MB|tax-sales|RST 2;RST 4|7%|Booked directly, a place with three rooms for guests or fewer is not taxed.
+MB|ctax-yes|MFA 3||A by-law of the city or town, approved by the province.
+MB|coll-platform|RST 9||An online sales platform collects it for whoever sells on it, and a stay booked on one is taxed however few rooms there are.
 MB|ten-vac|RTA 3||
 MB|fair-wide|HRC 13;HRC 9||
 MB|animal-right|HRC 13;SAPA 2||
-MB|lost-cap|HKA 3|?|
+MB|lost-cap|HKA 7|nothing, unless it is the hotel keeper’s own fault or was handed over|
 MB|comp-one|WCA 2||
+MB|long-days|RST 4|a month or more|
+MB|eject-inn|HKA 10||
 ON|city-ban|MA 151;MA 8||
 ON|lic-local|MA 151||Ontario licenses no short-term rentals itself. Toronto, Ottawa and many other places do.
 ON|tax-sales|HST 165|13%|It is the harmonized sales tax, 8% of it for the province. The federal act sets how it is charged.
@@ -90,22 +97,26 @@ NB|city-ban|CPA 53||
 NB|ctax-yes|LGA 10||A tourism accommodation levy, by by-law; most that have one ask for 3.5%.
 NB|fair-wide|HRA 6;HRA 2.1||
 NB|animal-right|HRA 6||
-NB|lost-cap|INN 3|?|
+NB|lost-cap|INN 4|$100|More where it was the innkeeper’s own fault, or was handed over for the safe.
 NB|comp-one|WCA 2||
-NS|lic-state|STRR 4;STRR 5||
-NS|num-both|STRR 5||
+NB|tax-sales|HST 165|15%|It is the harmonized sales tax, 10% of it for the province. The federal act sets how it is charged.
+NS|lic-state|STRR 3;STRR 3A;REG 5||Hosts and platforms register every year. For a whole home that is the host’s own the yearly tax is $50; for others it is $240 to $2,000 a unit, by where the home is.
+NS|num-both|REG 10||
 NS|city-ban|MGA 220||
-NS|ctax-cap|MGA 75|3%|
-NS|ten-out|RTA 2||
+NS|ctax-cap|MGA 75A|3%|It reaches every place that has to be registered as a short-term rental, and no stay of more than 30 days.
+NS|ten-out|RTA 2||A home registered as a short-term rental is outside the act only while it is let as one.
 NS|fair-wide|HRA 5||
-NS|animal-fine|SDA 4||
-NS|comp-one|WCA 3||
+NS|animal-fine|SDA 13||
+NS|comp-few|WCA 3|three workers|Regulations set that number, and say which businesses are in it.
+NS|tax-sales|HST 165|14%|It is the harmonized sales tax, 9% of it for the province. The federal act sets how it is charged.
+NS|other-rule|STRR 4||Expect a platform to keep seven years of your bookings in Nova Scotia~It keeps the name, the address and the registration number of each host, the nights and the prices, and the province may look at them.
 PE|lic-state|TIA 3||
 PE|num-both|TIA 3||
 PE|city-ban|MGA 180||
 PE|fair-wide|HRA 2||
 PE|ten-vac|RTA 4||
 PE|lost-cap|INN 3|?|
+PE|tax-sales|HST 165|15%|It is the harmonized sales tax, 10% of it for the province. The federal act sets how it is charged.
 NL|lic-state|TAA 3||
 NL|reg-yes|TAA 4||Records and reports, as the regulations ask.
 NL|ctax-cap|TLGA 118|4%|
@@ -113,17 +124,23 @@ NL|fair-wide|HRA 11;HRA 9||
 NL|animal-right|SAA 4||
 NL|ten-vac|RTA 3||
 NL|lost-cap|INN 3|$200|
-YT|lic-local|MA 245||
-YT|city-ban|MA 245||
-YT|tax-none|HTEA 1||
-YT|fair-wide|HRA 7||
-YT|ten-vac|RLTA 2||
+NL|tax-sales|HST 165|15%|It is the harmonized sales tax, 10% of it for the province. The federal act sets how it is charged.
+YT|lic-local|MA 265;MA 266||
+YT|city-ban|MA 290||
+YT|tax-none|GST 165||Only the federal goods and services tax of 5% is.
+YT|fair-wide|HRA 9;HRA 7||
+YT|ten-vac|RLTA 3||
+YT|reg-yes|HTEA 9;HTEA 12||Which guest had which room, and the days of arrival and departure, kept for a year. The guest writes in name, home and licence plate.
+YT|lost-cap|HTEA 20;HTEA 21|nothing, unless it is the operator’s own fault or was handed over|It holds only where those sections hang on the door.
+YT|other-rule|HTEA 8;HTEA 1||Post the rates and the checkout hour on the door of a tourist establishment in Yukon~A hotel, an inn, a tourist home, a cabin or a cottage let to the public counts as one. Nobody may be charged more than the notice says.
+YT|eject-inn|HTEA 23||
 NT|lic-lodging|TA 3||
 NT|city-ban|CTV 70||
-NT|tax-none|TA 1||
+NT|tax-none|GST 165||Only the federal goods and services tax of 5% is.
 NT|fair-wide|HRA 11||
 NT|lost-cap|HKA 3|?|
+NT|ctax-cap|CTV 70.1|4%|Yellowknife charges all of it since April 2025, on short-term rentals as well.
 NU|lic-lodging|TTA 3||
-NU|tax-none|TTA 1||
+NU|tax-none|GST 165||Only the federal goods and services tax of 5% is.
 NU|fair-wide|HRA 12||
 NU|lost-cap|HKA 3|?|

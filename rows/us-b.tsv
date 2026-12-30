@@ -54,6 +54,7 @@ CA|traf-both|GOV 12950.3;CIV 52.6||
 CA|other-rule|CIV 53.5||Give a guest’s name to nobody without a court paper in California~A hotel, motel, inn or short-term rental may not hand its list of guests to anybody outside the state without a subpoena, a warrant or an order.
 CA|other-rule|BPC 22594||Read your own lease before you list a home in California~A platform has to tell a tenant that to list a rented room or home may break the lease, and may lead to an eviction.
 CA|other-rule|RTC 18662||Withhold 7% of the rent you pay on to an owner outside California~A manager who collects rent for an owner who lives outside California withholds 7% of it for the state, above a yearly amount.
+CA|other-rule|GOV 50990;GOV 50993;GOV 50994||Expect platforms to tell your California city which homes they list~A city or county may take up a law of 2025 on platforms. Then each platform reports the addresses to it, and every listing there shows the city’s licence number and tax certificate.
 CT|lic-tax|219 § 12-409||
 CT|city-ban|124 § 8-2||
 CT|tax-lodging|219 § 12-408|15%|For a bed and breakfast it is 11%.
@@ -70,7 +71,7 @@ CT|rec-all|925 § 52-570d||For the telephone.
 CT|mgr-estate|392 § 20-311||
 CT|work-abc|567 § 31-222||
 CT|comp-one|568 § 31-284||
-CT|lost-cap|763 § 44-1|?|
+CT|lost-cap|763 § 44-1|$500 for what was handed over for the safe|
 CT|alarm-both|541 § 29-292||
 CT|traf-train|319a § 17a-106g||
 DC|lic-state|30-201.02||A basic business licence with a short-term rental endorsement, for one property to a host, valid for two years.
@@ -157,7 +158,7 @@ HI|comp-one|386-121||
 HI|lost-cap|486K-4;486K-5|?|
 IL|lic-tax|35 ILCS 145/6||
 IL|city-ban|65 ILCS 5/11-13-1||
-IL|tax-lodging|35 ILCS 145/3|about 6%|Of 94% of what the guest pays.
+IL|tax-lodging|35 ILCS 145/3|5.64%|It is 6% of 94% of what the guest pays.
 IL|ctax-yes|65 ILCS 5/8-3-14||
 IL|long-days|35 ILCS 145/2|30 days in a row or more|
 IL|skip-crime|720 ILCS 5/16-3||
@@ -172,8 +173,9 @@ IL|trust-yes|225 ILCS 454/20-20||
 IL|work-abc|820 ILCS 405/212||
 IL|comp-one|820 ILCS 305/1;820 ILCS 305/4||
 IL|hoa-docs|765 ILCS 605/18||
-IL|lost-cap|740 ILCS 90/1;740 ILCS 90/3|?|
+IL|lost-cap|740 ILCS 90/1;740 ILCS 90/3|$500 for what is in the safe, and $250 for the rest|
 IL|traf-train|820 ILCS 95/10||
+IL|coll-platform|35 ILCS 145/2;35 ILCS 145/3||Since July 2026 a platform above a yearly amount of bookings is the hotel operator for this tax.
 KS|lic-lodging|36-502;36-501||
 KS|city-ban|12-741||
 KS|tax-sales|79-3603|6.5%|
