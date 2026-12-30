@@ -12,35 +12,37 @@ ME|animal-fine|17 § 1314-A||
 ME|cam-crime|17-A § 511||
 ME|leak-days|10 § 1348|30 days|
 ME|reg-yes|30-A § 3821||
-ME|rec-one|15 § 710||
+ME|rec-one|15 § 710;15 § 709||
 ME|mgr-estate|32 § 13001||
 ME|work-ctrl|26 § 1043||
 ME|comp-one|39-A § 401||
-ME|lost-cap|30-A § 3851;30-A § 3852|?|
+ME|lost-cap|30-A § 3851;30-A § 3852|$300 for what is in the safe|
 MD|city-ban|glu 4-201||
 MD|tax-sales|gtg 11-104;gtg 11-101|6%|
-MD|ctax-yes|glg 20-402||
-MD|coll-platform|gtg 11-101||
-MD|ten-out|grp 8-201||
+MD|ctax-yes|glg 20-403;glg 20-432||
+MD|coll-platform|gtg 11-403.1;gtg 11-101||
 MD|eject-inn|gbr 15-203||
 MD|skip-crime|gcr 7-104||
 MD|alarm-both|gps 9-104;gps 12-1103||
 MD|fair-wide|gsg 20-304||
-MD|animal-right|ghs 7-704||
+MD|animal-right|ghu 7-704;ghu 7-705||
 MD|cam-crime|gcr 3-903;gcr 3-902||
 MD|leak-days|gcl 14-3504|45 days|
 MD|rec-all|gcj 10-402||
-MD|mgr-estate|gbp 17-101;gbp 17-301||
-MD|trust-yes|gbp 17-502||
+MD|mgr-estate|gbo 17-101;gbo 17-301||
+MD|trust-yes|gbo 17-502||
 MD|work-abc|gle 8-205||
 MD|comp-one|gle 9-402||
-MD|lost-cap|gbr 15-103;gbr 15-104|?|
+MD|lost-cap|gbr 15-103;gbr 15-104|$300|
+MD|reg-yes|gbr 15-209||On a computer, every guest and every receipt.
+MD|data-act|gcl 14-4705||
+MD|text-yes|gcl 14-4502||
 MD|traf-post|gbr 15-207||
 MA|lic-state|64G § 6;62C § 67||The Department of Revenue registers every one of them and keeps a list that anybody may read.
 MA|city-ban|64G § 14||A town may license, inspect, limit how many there are and say who may rent.
-MA|tax-lodging|64G § 3|5.7%|
+MA|tax-lodging|64G § 3|5.7%|5%, and a surtax on it.
 MA|ctax-cap|64G § 3A|6%, and 6.5% in Boston|
-MA|coll-platform|64G § 3||An intermediary collects it where it takes the payment.
+MA|coll-platform|64G § 13;64G § 3||An intermediary collects it where it takes the payment.
 MA|long-days|64G § 1|more than 31 days in a row|
 MA|eject-inn|140 § 12B||
 MA|skip-crime|140 § 12||
@@ -54,7 +56,7 @@ MA|rec-all|272 § 99||
 MA|mgr-estate|112 § 87PP||
 MA|work-abc|149 § 148B||
 MA|comp-one|152 § 25A||
-MA|lost-cap|140 § 10|?|
+MA|lost-cap|140 § 10|$1,000 for what is in the safe, and $300 for the rest|
 MA|ins-sum|175 § 4F|$1,000,000|A platform with as much cover counts.
 MA|other-rule|64G § 3D||Pay the community impact fee where a town in Massachusetts has one~Up to 3% on homes that are managed professionally: two or more in one town that are not where the host lives.
 MI|lic-local|125-3201||
@@ -71,10 +73,10 @@ MI|rec-one|750-539c||
 MI|mgr-estate|339-2501||
 MI|work-ctrl|421-42||
 MI|comp-few|418-115|three employees|One is enough where they work 35 hours a week or more for 13 weeks.
-MI|lost-cap|427-101|?|
+MI|lost-cap|427-101|$250|
 MN|lic-lodging|157.16;157.15||
 MN|city-ban|462.357||
-MN|tax-sales|297A.62;297A.61|6.875%|
+MN|tax-sales|297A.62;297A.61|6.875%|6.5%, and 0.375% that the constitution adds.
 MN|ctax-cap|469.190|3%|
 MN|coll-platform|297A.66||
 MN|long-days|297A.61|30 days or more|
@@ -92,7 +94,7 @@ MN|rec-one|626A.02||
 MN|mgr-estate|82.55||
 MN|work-ctrl|268.035||
 MN|comp-one|176.181||
-MN|lost-cap|327.71|?|
+MN|lost-cap|327.71|$1,000|
 MN|traf-both|157.177||
 MO|lic-lodging|315.015;315.005||
 MO|city-ban|89.020||
