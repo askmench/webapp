@@ -7,6 +7,8 @@ window.GO = async (st, h = 'genie-law-rows') => {
   const CUT = { CT: by('Sec\\. ', '\\.'), DE: by('§ ', '\\. '), NV: by('NRS ', '\\s'), TX: by('Sec\\. ', '\\.'), SC: by('SECTION ', '\\.'), OR: by('(?:^|\\s)', '\\s+[A-Z“"]') }
   window.CUT = CUT
   const NH = { '78-A':'V', 674:'LXIV', '540-C':'LV', 353:'XXXI', 637:'LXII', 153:'XII', '354-A':'XXXI', '167-D':'XII', 644:'LXII', '359-C':'XXXI', '507-H':'LII', '570-A':'LVIII', '331-A':'XXX', '281-A':'XXIII', 540:'LV' }
+  window.MORE = null; window.AT_ONCE = 6
+  if (st === 'DE') { window.AT_ONCE = 2; window.MORE = async (u, d) => { const subs = [...new Set([...d.querySelectorAll('a')].map(a => a.getAttribute('href') || '').filter(h => /sc\w+\/index\.html$/.test(h)).map(h => new window.URL(h, u).href))]; let t = ''; for (const x of subs) { const r = await fetch(x); t += ' ' + new DOMParser().parseFromString(await r.text(), 'text/html').body.textContent } return t.replace(/\s+/g, ' ') } }
   if (st === 'NH') U.NH = s => { const [a, b] = s.split(':'); return `https://gc.nh.gov/rsa/html/${NH[a]}/${a}/${a}-${b}.htm` }
   return JSON.stringify(await LAW.state(st, ROWS.filter(r => r[0] === st), U[st], CUT[st]), null, 0).replace(/","/g, '",\n"')
 }
