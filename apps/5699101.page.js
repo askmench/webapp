@@ -22,7 +22,7 @@
   // how many each tab holds, where Projects is the one that is open and nobody read the people yet (partsDrawn, page/menucount.js): asked for past the last of them, so none of them is sent
   async function pfPeopleNums(tries = 0) {
     const r = await ask(pfPeopleUrl(1e6)); if (r && r.loading && tries < 20) { await new Promise(done => setTimeout(done, 1500)); return pfPeopleNums(tries + 1); }
-    for (const k of (r && r.kinds) || []) partNums[k.kind] = k.n;
+    if (!r) throw new Error('not answered'); for (const k of r.kinds || []) partNums[k.kind] = k.n;
   }
   /* Genie for people: team entities and home owners are switched on or off for Genie, one at a time on their row or
      everyone the search and filters show at once; a guest follows the listing they booked. Under the search, which of them are

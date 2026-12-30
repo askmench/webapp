@@ -52,7 +52,7 @@
   const partsRead = { people: () => bring('pfPeopleNums', true).then(() => late('pfPeopleNums')) }, partsDue = new Set();
   function partsDrawn() {
     const app = overOf(route()[0]), of = partsRead[app]; if (!of || partsDue.has(app) || [...document.querySelectorAll('#main .apptabs [data-part]')].every(b => b.dataset.part in partNums)) return;
-    partsDue.add(app); of().then(menuPaint, () => { /* they have no number until their page is opened */ }).finally(() => partsDue.delete(app));
+    partsDue.add(app); of().then(menuPaint, () => partsDue.delete(app));      // (no answer: asked again as the next page is drawn. One that is said to have no number is not asked about again)
   }
   // Where that row is wider than the page the open tab stands in its middle, and again as the numbers widen it, until the reader moves the row
   function tabInSight() {
