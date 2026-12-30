@@ -2,11 +2,10 @@
 // (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  // Its tabs: every app, then each function an app can have (Connectors goes by the key of the page it had: TAB_OF, page/start.js), then those in use, and those that ask for their member.
-  // Which connectors are agents stands under the tab itself: a group of them, or one app
-  AppsTabs: { _: 'names tips', apps: 'AppsTabsAll', agent: 'AgentApps', pms: 'PMSImporter', views: 'AppViews', active: 'ActiveApps', attention: 'AppsNeedingAttention' },
-  // where a connector stands: connected, ready to be, or signed in to at the app itself
-  ConnectorStands: { _: 'names tips', connected: 'ConnectorStandsConnected', ready: 'ConnectorStandsReady', signin: 'ConnectorStandsSignIn' },
+  // Its tabs: every app, then what connects a service, what shows something of Mench, what can be done with them, and what Mench does again and again by itself (all but Views go by the key of the page each had: TAB_OF, page/start.js)
+  AppsTabs: { _: 'names', apps: 'AppsTabsAll', pms: 'PMSImporter', views: 'AppViews', skills: 'Skill', loops: 'Loops' },
+  // how each stands, the first of what narrows a tab: every one, those in use, those that ask for their member, and what somebody or an AI model suggests, which waits for a yes
+  AppStatuses: { _: 'names', all: 'AppsTabsAll', active: 'ActiveApps', attention: 'AppsNeedingAttention', suggested: 'PendingSkills' },
   // what the page of an app says of each, a line for each fact, and the same lines whatever it does
   AppFacts: { does: 'AppFactsFunctions', group: 'AppFactsCategory', address: 'AppFactsAddress', takes: 'AppFactsOpensWith', who: 'AppFactsOpenTo', by: 'AppFactsMadeBy', since: 'AppFactsSince', mench: 'AppFactsOnMench', code: 'AppFactsCode' }
 };

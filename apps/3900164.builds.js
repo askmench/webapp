@@ -108,7 +108,7 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
     const b = { ...(await put(w.app, 'building', [/^code /.test(had.by || '') ? had.by : 'model', String(times), had.watch || '', text], was, was && was.state === 'building' ? was.since : now())) };
     // (a connector that is in use, and could not be made better, stays as it is: whoever signed in is connected through it)
     const over = async why => { if (!tag) return failed(w, b, why); await drop(b); await finish(w.app); changed(); return 'built'; };
-    if (times > MOST.again) return over(Sx('SayItWasBegunTimesAndNeverFinished1ec6', "It was begun {} times and never finished.", MOST.again));
+    if (times > MOST.again) return over(Sx('SayConnectingItWasBegunTimesAndNeverFinished9cw2', "Connecting it was begun {} times and never finished.", MOST.again));
     // a run at Claude Code that was under way as the server restarted goes on where it is
     if (/^code /.test(had.by || '') && !text) { at(job, 'read'); const got = await followed(w, had.by.slice(5), was.since); if (got.error) return over(got.error); text = got.text; }
     for (job.round = 1; job.round <= MOST.rounds; job.round++) {
@@ -137,7 +137,7 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
   }
   function start(w, was, conn = null) {
     const job = { stage: conn || kept(was).text ? 'try' : 'read', round: 1, since: now(), at: now() }; jobs.set(w.app.id, job); log('[pms] the connector for @' + w.app.handle + ' is being built' + (was ? ', from where it stood' : '')); changed();
-    const work = build(w, job, was, conn).catch(async e => { log('[pms] the connector for @' + w.app.handle + ' stopped on an error: ' + line(e && e.message, 200)); const b = (await standing().catch(() => new Map())).get(w.app.id); return failed(w, b, Sx('SaySomethingWentWrongHereWhileItWasBuilt114d', "Something went wrong here while it was built.")).catch(() => 'failed'); })
+    const work = build(w, job, was, conn).catch(async e => { log('[pms] the connector for @' + w.app.handle + ' stopped on an error: ' + line(e && e.message, 200)); const b = (await standing().catch(() => new Map())).get(w.app.id); return failed(w, b, Sx('SaySomethingWentWrongHereWhileItWasBeingConnect58lx', "Something went wrong here while it was being connected.")).catch(() => 'failed'); })
       .finally(() => { if (jobs.get(w.app.id) === job) jobs.delete(w.app.id); changed(); setTimeout(() => { turn().catch(() => {}); }, 1000).unref?.(); }); job.work = work; return work;
   }
   /** One look at what was asked for: what can be begun is begun, and goes on by itself. Gives what it began, in a few words */

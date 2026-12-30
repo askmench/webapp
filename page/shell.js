@@ -4,7 +4,7 @@
   // What an app opened on stood in a field of its address before every app said it the same way (appOn, page/start.js). A link that was written so still leads there, and
   // is shown as it is written now: each field, with what it holds, an entity (@) or an intent
   const WAS = { tasks: { ws: '@', task: '' }, spaces: { space: '@' }, history: { entity: '@', intent: '' }, loops: { loop: '' }, payroll: { space: '@' }, geniebilling: { company: '@' }, mydata: { chat: '' }, distill: { of: '@' }, knowledgesources: { of: '@' }, domains: { from: '' }, agreements: { by: '@' }, pms: { add: '@' }, backgroundview: { job: '@' } };
-  const WAS_TABS = new Set(['payroll']);                    // the apps that had tabs of their own, before they were one
+  const WAS_TABS = new Set(['payroll', 'skills']);          // the apps that had tabs of their own, before they were one
   // The page of these stays the page it is, whichever entity or intent it is opened on: a list that shows another part of itself, or opens one of its lines
   const STAYS = new Set(['tasks', 'spaces', 'history', 'expenses', 'payroll', 'geniebilling', 'mydata', 'backgroundview']);
   function route() {
@@ -30,7 +30,7 @@
       }
       for (const [k, sign] of Object.entries(WAS[view] || {}).filter(([k]) => asks.get(k))) { const x = sign + asks.get(k).replace(/^[@#]/, ''); asks.delete(k); moved = true; if (sign) on.unshift(x); else on.push(x); }
       // a loop or a skill is an intent, which opens on its own page, and what a tab of Apps was opened on is a page of Apps itself (a connector)
-      const whole = overOf(view) || view, inApps = on.length && whole === 'apps'; if (on.length && WHOLE.has(whole) && on[0][0] !== '@') { asks.delete('tab'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
+      const whole = overOf(view) || view, inApps = on.length && whole === 'apps'; if (on.length && WHOLE.has(whole) && on[0][0] !== '@') { asks.delete('tab'); asks.delete('view'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
       if (moved) { if (TAB_OF[view]) asks.delete('tab'); goes(view); }
       return [inApps ? 'apps' : view, on.join('/')];
     }

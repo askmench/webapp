@@ -1,20 +1,20 @@
-// App 6287 on mench.com: Apps, the App Store (@apps), and what Skills lists (apps/7704290.js).
+// App 6287 on mench.com: Apps, the App Store (@apps), with the skills and the loops (apps/7704290.js, apps/3904406.run.js).
 /* What Mench can do is said by one link (`does`), and one thing may do several:
 
-     connector   it connects a service outside Mench: an entity Mench lists under @ConnectorGroups (apps/3900164.js)
-     agent       the same, to a leading AI model, which answers and acts for its member (apps/3467947.js): a connector that Mench lists under @AgentApps, by itself or by its group
+     connector   it connects a service outside Mench: an entity Mench lists in one of the groups under @ConnectorGroups, which are its categories (apps/3900164.js). The AI agents, which answer and act for their member, are
+                 one of those (apps/3467947.js)
      view        it shows something of Mench: an entity Mench lists under @apps, that this code draws, with what it says of itself there and how it stands
      skill       it is something Mench knows how to do: an intent that references @Skill (apps/7704290.js)
-     loop        it does its work again and again, by itself: an intent that references @Loops (apps/3904406.run.js)
+     loop        a kind of skill, which does its work again and again, by itself: an intent that references @Loops (apps/3904406.run.js)
 
-   An agent, a connector and a view are apps, and stand in Apps. An app is an entity (`handle`), which has a picture, a name and a page here that says the same facts of each: `store` lists them for one reader, and
-   `one` says all there is to say of one. A skill and a loop are intents (`tag`), and stand in Skills: shown as intents are, by their title and what they say, with those they lead to, each opening on its own
-   page, where it is read and changed. `known` lists those.
+   A connector and a view are apps. An app is an entity (`handle`), which has a picture, a name and a page here that says the same facts of each: `store` lists them for one reader, with how many skills each has
+   (`skills`) and which category it stands in (`group`), and `one` says all there is to say of one. A skill and a loop are intents (`tag`): shown as intents are, by their title and what they say, with those they lead to, each
+   opening on its own page, where it is read and changed. `known` lists those of the reader's spaces and those Mench works by, and `skillsOf` some of the skills of the apps, of which there may be a hundred thousand.
    What Mench is, in full: https://mench.com/about */
 'use strict';
 const mench = require('../interactions');
 const born = require('../born'), listOrder = require('../listorder'), pub = require('../publish'), { made } = require('../memory');
-const { MENTION, NEXT, FOLLOW, BLOCK, ENTITY } = require('../ids');
+const { MENTION, NEXT, FOLLOW, BLOCK, ENTITY, SEEN_APP } = require('../ids'), LATELY = require('../numbers')({ days: 'DaysAViewIsInUse' });
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
 const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS, WHOLE } = require('./7748583');
@@ -36,7 +36,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
   /* The apps that are tabs of another, under the apps they stand in: whatever stands in the row of tabs of an app on Mench (ROWS, apps/7748583.js). The first of them stands for a tab in the App Store and in every menu, and the
-     address a tab had by itself leads to it (what a tab of Apps or of Skills is opened on is no tab: a connector's page in Apps, or the intent's own). One under @TabsThatStandAlone (Calendar) is an app of its own here all the same.
+     address a tab had by itself leads to it (what a tab of Apps is opened on is no tab: a connector's page in Apps, or the intent's own). One under @TabsThatStandAlone (Calendar) is an app of its own here all the same.
      `stand` is what Mench said of them last (lookApps); before it was asked, the rows as this code names their choices */
   const sayings = () => (said ? said.now() : new Map());
   const tabOf = (app, k) => { const key = (KEYS[ROWS[app].toLowerCase()] || {})[k], b = !key || SCREENS.has(k) ? k : key.toLowerCase(); return (WHOLE.includes(app) && !key) || ROWS[b] ? '' : b; };      // the app a choice of a row opens, by the handle it was born with: '' for the app of the row itself
@@ -144,14 +144,13 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     // (stats, sheets, messages, All AI Agents, which asks the member's own connections) stays an app. Its page and its place
     // on Mench are as they were.
     const connector = r => r.connector === true || !!(talks.get(Number(r.id)) || {}).service;
-    const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await mench.links(q, { entity_in: fid, type: pub.INCLUDE, alone: true }, 'entity_out', listOrder.UNDER(''))).map((x, i) => [Number(x.entity_out), i + 1]) : []);
     // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no intent)
     const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), how = howOf(r.born), paged = how === 'page', speaks = !!bot && !!(bot.service || bot.all || bot.every || bot.makes),
         status = stand.group.get(r.born) || (how || speaks ? 'live' : ''), live = status === 'live', power = (r.powers || [])[0] || '';      // the superpower it needs, by the name Mench gives it today
       // a page's address is the handle of its app, as Mench spells it today
       return { id: Number(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, status, href: !live ? '' : r.born === 'home' ? '/' : paged ? '/' + r.handle.toLowerCase() : bot ? '/@' + r.handle : '', power, ai: !!bot || undefined, tab: (live && how === 'tab') || undefined,      // tab: a part of another app, which its address leads to
-        hidden: r.hidden === true, members: r.groups.includes('requirememberapps'), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
+        hidden: r.hidden === true, members: r.groups.includes('requirememberapps'), scheduled: r.groups.includes('cronjobs'),
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {intent} or {entity} in it, or what the page does with them
         open: !live || paged ? '' : bot ? 'ask:{intent}' : spelled(APP_OPEN[r.born] || '', r.born, () => r.handle) }; })
@@ -160,39 +159,65 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   }
   // The same for one reader. Members see the ones that are live, and one under a superpower who was given it (rights.js). Whoever may place any entity, and so an app in a group of the store, sees every group: it is the list of what is left to bring over
   async function apps(site, me) {
-    const admin = may(me, 'MayPlaceEntities'), any = may(me, 'MayOpenLimitedIntents'), all = await views(), shut = new Set(); for (const a of all) { const d = !any && sayings().get(a.born); if (d && d.limits && !(await said.opens(a.born, me))) shut.add(a.id); }      // one whose page is kept to some is listed for them alone
+    const used = await opened(me), admin = may(me, 'MayPlaceEntities'), any = may(me, 'MayOpenLimitedIntents'), all = await views(), shut = new Set(); for (const a of all) { const d = !any && sayings().get(a.born); if (d && d.limits && !(await said.opens(a.born, me))) shut.add(a.id); }      // one whose page is kept to some is listed for them alone
     const real = all.filter(a => !shut.has(a.id));
-    return { admin, apps: real.filter(a => (admin || (a.status === 'live' && (a.href || a.open) && !a.hidden)) && (!a.power || opens(me, a.born))).map(({ born: _, members: __, ...a }) => a) };
+    return { admin, apps: real.filter(a => (admin || (a.status === 'live' && (a.href || a.open) && !a.hidden)) && (!a.power || opens(me, a.born))).map(({ born: b, members: _, ...a }) => ({ ...a, used: used.has(b) || undefined })) };
+  }
+  /* The views a member uses, by the handles they were born with: those they opened in the last days (@DaysAViewIsInUse). Each interaction says the app it was made through, and opening an app is an interaction of its own (View App,
+     apps/3453406.js), so that says it and nothing else has to be kept. A tab is a part of the app its address leads to, which is in use with it */
+  async function opened(me) {
+    const at = me ? (await mench.interactions(q, { type: SEEN_APP, creator: me.id, if: 'c.time > now() - make_interval(days => :days)', given: { days: LATELY.days } }, 'DISTINCT c.app')).map(r => Number(r.app)).filter(Boolean) : [], names = at.length ? await mench.entities(q, { id: at }, `${born.BORN('u')} AS born`) : [];
+    return new Set(names.flatMap(r => [r.born, overOf(r.born)]));
   }
   /* ---------- everything Mench can do ---------- */
-  const DOES = ['agent', 'connector', 'view', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
+  const DOES = ['connector', 'view', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
+  const opensHere = a => a.status !== 'live' || !!(a.href || a.open);      // a tab of another app is no app beside it
   const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what Apps lists for everyone: one that is hidden or not live yet is told an administrator alone
-  const inPlace = a => !a.waits && (!a.does.includes('loop') || (a.ok && !a.paused));      // of what Skills lists: a skill in force, and a loop that runs at its times
-  // The connectors and the agents: which of them is an agent, Mench says (`agent`, of a group and of one app). The AI models stand in a group of their own: what Mench lists there and is no AI model is none of them
-  const connectors = (services, models) => { const g = ((services && services.groups) || []).find(x => x.models), of = new Set((models || []).map(m => m.id)), leads = new Set(((services && services.groups) || []).filter(x => x.agent).map(x => x.handle)), is = agent => [agent ? 'agent' : 'connector'];
-    return [...(models || []).map(m => ({ ...m, does: is(!g || g.agent), model: true, group: g ? g.handle : undefined })), ...((services && services.list) || []).filter(p => !of.has(p.id) && !(g && p.group === g.handle)).map(({ acts, skill, adapter, agent, ...p }) => ({ ...p, does: is(agent || leads.has(p.group)) }))]; };
-  // `edits`: this member may change it, as its writer or as an administrator; what a connection brought in is changed where it came from
-  const asSkill = me => s => ({ does: ['skill'], tag: s.tag, name: s.name || '', about: few(s.when || s.how, 200), in: s.in, core: s.core, waits: s.waits, every: s.every, listings: s.listings, tags: s.tags.length ? s.tags : undefined, under: s.under, place: s.place, from: s.by.connection, edits: s.mine || (may(me, 'MayChangeIntents') && !s.by.connection) || undefined,
-    ...(s.waits ? { when: s.when, how: s.how, by: s.by, mine: s.mine, time: s.time, version: s.version } : {}) });      // (one that waits for a yes is read whole where it is given)
-  const asLoop = me => l => ({ does: ['loop'], tag: l.tag, name: l.name || '', about: few(l.about, 200), says: l.says, cron: l.cron, often: l.often, next: l.next, last: l.last, paused: l.paused, state: l.state, stands: l.stands, ours: l.ours, every: l.every, ok: l.ok, limited: l.limited, edits: (!l.limited && (l.mine || mayAll(me))) || undefined });
+  const inPlace = a => !a.waits && (!a.does.includes('loop') || (a.ok && !a.paused));      // a skill in force, and a loop that runs at its times
+  // The categories of the views, as the kinds the Left Menu window lists the apps by (@AppKinds): { list: [{ handle, name }], of: Map(a view → the handle of its kind) }
+  const viewKinds = () => made('the categories of the views', async () => {
+    const id = Number(await born.idOf(q, 'AppKinds')) || 0, under = async of => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, type: pub.INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l')) : []), kinds = id ? await under([id]) : [], of = new Map();
+    for (const k of kinds) for (const a of await under([Number(k.id)])) if (!of.has(Number(a.id))) of.set(Number(a.id), k.handle); return { list: kinds.map(k => ({ handle: k.handle, name: k.name, views: true })), of }; });
+  // The connectors, each in its category. The AI models are one of those with what else Mench lists there (Claude Code), and are read by themselves, with how their keys stand
+  const connectors = (services, models) => { const g = ((services && services.groups) || []).find(x => x.models), of = new Set((models || []).map(m => m.id));
+    return [...(models || []).map(m => ({ ...m, does: ['connector'], model: true, group: g ? g.handle : undefined })), ...((services && services.list) || []).filter(p => !of.has(p.id)).map(({ acts, skill, adapter, ...p }) => ({ ...p, does: ['connector'] }))]; };
+  // `edits`: this member may change it, as its writer or as an administrator; what a connection brought in is changed where it came from. `every`: it is for every listing (of a loop, `every` is how many seconds pass between two runs of Mench's own)
+  const asSkill = me => s => ({ does: [s.runs ? 'loop' : 'skill'], ...(s.runs ? { ...s.runs, ok: true } : {}), tag: s.tag, name: s.name || '', about: few(s.when || s.how, 200), in: s.in, core: s.core, waits: s.waits, every: s.runs ? undefined : s.every, listings: s.listings, tags: s.tags.length ? s.tags : undefined, under: s.under, place: s.place, from: s.by.connection, edits: s.mine || (may(me, 'MayChangeIntents') && !s.by.connection) || undefined,
+    ...(s.waits ? { when: s.when, how: s.how, by: s.by, bot: s.bot, mine: s.mine, time: s.time, version: s.version } : {}) });      // (one that waits for a yes is read whole where it is given)
+  const asLoop = me => l => ({ does: ['loop'], tag: l.tag, name: l.name || '', about: few(l.about, 200), says: l.says, cron: l.cron, often: l.often, next: l.next, last: l.last, paused: l.paused, state: l.state, stands: l.stands, ours: l.ours, every: l.every, ok: l.ok, limited: l.limited, tags: l.tags, edits: (!l.limited && (l.mine || mayAll(me))) || undefined });
   // One app for each entity and each intent, with everything it does
-  const joined = lists => { const by = new Map(); for (const a of lists.flat()) { const key = a.tag ? '#' + low(a.tag) : '@' + low(a.handle), had = by.get(key); by.set(key, had ? { ...had, ...a, about: had.about || a.about, does: DOES.filter(d => had.does.includes(d) || a.does.includes(d)) } : a); } return [...by.values()]; };
+  const joined = lists => { const by = new Map(); for (const a of lists.flat()) { const key = a.tag ? '#' + low(a.tag) : '@' + low(a.handle), had = by.get(key); by.set(key, had ? { ...had, ...a, about: had.about || a.about, tags: had.tags || a.tags ? [...new Set([...(had.tags || []), ...(a.tags || [])])] : undefined, does: DOES.filter(d => had.does.includes(d) || a.does.includes(d)) } : a); } return [...by.values()]; };
   // What each kind gives is read by itself: where one cannot be read just now the other is listed, and `short` says which is missing
   const reading = () => { const short = new Set(); return { short, from: (does, work) => Promise.resolve().then(work).catch(e => { console.error('[apps] the ' + does + 's could not be read: ' + (e && e.message)); short.add(does); return null; }) }; };
-  // GET /api/apps: every app this reader has (a tab of another app is no app beside it), and the groups the page narrows the connectors by
-  async function store(site, me) {
-    const here = me && !me.viaKey ? me : null, { short, from } = reading();
-    const [own, services, models] = await Promise.all([apps(site, me), from('connector', () => parts.services(me)), from('connector', () => parts.models(here))]);
-    return { ok: true, admin: own.admin, blocks: own.admin ? BLOCK : undefined, connects: !!(services && services.may), short: short.size ? [...short] : undefined, groups: (services && services.groups) || [],
-      apps: joined([own.apps.filter(a => a.status !== 'live' || a.href || a.open).map(a => ({ ...a, does: ['view'] })), connectors(services, models)]) };
+  // Every app this reader has (a tab of another app is no app beside it), the connectors for whoever looks: { own, services, all, kinds, short }
+  async function everyApp(site, me, { from, short } = reading(), only = '') {
+    const [own, services, models, kinds] = await Promise.all([apps(site, me), from('connector', () => parts.services(me, only)), from('connector', () => parts.models(me && !me.viaKey ? me : null)), viewKinds()]);
+    return { own, services, kinds, short, all: joined([own.apps.filter(opensHere).map(a => ({ ...a, group: kinds.of.get(a.id), does: ['view'] })), connectors(services, models)]) };
   }
-  // GET /api/skills: what Mench knows how to do and what runs by itself, as far as this reader reads it, those that wait for a yes among them, and what the page narrows the skills by: their spaces, listings and tags
+  // GET /api/apps: those apps, each with how many skills it has that everybody reads, and the categories the page narrows them by
+  async function store(site, me) {
+    const read = reading(), [{ own, services, kinds, all, short }, skills] = await Promise.all([everyApp(site, me, read), read.from('skill', () => parts.counts())]), few$ = a => (a.does.includes('view') ? a.about : few(a.about, 90));
+    return { ok: true, admin: own.admin, blocks: own.admin ? BLOCK : undefined, connects: !!(services && services.may), short: short.size ? [...short] : undefined, groups: [...((services && services.groups) || []), ...kinds.list], skills: skills ? skills.n : 0,
+      apps: all.map(({ id, ...a }) => ({ ...a, about: few$(a), skills: (skills && skills.counts.get(Number(id))) || undefined })) };
+  }
+  /** GET /api/skills?app=@Handle, ?q=words, ?category=Handle, ?from=50: some of the skills of the apps, those of one app or of one category, or whichever hold the words: { rows, more, n } */
+  async function skillsOf(site, me, { app = '', category = '', words = '', from = 0 }) {
+    const bare = v => low(String(v || '').trim().replace(/^@/, '')), at = bare(app), group = bare(category), { all } = at || group ? await everyApp(site, me) : { all: [] }, of = at ? all.filter(a => low(a.handle) === at) : group ? all.filter(a => low(a.group) === group) : null;
+    const r = await parts.some({ of: of && of.map(a => Number(a.id)), words: String(words || '').slice(0, 200), from: Math.min(20000, Math.max(0, Math.floor(Number(from)) || 0)) });
+    return { ok: true, n: r.n, cut: r.cut, more: r.more || undefined, rows: r.rows.map(x => ({ does: ['skill'], tag: x.tag, name: x.name, about: few(x.when || x.how, 200), apps: x.apps, edits: may(me, 'MayChangeIntents') || undefined })) };
+  }
+  // GET /api/skills: what Mench knows how to do and what runs by itself, as far as this reader reads it, those that wait for a yes among them, with the spaces and the listings a skill can be written for. Not the skills of the apps, which are too many: skillsOf
   async function known(site, me) {
     if (!me) return { signin: true };
     const here = !me.viaKey ? me : null, { short, from } = reading(), [skills, loops] = await Promise.all([here ? from('skill', () => parts.skills(here)) : null, from('loop', () => parts.loops(me))]), k = skills || {};
     return { ok: true, short: short.size ? [...short] : undefined, loading: k.loading || undefined, spaces: k.spaces || [], listings: k.listings || [], tags: k.tags || [], kind: k.kind || undefined, intents: joined([(k.skills || []).map(asSkill(me)), (loops || []).map(asLoop(me))]) };
   }
-  const count = async (site, me) => (await store(site, me)).apps.filter(listed).length, knows = async (site, me) => (await known(site, me)).intents.filter(inPlace).length;
+  /* What the left menu says beside Apps: how many a member uses, and how many of each kind. The connectors they are connected to, the AI agents among them, whether each works or asks for them, and the views they opened lately. The
+     skills and the loops are what is done with those, and are no part of it */
+  const count = async (site, me) => { const [linked, all] = await Promise.all([parts.linked(me), apps(site, me)]), views = all.apps.filter(a => a.used && listed(a) && opensHere(a)).map(a => a.id);
+    return { n: new Set([...linked, ...views]).size, made: Sx('SayConnectorsViews7nrj', "{connectors}: {}, {views}: {}", linked.size, views.length) }; };
+  // ...and beside Skills: how many they have, those of their spaces, those Mench works by and those of the apps. A loop is counted beside Loops
+  const knows = async (site, me) => { const [k, all] = await Promise.all([known(site, me), parts.counts()]); return k.intents.filter(a => inPlace(a) && !a.does.includes('loop')).length + all.n; };
   // What a view does, in full: the intent about it among those that say what each app does (#SeeWhatEachAppDoes, in its groups). One that names several apps is about the last, on the lines that wire it
   const saidOf = async id => { const root = (await born.intentsOf(q, ['SeeWhatEachAppDoes'])).get('seewhateachappdoes'); if (!root) return null;
     const rows = await q(`WITH of AS (SELECT a.intent_out AS id FROM mench.links a WHERE a.type = $2 AND a.intent_out IS NOT NULL AND (a.intent_in = $1 OR a.intent_in IN (SELECT b.intent_out FROM mench.links b WHERE b.intent_in = $1 AND b.type = $2 AND b.intent_out IS NOT NULL)))
@@ -203,19 +228,19 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
      whose intents reference it (`with`). And what it does: `says` of a view, `connections` or `model` of a connector, with `acts`, what an AI model can do through it; and `code`, the files that are its own */
   async function one(site, me, asked, req) {
     const here = me && !me.viaKey ? me : null, key = low(String(asked || '').trim().replace(/^@/, '')); if (!/^[a-z0-9_]{1,60}$/.test(key)) return null;
-    const { from } = reading(), [own, services, models, knows] = await Promise.all([apps(site, me), from('connector', () => parts.services(me, key)), from('connector', () => parts.models(here)), here ? from('skill', () => parts.skills(here)) : null]);
-    const view = own.apps.find(a => low(a.handle) === key), link = connectors(services, models).find(a => low(a.handle) === key), app = joined([view ? [{ ...view, does: ['view'] }] : [], link ? [link] : []])[0]; if (!app) return me ? null : { signin: true };
+    const read = reading(), { from } = read, [{ own, services, all, kinds }, skills, knows] = await Promise.all([everyApp(site, me, read, key), from('skill', () => parts.counts()), here ? from('skill', () => parts.skills(here)) : null]);
+    const app = all.find(a => low(a.handle) === key), link = app && app.does.some(d => d !== 'view') ? app : null, view = own.apps.find(a => low(a.handle) === key); if (!app) return me ? null : { signin: true };
     const service = link && !link.model ? services.list.find(p => p.id === link.id) : null, lists = await born.idsOf(q, ['RequireMemberApps']);
     const [[u], says, again, connections, model] = await Promise.all([
       mench.entities(q, { with: { u2: 'creator' }, id: app.id, given: { x: Number(lists.requirememberapps) || 0 } }, `coalesce(u.bio, '') AS about, u2.handle, coalesce(nullif(u2.name, ''), u2.handle) AS name, (SELECT c.time FROM mench.interactions c WHERE c.id = u.id) AS since, EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = :x AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members`),
-      view ? saidOf(app.id).catch(() => null) : null, me ? from('loop', () => parts.loops(me, app.id)) : null, service ? parts.connections(site, me, service.handle, req) : undefined, link && link.model ? parts.model(here, req, link.handle) : undefined]);
-    const g = link && ((services && services.groups) || []).find(x => x.handle === link.group), at = '@' + app.handle, can = service && service.acts ? parts.acts(service.adapter) : [];      // can: what an AI model can do through it, each told by an intent of its own
-    return { ok: true, app: { ...app, about: u ? u.about : app.about }, by: u ? { handle: u.handle, name: u.name } : undefined, since: u ? u.since : undefined, open: view && view.power ? { kind: 'power', name: view.power } : { kind: link || (u && u.members) ? 'members' : 'everyone' },
-      with: joined([((knows && knows.skills) || []).filter(s => (s.tags || []).includes(at) && !can.some(a => a.tag === s.tag)).map(asSkill(me)), (again || []).map(asLoop(me))]), group: g ? { handle: g.handle, name: g.name } : undefined, says: says || undefined, connects: service ? !!services.may : undefined, connections, model, acts: service && service.acts ? can : undefined, code: code.of(app.id).filter(f => !/\.test\./.test(f)).map(f => ({ file: f, to: code.address(f) })) };
+      view ? saidOf(app.id).catch(() => null) : null, me ? from('loop', () => parts.loops(me, app.handle)) : null, service ? parts.connections(site, me, service.handle, req) : undefined, link && link.model ? parts.model(here, req, link.handle) : undefined]);
+    const g = [...((services && services.groups) || []), ...kinds.list].find(x => x.handle === app.group), at = '@' + app.handle, can = service && service.acts ? parts.acts(service.adapter) : [];      // can: what an AI model can do through it, each told by an intent of its own
+    return { ok: true, app: { ...app, about: u ? u.about : app.about, skills: (skills && skills.counts.get(Number(app.id))) || 0 }, by: u ? { handle: u.handle, name: u.name } : undefined, since: u ? u.since : undefined, open: view && view.power ? { kind: 'power', name: view.power } : { kind: link || (u && u.members) ? 'members' : 'everyone' },
+      with: joined([((knows && knows.skills) || []).filter(s => (s.tags || []).includes(at)).map(asSkill(me)), (again || []).map(asLoop(me))]), group: g ? { handle: g.handle, name: g.name } : undefined, says: says || undefined, connects: service ? !!services.may : undefined, connections, model, acts: service && service.acts ? can : undefined, code: code.of(app.id).filter(f => !/\.test\./.test(f)).map(f => ({ file: f, to: code.address(f) })) };
   }
   // the app a tab stands in, by the handles both were born with; and where an app that this code draws is opened, by the handles Mench gives today
   const placeOf = (b, handleOf, on = '') => spelled('/' + b + on, b, handleOf);
   // the apps the page draws something of: not one that is a row of tabs, or nothing but the address of a tab of an entity's page (Community, Up), and not the two the server answers itself
   const screens = () => [...SCREENS.keys()].filter(b => !ROWS[b] && !/\?tab=/.test(APP_OPEN[b] || '') && !['logout', 'json'].includes(b));
-  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, overOf, placeOf, shutTo, lookApps, tabsNow, views, apps, store, known, one, count, knows };
+  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, overOf, placeOf, shutTo, lookApps, tabsNow, views, apps, store, known, skillsOf, one, count, knows };
 };

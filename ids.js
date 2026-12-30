@@ -36,7 +36,7 @@ const ID = {
   EMAIL: 3288, PHONE: 4783, GUEST: 14068, ACTIVE: 4430, HUMANS: 30820, SUPERPOWERS: 10957, IDEATION: 10939, ANIMALS: 12279, OLD_POWERS: 6402,
   NOTIFY: 28904, UNTIL_BACK: 26583,
   // sites, apps and AI models
-  MENCH: 2738, APPS: 6287, FEATURED: 30841, STATS: 33292, AI_APPS: 3467924, TOP_MODELS: 3467947, CLAUDE: 3467909, CHATGPT: 42858, GROK: 3423948, GEMINI: 3455007, AIRBNB: 19976, BOOKING: 30372, VRBO: 30373,
+  MENCH: 2738, APPS: 6287, STATS: 33292, AI_APPS: 3467924, TOP_MODELS: 3467947, CLAUDE: 3467909, CHATGPT: 42858, GROK: 3423948, GEMINI: 3455007, AIRBNB: 19976, BOOKING: 30372, VRBO: 30373,
   INPUTS_NOTHING: 42922, INPUTS_ENTITY: 42905, INPUTS_INTENT: 42911, INPUTS_TWO_INTENTS: 44329, INPUTS_BOTH: 44330, INPUTS_EITHER: 3460085,
   // fields that once held a secret of the server
   OLD_TWILIO_TOKEN: 30860, OLD_TWILIO_SID: 30859, OLD_PAYPAL_SECRET: 44355, OLD_PAYPAL_ID: 44354,
@@ -60,7 +60,7 @@ const ID = {
 /* The entities whose names the page shows (server.js, WORDS), by what its code calls each: the ones above, and those it only names. One made since is
    a name in WORDS itself, with a 0 for its number. */
 const WORDS = {
-  Superpowers: ID.SUPERPOWERS, AllAIAgents: ID.TOP_MODELS, FeaturedApps: ID.FEATURED, AppViewed: ID.SEEN_APP, Messages: 3541686, AIApps: ID.AI_APPS, Media: 12524, FileUpload: ID.FILE, Image: ID.IMAGE,
+  Superpowers: ID.SUPERPOWERS, AllAIAgents: ID.TOP_MODELS, AppViewed: ID.SEEN_APP, Messages: 3541686, AIApps: ID.AI_APPS, Media: 12524, FileUpload: ID.FILE, Image: ID.IMAGE,
   Video: ID.VIDEO, Search: 7256, stats: ID.STATS, login: 4269, logout: 7291, apps: ID.APPS, NewIdea: 44403, NewEntity: 42819, username: ID.NAME_MAX, entityhandle: 32338, EntityBio: 3423966,
   IdeaEditor: ID.INTENT_EDITOR, EntityEditor: ID.ENTITY_EDITOR, SeeMore: 14538, interactions: ID.INTERACTIONS, history: ID.HISTORY, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: ID.START,
   Skip: ID.SKIP, Required: ID.REQUIRED, TreeMap: ID.TREE_MAP, Youre100Done: 14730, Back: 12991, Save: ID.SAVE, ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: ID.EMAIL,

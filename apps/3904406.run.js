@@ -382,16 +382,22 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     const last = said.find(r => loopRead(r, states).state === 'found');
     return { all: Number(n.n), found: t.found, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.trouble - t.open, lastFound: last ? last.time : null };
   }
-  // The loops among the apps (apps/6287.js): a member's own (every loop, for whoever manages them), each by its name, with when it runs next, when it last ran and how that run stands
-  // `app`: the id of an app, for those alone that work on it: they reference it, or an entity that does its work in a loop (loops.about, by what the app was born as)
-  async function loopTiles(me, app = 0) {
-    const own = app ? [] : (await oursOf(me)).filter(l => l.hashtag).map(l => ({ tag: l.hashtag, name: l.name, about: l.about, limited: l.limited, ours: true, ok: true, every: l.every, next: l.every >= 60000 && l.next ? Date.parse(l.next) : null, last: l.last ? Date.parse(l.last.at) : null, paused: !!l.paused || undefined, stands: l.state, state: ['late', 'stuck', 'failing'].includes(l.state) ? 'trouble' : '' }));
-    const all = (await loopLinks(may(me, 'MayManageLoops') ? null : me.id)).slice(0, 200), [was] = app && all.length ? await mench.entities(q, { id: app }, `${born.BORN('u')} AS born`) : [], works = was ? loops.about(was.born).slice(1) : [];
-    const on = app && all.length ? new Set((await mench.links(q, { intent_in: all.map(l => l.intent), entity_in: [app, ...(works.length ? Object.values(await born.idsOf(q, works)) : [])], entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => Number(r.intent_in))) : null;
-    const list = on ? all.filter(l => on.has(l.intent)) : all, ids = list.map(l => l.intent); if (!ids.length) return own;
+  // The entities these loops work on, by the handles they go by today: what each references, and the apps whose work is done by one of those (loops.worksFor, by the handles they were born with): Map(intent → Set('@Handle'))
+  async function worksOn(intents) {
+    const rows = intents.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: intents, entity_out: mench.NONE, intent_out: mench.NONE }, `l.intent_in, u.handle, ${born.BORN('u')} AS born`) : [], out = new Map(intents.map(id => [Number(id), new Set()])), by = new Map();
+    for (const r of rows) { const id = Number(r.intent_in); out.get(id).add('@' + r.handle); for (const app of loops.worksFor([r.born])) by.set(app, [...(by.get(app) || []), id]); }
+    const at = by.size ? await born.idsOf(q, [...by.keys()]) : {}, called = new Map((by.size ? await mench.entities(q, { id: Object.values(at) }, 'id, handle') : []).map(u => [Number(u.id), u.handle]));
+    for (const [app, ids] of by) { const h = called.get(Number(at[app])); if (h) for (const id of ids) out.get(id).add('@' + h); } return out;
+  }
+  // The loops among the skills (apps/6287.js): a member's own (every loop, for whoever manages them), and those Mench keeps for itself, each by its name, with when it runs next, when it last ran and how that run stands, and what it
+  // works on (`tags`). `app`: the handle of an app, for those alone that work on it
+  async function loopTiles(me, app = '') {
+    const [ours$, mine$] = await Promise.all([oursOf(me).then(l => l.filter(x => x.hashtag)), loopLinks(may(me, 'MayManageLoops') ? null : me.id).then(l => l.slice(0, 200))]), on = await worksOn([...ours$, ...mine$].map(l => Number(l.intent)).filter(Boolean)), tags = l => [...(on.get(Number(l.intent)) || [])], fits = l => !app || tags(l).some(h => h.toLowerCase() === '@' + app.toLowerCase());
+    const own = ours$.filter(fits).map(l => ({ tag: l.hashtag, name: l.name, about: l.about, limited: l.limited, tags: tags(l), ours: true, ok: true, every: l.every, next: l.every >= 60000 && l.next ? Date.parse(l.next) : null, last: l.last ? Date.parse(l.last.at) : null, paused: !!l.paused || undefined, stands: l.state, state: ['late', 'stuck', 'failing'].includes(l.state) ? 'trouble' : '' }));
+    const list = mine$.filter(fits), ids = list.map(l => l.intent); if (!ids.length) return own;
     const [paused, last, said] = await Promise.all([loopPaused(ids), loopLast(ids), wordsOf(ids, me)]);
     return [...list.map(l => { const stop = paused.has(l.intent), r = last.get(l.intent), v = r ? loops.read(r.value, r.state) : null, next = l.spec && !stop ? cron.next(l.spec, new Date()) : null;
-      return { tag: l.hashtag, ...said.get(l.intent), mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: !!l.spec, next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null,
+      return { tag: l.hashtag, ...said.get(l.intent), tags: tags(l), mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: !!l.spec, next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null,
         state: !v ? '' : v.state === 'open' && Date.now() - r.num * 60000 > LOOPS.wait + 600000 ? 'trouble' : v.state }; }), ...own];
   }
   // what each of these intents is called and is for, as this reader may read it: { its id → { name, about, limited } } (one they may not open is listed by its hashtag alone)

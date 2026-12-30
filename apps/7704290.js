@@ -45,6 +45,14 @@
    intent. They name a space that runs no property, so Genie answers no guest by them, and they are not counted beside the app's
    name.
 
+   Most skills say what can be done with an app: they reference the app and name no space. There may be a hundred thousand of those, so they are never read whole: apps/7704290.many.js counts them, and gives a part of
+   them at a time. What is read here is the rest (`all`): the skills of the spaces, those Mench works by, what the connections brought in, and what waits for a yes. An app is a place like a space, whose skills are those
+   whoever runs Mench wrote for it, and whatever else they said yes to (appPlaces).
+
+   What an AI model writes that references @Skill is a suggestion (`bot`): for the space or the app it names, or, where it names none, for the spaces of whoever asked it. It waits for a yes like any other. One that says when to
+   run, as a line of @Loops does, suggests a loop (`runs`). An answer's own words never start one (server.js, settings), so its line of @Loops is plain words, and the answer is made a skill by its line (`suggested`, which ai.js
+   asks). It waits for whoever asked, and with their yes it is written as a loop of theirs, with the same words: it runs as they do, on their keys (decide).
+
    A loop is a skill too when it references @Skill. Genie answers guests by the skills of a space, and a loop is work the
    site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops
    (forSpace). It is listed like any other, under its tags. */
@@ -55,11 +63,12 @@ const { made } = require('../memory');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const spaces = require('../spaces');                    // who ran a space when a skill was written
+const cron = require('./3904406.cron');                        // when a loop runs
 
 const N = Number;
 const BORN = ['Skill', 'Skills'];                              // the entities a skill references, by the handles they were born with: the app's own first
 const SAID = { yes: 'ApprovedSkills', no: 'DeclinedSkills' };      // the lists whoever runs a space puts a skill on that somebody else wrote for it
-const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE, LISTED_INTENT: LISTED, REMOVAL } = require('../ids');             // a reference to an entity; an intent leading to another; ;@ (Includes Any); an intent on a list
+const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE, LISTED_INTENT: LISTED, REMOVAL } = require('../ids'), { ANSWERS } = require('../readers');             // a reference to an entity; an intent leading to another; ;@ (Includes Any); an intent on a list
 const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', when: 'CharactersInWhenASkillApplies', how: 'CharactersInHowASkillAnswers', listings: 'ListingsOfOneSkill',
   intents: 'SkillsRead' });
 const LISTING_HANDLE = /^S[0-9a-f]{14}$/;                      // the handle an import gives what it brings in
@@ -78,6 +87,17 @@ function parse(text) {
   const how = gap < 0 ? '' : rest.slice(gap + 1).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return { name, when, how };
 }
+/** The line of an AI model's words that says when to run, read as a loop's is, though it is no reference there: { line: which it is, spec }, or null. loops: what the entity of the loops is called. Pure @param {string} text @param {string[]} loops */
+function runsAt(text, loops) {
+  const lines = String(text ?? '').replace(/\r/g, '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^[ \t]*[`*]*@\u200b?([A-Za-z0-9_]+)((?:[ \t]+\S+){4})[ \t]+(\S+)[ \t]*$/.exec(lines[i]); if (!m || !loops.some(h => h.toLowerCase() === m[1].toLowerCase())) continue;
+    const last = m[3].replace(/`/g, ''), spec = cron.parse(m[2] + ' ' + (/^\*+$/.test(last) ? '*' : last.replace(/\*+$/, ''))); if (spec) return { line: i, spec };      // (what sets the line in bold or as code is no part of when it runs)
+  }
+  return null;
+}
+/** Whether a line of an AI model's words says no more than the name of the skills, which is what makes them one: it is no reference there. Pure @param {string} line @param {{ own?: { handle: string } | null }} K */
+const isKind = (line, K) => { const m = /^[ \t]*[`*]*@\u200b?([A-Za-z0-9_]+)[`*]*[ \t\r]*$/.exec(line); return !!m && [...BORN, (K.own || {}).handle].some(h => String(h).toLowerCase() === m[1].toLowerCase()); };
 // a member's words in a skill written here, made inert: a sign before a name keeps a zero-width space after it, so no word
 // of theirs becomes a reference or a limit (Supply Orders and Expenses do the same); what reads it takes the space out. `keep`: the names that stay
 // references all the same (the facts a skill works with, apps/7704294.wants.js), in small letters
@@ -90,17 +110,19 @@ function compose({ name, when, how, kind, listings = [], space, want = '', facts
   return [one(name), ...(one(when) ? [one(when)] : []), '', body, '@' + kind, ...listings.map(h => '@' + h), ';@' + space, ...(want ? ['+#' + want] : [])].join('\n');
 }
 /* Whether a skill is in force for a space, and why not: fixed rules, on what its intent references and who wrote it.
-     s        { creator, version, spaces: [the spaces it names], limits: [the entities it is limited to with ;@], answers: [{ id, space, yes, version, by }]: what was said of it for a space, the newest last }
+     s        { creator, version, places: [the spaces it names, or the apps where it names no space], limits: [the entities it is limited to with ;@], answers: [{ id, space, yes, version, by }]: what was said of it for a space,
+                the newest last; bot: an AI model wrote it, for `asker` }
      p        { id, runners: Set (who runs it), wrote: (who, version) → did they run it when they wrote that (spaces.js, ran),
                 conns: Set (its connections, with the earlier ones each took up) }
    '' when it is in force, or the reason it is not: 'other' (it is another space's, or kept to someone else),
    'writer' (it is not written by whoever runs the space, and they have not said yes to it as it stands. One that names the space stays its own after its writer has left), 'declined' (they said no to it as it stands) */
 function inForce(s, p) {
-  const limits = (s.limits || []).map(N), creator = N(s.creator), named = (s.spaces || []).map(N);
+  const limits = (s.limits || []).map(N), creator = N(s.creator), named = (s.places || s.spaces || []).map(N), ran = (who, at) => (p.wrote ? p.wrote(who, at) : p.runners.has(who));
+  const said = (s.answers || []).filter(a => N(a.space) === N(p.id) && N(a.version) === N(s.version) && ran(N(a.by), a.id)).pop();
+  if (s.bot) return (named.length ? !named.includes(N(p.id)) : !p.runners.has(N(s.asker))) ? 'other' : !said ? 'writer' : said.yes ? '' : 'declined';      // an AI model suggests, and whoever its answer was kept to is no rule
   if (p.conns.has(creator)) return limits.some(id => p.conns.has(id)) ? '' : 'other';      // what one of its connections brought in, kept to that connection
   if (named.length) { if (!named.includes(N(p.id))) return 'other'; }
   else if (limits.some(id => id !== creator)) return 'other';                             // kept to someone else: not this space's
-  const ran = (who, at) => (p.wrote ? p.wrote(who, at) : p.runners.has(who)), said = (s.answers || []).filter(a => N(a.space) === N(p.id) && N(a.version) === N(s.version) && ran(N(a.by), a.id)).pop();
   return (named.length ? ran(creator, s.version) : p.runners.has(creator)) || (said && said.yes) ? '' : said ? 'declined' : 'writer';
 }
 /* Which properties a skill applies to, among those Genie is on for in its space.
@@ -129,15 +151,17 @@ function tagsOf(s, fields = new Set()) {
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
 
 /* ---------- Mench ---------- */
-// (`tell`: somebody's phone is told. `decided`: what the engine itself works by changed)
-module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), tell = () => {}, decided = async () => {}, page = async () => '', log = () => {}, now = () => Date.now() }) => {
+// (`tell`: somebody's phone is told. `decided`: what the engine itself works by changed. `models`: which of these entities are AI models. `askable`: which of them are asked by an intent that names them, their handles. `bareOf`: the words of an answer of one, without what the site says of it, such as who asked and what it took)
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), tell = () => {}, decided = async () => {}, page = async () => '', models = async () => [], askable = async () => [], bareOf = async body => body, many = null, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
+  many = many || require('./7704290.many')({ q, pub, kinds: async () => (await kinds()).ids, spaces: async () => [...(await spaces.now()).byId.keys()], makers: async () => (await byWhom()).map(N), LIMITS, now, log });      // the skills of the apps
   // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
   const listsOf = async () => { const at = await born.idsOf(q, Object.values(SAID)); return { yes: N(at[SAID.yes.toLowerCase()]) || 0, no: N(at[SAID.no.toLowerCase()]) || 0 }; };
   const kinds = () => made('the entities a skill references', async () => {
     const at = await born.idsOf(q, [...BORN, 'Loops', 'Payroll']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
     const [own] = at.skill ? await mench.entities(q, { id: at.skill }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`) : [];
-    return { ids, loops: N(at.loops) || 0, payroll: N(at.payroll) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
+    const [loops] = at.loops ? await mench.entities(q, { id: at.loops }, 'handle') : [];
+    return { ids, loops: N(at.loops) || 0, loopsAs: loops ? loops.handle : 'Loops', payroll: N(at.payroll) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
   });
   // The spaces a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
   // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. Kept half a minute.
@@ -170,20 +194,28 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const id = N((await born.idsOf(q, ['MENCH'])).mench) || 0, [u] = id ? await mench.entities(q, { id }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : [];
     return u ? [{ id, handle: u.handle, name: u.name, cover: u.cover, runs: may(me, 'MayChangeIntents'), runners: new Set([...(await byWhom()).map(N), id]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], core: true }] : [];
   }
+  // a member, as the place their own are for: a loop an AI model suggested to them; and where they run no space, the skills they wrote or were suggested
+  const self = me => ({ id: me.id, handle: me.handle || '', name: me.name || me.handle || '', runs: true, self: true, runners: new Set([me.id]), people: new Set(), conns: new Set(), known: true, listings: [], list: [] });
+  // These apps, each as the place its skills are for: whoever runs Mench says yes to what somebody else writes for one
+  async function appPlaces(me, ids) {
+    const runs = may(me, 'MayChangeIntents'), by = (await byWhom()).map(N);
+    return (ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, creator`) : []).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, runs, runners: new Set([...by, N(u.creator)]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], app: true }));
+  }
   // Every space whose skills a member reads: their own, then the platform's. Where the platform's own is one of theirs, what the site wrote in its own name is in force there all the same
   async function placesOf(me, patience = 0) {
     const theirs = await spacesOf(me, patience), [core] = await coreSpace(me), at = core && theirs.find(p => p.id === core.id); if (!core) return theirs;
     return !at ? [...theirs, core] : theirs.map(p => (p !== at ? p : { ...p, runs: p.runs || core.runs, runners: new Set([...p.runners, ...core.runners]), wrote: (who, when) => core.runners.has(who) || p.wrote(who, when) }));
   }
 
-  /* Every intent that is a skill, as Mench holds it, with what it references: [{ id, hashtag, body, creator, time,
+  /* Every intent that is a skill, but for those of the apps, as Mench holds it, with what it references: [{ id, hashtag, body, creator, time,
      names: [every entity it references], limits: [the entities it is limited to with ;@], limited (it carries a limit),
-     listings: [the listings it references plainly] }], newest first. Nothing is opened here: who may read which is the
-     caller's to say. */
+     listings: [the listings it references plainly], spaces, apps: [the spaces and the apps it references], places: [those it is for: its spaces, or the apps where it names none. What an AI model suggests is for whoever asked, whatever app it is about],
+     bot, asker }], newest first. Nothing is opened here: who may read which is the caller's to say. */
   async function all() {
     const K = await kinds();
     if (!K.ids.length) return [];
-    const rows = await mench.intents(q, { body: mench.SOME, if: `p.id IN (SELECT k.intent_in FROM mench.links k WHERE k.entity_in = ANY(:ids::bigint[]) AND k.type = :mention AND k.intent_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
+    const { own } = await many.look(); if (!own.size) return [];
+    const rows = await mench.intents(q, { id: [...own], body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:ids::bigint[]) AND k.type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
     if (!rows.length) return [];
     const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [], answers: [] }]));
     const { yes, no } = await listsOf(); if (yes) for (const l of await mench.links(q, { type: LISTED, entity_out: [yes, no].filter(Boolean), intent_in: [...by.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.num, l.creator', 'l.id')) by.get(N(l.intent_in)).answers.push({ id: N(l.id), space: N(l.entity_in), yes: N(l.entity_out) === yes, version: N(l.num), by: N(l.creator) });
@@ -202,13 +234,16 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const isSpace = await spacesApp.among([...new Set([...by.values()].flatMap(s => s.names))]);
     const E = await pms.engine.ids().catch(() => null), part = E ? N(E.field.get('PartNumber')) || 0 : 0;
     const isListing = new Set(plain.length && E ? (await mench.links(q, { entity_in: N(E.kind.get('Listings')) || 0, entity_out: plain, type: INCLUDE, alone: true }, 'entity_out AS id')).map(r => N(r.id)) : []);
-    for (const s of by.values()) { s.listings = s.plain.filter(id => isListing.has(id)); s.spaces = s.names.filter(id => isSpace.has(id)); s.part = !!part && s.names.includes(part); delete s.plain; }
+    // what an AI model wrote is a suggestion, for whoever asked it: the writer of what it answered
+    const bots = new Set((await models([...new Set([...by.values()].map(s => s.creator))])).map(m => N(m.id))), theirs = bots.size ? [...by.values()].filter(s => bots.has(s.creator)).map(s => s.id) : [], isApp = new Set((await many.apps()).map(a => a.id));
+    const askers = new Map((theirs.length ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: theirs, type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, p.creator', 'l.id') : []).map(r => [N(r.intent_in), N(r.creator)]));
+    for (const s of by.values()) { s.listings = s.plain.filter(id => isListing.has(id)); s.spaces = s.names.filter(id => isSpace.has(id)); s.apps = s.plain.filter(id => isApp.has(id)); s.places = s.spaces.length || bots.has(s.creator) ? s.spaces : s.apps; if (bots.has(s.creator)) { const body = await bareOf(s.body), alone = [...body.matchAll(/^[ \t]*@(\d+)[ \t]*$/gm)].map(m => N(m[1])); Object.assign(s, { bot: true, asker: askers.get(s.id) || 0, body, mentions: s.mentions.filter(id => new RegExp('@' + id + '(?!\\d)').test(body)), refs: s.plain.filter(id => alone.includes(id)), runs: runsAt(body, [K.loopsAs, 'Loops']) }); } s.part = !!part && s.names.includes(part); delete s.plain; }
     return [...by.values()].filter(s => !s.part);
   }
-  // the words of intents as they read, each name put back: Map(id → text)
+  // the words of intents as they read, each name put back: Map(id → text). What an AI model suggests, without the lines that say that it is one and when it runs, which is said beside them
   async function wordsOf(rows) {
-    const names = await pub.lookup(q, rows.map(r => r.body), []);
-    return new Map(rows.map(r => [r.id, pub.named(r.body, names)]));
+    const names = await pub.lookup(q, rows.map(r => r.body), []), K = rows.some(r => r.bot) ? await kinds() : { own: null };
+    return new Map(rows.map(r => [r.id, pub.named(r.bot ? r.body.split('\n').filter((l, i) => !(r.runs && i === r.runs.line) && !isKind(l, K)).join('\n') : r.body, names)]));
   }
   /* The skills in force for one space, each read: [{ id, hashtag, name, when, how, creator, time, scope, listings }].
      `listings`: the properties of the space Genie is on for, as portfolio.genieChoices gives them ({ id, pid, h, t }).
@@ -220,7 +255,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return rows.map(s => ({ ...s, ...parse(words.get(s.id)), scope: scopeOf(s.listings, listings) }));
   }
 
-  /* The skills among what GET /api/skills gives (known, apps/6287.js): every skill this member reads, each once, newest first: what stands in their spaces, and what Mench itself
+  /* The skills among what GET /api/skills gives (known, apps/6287.js): every skill this member reads, but for those of the apps, each once, newest first: what stands in their spaces, and what Mench itself
      works by. Each says the spaces it stands in (`in`), the skill that leads to it (`under`) and its place there,
      and, where it is in force in none of them, for which it waits (`waits`). With them the spaces, the listings
      Genie is on for in each, and the tags, most used first */
@@ -228,13 +263,18 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (!me) return { signin: true };
     const K = await kinds();
     if (!K.own) return { ok: true, ready: false, spaces: [], listings: [], skills: [], tags: [] };
-    const spaces = await placesOf(me, patience), every = spaces.length ? await all() : [], homes = new Map(), ours = new Set((await byWhom()).map(N));
-    // What stands in a space: what is in force there, and what is pending: whatever its own people wrote, or the site itself, that whoever runs it has not said yes to. What somebody offers the platform itself is told whoever runs that, and them
-    const offered = (s, p) => s.creator === me.id || (p.core ? p.runs : p.people.has(s.creator) || ours.has(s.creator));
-    for (const p of spaces) for (const s of every) {
-      if (p.core && !s.spaces.includes(p.id)) continue;
-      const why = inForce(s, p); if (!why || (why === 'writer' && offered(s, p)) || (why === 'declined' && (p.runs || s.creator === me.id))) homes.set(s, [...(homes.get(s) || []), { p, why }]);
+    const spaces = await placesOf(me, patience), every = spaces.length ? await all() : [], homes = new Map(), ours = new Set((await byWhom()).map(N)), mine$ = s => s.creator === me.id || (!!s.bot && s.asker === me.id);
+    const forApps = every.filter(s => s.places === s.apps && s.apps.length), apps = await appPlaces(me, [...new Set(forApps.flatMap(s => s.apps))]);
+    // What stands in a space: what is in force there, and what is pending: whatever its own people wrote, an AI model or the site itself, that whoever runs it has not said yes to. What somebody offers the platform itself, or an app, is told whoever runs that, and them
+    const offered = (s, p) => mine$(s) || (p.core || p.app ? p.runs : p.people.has(s.creator) || ours.has(s.creator) || (!!s.bot && p.runs));
+    for (const p of [...spaces, ...apps]) for (const s of p.app ? forApps : every) {
+      if (s.runs || (p.core && !s.spaces.includes(p.id))) continue;
+      const why = p.app && s.limited && !s.bot ? (s.apps.includes(p.id) ? '' : 'other') : inForce(s, p);      // (one for an app that is kept to some is theirs: it asks nobody)
+      if (!why || (why === 'writer' && offered(s, p)) || (why === 'declined' && (p.runs || mine$(s)))) homes.set(s, [...(homes.get(s) || []), { p, why }]);
     }
+    // a loop an AI model suggested waits for whoever asked it, and once they said yes it is a loop of theirs, which is listed as that. So do the skills it suggests to whoever runs no space
+    const alone = !spaces.some(p => p.runs && !p.core), theirs = s => (s.bot ? s.asker === me.id && (!!s.runs || (alone && !s.places.length)) : alone && s.creator === me.id && !s.places.length);
+    for (const s of every) if (theirs(s) && !homes.has(s)) { const p = self(me), why = inForce(s.bot ? { ...s, places: [me.id] } : s, p); if (why ? s.bot : !s.runs) homes.set(s, [{ p, why }]); }
     // What this member may read of it: their own, what is open to everyone, what names them or a group they are placed under, and what one of
     // the space's connections brought in (they read that connection: it is their space's)
     const cand = [...homes.keys()], opened = cand.length ? await mayOpen(cand.filter(s => s.limited && s.creator !== me.id), me) : new Set();
@@ -261,11 +301,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const listed = hs => [...new Map(hs.flatMap(({ p }) => (p.listings || []).map(l => [N(l.id), l]))).values()], listings = listed(spaces.map(p => ({ p }))), byId = new Map(listings.map(l => [N(l.id), l]));
     const skills = mine.map(s => {
       const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, listed(hs)), u = who.get(s.creator), k = kept.get(s.id);
-      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, in: hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
+      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, bot: s.bot, in: hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
         by: conns.has(s.creator) ? { connection: conns.get(s.creator), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
         // pending: for which spaces it waits, whether this member says yes or no there, and the version that is read
-        ...(hs.every(h => h.why) ? { waits: hs.map(h => ({ space: h.p.handle, name: h.p.name, yours: h.p.runs || undefined, no: h.why === 'declined' || undefined })), version: s.version } : {}), under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined };
+        ...(hs.every(h => h.why) ? { waits: hs.map(h => ({ space: h.p.handle, name: h.p.name, yours: h.p.runs || undefined, no: h.why === 'declined' || undefined, self: h.p.self })), version: s.version } : {}), under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined, runs: s.runs ? { cron: s.runs.spec.text, says: cron.say(s.runs.spec), often: cron.often(s.runs.spec) } : undefined };
     });
     return { ok: true, ready: true, kind: { handle: K.own.handle, name: K.own.name, about: K.own.about }, loading: spaces.some(p => p.listings === null) || undefined,
       spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs, ...(x.core ? { core: true } : {}) })),
@@ -312,20 +352,47 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteApprovesASkill', "Only a person signed in on the {site} approves {a skill}"));
     const at = await listsOf(); if (!at.yes || !at.no) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
-    forget(me); const bare = (v, sign) => String(v || '').replace(new RegExp('^' + sign), '').toLowerCase(), want = bare(body.space, '@'), tag = bare(body.skill, '#'), p = (await placesOf(me)).find(x => x.handle.toLowerCase() === want);
+    forget(me); const bare = (v, sign) => String(v || '').replace(new RegExp('^' + sign), '').toLowerCase(), want = bare(body.space, '@'), tag = bare(body.skill, '#'), s = (await all()).find(x => x.hashtag.toLowerCase() === tag); if (s && s.runs) return decideLoop(site, me, s, body, at);
+    const app = (await many.apps()).find(a => a.handle.toLowerCase() === want), own = !!s && !!s.bot && s.asker === me.id && !s.places.length && want === String(me.handle || '').toLowerCase(), p = own ? self(me) : (await placesOf(me)).find(x => x.handle.toLowerCase() === want) || (app ? (await appPlaces(me, [app.id]))[0] : null);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsApprovesItsSkills7ufw', "Only whoever runs {} approves its {skills}", p.name));
-    const s = (await all()).find(x => x.hashtag.toLowerCase() === tag), why = s ? inForce(s, p) : 'other', said = s ? s.answers.filter(a => a.space === N(p.id)) : [];
+    const why = s ? inForce(own ? { ...s, places: [me.id] } : s, p) : 'other', said = s ? s.answers.filter(a => a.space === N(p.id)) : [];
     if (why === 'other') throw new Say(Sx('SayThatIsNoSkillOf9kq6', "That is no {skill} of {}", p.name)); if (!why && !said.some(a => a.yes && a.version === s.version)) throw new Say(Sx('SayItIsInPlaceAlreadyWhoeverWroteItRuns2ihw', "It is in place already: whoever wrote it runs {}", p.name));
     if (N(body.version) !== s.version) throw new Say(Sx('SayItWasChangedSinceYouReadItReadItOnceMore6xe0', "It was changed since you read it. Read it once more"));
-    await together(pool, async run => {
-      const had = (await mench.links(run, { type: LISTED, entity_out: [at.yes, at.no], entity_in: p.id, intent_in: s.id }, 'l.id', 'l.id')).map(r => N(r.id)); await mench.write(run, site.id, me.id, LISTED, { entity_in: p.id, entity_out: body.yes ? at.yes : at.no, intent_in: s.id, num: s.version, replaces: had.pop() || null });
-      for (const id of had) await mench.write(run, site.id, me.id, REMOVAL, { replaces: id });
-    });
-    log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to #' + s.hashtag + ' for space ' + p.id); if (p.core) await decided(s.id);
-    if (s.creator !== me.id) tell(s.creator, { title: body.yes ? Sx('SayYourSkillWasApproved', "Your {skill} was approved") : Sx('SayYourSkillWasDeclined', "Your {skill} was declined"), body: parse((await wordsOf([s])).get(s.id)).name + ' · ' + p.name, to: '/' + s.hashtag, tag: 'skill' + s.id });
+    await answered(site, me, at, p.id, s, body.yes); log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to #' + s.hashtag + ' for space ' + p.id); if (p.core) await decided(s.id);
+    if (s.creator !== me.id && !s.bot) tell(s.creator, { title: body.yes ? Sx('SayYourSkillWasApproved', "Your {skill} was approved") : Sx('SayYourSkillWasDeclined', "Your {skill} was declined"), body: parse((await wordsOf([s])).get(s.id)).name + ' · ' + p.name, to: '/' + s.hashtag, tag: 'skill' + s.id });
     return { ok: true };
   }
+  // the yes or the no, on its list for that place, with the version they read. The last word stands alone
+  const answered = (site, me, at, place, s, yes) => together(pool, async run => {
+    const had = (await mench.links(run, { type: LISTED, entity_out: [at.yes, at.no], entity_in: place, intent_in: s.id }, 'l.id', 'l.id')).map(r => N(r.id)); await mench.write(run, site.id, me.id, LISTED, { entity_in: place, entity_out: yes ? at.yes : at.no, intent_in: s.id, num: s.version, replaces: had.pop() || null });
+    for (const id of had) await mench.write(run, site.id, me.id, REMOVAL, { replaces: id });
+  });
+  // What whoever asked says to a loop an AI model suggested. With a yes it is written as a loop of theirs: the words they read, when it runs, what it names, and whom it asks: the AI models it names, or else the one that wrote it
+  async function decideLoop(site, me, s, body, at) {
+    const p = self(me), why = s.asker === me.id ? inForce({ ...s, places: [me.id] }, p) : 'other', K = await kinds(); if (why === 'other' || !why) throw new Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
+    if (N(body.version) !== s.version) throw new Say(Sx('SayItWasChangedSinceYouReadItReadItOnceMore6xe0', "It was changed since you read it. Read it once more"));
+    let done = null;
+    if (body.yes) {
+      const x = parse((await wordsOf([s])).get(s.id)), named = s.refs.filter(id => id !== s.asker && id !== s.creator && !K.ids.includes(id)), asks = await askable(named), of = new Map((await mench.entities(q, { id: [...named, s.creator] }, 'id, handle')).map(u => [N(u.id), u.handle]));
+      const lines = [...new Set([...named.map(id => of.get(id)), ...(asks.length ? [] : [of.get(s.creator)])].filter(Boolean))].map(h => '@' + h);
+      done = await pub.publish(pool, q, { site, me: { id: me.id }, text: [inert(x.name), ...(x.when ? [inert(x.when)] : []), '', inert(x.how), '@' + K.loopsAs + ' ' + s.runs.spec.text, ...lines, '@' + K.own.handle].join('\n').replace(/\n{3,}/g, '\n\n') });
+    }
+    await answered(site, me, at, me.id, s, body.yes);
+    log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to the loop suggested in #' + s.hashtag + (done ? ', which is #' + done.hashtag : '')); return { ok: true, hashtag: done ? done.hashtag : undefined };
+  }
+  /** The line that makes an answer of an AI model a suggestion, of a skill where it names the skills on a line of its own, of a loop where it says when to run: the reference to the entity of the skills, which a model's own words never make (protocol,
+      apps/3467924.js). '' for every other answer @param {string} text */
+  async function suggested(text) { const K = await kinds(); return K.own && (String(text ?? '').split('\n').some(l => isKind(l, K)) || runsAt(text, [K.loopsAs, 'Loops'])) ? '@' + K.own.handle : ''; }
 
-  return { list, add, decide, kinds, all, forSpace, spacesOf, forget };
+  /** Some of the skills of the apps, fifty at a time: { rows: [{ tag, name, when, how, apps: [the handles of its apps] }], more, n, cut }. `of`: the apps they are to be of (ids), every one where it is null; `words`: what somebody typed
+      @param {{ of?: number[] | null, words?: string, from?: number }} asked */
+  async function some(asked) {
+    const r = await many.part(asked), text = await wordsOf(r.rows), names = new Map((await many.apps()).map(a => [a.id, a.handle]));
+    return { n: r.n, cut: r.cut, more: r.more, rows: r.rows.map(p => { const x = parse(text.get(p.id)); return { tag: p.hashtag, name: x.name, when: x.when, how: x.how, apps: p.apps.map(id => names.get(id)).filter(Boolean) }; }) };
+  }
+  /** How many skills each app has in place: { counts: Map(its number → how many), n: of all of them } */
+  const counts = async () => { const { counts: of, n } = await many.look(); return { counts: of, n }; };
+
+  return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, forget, some, counts };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

@@ -10,6 +10,7 @@
 // Its name says what it counts, where the pointer rests on the number, and its description how that is worked out. So whoever places an app under another of
 // them gives it another number, and whoever moves one to the other list says that it waits. How each is counted is the code's: one reader for each
 // (`menuCount` in server.js), under the handle it was born with. A reader marked `share` gives a share of a hundred, which is shown in percent, and one marked `dollars` a sum in US dollars.
+// One may give { n, made } in place of a number: `made` says in words what it is made of, after the number where the pointer rests.
 // Every number is drawn the same quiet gray, and none is a number shown as 0: an entry with nothing new reads 0, as an empty list does. Only an entry whose
 // number could not be read shows nothing. An app whose page is said on Mench (apps/7938657.js) and that stands under none of them counts what it lists. An app
 // with a page that stands nowhere is named by Test Cases (@TestMenuNumbers): an app added to the menu has its main count worked out.
@@ -48,7 +49,7 @@ const PIN = /^\/@?[a-z0-9_]{1,80}$/;
    may do a thousand times in a row */
 const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60;
 
-/* readers: { [the handle a count was born with]: async (site, me, { day }) => number | null }, given by the server, which knows where each number lives; one with
+/* readers: { [the handle a count was born with]: async (site, me, { day }) => number | { n, made } | null }, given by the server, which knows where each number lives; one with
    `share` gives a share of a hundred, one with `dollars` a sum in US dollars, and one with `seen` changes when a message is seen. `pin` reads the one of the pin ctx.of names ("@handle", "hashtag"), and
    `said` { keys, count } the apps whose page is said on Mench (apps/7938657.js): how many each lists. pulse: what Mench's pulse is now (apps/4341.pulse.js).
    Gives { read, lacks, mark, wrote, saw, touched, watched }: what a member's page asks (read), what Test Cases asks (lacks), when they last did something or
@@ -91,15 +92,15 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
     // what is due is counted a few side by side, the quickest first, and whoever asks meanwhile waits for the same count
     const queue = each.filter(({ a, x }) => !x.run && due(m, a, x) <= t).sort((p, q) => p.x.took - q.x.took).map(({ a, x }) => { let done; x.began = t; x.run = new Promise(r => { done = r; }); return async () => { await count(a, x); x.run = null; done(); }; });
     async function count(a, x) {
-      const from = now(); let v = null; try { v = await a.count(site, me, day); } catch (e) { v = null; }
-      Object.assign(x, { from, took: now() - from, v: Number.isFinite(v) && v >= 0 ? Math.round(v) : null });
+      const from = now(); let v = null; try { v = await a.count(site, me, day); } catch (e) { v = null; } const { n, made } = v && typeof v === 'object' ? v : { n: v, made: undefined };
+      Object.assign(x, { from, took: now() - from, v: Number.isFinite(n) && n >= 0 ? Math.round(n) : null, made });
     }
     for (let i = 0; i < LANES; i++) (async () => { while (queue.length) await queue.shift()(); })();
     // one that takes long keeps no other waiting: it is given as it was, or not yet, and `again` says when to ask once more
     const all = Promise.all(each.map(({ x }) => x.run)); let late;
     if (whole) await all; else { await Promise.race([all, new Promise(r => { late = setTimeout(r, ready); })]); clearTimeout(late); }
     const v = lists.v + listed().length, words = () => ({ ...Object.fromEntries(listed().map(k => [k, Sx('SayWhatThisAppListsForYou', "What this {app} lists for you")])), ...Object.fromEntries([...lists.of].map(([k, c]) => [k, c.name])) });
-    return { counts: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.v]).filter(([, v]) => v !== undefined)), kinds: Object.fromEntries(want.map(([k, a]) => [k, a.kind])), ...(said === v ? {} : { said: v, means: words() }),
+    return { counts: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.v]).filter(([, v]) => v !== undefined)), made: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.made]).filter(([, m]) => m)), kinds: Object.fromEntries(want.map(([k, a]) => [k, a.kind])), ...(said === v ? {} : { said: v, means: words() }),
       mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...each.map(({ a, x }) => x.run ? (now() - x.began) / 2 : due(m, a, x) - now())))) };
   }
   // what stands in the lists and this server cannot count, and of these pages the ones that say neither what their number is nor that they have none

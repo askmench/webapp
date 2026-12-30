@@ -632,5 +632,6 @@
  "WebPagesReadForAConnector": 10,
  "MinutesAConnectorIsBuilt": 90,
  "ItemsOfAPayrollRead": 3000,
- "CharactersInWhatAnExpenseWasFor": 160
+ "CharactersInWhatAnExpenseWasFor": 160,
+ "DaysAViewIsInUse": 30
 }

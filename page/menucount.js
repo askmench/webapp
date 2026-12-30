@@ -6,8 +6,8 @@
      server counts again only what may have changed, and says when to ask once more. So no number waits for the page to be loaded again. Every number is the same gray. A 0 is not shown, beside an entry
      or a tab: a number is there where there is something. A number that could not be read shows nothing. A large number is
      shortened, whole where the pointer rests. `kinds` says what each is: 'new' what waits, 'total' how many there are, 'share' a share of a hundred, in
-     percent, 'dollars' a sum in US dollars; `means` what it counts, in words, and `said` the mark of those words: the server says them again once one of them changed. */
-  let menuNumsGot = { counts: {}, kinds: {}, means: {}, said: '' }, menuNumsWho = 0;
+     percent, 'dollars' a sum in US dollars; `made` what one is made of, in words, where its reader says so; `means` what it counts, in words, and `said` the mark of those words: the server says them again once one of them changed. */
+  let menuNumsGot = { counts: {}, kinds: {}, made: {}, means: {}, said: '' }, menuNumsWho = 0;
   const nums = { busy: false, more: false, next: 0, mark: 0 };      // asked for just now; asked for again meanwhile; the clock for the next time; when the member last did something, as the server knew it when it last answered
   const partNums = {};                                       // the numbers of the tabs that are parts of the app in front (page/start.js), as its page read them last: { a tab's key: its number }
   function menuPaint() {
@@ -20,7 +20,7 @@
       if (b.hidden) return;
       b.textContent = inBar && v > 99 ? '99+' : k[0] === '/' ? n(v) : share ? v + share : usd ? shortUSD(v) : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('usd', usd);
       // where the pointer rests: what the number is, in words, and the whole number
-      const said = (g.means[k] ? g.means[k] + ': ' : '') + (usd ? wholeUSD(v) : Number(v).toLocaleString() + share);
+      const said = (g.means[k] ? g.means[k] + ': ' : '') + (usd ? wholeUSD(v) : Number(v).toLocaleString() + share) + (g.made[k] ? ' (' + g.made[k] + ')' : '');
       b.title = said; b.setAttribute('aria-label', said);
     });
     document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; b.hidden = !Number.isFinite(v) || !v; if (!b.hidden) { b.textContent = shortNum(v); b.title = v.toLocaleString(); } const a = b.closest('[data-whileany]'); if (a) a.hidden = !Number.isFinite(v); });
@@ -28,7 +28,7 @@
   }
   async function menuNums() {
     if (!ME) return;
-    if (menuNumsWho !== ME.id) { menuNumsGot = { counts: {}, kinds: {}, means: {}, said: '' }; menuNumsWho = ME.id; }
+    if (menuNumsWho !== ME.id) { menuNumsGot = { counts: {}, kinds: {}, made: {}, means: {}, said: '' }; menuNumsWho = ME.id; }
     if (nums.busy) { nums.more = true; return; }              // one question at a time: what changed meanwhile is asked about as soon as this one is answered
     const keys = [...new Set([...document.querySelectorAll('[data-mkey]')].map(a => a.dataset.mkey).filter(Boolean))];
     if (!keys.length) return;
@@ -38,7 +38,7 @@
     // (what is written one thing after another is counted after each, with as long a rest as the counting took)
     nums.next = setTimeout(() => { if (!document.hidden) menuNums(); }, nums.more ? Math.min(1000, Date.now() - at) : (r && r.again) || 60000);
     if (!r || !r.counts || !ME || ME.id !== who) return;
-    Object.assign(menuNumsGot.counts, r.counts); Object.assign(menuNumsGot.kinds, r.kinds || {}); if (r.means) Object.assign(menuNumsGot, { means: r.means, said: r.said });
+    Object.assign(menuNumsGot.counts, r.counts); Object.assign(menuNumsGot.kinds, r.kinds || {}); Object.assign(menuNumsGot.made, r.made || {}); if (r.means) Object.assign(menuNumsGot, { means: r.means, said: r.said });
     menuPaint(); nums.mark = r.mark || 0; footAgain();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) menuNums(); });      // back at a page that was out of sight

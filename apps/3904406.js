@@ -131,5 +131,7 @@ const soFar = run => ({ state: 'open', value: [...((run.asked || []).length ? [a
 const WORKS_FOR = { allmodels: ['NewModels'], pacereport: ['PaceReading'] };
 /** @type {(app: string) => string[]} */
 const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [])];
+/** the same the other way: the apps whose work these entities do, by the handles all of them were born with @type {(births: string[]) => string[]} */
+const worksFor = births => { const of = new Set(births.map(b => b.toLowerCase())); return Object.keys(WORKS_FOR).filter(app => WORKS_FOR[app].some(b => of.has(b.toLowerCase()))); };
 
-module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, about };
+module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, about, worksFor };

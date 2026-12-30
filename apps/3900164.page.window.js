@@ -2,8 +2,8 @@
      It asks for one thing at a time. An app that signs its members in has one button. One that takes a key has its steps: the page of the app that makes it, what to press there (each its own step, and
      beside one the words that are to be pasted there, `paste`), and where to paste the key: what is pasted is tried at once, and the window says whose account it is. What the connection may do there, who else may see it and what it is called have an answer already, and
      each waits behind a line of its own. The same window takes new keys for a connection there is (`had.renew`), and those of whoever takes one over (`had.take`).
-     An app nobody connected before (`p.first`) is asked for in the same way, and looks as ready as any other: what is pasted cannot be tried yet, since how it is asked is found out as it is connected (apps/3900164.builds.js),
-     and the window says how long that takes and on whose key. Any app gives one key, or two values in its place (`p.any`), so one of them is enough. */
+     An app nobody connected before is asked for in the same way, and is there to be connected as any other. What is pasted cannot be tried yet, since how it is asked is found out as it is connected (apps/3900164.builds.js), so the window
+     says how long connecting takes, and what of it is paid with a key of the member's own. Any app gives one key, or two values in its place (`p.any`), so one of them is enough. */
   const PMSLEVEL = { read: k => 'read', answer: k => (k.answers ? 'write' : 'read'), change: k => (k.sends ? 'write' : 'read') };
   // what a connection may do as one choice (@ConnectorLevels): the ones that differ for what this app holds; which of them it stands at, or '' where each kind was chosen by itself
   const pmsLevels = kinds => ['read', 'answer', 'change'].filter(l => l === 'read' || (l === 'answer' ? kinds.some(k => k.answers) : kinds.some(k => k.sends && !k.answers)));
@@ -26,9 +26,9 @@
     list.push('<b>' + (main.length > 1 ? Hx('SayPasteThemHere', "Paste them here") : Hx('SayPasteItHere', "Paste it here")) + '</b>' + fields); const steps = list.filter(Boolean), told = (sign, text) => '<li class="no">' + icon(sign) + '<span>' + text + '</span></li>', by = p.by;
     return { steps: '<ol class="pmsteps">' + steps.map((b, i) => step(i + 1, b, i === steps.length - 1)).join('') + '</ol>',
       told: '<ul class="pmsdo">' + told('lock', p.sentTo ? Hx('SayWhatYouPasteGoesToAndNowhereElse689a', "What you paste goes to {} and nowhere else.", '<b>' + esc(p.sentTo.join(', ')) + '</b>') : Hx('SayWhatYouPasteIsKeptLockedAndGoesToAloneNoAIMo7pev', "What you paste is kept locked and goes to {} alone. No {AI model} sees it.", name))
-        + (p.sentTo ? '' : told('clock', Hx('SayTheFirstTimeTakes10To15MinutesYouAreEmailedO18zp', "The first time takes 10 to 15 minutes. You are emailed once it is connected."))
-          + (by === undefined ? '' : told('robot', !by ? Hx('SayAnAIModelOfYoursFindsOutHowIsAskedAndNoneTha56e4', "{An AI model} of yours finds out how {} is asked, and none that looks things up is connected yet.", name) + ' <a class="u" href="' + esc(partUrl('apps', menuEntry('AppsTabs', 'agent'))) + '">' + Hx('SayConnectOneFirst', "Connect one first") + '</a>'
-            : by.code ? Hx('SayFindsOutHowIsAsked5lc3', "{} finds out how {} is asked.", esc(W('ClaudeCode')), name) : Hx('SayYourFindsOutHowIsAskedOnYourOwnKeyAtTheMost2o1j', "Your {} finds out how {} is asked, on your own key: ${} at the most.", esc(by.name), name, esc(String(by.most)))))) + '</ul>',
+        + (p.sentTo ? '' : told('clock', Hx('SayGiveIt10To15MinutesToSyncYouAreEmailedOnceIt3uvz', "Give it 10 to 15 minutes to sync. You are emailed once it is connected."))
+          + (by === undefined || (by && by.code) ? '' : told('robot', !by ? Hx('SayItNeedsAnAIModelOfYoursToFinishConnecting44h4', "It needs {an AI model} of yours to finish connecting.") + ' <a class="u" href="' + esc(urlOf('pms') + '#aimodels') + '">' + Hx('SayConnectOneFirst', "Connect one first") + '</a>'
+            : Hx('SayYourHelpsToConnectItOnYourOwnKeyAtTheMost6ofc', "Your {} helps to connect it, on your own key: ${} at the most.", esc(by.name), esc(String(by.most)))))) + '</ul>',
       scope: scope && !p.sentTo ? pmsMore('scope', Hx('SayWhatShouldComeIn0zpb', "What should come in?"), Hx('SayEverythingItHolds', "Everything it holds"), pmsAsk(scope, p.asks.length, true)) : '' };
   }
   // had: a connection there is, { handle, name }. It was made before its connector was built and is finished now; or takes new keys (`renew`), or somebody else's (`take`)
