@@ -128,7 +128,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
       const limits = new Map(); for (const l of pages.length ? await mench.links(q, { type: LIMITS, intent_in: pages.map(p => p.id) }, 'intent_in, entity_in, type') : []) limits.set(N(l.intent_in), [...(limits.get(N(l.intent_in)) || []), { id: N(l.entity_in), any: N(l.type) === ID.INCLUDES_ANY }]);
       for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, limits: limits.get(p.id) || null }); }
       const text = JSON.stringify([...out].map(([b, d]) => [b, d.app.handle])); Object.assign(held, { at: Date.now(), all: out, pages: ids });      // (pages: every intent that says a page, one that no longer counts too)
-      if (text !== held.text) { const first = !held.text; held.text = text; if (!first) moved(); log('[apps] said on Mench: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
+      if (text !== held.text) { const first = !held.text; held.text = text; moved(first); log('[apps] said on Mench: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
       return out;
     })().finally(() => { held.run = null; });
   }

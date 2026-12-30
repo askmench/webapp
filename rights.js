@@ -22,15 +22,16 @@
      mayAll(me)         may they take every one: an administrator. Asked only where a key action would let somebody take more than they were given
                         (who stands under a superpower or an action, a loop somebody else wrote, signing in as who was given one), and nowhere else
      who(action)        the numbers of everybody who may take it
-     held(run, id)      is this entity a superpower or a key action?
-     kept(run, id)      or the list of either, or @PrivateValues, the list of what is shown to nobody else: who stands there is an administrator's to say
+     held(run, id)      is this entity a superpower or a key action, or one that says whom a thing of the site is open to?
+     kept(run, id)      or the list of either, or @PrivateValues, the list of what is shown to nobody else, or a list that says whom a thing of the site is open to
+                        (apps/10957.js): who stands there is an administrator's to say
      actions()          the key actions, in their order, each with what stands under it
      list()             the superpowers and the key actions, each with who has it: the app Superpowers (apps/10957.js) */
 const mench = require('./interactions');
 const Sx = require('./say');
 const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./listorder');
 const { INCLUDE, FOLLOW, HUMANS } = require('./ids');
-const N = Number, LENT = 'maykeeppasswords', IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
+const N = Number, LENT = 'maykeeppasswords', IDEATION = 'superpowerofideation', OPEN = ['opentoeveryone', 'opentomembers', 'opentomembershere', 'opentopeople'], LISTS = ['superpowers', 'keyactions', 'privatevalues', ...OPEN];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 
 /** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[] } | null | undefined} Me */
@@ -76,7 +77,7 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
     return [...out];
   };
   /** @param {Mench.Query} run @param {number} id @param {string[]} [lists] */
-  const held = async (run, id, lists = []) => (await mench.entities(run, { id, if: `(${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY(:lists) OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = :include AND ${BETWEEN} AND ${born.BORN('k')} = 'keyactions'))`, given: { lists, include: INCLUDE } }, '1')).length > 0;
+  const held = async (run, id, lists = []) => (await mench.entities(run, { id, if: `(${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY(:lists) OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = :include AND ${BETWEEN} AND ${born.BORN('k')} = ANY(:over)))`, given: { lists, include: INCLUDE, over: ['keyactions', ...OPEN] } }, '1')).length > 0;
   /** @param {Mench.Query} run @param {number} id */
   const kept = (run, id) => held(run, id, LISTS);
   async function list() {

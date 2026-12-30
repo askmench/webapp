@@ -1707,6 +1707,10 @@ const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({
 // Who is signed in: the cookie of a sign-in, on one site, and signing out of that site everywhere (apps/4269.session.js)
 const rights = require('./rights')({ q, admins: ADMINS, realPeople, lent: id => byLink.has(id) });      // who may take a key action of the site, as Mench says it
 const byWhom = async () => [HOME.id, ...(await rights.who('MayChangeIntents'))], bosses = () => rights.who('MayRunEverySpace');      // whose intents the site works by (its rules, its skills, what an app with no code shows): its own, and those of whoever may change any intent
+// ...and whom everything else is open to (apps/10957.js): what each address does (DOORS) and gives (READS), and the app it is the doing of
+const openTo = require('./apps/10957')({ q, pool, home: () => HOME.id, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, appOf: at => appAt(at), log: line => console.log('[rights] ' + line),
+  things: () => [...[...DOORS].map(([at, d]) => ({ kind: 'Do', at, most: d.who })), ...[...READS].map(([at, r]) => ({ kind: 'See', at, most: r.who === 'known' ? 'member' : r.who })),
+    ...[...saidApps.now().keys()].flatMap(b => [{ kind: 'Do', at: 'app/' + b, most: DOORS.get('app').who }, { kind: 'See', at: 'app/' + b, most: READS.get('app').who }])] });      // (each app whose page is said on Mench, by its own name)
 const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.of, kept, pool, q, sign, letIn: (...a) => byLink.stands(...a) });
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 Object.assign(api, require('./apps/33292')({ LEGEND, asWord, legend, q, quiet, typesNow, under }));      // Stats
@@ -2502,7 +2506,7 @@ const listingEditor = require('./apps/3900242.editor')({ q, pub, pms, portfolio,
 // The apps that have no code of their own: what each shows is said by an intent on Mench (apps/7938657.js), Order Supply and Request Fix among them. An intent written with one is written as any other: what it sets off follows
 const saidApps = require('./apps/7938657')({ q, born, pub, spacesApp, homes, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text, guest) => (guest ? writeAsGuest(site, me, text) : writeIntent(site, me, { text }, { formed: true })),
   change: (site, me, id, text) => pub.publish(pool, q, { site, me, text, edit: id, trusted: true }), source: (...a) => api.sourceRead(...a), files: ids => filesAmong(ids), IS_FILE,
-  placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, moved: () => kept.forget('the legend'), log: m => console.log(m) });
+  placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, moved: first => { if (!first) kept.forget('the legend'); kept.forget('whom each thing of the site is open to'); }, log: m => console.log(m) });
 /* What a member can report from a task that names a home, such as its cleaning: the home as the forms know it (apps/3900242.homes.js), and those of the apps under @TaskReports that take a report of it from them (Inventory, where something is
    set there). Nothing where the task names none of the homes they look after, or none of these apps is theirs, as in a company that does not work with them */
 const REPORTS = { fix: (me, home) => saidApps.takes(me, 'fix', home), supplyorders: (me, home) => saidApps.takes(me, 'supplyorders', home), expenses: (me, home) => expenses.takes(me, home), inventory: (me, home) => inventory.takes(me, home) };
@@ -3207,7 +3211,7 @@ function toldOfSafety(site, me, what, name, space) {
     .catch(e => console.error('[browser] member ' + me.id + ' was not emailed (' + what + '): ' + quiet(e)));
 }
 /* ---------- the doors: what is written through each address (POST), and who may go through it ----------
-   By whom they open to:
+   Who may is on Mench, where an administrator changes it (apps/10957.js, the app Superpowers). Here is how wide each was made to open, which is as wide as Mench can open it:
      anyone    whoever asks: what stands behind it sees for itself who that is
      member    whoever is signed in, a program with a member's key, and a member's loop
      here      whoever is signed in on the site itself, asking from its own pages
@@ -3278,6 +3282,7 @@ const DOORS = new Map(Object.entries({
     'pms/mailback': (site, me, body) => mailBackOf(me, body.connection, true),      // Amazon asked to keep the addresses that bounce or report an email
     payroll: (site, me, body) => payroll.act(site, me, body),
     // an administrator's own
+    superpowers: (site, me, body) => openTo.set(site, me, body),          // whom something is open to, changed (apps/10957.js)
     duplicatecontacts: (site, me, body) => dupes.submit(site, me, body).finally(() => { profileCounts.clear(); entityTwins.forget(); }),      // the groups a page confirmed, each merged as Merge does it
     'pms/act': (site, me, body) => acts.decide(me, { intent: Number(body.intent), n: Number(body.n), approve: body.approve === true, site }),
     'pms/try': (site, me, body) => pms.tryKeys(site, me, body), 'pms/take': (site, me, body, x) => pms.takeOver(site, me, { ...body, origin: cameAt(x.req) }),      // keys tried as they are pasted; and a connection nobody keeps, taken over
@@ -3339,8 +3344,16 @@ function shut(who, me, req) {
   if (!me || (here && me.viaKey) || (who === 'person' && me.viaLoop)) return [401, here ? Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") : Sx('SaySignInFirst', "Sign in first")];
   return here && req.headers['sec-fetch-site'] === 'cross-site' ? [400, Sx('SayAnswerFromThisSite', "Answer from this {site}")] : null;
 }
+// ...and why what an address does or gives is shut to whoever asks, as Mench says it: what was made for fewer than it says there stays theirs
+async function closed(kind, at, most, me, req) {
+  const no = shut(most, me, req); if (no) return no;
+  const { who, name } = await openTo.of(kind, at, most); if (who !== 'given') return who === most ? null : shut(who, me, req);
+  return !me ? [401, Sx('SaySignInFirst', "Sign in first")] : rights.may(me, name) ? null : [403, rights.refused()];
+}
+// (an app whose page is said on Mench goes by its own name behind /api/app, and is opened and closed by it)
+const ownName = (first, rest) => (first === 'app' && rest.length ? 'app/' + saidApps.bornOf(rest[0]) : first);
 async function through(door, req, res, site, me) {
-  const why = shut(door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
+  const why = await closed('Do', ownName(door.name, door.rest), door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
   if (why || json415) { req.resume(); return json(res, why ? why[0] : 415, { ok: false, error: why ? why[1] : Sx('SaySendJSON175d', "Send JSON") }); }
   const no = appShut(me, appAt([door.name, ...door.rest].join('/'))); if (no) { req.resume(); return json(res, 403, { ok: false, error: no }); }
   const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), done = await door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) });
@@ -3351,7 +3364,7 @@ async function through(door, req, res, site, me) {
   return json(res, 200, done);
 }
 /* ---------- the reads: what each address gives (GET), and whom it answers ----------
-   Whom it answers:
+   Whom it answers at the most (Mench says whom it does, as with the doors):
      anyone    whoever asks, signed in or not
      member    whoever is signed in, a program with a member's key, and a loop. Anybody else is told to sign in, and a page shows its sign-in
      here      whoever is signed in on the site itself; anybody else as above
@@ -3423,7 +3436,7 @@ const READS = new Map(Object.entries({
     'pms/companies': (site, me, arg) => pms.companies(site, me, arg('q'))
   },
   member: {
-    superpowers: async () => ({ ok: true, ...(await rights.list()) }),      // who holds each superpower, and who may take each key action (rights.js)
+    superpowers: async () => ({ ok: true, ...(await rights.list()), open: await openTo.list() }),      // who holds each superpower, who may take each key action (rights.js), and whom everything else is open to (apps/10957.js)
     'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way); },
@@ -3487,6 +3500,7 @@ async function readAt(path, site, me, arg, req) {
   if (!read) return none;
   if (read.who === 'known' && !me) return [401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") }];
   if ((read.who === 'member' && !me) || (read.who === 'here' && !onSite(me))) return [200, { signin: true }];
+  const kept = await closed('See', exact ? path : ownName(first, rest), read.who === 'known' ? 'member' : read.who, me, { headers: {} }); if (kept) return kept[0] === 401 && read.who !== 'known' ? [200, { signin: true }] : [kept[0], { ok: false, error: kept[1] }];
   const no = appShut(me, appAt(path)); if (no) return [403, { ok: false, error: no }];
   const out = await read.run(site, me, arg, exact ? [] : rest, req);
   return out === undefined ? none : out === null ? [404, { error: Sx('SayNotFound', "Not found") }] : [200, out];
