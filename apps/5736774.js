@@ -160,12 +160,12 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.interactions c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
         .map(r => ({ id: String(r.id), uid: Number(r.uid), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
     } else if (k.shape === 'ideas') {
-      const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${any ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
+      const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.id AS intent, b.hashtag, ${TITLE('b.body', me)} AS title, ${any ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)} OR ${GRANTED('b', mine)})`} AS may
         FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.intents a ON a.id = l.intent_in LEFT JOIN mench.intents b ON b.id = l.intent_out ORDER BY l.id DESC`, e.args);
       const names = await lookup(rows.filter(r => r.may).map(r => r.title)), bare = await bareOf(rows);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, from: r.from_tag || '', view: bare(r) }));
     } else if (k.shape === 'views') {
-      const rows = await q(`SELECT l.id, l.type, l.entity_in, ${answersOf.SAID('l')} AS value, ${TIME}, p.id AS intent, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
+      const rows = await q(`SELECT l.id, l.type, l.entity_in, ${answersOf.SAID('l')} AS value, ${TIME}, p.id AS intent, p.hashtag, ${TITLE('p.body', me)} AS title, x.hashtag AS chose, o.handle AS other
         FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.intents p ON p.id = coalesce(l.intent_in, l.intent_out)
         LEFT JOIN mench.intents x ON x.id = l.intent_out AND l.intent_in IS NOT NULL LEFT JOIN mench.entities o ON o.id = CASE WHEN l.entity_out = $1 THEN l.entity_in ELSE l.entity_out END AND o.id <> $1 ORDER BY l.id DESC`, e.args);
       const names = await lookup(rows.map(r => r.title)), bare = await bareOf(rows);

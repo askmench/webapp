@@ -97,7 +97,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
         list.intents = (await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: counts[now.id] === 1 ? 'only' : 'else' })).map(c => ({ ...c, pinned: false, only: counts[now.id] === 1 || undefined }));
       } else if (k.shape === 'references') {
         // an intent this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
-        const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${all ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
+        const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS intent, b.hashtag, ${TITLE('b.body', me)} AS title, ${all ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)} OR ${GRANTED('b', mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
         const names = await lookup(rows.filter(r => r.may).map(r => r.title)), bare = await leftmenu.viewless(q, 'intent', rows.map(r => r.intent));
         list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, view: bare.has(Number(r.intent)) ? false : undefined, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.intent }));      // stored: how Mench keeps the reference
       } else if (k.shape === 'mentions') {

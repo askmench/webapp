@@ -68,11 +68,12 @@ const TITLE_INDEXED = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![
 // TITLE_PLAIN: what an intent's words say first, for a query that itself keeps a limited intent from whoever may not read it.
 // TITLE: the same, and nothing for an intent with a limit on it (see limitWith below), so a list that names intents never names
 // what a limited one says: the page names it by its hashtag, or opens it for a reader who may read it. `col` is <alias>.body.
+// With `me`, the list is for that reader alone, and names every intent they may open.
 const TITLE_PLAIN = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+[ \\t]*$)[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
-const TITLE = col => {
+const TITLE = (col, me) => {
   if (!limiter || !limiter.limits.length) return TITLE_PLAIN(col);
   const at = col.includes('.') ? col.slice(0, col.lastIndexOf('.')) : 'mench.intents';
-  return `CASE WHEN EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[])) THEN NULL ELSE ${TITLE_PLAIN(col)} END`;
+  return `CASE WHEN ${me && limiter.reads ? limiter.reads(me, at) : `NOT EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[]))`} THEN ${TITLE_PLAIN(col)} END`;
 };
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
@@ -242,7 +243,7 @@ async function preview(q, text, me, edit) {
 }
 
 /* ---------- an intent with a limit on it ---------- */
-// The server names the types that limit who reads an intent (limitWith, server.js). An intent that carries any of them (a message,
+// The server names the types that limit who reads an intent, and the rule by which a reader opens one (limitWith, server.js). An intent that carries any of them (a message,
 // a private task, a report, what a connection brings in) is written as it reads, like every intent: the server gives its
 // words, and the values on its links, only to its author and to whoever its limits name. Its hashtag, unless its author
 // chose one, is made at random, so its name, which anyone can look up, says nothing about it.
@@ -425,9 +426,10 @@ const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weig
 // The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all: most of the time
 // they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
 // begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
-// (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
+// An intent with a limit comes last by its title, and only to who wrote it or whom it names.
+// (reads: SQL that is true of the intents this reader may read; names: the types of link that name a reader; among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
 // last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is, the smaller the better, apps/5736774.facts.js)
-async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint' } = {}) {
+async function suggest(q, sign, text, me, { reads = 'true', names = [], among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint' } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
   if (!s) return [];
   const begins = s.replace(/_/g, '\\_') + '%', holds = '%' + begins;
@@ -440,13 +442,15 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
     return rows.slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
-  const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.intents p WHERE ${where} ORDER BY exact DESC, later, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.weighed}) p
-      WHERE (${openSql.replace('$L', '$2')} OR p.creator = $3)${among} ORDER BY p.exact DESC, p.later, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.shown}`, [s, limits, me ? me.id : 0, ...args]);
-  const rows = await find(`lower(p.hashtag) LIKE $4`, [begins]);
-  if (rows.length < SUGGESTS.shown && s.length >= 2) rows.push(...await find(`to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $4)
-      AND lower(${TITLE('p.body')}) LIKE $5 AND NOT lower(p.hashtag) LIKE $6`, [s + ':*', holds, begins]));
-  const best = rows.slice(0, SUGGESTS.shown), names = await lookup(q, best.map(r => r.title));
-  return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
+  const find = (where, args, order = 'length(p.hashtag), p.hashtag') => q(`SELECT p.hashtag, ${TITLE_PLAIN('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.intents p WHERE ${where} ORDER BY exact DESC, later, ${order} LIMIT ${SUGGESTS.weighed}) p
+      WHERE ${reads}${among} ORDER BY p.exact DESC, p.later, ${order} LIMIT ${SUGGESTS.shown}`, [s, ...args]);
+  const byTitle = title => `to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $2)
+      AND lower(${title}) LIKE $3 AND NOT lower(p.hashtag) LIKE $4`, words = [s + ':*', holds, begins], more = () => rows.length < SUGGESTS.shown && s.length >= 2;
+  const rows = await find(`lower(p.hashtag) LIKE $2`, [begins]);
+  if (more()) rows.push(...await find(byTitle(TITLE('p.body')), words));
+  if (more() && me) rows.push(...await find(`${byTitle(TITLE_PLAIN('p.body'))} AND ${TITLE('p.body')} IS NULL AND (p.creator = $5 OR p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = $5 AND l.type = ANY($6) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL))`, [...words, me.id, names], 'p.id DESC'));
+  const best = await titled(q, rows.slice(0, SUGGESTS.shown));
+  return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }
 
 module.exports = { KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

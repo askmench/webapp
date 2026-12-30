@@ -1,5 +1,5 @@
   // https://mench.com/@5736771 Intent
-  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type Mench gives that mark to. An intent's author always reads it, and so do administrators.
+  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type Mench gives that mark to. An intent's author always reads it, and so do whoever runs it (_@) and administrators.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
     const say = { INCLUDES_ANY: Tx('SayLockedToOnlyAnyonePlacedUnderItsAuthorAndAdm1qvy', "Locked to {}: only {}, anyone placed under {}, its author and {administrators} can read this.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),

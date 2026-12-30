@@ -108,6 +108,10 @@ module.exports = {
     { intent: 'PutPeopleAndWorkTogether', was: 'the right to add teammates.', now: 'the right to add {teammates}.' },
     // a handle that a page shows is a link (page/handles.js)
     { intent: 'NameAnyoneAndAnything', was: 'Each has one handle, a picture and a page of its own.', now: 'Each has one {handle}, a picture and a page of its own. Press a {handle} wherever you see one, and that page opens.' },
+    // whoever an intent names as its admin reads it whatever it says of who may (server.js, GRANTED)
+    { intent: 'KnowWhoOpensALimitedIntent', was: 'whoever may read the {intent} and manage it', now: 'whoever runs the {intent}: they manage it, and read it whatever its limits say, even in a group that it leaves out' },
+    { handle: 'ExcludesAny', was: 'can read the {intent}.', now: 'can read the {intent}. Its writer still can, and so can whoever it names with _@.' }, { handle: 'ExcludesAll', was: 'can read the {intent}.', now: 'can read the {intent}. Its writer still can, and so can whoever it names with _@.' },
+    { handle: 'FollowerAdd', was: 'and read it whatever its limits.', now: 'and read it whatever its limits, unless one of them leaves them out.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

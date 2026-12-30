@@ -157,23 +157,25 @@ const LIMITS = [ID.INCLUDES_ALL, ID.INCLUDES_ANY, ID.EXCLUDES_ALL, ID.EXCLUDES_A
 // references: OFFSET 0 has the database do that. Without it the database gathers every limit on Mench first wherever it expects
 // many intents, a third of a second to show thirty of them.
 const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($L) OFFSET 0)`;
-// Who may open an intent behind a limit, besides its author and whoever may open them all: a member its work is given to or whom it names with
+// Who may open an intent behind a limit, besides its author and whoever may open them all: whoever runs it, whom it names with _@ (Admin Entity), whatever else it says; a member its work is given to or whom it names with
 // ;@ (that is what a direct or a group message is, and an AI's answer to a limited intent names whoever asked), a member placed under
 // an entity it names with ;@ (Includes Any), and a member placed under every entity it names with :@ (Includes All). "Placed under" is
 // an Include link from the group to the member, which only the group's own side writes, never a member's press. `who` is a member's
 // id, or a value of the question by its name or its number (':me', '$4').
 // An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it. Who is in which, and
 // what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
-// Whom an intent leaves out it opens to in no way, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
+// Whom an intent leaves out it opens to in no way, unless they run it, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
 // is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (links_left_out): so which leave this member out is asked once for a question.
 const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, saysOf, isRef } = require('./listed');      // what a link says without a type of its own
 const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
 const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = type => `SELECT gx.intent_in FROM mench.links gx WHERE gx.type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
   return `ARRAY(${of(ID.EXCLUDES_ANY)} AND ${at} UNION ALL ${of(ID.EXCLUDES_ALL)} GROUP BY gx.intent_in HAVING bool_and(${at}))`; };
 const GRANTED = (alias, who, id = Number(who)) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
-  return `(${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND (
-    (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w, id)})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))) OFFSET 0))`; };
+  return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND ((gr.type = ${given.RUNS} AND gr.entity_in = ${w}) OR (${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND (
+    (gr.type IN (${[given.WORK, NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w, id)})
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))))) OFFSET 0)`; };
+/** Whether a reader may read an intent, as SQL over its row `a`: it is open, it is theirs, or it opens to them. A list asks this, and never whether they may open any (readFor, below) */
+const READABLE = (me, a = 'p') => `(${OPEN.replace('p.id', a + '.id').replace('$L', `'{${LIMITS}}'::bigint[]`)}${me && me.id ? ` OR ${a}.creator = ${Number(me.id)} OR ${GRANTED(a, me.id)}` : ''})`;
 
 // Who may see a file. A photo, a video or a voice note is an entity of its own, and open to everyone it would be listed under
 // @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open an intent
@@ -250,12 +252,13 @@ async function contentPulse() {
 }
 const homeMemo = new Map();                                   // site id -> { cp, feed, at }; the first batch of a home page's intents
 const homeRead = new Map();                                   // site id -> the site, and when its home was last read
+const visitorsFeed = site => reader.run({ me: null }, () => api.feed(site));      // what is kept of it goes to whoever comes next, so it is what a visitor may read, whoever asked first
 async function homeFeed(site, before) {
   if (/^\d{1,18}$/.test(before || '')) return api.feed(site, before);          // the batches after the first are read as asked
   const cp = await contentPulse(), h = homeMemo.get(site.id);
   homeRead.set(site.id, { site, at: Date.now() });
   if (h && h.cp === cp) return h.feed;
-  const feed = await reader.run({ me: null }, () => api.feed(site));      // kept for everybody, so it is read as a visitor reads it: what is one member's own (what they may change of an intent) stands on no page of another
+  const feed = await visitorsFeed(site);
   homeMemo.set(site.id, { cp, feed, at: Date.now() });
   return feed;
 }
@@ -268,7 +271,7 @@ async function warmHomes() {
     if (Date.now() - r.at > 3600000) { homeRead.delete(id); continue; }
     const h = homeMemo.get(id);
     if (h && h.cp === cp) continue;
-    const feed = await api.feed(r.site); homeMemo.set(id, { cp, feed, at: Date.now() });
+    const feed = await visitorsFeed(r.site); homeMemo.set(id, { cp, feed, at: Date.now() });
     if (r.site.homeKind === 'tree') await api.forest(r.site).catch(() => {}); if (r.site.homeKind === 'genie') await genieHome.page(r.site).catch(() => {});
   }
   return '';
@@ -998,11 +1001,11 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
   // which of these offer the reader a new version of an intent of theirs (apps/7723500.js)
   const offered = asker && asker.id && !asker.viaKey && ids.length ? await aiEdit.offers(asker, ids.map(Number)).catch(() => new Map()) : new Map();
-  // the intents by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words
+  // the intents by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words to whoever may read them
   const quoting = new Map();
-  if (ids.length) for (const x of await q(`SELECT l.intent_in, p.hashtag, ${TITLE('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
+  if (ids.length) for (const x of await q(`SELECT l.intent_in, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
       JOIN mench.intents o ON o.id = l.intent_in JOIN mench.entities u ON u.id = p.creator
-      WHERE l.intent_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${OPEN.replace('$L', '$3')} ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [ids, T.next, LIMITS])) {
+      WHERE l.intent_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${READABLE(asker)} ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [ids, T.next])) {
     const k = String(x.intent_in), l = quoting.get(k) || [];
     if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
     quoting.set(k, l);
@@ -1218,9 +1221,9 @@ const api = {
     }
     if (kind !== 'entities') {
       const [{ n }] = await mench.intents(q, { if: `lower(p.hashtag) LIKE '%' || :low || '%'`, given: { low } }, 'count(*) AS n');
-      const rows = await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted, u.handle AS by FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' AND $2::bigint[] IS NOT NULL ${order('p.hashtag')}`, [low, LIMITS]);
+      const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' ${order('p.hashtag')}`, [low, LIMITS]);
       const tn = await lookup(rows.map(r => r.title), []);
-      const list = rows.map(r => { const reads = r.open || r.granted || any || Number(r.creator) === mine; return { hashtag: r.hashtag, title: reads ? named(r.title || '', tn) : '', by: r.by, limited: !r.open || undefined }; });
+      const list = rows.map(r => ({ hashtag: r.hashtag, title: named(r.title || '', tn), by: r.by, limited: !r.open || undefined }));
       out.intents = { count: Number(n), taken: list.find(r => r.hashtag.toLowerCase() === low) || null, rows: list };
     }
     return out;
@@ -1593,7 +1596,7 @@ async function keys() { return keyring || (keyring = await siteKey.open({ given:
 
 /* ---------- limited intents: read only by who may read them ---------- */
 // An intent that carries any of the limits (publish.js) is read by its author and the members it names, with ;@ (Includes
-// Any) or _@ (Admin Entity), by their own entity, and by the members of the groups it names. Its words and the values on its
+// Any) or _@ (Admin Entity, whatever its limits say), by their own entity, and by the members of the groups it names. Its words and the values on its
 // links are on Mench as they read; the server gives them to those readers and to nobody else. Whoever may read
 // private values sees that it is there, and who it names, but not what it says. Who is reading is known for the whole of a request (reader
 // below), so every list that shows intents opens the ones this reader may read and no others.
@@ -1628,7 +1631,7 @@ async function readFor(rows, me) {
 const bodiesFor = async (rows, me) => (await readFor(rows, me)).bodies;
 // one intent's words for the server's own use on a reader's behalf (an AI asked by them, the editor of its author)
 const bodyFor = async (row, me) => (await bodiesFor([row], me)).get(String(row.id));
-pub.limitWith({ limits: LIMITS });
+pub.limitWith({ limits: LIMITS, reads: READABLE });
 
 /* ---------- values no list shows ---------- */
 // A link's value is shown by every list of links, except these: a member's email and phone (by their field), what a member keeps
@@ -2336,15 +2339,13 @@ const menuTabs = () => made('the apps that stand for their tabs', async () => { 
 const MENU_STEPS = { own: 'MayChangeTheirWholeMenu', space: 'MayChangeTheirSpacesMenu', site: 'MayChangeTheirSitesMenu' };
 // an intent has no picture of its own: a hashtag, or the picture of the AI model it references
 const { calledBy } = require('./apps/7697939');      // an intent by its hashtag, or by its title where that says nothing
-const menuIntents = { cover: `(SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
-    JOIN mench.entities a ON a.id = m.entity_in WHERE m.type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`,
-  may: (me, limits = '$2') => OPEN.replace('$L', limits) + (me && me.id ? ` OR p.creator = ${Number(me.id)} OR ${GRANTED('p', Number(me.id))}` : '') };
+const menuCover = `(SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
+    JOIN mench.entities a ON a.id = m.entity_in WHERE m.type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`;
 const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, 'MayChangeMenus'), may: (step, me) => rights.may(me, MENU_STEPS[step]),
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: async id => { const u = await memberAs(id); return u && { ...u, ...(await rights.of(id)) }; }, bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
-  intents: (menus, me) => q(`SELECT l.id, l.type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body')} AS title, ${menuIntents.cover} FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
-    WHERE l.entity_in = ANY($1::bigint[]) AND l.type IN (${T.pin}, ${ID.BLOCK}) AND l.entity_out IS NULL AND l.intent_in IS NULL AND (${menuIntents.may(me)}) ORDER BY ${listOrder.LEADS('l')}`, [menus, LIMITS]),
-  intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: menuIntents.may(me, ':limits'), given: { limits: LIMITS } }, `p.id, p.hashtag, ${TITLE('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuIntents.cover}`))[0] || null,
+  intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, type: [T.pin, ID.BLOCK], entity_out: mench.NONE, intent_in: mench.NONE, if: READABLE(me) }, `l.id, l.type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
+  intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuCover}`))[0] || null,
   // what an intent or an entity in a menu opens on, itself or an app (apps/3904759.pins.js)
   pins: require('./apps/3904759.pins')({ opensOn, led: ids => merging.mergedInto(ids), bare: viewless,
     entities: ids => made('the entities in left menus ' + ids.join(), async () => new Map((await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(u => [Number(u.id), u]))),
@@ -2352,7 +2353,7 @@ const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands:
     fit: async (a, kind, id, me) => kind === 'entity' ? (a.only === 'space' ? !!me && (await spaces.of(me)).in.has(id) : a.only === 'person' ? !!me && id !== me.id && await isMember(id) : true)
       : (!a.needs || (await mench.links(q, { intent_in: id, entity_in: a.needs, type: T.mention }, '1', '', 1)).length > 0) && (a.only !== 'sheet' || await maySheet(me, (await mench.intents(q, { id }, 'id, creator'))[0])) }) });
 // one a pin in a menu leads to, by its name, where whoever asks may read it: { id }, or null
-async function findFor(kind, name, me) { return (await (kind === 'intent' ? q(`SELECT p.id FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND (${menuIntents.may(me)})`, [name, LIMITS]) : mench.entities(q, { named: name }, 'id')))[0] || null; }
+async function findFor(kind, name, me) { return (await (kind === 'intent' ? mench.intents(q, { named: name, if: READABLE(me) }, 'p.id') : mench.entities(q, { named: name }, 'id')))[0] || null; }
 // what the profile of a site says of its left menu: { site, may, apps, widgets }, how many it holds. Null for an entity that is no site
 async function siteMenuSaid(me, u) {
   const site = (await loadSites()).find(x => Number(x.id) === Number(u.id)); if (!site) return null;
@@ -2375,8 +2376,8 @@ async function menuFind(site, me, text) {
 // Close at hand, to pin with nothing typed: the spaces the member is in, and the intents they opened last
 async function menuNear(site, me) {
   const how = await spaces.of(me), p = await spaces.now(), mine = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
-  const seen = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
-      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $1 OR ${GRANTED('p', '$1', me.id)}) ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen, LIMITS]), bare = await viewless('intent', seen.map(x => x.id));
+  const seen = await q(`SELECT p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
+      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen]), bare = await viewless('intent', seen.map(x => x.id));
   return { ok: true, found: [...mine.map(t => ({ key: '@' + t.handle, name: t.name, cover: t.cover || '', pin: 'entity', space: t.people.size })), ...seen.filter(x => x.title && !bare.has(Number(x.id))).slice(0, 12).map(x => ({ key: '#' + x.hashtag, name: calledBy(x.hashtag, x.title), pin: 'intent', about: x.title }))] };
 }
 // What the field of the menu that pulls up on a phone finds (page/wholemenu.js): apps, then people, spaces and listings, then intents
@@ -2404,9 +2405,9 @@ const widgetRows = {
     await pub.titled(q, rows); trend.at = Date.now(); trend.rows = rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag, count: r.n }));
     return trend.rows;
   },
-  recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
-      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$3')} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen, LIMITS]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
-  recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(*) OVER ()::int AS total FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+  recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
+      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
+  recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body', me)} AS title, count(*) OVER ()::int AS total FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save, opensAny(me)]); await pub.titled(q, rows);
     return { total: rows.length ? rows[0].total : 0, rows: rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })) }; },
   // the member's open tasks that have a due date, the soonest first
@@ -3401,7 +3402,7 @@ const READS = new Map(Object.entries({
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !may(me, 'MayChangeEntities') ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
       const sign = arg('sign') === '#' ? '#' : '@', apart = sign === '#' ? await social.unheard(me) : await social.unmet(me, 'u', arg('q'));      // (whom they blocked, and who blocked them)
-      return pub.suggest(q, sign, arg('q'), me, OPEN, LIMITS, { among: (sign === '#' ? '' : among) + apart, skip: quietEntities('u', arg('q'), me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS), rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined }); },      // (after: a skill of an app, behind what people wrote)
+      return pub.suggest(q, sign, arg('q'), me, { reads: READABLE(me), names: [...given.TYPES(), NAMED], among: (sign === '#' ? '' : among) + apart, skip: quietEntities('u', arg('q'), me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS), rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined }); },      // (after: a skill of an app, behind what people wrote)
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '', ...iconFor(String(arg('name') || '').slice(0, 233)) }),      // a handle made from a name, free on Mench, and an icon its words ask for: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),

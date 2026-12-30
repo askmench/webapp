@@ -18,7 +18,7 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: which intent is a skill of an a
     await write(ID.MENCH, '#GmailSend\nSend\n\nSends it.\n\n@' + skill + '\n@77'); await write(ID.MENCH, '#GmailRule\nA rule of Mench itself\n\n@' + skill); await write(ID.ENTITY, '#GmailOfMyOwnHouse\nMine\n\n@' + skill + '\n@77');
     await write(ID.MENCH, '#HowTheEngineAnswers\nOne of the engine\n\nSays how.\n\n@' + skill + '\n@' + ID.MENCH);
     const said = await mench.intents(q, { if: BROUGHT(skill) }, 'p.hashtag'); assert.deepStrictEqual(said.map(p => p.hashtag), ['GmailSend'], 'and one of the engine is none of an app');
-    const names = async (typed, more) => (await pub.suggest(q, '#', typed, null, 'true OR p.id = ANY($L::bigint[])', [], more)).map(x => x.name);
+    const names = async (typed, more) => (await pub.suggest(q, '#', typed, null, more)).map(x => x.name);
     assert.deepStrictEqual(await names('gmail', { after: BROUGHT(skill) }), ['GmailRule', 'GmailOfMyOwnHouse', 'GmailSend']); assert.deepStrictEqual(await names('gmail'), ['GmailRule', 'GmailSend', 'GmailOfMyOwnHouse'], 'the shortest first where nothing is said of it'); assert.deepStrictEqual((await names('gmailsend', { after: BROUGHT(skill) }))[0], 'GmailSend');
   } finally { await pool.end(); }
 });

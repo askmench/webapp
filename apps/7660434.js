@@ -155,15 +155,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     let rows = [];
     if (want === 'collected') {
       const intents = every
-        ? await mench.intents(q, { body: mench.SOME, if: `${ASKS('p', k.form)} AND (:from::bigint = 0 OR p.id < :from)`, given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1)
-        : await mench.intents(q, { id: own, if: '(:from::bigint = 0 OR p.id < :from)', given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1);
+        ? await mench.intents(q, { body: mench.SOME, if: `${ASKS('p', k.form)} AND (:from::bigint = 0 OR p.id < :from)`, given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body', me)} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1)
+        : await mench.intents(q, { id: own, if: '(:from::bigint = 0 OR p.id < :from)', given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body', me)} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1);
       const page = await pub.titled(q, intents.slice(0, most)), sigs = await signaturesOf(page.map(p => p.id)), kept = drive() ? await drive().keptAt('agreements', page.map(p => p.id), null) : new Map();
       rows = page.map(p => { const list = sigs.get(String(p.id)) || [], changed = p.changed ? Date.parse(p.changed) : 0;
         return { id: String(p.id), hashtag: p.hashtag, title: p.title || '#' + p.hashtag, mine: N(p.creator) === me.id, changed: p.changed,
           signatures: list.map(s => ({ ...s, complete: kept.get(p.id + ':' + s.uid) || undefined, uid: undefined, before: changed && Date.parse(s.at) < changed || undefined })) }; });      // before: signed before the intent's words last changed
       return { ok: true, tab: want, tabs, total: tabs[0].n + tabs[1].n, admin, all: every || undefined, rows, more: intents.length > most ? String(page[page.length - 1].id) : null };
     }
-    const signed = await q(`SELECT * FROM (SELECT DISTINCT ON (l.intent_in) l.id, l.value, p.id AS pid, p.hashtag, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed,
+    const signed = await q(`SELECT * FROM (SELECT DISTINCT ON (l.intent_in) l.id, l.value, p.id AS pid, p.hashtag, ${TITLE('p.body', me)} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed,
         a.handle, a.name AS uname, a.cover, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted, p.creator
         FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities a ON a.id = p.creator WHERE l.entity_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)} ORDER BY l.intent_in, l.id DESC) x
       WHERE ($3::bigint = 0 OR x.id < $3) ORDER BY x.id DESC LIMIT $4`, [me.id, LIMITS, from, most + 1]);
@@ -186,7 +186,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     const FROM = `FROM mench.intents p WHERE p.body IS NOT NULL AND p.id IN (SELECT s.intent_in FROM mench.links s WHERE s.entity_in = ${N(k.form)} AND s.type = ${MENTION} AND s.intent_in IS NOT NULL AND s.intent_out IS NULL) AND (p.creator = $1 OR ${OWN_SIGN} OR ${NAMES})`;
     const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${FROM}`, [me.id, LIMITS]);
     if (!most || !c.n) return { n: c.n, own: c.own, rows: [] };
-    const rows = await pub.titled(q, await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at ${FROM} AND ($3::bigint = 0 OR p.id < $3) ORDER BY p.id DESC LIMIT $4`, [me.id, LIMITS, N(from) || 0, most]));
+    const rows = await pub.titled(q, await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body', me)} AS title, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at ${FROM} AND ($3::bigint = 0 OR p.id < $3) ORDER BY p.id DESC LIMIT $4`, [me.id, LIMITS, N(from) || 0, most]));
     const ids = rows.map(r => r.id), sigs = await signaturesOf(ids), kept = drive() ? await drive().keptAt('agreements', ids, [me.id]).catch(() => new Map()) : new Map();
     return { n: c.n, own: c.own, rows: rows.map(r => { const all = sigs.get(String(r.id)) || [], own = N(r.creator) === me.id, mineToo = all.some(s => s.uid === String(me.id));
       return { id: String(r.id), hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, own, signatures: own ? all.length : undefined,
@@ -221,7 +221,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // intent for any of its signers (`by`, a handle).
   async function one(site, me, tag, by = '') {
     const form = await formId();
-    const [p] = form ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME, if: ASKS('p', form) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`) : [];
+    const [p] = form ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME, if: ASKS('p', form) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body', me)} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`) : [];
     if (!p) return null;
     await pub.titled(q, [p]);
     await settle(site, me).catch(() => 0);

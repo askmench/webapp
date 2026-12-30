@@ -19,7 +19,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
   async function sheet(site, tag, me) {
     if (!me) return { locked: true };
     const N = Number, all = may(me, 'MayReadPrivateValues'), NONE = new Set();
-    const [p] = await mench.intents(q, { named: tag }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title`);
+    const [p] = await mench.intents(q, { named: tag }, `p.id, p.hashtag, p.creator, ${TITLE('p.body', me)} AS title`);
     if (!p) return null;
     if (N(p.creator) !== me.id && !all && !(await tasks.adminOf(me, p))) return { locked: true, hashtag: p.hashtag };      // (a task's admins, the members it names with _@, read who went through it as its author does)
     const intent = N(p.id);
@@ -67,7 +67,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
     const once = new Set(); cols = cols.filter(([k, id]) => !once.has(k + id) && once.add(k + id));
     const hidden = { apps: cols.filter(([k, id]) => k === 'u' && apps.has(id)).length, entities: 0, intents: 0, more: 0 };
     cols = cols.filter(([k, id]) => !(k === 'u' && apps.has(id)));
-    const colIntents = new Map((cols.some(c => c[0] === 'p') ? await mench.intents(q, { id: cols.filter(c => c[0] === 'p').map(c => c[1]) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title`) : []).map(x => [N(x.id), x]));
+    const colIntents = new Map((cols.some(c => c[0] === 'p') ? await mench.intents(q, { id: cols.filter(c => c[0] === 'p').map(c => c[1]) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body', me)} AS title`) : []).map(x => [N(x.id), x]));
     const colEntities = new Map((cols.some(c => c[0] === 'u') ? await mench.entities(q, { id: cols.filter(c => c[0] === 'u').map(c => c[1]) }, 'id, handle, name, cover') : []).map(u => [N(u.id), u]));
     cols = cols.filter(([k, id]) => (k === 'u' ? colEntities : colIntents).has(id));
     // The author's own sheet: nothing a member keeps under an entity; and in a column that is an intent, an answer to an intent of the
@@ -107,7 +107,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
       const bare = new Set(intentCols.filter(id => !ownIntent(id) && !members.some(m => cells.get(m)['p' + id] !== undefined)));
       hidden.intents = bare.size; cols = cols.filter(c => !bare.has(c[1]));
     }
-    const optionRows = optionIds.size ? await mench.intents(q, { id: [...optionIds] }, `p.id, p.hashtag, ${TITLE('p.body')} AS title`) : [];
+    const optionRows = optionIds.size ? await mench.intents(q, { id: [...optionIds] }, `p.id, p.hashtag, ${TITLE('p.body', me)} AS title`) : [];
     const names = await lookup([p.title, ...texts, ...optionRows.map(o => o.title), ...[...colIntents.values()].map(x => x.title)], [...groups, ...pins]);
     const say = s => named(String(s || ''), names).trim(), options = new Map(optionRows.map(o => [N(o.id), say(o.title) || '#' + o.hashtag]));
     for (const row of cells.values()) for (const key of Object.keys(row)) {

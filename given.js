@@ -6,9 +6,10 @@
    An intent says three things of its people, and each has one way to be said:
 
      who wrote it   nothing is written for that: the intent's first interaction says it, and its writer may always do everything with it
-     who runs it    _@Name  (Admin Entity): may change it as its writer may. Its writer is never named so
-     who does it    +@Name  (Entity Include): sets its status, goes through its steps, tracks time on it, steps off it, and
-                    reads it whatever its limits. Does not rewrite it.
+      who runs it    _@Name  (Admin Entity): reads it whatever it says of who may, and may change it as its writer may. Its writer is
+                     never named so
+      who does it    +@Name  (Entity Include): sets its status, goes through its steps, tracks time on it, steps off it, and
+                     reads it whatever its limits, unless it leaves them out by name or by a group. Does not rewrite it.
 
    On a task nobody is of the second kind: what the work is and what it pays is said by its writer and by whoever runs its space
    (rightsOf, apps/3897375.js), and whoever has it does it. So a new task is written with +@ for everybody it is given to, however

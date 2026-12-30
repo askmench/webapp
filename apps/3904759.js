@@ -258,6 +258,7 @@ function ofSpaces(p, how, T, has) {
      openTo(app, me)      whether one that is kept to some is open to this reader (apps/7938657.js)
      stands()             the apps that are tabs of another, each with the one that stands for it: Map(id → id)
      intents(menus, me)   the intents in these menus that the reader may open: [{ menu, id: of the link, type, intent_out, num, value, hashtag, title, cover }]; me null: those open to everyone
+                          a third, `eyes`: who looks at that reader's menu, and reads the titles of those alone that they may open themselves
      intentOf(tag, me)    one intent they may open, by its hashtag: { id, hashtag, title, cover, open }, or null
      bare(kind, ids)      which of these entities, or intents, are apps with no view (viewless)
      pins                 what an intent or an entity in a menu opens on (apps/3904759.pins.js)
@@ -285,20 +286,20 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   const known = async rows => { if (!rows.some(r => r.what !== 'intent' && !r.by)) return rows; const apps = await byId(), into = await stands(); return joined([rows.map(r => { const of = into.get(r.of) || r.of; return r.what !== 'intent' && !r.by && apps.has(of) ? { ...r, of, what: 'app' } : r; })]); };
   const nowOf = async (run, kind, site, whose) => { const m = await keptNow(run, kind, site, whose); return { ...m, rows: await known(m.rows) }; };
   // these menus with their intents, each in its place, as this reader may open them: asked each time. `told`: one that says its intents already
-  async function whole(menus, me) {
-    const ids = menus.filter(m => m && m.entity && !m.told).map(m => m.entity.id), found = ids.length ? await intents(ids, me) : [], sorted = found.length ? await sortedId(q) : 0;
+  async function whole(menus, me, eyes = me) {
+    const ids = menus.filter(m => m && m.entity && !m.told).map(m => m.entity.id), found = ids.length ? await intents(ids, me, eyes) : [], sorted = found.length ? await sortedId(q) : 0;
     return Promise.all(menus.map(async m => { const own = m && m.entity && !m.told ? found.filter(n => N(n.menu) === m.entity.id).map(n => ({ ...entryOf(n, sorted), hashtag: n.hashtag, title: n.title, cover: n.cover || '' })) : [];
       return !m ? m : { ...m, rows: await known(own.length ? inPlace([...m.rows, ...own]) : m.rows) }; }));
   }
 
   /* The menu somebody has on a site.
-       who      { me: null for a visitor, how: how they stand in the spaces, own: may they take entries out and choose widgets }
+       who      { me: null for a visitor, how: how they stand in the spaces, own: may they take entries out and choose widgets, eyes: who looks, where that is somebody else }
        instead  a menu as it would be saved, to say what it does before it is written: { kind, space, rows, widgets, told: true }
      { from: 'space' | 'site' | 'everyone', rows, mine: what they changed of it, given: the spaces' menus it is made of, added: those of the spaces they run that added to it, widgets } */
-  async function has(site, { me = null, how = null, own = false }, instead = null) {
+  async function has(site, { me = null, how = null, own = false, eyes = undefined }, instead = null) {
     const at = await here(site), is = k => !!instead && instead.kind === k, T = is('space') ? new Map([...at.spaces, [instead.space, instead]]) : at.spaces;
     const p = T.size && how ? await spaces.now() : null, spaced = p ? ofSpaces(p, how, T, m => m.rows.length > 0) : { base: [], more: [] }, turned = p ? ofSpaces(p, how, T, m => m.widgets.size > 0).base : [];
-    const [S, M, ...rest] = await whole([is('site') ? instead : at.site, me && me !== 'all' && me.id ? await mineOn(site, me) : null, ...spaced.base, ...spaced.more], me === 'all' ? null : me);
+    const [S, M, ...rest] = await whole([is('site') ? instead : at.site, me && me !== 'all' && me.id ? await mineOn(site, me) : null, ...spaced.base, ...spaced.more], me === 'all' ? null : me, eyes);
     const given = rest.slice(0, spaced.base.length), more = rest.slice(given.length), w = layered(await widgets(q), [S && S.widgets, ...turned.map(m => m.widgets).reverse(), own && M && M.widgets]);
     const [from, rows] = given.length ? ['space', joined(given.map(m => m.rows))] : S && S.rows.length ? ['site', S.rows] : ['everyone', await everyone()], all = joined([rows, ...more.map(m => m.rows)]);
     return { from, rows: all, mine: M ? M.rows.filter(r => own || r.says !== 'out') : [], given, added: all.length > rows.length ? more : [], widgets: w };
@@ -459,7 +460,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
       if (!u || !(at.r.boss || N(u.id) === N(me.id) || [...how.in.keys()].some(t => at.r.spaces.has(t)))) throw new Say(Sx('SayWhoseMenuThatIsIsNotYoursToLookAt7clr', "Whose menu that is, is not yours to look at"));
       const them = await member(N(u.id)); who = { me: them, how, own: (await rights(site, them)).own }; name = u.name;
     }
-    const h = await has(site, who, instead), of = l => [...new Set(l.map(m => (at.p.byId.get(m.space) || {}).name).filter(Boolean))];
+    const h = await has(site, { ...who, eyes: me }, instead), of = l => [...new Set(l.map(m => (at.p.byId.get(m.space) || {}).name).filter(Boolean))];
     return { ok: true, from: h.from, mine: h.mine.length > 0 || undefined, name, given: of(h.given), added: of(h.added), list: (await entries(h, who.me)).map(one), widgets: who.me ? h.widgets.filter(w => w.on).map(w => w.handle) : [] };
   }
   /* A site's first menu (Domains, apps/7763693.js): everyone's entries without `out`, with the apps of its kind before the last one, which is Apps.

@@ -53,4 +53,19 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: a line whose value changed is o
     assert.deepStrictEqual((await run('SELECT * FROM mench.compare()')).filter(r => Number(r.held) !== Number(r.same)), []);
   } finally { await run('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 });
+if (process.env.MENCH_TEST_PG) test('on a real database: an intent with a limit is named, and offered while # is typed, to whoever may read it and to nobody else', async () => {
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), run = async (sql, args) => (await pool.query(sql, args)).rows, pub = require('./publish'), { GRANT, INCLUDES_ANY, MENTION, NEXT } = require('./ids');
+  const reads = (me, a) => `(NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = ${a}.id AND x.type = ${INCLUDES_ANY}) OR ${a}.creator = ${me.id} OR EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = ${a}.id AND x.type IN (${GRANT}, ${INCLUDES_ANY}) AND x.entity_in = ${me.id}))`;
+  try {
+    await run('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await run(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
+    const E = async (h, id = null, mark = '') => Number((await run(`SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id`, ['@' + h + '\n' + mark + '\n' + h, id]))[0].id), type = async (h, id, kind, mark) => { await E(h, id, mark); await run(`SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)`, [kind, id]); };
+    await type('Mention', MENTION, 13550, '@'); await type('IncludesAny', INCLUDES_ANY, 13550, ';@'); await type('AdminEntity', GRANT, 13550, '_@'); await type('LeadsTo', NEXT, 4486, '#'); pub.limitWith({ limits: [INCLUDES_ANY], reads });
+    const [ben, ana, cy] = [await E('Ben'), await E('Ana'), await E('Cy')].map(id => ({ id })), write = (me, text) => pub.writeOne(run, { site: { id: ben.id }, me, text });
+    await E('Crew'); await write(ben, 'Kitchen for everyone'); const shut = await write(ben, `Kitchen of the crew\n;@Crew\n_@Ana`), later = await write(ben, 'Kitchen plans of the crew\n;@Crew\n_@Ana'); assert.match(shut.hashtag, /^S[0-9a-f]{14}$/);
+    const list = async (me, word) => (await pub.suggest(run, '#', word, me, { reads: me ? reads(me, 'p') : reads({ id: 0 }, 'p'), names: [GRANT, INCLUDES_ANY] })).map(x => x.title);
+    assert.deepStrictEqual([await list(ana, 'kitchen'), await list(ben, 'kitchen'), await list(cy, 'kitchen'), await list(null, 'kitchen')], [['Kitchen for everyone', 'Kitchen plans of the crew', 'Kitchen of the crew'], ['Kitchen for everyone', 'Kitchen plans of the crew', 'Kitchen of the crew'], ['Kitchen for everyone'], ['Kitchen for everyone']], 'by its words: the open one first, then those that are theirs to read, the newest first');
+    assert.deepStrictEqual([await list(ana, shut.hashtag), await list(cy, shut.hashtag)], [['Kitchen of the crew'], []], 'and by its hashtag');
+    const title = async me => (await run(`SELECT ${pub.TITLE('p.body', me)} AS title FROM mench.intents p WHERE p.id = $1`, [later.id]))[0].title; assert.deepStrictEqual([await title(ana), await title(ben), await title(cy), await title()], ['Kitchen plans of the crew', 'Kitchen plans of the crew', null, null]);
+  } finally { pub.limitWith(null); await run('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+});
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log('publish: ' + passed + ' tests passed'); })();

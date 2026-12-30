@@ -127,7 +127,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (rows.length >= L) capped.u = true;
       return rows; };
     const intents = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
-      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2', mine)}) AS may
+      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body', me)}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2', mine)}) AS may
       FROM (SELECT p.id, ${tier} AS tier, ${brought} AS brought FROM mench.intents p WHERE (${where})${n.sql}${unheard} ORDER BY brought, ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
       if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };

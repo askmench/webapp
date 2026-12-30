@@ -112,3 +112,16 @@ test('an intent names no intent that is not open to its writer, by its hashtag o
   assert.deepStrictEqual([args[1], args[3], args[5]], [['plan', '5'], ['5'], 77]); assert.match(sql, /p\.creator = \$1 OR OPEN\(\$5\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.intent_in = \$6/, 'what the intent names already stays');
   const before = seen.length; await social([]).guard({ ...me, admin: true }, '#5'); await social([]).guard(me, 'No names here'); assert.strictEqual(seen.length, before);
 });
+test('a list that asks who may read an intent names it for that reader, so whoever may open it sees what it is', () => {
+  // TITLE(col) names no intent that has a limit, for anybody. In a question that knows its reader it is TITLE(col, me), or TITLE_PLAIN where the question itself keeps back what is not theirs
+  const fs = require('fs'), path = require('path'), bare = [];
+  for (const d of ['.', 'apps']) for (const f of fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.(?:test|page)\.js$/.test(f))) {
+    const lines = fs.readFileSync(path.join(__dirname, d, f), 'utf8').split('\n');
+    lines.forEach((l, i) => { if (/\bTITLE\('\w+\.body'\)/.test(l) && /\b(?:GRANTED|READABLE)\(/.test(l + (lines[i + 1] || ''))) bare.push(path.join(d, f) + ':' + (i + 1)); });
+  }
+  assert.deepStrictEqual(bare, []);
+});
+test('what is kept of a home page for whoever comes next is what a visitor may read, whoever asked first', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, 'server.js'), 'utf8'), kept = [...src.matchAll(/homeMemo\.set\(/g)].map(m => src.slice(m.index - 120, m.index));
+  assert.ok(kept.length > 1 && kept.every(x => /feed = await visitorsFeed\(/.test(x)), 'a list that names intents to one reader is kept for all of them'); assert.match(src, /const visitorsFeed = site => reader\.run\(\{ me: null \}, /);
+});

@@ -44,12 +44,12 @@ function world() {
 const freeHandle = async (run, name) => name.replace(/[^A-Za-z0-9]/g, '');
 // the apps that open on an intent or an entity: Documents on any intent, Tasks on a space
 const OPENERS = new Map([{ id: 44, handle: 'Documents', name: 'Documents', cover: 'far fa-file', asks: true, on: { intent: '/documents/{intent}' } }, { id: 2, handle: 'Tasks', name: 'Tasks', cover: 'far fa-check', members: true, on: { entity: '/tasks/@{entity}' } }].map(a => [a.id, a]));
-const INTENTS = { 500: { hashtag: 'HouseRules', open: true }, 501: { hashtag: 'PayNote', open: false, readers: [7, 11] }, 502: { hashtag: 'about', open: true }, 503: { hashtag: 'AnswerAGuest', open: true } };
+const INTENTS = { 500: { hashtag: 'HouseRules', open: true }, 501: { hashtag: 'PayNote', open: false, readers: [7, 11] }, 502: { hashtag: 'about', open: true }, 503: { hashtag: 'AnswerAGuest', open: true }, 504: { hashtag: 'S0123456789abcd', title: 'What I earn', open: false, readers: [9] } };      // (504: one with a limit, which has no hashtag of its own)
 // the module on a stand-in. `open`: which steps are open to whom ({ space: [ids] }); `runs`: who runs which site; `tabs`: the apps that are tabs of another
 function make(L, { open = {}, runs = {}, apps = APPS, intents = INTENTS, tabs = [], bare = [17, 503], keptTo = [] } = {}) {
   spaces.stub(SPACES, { admins: [HIM.id] }); const may = (x, me) => x.open || (!!me && x.readers.includes(me.id)), none = async (what, ids) => new Set(ids.filter(id => bare.includes(id)));
   return menu({ q: L.q, pool: L.pool, pub: { Say }, freeHandle, offer: async () => apps, openTo: async (a, me) => keptTo.includes(me.id), stands: async () => new Map(tabs), boss: async me => me.id === HIM.id, may: (step, me) => (open[step] || []).includes(me.id), runs: async (me, site) => (runs[me.id] || []).includes(site.id), as: async id => [HIM, OMAR, MAYA, PRIYA, TOMAS].find(x => x.id === id) || { id }, bare: none,
-    intents: async (ids, me) => L.S.links.filter(l => ids.includes(l.entity_in) && [PIN, BLOCK].includes(l.type) && l.intent_out && may(intents[l.intent_out], me)).map(l => ({ ...l, menu: l.entity_in, hashtag: intents[l.intent_out].hashtag, cover: '' })),
+    intents: async (ids, me, eyes) => L.S.links.filter(l => ids.includes(l.entity_in) && [PIN, BLOCK].includes(l.type) && l.intent_out && may(intents[l.intent_out], me)).map(l => ({ ...l, menu: l.entity_in, hashtag: intents[l.intent_out].hashtag, title: may(intents[l.intent_out], eyes) ? intents[l.intent_out].title : null, cover: '' })),
     intentOf: async (tag, me) => { const [id, x] = Object.entries(intents).find(([, x]) => x.hashtag.toLowerCase() === tag) || []; return x && may(x, me) ? { id: N(id), hashtag: x.hashtag, open: x.open } : null; },
     pins: opens({ opensOn: async () => OPENERS, entities: async ids => new Map(ids.map(id => L.S.entities.get(id)).filter(Boolean).map(u => [u.id, u])), fit: async (a, what, id) => what === 'intent' || SPACES.some(x => x.id === id), bare: none }) });
 }
@@ -224,6 +224,8 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
     assert.deepStrictEqual(await see(HIM, 'space:Night'), ['space', ['Calendar', 'Tasks'], ['Cleaners'], []]); assert.deepStrictEqual(await see(HIM, '@Tomas'), ['space', ['Calendar', 'Tasks'], ['Cleaners', 'Desk'], []]);
     assert.deepStrictEqual((await see(HIM, '@Omar')).slice(1), [[...EVERYONE, 'Calendar'], [], ['Cleaners']]); assert.strictEqual((await see(HIM, 'visitor'))[0], 'everyone');
     assert.strictEqual((await see(OMAR, '@Maya'))[0], 'space'); assert.match(await says(() => see(OMAR, '@Shervin')), /not yours to look at/); assert.strictEqual(n(), before);
+    // what a member pinned that only they may read is said to them by its words, and to who looks at their menu by its hashtag
+    await m.pin(GENIE, MAYA, { add: '#S0123456789abcd' }); assert.deepStrictEqual([(await m.ofMine(GENIE, MAYA)).list.pop().name, (await see(OMAR, '@Maya'))[1].pop()], ['What I earn', '#S0123456789abcd']);
   });
 
   await test('who may change a menu: a member their own pins and order; whoever was given Any Left Menu, any; anyone else by a step they were given, and only what is theirs', async () => {

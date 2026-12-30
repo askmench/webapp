@@ -6,7 +6,7 @@ const spaces = require('./spaces');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 // the reading rule as server.js has it
 const ID = require('./ids'), src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.'));
-const { GRANTED } = new Function('require', 'ID', 'NAMED', 'ALL_OF', cut + '\nreturn { GRANTED };')(name => name.endsWith('/spaces') ? spaces : require(name), ID, ID.INCLUDES_ANY, ID.INCLUDES_ALL);
+const { GRANTED, READABLE } = new Function('require', 'ID', 'NAMED', 'ALL_OF', cut + '\nreturn { GRANTED, READABLE };')(name => name.endsWith('/spaces') ? spaces : require(name), ID, ID.INCLUDES_ANY, ID.INCLUDES_ALL);
 
 test('whom a reader stands with is worked out once for a question, not once for an intent', () => {
   // walked for every intent, a count runs for up to an hour, and the site stops answering
@@ -109,6 +109,18 @@ async function whole(url) {
     is([await but(['canada'], ID.EXCLUDES_ALL, [T.cleaning, T.usa]), await but(['canada'], ID.EXCLUDES_ALL, [T.usa])], ['ana bo cy', 'ana bo cy'], 'only whoever is in all of them: fay and maya');
     is(await but(['canada'], ID.EXCLUDES_ALL, [T.usa, T.other]), 'ana bo cy fay', 'fay is in one of the two, maya in both');
     is(await but([], ID.EXCLUDES_ANY, [T.night]), '', 'an intent that only says who must not read it opens to nobody by that');
+    // whoever runs an intent, whom it names with _@, reads it whatever it says of who may. Whom its work is given to, with +@, reads it unless they are left out
+    const adds = async (p, how, who) => { await q(`INSERT INTO mench.links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, how, robot, who, p]); return p; }, runs = async (p, who) => opens(await adds(p, ID.GRANT, who));
+    is(await runs(await kept(ANY, [T.canada]), P.eve), 'ana bo cy eve fay maya', 'kept to a space she is not in');
+    is(await runs(await kept(ALL, [T.canada, T.usa]), P.eve), 'ana eve fay maya', 'to all of several');
+    is(await runs(await kept(ANY, [P.lou]), P.eve), 'eve lou', 'to somebody else');
+    is(await runs(await kept(ANY, [T.canada], [L.payroll]), P.eve), 'bo eve maya', 'to who runs its space');
+    is(await runs(await adds(await kept(ANY, [T.canada]), ID.EXCLUDES_ANY, T.night), P.cy), 'ana bo cy fay', 'one that leaves out a space he is in');
+    is(await runs(await adds(await kept(ANY, [T.canada]), ID.EXCLUDES_ANY, P.fay), P.fay), 'ana bo cy fay maya', 'or herself by name');
+    is(await runs(await adds(await adds(await kept(ANY, [T.canada]), ID.EXCLUDES_ALL, T.cleaning), ID.EXCLUDES_ALL, T.usa), P.fay), 'ana bo cy fay', 'or whoever is in all of several');
+    is([await opens(await adds(await kept(ANY, [T.canada]), ID.ENTITY_INCLUDE, P.eve)), await opens(await adds(await adds(await kept(ANY, [T.canada]), ID.EXCLUDES_ANY, T.night), ID.ENTITY_INCLUDE, P.cy))], ['ana bo cy eve fay maya', 'ana bo fay'], 'who does the work reads it, and does not where they are left out');
+    { const p = await runs(await kept(ANY, [T.canada]), P.eve), reads = async (id, a) => Number((await q(`SELECT count(*) AS n FROM mench.intents ${a} WHERE ${READABLE(id && { id }, a)}`))[0].n), all = Number((await q('SELECT count(*) AS n FROM mench.intents'))[0].n); let mine = 0; for (const r of await q('SELECT id FROM mench.intents ORDER BY id')) mine += (await opens(r.id)).split(' ').includes('eve');
+      is([p.includes('eve'), await reads(P.eve, 'p'), await reads(P.eve, 'b'), await reads(robot, 'p'), await reads(0, 'p')], [true, mine, mine, all, 0], 'and that is what a list asks of an intent: what opens to its reader, and what they wrote'); }
     // before Mench holds the list of those kinds, the list it is born with stands: a payroll is never an ordinary intent
     { const p = await kept(ANY, [T.ops], [L.payroll]), born = { ...L, onlywhorunstheteam: 0 };
       spaces.use({ q, idsOf: async () => born, admins, members: async () => [L.active], domains: L.domains, pulse: async () => 'gap' }); await spaces.now(); is(await opens(p), 'maya', 'nor in the gap before the list is written');

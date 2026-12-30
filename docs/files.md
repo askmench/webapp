@@ -38,7 +38,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
 - `rights.js` who may take a key action of the site: what only some members may do is an entity under `@KeyActions`, whoever an administrator placed under it may
   do it, and an administrator may do them all. Every gate asks it, `may(me, 'MayMergeEntities')` on the server and `given('MayMergeEntities')` on the page, and none asks for an
   administrator by itself. How: `#LetOnlySomeMembersDoAThing`.
-- `given.js` who the work of an intent is given to: `+@` (Entity Include), and `_@` (Admin Entity) as a task was given before. No intent names its own writer as its admin.
+- `given.js` who runs an intent, `_@` (Admin Entity), and reads it whatever it says of who may; and who its work is given to, `+@` (Entity Include), or `_@` as a task was given before. No intent names its own writer as its admin.
 - `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints, and the lock of what a connection holds of its service (`lock`, `unlock`).

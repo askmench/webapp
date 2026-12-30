@@ -423,7 +423,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   }
   // What a draft brings with it: the intents it leads to, the conversation it replies in, and every photo and video the three of them show (`d`: apps/7724804.js, refsOf)
   async function broughtBy(me, d) {
-    const them = await readers.everyone({ by: me.id, limits: d.limits, work: d.work, about: d.entities }), tree = d.leads.length ? await treeOf(me, { id: 0, leads: d.leads }, them) : { text: '', files: [], ids: [], intents: 0, levels: 0 };
+    const them = await readers.everyone({ by: me.id, limits: d.limits, work: d.work, runs: d.links.filter(l => N(l[0]) === GRANT).map(l => l[1]), about: d.entities }), tree = d.leads.length ? await treeOf(me, { id: 0, leads: d.leads }, them) : { text: '', files: [], ids: [], intents: 0, levels: 0 };
     const shown = d.entities.length ? await filesAmong(d.entities).catch(() => new Map()) : new Map(), files = [...[...shown.values()].slice(0, 12), ...tree.files];
     const over = d.replies.length ? await talk.read(me, d.replies[0], { from: true, them, also: d.replies.slice(1) }) : { intents: [], ids: [], depth: 0, passed: 0 };
     files.unshift(...over.intents.flatMap(n => n.files).filter(f => !files.some(x => x.handle === f.handle)));
