@@ -263,10 +263,12 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const titleOf = (x, l, minutes) => plain(fillTitle(format, { ...namesOf(x, l), hours: hoursOf(minutes) }));
     const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push(Sx('SayItsPeopleWereNotTold3da0', "#{}: its people were not told ({})", tag, String(e.message || e).slice(0, 80))); } };
     const one = async t => { const c = await tasks.one(site, me, t.hashtag).catch(() => null); return c && c.hashtag && !c.locked ? c : null; };
+    // a title, written on a task: whether it changed anything. One that comes out as the task said it already names nothing again, and is not counted
+    const entitle = async (tag, title) => dry || (await tasks.edit(site, me, { task: tag, title })).interactions > 0;
     // one left for a look is kept as the loop says too: named after the room it is for, wherever its guest was moved to, unless somebody gave it its title, and without what is left out
     const asSaid = async (t, x) => {
       const own = listingOf.get(t.listing), c = own ? await one(t) : null; if (!c) return; const at = { hashtag: t.hashtag, listing: own.title, day: t.day }, title = titleOf(x, own, minutesIn(c.text));
-      if (String(c.title || '').trim() !== title && !(await byHand(t.hashtag))) { if (!dry) await tasks.edit(site, me, { task: t.hashtag, title }); report.retitled.push(at); }
+      if (String(c.title || '').trim() !== title && !(await byHand(t.hashtag)) && await entitle(t.hashtag, title)) report.retitled.push(at);
       const src = await sourceOf(site, me, t.hashtag), lean = without(src, sites, heads()); if (src !== null && lean !== src && (dry || await rewrite(site, me, t.hashtag, lean))) report.leaner.push(at);
     };
     const roomDay = b => data.home(b.listing) + ' ' + b.out, dayTask = new Map();      // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
@@ -295,7 +297,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       // somebody gives it another: that one stays. One that is for several reservations is named after one of them
       const tp = await templateFor(l), min = minutesIn(task.text) || minutesIn((tp || {}).text), wants = xs.map(x => titleOf(x, l, min)), at = { hashtag: task.hashtag, listing: l.title, day: last.b.out };
       if (!wants.includes(String(task.title || '').trim()) && !(await byHand(task.hashtag))) {
-        try { if (!dry) await tasks.edit(site, me, { task: task.hashtag, title: wants[0] }); if (!after) report.retitled.push(at); }
+        try { if (await entitle(task.hashtag, wants[0]) && !after) report.retitled.push(at); }
         catch (e) { report.notes.push(Sx('SayItsTitleWasNotChanged5mwn', "#{}: its title was not changed ({})", task.hashtag, String(e.message || e).slice(0, 80))); }
       }
       // every step of its template: a step its template has that it lacks is added and the names its instructions leave open

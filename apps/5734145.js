@@ -167,12 +167,12 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   const runsSpace = async (me, u) => !!me && !!u && (await among([u.id])).size > 0 && (await spaces.of(me)).runs.has(N(u.id));
   const count = async me => { if (!me) return 0; const p = await spaces.now(); return [...(await spaces.of(me)).opens].filter(id => !p.byId.get(id).archived).length; };
   /* The teammates of these spaces, as People lists them beside the staff of a PMS: everyone with an account who is in one of them, or in one above or under it, of those this member opens.
-     [{ id, handle, name, cover, spaces: [their names], runs: whether this member runs one of those, runners: everybody who does }] */
+     [{ id, handle, name, cover, spaces: [their names], places: [each of those, with their role in it], runs: whether this member runs one of those, runners: everybody who does }] */
   const around = (p, id) => [id, ...spaces.above(p, id), ...spaces.under(p, id, true)];
   async function mates(me, list) {
     const p = await spaces.now(), how = await spaces.of(me), near = new Set([...list].map(N).filter(id => p.byId.has(id)).flatMap(id => around(p, id))), at = new Map();
     for (const id of near) if (how.opens.has(id) && !p.byId.get(id).archived) for (const who of p.byId.get(id).people.keys()) at.set(who, [...(at.get(who) || []), id]);
-    const who = await named(at.keys()); return [...at].filter(([id]) => who.has(id)).map(([id, ids]) => ({ ...who.get(id), spaces: ids.map(x => p.byId.get(x).name), runs: ids.some(x => how.runs.has(x)), runners: [...new Set(ids.flatMap(x => [...spaces.runners(p, x)]))] }));
+    const who = await named(at.keys()); return [...at].filter(([id]) => who.has(id)).map(([id, ids]) => ({ ...who.get(id), spaces: ids.map(x => p.byId.get(x).name), places: ids.map(x => ({ ...shown(p.byId.get(x)), role: p.byId.get(x).people.get(id) })), runs: ids.some(x => how.runs.has(x)), runners: [...new Set(ids.flatMap(x => [...spaces.runners(p, x)]))] }));
   }
   /* Who can read an intent kept to these spaces (New): how many, and who they are: placed in one of them, only in a space under,
      in a space above, signed up on its site, or an administrator of the whole site (`site`), who reads any intent they open. `only`:
