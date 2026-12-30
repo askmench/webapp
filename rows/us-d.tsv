@@ -149,7 +149,7 @@ OK|lost-cap|15 § 503a|?|
 OK|eject-inn|15 § 506||
 OR|lic-lodging|446.320;446.310||A traveler’s accommodation has two units or more in one place.
 OR|city-ban|197.175||
-OR|tax-lodging|320.305|?|
+OR|tax-lodging|320.305|1.5%|
 OR|ctax-yes|320.350||
 OR|coll-platform|320.305;320.300||A transient lodging intermediary collects it.
 OR|long-days|320.308|30 days in a row or more|
@@ -208,7 +208,7 @@ SD|leak-days|22-40-20|60 days|
 SD|rec-one|23A-35A-20||
 SD|mgr-estate|36-21A-6||
 SD|comp-none|62-3-11||
-SD|lost-cap|43-40-1;43-40-2|?|
+SD|lost-cap|43-40-1;43-40-2|$300|
 TX|lic-tax|TX 156.052||
 TX|city-ban|LG 211.003||
 TX|tax-lodging|TX 156.052;TX 156.001|6%|
