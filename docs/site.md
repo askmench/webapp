@@ -385,6 +385,24 @@ One page's own is the whole of its menu, so what is added to the default later d
 
 `GET /api/manage/menu/<entity|intent>/<name>` gives what the window offers, with how much each list holds; `POST` there takes `{ entries: [ids, in order] }` or `{ reset: true }`. Without a name both are about the default.
 
+**One line over each list searches it and adds to it** (`apps/3898679.listbar.js`, `apps/3898679.page.js`), the same on the page of an entity and of an intent, over every list but Context.
+
+- *Searching.* Plain words are looked for in the whole list, on the server: in what each entry is called, in an intent's words, writer and references, and in the value on the link that puts it there. Every word has to be there; `"two words"` stand together, `-word` leaves out, and a sign before a name is no part of it. The chips and the count follow. What a reader is not shown finds nothing: a limited intent they may not open is found by its hashtag alone, and a value kept from them not at all (`HIDDEN_VALUE` in `server.js` and `valuesOpen` in `apps/5736774.js` say in SQL what `hiddenValue` and `valueOpener` say of a row, so a change of one is a change of both). The words stand in the page's address after a `#`, which no server's log keeps.
+- *Adding.* The sign a line begins with says the type of link: chosen in the menu at its start, or typed. Behind it the names there are, by `GET /api/manage/add`, and behind a whole name the value of its link. A name nobody has is a new entity, or a new intent under its own title. `POST /api/manage/add` writes it. What may be added to which list, and in whose words the line then stands, is `LISTS` in `apps/3898679.listbar.js`:
+
+| Page | List | Takes | Where it is written |
+|---|---|---|---|
+| Entity | Followings, Followers | `@`, `+@` and every other sign under `@Follows` | a link between the two; whom a member follows, mutes or blocks is their own press |
+| Entity | Mentions | `#`, `;#`, `_#` … | the words of the intent that is picked: `;@Crew` |
+| Entity | Intents, Entities | a new one alone, on a member's own page | |
+| Intent | Next | `#` | its own words |
+| Intent | Next | `+#`, `!#` … | those of the intent that is picked, or a new one: `+#ThisIntent` |
+| Intent | Previous | the same two the other way round | |
+| Intent | Mentions | `@`, `;@`, `_@` … | its own words |
+
+- *Who may.* Whoever may change the words a line goes into: the intent's writer, whom it names as its administrator, whoever may change any (`apps/4592.js`, `writes`), and never what an AI model answered or a connection keeps. Between two entities whoever may take `@MayPlaceEntities`, and a member where both are their own. Views, Ideas and Follows are searched and take nothing.
+- *A list with nothing in it* is not among the tabs. For whoever may add to it a + stands at their end, and opens it.
+
 **Every kind of link between two entities is seen on the page of both**, and none stands on Mench that no page shows. Followings and Followers hold the kinds Mench places under those two entries and every other kind under `@Follows` that it does not hide (`sideTypes` in `server.js`), so a new kind is seen from its first day. A line says the place its link holds in a list sorted by hand (Interaction Number: the spaces under a space, the entries of a menu), and at the foot an administrator reads which kinds the list still leaves out, such as the ones an app keeps to itself, each leading to its interactions in History.
 
 `GET /api/legend` answers all the words the pages borrow. Those that every page needs also come with it, as `/words.js` (`window.MENCH_WORDS`), and an app's own at the beginning of its code, so a menu is named from its first moment. Each is asked for by a version made of what it says, so a browser keeps it until something in it changes, and a rename is taken anew only by what says that name.

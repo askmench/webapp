@@ -327,6 +327,14 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   // What an imported object found by search is called (its title field, as the member's connections hold it), and which window
   // opens it: a listing, a booking, a person
   const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners'], IMPORTED = /^S[0-9a-f]{14}$/;
+  const titleFields = async () => { const E = await pms.engine.ids(); return ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean); };
+  // The other way round: the ones that are called so, for whoever may read what they are called. `like`: a pattern in small letters; `most`: how many at the most
+  async function importedBy(like, me, most) {
+    if (!me || me.viaKey || me.viaLoop) return [];
+    await privateFields(); const all = may(me, 'MayReadPrivateValues'), keepers = all ? [] : await portfolio.keepersOf(me).catch(() => []); if (!all && !keepers.length) return [];
+    const titles = await titleFields().catch(() => []); if (!titles.length) return [];
+    return (await mench.links(q, { entity_in: titles, entity_out: mench.SOME, alone: true, ...(all ? {} : { creator: keepers }), if: `${SAYS('l')} AND lower(l.value) LIKE :like`, given: { like } }, 'DISTINCT l.entity_out AS id', '', most)).map(r => Number(r.id));
+  }
   async function importedNames(rows, me, all = false) {
     const objs = rows.filter(r => IMPORTED.test(r.handle));
     if (!objs.length || !me) return;
@@ -334,8 +342,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // who may read private values, signed in on the site, reads every connection's; anyone else, the connections they read
     const keepers = all && !me.viaKey && !me.viaLoop ? (await mench.links(q, { entity_out: objs.map(r => Number(r.id)), alone: true }, 'DISTINCT creator')).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
     if (!keepers.length) return;
-    const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);
-    const links = await mench.links(q, { entity_out: objs.map(r => Number(r.id)), entity_in: [...titles, ...privateValues.kinds.keys()], creator: keepers, alone: true }, 'entity_in, entity_out, value');
+    const titles = await titleFields(), links = await mench.links(q, { entity_out: objs.map(r => Number(r.id)), entity_in: [...titles, ...privateValues.kinds.keys()], creator: keepers, alone: true }, 'entity_in, entity_out, value');
     for (const r of objs) {
       const its = links.filter(l => Number(l.entity_out) === Number(r.id));
       const t = titles.map(f => its.find(l => Number(l.entity_in) === f && l.value)).find(Boolean), k = its.map(l => privateValues.kinds.get(Number(l.entity_in))).find(Boolean) || '';
@@ -349,6 +356,6 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm') AS at`);
     Object.assign(searching, { ready: x.words, trgm: x.at || '', fuzzy: !!x.at && x.near, values: !!x.at && x.vals });
   }
-  return { IMPORTED, importedNames, searchReady, search, searchGuide };
+  return { IMPORTED, importedNames, importedBy, searchReady, search, searchGuide };
 };
 Object.assign(module.exports, { BROUGHT, after });

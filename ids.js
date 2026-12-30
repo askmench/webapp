@@ -66,7 +66,7 @@ const WORDS = {
   Skip: ID.SKIP, Required: ID.REQUIRED, TreeMap: ID.TREE_MAP, Youre100Done: 14730, Back: 12991, Save: ID.SAVE, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: ID.EMAIL,
   Phone: ID.PHONE, intents: ID.INTENT, entities: ID.ENTITY, nodes: ID.NODES, links: ID.LINKS, removal: ID.REMOVAL, memory: 4527, Followings: ID.FOLLOWINGS,
   Followers: ID.FOLLOWERS, Views: ID.VIEWS, Mentions: ID.MENTIONS, Ideas: ID.IDEAS, Follows: ID.FOLLOWS, Quoted: ID.REPLIES, entitycover: 6198, interactionvalue: ID.INTERACTION_VALUE,
-  interactionnumber: ID.INTERACTION_NUMBER, interactiontype: ID.INTERACTION_TYPE, interactionup: ID.INTERACTION_UP, interactiondown: ID.INTERACTION_DOWN, ApplyChanges: 14039, EntityAdd: 14421, Updated: 14424,
+  interactionnumber: ID.INTERACTION_NUMBER, interactiontype: ID.INTERACTION_TYPE, interactionup: ID.INTERACTION_UP, interactiondown: ID.INTERACTION_DOWN, ApplyChanges: 14039, Updated: 14424,
   LinkEntity: 26013, Unlink: ID.UNLINK, FilterBy: 32599, SortBy: 32598, ExcludesAny: ID.EXCLUDES_ANY, VoteUp: ID.LIKE, Follow: ID.FOLLOW,
   Subscribe: ID.SUBSCRIBE, Mute: ID.MUTE, Block: ID.BLOCK, ReportEntity: ID.REPORT_ENTITY, ReportIntent: ID.REPORT_INTENT, PublicReply: ID.REPLY, CommunityNotes: ID.WARNING
 };

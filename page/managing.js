@@ -18,7 +18,7 @@
     : does === 'duplicate' ? (c.intent ? given('MayChangeIntents') || !!c.mine : !!c.entity && given('MayPlaceEntities'))        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may place one where the other stands
     : does === 'removeEntity' ? !!c.entity && !c.own && (given('MayRemoveEntities') || !!c.made)      // whoever was given it; or whoever made it (a photo they sent), which the server checks again
     : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (given(does === 'removeIntent' ? 'MayRemoveIntents' : 'MayChangeIntents') || !!c.mine)
-    : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') : given('MayRemoveIntents') && !!c.view)
+    : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') || !!c.ours : given('MayRemoveIntents') && !!c.view)      // (ours: between two entities that are theirs)
     : does === 'history' ? given('MayReadHistory') && (!!c.link || !!c.intent || !!c.entity)
     : does === 'loginAs' ? !!c.entity && !c.own && given('MayLogInAs') && !ME.viaKey           // Login As: on another entity (the server asks again)
     : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (this member may take that key action, and change the entity and an intent that references it)

@@ -23,7 +23,9 @@
    Who changes one: whoever the Editor lets change the intent (`source` hands its words to nobody else), and whoever the intent itself names as its admin, with _@ (`runs`). A task is
    changed by its creator and by whoever runs its space, however it names the people it is given to (apps/3897375.js). The words are read, the one line is written anew, and the whole goes through the one way every intent is written (`write`), so whatever holds for an edit holds here. It touches the link
    of that line and no other (`only`, publish.js): an old intent whose words and links differ keeps both as they are. What a connection keeps is not changed here: the next reading of its app would put it back. Nor is what an AI model answered: what it took stands in
-   it, and a member's total is the sum of that. */
+   it, and a member's total is the sum of that.
+
+   A new line, which names an entity or another intent, is written the same way and by the same people (`add`): from the line over each list of an intent's page (apps/3898679.listbar.js). */
 const mench = require('../interactions'), { may, mayAll } = require('../rights');
 const Sx = require('../say');
 const Mench = require('../engine/mench.js'), entities = require('../entities');
@@ -81,11 +83,11 @@ function told(F, body, edits = false) {
 const without = (rows, at) => [...rows.slice(0, at), ...rows.slice(at + 1)].join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
 
 /** @param {{ q: Mench.Query, pub: any, made: (what: string, make: () => Promise<any>) => Promise<any>, idsOf: (q: Mench.Query, handles: string[]) => Promise<Record<string, number>>, source: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>,
-      read: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>, write: (site: any, me: any, body: { text: string, edit: string }, how: { settled: boolean, only: number[] }) => Promise<any>, again: (id: number) => Promise<any>,
-      runs: (me: any, intent: any) => Promise<boolean>, leads: (me: any, ids: number[]) => boolean, opened: (rows: any[], me: any) => Promise<Set<string>>, models: () => Promise<Set<number>> }} x
+      read: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>, write: (site: any, me: any, body: { text: string, edit: string }, how: { settled: boolean, only: any, first?: (run: Mench.Query) => Promise<string> }) => Promise<any>, again: (id: number) => Promise<any>,
+      runs: (me: any, intent: any) => Promise<boolean>, leads: (me: any, ids: number[]) => boolean, limited?: (id: number) => Promise<boolean>, opened: (rows: any[], me: any) => Promise<Set<string>>, models: () => Promise<Set<number>> }} x
       source, read: the words of an intent, for whoever may edit it and for whoever may read it; write: an edit, `settled` where who may make it was settled here, `only` the entities its line speaks of; again: how the intent stands now, for its reader;
-      runs: whether somebody runs an intent: one that names them as its admin, or a task of a space they run; leads: whether they run one of these entities; opened: which of these limited intents a member reads by their own right; models: the AI models, by their numbers */
-module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads, opened, models }) => {
+      runs: whether somebody runs an intent: one that names them as its admin, or a task of a space they run; leads: whether they run one of these entities; limited: whether an intent is open to some alone; opened: which of these limited intents a member reads by their own right; models: the AI models, by their numbers */
+module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads, limited = async () => false, opened, models }) => {
   const { Say, Refuse } = pub, PLACED = [INCLUDE, PIN];
   /** @returns {Promise<Fields>} */
   const known = () => made('the fields of an intent', async () => {
@@ -130,6 +132,35 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
     return F.loops && (await mench.links(q, { intent_in: s.id, entity_in: F.loops }, '1', '', 1)).length ? null : { ...s, creator: N(p.creator) };
   }
 
+  // The words of an intent, for whoever may change its lines: whom the Editor gives them, and whom it names as its admin; never what an AI model answered
+  async function words(/** @type {any} */ site, /** @type {string} */ tag, /** @type {any} */ me, /** @type {Fields} */ F) {
+    /** @type {any} */ const s = /^[A-Za-z0-9]{1,55}$/.test(tag) ? await source(site, tag, me) || await ran(site, tag, me, F) : null;
+    if (!s || (await models()).has(N((await mench.intents(q, { id: s.id }, 'creator'))[0].creator))) throw new Refuse(Sx('SayNotYoursToChange', "Not yours to change"));
+    return s;
+  }
+  const kept = async (/** @type {any} */ id, /** @type {Fields} */ F) => !!F.print && (await mench.links(q, { intent_in: id, entity_in: F.print }, '1', '', 1)).length > 0, KEPT = () => new Say(Sx('SayTheConnectionThatBroughtThisIntentInKeepsItC94sn', "The {connection} that brought this {intent} in keeps it: change it where it came from"));
+  /** Whether this member may change the lines of an intent, without reading it: what a page asks before it offers them to @param {any} me @param {{ id: any, creator: any }} row @returns {Promise<boolean>} */
+  async function writes(me, row) {
+    if (!me || me.viaKey || (await models()).has(N(row.creator))) return false;
+    const F = await known(); if (await kept(row.id, F)) return false; if (N(row.creator) === me.id) return true;
+    if (F.loops && (await mench.links(q, { intent_in: row.id, entity_in: F.loops }, '1', '', 1)).length) return mayAll(me);      // (a loop does what it says with the rights of whoever wrote it)
+    return may(me, 'MayChangeIntents') && (!(await limited(N(row.id))) || (await opened([row], me)).has(String(row.id))) || runs(me, row).catch(() => false);
+  }
+
+  /** A line more in an intent, under everything it says: `;@NightCrew`, `#TheNextOne`, `@DueDate 2027-01-05`. It adds its link, and no other link of the intent moves.
+      line: { mark: the sign it is written with, name: the handle or the hashtag, entity or intent: its number, value }. Of something new: `makes`, the title of the intent that begins under that hashtag;
+      or `first`, which makes the entity in the same change and gives back { id, handle }
+      @param {any} site @param {any} me @param {string} tag @param {any} line */
+  async function add(site, me, tag, line) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const F = await known(), s = await words(site, String(tag ?? '').replace(/^#/, ''), me, F); if (await kept(s.id, F)) throw KEPT();
+    const f = line.entity ? F.of.get(N(line.entity)) : null, given = clean(line.value), /** @type {{ value?: string, no?: string }} */ got = f ? fits(f, given, line.called || line.name) : { value: given }; if (got.no) throw new Say(got.no);
+    const t = await pub.types(q); if (Mench.tokenize(' ' + got.value)[0].segs.some((/** @type {any} */ x) => x.ref && !!t.ref[x.sign] && t.ref[x.sign].has(x.prefix))) throw new Say(Sx('SayAValueHereCannotNameAnEntityOrAnIntentChange3e7t', "A value here cannot name {an entity} or {an intent}: \"{}\". Change that line in the {Editor}", String(got.value).slice(0, 80)));
+    const text = (/** @type {string} */ name) => String(s.text).replace(/\r/g, '').replace(/\s+$/, '') + '\n' + line.mark + name + (got.value ? ' ' + got.value : ''), only = { entities: line.entity ? [N(line.entity)] : [], intents: line.intent ? [N(line.intent)] : [], makes: line.makes ? { [line.name.toLowerCase()]: line.makes } : {}, adds: true };
+    const done = await write(site, me, { text: text(line.name), edit: String(s.id) }, { settled: !!s.creator, only, ...(line.first ? { first: async run => { const u = await line.first(run); only.entities.push(N(u.id)); return text(u.handle); } } : {}) });
+    return { ...done, id: s.id, hashtag: s.hashtag };
+  }
+
   /** One line of an intent changed. body: { intent, field, nth, was } name the line: the intent's hashtag, the handle its line opens with, which of the lines of that field it is, and what it said. And one of
         value: '2027-01-05'     what it says from now on
         gone: true              the line is taken out; what comes back says where it stood (`at`)
@@ -138,11 +169,10 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
       @param {any} site @param {any} me @param {any} body */
   async function change(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const tag = String(body.intent ?? '').replace(/^#/, ''), F = await known(), /** @type {any} */ s = /^[A-Za-z0-9]{1,55}$/.test(tag) ? await source(site, tag, me) || await ran(site, tag, me, F) : null;
-    if (!s || (await models()).has(N((await mench.intents(q, { id: s.id }, 'creator'))[0].creator))) throw new Refuse(Sx('SayNotYoursToChange', "Not yours to change"));
+    const F = await known(), s = await words(site, String(body.intent ?? '').replace(/^#/, ''), me, F);
     const entity = async (/** @type {any} */ h) => { const [u] = /^@?[A-Za-z0-9]{1,55}$/.test(String(h ?? '')) ? await mench.entities(q, { named: String(h).replace(/^@/, '') }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; return u ? { id: N(u.id), handle: u.handle, name: u.name, f: F.of.get(N(u.id)) } : null; };
     const u = await entity(body.field), f = u && u.f; if (!u || !f) throw new Say(Sx('SayIsNoFieldWhoseValueCanBeChangedHereOpenTheEd4mva', "@{} is no field whose value can be changed here. Open the {Editor}", String(body.field || '').replace(/^@/, '').slice(0, 55)));
-    if (F.print && (await mench.links(q, { intent_in: s.id, entity_in: F.print }, '1', '', 1)).length) throw new Say(Sx('SayTheConnectionThatBroughtThisIntentInKeepsItC94sn', "The {connection} that brought this {intent} in keeps it: change it where it came from"));
+    if (await kept(s.id, F)) throw KEPT();
     const t = await pub.types(q), typed = (/** @type {string} */ sign, /** @type {string} */ prefix) => !!t.ref[sign] && t.ref[sign].has(prefix), rows = String(s.text).replace(/\r/g, '').split('\n');
     /** @type {string} */ let text; let at = -1; const only = [u.id];
     if (body.on !== undefined) {
@@ -172,6 +202,6 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
     const done = await write(site, me, { text, edit: String(s.id) }, { settled: !!s.creator, only });
     return { ok: true, interactions: done.interactions || 0, hashtag: s.hashtag, ...(body.gone === true ? { at } : {}), ...(await again(s.id)) };
   }
-  return { known, theirs, options, change };
+  return { known, theirs, options, change, writes, add };
 };
 Object.assign(module.exports, { KIND, MONEY, units, fits, told, without });

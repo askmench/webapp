@@ -163,6 +163,9 @@ module.exports = {
     { handle: 'MayMakeApps', name: 'Make {Apps}', cover: 'far fa-cube', named: 'apps', under: [['KeyActions', 35]], bio: 'Make {an app} without code, in the window New {App}: what it is called, what each thing in it says, and who may open it. It stands in {Apps} for everybody at once, or for one {space}.' },
     { handle: 'FieldsOfANewApp', name: 'Fields of a New {App}', cover: 'far fa-hashtag', named: 'apps', under: [['IntentLimits', 45, '20']], bio: 'How many fields the window that makes {an app} takes, and how many answers a choice there may have.' },
     { handle: 'CharactersInTheNameOfAField', name: 'Characters in the Name of a Field', cover: 'far fa-hashtag', under: [['IntentLimits', 46, '60']], bio: 'How long the name of a new {app} may be, and that of each thing it asks.' },
+    // the line over each list on the page of an entity and of an intent (apps/3898679.listbar.js)
+    { handle: 'WordsLookedForInAList', name: 'Words Looked for in a List', cover: 'far fa-magnifying-glass', under: [['IntentLimits', 56, '8']], bio: 'How many words of a search in one list are looked for: each has to be there. What is typed after them is left aside.' },
+    { handle: 'CharactersLookedForInAList', name: 'Characters Looked for in a List', cover: 'far fa-hashtag', under: [['IntentLimits', 57, '120']], bio: 'How long a search in one list may be.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
   /** @type {any[][]} */ links: [
@@ -243,5 +246,7 @@ module.exports = {
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
     // what is chosen of the menu of a page (apps/31916.js)
     { key: 'ChooseWhatAPageShows', title: 'Choose what the page of {an entity} or {an intent} shows', words: 'Under every {entity} and every {intent} stands a row of lists, one for each kind of {link} it has: whom it follows and who follows it, what comes next and what came before, its mentions, its views.\nOn the page of one you made or run, press the three dots and choose Customize Menu. Carry a list up or down, and switch off the ones that do not belong there. The page opens on the first that holds something. Nothing is hidden by it: a list that is left out still opens at its address, for whoever may read it. Reset to default gives the page the menu every other has.', refs: ['CustomizeMenu'], after: 'MakeMenchYourOwn' },
+    // the line over a list (apps/3898679.listbar.js)
+    { key: 'SearchAListAndAddToIt', title: 'Search a list and add to it, in one line', words: 'Over every list on the page of {an entity} and of {an intent} stands one line.\nPlain words search the whole list as you type: what each is called, what {an intent} says, and the value on its {link}, where you may read it. A minus before a word leaves it out, and quotes keep words together.\nPress + to add to the list, or type its sign yourself: @ for {an entity}, # for {an intent}, and before it the mark of the kind of {link} it is to be. Begin a name, pick it, and write a value behind it where it has one. A name nobody has yet makes a new {entity} or a new {intent}.\nIt offers what you may add: to what is yours, to what you run, and an answer to {an intent} of anybody.\nWhere a page has a list with nothing in it, the + behind the last list opens it.', after: 'SeeAllThatIsLinked' },
   ]
 };

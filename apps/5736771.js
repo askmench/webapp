@@ -2,13 +2,14 @@
 // Everything the page of an intent shows: its words, the intents inside it, where it leads next, and each kind of link it has.
 'use strict';
 const mench = require('../interactions'); const { may } = require('../rights');
-const born = require('../born'), conversation = require('./7723776.conversation'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish');
+const born = require('../born'), conversation = require('./7723776.conversation'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish');
 
-module.exports = ({ context, agree, story, pageMenu, APPS_HOME, CARD, COUNTS_ONLY, EVERY_LIST, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
+module.exports = ({ context, listBar, agree, story, pageMenu, APPS_HOME, CARD, COUNTS_ONLY, EVERY_LIST, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named, present, q, quiet,
-  opens, readers, social, typesNow, under, viaOf }) => {
-  // One intent, with the lists of its menu (see below). `tab` is an entry's handle, as in ?links=NextIntents.
-  async function intent(site, tag, me, tab, before, only) {
+  opens, READABLE, readers, social, typesNow, under, viaOf }) => {
+  // One intent, with the lists of its menu (see below). `tab` is an entry's handle, as in ?links=NextIntents. `find`: what is looked for in that list, `alone`: the list and nothing beside it,
+  // `first`: the link that stands first in it, which was added just now: the line over the list (apps/3898679.listbar.js).
+  async function intent(site, tag, me, tab, before, only, { find = '', alone = false, first: added = '' } = {}) {
     const mine = me ? me.id : 0, all = may(me, 'MayOpenLimitedIntents');      // `all`: any intent is open to this reader, whoever it is limited to
     // An intent's id in place of its hashtag (/7687579): it leads to the intent's own address. A hashtag always holds a
     // letter, so a number is never one. An intent the reader may not open is not named: its hashtag could say what it is
@@ -25,7 +26,7 @@ module.exports = ({ context, agree, story, pageMenu, APPS_HOME, CARD, COUNTS_ONL
       const now = await formerly('#', tag); return now ? { moved: now } : null;
     }
     if (!p.open && !p.granted && Number(p.creator) !== mine && !all) return { locked: true, hashtag: p.hashtag };
-    const every$ = tab === EVERY_LIST, quick = tab === COUNTS_ONLY || every$;           // a glance: only the entries of its menu and their counts. Or every list it could show, for whoever chooses among them
+    const every$ = tab === EVERY_LIST, lone = alone && !!tab, quick = tab === COUNTS_ONLY || every$ || lone;           // a glance: only the entries of its menu and their counts. Or every list it could show, for whoever chooses among them. Or one list by itself, as its line searches it
     const [card] = quick ? [null] : await present([p], { embeds: tab === INSIDE_LINES ? 'lines' : tab === INSIDE_ALL ? 'all' : 'page' });
     if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the intent alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
     const nexts = quick ? [] : await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: T.next, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`, listOrder.LEADS('l'));
@@ -58,18 +59,21 @@ module.exports = ({ context, agree, story, pageMenu, APPS_HOME, CARD, COUNTS_ONL
     const heard = (part, type) => `SELECT ${part} AS part, l.id, l.type, p.id AS other, l.id AS place FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND ${IDEA} AND l.type ${type} ${T.next} AND ${MAY}${QUIET}`;
     const names$ = (part, type) => `SELECT ${part} AS part, l.id, l.type, l.intent_out AS other, -row_number() OVER (ORDER BY ${listOrder.LEADS('l')}) AS place FROM mench.links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND ${IDEA} AND l.type ${type} ${T.next}`;
     const both = (first, then) => `(${first} UNION ALL ${then}) l WHERE $3::bigint[] IS NOT NULL`;
+    // What the words of a search are looked for in, as SQL (apps/3898679.listbar.js): of an intent its words, where this request opens them, else its hashtag alone, and of a link the value this list shows of it
+    const other = w => `EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = l.other AND CASE WHEN ${opens() ? 'true' : READABLE(me)} THEN ${intentHolds('p', w)} ELSE p.hashtag ILIKE ${w.like} END)`, value = (w, may = true) => (shut || !may ? 'false' : `(l.value !~ '${NOISE.source}' AND ${valueHolds('l.value', w)})`);
+    const ends = w => `EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND ${entityHolds('o', w)}) OR EXISTS (SELECT 1 FROM mench.intents y WHERE y.id = l.intent_out AND y.id <> $1 AND y.hashtag ILIKE ${w.like})`;
     const KNOWN = {
-      [at.nextintents]: { open: true, shape: 'next', types: () => kindTypes('ideas'), from: both(heard(0, '<>'), names$(1, '=')), byNum: true },
-      [at.previousintents]: { open: true, shape: 'previous', types: () => kindTypes('ideas'), from: both(names$(0, '<>'), heard(1, '=')), byNum: true },
-      [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.entities u ON u.id = coalesce(l.entity_in, l.creator) WHERE l.intent_in = $1 AND l.type = ANY($2) AND l.entity_out IS DISTINCT FROM ${Number(at.pagemenu) || 0} AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' },      // (what its own menu holds is no view of it)
-      [K.follows]: { shape: 'views', closed: true, types: async () => [social.TYPE.follow], from: `mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_out = $1 AND l.intent_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${every}`, at: 'l.id' } };
+      [at.nextintents]: { open: true, shape: 'next', holds: other, types: () => kindTypes('ideas'), from: both(heard(0, '<>'), names$(1, '=')), byNum: true },
+      [at.previousintents]: { open: true, shape: 'previous', holds: other, types: () => kindTypes('ideas'), from: both(names$(0, '<>'), heard(1, '=')), byNum: true },
+      [K.mentions]: { open: true, shape: 'mentions', holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [K.views]: { shape: 'views', holds: w => `(${entityHolds('u', w)} OR ${ends(w)} OR ${value(w, every)})`, types: () => kindTypes('views'), from: `mench.links l JOIN mench.entities u ON u.id = coalesce(l.entity_in, l.creator) WHERE l.intent_in = $1 AND l.type = ANY($2) AND l.entity_out IS DISTINCT FROM ${Number(at.pagemenu) || 0} AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' },      // (what its own menu holds is no view of it)
+      [K.follows]: { shape: 'views', holds: w => entityHolds('u', w), closed: true, types: async () => [social.TYPE.follow], from: `mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_out = $1 AND l.intent_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${every}`, at: 'l.id' } };
     // its Context, which the page asks for when it is opened (apps/7723776.js)
     const ctx = tab === COUNTS_ONLY || shut ? 0 : await context.tabOf(0); if (ctx) KNOWN[ctx] = { open: true, shape: 'context', types: () => [] };
     // Every entry is open to whoever can open the intent, with the types Mench hides (@HiddenLinks) left out; its
     // author and whoever may read private values read all of it.
     // an entry is asked for by the handle it has on Mench today, or by its name; the names older addresses used still lead to the entry they became
-    const OLD = { refs: at.nextintents, by: at.nextintents, replies: at.nextintents, references: at.nextintents, quoted: at.nextintents, quotes: at.nextintents, activity: K.views }, asked = quick ? '' : String(tab || '').toLowerCase(), isAsked = t => !!asked && ((t.key || t.handle).toLowerCase() === asked || String(t.name).toLowerCase() === asked || t.id === OLD[asked]);
+    const OLD = { refs: at.nextintents, by: at.nextintents, replies: at.nextintents, references: at.nextintents, quoted: at.nextintents, quotes: at.nextintents, activity: K.views }, asked = quick && !lone ? '' : String(tab || '').toLowerCase(), isAsked = t => !!asked && ((t.key || t.handle).toLowerCase() === asked || String(t.name).toLowerCase() === asked || t.id === OLD[asked]);
     // a copy of each entry for this request: the list itself is shared by every request, and two pages read at once must
     // not write their own intent, types or arguments onto the same entry (a page could then be given another's list)
     const chose = every$ ? { entries: await pageMenu.offers('intent') } : await pageMenu.of('intent', p.id), menu = chose.entries.filter(e => KNOWN[e.id]).map(e => ({ ...e }));
@@ -80,49 +84,55 @@ module.exports = ({ context, agree, story, pageMenu, APPS_HOME, CARD, COUNTS_ONL
       e.types = await k.types();
       e.hidden = e.types.filter(t => HIDE.has(t));
       if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === at.nextintents && marks.includes(T.startEntity)));      // (the steps of a walk are met one at a time: apps/7766231.js)
-      e.args = [p.id, e.types, LIMITS]; counts[e.id] = e.id === ctx ? null : await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
+      e.args = [p.id, e.types, LIMITS]; counts[e.id] = e.id === ctx || lone ? null : await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
     }
     const tells = new Map(await Promise.all([at.nextintents, at.previousintents, K.follows].map(async id => [Number(id), await pageMenu.holds('intent', id)])));      // (the others say of themselves what they list)
-    const tabs = menu.filter(e => every$ || counts[e.id] === null || counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: tells.get(e.id) || e.about, count: counts[e.id],
+    // a list with nothing in it, for whoever may add to it: its page offers it, and it opens at its address with the line to add the first (apps/3898679.listbar.js)
+    const paging = /^(o?\d{1,18})$/.test(before || ''), empty = quick || !me || paging ? [] : await listBar.empties('intent', me, p, menu.filter(e => counts[e.id] === 0));
+    const tabs = menu.filter(e => every$ || counts[e.id] === null || counts[e.id] > 0 || (isAsked(e) && empty.includes(e))).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: tells.get(e.id) || e.about, count: counts[e.id],
       closed: !!KNOWN[e.id].closed || (every && e.types.length > 0 && e.hidden.length === e.types.length), partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));
     if (every$) return { id: Number(p.id), name: '#' + p.hashtag, tabs, customizes: await pageMenu.mayOf('intent', me, p) };
-    if (quick) return { tabs };
-    const paging = /^(o?\d{1,18})$/.test(before || '');
+    if (quick && !lone) return { tabs };
     const order = chose.own ? [] : (await under(LEGEND.intentOrder)).map(x => x.id), first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
     const now = tabs.find(isAsked) || first;
-    const list = { tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, shape: '', rows: [], intents: [], more: null, only: null, types: [] };
+    const list = { tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, shape: '', rows: [], intents: [], more: null, only: null, types: [], empty: empty.length ? empty.filter(e => !tabs.some(t => t.id === e.id)).map(e => ({ key: e.handle, name: e.name, cover: e.cover })) : undefined };
     if (now && now.id === ctx) list.shape = 'context'; else if (now) {
       const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
       list.shape = k.shape;
+      // the line over it (apps/3898679.listbar.js): what this reader may add to this list. And what is looked for in it, which narrows all that is read of it from here on
+      if (!paging && !lone) list.takes = (await listBar.takes('intent', now.id, me, p)) || undefined;
+      const cut$ = find ? await listBar.finds(find, k.holds, me, e.args.length) : null, looked = cut$ ? cut$.sql : '', args = cut$ ? [...e.args, ...cut$.args] : e.args; if (cut$) list.find = find; if (added) list.just = added;
       // Views open on Start when there are any: where a reader began says the most. "All" is still there to press.
-      const startFirst = k.shape === 'views' && now.id === K.views && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;
+      const startFirst = k.shape === 'views' && now.id === K.views && !paging && !cut$ && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;
       const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
       list.only = pick;
       const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
-      const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND l.id < ${before}` : '');
-      const ORDER = k.shape === 'next' || k.shape === 'previous' ? `ORDER BY l.part, l.place DESC LIMIT ${PER + 1} OFFSET ${skip}` : k.byNum ? `ORDER BY ${listOrder.LEADS('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
+      const cut = looked + (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND l.id < ${before}` : '');
+      const lead = added && k.byNum ? `(l.id = ${added}) DESC, ` : '', ORDER = k.shape === 'next' || k.shape === 'previous' ? `ORDER BY ${lead}l.part, l.place DESC LIMIT ${PER + 1} OFFSET ${skip}` : k.byNum ? `ORDER BY ${lead}${listOrder.LEADS('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
       const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
       // a value on a link is the member's own (what they answered, a name they gave): read by its author and whoever may read private values
       const TIME = `(SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
-      if (!paging) list.types = (await counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args) || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
+      if (!paging) list.types = (await counted(`SELECT l.type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, args) || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
+      if (cut$ && !paging) list.found = list.types.filter(t => !pick || t.id === pick).reduce((n, t) => n + t.count, 0);
       if (k.shape === 'next' || k.shape === 'previous') {
-        const on = page(await q(`SELECT l.id, l.type, l.part, l.other FROM ${k.from}${cut} ${ORDER}`, e.args)), says = k.shape === 'next' ? on.filter(r => !Number(r.part)) : [], rest = on.filter(r => !says.includes(r));
+        const on = page(await q(`SELECT l.id, l.type, l.part, l.other FROM ${k.from}${cut} ${ORDER}`, args)), says = k.shape === 'next' ? on.filter(r => !Number(r.part)) : [], rest = on.filter(r => !says.includes(r));
         // the intents that answer this one, as the intents they are
-        const only = says.length === 1 && !paging && !pick && list.types.reduce((n, t) => n + (t.id === T.next ? 0 : t.count), 0) === 1, by = new Map(says.map(r => [Number(r.other), r]));
+        const only = says.length === 1 && !paging && !pick && !cut$ && list.types.reduce((n, t) => n + (t.id === T.next ? 0 : t.count), 0) === 1, by = new Map(says.map(r => [Number(r.other), r]));
         if (says.length) list.intents = (await present((await mench.intents(q, { id: [...by.keys()], given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)).sort((a, b) => says.indexOf(by.get(Number(a.id))) - says.indexOf(by.get(Number(b.id)))).map(r => ({ ...r, link: by.get(Number(r.id)).id, via: by.get(Number(r.id)).type })), { embeds: only ? 'only' : 'else' })).map(c => ({ ...c, pinned: false, only: only || undefined }));
         // and a line for each of the others. One this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
         const got = new Map((rest.length ? await mench.intents(q, { id: rest.map(r => r.other), given: { limits: LIMITS } }, `p.id, p.hashtag, ${TITLE('p.body', me)} AS title, ${all ? 'true' : `(${OPEN.replace('$L', ':limits')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`} AS may`) : []).map(r => [Number(r.id), r]));
         const since = new Map((rest.length ? await mench.interactions(q, { id: rest.map(r => r.id) }, 'id, time') : []).map(r => [Number(r.id), r.time])), names = await lookup([...got.values()].filter(r => r.may).map(r => r.title)), bare = await leftmenu.viewless(q, 'intent', [...got.keys()]);
         list.rows = rest.filter(r => got.has(Number(r.other))).map(r => { const b = got.get(Number(r.other)); return { id: String(r.id), type: typeOf(r), time: since.get(Number(r.id)), hashtag: b.hashtag, view: bare.has(Number(b.id)) ? false : undefined, title: b.may ? named(b.title, names) : '', locked: !b.may || undefined, stored: k.shape === 'next' || !Number(r.part) ? '#' + b.id : undefined }; });      // stored: how Mench keeps the reference
       } else if (k.shape === 'mentions') {
-        list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args))
+        list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, args))
           .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', hidden: shut && !!r.value || undefined, value: plain(r.value), stored: '@' + r.uid }));
       } else {
         list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, l.handle, l.name, l.cover, o.handle AS other, y.hashtag AS intent
-          FROM (SELECT l.*, u.handle, u.name, u.cover FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.entities o ON o.id = l.entity_out LEFT JOIN mench.intents y ON y.id = l.intent_out${k.closed ? ' AND y.id <> $1' : ''} ORDER BY l.id DESC`, e.args))
+          FROM (SELECT l.*, u.handle, u.name, u.cover FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.entities o ON o.id = l.entity_out LEFT JOIN mench.intents y ON y.id = l.intent_out${k.closed ? ' AND y.id <> $1' : ''} ORDER BY l.id DESC`, args))
           .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.other || '', hashtag: r.intent || '', hidden: shut && !!r.value || undefined, value: plain(r.value) }));
       }
     }
+    if (lone) return { hashtag: p.hashtag, list };
     // The conversation above it, as X shows it: the intent it answers, the one that answers, and so on up to where the
     // conversation began, oldest first (apps/7723776.conversation.js, as an AI that is replied to is told it: an idea of an answer stands
     // under that answer). An intent above this reader may not open is shown as closed, by its hashtag alone.

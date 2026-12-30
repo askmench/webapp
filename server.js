@@ -1660,11 +1660,13 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
     kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
 })).fields;
-const { isMark } = require('./apps/3541686.own');
+const { isMark, MARK } = require('./apps/3541686.own');
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request): a Follow's, but where it only names what the
 // Follow is for, what a private field says of somebody, and what is noted beside an intent on a private list (listed.js). A member's own mark on a conversation (done, starred,
 // snoozed) is among them: whoever it is with is not told
 const hiddenValue = r => !!r && ((Number(r.type) === social.TYPE.follow && !isRef(r.value)) || isMark(r.value) || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)) || (Number(r.type) === LISTED && privateValues.fields.has(Number(r.entity_out))));
+// The same in SQL, of the link `a`, once privateFields() was read: what no search through the values of a list may find (apps/3898679.listbar.js)
+const HIDDEN_VALUE = (a = 'l') => { const own = `'{${[...SECRET_FIELDS, ...privateValues.fields]}}'::bigint[]`; return `((${a}.type = ${Number(social.TYPE.follow)} AND coalesce(${a}.value, '') !~ '^@[0-9]+$') OR coalesce(${MARK(a + '.value')}, false) OR coalesce(${a}.entity_in, 0) = ANY(${own}) OR (${a}.type = ${LISTED} AND coalesce(${a}.entity_out, 0) = ANY(${own})))`; };
 // The fields placed under @PrivateValues themselves. What one says of somebody (their Default AI, what an email was stopped for, the rate they
 // are paid) is no place they stand under: no list of what is above or under an entity shows it
 const listedPrivate = async () => { await privateFields(); return privateValues.listed; };
@@ -2304,7 +2306,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 const linkValues = require('./apps/7686812')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 // The fields of an intent (apps/4592.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
-const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
+const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, limited: async id => (await limitedOf([id])).has(String(id)), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
   write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
   again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./apps/7688806')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, REMOVAL: pub.REMOVAL,
@@ -2444,9 +2446,15 @@ async function widgetsFor(site, me) {
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
 const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), mates: (me, list) => spacesApp.mates(me, list), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
-const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
+const { IMPORTED, importedNames, importedBy, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, pms, pool, portfolio, present,
   privateFields, privateValues, q, quietEntities, slowPool, social, viewless }); Object.assign(api, searchApp);      // Search
+// The names that begin as was typed, for whoever may be offered them. among: SQL that keeps to some of them
+const suggested = async (sign, typed, me, among = '') => pub.suggest(q, sign, typed, me, { reads: READABLE(me), names: [...given.TYPES(), NAMED], among: among + (sign === '#' ? await social.unheard(me) : await social.unmet(me, 'u', typed)), skip: quietEntities('u', typed, me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS),
+  rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined });      // (whom they blocked, and who blocked them, is not among them; after: a skill of an app, behind what people wrote)
+// The line over each list on the page of an entity and of an intent: what its words find there, and what it adds (apps/3898679.listbar.js)
+const listBar = require('./apps/3898679.listbar')({ q, pub, idsOf: born.idsOf, runs: changesEntity, led: me => [...spaces.stand(spaces.held(), me.id).runs], makes: me => mayMakeEntities.make(me), once: async me => { if (!may(me, 'MayGoPastLimits') && await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw manyChanges(); },
+  manage, social, fields, write: (...a) => writeIntent(...a), importedBy, reads: me => READABLE(me), suggest: suggested, as: asApp });
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
@@ -2623,10 +2631,10 @@ const pageMenu = require('./apps/31916')({ q, pool, under, owns: changesEntity, 
   pages: { entity: (site, me, name) => api.entity(site, name, me, EVERY_LIST), intent: (site, me, name) => api.intent(site, name, me, EVERY_LIST) } });
 // what several models answered to one intent, side by side, and lined up by one press (apps/7880240.js)
 const agree = require('./apps/7880240')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
-Object.assign(api, require('./apps/5736771')({ context: contextApp, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
+Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named,
-  opens: () => !!(reader.getStore() || {}).all, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
-Object.assign(api, require('./apps/5736774')({ context: contextApp, pageMenu, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE,
+  opens: () => !!(reader.getStore() || {}).all, READABLE, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
+Object.assign(api, require('./apps/5736774')({ context: contextApp, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
@@ -3381,6 +3389,7 @@ const told = work => Promise.resolve(work).catch(e => { if (e instanceof pub.Say
 const toldAnyhow = work => Promise.resolve(work).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }));      // (an AI's maker that does not answer is no trouble of this server)
 const some = (arg, ...keys) => Object.fromEntries(keys.map(k => [k, arg(k)]));
 const onSite = me => me && !me.viaKey ? me : null;
+const listAsked = (arg, req) => { if (arg('find')) looks(req); return { find: String(arg('find') || ''), alone: arg('alone') === '1', first: /^\d{1,18}$/.test(arg('first') || '') ? arg('first') : '' }; };
 const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); };
 const READS = new Map(Object.entries({
   anyone: {
@@ -3400,8 +3409,9 @@ const READS = new Map(Object.entries({
     },
     // entities and intents
     timeline: (site, me, arg) => api.timeline(site, me, arg), feed: (site, me, arg) => homeFeed(site, arg('before')), tofollow: (site, me, arg) => api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined),
-    intent: (site, me, arg, rest) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type')),
-    entity: (site, me, arg, rest) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type')), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
+    // (find: what is looked for in the list that is asked for; alone: that list and nothing beside it; first: the link that stands first in it, which was added just now)
+    intent: (site, me, arg, rest, req) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'), listAsked(arg, req)),
+    entity: (site, me, arg, rest, req) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'), listAsked(arg, req)), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
     tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: (site, me, arg, rest) => api.discover(site, rest.join('/'), me), document: (site, me, arg, rest) => documents.read(site, rest.join('/'), me), sheet: (site, me, arg, rest) => api.sheet(site, rest.join('/'), me),
     // (which of these names an entity goes by today that this reader may see: a handle that a page shows leads there, page/handles.js)
     handles: async (site, me, arg) => { const named = String(arg('name') || '').toLowerCase().split(',').filter(h => /^[a-z0-9_]{1,55}$/.test(h)).slice(0, 100);
@@ -3419,8 +3429,7 @@ const READS = new Map(Object.entries({
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !may(me, 'MayChangeEntities') ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
-      const sign = arg('sign') === '#' ? '#' : '@', apart = sign === '#' ? await social.unheard(me) : await social.unmet(me, 'u', arg('q'));      // (whom they blocked, and who blocked them)
-      return pub.suggest(q, sign, arg('q'), me, { reads: READABLE(me), names: [...given.TYPES(), NAMED], among: (sign === '#' ? '' : among) + apart, skip: quietEntities('u', arg('q'), me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS), rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined }); },      // (after: a skill of an app, behind what people wrote)
+      const sign = arg('sign') === '#' ? '#' : '@'; return suggested(sign, arg('q'), me, sign === '#' ? '' : among); },
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '', ...iconFor(String(arg('name') || '').slice(0, 233)) }),      // a handle made from a name, free on Mench, and an icon its words ask for: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),
@@ -3479,7 +3488,8 @@ const READS = new Map(Object.entries({
     saved: (site, me, arg) => api.saved(me, arg('before')), // what the window that changes a left menu opens with; what its search finds; and which apps can open an intent or an entity
     leftmenu: (site, me, arg) => told((async () => arg('find') ? menuFind(site, me, arg('find')) : arg('near') ? menuNear(site, me) : arg('fits') ? { ok: true, fits: await leftMenus.fits(me, arg('fits')) } : leftMenus.open(await menuSite(site, arg('site')), me, { of: arg('of') || '', space: arg('space') || '' }))()),
     // what an editor opens with, and what a removal or a merge would do
-    'manage/removal': (site, me, arg) => arg('entity') || arg('intent') ? manage.removalOf(me, arg('entity') ? 'entity' : 'intent', arg('entity') || arg('intent')) : undefined, 'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
+    'manage/removal': (site, me, arg) => arg('entity') || arg('intent') ? manage.removalOf(me, arg('entity') ? 'entity' : 'intent', arg('entity') || arg('intent')) : undefined, 'manage/add': (site, me, arg, rest, req) => { looks(req); return told(listBar.look(onSite(me), some(arg, 'of', 'list', 'type', 'q'))); },      // what there is to add to a list, as it is typed in the line over it (apps/3898679.listbar.js)
+    'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
     manage: (site, me, arg, rest) => rest[0] === 'entity' && rest[1] ? rest[2] === 'related' ? manage.relatedTo(me, rest[1], { name: arg('name'), handle: arg('handle') }) : manage.entityEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : rest[0] === 'menu' && rest[1] ? pageMenu.state(site, me, rest[1], decodeURIComponent(rest[2] || '')) : undefined,
     // a messaging connection's numbers, what a thread can be answered with, the numbers a new text can leave from, and the phone their calls ring on
     'msg/lines': (site, me, arg) => messaging.lines(site, me, arg('connection')), 'msg/thread': (site, me, arg) => messaging.about(site, me, arg('thread')), 'msg/froms': (site, me) => messaging.froms(site, me), 'msg/phone': (site, me) => keeps.phone(me),
@@ -3537,19 +3547,20 @@ async function writeAsGuest(site, who, text) {
   await sets.after('WhenAnIntentIsWritten', { site, me: who, done, sure: false }); return { ok: true, ...done };
 }
 async function writeIntent(site, me, body, how = {}) {
-  const edit = editOf(body), no = how.only ? '' : await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
+  const one = !!how.only && !how.only.adds;                  // a value changed on a line it has: nothing new is named by it (apps/4592.js)
+  const edit = editOf(body), no = one ? '' : await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
   if (!how.only && !mayIntent(me.id)) throw tooMany();
   if (await isFresh(me)) {                                   // a new account: fewer intents an hour, and fewer people named in each, written or edited
-    if (!how.formed && !how.only && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
+    if (!how.formed && !one && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
     if (!edit && !mayFresh(me.id, 'intent', MAY.freshIntents)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
   }
-  if (!how.only) await social.guard(me, body.text, edit);    // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
+  if (!one) await social.guard(me, body.text, edit);    // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
   await loopCheck(me, body.text, edit);                    // a loop says when it runs
   const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
   // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public
   // and a program that changes an intent keeps it to its readers where its words leave them out
   const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
-  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only });
+  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only, first: how.first });
   if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
   beat.at = 0;
   // what follows (apps/7931624.js): an AI model or agent it names answers it. The reader does not wait for the answer
@@ -3614,6 +3625,7 @@ async function managing(site, me, body, { rest: [what, id, verb] }) {
   const often = manyChanges;
   if (!may(me, 'MayGoPastLimits') && !mayEdit(me.id)) throw often();
   if (what === 'menu') return pageMenu.save(site, me, String(id || ''), decodeURIComponent(verb || ''), body);      // the menu of one page, or the one every page has (apps/31916.js)
+  if (what === 'add' && !id) return listBar.add(site, onSite(me), body);      // one more in a list, from the line over it (apps/3898679.listbar.js)
   if (what === 'entity' && !id) {
     if (await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw often();      // a new account: as with its intents, fewer than later
     // every member makes entities while Mench keeps New Entity under no superpower; placing one under another is a key action

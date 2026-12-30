@@ -111,6 +111,8 @@
  "ReadersAskedOneByOne": 60,
  "OptionsInOneChoice": 400,
  "NamesSuggestedWhileTyping": 8,
+ "WordsLookedForInAList": 8,
+ "CharactersLookedForInAList": 120,
  "NamesWeighedWhileTyping": 2000,
  "CharactersInANewHashtag": 40,
  "VersionsListed": 60,

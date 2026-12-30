@@ -54,8 +54,9 @@ async function readEntity(c, handle, more = '') {
   const r = got(await c.inner('GET', '/api/entity/' + enc(handle) + more));
   return r.moved ? got(await c.inner('GET', '/api/entity/' + enc(r.moved) + more)) : r;
 }
+const finds = c => { const v = str(c.query.get('find')); return v ? '&find=' + enc(v) : ''; };      // (what a list is narrowed to: apps/3898679.listbar.js)
 async function readIntent(c, tag, list, next) {
-  const more = list ? '?links=' + enc(list) + (next ? '&before=' + enc(next) : '') : '', first = got(await c.inner('GET', '/api/intent/' + enc(tag) + more));
+  const more = list ? '?links=' + enc(list) + (next ? '&before=' + enc(next) : '') + finds(c) : '', first = got(await c.inner('GET', '/api/intent/' + enc(tag) + more));
   const r = first.moved ? got(await c.inner('GET', '/api/intent/' + enc(first.moved) + more)) : first;
   if (r.locked) throw new Fail(403, Sx('SayIsLimitedToTheMembersItNamesAndThisRequestIs2i69', "#{} is limited to the {members} it names, and this request is not one of them", (r.hashtag || tag)));
   return r;
@@ -83,6 +84,7 @@ const press = async (c, verb, body, on, counted) => { const r = got(await c.inne
 const P = { hashtag: { name: 'hashtag', in: 'path', required: true, about: () => Sx('SayTheHashtagOfAnIntentWithoutThe8yrc', "The {hashtag} of {an intent}, without the #"), eg: x => x.intent.hashtag },
   handle: { name: 'handle', in: 'path', required: true, about: () => Sx('SayTheHandleOfAnEntityWithoutThe6mjt', "The {handle} of {an entity}, without the @"), eg: x => x.entity.handle },
   next: { name: 'next', in: 'query', about: () => Sx('SayForThePageAfterThisOneTheNextValueOfTheAnswe8zty', "For the page after this one: the \"next\" value of the answer before") },
+  find: { name: 'find', in: 'query', about: () => Sx('SayOnlyWhatHoldsTheseWordsWhatEachIsCalledTheWo0cc6', "Only what holds these words: what each is called, the words of {an intent}, and the value of its {link}. -word leaves out, and \"two words\" stand together") },
   confirm: { name: 'confirm', in: 'query', about: () => Sx('SayTheSameNameOnceMoreToGoAheadWithoutItTheAnsw26ae', "The same name once more, to go ahead. Without it the answer says what would be removed and removes nothing") } };
 
 /* What the documentation shows as an example is on Mench, so whoever reads it can open it, and a request that reads answers as it is shown.
@@ -143,7 +145,7 @@ const ENDPOINTS = [
     run: async c => { const r = got(await c.inner('GET', '/api/tree/' + enc(tagOf(c.params.hashtag))));
       return { root: r.root, count: num(r.count), complete: !r.more, intents: (r.intents || []).map(p => ({ ...intentOf(p, c), depth: num(p.depth), under: p.parent || null, leads_to: p.next || [], closed: p.closed ? true : undefined, counts: undefined })) }; } },
   { key: 'APIPostList', group: 'read', needs: 'none', method: 'GET', path: '/intents/{hashtag}/{list}',
-    params: [P.hashtag, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheIntentNamesUnderListsByItsListOrItsN11wl', "A list the {intent} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIPostList.list }, P.next], answer: x => x.said.APIPostList,
+    params: [P.hashtag, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheIntentNamesUnderListsByItsListOrItsN11wl', "A list the {intent} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIPostList.list }, P.find, P.next], answer: x => x.said.APIPostList,
     run: async c => { const it = await readIntent(c, tagOf(c.params.hashtag), str(c.params.list), cursor(c)), r = it.list || {}, tab = opened(it.menu, r);
       if (!tab) throw new Fail(404, Sx('SayHasNoListCalledItHas7c3j', "#{} has no list called {}. It has: {}", it.hashtag, c.params.list, said(it.menu)));
       return { list: tab.key, name: tab.name, about: tab.about || undefined, intents: (r.intents || []).map(p => intentOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
@@ -152,8 +154,8 @@ const ENDPOINTS = [
     run: async c => { const r = await readEntity(c, handleOf(c.params.handle));
       return { ...entityOf(r, c), counts: r.social ? { followers: num(r.social.followers), following: num(r.social.following) } : undefined, lists: listsOf(r.tabs) }; } },
   { key: 'APIUserList', group: 'read', needs: 'none', method: 'GET', path: '/entities/{handle}/{list}',
-    params: [{ ...P.handle, eg: x => x.scopes }, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheEntityNamesUnderListsByItsListOrItsN6rjd', "A list the {entity} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIUserList.list }, P.next], answer: x => x.said.APIUserList,
-    run: async c => { const next = cursor(c), r = await readEntity(c, handleOf(c.params.handle), '?tab=' + enc(str(c.params.list)) + (next ? '&before=' + enc(next) : '')), tab = opened(r.tabs, r);
+    params: [{ ...P.handle, eg: x => x.scopes }, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheEntityNamesUnderListsByItsListOrItsN6rjd', "A list the {entity} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIUserList.list }, P.find, P.next], answer: x => x.said.APIUserList,
+    run: async c => { const next = cursor(c), r = await readEntity(c, handleOf(c.params.handle), '?tab=' + enc(str(c.params.list)) + (next ? '&before=' + enc(next) : '') + finds(c)), tab = opened(r.tabs, r);
       if (!tab) throw new Fail(404, Sx('SayHasNoListCalledItHas2yo7', "@{} has no list called {}. It has: {}", r.handle, c.params.list, said(r.tabs)));
       return { list: tab.key, name: tab.name, about: tab.about || undefined, intents: (r.intents || []).map(p => intentOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
 
