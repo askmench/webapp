@@ -9,6 +9,6 @@ Nothing Mench holds is said again in the code: no name, no picture, no descripti
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
 4. A description your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the words it says today and the words that take their place. It is changed only where it still says them, so what somebody wrote there since stands.
 
-It is never a new type of link (https://mench.com/KeepTheTypesOfLinkFew): the database refuses one from anybody but the owner. A setting or a state of an entity is an Include from the field that says it: `saysOf('l', field)` reads it. A state of an intent is a list it stands on: `onList('l', list)`. A field of an intent is a line of it, a Mention with a value. Two entities are tied by an Include or a Follow whose value names what ties them (`for$`). `listed.js` and `docs/ledger.md` say each. What other links say already is not written again.
+It is never a new type of link (https://mench.com/KeepTheTypesOfLinkFew): the database refuses one from anybody but the owner. A setting or a state of an entity is an Include from the field that says it: `saysOf('l', field)` reads it. A state of an intent is a list it stands on: `onList('l', list)`. A field of an intent is a line of it, a Mention with a value. Two entities are tied by an Include or a Follow whose value names what ties them (`for$`). `listed.js` and `docs/interactions.md` say each. What other links say already is not written again.
 
 #LayInTheTrayWhatTheCodeNeeds @Skills @MENCH

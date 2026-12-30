@@ -66,7 +66,7 @@ Nothing Mench holds is said again in the code: no name, no picture, no descripti
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
 4. A description your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the words it says today and the words that take their place. It is changed only where it still says them, so what somebody wrote there since stands.
 
-It is never a new type of link (https://mench.com/KeepTheTypesOfLinkFew): the database refuses one from anybody but the owner. A setting or a state of an entity is an Include from the field that says it: `saysOf('l', field)` reads it. A state of an intent is a list it stands on: `onList('l', list)`. A field of an intent is a line of it, a Mention with a value. Two entities are tied by an Include or a Follow whose value names what ties them (`for$`). `listed.js` and `docs/ledger.md` say each. What other links say already is not written again.
+It is never a new type of link (https://mench.com/KeepTheTypesOfLinkFew): the database refuses one from anybody but the owner. A setting or a state of an entity is an Include from the field that says it: `saysOf('l', field)` reads it. A state of an intent is a list it stands on: `onList('l', list)`. A field of an intent is a line of it, a Mention with a value. Two entities are tied by an Include or a Follow whose value names what ties them (`for$`). `listed.js` and `docs/interactions.md` say each. What other links say already is not written again.
 
 #LayInTheTrayWhatTheCodeNeeds @Skills @MENCH
 
@@ -115,16 +115,16 @@ What not every member may do is a key action, an entity under the one born KeyAc
 
 Whenever a file asks the database or writes to it.
 
-`const mench = require('./ledger')`, whose first lines list all of them:
+`const mench = require('./interactions')`, whose first lines list all of them:
 
 `const [u] = await mench.entities(q, { named: handle }, 'id, handle, creator');` finds one by its handle, capitals aside.
 `const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, 'u.id, u.name, l.value', UNDER('l'), 200);` gives what stands under a list.
-`const id = await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list, entity_out: u.id, voids: had && had.id });` writes one. A change names the record it takes the place of.
+`const id = await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list, entity_out: u.id, replaces: had && had.id });` writes one. A change names the interaction it takes the place of.
 `await mench.takeBack(run, site.id, me.id, rows.map(r => r.id));` takes several back at once.
 
 - A rule of another module stands under `if`, and names its values by name: `if: GRANTED('p', ':me'), given: { me: me.id }`.
-- What joins tables by more than what a link names, adds up over several, or walks a tree stays in SQL. `node tools/ledger.js --rest` lists each, and why.
-- `node tools/ledger.js` finds what is written out and need not be, and `ledger.test.js` fails where there is one. `--write` says it anew by itself. After a merge that met another change in a question, keep your side of it and run that.
+- What joins tables by more than what a link names, adds up over several, or walks a tree stays in SQL. `node tools/interactions.js --rest` lists each, and why.
+- `node tools/interactions.js` finds what is written out and need not be, and `interactions.test.js` fails where there is one. `--write` says it anew by itself. After a merge that met another change in a question, keep your side of it and run that.
 - A test that stands in for the database reads both forms with `tools/standin.js`: `links.filter(fits(sql, args))`, `writes(sql, args, c => …)`.
 
 #ReadAndWriteMenchInTheSameWords @Skills @MENCH
@@ -205,7 +205,7 @@ Whenever somebody is to choose or read from a list: a menu, tabs, a filter, the 
 5. Never place a menu under an app's own entity: what stands there often means something else (the reservations under Reservations).
 6. An entry of a dropdown (on an entity, an intent, a link) is an entity placed under that dropdown, named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
 
-The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server), kept in memory: sort a menu on Mench, rename an entry or take one out, and every page follows within seconds.
+The trees are part of the legend (`LEGEND.tree` on the page, `(await legend()).tree` on the server), kept in memory: sort a menu on Mench, rename an entry or take one out, and every page follows within seconds.
 
 #MakeAMenuAListOfEntities @Skills @MENCH @Menus
 
@@ -296,7 +296,7 @@ Whenever work on an app finds its code in a file that several apps share.
 
 Whenever a file that begins with // @ts-check is changed, or one is to be checked too.
 
-There is no TypeScript to build. A file that begins with `// @ts-check` is checked by `npm run types` from what its comments say of each function (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.Entity`, `Mench.Chain`, `Mench.Query`).
+There is no TypeScript to build. A file that begins with `// @ts-check` is checked by `npm run types` from what its comments say of each function (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.Entity`, `Mench.Interaction`, `Mench.Query`).
 To bring a file in, add the line, run it, and say what it asks for. A line the checker is wrong about is marked `// @ts-expect-error` with the reason.
 
 #SayTheTypesOfAFile @Skills @MENCH

@@ -11,6 +11,6 @@ Whenever somebody is to choose or read from a list: a menu, tabs, a filter, the 
 5. Never place a menu under an app's own entity: what stands there often means something else (the reservations under Reservations).
 6. An entry of a dropdown (on an entity, an intent, a link) is an entity placed under that dropdown, named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
 
-The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server), kept in memory: sort a menu on Mench, rename an entry or take one out, and every page follows within seconds.
+The trees are part of the legend (`LEGEND.tree` on the page, `(await legend()).tree` on the server), kept in memory: sort a menu on Mench, rename an entry or take one out, and every page follows within seconds.
 
 #MakeAMenuAListOfEntities @Skills @MENCH @Menus
