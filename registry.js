@@ -39,7 +39,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
   const q = async (sql, args) => (await pool.query(sql, args)).rows, says = v => typeof v === 'string' && v.startsWith('@@') ? v.slice(2).split(' ')[0] : '';
   const heldNow = async run => new Set(entities.length ? (await run(HELD(again), [[...new Set(entities.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
-  const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1], says(x[3])]), ...changes.map(c => c.handle), ...apart.flat()].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length ? await mench.entities(q, { id: [...entities.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number') }, 'id') : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
+  const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1], says(x[3])]), ...changes.map(c => c.handle), ...apart.flat()].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length || apart.length ? await mench.entities(q, { id: [...entities.flatMap(u => (u.under || []).map(x => x[0])), ...[...links, ...apart].flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number') }, 'id') : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => new Map(pairs.length ? (await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => [r.k, r]) : []);
   const held = (ever, x, k) => { const r = ever.get(k); return !!r && !(x.since && !r.live && N(r.last) <= x.since); };
   const placed = links.map(([p, c, num, value, own, since]) => ({ p, c, num, value, own: own === '', since: N(since) || 0 })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
@@ -79,6 +79,18 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   });
   for (const u of entities) heard(u.handle);
   return made;
+}
+/* Two that are one from now on (tray.js, merged): [[who ends, who it is from then on]], handed to `merge` by the handles they go by today. Once: whoever
+   was merged away is found no more. Gives how many. */
+/** @param {Mench.Query} q @param {any[][]} pairs @param {(from: string, into: string) => Promise<any>} merge */
+async function join(q, pairs, merge) {
+  let n = 0;
+  for (const pair of pairs) {
+    const of = await idsOf(q, pair.filter(h => typeof h === 'string')), [a, b] = pair.map(h => typeof h === 'number' ? h : N(of[low(h)]) || 0); if (!a || !b || a === b) continue;
+    const goes = new Map((await mench.entities(q, { id: [a, b] }, 'id, handle')).map(u => [N(u.id), String(u.handle)]));
+    if (goes.has(a) && goes.has(b)) { await merge(String(goes.get(a)), String(goes.get(b))); n++; }
+  }
+  return n;
 }
 /* A new type of link is never laid from the code: the four kinds of link, by the handles they were born with. Whoever made them adds one by hand */
 const KINDS = ['follows', 'views', 'mentions', 'ideas'], isKind = h => KINDS.includes(low(String(h))) || [FOLLOWS, VIEWS, MENTIONS, IDEAS].includes(Number(h));
@@ -131,4 +143,4 @@ async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
     left += found.length;
   }
 }
-module.exports = { write, away, leave, say, newTypes };
+module.exports = { write, away, leave, say, join, newTypes };

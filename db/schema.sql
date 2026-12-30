@@ -363,7 +363,7 @@ CREATE FUNCTION mench.append(
   p_id      bigint DEFAULT NULL, p_time timestamptz DEFAULT NULL
 ) RETURNS bigint LANGUAGE plpgsql AS $$
 BEGIN
-  RETURN mench.append_via(NULL::bigint, p_domain, p_creator, p_type, p_entity_in, p_entity_out, p_intent_in, p_intent_out, p_num, p_value, p_replaces, p_id, p_time);
+  RETURN mench.append_via(NULL, p_domain, p_creator, p_type, p_entity_in, p_entity_out, p_intent_in, p_intent_out, p_num, p_value, p_replaces, p_id, p_time);
 END $$;
 
 -- Remove content: an interaction that is the receipt says who took it down and why, then the value is blanked.

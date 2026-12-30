@@ -75,6 +75,12 @@ test('two that a change takes apart are parted once: where one was placed under 
   Object.assign(of, { links: [{ id: 950 }], interactions: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
   const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.type = ' + BLOCK)), 'a link of another type, where one is named');
 });
+test('two that are one from now on are merged once, each named by its birth or by its number', async () => {
+  const w = world({ older: 90, newer: 91 }), live = { 90: 'WhatItWas', 91: 'Newer', 95: 'Fifth' }, asks = async (sql, args) => /^SELECT id, handle FROM mench\.entities/.test(sql) ? args[0].filter(id => live[id]).map(id => ({ id, handle: live[id] })) : (await w.pool.query(sql, args)).rows, done = [];
+  const merge = async (from, into) => { done.push([from, into]); delete live[90]; }, pairs = [['Older', 'Newer'], ['NobodyKnows', 'Newer'], ['Newer', 'Newer']];
+  assert.strictEqual(await registry.join(asks, pairs, merge), 1); assert.deepStrictEqual(done, [['WhatItWas', 'Newer']], 'by the handles they go by today'); assert.strictEqual(await registry.join(asks, pairs, merge), 0, 'and once');
+  assert.strictEqual(await registry.join(asks, [[95, 'Newer'], [90, 91]], merge), 1, 'one that is named by its number, and one that is gone'); assert.deepStrictEqual(done.at(-1), ['Fifth', 'Newer']);
+});
 test('what comes back to a list it had left is placed there again, once, and only where it is said to be', async () => {
   const left = [{ k: '50:51', last: 400, live: false }], of = async (since, more = []) => { const w = world({ menus: 50, oldentry: 51 }); w.left = [...left, ...more]; const n = await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 1, null, undefined, since]] }); return [n.links, w.wrote.length, w.locks]; };
   assert.deepStrictEqual(await of(), [0, 0, 0], 'whoever took it away is heard'); assert.deepStrictEqual(await of(700), [1, 1, 1]); assert.deepStrictEqual(await of(300), [0, 0, 0], 'it was placed and taken away after that');

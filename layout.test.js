@@ -77,7 +77,7 @@ test('a comment, and a page beside the code, says what the code does and why, an
 // list of the words no text says (words.test.js) and what changes a text of Mench that says one still (tray.js)
 test('an interaction has one name, in the code, in the database and in these notes', () => {
   const OLD = /chain|ledger|void/i, NOTHING = /\bvoid(?= [\w(!\[])|(?:=> |<|\bRETURNS )void\b|'void'|avoid|Keychain/gi, odd = [];      // what JavaScript and SQL call nothing at all, what a style sheet keeps from happening, and what Apple keeps passwords in
-  (function walk(dir) { for (const f of ls(dir)) { const p = dir ? dir + '/' + f : f; if (/^(node_modules|\.git|coverage)$/.test(f) || ['layout.test.js', 'words.test.js', 'tray.js', 'db/rename.js', 'db/rename.test.js', 'package-lock.json'].includes(p)) continue;
+  (function walk(dir) { for (const f of ls(dir)) { const p = dir ? dir + '/' + f : f; if (/^(node_modules|\.git|coverage)$/.test(f) || ['layout.test.js', 'words.test.js', 'tray.js', 'package-lock.json'].includes(p)) continue;
     if (OLD.test(f)) odd.push(p + ' is named by one'); if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.(js|ts|css|html|json|md|sql|yml)$/.test(f)) read(p).split('\n').forEach((l, i) => { const w = OLD.exec(l.replace(NOTHING, '')); if (w) odd.push(p + ':' + (i + 1) + ' says ' + w[0]); }); } })('');
   assert.deepStrictEqual(odd, [], 'what happens on Mench is an interaction, what takes the place of another replaces it, what takes it away is a removal, what no longer stands is archived, and all of them together are Mench: ' + odd.slice(0, 20).join('; '));
 });

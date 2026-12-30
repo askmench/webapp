@@ -17,6 +17,8 @@
                { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. An entity or an intent in one is written with one sign, @Handle or #Hashtag, by what it was born with. `by: ''` where it is what an AI
                is told: written by the site itself until the owner has read it. `to`: the handle or the hashtag it goes by from then on, alone where nothing else of an entity changes (`from`: the handle it goes by now, where that is not the one it was born with)
      apart     [the entity it stands under, the entity]: two that no longer go together, taken apart where the one stands under the other still. A third: the type of the link that is taken back, where it is another (ID.BLOCK)
+     merged    [the entity, the one it is from now on]: two that turned out to be one. The first ends, what names it names the other, and its address leads there (merge.js)
+               An entity in any of these is named by the handle it was born with, or by its number, where another was born with the same
      his       links the owner has read and said yes to, one by one: written last, in his name whatever `by` says of the rest
      waits     what the code looks for and is not to be written yet: { its handle: what it waits for }. Test Cases does not miss it, and nobody else can take the handle (born.js, kept)
      texts     what the site says: { its handle: its words }. Never typed here: `node tools/words.js --write` lays them
@@ -39,16 +41,19 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
   /** @type {any[][]} */ links: [],
-  /** @type {any[][]} */ apart: [],
+  /** @type {any[][]} */ apart: [
+    // What was named after @Ledger says Mench today, and so is named after it no more. Orders of the Interactions stays, and is named after what that one is now
+    ...['WordsTheLedger', 'WordsTheLedgerInNumbers', 'APINumbers', 'TestInteractionWriter', 'TestInteractionsKept', 'TestDatabaseIndexes', 'TestNothingSealed', 'TestSourcesHeld', 'TestNamesHeld', 'TestWordsHeld',
+      'TestIconsHeld', 'TestPrivateListed', 'TestMenuHeld', 'TestAppsHeld', 'TestLists', 'TestTypesHeld', 'TestSkillsHeld'].map(h => [7780730, h, ID.FOLLOW]),
+  ],
+  /** @type {any[][]} */ merged: [
+    [7780730, ID.INTERACTIONS],                                 // @Ledger, the word there was for all of them together
+    ['WordsTheLedger', 'WordsHistory'], ['WordsTheLedgerInNumbers', 'WordsMenchInNumbers'],      // the texts of History and of Stats, each in one list under @Words
+  ],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    // The code says interaction too: the ways of working name its files and what it calls things (docs/interactions.md)
-    { intent: 'ReadAndWriteMenchInTheSameWords', was: "('./ledger')`, whose first lines", now: "('./interactions')`, whose first lines" }, { intent: 'ReadAndWriteMenchInTheSameWords', was: 'voids: had && had.id });` writes one. A change names the record it takes the place of.', now: 'replaces: had && had.id });` writes one. A change names the {interaction} it takes the place of.' },
-    { intent: 'ReadAndWriteMenchInTheSameWords', was: '`node tools/ledger.js --rest` lists each', now: '`node tools/interactions.js --rest` lists each' }, { intent: 'ReadAndWriteMenchInTheSameWords', was: '- `node tools/ledger.js` finds what is written out and need not be, and `ledger.test.js` fails', now: '- `node tools/interactions.js` finds what is written out and need not be, and `interactions.test.js` fails' },
-    { intent: 'LayInTheTrayWhatTheCodeNeeds', was: '`docs/ledger.md`', now: '`docs/interactions.md`' }, { intent: 'MakeAMenuAListOfEntities', was: '(`LEDGER.tree` on the page', now: '(`LEGEND.tree` on the page' }, { intent: 'SayTheTypesOfAFile', was: '`Mench.Chain`', now: '`Mench.Interaction`' },
-    { intent: 'WriteEveryInstructionOnMench', was: 'Shervin, 22 December 2026: "Every instruction that controls the system must be written on-chain."', now: 'Asked for by Shervin, 22 December 2026.' }, { intent: 'PutEveryEntityTheCodeNamesOnMench', was: 'Shervin, 22 December 2026: "every source that is referenced anywhere in the MENCH platform must also be referenced on-chain."', now: 'Asked for by Shervin, 22 December 2026.' },
-    { intent: 'PrivacyWhatWeKeep', was: "All of this is on a ledger that only adds. You can change or remove what you published, and it stops showing. What it said stays in the ledger's history, where our administrators can read it, until you have yourself erased.", now: 'All of this is kept as a list of {interactions} that only grows. You can change or remove what you published, and it stops showing. What it said stays in that history, where our {administrators} can read it, until you have yourself erased.' },
+    { intent: 'LayInTheTrayWhatTheCodeNeeds', was: 'Two {entities} that are there already are placed by a line under `links`.', now: 'Two {entities} that are there already are placed by a line under `links` and taken apart by one under `apart`. Two that turned out to be the same are merged by one under `merged`.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],

@@ -44,7 +44,7 @@ const CALL = /\bmench\.append\s*\(/g;
 // a statement as it leaves: each append in it names the app. One that already goes through append_via is left as it is.
 function stamp(text, app) {
   const id = idOf(app);
-  return id && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, 'mench.append_via(' + id + '::bigint, ') : text;
+  return id && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, 'mench.append_via(' + id + ', ') : text;
 }
 const MARK = Symbol('mench.app');
 let wrote = () => {};                                       // told of every statement that is not a reading (memory.js: what a page has read before it writes is read again after)

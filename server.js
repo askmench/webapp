@@ -2823,7 +2823,6 @@ async function start() {
   if (!pool) return;
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
   try {
-    const names = require('./db/rename'); if (await names.rename(pool, line => console.log('[start] ' + line))) setTimeout(() => names.letGo(pool).then(() => console.log('[start] what the server before this one asked by is taken away'), failed('start', 'the older names stay until the next start: ')), 600000).unref();      // a database made under older names takes those of today, before anything is asked of it (db/rename.js)
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
     state.mench = true;
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
@@ -2858,6 +2857,7 @@ async function start() {
     console.log('[start] sign-in is open');
     await searchReady().catch(failed('search'));
     if (!laid) await lay();
+    await registry.join(q, laid.merged, async (from, into) => merging.into(HOME, { id: Number(await born.idOf(q, born.OWNER)), admin: true }, from, into)).catch(failed('registry', 'two were not made one: '));
     await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
