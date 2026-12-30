@@ -97,14 +97,31 @@ Give Documents an intent, and it shows that intent and everything it leads to as
 
 An intent that leads on has a Start button. Press it, and one intent at a time fills the screen.
 
+Two apps show it. Discover puts each intent on a quiet page, with its photo beside the words. Slide lays its photos and videos over the whole screen, with everything else on top. The button at the top right goes on in the other one, at the step you are at.
+
+- Which of the two opens is up to the site, in its Website Settings, and to you, in your profile under Discovery Design. What you choose goes before what the site chose.
+
 - Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped.
-- Put ?start after the address of a tree, and its link opens on the first step.
+- Put ?start after the address of a tree, and its link opens on the first step. Put /slide/ before its hashtag, and it opens in Slide whatever was chosen; /discoverytree/ does the same for Discover.
 - Where an intent asks something, you answer it there. What you pick decides the way, and what you did not pick is passed over.
 - A required question waits until it is answered. Any other can be skipped.
 - Go back and answer anew, and the new answer takes the place of the old one.
 - What you went through in one tree counts in every other tree that leads to it.
 
 #WalkThroughATreeStepByStep @DiscoveryTree
+
+### Go through a tree in photos and videos
+
+Slide fills the screen with one intent at a time. Its photo or its video lies behind everything, and what it says and asks stands on top.
+
+- Swipe up to go on, and down to go back. On a computer, turn the wheel or press the arrow keys.
+- Where an intent has several photos or videos, swipe left and right. The words stay where they are.
+- Press a photo to see it whole, without the words. Press again, and they are back. Press a video to hold it, and again to let it go on. The sound is off until you turn it on.
+- An intent without a photo stands on the last one you passed, out of focus.
+- You answer, pick, sign and pay as in Discover, and what you did in one of the two counts in the other. The button at the top right goes on in Discover, at the step you are at.
+- A tree opens here where the site chose Slide in its Website Settings, or you did, in your profile under Discovery Design. The address /slide/ with a hashtag after it opens it here whatever was chosen.
+
+#GoThroughATreeInPhotosAndVideos @slide
 
 ## Get work done, alone or together
 
