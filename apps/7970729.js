@@ -10,7 +10,7 @@
                 fix      reports of something broken that are due by that day (Fix)
                 more     what guests asked for beside their stay that waits for an answer, and nights that were agreed to and are not in the calendar yet (Upsells)
                 owed     guests who arrive, or are staying, and have not paid all of it: those who pay the host themselves, as whoever booked directly does
-     payouts  what should have come by now and did not (Reconciliation), where an account is connected that would say so. They are said with the money that is late, and are not in that sum: none of them is of today
+     payouts  what should have come by now and did not (Payout Monitor), where an account is connected that would say so. They are said with the money that is late, and are not in that sum: none of them is of today
      late     what another app was still reading: said, and never taken for nothing */
 const { LOOK } = require('./7691979');
 const NEEDS = ['guests', 'cleans', 'units', 'fix', 'owed', 'more'], N = Number;
@@ -28,7 +28,7 @@ const needsOf = ({ arrivals = [], departures = [], staying = [], guests = 0, fix
 const sum = (/** @type {Record<string, any>} */ needs) => NEEDS.reduce((n, k) => n + (N(needs[k]) || 0), 0);
 
 /* `portfolio`: the reservations of a day (dayBook); `cleanings`: Task Mapper (7691979.js); `inbox`: Messages (3541686.js); `genie`: Genie AI, how many answers it has ready; `fixes`: { app, open }: Fix, an app whose page is said on Mench, by the handle it was born with, and what is open in it for a member (apps/7938657.js);
-   `payouts`: what is late in Reconciliation, and of which channels the guests pay the host themselves (7930782.js, late, direct); `stays`: when guests come and go, by what they said on
+   `payouts`: what is late in Payout Monitor, and of which channels the guests pay the host themselves (7930782.js, late, direct); `stays`: when guests come and go, by what they said on
    the page of their stay and by what was agreed with them (7966811.js, arrivals; 7970737.js, hours), and `asks`: how many things they asked for beside it that wait for a member (7970737.js, count) */
 /** @param {any} at */
 module.exports = ({ portfolio, cleanings, inbox, genie, fixes, payouts, stays }) => {

@@ -2118,7 +2118,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const { st, live, mine, any } = got, today = day(on) || await siteDay(), genie = await genieOf(st), its = aheadNow(st, live, today).filter(o => o.rel.some(id => mine.has(id)));
     return { any, today, stays: its.map(o => { const b = bookingRow(st, o, genie), at = bookedOn(mine, o); return { ...b, id: o.id, who: guestIn(st, o), cur: String(b.cur || at.f.Currency || '').toUpperCase(), owner: num(o.f.OwnerRevenue), cleaning: num(o.f.CleaningFare), taxes: num(o.f.TotalTaxes) }; }) };
   }
-  /* For Reconciliation (apps/7930782.js): those listings; every stay on one of them the host is to be paid for (`due`: what its PMS says of it, `fee`: what it says the channel keeps, `paid`: what it says was paid), one that
+  /* For Payout Monitor (apps/7930782.js): those listings; every stay on one of them the host is to be paid for (`due`: what its PMS says of it, `fee`: what it says the channel keeps, `paid`: what it says was paid), one that
      was called off only where something was paid for it; what came into the accounts this member connected, or runs a space of; what is linked to either under `entities`; and what ties a transaction to a stay: an Include
      link whose value names one of `ways`. Money is in cents. `channels`: every channel there is, by its entity, with the key apps/3900264.bookings.js knows it by */
   const cents = v => { const x = num(v); return x === null ? 0 : Math.round(x * 100); }, cameIn = (o, may) => o.kind === 'PMSTransactions' && !o.gone && may(o) && !!day(o.f.TransactionDate) && cents(o.f.TransactionAmount) > 0;

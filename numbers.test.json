@@ -598,6 +598,7 @@
  "PercentASumMayBeByChance": 1,
  "TransactionsOfferedAtOnce": 6,
  "ReconciliationsOnAPage": 60,
+ "DaysPayoutMonitorLooksBack": 90,
  "MatchesAnHour": 60,
  "DaysOfPaymentsRead": 730,
  "ValuesAStepChanges": 20,

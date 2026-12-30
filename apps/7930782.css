@@ -1,5 +1,51 @@
-/* Reconciliation: the share of the past payouts that is reconciled stands over everything, then a line for each reservation or transaction. One of them opens in a window, with what may be its other
-   half: what fits, and a search of the rest */
+/* What is still owed, first of all: what was chosen, four numbers, two orders of listings, and a column for every so many days since check-in. Amber may still be on its way, red is overdue; each says its number beside
+   its color */
+.rnbd { display: grid; gap: 12px; padding: 12px 16px 16px; }
+.rnbd :is(h3, p) { margin: 0; }
+.rnbh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rnbh p { display: flex; flex: 1 1 300px; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted); font-size: 14.5px; }
+.rn .rnbh .fpill { min-height: 32px; color: var(--ink); }
+.rnbh .fpill > :is(svg, i) { width: 13px; height: 13px; margin-right: 5px; font-size: 13px; fill: var(--muted); color: var(--muted); }
+.rnlk { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.rnlk:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rnlk.late, .rnl .late { color: var(--red); }
+.rnby.pfchips { gap: 6px; padding: 0; }
+.rnts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rnts li, .rncd { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+.rnts li { display: grid; align-content: start; gap: 2px; padding: 11px 14px 12px; }
+.rnts p { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
+.rnts p > :is(svg, i, span) { flex: none; width: 15px; height: 15px; font-size: 15px; fill: currentColor; }
+.rnts b { font-size: 25px; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.rnts small { overflow: hidden; color: var(--muted); font-size: 12.5px; line-height: 1.4; text-overflow: ellipsis; }
+.rnts small a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.rncs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rncd { display: grid; grid-template-rows: auto auto 1fr; padding: 12px 0 0; overflow: hidden; }
+.rncd h3 { padding: 0 14px; font-size: 15px; font-weight: 650; }
+.rncd > p { padding: 2px 14px 10px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.rnrk { max-height: 298px; margin: 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--line); list-style: none; }
+.rnrk .rnr { padding: 7px 14px; }
+.rnrk li:last-child .rnr { border-bottom: 0; }
+.rnrk .dim { padding: 8px 14px; font-size: 13px; }
+.rnrk .rnr[aria-pressed="true"], .rnag button[aria-pressed="true"] { background: var(--soft); box-shadow: inset 2px 0 var(--ink); }
+.rnag { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-self: end; padding: 0 10px; }
+.rnag button { position: relative; display: grid; gap: 5px; padding: 0 0 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rnag button:hover, .rnag button:focus-visible { background: var(--hover); outline: none; }
+.rnagb { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; height: 226px; border-bottom: 1px solid var(--line); }
+.rnagb b { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rnagb :is(u, i) { width: min(24px, 60%); height: calc((100% - 24px) * var(--h)); min-height: 2px; background: var(--red); }
+.rnagb u { background: var(--amber); }
+.rnagb b + :is(u, i) { border-radius: 4px 4px 0 0; }
+.rnag button > small { color: var(--muted); font-size: 11.5px; text-align: center; white-space: nowrap; }
+.rnag .rntip { position: absolute; z-index: 5; bottom: calc(100% - 26px); left: 50%; display: none; min-width: 170px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); font-size: 12.5px; line-height: 1.45; text-align: left; transform: translateX(-50%); pointer-events: none; }
+.rnag button:is(:hover, :focus-visible) .rntip { display: grid; }
+.rnag button:nth-child(-n+2) .rntip { left: 0; transform: none; }
+.rnag button:nth-last-child(-n+2) .rntip { right: 0; left: auto; transform: none; }
+.rntip small { color: var(--muted); font-size: 12px; }
+.rnkey { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 8px 14px 12px; color: var(--muted); font-size: 12px; }
+.rnkey span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: var(--red); vertical-align: -1px; }
+.rnkey .due::before { background: var(--amber); }
+.rntwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+/* Under it the share of the past payouts that is reconciled, then a line for each reservation or transaction. One of them opens in a window, with what may be its other half: what fits, and a search of the rest */
 .rntop { display: grid; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .rntop > * { margin: 0; }
 .rntop > h3 { font-size: 17px; font-weight: 650; }
@@ -11,7 +57,7 @@
 .rntop .rnmoney { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .rnmoney b { color: var(--ink); font-weight: 650; }
 .rntop .dim { font-size: 13.5px; }
-.rntop .rnnote { display: flex; gap: 8px; color: var(--muted); font-size: 13.5px; }
+.rn .rnnote { display: flex; gap: 8px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
 .rnnote > svg, .rnnote > i { flex: none; width: 14px; height: 14px; margin-top: 3px; font-size: 14px; fill: currentColor; }
 .rnways { display: grid; margin: 0; padding: 0; list-style: none; }
 .rnways li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
@@ -38,7 +84,7 @@
 .rnsrc .btn { flex: none; }
 .rnwin h3 { margin: 16px 0 6px; font-size: 15px; font-weight: 650; }
 .rnwin .rndl { margin: 0; }
-.rnwin .rnr, .rnwin .rntk label { padding-inline: 0; }
+.rnwin :is(.rnr, .rntk label, .pcrs a) { padding-inline: 0; }
 .rnwin .rnl { border-top: 1px solid var(--line); }
 .rnwin .tfind { margin: 0 0 8px; }
 .rnwin .dim { font-size: 13.5px; }
@@ -53,3 +99,5 @@
 .rn .u, .rnwin .u { text-decoration: underline; text-underline-offset: 2px; }
 @media (min-width: 720px) { .rnwin .rndl { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); } }
 @media (max-width: 640px) { [data-rnviews].pfchips { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } [data-rnviews] .pfchip { padding-inline: 9px; } .rnwin .dlgbtns { flex-wrap: wrap; } .rnr .pcn small, .rntk .pcn small { white-space: normal; } }
+@container (max-width: 860px) { .rncs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rncd:nth-child(3) { grid-column: 1 / -1; } }
+@container (max-width: 650px) { .rnts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rnts li { padding: 9px 12px 10px; } .rnts b { font-size: 21px; } .rncs { grid-template-columns: minmax(0, 1fr); } .rnby { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
