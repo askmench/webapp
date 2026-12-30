@@ -661,5 +661,11 @@
  "SentFromOneAddressAnHour": 6,
  "SentThroughOnePageAnHour": 60,
  "EstimatesAnHour": 40,
- "CharactersInALetter": 3000
+ "CharactersInALetter": 3000,
+ "CharactersOfAQuestionOnTheLaw": 1000,
+ "RulesPutBeforeAModel": 60,
+ "TurnsOfATalkOnTheLaw": 6,
+ "RulesGenieIsToldOfAPlace": 14,
+ "LawPagesLookedAtInARun": 160,
+ "DaysBetweenLooksAtALawPage": 7
 }

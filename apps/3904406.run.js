@@ -14,7 +14,7 @@ const { onLists, wasPut, firstId } = require('../listed');      // an intent on 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
 module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor, bodyFor, checkout,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
-  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, writeTo, ours = () => null }) => {
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, writeTo, ours = () => null, lawCheck = null }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop of a member says why: `skill` (an instruction the site works by, about
@@ -207,6 +207,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     ['LiveRatings', (site, me) => liveRatingsRun(site, me), () => Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")],
     ['PaceReading', (site, me) => pace.loopRun(site, me), () => Sx('SayTheMarketWasNotReadItDidNotWorkThisTime11fu', "the market was not read: it did not work this time")],      // how booked the market of each home is, asked of its pricing tool (apps/7930787.js)
     ['NewEmojis', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
+    ['LawCheck', async (site, me) => (lawCheck ? lawCheck.run(site, me) : { found: [], trouble: [] }), () => Sx('SayTheOfficialTextsOfTheLawWereNotLookedAtItDid5u5a', "the official texts of the law were not looked at: it did not work this time")],      // the pages the rules of Genie Law stand on (apps/9347229.check.js)
     ['CodeCheck', (site, me, loop) => codeCheck.loopRun(site, me, loop), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time")]      // parts of the code read by an AI model, its changes in a pull request (apps/3904406.codecheck.js)
   ];
   // Unicode's list of today, and what is new in it (apps/7755079.js)

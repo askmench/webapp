@@ -776,7 +776,7 @@ const legend = () => made('the legend', legendRead);
 let toldHeld = { of: null, by: null, every: { v: '', text: Buffer.alloc(0) }, own: new Map(), parts: '' };
 async function toldNow() {
   const l = await legend(), by = pageparts.said(); if (toldHeld.of === l && toldHeld.by === by) return toldHeld;
-  const as = (text, long) => ({ v: pageparts.version(text).slice(0, long), text: Buffer.from(text) }), { every, own } = pageparts.told(l, [...Object.values(l.tabs.rows), ...l.saidApps.map(x => x.born)]), its = new Map([...own].map(([id, x]) => [id, as(pageparts.asCode.own(x), 6)]));
+  const as = (text, long) => ({ v: pageparts.version(text).slice(0, long), text: Buffer.from(text) }), { every, own } = pageparts.told(l, [...Object.values(l.tabs.rows), ...l.saidApps.filter(x => !x.law).map(x => x.born)]), its = new Map([...own].map(([id, x]) => [id, as(pageparts.asCode.own(x), 6)]));
   return (toldHeld = { of: l, by, every: as(pageparts.asCode.every(every), 10), own: its, parts: JSON.stringify({ ...by, t: Object.fromEntries([...its].map(([id, x]) => [id, x.v])) }) });
 }
 const codeAt = (id, told) => pageparts.address(id) + (told && told.own.has(id) ? '-' + told.own.get(id).v : '');      // where a page asks for the code of an app: by its version, and that of what it is told
@@ -814,7 +814,7 @@ async function legendRead() {
     // (apps/7748583.js), and finds a menu's own name there too. Where Mench cannot be read, as apps/7748583.js has them. A menu of one
     // level is sent in as few words as say it (wire)
     tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, apps: new Map(sayings.map(([b, d]) => [d.app.id, b])), tabs: await born.idsOf(q, drawn()).then(ids => new Map(Object.entries(ids).map(([b, id]) => [Number(id), b]))) })),
-    saidApps: sayings.map(([b]) => ({ born: b })),      // the apps that have no code of their own (apps/7938657.js)
+    saidApps: sayings.map(([b, d]) => (d.law >= 0 ? { born: b, law: true } : { born: b })),      // the apps that have no code of their own (apps/7938657.js)
     tabs: tabsNow(),                                                                  // the rows of tabs of the apps, and which of those are more, or less, than a tab (apps/6287.js)
     late: warns.of('tasks').first('late', 'past'),                                    // from which day past its own a task is late (apps/7949897.js)
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
@@ -2553,7 +2553,8 @@ const reports = require('./apps/7966592')({ pub, portfolio, goals: pace, rates }
 const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });      // Mappings, a tab of Listings: what ties listings to one another, and where it comes from
 const listingEditor = require('./apps/3900242.editor')({ q, pub, pms, portfolio, born });      // Editor, a tab of Listings: many listings changed at once, at their PMS
 // The apps that have no code of their own: what each shows is said by an intent on Mench (apps/7938657.js), Order Supply and Request Fix among them. An intent written with one is written as any other: what it sets off follows
-const saidApps = require('./apps/7938657')({ q, pool, home: () => HOME.id, born, pub, spacesApp, homes, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text, guest) => (guest ? writeAsGuest(site, me, text) : writeIntent(site, me, { text }, { formed: true })),
+const genieLaw = require('./apps/9347229')({ q, born, byWhom, ai, pub, log: m => console.log(m) }), manyLaws = require('./apps/9347229.many')({ q, pool, pub, born, changed: () => genieLaw.changed(), log: m => console.log(m) });      // Genie Law: the law of short-term rentals, place by place
+const saidApps = require('./apps/7938657')({ laws: genieLaw, q, pool, home: () => HOME.id, born, pub, spacesApp, homes, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text, guest) => (guest ? writeAsGuest(site, me, text) : writeIntent(site, me, { text }, { formed: true })),
   change: (site, me, id, text) => pub.publish(pool, q, { site, me, text, edit: id, trusted: true }), source: (...a) => api.sourceRead(...a), files: ids => filesAmong(ids), IS_FILE,
   placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, moved: first => { if (!first) kept.forget('the legend'); kept.forget('whom each thing of the site is open to'); }, log: m => console.log(m) });
 /* What a member can report from a task that names a home, such as its cleaning: the home as the forms know it (apps/3900242.homes.js), and those of the apps under @TaskReports that take a report of it from them (Inventory, where something is
@@ -2574,7 +2575,7 @@ const forms = require('./apps/6016312.trees')({ q, born, said: saidApps, byWhom,
 const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, byWhom, models: ids => ai.modelsAmong(ids), askable: async ids => [...await ai.modelsAmong(ids), ...(await ai.apps()).filter(a => !a.command && ids.includes(Number(a.id)))].map(a => a.handle), bareOf: async body => require('./apps/7723776.conversation').own(body, { quiet: await ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS }), over: () => menuTabs(), wants: p => genie.wants.tree(p), facts: () => genie.wants.names(), tell: (id, what) => Promise.resolve(phone.tell(id, what)).catch(() => {}), decided: () => engine.again(), page: () => partPath('Skill', 'PendingSkills', 'status'), log: m => console.log(m) });
 // Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;
 // and a guest's new message read as a connection writes it (the import says so)
-const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS, log: m => console.log(m), moved: () => { beat.at = 0; } });
+const genie = require('./apps/7704294')({ laws: genieLaw, q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // Today: one day of the homes Genie is on for, from what the apps above and beside it keep
 const todayApp = require('./apps/7970729')({ portfolio, cleanings: taskMapper, inbox, genie, fixes: { app: 'fix', open: me => saidApps.open(me, 'fix') }, payouts: reconcile, stays: { hours: async (me, who) => { const out = await upsells.hours(me); for (const [id, at] of await guestStay.arrivals(who)) out.set(id, { ...out.get(id), in: at }); return out; }, asks: me => upsells.count(me) } });      // (what a guest said themselves stands before what was agreed)
 // Home File: everything that is known of a home, and what is not
@@ -2745,7 +2746,7 @@ const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTil
   loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
   LEGEND, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
-  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops });      // Loops: how one runs
+  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops, lawCheck: require('./apps/9347229.check')({ q, born, law: genieLaw, log: m => console.log(m) }) });      // Loops: how one runs
 // Settings that became Mench values:
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
@@ -3362,6 +3363,7 @@ const DOORS = new Map(Object.entries({
     contextserver: (site, me, body, x) => ctxServer.act(site, me, body, whereOf(x.req)), shareresults: (site, me, body) => shareApp.act(site, me, body), context: (site, me, body) => contextApp.act(site, me, body),
     aiedit: (site, me, body) => aiEdit.act(site, me, body), versions: (site, me, body) => versions.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
     mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
+    law: (site, me, body) => genieLaw.ask(site, me, body), 'law/many': (site, me, body) => manyLaws(site, me, body),      // a question on the law, and many intents of it at once, by an administrator
     'entities/many': (site, me, body) => manyEntities.many(site, me, body),      // many entities at once, from a list, by an administrator
     'pms/apps': (site, me, body) => catalogue.apps(site, me, body), 'pms/skills': (site, me, body) => catalogue.skills(site, me, body),      // many apps, or many skills of apps, by whoever may place the one and write the other
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
@@ -3382,12 +3384,12 @@ const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreem
   licenses: 'licenses', homefile: 'homefile', listingstudio: 'listingstudio', geniescorecard: 'geniescorecard', gueststay: 'yourstay', upsells: 'upsells', unassign: 'unassign', directrentals: 'directrentals', pacereport: 'pacereport', hostreports: 'hostreports', reconciliation: 'reconciliation', financials: 'financials', channels: 'channels', geniebilling: 'geniebilling', genieai: 'genieai', skills: 'skill', multicalendar: 'multicalendar', taskmapper: 'taskmapper', today: 'today', customfields: 'customfields',
   payroll: 'payroll', domains: 'domains', calendar: 'calendar', inventory: 'inventory', expenses: 'expenses', forms: 'forms', keys: 'api', duplicatecontacts: 'duplicatecontacts', duplicateentities: 'sourceduplicates', allmodels: 'allmodels', chromeextension: 'chromeextension', signin: 'chromeextension', customagents: 'customagents', shareresults: 'shareresults',
   modelarena: 'modelarena', distill: 'distill', knowledgesources: 'knowledgesources', mydata: 'mydata', fork: 'fork', loginas: 'loginas', 'loginas/back': '', vault: 'credentials', stats: 'stats', feed: 'feed', superpowers: 'superpowers', firststeps: 'firststeps', aichats: 'aichats',
-  saved: 'saved', geniehome: 'geniehome', created: 'recentlycreated', tofollow: 'whotofollow', sheet: 'sheet', document: 'doc', reports: 'moderation', 'entities/many': '' };
+  saved: 'saved', geniehome: 'geniehome', created: 'recentlycreated', tofollow: 'whotofollow', sheet: 'sheet', document: 'doc', reports: 'moderation', law: '', 'entities/many': '' };
 const appAt = path => (path.startsWith('app/') ? saidApps.bornOf(path.slice(4)) : DOING[path] ?? DOING[path.split('/')[0]] ?? '');      // (an app whose page is said on Mench goes by its own name behind /api/app)
 // ...and what a request with no page behind it, a script's, is the doing of: that app, or the editor a change by hand would have been made in
 const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('manage/intent') ? ID.INTENT_EDITOR : path.startsWith('manage/') || path === 'entities/many' ? ID.ENTITY_EDITOR : '');
 const MORE = new Set(['manage', 'keys', 'app']);                    // the doors whose address goes on: x.rest
-const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000 };      // the ones that take more than most
+const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000 };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts']);         // written all day long: the log does not say each
 const STILL = new Set([...UNSAID, 'preview', 'sendpreview', 'naming', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
 // A member wrote something here: the numbers of their left menu are counted anew the next time they are asked for (apps/7950527.js), and so is what they
@@ -3442,6 +3444,7 @@ const READS = new Map(Object.entries({
       menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), discovers: await discoveryApps.of(me.id).catch(() => ''),
       kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }); },
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
+    law: (site, me, arg) => genieLaw.get(site, onSite(me), arg),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
     leadpage: (site, me, arg) => leadPages.page(site, some(arg, 'of', 'space')),      // a page of a space for whoever has no account (apps/5699101.pages.js)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },

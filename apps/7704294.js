@@ -44,7 +44,7 @@ const often = require('../often'), together = require('../together');
 const listOrder = require('../listorder');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const skill = require('../skills').reads({
+const skill = require('../skills').reads({ KeepToTheLawOfAHome: { needs: 'rules' },
   AnswerAGuestFromOneSkill: { needs: 'facts, asked, skills', may: 'space, a placeholder', lists: { turns: 'gap?, guest?, who?, time?, words', 'wants?': 'number, name, says?, skill?' }, holds: ['"intent"', '"skill"', '"confidence"', '"reply"', '"person"'], both: true },
   TellGenieAboutAStay: { needs: 'property, facts of the property, stay, facts of the stay, no booking, far off', may: 'over, today', lists: { 'wrote?': 'when?, words' } },
   ShowGenieASkill: { needs: 'name, when, how', may: 'for this property' }
@@ -151,7 +151,7 @@ const sends = (r, auto) => { if (!auto || !r.skill || !r.reply || r.person) retu
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- Mench ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS = [], wants = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS = [], wants = null, laws = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
   wants = wants || Wants({ q, pub, born, skills, limits: LIMITS, byWhom, log, tells: () => portfolio.genieTells() });
   const read = often(Infinity, { now });                        // readings an hour for one member: a flood of messages does not run a key dry
@@ -175,6 +175,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     for (const u of await context.readEntities([...new Set(of)])) { if (left < 200) break;
       const got = await context.intentsOf(u, { me, them: { open: true }, by: p.runners, asked, room: left, told });
       for (const id of got.ids) told.add(id); for (const x of got.tops) left -= x.chars; out.push(...got.list.map(x => ({ when: x.when, words: x.words }))); }
+    // and the law that holds where the home stands, so that no answer breaks a rule of it (apps/9347229.js)
+    const law = laws && facts && facts.listing && portfolio.whereIs ? await portfolio.whereIs(me, facts.listing.id).then(w => laws.toldFor(w || {})).catch(e => { log('[genie] the law of a home was not read: ' + String(e && e.message).slice(0, 160)); return ''; }) : ''; if (law) out.push({ when: '', words: skill('KeepToTheLawOfAHome', { rules: law }) });
     return out;
   }
   // Each skill with everything it leads to, to the last intent, as any intent is told: of what this member reads, and written by whoever may write a skill of the space

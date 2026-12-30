@@ -11,7 +11,7 @@ const SILENT = {
   'apps/7686812.js': 'values alone: it refuses an edit that would name anybody else', 'apps/3453406.js': 'a report to the moderators: Messages shows it to them',
   'apps/3900164.js': 'how an app is asked, once somebody connected it first: it names nobody, and whoever waits for it, and whoever may approve one, is told by its own word (WhenAConnectorIsBuilt, WhenAConnectorIsRequested)',
   'apps/3900164.pmsimport.js': 'an import: hundreds at once, and what a guest wrote is told by its own word (WhenAGuestWrites)',
-  'apps/5707369.a2aout.js': 'an outside agent\'s own answer', 'apps/7663199.js': 'a history brought in from another AI', 'apps/7691979.checkout.js': 'a loop\'s cleaning, whose people are the ones it had',
+  'apps/5707369.a2aout.js': 'an outside agent\'s own answer', 'apps/7663199.js': 'a history brought in from another AI', 'apps/9347229.many.js': 'the law, brought in by whoever runs Mench: it names places and authorities, and nobody who is to be told', 'apps/7691979.checkout.js': 'a loop\'s cleaning, whose people are the ones it had',
   'apps/3900252.ratingsread.js': 'a loop\'s reading of reviews', 'apps/7763693.js': 'the first intent of a site, and the word to its owner', 'apps/3904955.journeys.js': 'a trial, taken back at once',
   'apps/7694820.js': 'parts of a file kept as knowledge', 'apps/7694820.step.js': 'the same, kept up to date', 'apps/7694841.js': 'lines an outside app proposed, kept to their member', 'apps/7694844.js': 'an answer shared as it stands',
   'apps/7694817.js': 'what was read of a text, kept to its member', 'apps/7722704.snap.js': 'ideas kept from a page of the web', 'apps/7722704.story.js': 'the same, of several pages', 'apps/7723776.js': 'an intent pinned into a context: no name is added',
