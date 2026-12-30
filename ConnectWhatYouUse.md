@@ -1,7 +1,7 @@
 # Connect what you already use
 
 A connector joins Mench to a service outside it: a booking system, a mailbox, a phone number, a payment account. You open the page where the app makes its key, paste the key here, and see at once whose account it is. You choose what Mench may do there: read, answer, or change. You also choose its projects: their members, and those of the projects above them, read what it brings in, and with none chosen it is yours alone. It then stays up to date by itself. What changes in Guesty is here within a minute, and once a day all of it is compared. Where you changed a thing here and somebody changed it there, you are asked which of the two stands. Should a key stop working, whoever keeps the connection is asked for a new one. Should they leave, whoever runs one of its projects takes it over, and everything it brought in stays.
-These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. One that nobody connected before is set up as you connect it: give it 10 to 15 minutes, and you are emailed. How an app is asked can be said in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
+These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. Some take a few minutes to connect, and you are emailed once it is done. How an app is asked can be said in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
 
 @ConnectorGroups:
 
@@ -58,7 +58,7 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Web Search & Scraping** (@ScrapingConnectors): Searching the web, reading its pages and working in a browser.
 - **Phone & Contact Centers** (@PhoneConnectors): Business phone lines, call centers and voice agents.
 - **AI Images, Video & Audio** (@MediaConnectors): Pictures, films, voices and music made or changed by AI models.
-- **AI Agents & Chatbots** (@AgentConnectors): Building agents and chatbots, and having them work.
+- **Agent & Chatbot Builders** (@AgentConnectors): Building agents and chatbots, and having them work.
 - **AI Memory** (@MemoryConnectors): What an AI model remembers from one conversation to the next.
 - **Documents & PDFs** (@DocumentConnectors): Making documents from templates, converting them and reading what they say.
 - **Scheduling & Appointments** (@SchedulingConnectors): Booking pages, appointments and shared calendars.
@@ -67,6 +67,6 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Validation & Utilities** (@UtilityConnectors): Checking phone numbers, addresses and tax numbers, short links, QR codes and other small jobs.
 - **Energy, Climate & Devices** (@EnergyConnectors): Power, emissions, trees and connected devices.
 - **Languages & Translation** (@LanguageConnectors): Translating an app, a page or a phrase, and dictionaries.
-- **AI Models** (@AIConnectors): The AI models you connect with keys of your own: every one Mench lists, in its order. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused. Agents that bring Mench in are let in here too.
+- **AI Agents** (@AIConnectors): What answers and works for you: every AI model Mench lists, connected with a key of your own, and the agents that bring Mench into their own app, such as Claude Code. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused.
 
 #ConnectWhatYouUse

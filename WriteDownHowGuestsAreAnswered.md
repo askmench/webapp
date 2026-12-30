@@ -7,8 +7,9 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
 - A skill can lead to others, and stands above them.
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
-- Anybody else in the project may write one too. It is pending, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
-- They stand in the app Skills, beside the loops. Search them, or see those of one project, for one listing or about one thing. Pending lists what waits for a yes, each to be read whole.
+- Anybody else in the project may write one too. It is suggested, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
+- An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.
+- They stand in Apps, under Skills. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
 - Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
 
 #WriteDownHowGuestsAreAnswered

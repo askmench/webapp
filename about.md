@@ -708,20 +708,20 @@ Connect your Google Calendar, and its events stand in Calendar beside every othe
 
 ## Make Mench your own
 
-What Mench connects to and the pages it shows stand in Apps, to open. What it knows how to do and what it does by itself stand in Skills, to read and to edit.
+What Mench connects to, the pages it shows, what it knows how to do and what it does by itself stand in Apps: to open, to read and to edit.
 
 #MakeMenchYourOwn
 
 ### Open the apps you need
 
-What Mench connects to and what it shows are apps, and Apps holds them all. Search them together, or one kind at a time.
+What Mench connects to and what it shows are apps, and Apps holds them all, with every skill and every loop. Search all of it together, or one kind at a time.
 
-- An agent connects a leading AI model, such as ChatGPT or Claude, with a key of your own. It can do the most: it answers, writes and acts for you.
-- A connector connects any other service outside Mench. Open it to add a connection.
+- A connector connects a service outside Mench. Open it to add a connection. The AI agents, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
 - A view shows or changes something on Mench. Open it to use it.
-- Active lists the ones you use: the connectors you connected, and the views in your left menu.
-- Needs Attention is there while a connection of yours stopped, or waits for something only you can do.
-- What Mench knows how to do, and what it does by itself, is in the app Skills.
+- A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
+- A loop is a skill that repeats by itself, as often as it says.
+- Each app says how many skills it has, its loops among them, and lists them on its page.
+- One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 
 These views are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 
@@ -766,7 +766,6 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 - **Search** (@Search): Search every entity and intent by words, exact phrases, handles and hashtags.
 - **Share Results** (@ShareResults): Share a chat, an answer or a whole run with only you, a project, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF. What you share is a copy of your own: what it was made from stays as it was, and a shared copy never carries private context or words somebody else wrote for a few.
 - **Sheet** (@sheet): Opens an intent's answers as a table: one row for each member who walked it.
-- **Skills** (@Skills): Reference @Skills in an intent and the intent is a skill: something held true, and how it is done. Its first line says what it is for, the lines up to the first empty line say when it applies, and the rest is what to say or do. A skill belongs to the project it references. Genie AI answers a project's guests by that project's skills: one that references a property applies to that property alone, one that references none to every property Genie is on for. The skills of @MENCH are what Mench itself works by: what it tells an AI, and the rules it is built by. A skill written by whoever runs the project is in place from that moment, and one by anybody else waits for their yes. This app lists every one you read, under the one that leads to it, the loops, and what waits.
 - **Slide** (@slide): Go through intents one at a time, their photos and videos over the whole screen and everything else on top. Swipe up for the next one, and left and right among its photos.
 - **Stats** (@stats): Mench in numbers: how many interactions are active, how many are archived, and how many of the active ones are nodes and links.
 - **Superpowers** (@Superpowers): Who holds each superpower, and every key action of the site with who may take it.
@@ -785,7 +784,7 @@ What you open often belongs in your left menu. Press the three dots beside any i
 ### Connect what you already use
 
 A connector joins Mench to a service outside it: a booking system, a mailbox, a phone number, a payment account. You open the page where the app makes its key, paste the key here, and see at once whose account it is. You choose what Mench may do there: read, answer, or change. You also choose its projects: their members, and those of the projects above them, read what it brings in, and with none chosen it is yours alone. It then stays up to date by itself. What changes in Guesty is here within a minute, and once a day all of it is compared. Where you changed a thing here and somebody changed it there, you are asked which of the two stands. Should a key stop working, whoever keeps the connection is asked for a new one. Should they leave, whoever runs one of its projects takes it over, and everything it brought in stays.
-These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. One that nobody connected before is set up as you connect it: give it 10 to 15 minutes, and you are emailed. How an app is asked can be said in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
+These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. Some take a few minutes to connect, and you are emailed once it is done. How an app is asked can be said in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
 
 @ConnectorGroups:
 
@@ -842,7 +841,7 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Web Search & Scraping** (@ScrapingConnectors): Searching the web, reading its pages and working in a browser.
 - **Phone & Contact Centers** (@PhoneConnectors): Business phone lines, call centers and voice agents.
 - **AI Images, Video & Audio** (@MediaConnectors): Pictures, films, voices and music made or changed by AI models.
-- **AI Agents & Chatbots** (@AgentConnectors): Building agents and chatbots, and having them work.
+- **Agent & Chatbot Builders** (@AgentConnectors): Building agents and chatbots, and having them work.
 - **AI Memory** (@MemoryConnectors): What an AI model remembers from one conversation to the next.
 - **Documents & PDFs** (@DocumentConnectors): Making documents from templates, converting them and reading what they say.
 - **Scheduling & Appointments** (@SchedulingConnectors): Booking pages, appointments and shared calendars.
@@ -851,7 +850,7 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Validation & Utilities** (@UtilityConnectors): Checking phone numbers, addresses and tax numbers, short links, QR codes and other small jobs.
 - **Energy, Climate & Devices** (@EnergyConnectors): Power, emissions, trees and connected devices.
 - **Languages & Translation** (@LanguageConnectors): Translating an app, a page or a phrase, and dictionaries.
-- **AI Models** (@AIConnectors): The AI models you connect with keys of your own: every one Mench lists, in its order. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused. Agents that bring Mench in are let in here too.
+- **AI Agents** (@AIConnectors): What answers and works for you: every AI model Mench lists, connected with a key of your own, and the agents that bring Mench into their own app, such as Claude Code. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused.
 
 #ConnectWhatYouUse
 
