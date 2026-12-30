@@ -25,7 +25,7 @@ function world({ people = 5, keeps = true, way = '', email = async () => '', ...
   W.list = make({ q: async (sql, a) => run(sql, a), pool: { connect: async () => client }, born: { idsOf: async () => T }, spaces: { now: async () => ({ byId: new Map() }), of: async () => ({ runs: new Set() }) }, Say: class extends Error {}, home: 9,
     reach: { WHY: { off: 'off', all: 'all', kind: 'kind', one: 'one', nomail: 'nomail', noaddress: 'noaddress' }, heldOf: async () => W.held, gone: async () => W.gone, silent: async () => W.silent },
     audience: async (me, id) => id === 7 ? Array.from({ length: people }, (x, i) => i + 1) : null, intentOf: async () => ({ hashtag: 'News', title: 'The camp opens', words: 'Bring water.', photos: [], on: [] }), quiet: () => ({ [OFF]: 0 }),
-    email: async (id, m) => { const no = await email(id, W); if (!no) W.mails.push(id); return no; }, text: async (to, words) => { W.texts.push([to, words]); }, way: async at => ({ text: way, conn: 3, of: W.way = at.name, keeps: W.keeps === undefined ? keeps : W.keeps }), letter: mail.letter,
+    email: async (id, m) => { const no = await email(id, W, m); if (!no) W.mails.push(id); return no; }, text: async (to, words) => { W.texts.push([to, words]); }, way: async at => ({ text: way, conn: 3, of: W.way = at.name, keeps: W.keeps === undefined ? keeps : W.keeps }), letter: mail.letter,
     tidy: (f, v) => v, me: async id => ({ id, handle: 'maya' }), site: async () => ({ id: 9, name: 'Camp', host: 'camp.org' }), now: () => W.time, rest: async () => {}, stopping: () => !!W.stop, ...more });
   const me = { id: 1, handle: 'maya' }, site = { id: 9, name: 'Camp', host: 'camp.org' };
   W.do = body => W.list.act(site, me, { intent: 'News', list: 7, by: 'email', address: '1 Test Street', ...body }); W.last = async () => (await W.do({ do: 'open' })).before[0]; W.me = me; W.site = site; W.add = add;
@@ -72,6 +72,16 @@ test('words that give the address of the site itself send there and nowhere else
   const long = 'https://camp.org ' + 'water '.repeat(400); assert.match(await text(long), /…\nhttps:\/\/camp\.org\/News\n/, 'the rest of it is read there'); assert.doesNotMatch(await email(long), /Open it on/, 'an email holds all of it');
   for (const more of [{ photos: ['https://x.org/a.jpg'] }, { on: [{ title: 'The map', hashtag: 'Map' }] }]) { assert.match(await text('https://camp.org', more), /\/News\n/, 'a text cannot show these'); assert.doesNotMatch(await email('https://camp.org', more), /Open it on/); }
   const m = o => mail.letter({ site: 'Camp', title: 'T', words: 'W', why: 'Y', ...o }).html; assert.match(m({ link: 'https://camp.org/News' }), /<a href="https:\/\/camp\.org\/News"/); assert.doesNotMatch(m({ link: '' }), /<a |Open it on/);
+});
+test('what each logs in with is said to them alone, where it leads to them, and a line for one they have not is left out', async () => {
+  const words = 'Go to https://camp.org\nLog in with this phone number.\nOr with your email: {their_email}\nOr with your phone number: {their_phone}', w = world({ people: 6, intentOf: async () => ({ hashtag: 'News', title: 'The camp opens', words, photos: [], on: [] }), email: async (id, W, m) => { (W.read = W.read || {})[id] = m.text; return ''; },
+    whose: async (field, v) => ((w.links.filter(l => l.entity_in === field && l.value === v).sort((a, b) => a.id - b.id)[0]) || {}).entity_out || 0 });
+  // 3 has a newer email; 5 has the number of 1, who had it first; 2, 4 and 6 have no number
+  w.add({ type: 4230, entity_in: EMAIL, entity_out: 3, value: 'new3@x.org' }); w.links.find(l => l.entity_in === PHONE && l.entity_out === 5).value = '+16045551001';
+  const l = await w.do({ do: 'look', by: 'text' }); assert.deepStrictEqual([l.each, l.words.split('\n').slice(2, 5)], [true, ['Log in with this phone number.', 'Or with your email: p1@x.org', 'Or with your phone number: +1 604 555 1001']], 'its writer sees their own');
+  await w.do({ do: 'send', get: 6 }); await w.list.go(); const says = id => w.read[id].split('\n').filter(x => /^Or with/.test(x)).map(x => x.split(': ')[1]);
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 6].map(says), [['p1@x.org', '+1 604 555 1001'], ['p2@x.org'], ['new3@x.org', '+1 604 555 1003'], ['p4@x.org'], ['p5@x.org'], ['p6@x.org']], 'one that two hold is said to whoever it logs in, and to nobody else');
+  assert.strictEqual((await world().do({ do: 'look' })).each, undefined, 'words that say nothing to each alone are the same for all');
 });
 test('too fast for Amazon waits a minute; eight refused in a row stops it', async () => {
   const w = world({ people: 3, email: async (id, W) => { if (id === 2 && !W.slow) { W.slow = true; throw new Error('Maximum sending rate exceeded'); } return ''; } }); await w.do({ do: 'send', get: 3 }); await w.list.go(); assert.deepStrictEqual(w.mails, [1]); await w.list.go(); assert.deepStrictEqual(w.mails, [1, 2, 3]);

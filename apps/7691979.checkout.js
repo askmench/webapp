@@ -263,9 +263,12 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const titleOf = (x, l, minutes) => plain(fillTitle(format, { ...namesOf(x, l), hours: hoursOf(minutes) }));
     const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push(Sx('SayItsPeopleWereNotTold3da0', "#{}: its people were not told ({})", tag, String(e.message || e).slice(0, 80))); } };
     const one = async t => { const c = await tasks.one(site, me, t.hashtag).catch(() => null); return c && c.hashtag && !c.locked ? c : null; };
-    // one left for a look says the room it is for, where it was named after another its guest was moved to
-    const nameItsRoom = async (t, x) => { const own = listingOf.get(t.listing), c = own ? await one(t) : null, title = String((c || {}).title || '').trim(), min = minutesIn((c || {}).text); if (!c || !data.listings.some(l => l !== own && titleOf(x, l, min) === title)) return;
-      if (!dry) await tasks.edit(site, me, { task: t.hashtag, title: titleOf(x, own, min) }); report.retitled.push({ hashtag: t.hashtag, listing: own.title, day: t.day }); };
+    // one left for a look is kept as the loop says too: named after the room it is for, wherever its guest was moved to, unless somebody gave it its title, and without what is left out
+    const asSaid = async (t, x) => {
+      const own = listingOf.get(t.listing), c = own ? await one(t) : null; if (!c) return; const at = { hashtag: t.hashtag, listing: own.title, day: t.day }, title = titleOf(x, own, minutesIn(c.text));
+      if (String(c.title || '').trim() !== title && !(await byHand(t.hashtag))) { if (!dry) await tasks.edit(site, me, { task: t.hashtag, title }); report.retitled.push(at); }
+      const src = await sourceOf(site, me, t.hashtag), lean = without(src, sites, heads()); if (src !== null && lean !== src && (dry || await rewrite(site, me, t.hashtag, lean))) report.leaner.push(at);
+    };
     const roomDay = b => data.home(b.listing) + ' ' + b.out, dayTask = new Map();      // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
     for (const [t, xs] of of) if (t.state !== 'Cancelled') dayTask.set(roomDay(xs[0].b), t.hashtag);
     // the open tasks that are the cleaning of nobody any more
@@ -273,7 +276,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     for (const t of over.filter(t => t.day >= there(t.listing).today)) {
       const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, elsewhere = data.home(x.b.listing) !== data.home(t.listing), moved = x.need && elsewhere;
       const second = !!t.listing && t.state === 'Pending' && dayTask.has(roomDay({ listing: t.listing, out: day }));      // that room has its cleaning that day, for another guest
-      if (!second && (x.why === 'elsewhere' || (x.why !== 'extended' && await sleptIn(x.b, elsewhere, data.zone(t.listing || x.b.listing) || own, there(t.listing || x.b.listing).at)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await nameItsRoom(t, x); continue; }
+      if (!second && (x.why === 'elsewhere' || (x.why !== 'extended' && await sleptIn(x.b, elsewhere, data.zone(t.listing || x.b.listing) || own, there(t.listing || x.b.listing).at)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await asSaid(t, x); continue; }
       if (!(await one(t))) continue;
       const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the {guest} extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : x.why === 'deleted' ? Sx('SayItsReservationWasDeleted7ye6', "its {reservation} was deleted")
         : moved ? Sx('SayTheGuestMovedTo2fqz', "the {guest} moved to {}", data.title(x.b.listing)) : Sx('SayItsReservationWasCancelled5g30', "its {reservation} was cancelled");

@@ -2191,7 +2191,7 @@ const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say,
   audience: async (me, id) => { const [n] = await mench.entities(q, { id }, 'id, creator'); return n && (await reach.mayWrite(me))(n) ? [...await reach.standsFor(n.id)].filter(x => x !== Number(n.id)) : null; },
   intentOf: (me, id) => reader.run({ me }, async () => { const [r] = await mench.intents(q, { id }, 'id, hashtag, body, creator'), [c] = await present([r], { embeds: 'page' }), plain = t => String(t || '').replace(/\u200b/g, '');
     return { hashtag: c.hashtag, title: plain(c.title), words: ownWords(plain(c.text)), photos: c.files.filter(f => f.kind === 'photo' && /^https:/.test(f.url)).slice(0, 12).map(f => f.url), on: (c.embeds || []).filter(x => !x.closed && x.title).slice(0, 40).map(x => ({ title: plain(x.title), hashtag: x.hashtag })), limited: !!c.secret }; }),
-  quiet: () => Object.fromEntries([[UNTIL_BACK, 0], ...[...snoozes()].map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v),
+  quiet: () => Object.fromEntries([[UNTIL_BACK, 0], ...[...snoozes()].map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v), whose: (field, v) => memberBy(q, field, v),
   me: memberAs,
   site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
   email: (id, m, list, site) => writeTo(id, { kind: 'newsletters', one: 'e' + list, subject: m.subject, text: m.text, html: m.html, site }), text: (phone, words, site) => sendText(phone, words, site, false),

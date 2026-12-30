@@ -38,7 +38,6 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     { handle: 'IconBroom', name: 'Broom', cover: 'far fa-broom', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },      // a cleaning, in Reviews
     { handle: 'PixelsOfAPhotoMadeWhole', name: 'Pixels of a Photo Made Whole', cover: 'far fa-image', under: [['FileLimits', 7, '1400']], bio: 'How many pixels wide or high a photo is at the most that takes the place of the small square the earlier platform cut of it.' },
-    { handle: 'CheckoutTaskLeavesOut', name: 'Checkout {Task} Leaves Out', cover: 'far fa-link-slash', under: [['CheckoutCleaningSync', 2]], bio: 'Which web addresses the {loop} that references @CheckoutCleaningSync leaves out of the cleanings it makes, such as the forms of a service you no longer use. Reference it there on a line of its own, followed by the sites: @CheckoutTaskLeavesOut forms.example.com old.example.com. A line of the instructions of {a listing} that leads to one of them is not written into a cleaning, and at its next run the {loop} takes it out of the ones that are open.' },
   ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
@@ -56,11 +55,9 @@ module.exports = {
     { handle: 'Expenses', was: 'A tab of Reports and of', now: 'A tab of {Operations} and of' }, { handle: 'Payroll', was: 'A tab of Reports and of', now: 'A tab of {Operations} and of' },
     { intent: 'KeepThePicturesWeShow', was: 'and it stays when it is taken down there.', now: 'and it stays when it is taken down there. Where {an intent} shows a photo that the earlier platform kept as a small square, the photo itself takes its place, whole.' },
     { handle: 'GenieAITabsWaitingForYou', to: 'GenieWaiting' }, { handle: 'GenieAITabsHowItWorks', to: 'HowGenieWorks' },      // (their tabs have an address now)
-    // What a cleaning is called, and what is left out of it (apps/7691979.checkout.js)
-    { handle: 'CheckoutTaskTitle', was: '@CheckoutTaskTitle {guest_name} Checkout Clean {property_nickname}. A name in braces is filled in for each stay: guest_name, guest_first_name, property_nickname, property_title, checkout_date or confirmation_code.',
-      now: '@CheckoutTaskTitle {estimated_hours} CLEAN {property_nickname} {guest_name}. A name in braces is filled in for each stay: estimated_hours (1.75h, from the minutes the {task} or its template says), property_nickname, property_title, guest_name, guest_first_name, checkout_date or confirmation_code.' },
-    { intent: 'GiveEveryCheckoutItsCleaning', was: 'gets one cleaning a day, also where it is listed more than once.', now: 'gets one cleaning a day, also where it is listed more than once.\n- Its title says how long it should take, which home it is and which {guest} leaves, as in 1.75h CLEAN LOFT-5 Ada Lovelace. {A loop} that references @CheckoutTaskTitle can say another.\n- What the {listing} tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the {loop} names their site after @CheckoutTaskLeavesOut.' },
-    { intent: 'GiveWorkAndSeeItDone', was: 'about a home, such as its cleaning, has a button for each report that can be made of it:', now: 'about a home, such as its cleaning, names its {listing} right after its status, and has a button for each report that can be made of it:' },
+    // What is said to each person alone in what goes to a list (tolist.js)
+    { handle: 'SendToList', was: 'Each person gets it once, and can stop hearing from that list with one press.', now: 'Each person gets it once, and can stop hearing from that list with one press. In its words, {their_email} and {their_phone} are what each person logs in with: they read their own, and a line for one they do not have is left out.' },
+    { intent: 'SendAnIntentToAList', was: 'Each person gets it once, and can stop hearing from that list with one press.', now: 'Each person gets it once, and can stop hearing from that list with one press. Where your words say {their_email} or {their_phone}, each reads the one they log in with.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],

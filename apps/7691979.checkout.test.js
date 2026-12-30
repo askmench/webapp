@@ -167,6 +167,9 @@ async function whole(url) {
     stay('rm', 'Loft2', { in: '2027-01-05', out: '2027-01-08', guest: 22 }); assert.deepStrictEqual(await run(), [1, 1, 1]); assert.strictEqual(T.get(old).title, '1.75h CLEAN Loft1 rl!'); assert.match(T.get(old).text, /^[^\n]*\nAll of it\n\nCheck-in instructions:\nThe key is in the box\.\n\n@EstimatedMinutes 105\n@todo\n/); assert.doesNotMatch(T.get(old).text, /forms\.example|Cleaner instructions/);
     assert.strictEqual(words(made[open + 1]), '1.75h CLEAN Loft2 rm!|All of it||Cleaner instructions:|Mind the cat.||@EstimatedMinutes 105'); assert.deepStrictEqual(await run(), [0, 0, 0], 'and once is enough');
     T.get(old).text = T.get(old).text.replace('Minutes 105', 'Minutes 90'); await run(); assert.strictEqual(T.get(old).title, '1.5h CLEAN Loft1 rl!', 'its own minutes, where somebody changed them');
+    // and so does one that is left for a look, unless somebody gave it its title
+    T.get(old).title = 'rl Checkout Clean Loft1'; T.get(old).text += '\nSupplies: https://old.example/b'; Object.assign(B.rl, { in: '2026-12-25', taken: false }); assert.deepStrictEqual([await run(), T.get(old).title, /old\.example/.test(T.get(old).text)], [[1, 1, 0], '1.5h CLEAN Loft1 rl!', false]);
+    app = U.tasks; await chain(12273, { pi: (await q('SELECT id FROM mench.intents WHERE hashtag = $1', [old]))[0].id, v: '#' + old + '\nFirst thing in the morning' }); app = U.Loops; T.get(old).title = 'First thing in the morning'; assert.deepStrictEqual([await run(), T.get(old).title], [[0, 0, 0], 'First thing in the morning']);
     passed++;
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

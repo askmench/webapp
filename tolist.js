@@ -6,6 +6,10 @@
    work, and its links lead there (siteFor). It ends with a link to the intent, except where the words give the address of the site itself and nothing
    is left out of them: then that is where they send whoever reads them, and there is no other (sends).
 
+   What each person logs in with may stand in the words: {their_email} and {their_phone} are filled in for each alone, with the newest of
+   theirs that leads to their own account (one that several hold leads to whoever had it first). A line that names one somebody has not is
+   left out for them (own, filled).
+
    Each person gets an intent once by each way, on however many lists they are; whoever stopped emails, stopped this list, answered
    STOP, or whose address bounced or reported us, is left out, and the window says how many and why before anything goes.
 
@@ -34,6 +38,9 @@ const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // how many texts a phone company counts one as: 160 plain letters, or 70 where one is not, and a little less in each of several
 const GSM = /^[\n\r -~£¥èéùìòÇØøÅåÆæßÉÄÖÑÜ§¿äöñüà€]*$/;
 const partsOf = t => { const plain = GSM.test(t), n = [...t].length + (plain ? (t.match(/[\^{}\\[\]~|€]/g) || []).length : 0); return plain ? (n <= 160 ? 1 : Math.ceil(n / 153)) : n <= 70 ? 1 : Math.ceil(n / 67); };
+// What is said to each person alone, by the name it has in the words, and a number as people read one
+const OWN = { their_email: EMAIL, their_phone: PHONE }, NAMES = new RegExp('\\{(' + Object.keys(OWN).join('|') + ')\\}', 'g'), asked = t => String(t || '').search(NAMES) >= 0, spaced = v => v.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '+1 $1 $2 $3');
+const filled = (t, own) => String(t || '').split('\n').filter(l => [...l.matchAll(NAMES)].every(m => own[m[1]])).join('\n').replace(NAMES, (all, k) => own[k]);
 const cut = (t, most) => t.length <= most ? t : t.slice(0, most).replace(/\s+\S*$/, '') + '…';
 // Whether words give the address of a site itself, with no page of it named
 const sends = (words, host) => (String(words || '').match(/https?:\/\/[^\s<>"]+/gi) || []).some(u => u.replace(/^https?:\/\//i, '').replace(/[.,;:!?)\]'/]+$/, '').toLowerCase() === String(host).toLowerCase());
@@ -42,8 +49,8 @@ const sends = (words, host) => (String(words || '').match(/https?:\/\/[^\s<>"]+/
    audience(me, entity)   the people of a list `me` may write to, or null.  intentOf(me, id)  an intent as its writer reads it
    quiet()   the lists of those whose notifications are off, each with how many days that holds (0: until they are back)
    email(id, mail, list, site), text(phone, words, site)   one of each, sent.  way(site)  { text: '' or why not, conn, keeps: whether Amazon says who bounced (null: not known yet) }
-   letter    mail.letter.  tidy(field, value)   an address or a phone, as it is written to.  members()   the lists every member is on */
-module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet = () => ({}), email, text, way, letter, tidy, members = async () => [], me: memberOf, site: siteOf, home, as = (app, work) => work(), log = () => {}, now = Date.now, stopping = () => false, rest = ms => new Promise(r => setTimeout(r, ms)), pace = { email: 120, text: 1100 }, wait = null }) => {
+   letter    mail.letter.  tidy(field, value)   an address or a phone, as it is written to.  whose(field, value)   whom it logs in.  members()   the lists every member is on */
+module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet = () => ({}), email, text, way, letter, tidy, whose = async () => 0, members = async () => [], me: memberOf, site: siteOf, home, as = (app, work) => work(), log = () => {}, now = Date.now, stopping = () => false, rest = ms => new Promise(r => setTimeout(r, ms)), pace = { email: 120, text: 1100 }, wait = null }) => {
   const ids = async () => { const i = await born.idsOf(q, ['SentToList', 'SentToMember', 'PMSAddress', 'EmailBounced', 'EmailReported']); return { list: N(i.senttolist), one: N(i.senttomember), address: N(i.pmsaddress), bad: [i.emailbounced, i.emailreported].map(N).filter(Boolean) }; };
   async function write(rows) {
     return together(pool, async run => { const out = []; for (const [by, type, o] of rows) out.push(await mench.write(run, o.site || home, by, type, { entity_in: o.from, entity_out: o.to, intent_in: o.intent, num: o.num, value: o.value, voids: o.voids })); return out; });
@@ -88,12 +95,22 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   const byOf = v => v === 'text' ? 'text' : 'email';
   // The site it goes out from: for a space its own, or that of the nearest space above it that has one, so that its people hear from where they work and are led there, whichever site its writer is on. For a list, the one its writer is on
   async function siteFor(site, list) { const p = await spaces.now(); for (let t = p.byId.get(list); t; t = p.byId.get(t.up)) { const own = !t.site ? null : t.id === N(site.id) ? site : await siteOf(t.id); if (own) return own; } return site; }
+  // What one of them logs in with: of their emails, and of their phone numbers, the newest that leads to them
+  async function own(id) {
+    const out = {}; for (const [k, field] of Object.entries(OWN)) for (const r of await mench.links(q, { entity_in: field, entity_out: id, value: mench.SOME, alone: true }, 'l.value', 'l.id DESC', 4)) { const v = !out[k] && tidy(field, r.value); if (v && N(await whose(field, v)) === N(id)) out[k] = spaced(v); }
+    return out;
+  }
+  // What they read: `to(id)`, for one person. Where nothing in it is said to each alone (`each`), it is the same for all, and written once
   async function words(me, site, p, list, by, address) {
-    const n = await intentOf(me, N(p.id)), all = [site.name + ': ' + (n.title || '#' + n.hashtag), n.words].filter(Boolean).join('\n'), said = by === 'text' ? cut(all, SENDS.chars) : all;
-    const whole = by !== 'text' || (said === all && !n.photos.length && !n.on.length), link = whole && sends(n.words, site.host) ? '' : 'https://' + site.host + '/' + n.hashtag;
-    if (by === 'text') return { ...n, words: [said, link, Sx('SayReplySTOPToStop2m3j', "Reply STOP to stop.")].filter(Boolean).join('\n') };
-    return { ...n, ...letter({ site: site.name, title: n.title || '#' + n.hashtag, words: n.words, photos: n.photos, on: n.on.map(x => ({ title: x.title, link: 'https://' + site.host + '/' + x.hashtag })), link,
-      why: Sx('SaySentYouThisBecauseYouAreOnOn2nb0', "@{} sent you this because you are on “{}”, on {}.", me.handle, list.name, site.name), address }) };
+    const n = await intentOf(me, N(p.id)), each = asked(n.title) || asked(n.words); let same = null;
+    const made = mine => {
+      const title = filled(n.title, mine) || '#' + n.hashtag, words = filled(n.words, mine), all = [site.name + ': ' + title, words].filter(Boolean).join('\n'), said = by === 'text' ? cut(all, SENDS.chars) : all;
+      const whole = by !== 'text' || (said === all && !n.photos.length && !n.on.length), link = whole && sends(words, site.host) ? '' : 'https://' + site.host + '/' + n.hashtag;
+      if (by === 'text') return { words: [said, link, Sx('SayReplySTOPToStop2m3j', "Reply STOP to stop.")].filter(Boolean).join('\n') };
+      return letter({ site: site.name, title, words, photos: n.photos, on: n.on.map(x => ({ title: x.title, link: 'https://' + site.host + '/' + x.hashtag })), link,
+        why: Sx('SaySentYouThisBecauseYouAreOnOn2nb0', "@{} sent you this because you are on “{}”, on {}.", me.handle, list.name, site.name), address });
+    };
+    return { hashtag: n.hashtag, each, to: async id => (each ? made(await own(id)) : same || (same = made({}))) };
   }
   const named = async id => { const [u] = await mench.entities(q, { id }, `id, handle, coalesce(nullif(name, ''), handle) AS name`); return u ? { id: N(u.id), handle: u.handle, name: u.name } : null; };
   const addressOf = async list => { const t = await ids(); const [r] = t.address ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: t.address, type: IN, value: mench.SOME, alone: true, if: `(l.entity_out = :list OR u.creator = (SELECT creator FROM mench.entities WHERE id = :list)) AND EXISTS (SELECT 1 FROM mench.links s WHERE ${onList('s', t.list)} AND s.entity_in = l.entity_out)`, given: { list } }, 'l.value', '(l.entity_out = :list) DESC, l.id DESC', 1) : []; return r ? String(r.value) : ''; };
@@ -109,12 +126,12 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
     return { p, by, list, site: from, w, who, at, not, over: people.length - who.length };
   }
   async function look(site, me, body) {
-    const x = await plan(site, me, body), address = x.by === 'email' ? String(body.address || '').trim() || await addressOf(x.list.id) : '', m = await words(me, x.site, x.p, x.list, x.by, address);
-    return { ok: true, by: x.by, list: x.list.id, from: x.site.name, people: x.who.length, get: x.at.size, not: x.not, over: x.over, address, ...(x.by === 'text' ? { words: m.words, parts: partsOf(m.words) } : { subject: m.subject, words: m.text }) };
+    const x = await plan(site, me, body), address = x.by === 'email' ? String(body.address || '').trim() || await addressOf(x.list.id) : '', w = await words(me, x.site, x.p, x.list, x.by, address), m = await w.to(me.id);
+    return { ok: true, by: x.by, each: w.each || undefined, list: x.list.id, from: x.site.name, people: x.who.length, get: x.at.size, not: x.not, over: x.over, address, ...(x.by === 'text' ? { words: m.words, parts: partsOf(m.words) } : { subject: m.subject, words: m.text }) };
   }
   // To the writer alone, to see it as it arrives
   async function first(site, me, body) {
-    const x = await plan(site, me, body), m = await words(me, x.site, x.p, x.list, x.by, String(body.address || '').trim());
+    const x = await plan(site, me, body), m = await (await words(me, x.site, x.p, x.list, x.by, String(body.address || '').trim())).to(me.id);
     if (x.by === 'email') { const no = await email(me.id, m, x.list.id, x.site); if (no) throw new Say(Sx('SayItWasNotSentToYou0ny3', "It was not sent to you: {}", reach.WHY[no] || no)); return { ok: true }; }
     const [r] = await mench.links(q, { entity_in: PHONE, entity_out: me.id, value: mench.SOME, alone: true }, 'l.value', 'l.id DESC', 1), phone = r && tidy(PHONE, r.value); if (!phone) throw new Say(Sx('SayYouKeepNoPhoneNumberToSendItTo', "You keep no phone number to send it to"));
     await text(phone, m.words, x.site); return { ok: true };
@@ -154,23 +171,23 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
     if (!people) return stand(o, 'taken', sent, not);           // no longer theirs to write to
     const w = await way(site); if (o.by === 'text' && w.text) return stand(o, 'noway', sent, not);
     let may = await room(o, sent, w.keeps); if (typeof may === 'string') return stand(o, may, sent, not); if (!may) return;
-    const left = people.slice(0, SENDS.most).filter(id => !done.has(id)), { why, at } = await reachable(left, o.by, o.list, w.conn, await gotIt(o.intent, o.by)), list = await named(o.list), m = await words(me, site, { id: o.intent }, list, o.by, o.by === 'email' ? await addressOf(o.list) : '');
+    const left = people.slice(0, SENDS.most).filter(id => !done.has(id)), { why, at } = await reachable(left, o.by, o.list, w.conn, await gotIt(o.intent, o.by)), list = await named(o.list), note = await words(me, site, { id: o.intent }, list, o.by, o.by === 'email' ? await addressOf(o.list) : '');
     const said = [...why].map(([id, no]) => [o.who, LISTED, { site: o.site, from: id, to: t.one, intent: o.intent, num: o.id, value: NOT[no] }]); for (let i = 0; i < said.length; i += 200) await write(said.slice(i, i + 200)); not += said.length;
     for (const [id, to] of at) {
       if (now() > until || stopping() || may-- <= 0) return;
       let no = ''; if ((await mench.links(q, { type: LISTED, entity_out: t.one, num: o.id, entity_in: id }, '1', '', 1)).length) continue;      // another server, asked to stop, wrote to them a moment ago
-      try { no = o.by === 'email' ? await email(id, m, o.list, site) : (await text(to, m.words, site), ''); bad = 0; }
+      try { const m = await note.to(id); no = o.by === 'email' ? await email(id, m, o.list, site) : (await text(to, m.words, site), ''); bad = 0; }
       catch (e) {
         const say = String(e && e.name) + ' ' + String(e && e.message);
         if (/throttl|too many|rate exceeded|sending rate/i.test(say)) { await rest(2000); return; }      // too fast for them: on again in a minute
-        if (/quota|SendingPaused|AccountSuspended/i.test(say)) { log('[list] the sending of #' + m.hashtag + ' waits: ' + say.slice(0, 160)); return; }
-        no = e && e.silent ? 'silent' : 'failed'; if (no === 'failed') { bad++; if (bad === 1) log('[list] #' + m.hashtag + ' did not go to member ' + id + ': ' + say.slice(0, 160)); }
+        if (/quota|SendingPaused|AccountSuspended/i.test(say)) { log('[list] the sending of #' + note.hashtag + ' waits: ' + say.slice(0, 160)); return; }
+        no = e && e.silent ? 'silent' : 'failed'; if (no === 'failed') { bad++; if (bad === 1) log('[list] #' + note.hashtag + ' did not go to member ' + id + ': ' + say.slice(0, 160)); }
       }
       await write([[o.who, LISTED, { site: o.site, from: id, to: t.one, intent: o.intent, num: o.id, value: no ? NOT[NOT.keys().includes(no) ? no : 'stopped'] : WAY[o.by] }]]); if (no) not++; else sent++;
       if (bad >= 8) return stand(o, 'failing', sent, not);      // eight in a row refused: something is wrong with the way itself
       if (!no) await rest(pace[o.by]);
     }
-    await stand(o, 'done', sent, not); log('[list] #' + m.hashtag + ' went by ' + o.by + ' to ' + sent + ' of the ' + o.people + ' people of @' + list.handle);
+    await stand(o, 'done', sent, not); log('[list] #' + note.hashtag + ' went by ' + o.by + ' to ' + sent + ' of the ' + o.people + ' people of @' + list.handle);
   }
   // Every minute, and as soon as one is sent: each sending on its way, a stretch further
   let busy = null;
