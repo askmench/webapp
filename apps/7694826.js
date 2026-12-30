@@ -120,21 +120,21 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function usesOf(agent, me = null) {
     const at = await ids(); if (!agent || (!at[BORN.uses] && !agent.store)) return null; const whose = agent.store ? N(me && me.id) : agent.makerId;
     const rows = whose && at[BORN.uses] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.uses], alone: true, entity_out: agent.id, creator: whose, num: mench.SOME }, 'l.num') : [], all = rows.map(r => N(r.num)), only = N(at[BORN.connections]);
-    if (agent.store) { const { names } = await reach(agent, me), apps = new Set(names.map(x => x.id)), own = me ? await connections(me) : []; return new Set([...all.filter(id => id !== only), ...(all.includes(only) ? [] : own.filter(c => apps.has(N(c.app))).map(c => N(c.id)))]); }      // (chosen by whoever asks, those alone)
+    if (agent.store) { const apps = new Set((await armed(agent, me)).names.map(x => x.id)), own = me ? await connections(me) : []; return new Set([...all.filter(id => id !== only), ...(all.includes(only) ? [] : own.filter(c => apps.has(N(c.app))).map(c => N(c.id)))]); }      // (chosen by whoever asks, those alone)
     return only && all.includes(only) ? new Set(all.filter(id => id !== only)) : null;
   }
   // whether this member chose what an agent everybody may ask may use of theirs, and nothing else
   async function choseOf(agent, me) { const at = await ids(), only = N(at[BORN.connections]); return !!only && (await mench.links(q, { type: INCLUDE, entity_in: at[BORN.uses] || 0, alone: true, entity_out: agent.id, creator: me.id, num: only }, '1', '', 1)).length > 0; }
   /* What an agent is linked to by its intents, as they stand for this member: { own, names: [{ id, says }], skills } (apps/7694826.store.js). It opens what they name, at once and as whoever asks, and nothing they do not */
   const reach = async (agent, me = null) => (await store.linked([agent], { me: me ? me.id : 0 })).get(agent.id);
-  // as its dealings with the apps are set up (apps/5699954.js): with what its intents name
-  const armed = async (agent, me) => ({ ...agent, names: (await reach(agent, me)).names });
+  // as its dealings with the apps are set up (apps/5699954.js): with what its intents name, and with whatever stands in a category or an industry they name
+  const armed = async (agent, me) => { const { names } = await reach(agent, me), has = new Set(names.map(x => x.id)), more = [...(await store.within([...has])).values()].flatMap(x => x.apps).filter(id => !has.has(id) && !!has.add(id)); return { ...agent, names: [...names, ...more.map(id => ({ id, says: '' }))] }; };
   // whether its intents name the web (@WebSearch), so that it looks things up there
   const onWeb = async ag => { const id = N((await idsOf(q, ['websearch'])).websearch); return !!id && ag.names.some(x => x.id === id); };
-  // the role of an agent for whoever asks it, with what its intents name that they have not connected yet, so that it says what it cannot see: '@Plaid (Plaid), …'
+  // the role of an agent for whoever asks it, with what its intents name that they have not connected yet, so that it says what it cannot see: '@Plaid (Plaid), …'. A category of connectors is missing while nothing in it is connected
   async function roleOf(agent, notebook, me) {
-    const names = (await reach(agent, me)).names.map(x => x.id), at = names.length ? await idsOf(q, ['connectorgroups']) : {}, has = new Set(names.length ? (await connections(me)).map(c => N(c.app)) : []);
-    const rows = at.connectorgroups ? await mench.links(q, { with: { u: 'entity_out' }, entity_out: names.filter(id => !has.has(id)), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) } }, `DISTINCT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`) : [];
+    const names = (await reach(agent, me)).names.map(x => x.id), at = names.length ? await idsOf(q, ['connectorgroups']) : {}, has = new Set(names.length ? (await connections(me)).map(c => N(c.app)) : []), empty = [...await store.within(names)].filter(([, x]) => x.links && !x.apps.some(id => has.has(id))).map(([id]) => id);
+    const rows = [...empty.length ? await mench.entities(q, { id: empty }, `handle, coalesce(nullif(name, ''), handle) AS name`) : [], ...at.connectorgroups ? await mench.links(q, { with: { u: 'entity_out' }, entity_out: names.filter(id => !has.has(id)), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) } }, `DISTINCT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`) : []];
     return roleText({ ...agent, missing: rows.map(r => '@' + r.handle + (r.name === r.handle ? '' : ' (' + r.name + ')')).join(', ') }, notebook, me);
   }
   // as what it is told is asked for it (apps/7723776.context.js): with whose words are its own, for whoever asks it
@@ -295,8 +295,10 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   /* For the page of one agent (apps/6287.js, one): what its intents name, each with what for, the loops it could run, and, signed in, who answers as it for this member, its notebook, and what it may use and spend. null where there is no such agent for them */
   async function one(me, id, clock = 0) {
     const here = me && !me.viaKey ? me : null, agent = (await usable(here)).find(a => a.id === N(id)) || (await store.held()).of.get(N(id)) || null; if (!agent) return null;
-    const { names, own, asks } = await reach(agent, here), loops = await loopsIn(here, agent, own, clock); if (!here) return { store: !!agent.store, names, loops, asks };
-    const conns = await connections(here).catch(() => []), opens = agent.makerId === N(here.id) ? (await spaces.told(here)).filter(t => t.opens !== false) : [], choices = await features.choices(here);
+    const { names: named, own, asks } = await reach(agent, here), [loops, conns, shelves] = await Promise.all([loopsIn(here, agent, own, clock), here ? connections(here).catch(() => []) : [], store.within(named.map(x => x.id))]);
+    // (of a category of connectors: how many of the reader's connections are to something in it)
+    const names = named.map(x => { const s = shelves.get(x.id); return !s ? x : { ...x, shelf: true, links: s.links || undefined, n: conns.filter(c => s.apps.includes(N(c.app))).length || undefined }; }); if (!here) return { store: !!agent.store, names, loops, asks };
+    const opens = agent.makerId === N(here.id) ? (await spaces.told(here)).filter(t => t.opens !== false) : [], choices = await features.choices(here);
     return { store: !!agent.store, names, loops, asks, ...(await row(here, agent, { conns, opens, kinds: await kindIds().catch(() => []) })), choices, connected: choices.length, connections: conns.map(x => ({ handle: x.handle, name: x.name, service: x.service })), opens: opens.map(t => ({ handle: t.handle, name: t.name })), most: MOST };
   }
   const found = (all, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(); return all.find(x => x.handle.toLowerCase() === want) || null; };

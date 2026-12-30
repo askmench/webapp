@@ -19,12 +19,12 @@
    A question is answered by the member's own AI model (the feature @GenieLawAnswers), from the rules and nothing else: they are put before the model with what somebody asked, and the answer names those it rests on.
    Without a model the same rules are found by their words. Genie AI is told the rules of the place a home stands in the same way (`toldFor`), so that no answer to a guest breaks one. */
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const mench = require('../interactions'), Mench = require('../engine/mench.js'), { MENTION, LOCATE_ENTITY: LOCATED } = require('../ids');
-const N = Number, low = v => String(v || '').trim().toLowerCase(), bare = v => low(v).replace(/^[@#]/, '');
+const mench = require('../interactions'), Mench = require('../engine/mench.js'), { MENTION } = require('../ids');
+const N = Number, low = v => String(v || '').trim().toLowerCase(), bare = v => low(v).replace(/^[@#]/, ''), flat = v => low(v).normalize('NFD').replace(/\p{M}/gu, '');
 const MOST = require('../numbers')({ ask: 'CharactersOfAQuestionOnTheLaw', rules: 'RulesPutBeforeAModel', turns: 'TurnsOfATalkOnTheLaw', told: 'RulesGenieIsToldOfAPlace' });
 const skill = require('../skills').reads({ AnswerAQuestionOnTheLaw: { both: true, needs: 'where, rules, asked', may: 'today', lists: { 'turns?': 'who, words' }, holds: ['"answer"', '"rules"'] } });
 const FIELDS = { lawcitation: 'cite', lawvalue: 'value', lawpage: 'url', lawchecked: 'read', applaw: 'law', apppage: 'app' };      // what a line says, by the handle its first entity was born with
-const BORN = ['GenieLaw', 'LawAuthorities', 'Skill', 'GenieAI', ...Object.keys(FIELDS)], LOOK = 20000, FEATURE = 'GenieLawAnswers';
+const BORN = ['GenieLaw', 'LawAuthorities', 'Skill', 'GenieAI', 'ISOCode', ...Object.keys(FIELDS)], LOOK = 20000, FEATURE = 'GenieLawAnswers';
 
 /* ---------- pure ---------- */
 /** An intent of the law, from its words as Mench keeps them (references by number): { title, when, says, kids, up, ents, cite, value, url, read, law, app } @param {any} body @param {Map<number, string>} fields an entity's number → what its line says */
@@ -39,13 +39,39 @@ function readLaw(body, fields) {
   }
   const gap = words.indexOf(''); return { ...out, title: words[0] || '', when: (gap < 0 ? words.slice(1) : words.slice(1, gap)).join(' '), says: gap < 0 ? '' : words.slice(gap).join('\n').trim() };
 }
-const WORD = /[\p{L}\p{N}]+/gu, stem = w => (w.length > 4 ? w.replace(/ies$/, 'y').replace(/(?:ing|ed|es|s)$/, '') : w), stems = text => (low(text).match(WORD) || []).map(stem);
+// a word without its ending, and spelled one way whichever side of the border it comes from: license as licence, neighbor as neighbour
+const WORD = /[\p{L}\p{N}]+/gu, stem = w => w.replace(/ies$/, 'y').replace(/(\w{2}[^s])s$/, '$1').replace(/^(\w{3,}?)(?:ing|ed|e)$/, '$1').replace(/nc$/, 'ns').replace(/^(\w{3,})our$/, '$1or'), stems = text => (flat(text).match(WORD) || []).map(stem), undot = v => String(v || '').replace(/\b([A-Z])\.\s?([A-Z])\b\.?/g, '$1$2'), wordsOf = text => flat(undot(text)).match(WORD) || [];
+const bags = new WeakMap(), bagOf = r => { let b = bags.get(r); if (!b) bags.set(r, b = [r.title, r.asks, r.says + ' ' + (r.value || '')].map(t => new Set(stems(t)))); return b; };
 /** Rules in the order they fit what was asked: how many of its words the title, the question it settles and its text hold, a title counting most, and a word the more the fewer rules say it, so that the small words of a
-    language, and what every rule speaks of, count for nothing. `share`: only those that fit at least so much of what the first one does. Pure @param {any[]} rules @param {string} asked @param {number} share */
-function ranked(rules, asked, share = 0) {
-  const words = [...new Set(stems(asked))], of = rules.map(r => [new Set(stems(r.title)), new Set(stems(r.asks)), new Set(stems(r.says + ' ' + (r.value || '')))]); if (!words.length || !rules.length) return [];
-  const worth = new Map(words.map(w => { const n = of.filter(s => s.some(x => x.has(w))).length; return [w, n ? Math.log(rules.length / n) : 0]; }));
-  const all = rules.map((r, i) => [r, i, words.reduce((n, w) => n + worth.get(w) * ((of[i][0].has(w) ? 3 : 0) + (of[i][1].has(w) ? 2 : 0) + (of[i][2].has(w) ? 1 : 0)), 0)]).filter(x => x[2] > 1.5).sort((a, b) => b[2] - a[2] || a[1] - b[1]); return all.filter(x => x[2] >= share * all[0][2]).map(x => x[0]);
+    language, and what every rule speaks of, count for nothing. `share`: only those that fit at least so much of what the first one does; `all`: the rules a word is weighed by, more than the ones to choose from.
+    Pure @param {any[]} rules @param {string} asked @param {number} share @param {any[]} all */
+function ranked(rules, asked, share = 0, all = rules) {
+  const words = [...new Set(stems(asked))]; if (!words.length || !rules.length) return [];
+  const worth = new Map(words.map(w => { const n = all.filter(r => bagOf(r).some(x => x.has(w))).length; return [w, n ? Math.log(all.length / n) : 0]; }));
+  const fit = rules.map((r, i) => { const [title, asks, says] = bagOf(r); return [r, i, words.reduce((n, w) => n + worth.get(w) * ((title.has(w) ? 3 : 0) + (asks.has(w) ? 2 : 0) + (says.has(w) ? 1 : 0)), 0)]; }).filter(x => x[2] > 1.5).sort((a, b) => b[2] - a[2] || a[1] - b[1]); return fit.filter(x => x[2] >= share * fit[0][2]).map(x => x[0]);
+}
+/* A place, or a city in one, stands here as { p, city }: the place with what is above it (p.above), and the city's number, 0 for the place itself */
+const up = p => { const out = []; for (let a = p; a; a = a.above) out.push(a); return out; }, lies = (a, b) => !b.city && up(a.p).includes(b.p) && (!!a.city || a.p !== b.p);
+/** The names in brackets behind another one: "Los Angeles (LA)", "(Manhattan, Brooklyn and the Bronx)". Pure @param {string} text */
+const besides = text => [...text.matchAll(/\(([^()]{2,120})\)/g)].flatMap(m => m[1].split(/,| and /)).map(x => x.trim().replace(/^the /i, '')).filter(Boolean);
+/** Which places some words name, { places: [{ p, city }], rest: the words that name none }: each place once, and none that is only where another one of them lies. Pure
+    The longest name holds, so West Virginia is not Virginia. A short one that is `loud` counts where it is written in capitals alone, as BC is, or ON. What follows at once says where the place lies: Vancouver, WA is not the
+    one in British Columbia, and Washington, DC is no state. A name several have (LA, CA) is the one in the place the words are said in; else all of them, a state before a country
+    @param {{ words: string[], loud: boolean, at: { p: any, city: number } }[]} calls every way each of them is called @param {string} text @param {any} inside the place the words are said in */
+function namedIn(calls, text, inside = null) {
+  const plain = undot(text), raw = plain.match(WORD) || [], words = raw.map(flat), loud = plain !== plain.toUpperCase(), found = [], out = inside ? [inside] : [];
+  for (let i = 0; i < words.length; i++) {
+    const fit = calls.filter(c => c.words.every((w, k) => words[i + k] === w) && (!c.loud || (loud && raw[i] === raw[i].toUpperCase()))), long = Math.max(0, ...fit.map(c => c.words.length)); if (!long) continue;
+    const of = fit.filter(c => c.words.length === long); found.push({ from: i, to: i + long, loud: of.every(c => c.loud), of: of.map(c => c.at) }); i += long - 1;
+  }
+  found.forEach((f, n) => {
+    const next = found[n + 1] && found[n + 1].from === f.to ? found[n + 1] : null, before = n && found[n - 1].to === f.from ? found[n - 1] : null, where = next ? next.of.filter(b => !b.city) : [];
+    if (where.length && (f.of.some(a => a.city) || (next.loud && !f.loud))) f.of = f.of.filter(a => where.some(b => lies(a, b)));
+    if (before && before.of.some(a => f.of.some(b => lies(a, b)))) { f.of = []; return; }      // it says where the one before it lies
+    const near = inside ? f.of.filter(a => up(a.p).includes(inside.p)) : []; if (near.length) f.of = near; else if (f.of.some(a => a.p.above)) f.of = f.of.filter(a => a.p.above);
+    out.push(...f.of);
+  });
+  return { places: out.filter((a, i) => !out.some((b, k) => (k < i && b.p === a.p && b.city === a.city) || lies(b, a))), rest: raw.filter((_, i) => !found.some(f => i >= f.from && i < f.to)).join(' ') };
 }
 /** What two places say of each question: [{ question, a: [rules], b: [rules], same }], those that differ first. Pure @param {any[]} questions @param {any[]} a @param {any[]} b */
 const between = (questions, a, b) => questions.map(x => { const of = list => list.filter(r => r.question === x.id), one = of(a), two = of(b), key = list => list.map(r => r.answer).sort().join(); return { ...x, a: one, b: two, same: !!one.length && key(one) === key(two) }; }).filter(x => x.a.length || x.b.length)
@@ -61,7 +87,7 @@ function answered(text, rules) {
 
 /** @param {any} at q: asks the database; born; byWhom: whose word on the law counts; ai: the models of the members; Say, Refuse; log */
 module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
-  const EMPTY = { nodes: new Map(), rules: [], places: new Map(), root: null, subjects: [], questions: [], answers: new Map(), names: new Map(), mark: '' };
+  const EMPTY = { nodes: new Map(), rules: [], places: new Map(), root: null, subjects: [], questions: [], answers: new Map(), names: new Map(), calls: [], lands: [], mark: '' };
   /** @type {any} */ const held = { at: 0, of: EMPTY, run: null };
   /* What Mench holds of the law, read whole and kept: again as soon as one of its intents changed, which is looked at every few seconds behind whoever asks */
   async function read() {
@@ -80,7 +106,7 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
     const under = (x, above) => {
       const p = { id: x.law, node: x, app: x.app, above, laws: [], cities: [], below: [], rules: [] }; places.set(x.law, p);
       for (const k of kids(x)) {
-        if (k.law) { p.below.push(under(k, p)); continue; } const its$ = kids(k).filter(r => r.cite !== undefined), place = k.ents.find(e => !odd.has(e) && !lists.has(e)) || p.id, city = place !== p.id, law$ = { id: k.id, hashtag: k.hashtag, title: k.title, place, rules: its$ };
+        if (k.law) { p.below.push(under(k, p)); continue; } const its$ = kids(k).filter(r => r.cite !== undefined), place = k.ents.find(e => !odd.has(e) && !lists.has(e)) || p.id, city = place !== p.id, law$ = { id: k.id, hashtag: k.hashtag, title: k.title, when: k.when, place, rules: its$ };
         for (const r of its$) { const a = answers.get(r.up); Object.assign(r, { place, city, of: p.id, who: r.ents.filter(e => lists.has(e)), answer: r.up, question: a ? a.question.id : 0, asks: a ? a.question.title : '' }); rules.push(r); }
         if (city) p.cities.push(law$); else { p.laws.push(law$); p.rules.push(...its$); }
       }
@@ -88,9 +114,16 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
     };
     const lands = root ? kids(root).filter(x => x.law).map(x => under(x, null)) : [];
     const named$ = [...new Set([...places.keys(), ...apps, ...lists, ...rules.map(r => r.place)])], names = new Map((named$.length ? await mench.entities(q, { id: named$ }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover }]));
-    const codes = new Map(); for (const l of places.size ? await mench.links(q, { type: LOCATED, entity_out: [...places.keys()], entity_in: mench.SOME }, 'entity_out, value') : []) if (l.value) codes.set(N(l.entity_out), low(l.value));
+    // what each place and each city is called: its name, the letters ISO has for it (CA-BC, of which the last part is said), and what stands in brackets in its intent
+    const calls = [], codes = new Map(), nameOf = id => (names.get(id) || {}).name || '', call = (at, name, loud = /^[A-Z]{2}$/.test(name)) => { const words = wordsOf(name); if (words.length && !calls.some(c => c.at === at && c.words.join() === words.join())) calls.push({ words, loud, at }); };
+    for (const l of places.size && at('ISOCode') ? await mench.links(q, { type: pub.INCLUDE, entity_in: at('ISOCode'), entity_out: [...places.keys()], alone: true, value: mench.SOME }, 'entity_out, value') : []) codes.set(N(l.entity_out), l.value.split(',').map(c => c.trim().split('-').pop()));
+    for (const p of places.values()) {
+      const at$ = { p, city: 0 }, short = codes.get(p.id) || []; for (const name of [nameOf(p.id), ...nameOf(p.id).split(' and '), ...besides(p.node.title)]) call(at$, name); for (const c of short) call(at$, c, true);
+      // New York City is New York as well, where its state is said behind it
+      for (const c of p.cities) { const in$ = { p, city: c.place }, base = nameOf(c.place).replace(/ City$/, ''); for (const name of [nameOf(c.place), ...besides(c.title + ' ' + c.when)]) call(in$, name); if (base !== nameOf(c.place)) for (const name of [nameOf(p.id), ...short]) call(in$, base + ' ' + name, false); }
+    }
     for (const r of rules) r.where = (names.get(r.place) || {}).name || '';
-    log('[law] ' + rules.length + ' rules of ' + places.size + ' places are read, under ' + questions.length + ' questions'); return { nodes, rules, places, lands, root, law, subjects, questions, answers, names, codes, mark };
+    log('[law] ' + rules.length + ' rules of ' + places.size + ' places are read, under ' + questions.length + ' questions'); return { nodes, rules, places, lands, root, law, subjects, questions, answers, names, calls, mark };
   }
   async function now() {
     if (Date.now() - held.at < LOOK) return held.of; const first = held.of === EMPTY;
@@ -99,11 +132,13 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
   const who = (h, id) => { const u = h.names.get(id); return u ? { h: u.handle, name: u.name } : null; };
   // the rules that hold in a place: its own, those of what stands above it, and those of its cities, or of the one that is asked for
   const over = (p, city = 0) => { const out = [...p.rules]; for (let a = p.above; a; a = a.above) out.push(...a.rules); return [...p.cities.filter(c => !city || c.place === city).flatMap(c => c.rules), ...out]; };
-  /** The place somebody means: by its entity's handle, its app's handle, its name or its code. A city's says which one as well: { p, city } or null @param {any} h @param {any} v */
+  /** The place somebody means: by its entity's handle, its app's handle, or any way it is called. A city's says which one as well: { p, city } or null @param {any} h @param {any} v */
   function placeOf(h, v) {
-    const w = bare(v); if (!w) return null; const is = id => { const u = h.names.get(id); return u && (low(u.handle) === w || low(u.name) === w); };
-    for (const p of h.places.values()) { if (is(p.id) || is(p.app)) return { p, city: 0 }; const c = p.cities.find(x => is(x.place)); if (c) return { p, city: c.place }; } return null;
+    const w = bare(v), is = id => low((h.names.get(id) || {}).handle) === w, words = wordsOf(v).join(); if (!w) return null;
+    for (const p of h.places.values()) { if (is(p.id) || is(p.app)) return { p, city: 0 }; const c = p.cities.find(x => is(x.place)); if (c) return { p, city: c.place }; }
+    const it = h.calls.find(c => c.words.join() === words); return it ? it.at : null;
   }
+  const allOf = said => [...new Set(said.flatMap(s => over(s.p, s.city)))], cityOf = said => said.flatMap(s => (s.p.cities.find(c => c.place === s.city) || { rules: [] }).rules);
   const line = (h, r) => ({ h: r.hashtag, t: r.title, x: r.says, cite: r.cite || undefined, v: r.value || undefined, url: /^https?:\/\/\S+$/.test(r.url || '') ? r.url : undefined, read: r.read || undefined, q: r.question || undefined, a: r.answer || undefined, at: r.where, who: r.who.map(id => who(h, id)).filter(Boolean) });
   const placed = (h, p) => ({ ...who(h, p.id), app: (who(h, p.app) || {}).h, n: p.rules.length + p.cities.reduce((n, c) => n + c.rules.length, 0) });
   const subjectsOf = h => h.subjects.map(s => ({ id: s.id, h: s.hashtag, t: s.title, why: s.says.replace(/^[^:]{0,60}:\s*/, '') || s.when.replace(/^[^:]{0,60}:\s*/, ''), questions: s.questions.map(x => ({ id: x.id, h: x.hashtag, t: x.title, why: x.why })) }));
@@ -117,33 +152,25 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
   }
   // How many rules stand behind the number beside such an app
   const count = async place => { const h = await now(), p = place ? h.places.get(N(place)) : null; return p ? p.rules.length + p.cities.reduce((n, c) => n + c.rules.length, 0) : h.rules.length; };
-  /** GET /api/law: ?question=<hashtag> how every place settles one, ?one=&two= what two places say of each question, ?find=&place= the rules that hold some words. ?where=&about= is what a model asks (apps/5699954.pages.js): a place in
-      words ("Vancouver, BC"), and the few of its rules that fit what it asks about, in full. Where none does, or it asks about nothing, all of the place by their titles */
+  /** GET /api/law: ?question=<hashtag> how every place settles one, ?one=&two= what two places say of each question, ?find=&place= the rules that hold some words. ?where=&about= is what a model asks (apps/5699954.pages.js), with a
+      place in words ("Vancouver, BC"): the city's own rules and those that fit what it asks about, in full, and of the others that hold there the titles, so that it never takes a rule in other words for none. Beside a state or a
+      province stand the cities whose own rules are held */
   async function get(site, me, arg) {
     const h = await now(), v = k => String(arg(k) || '').slice(0, 200);
     if (v('where') || v('about')) {
-      const said = v('where') ? meant(h, 'in ' + v('where')) : []; if (v('where') && !said.length) return { ok: false, error: Sx('SayGenieLawHoldsNoLawOfItHoldsThatOfTheUSAAndCa685l', "{Genie Law} holds no law of {}. It holds that of the USA and Canada, of each state, province and territory, and the rules of their largest cities", v('where').slice(0, 80)) };
-      const pool = said.length ? [...new Set(said.flatMap(s => over(s.p, s.city)))] : h.rules, fits = v('about') ? ranked(pool, v('about'), 0.3).slice(0, 12) : [], short = ({ h: tag, t, v: comes, at, cite }) => ({ h: tag, t, v: comes, at, cite });
-      return { ok: true, where: called(h, said), unfit: (v('about') && !fits.length) || undefined, rows: fits.length ? fits.map(r => line(h, r)) : said.length ? pool.map(r => short(line(h, r))) : [] };
+      const said = namedIn(h.calls, 'in ' + v('where')).places; if (v('where') && !said.length) return { ok: false, error: Sx('SayGenieLawDoesNotKnowThePlaceSayTheStateOrTheP07h4', "{Genie Law} does not know the place {}. Say the state or the province it is in as well: it holds the law of the USA and Canada, of each state, province and territory, and the rules of their largest cities", v('where').slice(0, 80)) };
+      const pool = said.length ? allOf(said) : h.rules, fits = [...new Set([...cityOf(said), ...(v('about') ? ranked(pool, v('about'), 0.3, h.rules) : [])])].slice(0, 10), towns = said.filter(s => !s.city).flatMap(s => s.p.cities.map(c => (h.names.get(c.place) || {}).name));
+      return { ok: true, where: called(h, said), cities: towns.length ? towns : undefined, rows: fits.map(r => line(h, r)), also: said.length ? pool.filter(r => !fits.includes(r)).map(r => r.title) : [] };
     }
     if (v('question')) { const x = h.questions.find(y => low(y.hashtag) === bare(v('question'))); if (!x) return { ok: false }; const places = [...h.places.values()]; return { ok: true, t: x.title, why: x.why, when: x.when, h: x.hashtag, answers: x.answers.map(a => ({ h: a.hashtag, t: a.title, places: places.flatMap(p => p.rules.filter(r => r.answer === a.id).map(r => ({ ...who(h, p.id), app: (who(h, p.app) || {}).h, rule: r.hashtag, v: r.value || undefined }))).sort((b, c) => b.name.localeCompare(c.name)), cities: h.rules.filter(r => r.city && r.answer === a.id).map(r => ({ ...who(h, r.place), rule: r.hashtag, v: r.value || undefined })) })) }; }
     if (v('one')) { const a = placeOf(h, v('one')), b = placeOf(h, v('two')); if (!a || !b) return { ok: false }; const say = r => ({ h: r.hashtag, t: (h.answers.get(r.answer) || { answer: { title: r.title } }).answer.title, v: r.value || undefined, cite: r.cite }); return { ok: true, one: placed(h, a.p), two: placed(h, b.p), lines: between(h.questions, a.p.rules, b.p.rules).map(x => ({ t: x.title, why: x.why, h: x.hashtag, same: x.same || undefined, a: x.a.map(say), b: x.b.map(say) })) }; }
-    const p = placeOf(h, v('place')), list = ranked(p ? over(p.p, p.city) : h.rules, v('find'), 0.3).slice(0, 40); return { ok: true, rows: list.map(r => line(h, r)) };
-  }
-  // the places some words name, and the one they are said in
-  function meant(h, words, place = '') {
-    const said = place ? [placeOf(h, place)].filter(Boolean) : [], plain = words.replace(/\b([A-Z])\.([A-Z])\.?/g, '$1$2'), text = ' ' + (low(plain).match(WORD) || []).join(' ') + ' '; const names = id => { const u = h.names.get(id); return u ? ' ' + (low(u.name).match(WORD) || []).join(' ') + ' ' : ''; };
-    // a place is named by its name, or by its code in capitals (BC, D.C.), a state before a country that has the same one (CA). Washington with the code of another place after it is that other one
-    const all = [...h.places.values()], short = new Set(plain === plain.toUpperCase() ? [] : (plain.match(/\b[A-Z]{2}\b/g) || []).map(low)), code = p => h.codes.get(p.id) || '-', coded = p => short.has(code(p)) && (!!p.above || !all.some(x => x.above && code(x) === code(p)));
-    const named = p => coded(p) || (!!names(p.id) && text.includes(names(p.id)) && !all.some(x => x !== p && coded(x) && text.includes(names(p.id) + code(x) + ' ')));
-    for (const p of all) { const c = p.cities.find(x => names(x.place) && text.includes(names(x.place))); if (c && !said.some(s => s.p === p && s.city)) { const i = said.findIndex(s => s.p === p); if (i >= 0) said.splice(i, 1); said.push({ p, city: c.place }); } else if (named(p) && !said.some(s => s.p === p)) said.push({ p, city: 0 }); }
-    return said;
+    const p = placeOf(h, v('place')), list = ranked(p ? over(p.p, p.city) : h.rules, v('find'), 0.3, h.rules).slice(0, 40); return { ok: true, rows: list.map(r => line(h, r)) };
   }
   const called = (h, said) => said.map(s => [(h.names.get(s.city) || {}).name, (h.names.get(s.p.id) || {}).name].filter(Boolean).join(', ')).join('; ');
   // the rules a question is answered from: those of the place, or of the places the question names, as many as a model is given
   function chosen(h, words, place) {
-    const said = meant(h, words, place), pool = said.length ? [...new Set(said.flatMap(s => over(s.p, s.city)))] : h.rules, best = ranked(pool, words), close = ranked(pool, words, 0.45), rest = said.length ? pool.filter(r => !best.includes(r)) : [];
-    return { where: called(h, said), close, rules: [...best, ...rest].slice(0, MOST.rules) };
+    const { places: said, rest: asked } = namedIn(h.calls, words, placeOf(h, place)), pool = said.length ? allOf(said) : h.rules, best = ranked(pool, asked, 0, h.rules), close = ranked(pool, asked, 0.45, h.rules), rest = said.length ? pool.filter(r => !best.includes(r)) : [];
+    return { where: called(h, said), close: close.length ? close : cityOf(said), rules: [...best, ...rest].slice(0, MOST.rules) };
   }
   /** POST /api/law { words, place, turns }: an answer of the member's own AI model, from the rules alone; without one, the rules that hold the words */
   async function ask(site, me, body = {}) {
@@ -154,12 +181,14 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
     if (!made) return { ok: true, found: true, rules: close.slice(0, 12).map(r => line(h, r)) }; const got = answered(made.text, rules);
     return { ok: true, answer: got.answer, rules: got.rules.slice(0, 12).map(r => line(h, r)), by: made.app && made.app.name, where };
   }
-  /** What Genie AI is told of the law where a home stands: the rules an answer to a guest could break, a line for each, the nearest first; one that says the same from above is left out. '' where nothing is known of the place @param {{ city?: string, state?: string, country?: string }} home */
+  /** What Genie AI is told of the law where a home stands: the rules an answer to a guest could break, a line for each, the nearest first; one that says the same from above is left out. '' where nothing is known of the place, or its
+      country is another one: WA is in Australia too @param {{ city?: string, state?: string, country?: string }} home */
   async function toldFor({ city = '', state = '', country = '' } = {}) {
-    const h = await now(); if (!h.rules.length) return ''; const by = v => { const w = low(v); return w ? [...h.places.values()].find(p => low((h.names.get(p.id) || {}).name) === w || (p.above && h.codes.get(p.id) === w)) : null; };
-    const p = by(state) || by(country), c = p && p.cities.find(x => low((h.names.get(x.place) || {}).name) === low(city)); if (!p) return '';
-    const seen = new Set(), list = over(p, c ? c.place : -1).filter(r => (h.questions.find(x => x.id === r.question) || {}).guests && !seen.has(r.question + ':' + r.answer) && seen.add(r.question + ':' + r.answer)); return list.slice(0, MOST.told).map(r => '- ' + r.title + (r.value && !r.title.includes(r.value) ? ' (' + r.value + ')' : '') + '. [' + r.where + (r.cite ? ', ' + r.cite : '') + ']').join('\n');
+    const h = await now(), at = v => { const w = wordsOf(v).join(); return w ? h.calls.filter(c => c.words.join() === w).map(c => c.at) : []; }, nation = wordsOf(country).join(' ');
+    const land = nation ? h.lands.find(l => at(country).some(a => a.p === l) || nation.startsWith(wordsOf((h.names.get(l.id) || {}).name).join(' '))) : null; if (!h.rules.length || (nation ? !land : !state)) return '';
+    const here = a => !land || up(a.p).includes(land), region = (at(state).find(a => !a.city && a.p.above && here(a)) || {}).p, town = [...at(city), ...at(city + ' City')].find(a => a.city && here(a) && (!region || a.p === region)), p = region || (town && town.p) || land; if (!p) return '';
+    const seen = new Set(), list = over(p, town ? town.city : -1).filter(r => (h.questions.find(x => x.id === r.question) || {}).guests && !seen.has(r.question + ':' + r.answer) && seen.add(r.question + ':' + r.answer)); return list.slice(0, MOST.told).map(r => '- ' + r.title + (r.value && !r.title.includes(r.value) ? ' (' + r.value + ')' : '') + '. [' + r.where + (r.cite ? ', ' + r.cite : '') + ']').join('\n');
   }
   return { now, page, count, get, ask, toldFor, placeOf, over, changed: () => { held.at = 0; } };
 };
-require('../numbers').live(module.exports, { readLaw, ranked, between, tell, answered, FEATURE });
+require('../numbers').live(module.exports, { readLaw, ranked, namedIn, between, tell, answered, FEATURE });

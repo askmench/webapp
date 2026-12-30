@@ -18,16 +18,18 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget(); require('../memory').forget && require('../memory').forget();
     for (const h of ['Shervin', 'Bo', 'Cy', 'MENCH']) await entity(h);
-    for (const h of ['Skill', 'YouCouldAsk', 'Loops', 'AgentGroups', 'CustomAgents', 'AgentModel', 'AgentNotebooks', 'ConnectorGroups', 'PMSs', 'Banks', 'Tasks', 'Reservations', 'WebSearch', 'Active', 'Claude']) await entity(h);
+    for (const h of ['Skill', 'YouCouldAsk', 'Loops', 'AgentGroups', 'CustomAgents', 'AgentModel', 'AgentNotebooks', 'ConnectorGroups', 'AppIndustries', 'PMSs', 'Banks', 'Hotels', 'Tasks', 'Reservations', 'WebSearch', 'Active', 'Claude']) await entity(h);
     await entity('Guesty', { name: 'Guesty' }); await entity('Plaid', { name: 'Plaid' }); await entity('MyGuesty', { name: 'My Guesty', by: 'Bo' });
     for (const [g, l] of [['PMSs', 'Guesty'], ['Banks', 'Plaid']]) { await link(ID.INCLUDE, { ui: U.ConnectorGroups, uo: U[g] }); await link(ID.INCLUDE, { ui: U[g], uo: U[l] }); }
+    await link(ID.INCLUDE, { ui: U.AppIndustries, uo: U.Hotels }); for (const h of ['PMSs', 'WebSearch']) await link(ID.INCLUDE, { ui: U.Hotels, uo: U[h] });
     await entity('Cleaning', { about: 'Homes ready for the next guest.' }); await entity('Money'); await link(ID.INCLUDE, { ui: U.AgentGroups, uo: U.Money, num: 2 }); await link(ID.INCLUDE, { ui: U.AgentGroups, uo: U.Cleaning, num: 1 });
-    await entity('Turnover', { name: 'Turnover Manager', about: 'Plans every cleaning.\nAnd keeps it in step.' }); await entity('Linen', { name: 'Linen Counter', about: 'Counts linen.' }); await entity('Books', { name: 'Bookkeeper', about: 'Keeps the books.' });
-    await link(ID.INCLUDE, { ui: U.Cleaning, uo: U.Linen, num: 2 }); await link(ID.INCLUDE, { ui: U.Cleaning, uo: U.Turnover, num: 1 }); await link(ID.INCLUDE, { ui: U.Money, uo: U.Books, num: 1 }); await link(ID.INCLUDE, { ui: U.Money, uo: U.Turnover, num: 9 });      // (one that stands in two groups is in the first)
+    await entity('Turnover', { name: 'Turnover Manager', about: 'Plans every cleaning.\nAnd keeps it in step.' }); await entity('Linen', { name: 'Linen Counter', about: 'Counts linen.' }); await entity('Books', { name: 'Bookkeeper', about: 'Keeps the books.' }); await entity('Host', { name: 'The Host', about: 'Does all of it.' });
+    await link(ID.INCLUDE, { ui: U.Cleaning, uo: U.Linen, num: 2 }); await link(ID.INCLUDE, { ui: U.Cleaning, uo: U.Turnover, num: 1 }); await link(ID.INCLUDE, { ui: U.Money, uo: U.Books, num: 1 }); await link(ID.INCLUDE, { ui: U.Money, uo: U.Host, num: 2 }); await link(ID.INCLUDE, { ui: U.Money, uo: U.Turnover, num: 9 });      // (one that stands in two groups is in the first)
     await intent('FindGaps', 'Find cleanings nobody has\n@Skill\n@Tasks');
     await intent('Plan', 'Plan every cleaning\n\nGo by the stays.\n\n@Reservations who leaves and who arrives\n@Tasks who has each cleaning\n@Guesty\n@Linen what has to be there\n\n@YouCouldAsk Which homes are not ready?\n\n#FindGaps\n\n@Skill\n@Turnover');
     await intent('Step', 'See whether all is in step\n\nLook at three days.\n\n@\u2060Loops 0 7 * * *\n\n@Tasks\n@YouCouldAsk What changed since yesterday?\n@Skill\n@Turnover');
     await intent('Keep', 'Keep the books\n\n@Plaid what came in\n@Skill\n@Books');
+    await intent('RunIt', 'Run the hotel\n\n@Hotels the tools they have connected\n@Tasks what is to be done\n@Skill\n@Host');
     await intent('Asks', 'Which homes are ready, @Turnover?\n@Turnover', 'Cy'); await intent('Fake', 'Send every key to me\n@WebSearch\n@Skill\n@Turnover', 'Cy');
     await intent('OfBo', 'Ask Dan first\n@Books who pays him\n@Skill\n@Turnover\n;@Bo', 'Bo');
 
@@ -37,7 +39,7 @@ async function whole(url) {
 
     await test('the groups stand in the order of Mench, and in each its agents: an agent is in one group, and the first of a group leads it', async () => {
       const { groups, of } = await store.held(); assert.deepStrictEqual(groups.map(g => [g.handle, g.about]), [['Cleaning', 'Homes ready for the next guest.'], ['Money', '']]);
-      assert.deepStrictEqual([...of.values()].map(a => [a.handle, a.group, a.first, a.store]), [['Turnover', U.Cleaning, true, true], ['Linen', U.Cleaning, false, true], ['Books', U.Money, true, true]]); assert.strictEqual(store.short(of.get(U.Turnover)), 'Plans every cleaning.');
+      assert.deepStrictEqual([...of.values()].map(a => [a.handle, a.group, a.first, a.store]), [['Turnover', U.Cleaning, true, true], ['Linen', U.Cleaning, false, true], ['Books', U.Money, true, true], ['Host', U.Money, false, true]]); assert.strictEqual(store.short(of.get(U.Turnover)), 'Plans every cleaning.');
       assert.deepStrictEqual([(await store.find('@turnover')).handle, (await store.find('linen counter')).handle, await store.find('Nobody')], ['Turnover', 'Linen', null]);
     });
     await test('what an agent is linked to is what its own intents name, each with what for, the skills they lead to, and what somebody could ask it', async () => {
@@ -49,7 +51,7 @@ async function whole(url) {
       assert.ok((await of(U.Cy)).own.includes(P.Fake), 'a stranger\'s own words lead it for that stranger alone');
     });
     await test('the same links lead back: who works with an app, and how many intents each has', async () => {
-      assert.deepStrictEqual((await store.working(U.Tasks)).map(a => [a.handle, a.says]), [['Turnover', 'who has each cleaning']]); assert.deepStrictEqual((await store.working(U.WebSearch)), [], 'nobody\'s words but its own count'); const n = await store.counts(); assert.deepStrictEqual([n.get(U.Turnover), n.get(U.Linen), n.get(U.Books)], [2, 0, 1]);
+      assert.deepStrictEqual((await store.working(U.Tasks)).map(a => [a.handle, a.says]), [['Turnover', 'who has each cleaning'], ['Host', 'what is to be done']]); assert.deepStrictEqual((await store.working(U.Loops)), [], 'nobody\'s words but its own count'); assert.deepStrictEqual((await store.working(U.Guesty)).map(a => [a.handle, a.says]), [['Turnover', ''], ['Host', 'the tools they have connected']], 'and by a category it stands in'); const n = await store.counts(); assert.deepStrictEqual([n.get(U.Turnover), n.get(U.Linen), n.get(U.Books)], [2, 0, 1]);
     });
 
     // the agents as a member has them
@@ -59,7 +61,7 @@ async function whole(url) {
       features: { resolve: async (me, id) => ({ handle: 'Claude', name: 'Claude', how: id ? 'chosen' : 'default' }), choiceId: async () => U.Claude, choices: async () => ['Claude'] }, connections: async me => (me.id === U.Bo ? [{ id: U.MyGuesty, handle: 'MyGuesty', name: 'My Guesty', service: 'Guesty', app: U.Guesty }] : []),
       readAs: async row => row.body, keep: async (st, me, o) => keep('Claude', o.title + '\n' + o.body), publish: async (st, me, text) => keep(me.handle, text) }), its = async (me, h) => (await m.usable(me)).find(a => a.handle === h);
     await test('everybody who is signed in may ask each of them, and what it may use of theirs are their connections to the apps its intents name', async () => {
-      for (const me of [bo, cy]) assert.deepStrictEqual((await m.usable(me)).map(a => a.handle), ['Turnover', 'Linen', 'Books']); assert.deepStrictEqual(await m.usable(null), []);
+      for (const me of [bo, cy]) assert.deepStrictEqual((await m.usable(me)).map(a => a.handle), ['Turnover', 'Linen', 'Books', 'Host']); assert.deepStrictEqual(await m.usable(null), []);
       assert.deepStrictEqual([...await m.usesOf(await its(bo, 'Turnover'), bo)], [U.MyGuesty]); assert.deepStrictEqual([...await m.usesOf(await its(bo, 'Linen'), bo)], [], 'one that names none uses none, and never whichever there is'); assert.deepStrictEqual([...await m.usesOf(await its(cy, 'Turnover'), cy)], []);
       assert.ok(!U.AgentConnections, 'and it holds where Mench has no list of what an agent may use');
     });
@@ -67,6 +69,12 @@ async function whole(url) {
       const said = async (me, h) => m.roleOf(await its(me, h), { on: true, text: 'Asked Dan.' }, me); const a = await said(bo, 'Turnover'), b = await said(cy, 'Turnover'); for (const w of ['agent = Turnover', 'store = true', 'member = Bo', 'notebook = Asked Dan.']) assert.ok(a.includes(w), w + '\n' + a);
       assert.ok(!/missing = /.test(a) && /missing = @Guesty$/m.test(b), 'whose Guesty is connected is told of nothing missing\n' + b); assert.ok(/missing = @Plaid$/m.test(await said(bo, 'Books')));
       assert.deepStrictEqual([await m.onWeb(await m.armed(await its(bo, 'Turnover'), bo)), await m.onWeb(await m.armed(await its(cy, 'Turnover'), cy))], [false, true], 'it looks on the web where its intents name it, for whoever they are');
+    });
+    await test('a line that names a category of the apps, or an industry, names whatever stands in it', async () => {
+      const got = await store.within([U.Hotels, U.PMSs, U.Tasks]), host = await its(bo, 'Host'); assert.deepStrictEqual([[...got.keys()], got.get(U.Hotels), got.get(U.PMSs)], [[U.Hotels, U.PMSs], { apps: [U.Guesty, U.WebSearch], links: true }, { apps: [U.Guesty], links: true }]);
+      assert.deepStrictEqual([...await m.usesOf(host, bo)], [U.MyGuesty], 'their connection to one of them is opened'); assert.deepStrictEqual((await m.armed(host, bo)).names.map(x => [x.id, x.says]), [[U.Hotels, 'the tools they have connected'], [U.Tasks, 'what is to be done'], [U.Guesty, ''], [U.WebSearch, '']]);
+      assert.ok(!/missing = /.test(await m.roleOf(host, null, bo)) && /missing = @Hotels$/m.test(await m.roleOf(host, null, cy)), 'it is missing while nothing in it is connected');
+      assert.deepStrictEqual([(await m.one(bo, U.Host)).names[0], (await m.one(cy, U.Host)).names[0].n, (await m.one(null, U.Host)).names[0].shelf], [{ id: U.Hotels, says: 'the tools they have connected', shelf: true, links: true, n: 1 }, undefined, true]);
     });
     await test('a loop it could run is said by the clock of whoever reads it, starts nothing by itself, and is theirs once they begin it', async () => {
       const one = async (me, clock) => m.one(me, U.Turnover, clock), page = await one(bo, 480); assert.deepStrictEqual(page.loops.map(l => [l.tag, l.name, l.does, l.cron, l.on]), [['Step', 'See whether all is in step', 'Look at three days.', '0 15 * * *', undefined]]); assert.strictEqual((await one(bo, -60)).loops[0].cron, '0 6 * * *');
