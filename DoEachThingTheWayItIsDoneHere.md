@@ -261,6 +261,8 @@ What several apps say alike stands in `page/alike.js`, for all of them. `page/br
 
 A style stands with what draws it: `apps/<id>.css` dresses what the parts with that number alone draw, and is sent with their code; `web/styles.css` dresses what several of them draw. `sheets.test.js` names each style that stands elsewhere.
 
+A name of Mench is sent in the same way, with the code of the parts that say it (`told` in `pageparts.js`). It is found where it is written out whole, so write `W('TaskStatus')` and `menuPairs('TaskStatus')`, and never put a handle together from pieces. What an entity says of itself is `ofItself('PMSCompanyOf')`.
+
 #ChangeAPageInItsPart @Skills @MENCH @Interface
 
 ## Write an address by the app it opens, so it follows when the app is renamed
