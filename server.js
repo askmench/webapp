@@ -1710,7 +1710,7 @@ const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({
 const rights = require('./rights')({ q, admins: ADMINS, realPeople, lent: id => byLink.has(id) });      // who may take a key action of the site, as Mench says it
 const byWhom = async () => [HOME.id, ...(await rights.who('MayChangeIntents'))], bosses = () => rights.who('MayRunEverySpace');      // whose intents the site works by (its rules, its skills, what an app with no code shows): its own, and those of whoever may change any intent
 // ...and whom everything else is open to (apps/10957.js): what each address does (DOORS) and gives (READS), and the app it is the doing of
-const openTo = require('./apps/10957')({ q, pool, home: () => HOME.id, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, appOf: at => appAt(at), log: line => console.log('[rights] ' + line),
+const whoMay = require('./apps/10957'), openTo = whoMay({ q, pool, home: () => HOME.id, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, appOf: at => appAt(at), log: line => console.log('[rights] ' + line),
   things: () => [...[...DOORS].map(([at, d]) => ({ kind: 'Do', at, most: d.who })), ...[...READS].map(([at, r]) => ({ kind: 'See', at, most: r.who === 'known' ? 'member' : r.who })),
     ...[...saidApps.now().keys()].flatMap(b => [{ kind: 'Do', at: 'app/' + b, most: DOORS.get('app').who }, { kind: 'See', at: 'app/' + b, most: READS.get('app').who }])] });      // (each app whose page is said on Mench, by its own name)
 const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.of, kept, pool, q, sign, letIn: (...a) => byLink.stands(...a) });
@@ -2040,7 +2040,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   bareKeys: async () => (await pms.bare(q)).length,      // what connections hold and does not lie locked
   privates: async () => ({ id: await born.idOf(q, 'PrivateValues').catch(() => 0), fields: (await privateFields()).size }),
   words: () => ({ want: SAYS.want ? SAYS.want.words.length : 0, held: SAYS.ids.size, lists: SAYS.want ? SAYS.want.lists.length : 0 }),
-  skills: () => engine.health(), lacking: () => born.lacking().filter(h => !Object.keys(tray.waits).some(w => w.toLowerCase() === h)),
+  skills: () => engine.health(), lacking: () => born.lacking().filter(h => !whoMay.optional(h) && !Object.keys(tray.waits).some(w => w.toLowerCase() === h)),
   // (an icon is the cover of the entity born @Icon and its name; the magnifying glass alone was born @IconMagnifier, as page/icons.js has it)
   icons: async () => { const born = name => name === 'search' ? 'IconMagnifier' : 'Icon' + name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(''), code = pageparts.code();
     const w = (await legend()).words, want = [...new Set([...code.matchAll(/\bicon\('([a-z][a-z0-9-]*)'/g)].map(m => born(m[1].replace(/-on$/, ''))))]; return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },

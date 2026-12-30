@@ -19,7 +19,8 @@
    How wide it may be opened is the code's to say (`most`: DOORS and READS, server.js): what was built for somebody signed in answers nobody else, whatever
    stands on Mench, so a mistake there can close a thing and never open one that was not made for it. ALWAYS are the ones that cannot be closed: without them
    nobody could sign in again to undo it, and who reads an intent or an entity is said on each of them.
-   An address Mench holds no entity for is as open as the code lets it be. One whose entity stands in none of the lists is an administrator's alone. */
+   An address Mench holds no entity for is as open as the code lets it be, so a name that is looked for and not there is no fault (`optional`). One whose entity stands in none of
+   the lists is an administrator's alone; an entity of such a name that anybody but an administrator made says nothing. */
 const Sx = require('../say');
 const mench = require('../interactions'), together = require('../together'), born = require('../born'), { made } = require('../memory'), { UNDER } = require('../listorder'), { mayAll } = require('../rights');
 const { INCLUDE } = require('../ids');
@@ -34,6 +35,8 @@ const STEP = /** @type {Record<string, Record<string, string>>} */ ({
 const ALWAYS = new Set(['maydologin', 'maydologout', 'mayseeme', 'mayseeintent', 'mayseeentity']);
 /** the handle, in lower case, that the entity of a thing is born with @param {string} kind @param {string} of */
 const named = (kind, of) => ('may' + kind + of).toLowerCase().replace(/[^a-z0-9]/g, '');
+/** whether a name is one of those: Test Cases does not miss it (server.js, lacking) @param {string} born */
+const optional = born => /^may(do|see)[a-z0-9]/.test(born);
 
 /** @typedef {{ kind: string, at: string, most: string }} Thing what the code does at an address, and to whom it can be open at the most */
 /** @param {{ q: Mench.Query, pool?: any, home: () => number, admins: Set<number>, things: () => Thing[], appOf?: (at: string) => string, Say?: any, Refuse?: any, log?: (line: string) => void }} at */
@@ -43,13 +46,13 @@ module.exports = ({ q, pool, home, admins, things, appOf = () => '', Say = Error
   // every one of them that Mench holds: { its birth: { id, who, links } }. Read from memory (memory.js), and again when one of them, or of the lists, changes
   const held = () => made('whom each thing of the site is open to', async () => {
     const all = things(), ids = await born.idsOf(q, [born.OWNER, ...Object.values(LISTS), ...new Set(all.flatMap(t => namesOf(t.kind, t.at)))]), first = [home(), N(ids[born.OWNER])], out = /** @type {Map<string, { id: number, who: string, links: { id: number, num: any }[] }>} */ (new Map());
-    const list = new Map(WIDE.map(w => [N(ids[LISTS[w].toLowerCase()]) || 0, w])), at = new Map(Object.entries(ids).filter(([b]) => /^may(do|see)/.test(b)).map(([b, id]) => [N(id), b]));
-    for (const [id, b] of at) out.set(b, { id, who: 'given', links: [] });
+    const list = new Map(WIDE.map(w => [N(ids[LISTS[w].toLowerCase()]) || 0, w])), at = new Map(Object.entries(ids).filter(([b]) => optional(b)).map(([b, id]) => [N(id), b])), theirs = (/** @type {any} */ id) => admins.has(N(id)) || first.includes(N(id));
+    for (const u of at.size ? await mench.entities(q, { id: [...at.keys()] }, 'id, creator') : []) if (theirs(u.creator)) out.set(/** @type {string} */ (at.get(N(u.id))), { id: N(u.id), who: 'given', links: [] }); else at.delete(N(u.id));
     const said = new Set();
     for (const l of at.size ? await mench.links(q, { entity_in: [...list.keys()].filter(Boolean), entity_out: [...at.keys()], type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.creator, l.num', 'l.id') : []) {
       const b = /** @type {string} */ (at.get(N(l.entity_out))), one = /** @type {any} */ (out.get(b)), who = /** @type {string} */ (list.get(N(l.entity_in)));
       one.links.push({ id: N(l.id), num: l.num });
-      if (!admins.has(N(l.creator)) && !first.includes(N(l.creator))) continue;      // only an administrator says it, or, as it began, the site itself and whoever made it
+      if (!theirs(l.creator)) continue;                    // only an administrator says it, or, as it began, the site itself and whoever made it
       one.who = said.has(b) ? narrower(one.who, who) : who; said.add(b);                   // in two lists at once: the narrower holds
     }
     return out;
@@ -89,4 +92,4 @@ module.exports = ({ q, pool, home, admins, things, appOf = () => '', Say = Error
   }
   return { of, list, set, namesOf };
 };
-Object.assign(module.exports, { WIDE, LISTS, STEP, ALWAYS, named, narrower });
+Object.assign(module.exports, { WIDE, LISTS, STEP, ALWAYS, named, narrower, optional });

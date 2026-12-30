@@ -643,5 +643,10 @@
  "ItemsOfAPayrollRead": 3000,
  "CharactersInWhatAnExpenseWasFor": 160,
  "DaysAViewIsInUse": 30,
- "RankOfWhatEverybodyKnows": 10000
+ "RankOfWhatEverybodyKnows": 10000,
+ "DaysErasingMayTake": 30,
+ "FieldsOfANewApp": 20,
+ "CharactersInTheNameOfAField": 60,
+ "WordsLookedForInAList": 8,
+ "CharactersLookedForInAList": 120
 }

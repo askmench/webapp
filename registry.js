@@ -63,7 +63,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
     for (const u of entities) {
       if (have.has(low(u.handle))) continue;
       const id = await mench.write(run, domain, author, ENTITY, { value: '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '') });
-      known[low(u.handle)] = N(id); have.add(low(u.handle)); made.entities++;
+      known[low(u.handle)] = N(id); ids.add(N(id)); have.add(low(u.handle)); made.entities++;
       for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value); else later.push({ p, c: N(id), num, value, says: u.handle });
       if (u.named && idOf(u.named) && idOf('NamedAfter')) { await mench.write(run, domain, author, FOLLOW, { entity_in: idOf(u.named), entity_out: N(id), value: '@' + idOf('NamedAfter') }); made.links++; }
     }

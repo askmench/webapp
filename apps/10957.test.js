@@ -12,6 +12,7 @@ let n = 0;
   assert.deepStrictEqual(o.namesOf('Do', 'msg/send'), ['maydomsgsend', 'maydomessages', 'maydomsg']);
   assert.deepStrictEqual([o.namesOf('Do', 'preview'), o.namesOf('Do', 'login/verify'), o.namesOf('See', 'apidocs')], [['maydointents'], ['maydologin'], ['mayseekeys', 'mayseeapi']]);
   assert.deepStrictEqual([named('See', 'ai/usage'), narrower('member', 'person'), narrower('given', 'anyone'), WIDE[0]], ['mayseeaiusage', 'person', 'given', 'anyone']);
+  assert.deepStrictEqual(['maydotasksstate', 'mayseeme', 'maymassedit', 'maydo', 'tasks'].map(make.optional), [true, true, false, false, false], 'a name that may be missing, and is no fault');
   n++;
 }
 
@@ -42,6 +43,8 @@ async function onADatabase(url) {
     // what somebody else writes says nothing; in two lists at once, the narrower holds
     await under(E.ana, E.KeyActions, E.MayDoTasks); assert.strictEqual(await who('Do', 'tasks/state'), 'member maydotasks');
     await under(E.boss, E.OpenToEveryone, E.MayDoTasksArchive); assert.strictEqual(await who('Do', 'tasks/archive'), 'person maydotasksarchive');
+    // nor does an entity of such a name that somebody else made: neither open to more nor shut
+    await mench.write(q, HOME, E.ana, ENTITY, { value: mench.entityOf({ handle: 'MaySeeStats', name: 'Mine' }) }); assert.strictEqual(await who('See', 'stats'), 'anyone ', 'an entity of a member closes nothing');
     // an administrator changes it, and nobody else
     const site = { id: HOME }, boss = { id: E.boss, admin: true };
     for (const me of [null, { id: E.ana }, { ...boss, viaKey: 1 }, { ...boss, viaLoop: 1 }]) await assert.rejects(o.set(site, me, { action: E.MaySeeTasks, who: 'here' }), Refuse);

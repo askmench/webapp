@@ -34,6 +34,10 @@ test('what Mench lacks is written once, as its owner, each entity under its pare
   assert.deepStrictEqual(w.wrote, [[7, OWNER, ENTITY, '@NewList\nfar fa-list\nNew list\nWhat it is.'], [7, OWNER, INCLUDE, 50, 1001, 3], [7, OWNER, ENTITY, '@NewEntry\nfar fa-star\nNew entry'], [7, OWNER, INCLUDE, 1001, 1003, 1, 'first'], [7, OWNER, INCLUDE, 50, 51, 9]]);
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, 1, 'Mench was locked with nothing to write');
 });
+test('an entity laid before the one it stands under is placed there as well, once that is written', async () => {
+  const w = world({ menus: 50 }), said = [], n = await registry.write(w.pool, { domain: 7, entities: [want.entities[1], want.entities[0]], log: m => said.push(m) });
+  assert.deepStrictEqual([n, said], [{ entities: 2, links: 2, changes: 0 }, []]); assert.deepStrictEqual(w.wrote.pop(), [7, OWNER, INCLUDE, 1002, 1001, 1, 'first']);
+});
 test('what a link says may be an entity, by the handle it was born with', async () => {
   const w = world({ menus: 50, oldentry: 51, kind: 52 }); await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 9, '@@Kind']] }); assert.deepStrictEqual(w.wrote, [[7, OWNER, INCLUDE, 50, 51, 9, '@52']]);
 });
