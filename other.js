@@ -1,0 +1,11 @@
+// what is not a script: the look, the pages, the database's own file, the shapes, the documents
+const fs = require('fs'), path = require('path'), R = require('./rules.js'), P = require('./prose.js'), root = process.env.ROOT, out = process.env.OUT; let n = 0;
+for (const f of require('child_process').execSync('git ls-files', { cwd: root, encoding: 'utf8' }).trim().split('\n')) { const ext = f.replace(/.*\./, ''); if (!['css', 'html', 'sql', 'ts', 'md', 'yml'].includes(ext) && !/^extension\/.*\.json$|^page\/.*\.json$|test\.json$/.test(f)) continue;
+  const src = fs.readFileSync(path.join(root, f), 'utf8'); let to = src;
+  if (ext === 'css') to = src.split(/(\/\*[\s\S]*?\*\/)/).map(p => p.startsWith('/*') ? P.prose(p, f) : p.replace(/\.chain\b/g, '.interaction').replace(/\.chainrest\b/g, '.interactionrest').replace(/\.lg(f|bar|panel|note)\b/g, '.hs$1').replace(/\.lsum\b/g, '.hssum')).join('');
+  else if (ext === 'sql') to = src.split('\n').map(l => { const at = l.indexOf('--'), code = at < 0 ? l : l.slice(0, at), note = at < 0 ? '' : l.slice(at); return code.replace(/\bmench\.chains\b/g, 'mench.interactions').replace(/\bchains_voids\b/g, 'interactions_replaces').replace(/\bchains_(\w+)/g, 'interactions_$1').replace(/\bmench\.chains_id_seq\b/g, 'mench.interactions_id_seq').replace(/\bp_voids\b/g, 'p_replaces').replace(/\bp_chain\b/g, 'p_interaction').replace(/\bvoids\b/g, 'replaces') + (note ? P.prose(note, f) : ''); }).join('\n');
+  else if (ext === 'ts') to = src.replace(/\binterface Chain\b/g, 'interface Interaction').replace(/\bvoids\b(?=\??:)/g, 'replaces').split('\n').map(l => { const m = /(\/\/|\/\*\*?|^\s*\*)/.exec(l); return m ? l.slice(0, m.index) + P.prose(l.slice(m.index), f) : l; }).join('\n');
+  else if (ext === 'md' || ext === 'yml') to = P.prose(src, f);
+  else if (ext === 'json') to = src.replace(/"(ActiveRecords|LedgerOrders\w*|LedgerStanding\w*|TestChain\w*|APILedger|AppFactsLedger|QuietSecondsOfAChainOfAgents|ChainApp)"/g, (m, w) => '"' + (R.BIRTHS[w] || w) + '"').replace(/"(quietsecondsofachainofagents)"/g, '"quietsecondsbetweenagents"');
+  if (to !== src) { fs.writeFileSync(path.join(out, f), to); n++; } }
+console.log(n, 'other files; left in prose:', P.open.length);
