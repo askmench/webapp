@@ -648,5 +648,11 @@
  "FieldsOfANewApp": 20,
  "CharactersInTheNameOfAField": 60,
  "WordsLookedForInAList": 8,
- "CharactersLookedForInAList": 120
+ "CharactersLookedForInAList": 120,
+ "CharactersOfAQuestionOnTheLaw": 1000,
+ "RulesPutBeforeAModel": 60,
+ "TurnsOfATalkOnTheLaw": 6,
+ "RulesGenieIsToldOfAPlace": 14,
+ "LawPagesLookedAtInARun": 160,
+ "DaysBetweenLooksAtALawPage": 7
 }
