@@ -2,10 +2,10 @@ BC|lic-state|STRAA 6;STRAA 10||The provincial registry opened in 2025. Hotels an
 BC|city-ban|STRAA 16;LGA 479||A city may be stricter than the province, and may ask for a business licence of its own.
 BC|home-some|STRAA 14;STRAA 15||The home of the host, and one secondary suite or other dwelling on the same land. It holds in most communities of 10,000 people or more; others may ask to be under it, or to be taken out.
 BC|num-both|STRAA 13;STRAA 17||The registration number, and the business licence number where a city asks for a licence.
-BC|tax-lodging|PST 123|8%|It is the provincial sales tax on accommodation.
-BC|ctax-cap|PST 240|3%, and 2.5% more in Vancouver for major events|
-BC|coll-platform|PST 123||An online accommodation platform registers and collects it for the hosts on it.
-BC|long-days|PST 123|27 nights or more|
+BC|tax-lodging|PST 122|8%|It is the provincial sales tax on accommodation.
+BC|ctax-cap|PST 123;PST 240|3%|It is the municipal and regional district tax. Vancouver adds 2.5% for major events.
+BC|coll-platform|PST 122||An online accommodation platform registers and collects it for the hosts on it.
+BC|long-days|PSTX 133|27 days in a row or more|
 BC|ten-vac|RTA 4||
 BC|eject-inn|HKA 1;HKA 3||Tenancy law leaves a holiday stay out, so the agreement with the guest decides.
 BC|skip-crime|HKA 2||The federal Criminal Code makes it an offence, and an innkeeper has a lien on what the guest left behind.
@@ -17,11 +17,11 @@ BC|mgr-estate|RESA 3;RESA 1||The act speaks of rental property management for ow
 BC|trust-yes|RESA 27||
 BC|comp-one|WCA 4||
 BC|work-ctrl|ESA 1||
-BC|hoa-docs|SPA 141;SPA 121||A strata may no longer forbid tenants, but its by-laws may still forbid short stays, with fines of up to $1,000 a day.
+BC|hoa-docs|SPA 141;SPR 7.1||A strata may no longer forbid tenants, but its by-laws may still forbid short stays, with a fine of up to $1,000 each time.
 BC|sub-ask|RTA 34||
 BC|lost-cap|HKA 3|nothing, unless it is the innkeeper’s own fault or was handed over|
 BC|other-rule|STRAA 12||Put nothing false in a registration or a listing in British Columbia~A host may not give the registry or a platform wrong information about the home, the host or the number.
-BC|other-rule|STRAA 26;STRAA 27||Know what a breach of the short-term rental act costs in British Columbia~The province itself may fine a host or a platform, for each day a breach goes on, beside what a city does.
+BC|other-rule|STRAA 26;STRAA 27||Know what a breach of the short-term rental act costs in British Columbia~The province itself may fine a host or a platform, for each day a breach goes on, beside what a city does. To offer a home that is not registered costs $5,000 the first time and up to $10,000 after that.
 BC|other-rule|BPCPA 4||Say nothing in a listing that misleads a guest in British Columbia~A photo, a price or a description that could mislead is a deceptive act, whether or not it was meant so.
 AB|city-ban|MGA 640||
 AB|lic-tax|TLA 3||
@@ -54,9 +54,9 @@ MB|lost-cap|HKA 3|?|
 MB|comp-one|WCA 2||
 ON|city-ban|MA 151;MA 8||
 ON|lic-local|MA 151||Ontario licenses no short-term rentals itself. Toronto, Ottawa and many other places do.
-ON|tax-sales|MA 400.1|13%|It is the harmonized sales tax, 8% of it for the province. The federal act sets how it is charged.
+ON|tax-sales|HST 165|13%|It is the harmonized sales tax, 8% of it for the province. The federal act sets how it is charged.
 ON|ctax-yes|MA 400.1;TAT 1||Most places that have one ask for 4% to 6%.
-ON|long-days|TAT 2|30 days or more|That is how most municipal by-laws are written. The sales tax ends at a month in a row.
+ON|long-days|TAT 1|30 days or more|That is how most municipal by-laws are written. The sales tax ends at a month in a row.
 ON|ten-vac|RTA 5||For a stay of a season or less.
 ON|fair-wide|HRC 1||
 ON|animal-right|IASR 80.47||
@@ -80,7 +80,7 @@ QC|fair-wide|CHR 10;CHR 12||
 QC|animal-right|CHR 10||The means to make up for a handicap are protected with the person.
 QC|leak-soon|P391 3.5||To the Commission d’accès à l’information, and to the people concerned, where there is a risk of serious injury.
 QC|data-act|P391 27;P391 28||
-QC|ins-sum|TAR 11|$2,000,000|
+QC|ins-sum|TAR 9|$2,000,000|
 QC|comp-one|AIAOD 281||
 QC|hoa-docs|CCQ 1056||The declaration of co-ownership may say what the units are for.
 QC|sub-ask|CCQ 1870||
