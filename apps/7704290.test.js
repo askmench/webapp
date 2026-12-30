@@ -100,6 +100,7 @@ function world({ loop = false, core = false, said = [], offers = false } = {}) {
   // a loop that is a skill as well: it runs on a schedule, is tagged Loops and Payroll, and Genie never answers a guest by it
   if (loop) add(110, 'NextPayroll', 1, 'Add the next payroll period\n@Loops 7 8 * * *\n@Payroll\n;@Shervin\n@Skill', [[MENTION, LOOPS, '7 8 * * *'], [MENTION, PAYROLL], [ONLY, 1], [MENTION, SKILL]]);
   // what the site works by: written by an administrator, by the site in its own name, and by somebody who may not
+  if (core) add(204, 'FindASkill', MENCH, 'Find a skill\n\nIt looks for one.\n@Skill\n@Skill', [[MENTION, SKILL]]);      // (what the site wrote for no space and no app)
   if (core) for (const [id, tag, by] of [[201, 'AnswerInIdeas', 1], [202, 'GoOnWithATalk', MENCH], [203, 'MyOwnRule', 555]]) add(id, tag, by, tag + '\nWhenever.\n\nSo.\n@Skill\n@MENCH', [[MENTION, SKILL], [MENTION, MENCH]]);
   // what an AI model wrote in answers: a skill for the space to its administrator, a loop to a member, one that names no space; and what somebody wrote for an app
   if (offers) {
@@ -154,8 +155,8 @@ t('every intent that references @Skill or @Skills on a line of its own is a skil
 });
 t('what the site works by is listed whole: what an administrator wrote, and what the site wrote in its own name; what somebody else offers it is pending, for whoever runs it and for them', async () => {
   const { a } = app({ core: true }), core = async me => (await a.list(me)).skills.filter(s => s.core).map(s => [s.tag, s.by.handle || s.by.name, !!s.waits]), RUNS = { ...ME, powers: ['maychangeintents'] };
-  assert.deepStrictEqual(await core(HELPER), [['GoOnWithATalk', 'MENCH', false], ['AnswerInIdeas', 'Shervin', false]], 'nobody else is told what was offered');
-  assert.deepStrictEqual((await core(RUNS)).map(x => [x[0], x[2]]), [['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]); assert.deepStrictEqual((await core({ id: 555 })).map(x => [x[0], x[2]]), [['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]);
+  assert.deepStrictEqual(await core(HELPER), [['FindASkill', 'MENCH', false], ['GoOnWithATalk', 'MENCH', false], ['AnswerInIdeas', 'Shervin', false]], 'nobody else is told what was offered');
+  assert.deepStrictEqual((await core(RUNS)).map(x => [x[0], x[2]]), [['FindASkill', false], ['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]); assert.deepStrictEqual((await core({ id: 555 })).map(x => [x[0], x[2]]), [['FindASkill', false], ['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]);
   const r = await a.list(ME); assert.deepStrictEqual(r.spaces.map(p => [p.handle, !!p.core]), [['Superhost', false], ['MENCH', true]]); assert.ok(r.skills.some(s => !s.core), 'beside those of the member\'s own spaces');
 });
 t('the skills a member reads: those in force in their spaces and what the spaces\' own people wrote, never a stranger\'s or another space\'s', async () => {

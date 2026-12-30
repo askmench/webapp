@@ -5,6 +5,7 @@
    of them is read whole to answer a guest or to draw a page. Here is what is kept of them: how many each app has, and which of all the skills are NOT an app's. Those are few, and apps/7704290.js reads them as it always did.
 
      an app's       it references an app by itself (a connector, an agent, a view), names no space, and everybody may read it
+     of a tab       an app that is a tab of another is a part of it: its skills are that one's (`at`)
      in place       whoever runs Mench wrote it, or the site itself, or whoever made the app. What anybody else writes for an app waits for a yes, as a skill for a space does (`own` holds it)
 
    All of it is one question, of half a second where there are a hundred and fifty thousand. It is asked once, and again every ten minutes behind whoever reads. In between, each reading looks at what was written since,
@@ -31,27 +32,27 @@ function namesOf(words, apps) {
   return out;
 }
 
-/* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is (ids);  makers: whose skills for an app are in place (ids)
+/* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is (ids);  makers: whose skills for an app are in place (ids);  over: Map(an app that is a tab of another → that one)
    pub, LIMITS   how a title is read of an intent's words, and which types of link keep an intent to some */
-module.exports = ({ q, pub, kinds, spaces, makers, LIMITS, now = Date.now, log = () => {} }) => {
-  /** Every entity that is an app: what stands in a group of the connectors, the AI apps and the views, but for the entities of the skills themselves: [{ id, handle, name, words }] */
+module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(), LIMITS, now = Date.now, log = () => {} }) => {
+  /** Every entity that is an app: what stands in a group of the connectors, the AI apps and the views, but for the entities of the skills themselves: [{ id, handle, name, words, at: the app its skills are counted for: the one it is a tab of, or itself }] */
   const apps = () => made('the entities that are apps', async () => {
     const at = await born.idsOf(q, ['ConnectorGroups', 'AIApps', 'apps']), of = async list => (list.length ? (await mench.links(q, { entity_in: list, type: INCLUDE, alone: true }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : []);
-    const groups = at.connectorgroups ? await of([N(at.connectorgroups)]) : [], not = new Set(await kinds()), ids = [...new Set(await of([...groups, at.aiapps, at.apps].map(N).filter(Boolean)))].filter(id => !not.has(id));
-    return ids.length ? (await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, words: [...new Set([...wordsOf(u.name), low(u.handle)])] })) : [];
+    const groups = at.connectorgroups ? await of([N(at.connectorgroups)]) : [], not = new Set(await kinds()), tabs = await over(), ids = [...new Set(await of([...groups, at.aiapps, at.apps].map(N).filter(Boolean)))].filter(id => !not.has(id));
+    return ids.length ? (await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, words: [...new Set([...wordsOf(u.name), low(u.handle)])], at: tabs.get(N(u.id)) || N(u.id) })) : [];
   });
   // a link by which an intent references an entity by itself
   const PLAIN = a => `${a}.type = ${MENTION} AND ${a}.intent_in IS NOT NULL AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND coalesce(${a}.value, '') = ''`;
   // Every skill there is, or those that became one after the link `from`, each put where it belongs: `counts` [[an app, how many of its skills are in place]], `own` the others, `n` how many are an app's, `older` those that
   // were an intent already when it was looked last, `top` the newest link there is and `last` the newest intent. (After an import there are a hundred thousand of them where the database expects
   // five, and it would compare each with each. So it is told how: the links of each skill by themselves, OFFSET 0, and what is left out by NOT IN, which it looks up in memory)
-  const SURVEY = from => `WITH k AS MATERIALIZED (SELECT l.intent_in AS id, min(l.creator) AS by FROM ${from ? '(SELECT * FROM mench.links WHERE id > $6 OFFSET 0)' : 'mench.links'} l WHERE l.entity_in = ANY($1::bigint[]) AND ${PLAIN('l')} GROUP BY 1),
+  const SURVEY = from => `WITH k AS MATERIALIZED (SELECT l.intent_in AS id, min(l.creator) AS by FROM ${from ? '(SELECT * FROM mench.links WHERE id > $8 OFFSET 0)' : 'mench.links'} l WHERE l.entity_in = ANY($1::bigint[]) AND ${PLAIN('l')} GROUP BY 1),
       a AS MATERIALIZED (SELECT DISTINCT k.id, its.app, k.by FROM k CROSS JOIN LATERAL (SELECT l.entity_in AS app FROM mench.links l WHERE l.intent_in = k.id AND l.entity_in = ANY($2::bigint[]) AND ${PLAIN('l')} OFFSET 0) its),
       no AS MATERIALIZED (SELECT k.id FROM k WHERE EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = k.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND (l.type = ANY($3::bigint[]) OR l.entity_in = ANY($4::bigint[])) OFFSET 0)),
-      x AS MATERIALIZED (SELECT a.id, a.app FROM a JOIN mench.entities e ON e.id = a.app WHERE (a.by = ANY($5::bigint[]) OR a.by = e.creator) AND a.id NOT IN (SELECT no.id FROM no))
+      x AS MATERIALIZED (SELECT DISTINCT a.id, coalesce(m.at, a.app) AS app FROM a JOIN mench.entities e ON e.id = a.app LEFT JOIN unnest($6::bigint[], $7::bigint[]) AS m(app, at) ON m.app = a.app WHERE (a.by = ANY($5::bigint[]) OR a.by = e.creator) AND a.id NOT IN (SELECT no.id FROM no))
     SELECT (SELECT json_agg(json_build_array(y.app, y.n)) FROM (SELECT app, count(*) AS n FROM x GROUP BY 1) y) AS counts, (SELECT count(DISTINCT id) FROM x) AS n, (SELECT array_agg(k.id) FROM k WHERE k.id NOT IN (SELECT x.id FROM x)) AS own,
-      ${from ? '(SELECT array_agg(k.id) FROM k WHERE k.id <= $7)' : 'NULL'} AS older, (SELECT max(id) FROM mench.links) AS top, (SELECT max(id) FROM mench.intents) AS last`;
-  const args = async () => [await kinds(), (await apps()).map(a => a.id), LIMITS, await spaces(), await makers()];
+      ${from ? '(SELECT array_agg(k.id) FROM k WHERE k.id <= $9)' : 'NULL'} AS older, (SELECT max(id) FROM mench.links) AS top, (SELECT max(id) FROM mench.intents) AS last`;
+  const args = async () => { const list = await apps(), tabs = list.filter(a => a.at !== a.id); return [await kinds(), list.map(a => a.id), LIMITS, await spaces(), await makers(), tabs.map(a => a.id), tabs.map(a => a.at)]; };
   let held = null, busy = null, news = null;
   async function read(h = null) {
     const a = await args(); if (!a[0].length) return { counts: new Map(), n: 0, own: [], older: [], top: 0, last: 0 };
@@ -79,18 +80,18 @@ module.exports = ({ q, pub, kinds, spaces, makers, LIMITS, now = Date.now, log =
       typed, '' for all of them, by name
       @param {{ of?: number[] | null, words?: string, from?: number, most?: number }} x */
   async function part({ of = null, words = '', from = 0, most = PART }) {
-    const typed = wordsOf(words), [kind, all, limits, spaced, by] = await args(), within = of || all; if (!within.length || !kind.length || (!typed.length && !of)) return { rows: [], more: false, n: 0 };
+    const typed = wordsOf(words), list = await apps(), its$ = a => !of || of.includes(a.at) || of.includes(a.id), [kind, all, limits, spaced, by] = await args(), within = of ? list.filter(its$).map(a => a.id) : all; if (!within.length || !kind.length || (!typed.length && !of)) return { rows: [], more: false, n: 0 };
     const sent = [], put = v => '$' + sent.push(v), $ = { kind: put(kind), all: put(all), limits: put(limits), spaced: put(spaced), by: put(by) }, open = OF(put(within), $), byName = `lower(coalesce(${pub.TITLE_INDEXED('p.body')}, p.hashtag))`;
     const say = `p.id, p.hashtag, p.body, ARRAY(SELECT DISTINCT a.entity_in FROM mench.links a WHERE a.intent_in = p.id AND a.entity_in = ANY(${$.all}::bigint[]) AND ${PLAIN('a')}) AS apps, count(*) OVER () AS n`, cut = () => `OFFSET ${put(from)} LIMIT ${put(most + 1)}`;
     let sql;
     if (!typed.length) sql = `SELECT ${say} FROM mench.intents p WHERE p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = ANY(${put(within)}::bigint[]) AND ${PLAIN('a')}) AND ${open} ORDER BY ${byName}, p.id ${cut()}`;
     else {
-      // first those whose name holds every word, then those of an app that is named whose name holds the rest, then whichever say them anywhere. What makes an intent a skill stands in its words, as a number, so the index gives skills alone
-      const its = namesOf(typed, (await apps()).filter(a => !of || of.includes(a.id))), holds = (text, says) => `${text} @@ to_tsquery('simple', ${put(says)})`, mark = '(' + kind.join(' | ') + ')', named = its && its.rest.length ? holds(NAME, asked(its.rest)) : '';
+      // first those whose name holds every word (of them those whose title does: a hashtag says the app too), then those of an app that is named whose name holds the rest, then whichever say them anywhere. What makes an intent a skill stands in its words, as a number, so the index gives skills alone
+      const its = namesOf(typed, list.filter(its$)), holds = (text, says) => `${text} @@ to_tsquery('simple', ${put(says)})`, mark = '(' + kind.join(' | ') + ')', named = its && its.rest.length ? holds(NAME, asked(its.rest)) : '';
       const hits = [`(SELECT p.id, 3 AS rank FROM mench.intents p WHERE ${holds(NAME, asked(typed))} AND ${holds(TEXT, mark)} LIMIT ${FEW})`, `(SELECT p.id, 1 AS rank FROM mench.intents p WHERE ${holds(TEXT, mark + ' & ' + asked(typed))} LIMIT ${FEW})`,
         ...(its ? [`(SELECT p.id, 2 AS rank FROM mench.intents p WHERE p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = ANY(${put(its.apps)}::bigint[]) AND ${PLAIN('a')})${named ? ' AND ' + named : ''} LIMIT ${FEW})`] : [])];
       sql = `WITH hit AS MATERIALIZED (${hits.join(' UNION ALL ')}), fit AS MATERIALIZED (SELECT p.id, p.rank FROM (SELECT id, max(rank) AS rank FROM hit GROUP BY 1) p WHERE ${open})
-        SELECT ${say}, (SELECT max(y.n) >= ${FEW} FROM (SELECT count(*) AS n FROM hit GROUP BY rank) y) AS cut FROM fit JOIN mench.intents p ON p.id = fit.id ORDER BY fit.rank DESC, length(${byName}), ${byName}, p.id ${cut()}`;
+        SELECT ${say}, (SELECT max(y.n) >= ${FEW} FROM (SELECT count(*) AS n FROM hit GROUP BY rank) y) AS cut FROM fit JOIN mench.intents p ON p.id = fit.id ORDER BY fit.rank DESC, (${holds(`to_tsvector('simple', ${byName})`, asked(typed))}) DESC, length(${byName}), ${byName}, p.id ${cut()}`;
     }
     const rows = await q(sql, sent); return { rows: rows.slice(0, most).map(r => ({ id: N(r.id), hashtag: r.hashtag, body: String(r.body || ''), apps: (r.apps || []).map(N) })), more: rows.length > most, n: rows.length ? N(rows[0].n) : 0, ...(rows.length && rows[0].cut ? { cut: true } : {}) };
   }

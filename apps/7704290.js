@@ -151,10 +151,10 @@ function tagsOf(s, fields = new Set()) {
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
 
 /* ---------- Mench ---------- */
-// (`tell`: somebody's phone is told. `decided`: what the engine itself works by changed. `models`: which of these entities are AI models. `askable`: which of them are asked by an intent that names them, their handles. `bareOf`: the words of an answer of one, without what the site says of it, such as who asked and what it took)
-module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), tell = () => {}, decided = async () => {}, page = async () => '', models = async () => [], askable = async () => [], bareOf = async body => body, many = null, log = () => {}, now = () => Date.now() }) => {
+// (`tell`: somebody's phone is told. `decided`: what the engine itself works by changed. `models`: which of these entities are AI models. `askable`: which of them are asked by an intent that names them, their handles. `bareOf`: the words of an answer of one, without what the site says of it, such as who asked and what it took. `over`: which app each that is a tab of another is a tab of)
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), tell = () => {}, decided = async () => {}, page = async () => '', models = async () => [], askable = async () => [], bareOf = async body => body, over = async () => new Map(), many = null, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
-  many = many || require('./7704290.many')({ q, pub, kinds: async () => (await kinds()).ids, spaces: async () => [...(await spaces.now()).byId.keys()], makers: async () => (await byWhom()).map(N), LIMITS, now, log });      // the skills of the apps
+  many = many || require('./7704290.many')({ q, pub, kinds: async () => (await kinds()).ids, spaces: async () => [...(await spaces.now()).byId.keys()], makers: async () => (await byWhom()).map(N), over, LIMITS, now, log });      // the skills of the apps
   // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
   const listsOf = async () => { const at = await born.idsOf(q, Object.values(SAID)); return { yes: N(at[SAID.yes.toLowerCase()]) || 0, no: N(at[SAID.no.toLowerCase()]) || 0 }; };
   const kinds = () => made('the entities a skill references', async () => {
@@ -266,9 +266,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const spaces = await placesOf(me, patience), every = spaces.length ? await all() : [], homes = new Map(), ours = new Set((await byWhom()).map(N)), mine$ = s => s.creator === me.id || (!!s.bot && s.asker === me.id);
     const forApps = every.filter(s => s.places === s.apps && s.apps.length), apps = await appPlaces(me, [...new Set(forApps.flatMap(s => s.apps))]);
     // What stands in a space: what is in force there, and what is pending: whatever its own people wrote, an AI model or the site itself, that whoever runs it has not said yes to. What somebody offers the platform itself, or an app, is told whoever runs that, and them
+    // What the site itself wrote for no space and no app says what can be done with Mench itself: it is in place there, and waits for nobody
+    const [site] = await coreSpace(me), its = s => !!site && !s.bot && !s.limited && !s.places.length && s.creator === site.id; for (const s of every) if (its(s)) homes.set(s, [{ p: site, why: '' }]);
     const offered = (s, p) => mine$(s) || (p.core || p.app ? p.runs : p.people.has(s.creator) || ours.has(s.creator) || (!!s.bot && p.runs));
     for (const p of [...spaces, ...apps]) for (const s of p.app ? forApps : every) {
-      if (s.runs || (p.core && !s.spaces.includes(p.id))) continue;
+      if (s.runs || its(s) || (p.core && !s.spaces.includes(p.id))) continue;
       const why = p.app && s.limited && !s.bot ? (s.apps.includes(p.id) ? '' : 'other') : inForce(s, p);      // (one for an app that is kept to some is theirs: it asks nobody)
       if (!why || (why === 'writer' && offered(s, p)) || (why === 'declined' && (p.runs || mine$(s)))) homes.set(s, [...(homes.get(s) || []), { p, why }]);
     }
@@ -387,8 +389,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   /** Some of the skills of the apps, fifty at a time: { rows: [{ tag, name, when, how, apps: [the handles of its apps] }], more, n, cut }. `of`: the apps they are to be of (ids), every one where it is null; `words`: what somebody typed
       @param {{ of?: number[] | null, words?: string, from?: number }} asked */
   async function some(asked) {
-    const r = await many.part(asked), text = await wordsOf(r.rows), names = new Map((await many.apps()).map(a => [a.id, a.handle]));
-    return { n: r.n, cut: r.cut, more: r.more, rows: r.rows.map(p => { const x = parse(text.get(p.id)); return { tag: p.hashtag, name: x.name, when: x.when, how: x.how, apps: p.apps.map(id => names.get(id)).filter(Boolean) }; }) };
+    const r = await many.part(asked), text = await wordsOf(r.rows), apps = await many.apps(), by = new Map(apps.map(a => [a.id, a.handle])), names = new Map(apps.map(a => [a.id, by.get(a.at) || a.handle]));
+    return { n: r.n, cut: r.cut, more: r.more, rows: r.rows.map(p => { const x = parse(text.get(p.id)); return { tag: p.hashtag, name: x.name, when: x.when, how: x.how, apps: [...new Set(p.apps.map(id => names.get(id)).filter(Boolean))] }; }) };
   }
   /** How many skills each app has in place: { counts: Map(its number → how many), n: of all of them } */
   const counts = async () => { const { counts: of, n } = await many.look(); return { counts: of, n }; };

@@ -30,8 +30,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     let calls = 0; const mc = menucount({ CountReservationsUpcoming: async () => { calls++; return 7; } }), r = await mc.read(site, me, 'reservations,upcoming', day); assert.deepStrictEqual([r.counts, calls], [{ reservations: 7, upcoming: 7 }, 1]);
   });
   await test('a number may say what it is made of, which is told with it', async () => {
-    let of = { n: 65, made: 'connectors: 14, views: 51' }; const mc = menucount({ CountApps: async () => of, CountIntentsSaved: async () => 3 }), r = await mc.read(site, me, 'apps,saved', day); assert.deepStrictEqual([r.counts, r.made], [{ apps: 65, saved: 3 }, { apps: 'connectors: 14, views: 51' }]);
-    of = null; mc.wrote(me); assert.deepStrictEqual((await new Promise(go => setTimeout(() => go(mc.read(site, me, 'apps', day)), 5))).counts, { apps: null }, 'one that could not be read says nothing');
+    let of = { n: 65, made: 'connectors: 14, views: 51' }; let t = 1e6; const mc = menucount({ CountApps: async () => of, CountIntentsSaved: async () => 3 }, { now: () => t }), r = await mc.read(site, me, 'apps,saved', day); assert.deepStrictEqual([r.counts, r.made], [{ apps: 65, saved: 3 }, { apps: 'connectors: 14, views: 51' }]);
+    of = null; t += 10; mc.wrote(me); t += 10; assert.deepStrictEqual((await mc.read(site, me, 'apps', day)).counts, { apps: null }, 'one that could not be read says nothing');
   });
   // where the pointer rests, a number says what it is
   await test('every number says in words what it counts, and a page that holds the words is told them again once one of them changed', async () => {
