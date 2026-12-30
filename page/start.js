@@ -142,7 +142,7 @@
   /* An app that has no code of its own: an intent on Mench says what its page shows (apps/7938657.js on the server). It is a view like any other, by the handle its entity was born with, and a tab of the app in whose
      row of tabs that entity stands. They are taken in as the page starts, and again whenever what Mench lists was read anew */
   const SAID_APPS = new Set();
-  function saidIn() { for (const { born } of LEGEND.saidApps || []) if (!SAID_APPS.has(born)) { SAID_APPS.add(born); APP_VIEWS[born] = born; PAGES.push(born); views[born] = () => late('saidApp', born); } tabsIn(); }
+  function saidIn() { for (const { born, law } of LEGEND.saidApps || []) if (!SAID_APPS.has(born)) { SAID_APPS.add(born); APP_VIEWS[born] = born; PAGES.push(born); views[born] = () => late(law ? 'lawApp' : 'saidApp', born); } tabsIn(); }      // (law: the law of a place, apps/9347229.page.js)
   saidIn();
   /* The app in front.
      A page is an app: the three whose address is not their app's handle are named here, and a tab that is part of the app it stands in; the rest in APP_VIEWS, each by the
