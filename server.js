@@ -788,7 +788,7 @@ async function legendRead() {
   for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: await born.idOf(q, 'Interface') || 0, type: pub.INCLUDE, alone: true }, `u.id, u.handle, u.name, u.cover, u.bio, ${born.BORN('u')} AS born`)) if (/^icon[a-z0-9]/.test(r.born || '')) words[r.born] = asWord(r);
   const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // an entity by the name this code has for it
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
-  let trees = null; await colors.look(q); await lookApps();                    // (read here too, so that a color that changes makes this reading anew)
+  let trees = null; await colors.look(q); await numbers.look(q); await lookApps();      // (read here too, so that a color or the width of a page that changes makes this reading anew)
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2), most: { ...LENGTHS },
     menus: await manage.menus(),
@@ -2907,13 +2907,15 @@ const PLATFORM = 'Mench (https://mench.com)';
 // The page names what it is drawn with by the version of what each says: its code (pageparts.js), the words (legend), the stylesheet and
 // the icons. So an update shows at the next page load, and a browser takes anew only what the update changed.
 const packed = new Map();                                    // static files, compressed once per way of compressing: the last of each
-// The stylesheet is sent with the colors of the ledger (colors.js), with every size of text multiplied by --fs (fonts.js, scaled) and without its comments,
-// worked out once until one of them changes. Its version says both, `<the sheet>-<the colors>`, so an open page can tell a color that changed from an update of the site (page/shell.js, designOwn)
+// The stylesheet is sent with the colors of the ledger (colors.js) and how wide a page is there, with every size of text multiplied by --fs (fonts.js, scaled) and without its comments, worked out once until one of
+// them changes. Its version says both, `<the sheet>-<the colors and the widths>`, so an open page can tell what changed on the ledger from an update of the site, and takes it (page/shell.js, designOwn)
+const WIDTHS = require('./numbers')({ page: 'WidthOfAPage', wide: 'WidthOfAWidePage' }), px = n => Math.max(600, Math.round(n) || 0) + 'px;';      // (never too narrow to change it back)
+const widths = () => { try { return '--page: ' + px(WIDTHS.page) + ' --wider: ' + px(WIDTHS.wide); } catch (e) { return ''; } };      // '' until the ledger is read: then as the sheet itself has them
 const SHEET = path.join(WEB, 'styles.css'), ICONS = path.join(WEB, 'icons.js'), stamp = file => (process.env.MENCH_DEV ? fs.statSync(file).mtimeMs : 0); let sheetHeld = { key: '', text: Buffer.alloc(0), v: '' }, iconsHeld = { key: -1, v: '' };
 function sheet() {
-  const key = colors.mark() + ':' + stamp(SHEET); if (sheetHeld.key === key) return sheetHeld;
+  const wide = widths(), looks = colors.mark() + wide.replace(/\D+/g, '.').slice(0, -1), key = looks + ':' + stamp(SHEET); if (sheetHeld.key === key) return sheetHeld;
   const plain = fs.readFileSync(SHEET, 'utf8'), as = css => pageparts.bareCss(fontsOf.scaled(css));
-  return (sheetHeld = { key, text: Buffer.from(as(colors.dress(plain))), v: pageparts.version(as(plain)) + '-' + colors.mark() });
+  return (sheetHeld = { key, text: Buffer.from(as(colors.dress(plain).replace(/--page: \d+px; --wider: \d+px;/, was => wide || was))), v: pageparts.version(as(plain)) + '-' + looks });
 }
 const iconsV = () => { const key = stamp(ICONS); if (iconsHeld.key !== key) iconsHeld = { key, v: pageparts.version(fs.readFileSync(ICONS)) }; return iconsHeld.v; };
 // The code of the app an address opens is on its way with the page (page/bring.js asks for it by the same address): the home page's, an entity's, an intent's, or an app's, by its own handle and by that

@@ -23,11 +23,11 @@
       + '<button type="button" class="btn small" data-act="follow" data-entity="' + esc(u.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button></div>';
     const app = a => '<div class="frow"><a href="/@' + esc(a.handle) + '">' + avatar(a) + '<span><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + '</small></span></a>'
       + (a.following ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">' + Hx('SayConnect', "Connect") + '</button>' : '<button type="button" class="btn small" data-act="follow" data-ai data-entity="' + esc(a.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button>') + '</div>';
-    return appHead('FirstSteps') + '<div class="fsteps cards"><p class="fsay across">' + esc(s.say) + '</p>'
+    return appHead('FirstSteps') + '<div class="fsteps"><p class="fsay">' + esc(s.say) + '</p>'
       + (body => s.keys.map((k, i) => step(i, body[k])).join(''))({ people: '<div class="fgrid">' + r.people.map(person).join('') + '</div><p><a class="at" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>',
         tags: r.tags.length ? '<div class="ftags">' + r.tags.map(t => '<span class="ftag"><a class="tag" href="/' + esc(t.hashtag) + '">#' + esc(t.hashtag) + '</a>' + tagFollowBtn(t.hashtag, t.on, 0) + '</span>').join('') + '</div>' : '<p class="dim">' + Hx('SayOpenAnyIntentAndPressFollowAtItsTop8b5u', "Open any {intent} and press {Follow} at its top.") + '</p>',
         ai: '<div class="fgrid">' + r.apps.map(app).join('') + '</div>',
         photo: '<p><button type="button" class="btn small line" data-editme="' + esc(ME.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button></p>',
         intents: '<p><button type="button" class="btn small" data-compose>' + pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span></button></p>' })
-      + '<p class="fend across"><a class="btn' + (s.left ? ' line' : '') + '" href="' + urlOf('feed') + '">' + (s.left ? Hx('SaySkipToTheFeed', "Skip to the {feed}") : Hx('SayOpenTheFeed', "Open the {feed}")) + '</a></p></div>';
+      + '<p class="fend"><a class="btn' + (s.left ? ' line' : '') + '" href="' + urlOf('feed') + '">' + (s.left ? Hx('SaySkipToTheFeed', "Skip to the {feed}") : Hx('SayOpenTheFeed', "Open the {feed}")) + '</a></p></div>';
   };

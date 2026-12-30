@@ -91,7 +91,7 @@
       const html = await view(arg);
       if (heard === said) heard = null;
       if (mine !== turn) return;
-      $('main').innerHTML = html; columns(); read = said.join('\n'); grown = false; drawnPage = page;
+      $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
       loopBar(appPage, mine); tabsDrawn();
       if (ready) ready();
       watchMore();

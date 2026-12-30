@@ -1,0 +1,27 @@
+// One column (web/styles.css, "What a page does with its width" in docs/site.md): a wide window widens a page up to a point, and never splits it. How it looks was tried in a browser, from 360 to 2560 pixels.
+// Run: node page/onecolumn.test.js What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), css = read('web/styles.css').replace(/\/\*[\s\S]*?\*\//g, ''), shell = read('page/shell.js');
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ of: m[1].trim(), says: m[2] }));
+let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e.message); process.exitCode = 1; } };
+
+test('a page is one column beside the menu, as wide as Mench says and no wider, and none has a width of its own', () => {
+  assert.deepStrictEqual(rules.filter(r => /(^|[\s,])\.shell$/.test(r.of) && /grid-template-columns/.test(r.says)).map(r => /grid-template-columns: ([^;]*);/.exec(r.says)[1]), ['var(--rail) minmax(0, var(--across))']);
+  for (const r of rules) if (/(^|\s)(#main|\.main)$/.test(r.of)) assert.ok(!/max-width|(^|[\s;])width: \d/.test(r.says), r.of + ' { ' + r.says + ' }');
+  assert.strictEqual((css.match(/--page: \d+px; --wider: \d+px;/g) || []).length, 1, 'the server finds no place for the two widths (sheet in server.js)'); assert.match(read('server.js'), /replace\(\/--page: \\d\+px; --wider: \\d\+px;\//);
+});
+test('every page that has more room is a page there is, and is of one kind', () => {
+  const views = new Set([...read('page/start.js').matchAll(/const APP_VIEWS = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/(\w+):/g)].map(x => x[1])).concat('home')), wider = ['WIDE', 'FULL', 'SHEETS'].flatMap(k => new RegExp('\\b' + k + ' = new Set\\(\\[([^\\]]*)\\]\\)').exec(shell)[1].split(', ').map(x => x.slice(1, -1)));
+  assert.deepStrictEqual(wider.filter(v => !views.has(v)), []); assert.strictEqual(new Set(wider).size, wider.length);
+});
+test('one thing to a line: only small squares and the short fields of a form stand as many to a line as fit', () => {
+  // the answers of several models are compared, each in a column of its own. Genie Home is a page of its own making (apps/7970506.page.js)
+  const may = r => r.of === '.macols' || /^\.gh/.test(r.of), wide = rules.map(r => ({ of: r.of, least: Number((/repeat\(auto-fi(?:ll|t), minmax\((?:min\(100%, )?(\d+)px/.exec(r.says) || [])[1]) })).filter(r => r.least > 300 && !may(r));
+  assert.deepStrictEqual(wide, [], 'a thing this wide is a line, not a square: a wide window puts two of them beside each other');
+});
+test('an icon under an intent and its number touch, and neither is ever covered by the other', () => {
+  const halves = rules.filter(r => /\.(actb|pk|actg)\b/.test(r.of) && !/\.glance|\.gls/.test(r.of)); assert.ok(halves.length > 9);
+  for (const r of halves) { assert.ok(!/margin[a-z-]*: [^;]*-\d/.test(r.says), r.of + ' is drawn over what stands beside it'); const back = /background(?:-color)?: ([^;]*)/.exec(r.says); if (back) assert.match(back[1].trim(), /^none$|^color-mix\(in srgb, [^)]*(\([^)]*\))?[^)]* \d+%, transparent\)$/, r.of + ' takes a tint that hides what is under it'); }
+});
+console.log(passed + ' tests passed');

@@ -327,7 +327,7 @@
     return '<ul class="mdfacts"><li>' + icon('lock') + '<span>' + Hx('SayWhatYouBringInIsWrittenAsIntentsOnlyYouAndAd9oip', "What you bring in is written as {intents} only you and {administrators} can open on this {site}. {An agent} is told of it only when it answers {an intent} that is yours alone.") + '</span></li>'
       + '<li>' + icon('circle-info') + '<span>' + Hx('SayWhatYouBringInIsNotEncryptedSoWhoeverRunsThi189q', "What you bring in is not encrypted, so whoever runs this {site}'s database can read it, as with any {intent}. And {Mench} never deletes: an import you take back comes off the {site}, and the {interactions} that wrote it stay.") + '</span></li>'
       + '<li>' + icon('circle-check') + '<span>' + Hx('SayNoAIModelIsAskedAnythingWhileItIsBroughtInIt6x5m', "No {AI model} is asked anything while it is brought in. It costs you nothing.") + '</span></li></ul>'
-      + '<h2 class="sec"><span>' + Hx('SayBringInFrom', "Bring in from") + '</span></h2><ul class="mdprov cards">' + r.providers.map(row).join('') + '</ul>'
+      + '<h2 class="sec"><span>' + Hx('SayBringInFrom', "Bring in from") + '</span></h2><ul class="mdprov">' + r.providers.map(row).join('') + '</ul>'
       + '<h2 class="sec"><span>' + Hx('SayBroughtIn', "Brought in") + '</span><b>' + n(r.imports.length) + '</b></h2>'
       + (r.imports.length ? '<ul class="mdimports">' + r.imports.map(imp).join('') + '</ul>' : empty(Tx('SayNothingBroughtInYet', "Nothing brought in yet"), Tx('SayOpenAServiceAboveAndFollowItsSteps9mx9', "Open a service above and follow its steps.")));
   }

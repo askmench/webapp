@@ -514,6 +514,8 @@
  "DirectMessagesAtOnce": 40,
  "NamesFoundAtOnce": 30,
  "RowsAtAGlance": 8,
+ "WidthOfAPage": 1080,
+ "WidthOfAWidePage": 1280,
  "ImportedRecordsOnAPage": 30,
  "ImportedTextsOnAPage": 15,
  "MissedAnswersInARow": 2,

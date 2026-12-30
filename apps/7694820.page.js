@@ -54,15 +54,15 @@
   function ksHtml(d) {
     const busy = ks.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ks.busy) + '</p>' : '';
     return appHead('KnowledgeSources') + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
-      + duo('<div class="ags">' + (ks.pre ? ksPre(ks.pre, d) : '<div class="agnew ksnew"><h2 class="sec"><span>' + Hx('SayAddADocument', "Add a document") + '</span></h2>'
+      + '<div class="ags">' + (ks.pre ? ksPre(ks.pre, d) : '<div class="agnew ksnew"><h2 class="sec"><span>' + Hx('SayAddADocument', "Add a document") + '</span></h2>'
         + '<div class="ksadd"><label class="btn line ksfile">' + icon('file-arrow-up') + ' ' + Hx('SayChooseAFile', "Choose a file") + '<input type="file" id="ksfile" hidden accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.log,text/*,application/pdf"></label>'
         + '<form class="ksurl" data-ksurl novalidate><input class="field" name="url" inputmode="url" autocomplete="off" maxlength="' + d.most.address + '" placeholder="' + Hx('SayHttps6g0c', "https://") + '" aria-label="' + Hx('SayAWebAddress', "A web address") + '"><button class="btn line">' + Hx('SayReadThePage', "Read the page") + '</button></form>'
         + (d.repositories.length ? '<select class="field ksrepo" id="ksrepo" aria-label="' + Hx('SayARepositoryOrAFolder', "{A repository} or a folder") + '"><option value="">' + Hx('SayFrom7kzy', "From {}", esc([...new Set(d.repositories.map(r => r.service))].join(', '))) + '</option>' + d.repositories.map(r => '<option value="' + esc(r.handle) + '">' + esc(r.name) + '</option>').join('') + '</select>' : '') + '</div>'
         + (ks.said ? '<p class="err" role="alert">' + esc(ks.said) + '</p>' : '') + busy
-        + '<p class="hint">' + Hx('SayAPDFAFileOfWordExcelOrPowerPointATextFileOrA2rgq', "A PDF, a file of Word, Excel or PowerPoint, a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No {AI model} is asked, so adding one costs nothing.") + '</p></div>') + '</div>',
-      '<div class="ags"><h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
-      + (d.docs.length ? cards(d.docs.map(ksRow).join('')) : empty(Tx('SayYouAddedNoDocumentYet', "You added no document yet"), Tx('SayAddAFileOrAWebPageAndSayWhatItIsAbout04v6', "Add a file or a web page, and say what it is about.")))
-      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubOrGoogleDriveInAndARepositoryOr3yor', "Connect {GitHub} or {Google Drive} in {}, and {a repository} or a folder can be kept here, in step by itself.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanIsNotReadItHoldsPicturesOfPagesAndNoWor2k9t', "A scan is not read: it holds pictures of pages, and no words.") + '</p></div>', 'form');
+        + '<p class="hint">' + Hx('SayAPDFAFileOfWordExcelOrPowerPointATextFileOrA2rgq', "A PDF, a file of Word, Excel or PowerPoint, a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No {AI model} is asked, so adding one costs nothing.") + '</p></div>')
+      + '<h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
+      + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouAddedNoDocumentYet', "You added no document yet"), Tx('SayAddAFileOrAWebPageAndSayWhatItIsAbout04v6', "Add a file or a web page, and say what it is about.")))
+      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubOrGoogleDriveInAndARepositoryOr3yor', "Connect {GitHub} or {Google Drive} in {}, and {a repository} or a folder can be kept here, in step by itself.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanIsNotReadItHoldsPicturesOfPagesAndNoWor2k9t', "A scan is not read: it holds pictures of pages, and no words.") + '</p></div>';
   }
   views.knowledgesources = async () => {
     if (!ME) return signInFirst();

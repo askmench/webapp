@@ -478,11 +478,11 @@
     + (W('Reposted') ? '<span class="actg"><button type="button" class="actb repost" data-repost="' + esc(p.hashtag) + '" data-quotes="' + ((p.counts.quotes) || 0) + '" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '" title="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '">' + pic('Reposted', 'retweet') + '</button>'
       + countOf(p, 'reposts', (p.counts.reposts || 0) + (p.counts.quotes || 0), W('Reposted'), '') + '</span>' : '')
     + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-intent="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
-    + '<span class="actg"><span class="acti">' + icon('chart-bar') + '</span>' + countOf(p, 'views', p.counts.views, W('Views'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
+    + '<span class="actg">' + countOf(p, 'views', p.counts.views, W('Views'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '', icon('chart-bar')) + '</span>'
     + '<span class="actg">' + pressBtn('save', false, 'bookmark', null, W('Save'), 'data-intent="' + esc(p.hashtag) + '"') + countOf(p, 'saves', p.counts.saves, W('Save'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '</div>';
   // a number under an intent: a press opens the first eight of what it counts
-  const countOf = (p, what, count, name, tail) => peekBtn({ intent: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, '<b data-n="' + what + '">' + num(count) + '</b>', Tx('SaySeeWho83zk', "{} {}. See who", n(count), name));
+  const countOf = (p, what, count, name, tail, its = '') => peekBtn({ intent: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, its + '<b data-n="' + what + '">' + num(count) + '</b>', Tx('SaySeeWho83zk', "{} {}. See who", n(count), name));
   const ACT_ICON = { like: 'heart', save: 'bookmark' };
   function setPressed(btn, on, count) {
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -615,11 +615,8 @@
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
-  // The count of views. For the intent's author, and for whoever may read private values, it opens the list of every view with its type,
-  // which is the entry the ledger's intent menu calls @Views; a count of none has no list to open.
+  // Who may open the list of every view of an intent, with its type, which is the entry the ledger's intent menu calls @Views: its author, and whoever may read private values
   const seesViews = p => !!ME && (ME.id === p.author.id || given('MayReadPrivateValues'));
-  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryView', "See every view") + '" aria-label="' + Hx('SayViewsSeeEveryOne5qd3', "{} views. See every one", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
-    : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   // an app, or a part of one, for whoever was given it: one sentence, with the app that says who they are
   const notGiven = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</b>' + (ME ? '<a class="btn line small" href="' + urlOf('superpowers') + '">' + pic('Superpowers', 'star') + esc(W('Superpowers')) + '</a>' : '') + '</div>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';

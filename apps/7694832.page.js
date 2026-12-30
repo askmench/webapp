@@ -22,12 +22,12 @@
         + Hx('SayAndOpenTheWritingWindowWithTheReferenceInPla5d5d', "{} and {} open the writing window with the reference in place: the review or the consensus is asked when you publish, of your default {AI model} ({}) unless you reference another {AI model}, and paid with your own key.", '<b>' + esc(d.commands.review ? d.commands.review.name : W('AIReview')) + '</b>', '<b>' + esc(d.commands.consensus ? d.commands.consensus.name : W('AIConsensus')) + '</b>', '@' + esc(dflt)) + '</p></div>';
   }
   function maHtml(d) {
-    return appHead('ModelArena') + '<div class="ags' + (ma.one ? '' : ' cards') + '">' + (d.app.about ? '<p class="note dim across">' + esc(d.app.about) + '</p>' : '')
+    return appHead('ModelArena') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + (ma.one ? maOne(ma.one, d) : (d.list.length ? d.list.map(x => '<article class="agc ksd"><div class="agh"><span class="agi">' + icon(x.picked ? 'star' : 'table-columns') + '</span><div class="agn"><b>' + esc(x.title || '#' + x.question) + '</b>'
             + '<p class="dim ksfrom"><span>' + esc(x.models.join(', ')) + '</span></p></div></div>'
             + '<div class="agr aga"><span class="dim">' + Hx('SayAnswers0bff', "{} answers", n(x.answers)) + (maCost(x.cost) ? ' · ' + esc(maCost(x.cost)) : '') + ' · ' + (x.picked ? Hx('SayBestPicked9rt4', "best picked") : Hx('SayNoBestPickedYet8g5z', "no best picked yet")) + '</span><span><button type="button" class="btn small line" data-maopen="' + esc(x.question) + '">' + icon('table-columns') + ' ' + Hx('SaySideBySide', "Side by side") + '</button></span></div></article>').join('')
           : empty(Tx('SayNoIntentOfYoursWasAnsweredBySeveralModelsYet', "No {intent} of yours was answered by several {models} yet"), Tx('SayReferenceTwoAIModelsOrMoreInOneIntentOrAndIt1vd1', "Reference two {AI models} or more in one {intent}, or {}, and it opens here once they have answered.", W('AllAIAgents'))))
-        + '<p class="hint across">' + Hx('SayNothingIsAskedOfAModelHereTheArenaReadsTheAn13pp', "Nothing is asked of {a model} here: the arena reads the answers you already have. Not built yet: asking more {models} from this page, and scoring a set of saved prompts.") + '</p>') + '</div>';
+        + '<p class="hint">' + Hx('SayNothingIsAskedOfAModelHereTheArenaReadsTheAn13pp', "Nothing is asked of {a model} here: the arena reads the answers you already have. Not built yet: asking more {models} from this page, and scoring a set of saved prompts.") + '</p>') + '</div>';
   }
   views.modelarena = async () => {
     if (!ME) return signInFirst();

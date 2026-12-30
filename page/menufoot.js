@@ -77,4 +77,4 @@
       if (!r || !r.rows) { more.disabled = false; return; }
       $('rclist').insertAdjacentHTML('beforeend', r.rows.map(rcLine).join('')); if (r.more) { more.dataset.recentmore = r.more; more.disabled = false; } else more.parentNode.remove(); }
   });
-  const rcLine = x => '<li class="' + x.kind + '"><a href="' + (x.kind === 'entity' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'entity' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
+  const rcLine = x => '<li><a href="' + (x.kind === 'entity' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'entity' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';

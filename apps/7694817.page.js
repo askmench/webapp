@@ -47,19 +47,19 @@
   function dsHtml(d) {
     const model = d.connected ? agModel(ds.to, d.choices, 'id="dsto" name="to" aria-label="' + Hx('SayTheModelThatReads', "The {model} that reads") + '"') : '';
     return appHead('Distill') + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
-      + duo('<div class="ags">' + (ds.one ? dsOne(ds.one) : ds.pre ? dsPre(ds.pre) : '<form class="agnew dsnew" data-dsread novalidate><h2 class="sec"><span>' + Hx('SayDistillSomething', "Distill something") + '</span></h2>'
+      + '<div class="ags">' + (ds.one ? dsOne(ds.one) : ds.pre ? dsPre(ds.pre) : '<form class="agnew dsnew" data-dsread novalidate><h2 class="sec"><span>' + Hx('SayDistillSomething', "Distill something") + '</span></h2>'
         + fl('dsfrom', Tx('SayWhatToRead', "What to read"), '<textarea class="field" id="dsfrom" name="from" rows="3" maxlength="' + d.most.paste + '" placeholder="' + Hx('SayTheHashtagOfAnIntentAWebAddressOrTheWordsThe3p1j', "The #{hashtag} of {an intent}, a web address, or the words themselves") + '">' + esc(ds.from) + '</textarea>',
           Hx('SayAnIntentIsReadWithTheConversationOrTheDocume0aq1', "{An intent} is read with the {conversation} or the document it is in. Nothing is asked of {a model} until you have seen what will be read."))
         + (d.connected ? fl('dsto', Tx('SayReadBy', "Read by"), model) : '<p class="hint">' + Hx('SayItReadsOnceYouHaveConnectedAnAIModelWithYour91p6', "It reads once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
         + '<p class="err" data-msg role="alert">' + esc(ds.said) + '</p>' + (ds.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ds.busy) + '</p>' : '')
-        + '<div class="dlgbtns"><button class="btn line"' + (d.connected && !ds.busy ? '' : ' disabled') + '>' + Hx('SaySeeWhatWillBeRead', "See what will be read") + '</button></div></form>') + '</div>',
-      '<div class="ags"><h2 class="sec"><span>' + Hx('SayYourDistillations', "Your distillations") + '</span></h2>'
-      + (d.list.length ? cards(d.list.map(x => '<article class="agc ksd" data-dsdoc="' + esc(x.intent) + '"><div class="agh"><span class="agi">' + icon('filter') + '</span><div class="agn"><b>' + esc(x.title) + '</b>'
+        + '<div class="dlgbtns"><button class="btn line"' + (d.connected && !ds.busy ? '' : ' disabled') + '>' + Hx('SaySeeWhatWillBeRead', "See what will be read") + '</button></div></form>')
+      + '<h2 class="sec"><span>' + Hx('SayYourDistillations', "Your distillations") + '</span></h2>'
+      + (d.list.length ? d.list.map(x => '<article class="agc ksd" data-dsdoc="' + esc(x.intent) + '"><div class="agh"><span class="agi">' + icon('filter') + '</span><div class="agn"><b>' + esc(x.title) + '</b>'
           + '<p class="dim ksfrom">' + icon(x.source.kind === 'web' ? 'globe' : x.source.kind === 'intent' ? 'comments' : 'paste') + ' ' + dsFrom(x.source) + '</p></div></div>'
           + '<div class="agr aga"><span class="dim">' + (x.pieces === 1 ? Hx('Say1Piece2sqq', "1 piece") : Hx('SayPieces4b90', "{} pieces", n(x.pieces))) + ' · ' + Hx('SayKept5zx5', "{} kept", n(x.kept)) + ' · ' + esc(x.by.name) + '</span><span>'
-          + '<button type="button" class="btn small line" data-dsopen="' + esc(x.intent) + '">' + icon('list-check') + ' ' + Hx('SayOpen', "Open") + '</button> <button type="button" class="btn small line" data-dsremove="' + esc(x.intent) + '">' + icon('xmark') + ' ' + Hx('SayTakeOffTheList', "Take off the list") + '</button></span></div></article>').join(''))
+          + '<button type="button" class="btn small line" data-dsopen="' + esc(x.intent) + '">' + icon('list-check') + ' ' + Hx('SayOpen', "Open") + '</button> <button type="button" class="btn small line" data-dsremove="' + esc(x.intent) + '">' + icon('xmark') + ' ' + Hx('SayTakeOffTheList', "Take off the list") + '</button></span></div></article>').join('')
         : empty(Tx('SayYouHaveDistilledNothingYet', "You have distilled nothing yet"), Tx('SayPointItAtAnIntentAWebPageOrWordsOneOfYourMod1pml', "Point it at {an intent}, a web page or words. One of your {models} reads it and hands you the pieces worth keeping.")))
-      + '<p class="hint">' + Hx('SayAFileIsDistilledOnceItIsADocumentIn752o', "A file is distilled once it is a document in {}.", '<a class="u" href="' + appOn('knowledgesources', ctxFrom() && '@' + ctxFrom()) + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>', 'form');
+      + '<p class="hint">' + Hx('SayAFileIsDistilledOnceItIsADocumentIn752o', "A file is distilled once it is a document in {}.", '<a class="u" href="' + appOn('knowledgesources', ctxFrom() && '@' + ctxFrom()) + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>';
   }
   views.distill = async () => {
     if (!ME) return signInFirst();

@@ -43,7 +43,7 @@
     return appHead('TestCases') + '<div class="tcs">' + sum
       + '<p class="tcb"><button type="button" class="btn small" data-tcagain>' + pic('TestRunAgain', 'redo') + '<span>' + esc(W('TestRunAgain')) + '</span></button>'
       + (r.failed ? '<button type="button" class="btn small line" data-tccopy>' + pic('TestCopyFailures', 'copy') + '<span>' + esc(W('TestCopyFailures')) + '</span></button>' : '') + '</p>'
-      + cards([...r.groups.filter(g => g.failed), ...r.groups.filter(g => !g.failed)].map(group).join('')) + '</div>';
+      + [...r.groups.filter(g => g.failed), ...r.groups.filter(g => !g.failed)].map(group).join('') + '</div>';
   };
   // Test Cases: Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
   // found, on the clipboard as plain text, for whoever will put them right.

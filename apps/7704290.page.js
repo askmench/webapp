@@ -28,7 +28,7 @@
       + (x.edits ? '<button type="button" class="stle" data-skedit="' + esc(x.tag) + '" title="' + Hx('SayEdit', "Edit") + '" aria-label="' + Hx('SayEdit', "Edit") + ': ' + name + '">' + pic('IdeaEditor', 'feather') + '</button>' : '') + '</div>'
       + (open ? '<ul>' + under.map(k => skLine(k, kids)).join('') + '</ul>' : '') + '</li>';
   }
-  const skLines = (list, mixed = false) => { const t = mixed ? { tops: list, kids: null } : skUnder(list); return '<ul class="stls cards">' + t.tops.map(x => skLine(x, t.kids, mixed)).join('') + '</ul>'; };
+  const skLines = (list, mixed = false) => { const t = mixed ? { tops: list, kids: null } : skUnder(list); return '<ul class="stls">' + t.tops.map(x => skLine(x, t.kids, mixed)).join('') + '</ul>'; };
   /* What waits for a yes, whole, since it is read to be approved: its name, when it applies, what is said or done, who wrote it, and for which space. Whoever runs that space says yes or no to it here, to the words that stand here */
   const skAsks = x => !!x.waits && x.waits.some(w => w.yours && !w.no), skNo = x => !!x.waits && x.waits.every(w => w.no);      // it waits for this reader; and whoever runs the space said no
   function skCard(x) {
@@ -50,7 +50,7 @@
   const skNone = r => empty(Tx('SayNoSkillYet', "No {skill} yet"), r.kind ? Tx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", r.kind.handle) : Tx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "{A skill} belongs to {a space} whose {connections} bring its {listings} in, and applies to the ones {Genie} is on for. Ask whoever runs this {space} to add you to it in {Spaces}."));
   const skNoLoop = () => '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(H('Loops') || 'Loops') + ' 0 9 * * *</code>') + '</div>';
   function skShown(part, list) {
-    const whole = (title, of, more) => !of.length ? '' : stSec(title, of.length, skLines(of), more), cards = of => '<div class="cards skcards">' + of.map(skCard).join('') + '</div>';
+    const whole = (title, of, more) => !of.length ? '' : stSec(title, of.length, skLines(of), more), cards = of => '<div class="skcards">' + of.map(skCard).join('') + '</div>';
     if (part === 'pending') { const no = list.filter(skNo), asks = list.filter(skAsks), rest = list.filter(x => !skNo(x) && !skAsks(x));
       return (asks.length ? stSec(Hx('SayWaitForYourYes', "Wait for your yes"), asks.length, cards(asks)) : '') + (rest.length ? stSec(Hx('SayWaitForSomebodyElse', "Wait for somebody else"), rest.length, cards(rest)) : '')
         + (asks.length || rest.length ? '' : empty(Tx('SayNothingWaits', "Nothing waits"), Tx('SayASkillThatSomebodyWritesForASpaceTheyDoNotRu0hey', "{A skill} that somebody writes for {a space} they do not run stands here until whoever runs it approves it.")))

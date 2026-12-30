@@ -35,7 +35,7 @@
         + Hx('SayAMergeCannotBeUndone3kbs', "A merge cannot be undone.") + '</p>'
       + '<p class="dcleft">' + Hx('SayGroupsLeft0olk', "Groups left: {}", '<b>' + n(r.left.groups) + '</b>') + ' · ' + Hx('SayEntitiesInThem92cf', "{Entities} in them: {}", '<b>' + n(r.left.entities) + '</b>')
         + (r.left.later ? ' · ' + Hx('SayLeftForLaterNotShown74p7', "Left for later, not shown: {}", '<b>' + n(r.left.later) + '</b>') + ' <button type="button" class="dclink" data-dcall>' + Hx('SayShowThem', "Show them") + '</button>' : '') + '</p>'
-      + said + cards(r.groups.map(dcGroup).join('')) + '<div class="dcgo" id="dcfoot">' + dcFoot() + '</div></div>';
+      + said + r.groups.map(dcGroup).join('') + '<div class="dcgo" id="dcfoot">' + dcFoot() + '</div></div>';
   };
   // what the last press could not do: entities the rules of a merge kept as they are, and entities that were no longer where they were shown
   const dcSaid = d => (!d || !((d.refused && d.refused.length) || d.missing) ? '' : '<div class="dcnote" role="status">'

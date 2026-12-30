@@ -65,7 +65,7 @@
       });
       const heads = (wk ? '<div class="chead cwn" role="columnheader">' + Hx('SayWk', "Wk") + '</div>' : '') + days.slice(0, cols).map(d => '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>').join('');
       const sel = byDay.get(pick) || { dates: [], posted: [] };
-      body = '<div class="cal"><div class="cmonth"><div class="cgrid" role="grid" aria-label="' + esc(title) + '" style="--cols:' + cols + (wk ? ';--wk:28px' : '') + '">' + heads + cells.join('') + '</div></div>' + calAgenda(pick, sel) + '</div>';
+      body = '<div class="cgrid" role="grid" aria-label="' + esc(title) + '" style="--cols:' + cols + (wk ? ';--wk:28px' : '') + '">' + heads + cells.join('') + '</div>' + calAgenda(pick, sel);
     } else {
       const d0 = days[0], dN = days[days.length - 1];
       title = view === 'day' ? d0.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
