@@ -32,6 +32,41 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Website & Commerce** (@WebsiteConnectors): Direct booking sites, online stores and the sites behind them.
 - **Travel & Lifestyle** (@LifestyleConnectors): Flights, music and fitness: what a person, more than a business, connects.
 - **Dining, Events & Activities** (@DiningConnectors): Restaurant tills and reservations, event sales and venues, tours and activities.
+- **Accounting & ERP** (@AccountingConnectors): Books, invoices, taxes and the systems a whole company runs on.
+- **Payments & Banking** (@BankingConnectors): Taking payments, subscriptions, transfers and bank accounts.
+- **Markets & Investing** (@MarketConnectors): Share prices, exchange rates, company filings and private markets.
+- **Crypto & Web3** (@CryptoConnectors): Coins, wallets, tokens and what is traded with them.
+- **Sales & Leads** (@SalesConnectors): Finding companies and people, and writing to them first.
+- **Social Media** (@SocialConnectors): Social networks, and the tools that schedule, publish and measure there.
+- **Ads & SEO** (@AdvertisingConnectors): Advertising, search rankings and affiliate programs.
+- **Online Stores** (@CommerceConnectors): Shops, marketplaces, tills and what is known of their products.
+- **Inventory & Shipping** (@LogisticsConnectors): Stock, parcels, routes and printed mail.
+- **HR & Recruiting** (@HRConnectors): Employee records, leave, job boards and hiring.
+- **Contracts & Legal** (@LegalConnectors): Signatures, proposals, contracts, law firms and the law itself.
+- **Health & Fitness** (@HealthConnectors): Workouts, sleep, wearables and medical data.
+- **Education** (@EducationConnectors): Courses, classrooms, quizzes and certificates.
+- **Security & Identity** (@SecurityConnectors): Passwords, sign-ins, threats, fraud and who somebody is.
+- **Databases** (@DatabaseConnectors): Databases, spreadsheets that work as one, and search indexes.
+- **Government & Public Records** (@PublicConnectors): Official statistics, company registers, tenders and filings.
+- **Maps & Weather** (@MapConnectors): Addresses on a map, places, routes, weather and air.
+- **Science & Engineering** (@ScienceConnectors): Laboratories, the stars, standards and electronics.
+- **Games, Music & Sports** (@EntertainmentConnectors): Games, films, streaming, music and results.
+- **News & Publishing** (@NewsConnectors): News, podcasts, newsletters and transcripts of what was said.
+- **Real Estate & Construction** (@PropertyConnectors): Homes and land, building sites and their plans.
+- **Nonprofits & Communities** (@CommunityConnectors): Donations, grants, congregations, members and forums.
+- **Forms & Surveys** (@FormConnectors): Forms, polls, surveys and interviews.
+- **Web Search & Scraping** (@ScrapingConnectors): Searching the web, reading its pages and working in a browser.
+- **Phone & Contact Centers** (@PhoneConnectors): Business phone lines, call centers and voice agents.
+- **AI Images, Video & Audio** (@MediaConnectors): Pictures, films, voices and music made or changed by AI models.
+- **AI Agents & Chatbots** (@AgentConnectors): Building agents and chatbots, and having them work.
+- **AI Memory** (@MemoryConnectors): What an AI model remembers from one conversation to the next.
+- **Documents & PDFs** (@DocumentConnectors): Making documents from templates, converting them and reading what they say.
+- **Scheduling & Appointments** (@SchedulingConnectors): Booking pages, appointments and shared calendars.
+- **Field Service & Rentals** (@ServiceConnectors): Jobs, crews, vehicles and equipment out at the customer.
+- **Monitoring & Testing** (@MonitoringConnectors): Errors, uptime, logs, alerts and automated tests.
+- **Validation & Utilities** (@UtilityConnectors): Checking phone numbers, addresses and tax numbers, short links, QR codes and other small jobs.
+- **Energy, Climate & Devices** (@EnergyConnectors): Power, emissions, trees and connected devices.
+- **Languages & Translation** (@LanguageConnectors): Translating an app, a page or a phrase, and dictionaries.
 - **AI Models** (@AIConnectors): The AI models you connect with keys of your own: every one Mench lists, in its order. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused. Agents that bring Mench in are let in here too.
 
 #ConnectWhatYouUse
