@@ -62,21 +62,20 @@ Shervin, 27 December 2026: "only apps with the view function are allowed to be p
 
 #PinOnlyAppsWithAView @Skills @MENCH @LeftMenu @apps
 
-## Give every page the whole width of the window, so it shows as much as it can
+## Keep every page in one column, so it reads as one simple list
 
 Whenever a page, or something on a page, is laid out.
 
-The left menu stands at the far left of the window on every page, and the page has all the rest, whatever app it is. No page sets a width of its own.
+The left menu stands at the far left of the window on every page, and beside it the page: one column, as wide as @WidthOfAPage says. What is left of a wider window stays free at its right. That is better than a page split in two.
 
-What is on a page uses the width in one of these ways, the same everywhere:
+What is on a page stands in it the same way everywhere:
 
-- Things of different heights stand in columns, as many as fit: intents, entities, records, the boxes of a page of settings.
-- Lines that are all alike stand side by side: listings, people, reservations, files.
-- Two parts of one thing stand beside each other: somebody and what is theirs, an intent and what was said to it, a form and what it made.
-- A table, a calendar, a sheet and the box of a search are as wide as the page.
-- Words stay as long as one reads with ease.
+- One thing to a line: intents, entities, what a search found, listings, people, reservations, files.
+- What belongs to something stands under it, never beside it: the menu and the lists of somebody under who they are, what was said to an intent under the intent, what a form made under the form.
+- Small squares stand as many to a line as fit: the apps, photos, a number with its name.
+- A list with a menu of its own, and a month, are as wide as @WidthOfAWidePage says. A home page and what has a column for each day or each field have all that the menu leaves. A sheet has the whole window.
 
-On a phone all of it is one column, in the same order, and nothing runs past the edge.
+On a phone it is the same column, and nothing runs past the edge.
 Before a page goes live it is looked at on a wide screen, a laptop, a tablet and a phone. How the code does each is in `docs/site.md`, under What a page does with its width.
 
-#GiveEveryPageTheWholeWidth @Skills @MENCH @Interface
+#KeepEveryPageInOneColumn @Skills @MENCH @Interface

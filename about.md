@@ -899,17 +899,17 @@ On a tablet, press the arrow under the icons of the menu.
 
 #OpenTheWholeMenu
 
-### See more at once on a wide screen
+### Read every page as one list, on any screen
 
-Your left menu stands at the far left of the window, and the page has all the rest, whatever you open. The wider the window, the more of it you see at once:
+Your left menu stands at the far left of the window, and beside it the page, in one column with one thing to a line, whatever you open.
 
-- Intents and entities stand in columns side by side.
-- Somebody stands beside what is theirs, and an intent beside what was said to it.
-- Listings, people and reservations stand several to a row, and a calendar shows its days as wide as there is room.
+- The menu and the lists of somebody stand under who they are, and what was said to an intent stands under it.
+- A wider window leaves room at the right. It never splits a page in two.
+- Tasks, Messages and a month of the Calendar are a little wider, and a sheet has the whole window.
 
-Minimize Menu gives the page more still. On a phone the same page is one column, with your menu in the bar at its foot.
+Minimize Menu gives the page more room on a small window. On a phone it is the same column, with your menu in the bar at its foot.
 
-#SeeMoreAtOnceOnAWideScreen @LeftMenu
+#ReadEveryPageAsOneList @LeftMenu
 
 ## Build on Mench
 
