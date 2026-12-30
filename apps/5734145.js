@@ -162,10 +162,11 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       currency: w.currency, language: w.language, zone: w.zone, currencies: lists.currencies, languages: lists.languages, connections: w.connections };
   }
   // (entities: what is placed in it that has no account, and so is in no space: `others` is Payroll's, the staff it could take)
-  // Which of these entities are spaces; whether a member runs one; how many a member has (the number beside Spaces in the left menu)
+  // Which of these entities are spaces; whether a member runs one; how many a member has: the number beside Spaces in a left menu and on its tab in People, and the one its page says over the list. One
+  // that is put away is not counted, nor is any under it, nor one that is closed to them
   const among = async list => { const p = await spaces.now(); return new Set((list || []).map(N).filter(id => p.byId.has(id))); };
   const runsSpace = async (me, u) => !!me && !!u && (await among([u.id])).size > 0 && (await spaces.of(me)).runs.has(N(u.id));
-  const count = async me => { if (!me) return 0; const p = await spaces.now(); return [...(await spaces.of(me)).opens].filter(id => !p.byId.get(id).archived).length; };
+  const count = async me => { if (!me) return 0; const p = await spaces.now(), { opens } = await spaces.of(me); return [...opens].filter(id => ![id, ...spaces.above(p, id)].some(x => opens.has(x) && p.byId.get(x).archived)).length; };
   /* The teammates of these spaces, as People lists them beside the staff of a PMS: everyone with an account who is in one of them, or in one above or under it, of those this member opens.
      [{ id, handle, name, cover, spaces: [their names], places: [each of those, with their role in it], runs: whether this member runs one of those, runners: everybody who does }] */
   const around = (p, id) => [id, ...spaces.above(p, id), ...spaces.under(p, id, true)];

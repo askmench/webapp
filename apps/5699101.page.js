@@ -1,5 +1,6 @@
-  /* People. Its tabs are the kinds of person (@PeopleTabs, page/start.js), and it opens on the first. Each says how many of its kind the search and
-     the filters leave, so whoever looks for somebody sees in which of them they are. */
+  /* People. Its tabs are the kinds of person (@PeopleTabs, page/start.js), and it opens on the first of them. Each says how many of its kind the search and
+     the filters leave, so whoever looks for somebody sees in which of them they are. Before them stands Projects, an app by itself that is drawn here whole
+     (views.spaces, apps/5734145.page.js): the same people, by the project they are in. */
   const pfKindName = k => W(k) || k;
   views.people = async () => {
     document.title = W('People') + ' | ' + SITE.name;
@@ -40,7 +41,7 @@
     return '<dl class="pfdl">' + line(Hx('SayProfile', "{Profile}"), '<a href="/@' + esc(a.h) + '">@' + esc(a.h) + '</a>') + (a.email ? line(Hx('SayEmailAddress', "Email address"), lock + esc(a.email)) : '') + (a.phone ? line(Hx('SayPhoneNumber', "Phone number"), lock + esc(a.phone)) : '')
       + (a.places.length ? line(Hx('SaySpaces', "{Spaces}"), a.places.map(x => '<span class="pfplace">' + esc(x.name) + ' <small class="dim">' + esc(menuSay('TeamRoles', x.role)) + '</small></span>').join('')) : '') + '</dl>';
   }
-  // somebody who works with them and has no account yet is given one from the first tab, in the window of Projects (apps/5734145.page.teammate.js)
+  // somebody who works with them and has no account yet is given one from Teammates, in the window of Projects (apps/5734145.page.teammate.js)
   const pfMate = () => pf.p.kind === 'TeamUsers' && given('MayAddTeammates') ? '<button type="button" class="btn small" data-pfmate>' + icon('user-plus') + '<span>' + Hx('SayNewTeammate', "New teammate") + '</span></button>' : '';
   function pfPeopleList() {
     const s = pf.p;

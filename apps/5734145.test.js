@@ -161,6 +161,17 @@ test('the page moves a space only where the server would, and keeps its own tree
   t.spacesPut(t.spacesBy(5), null, t.spacesBy(1)); t.spacesPut(t.spacesBy(3), null, t.spacesBy(4)); assert.strictEqual(says(), '5:0:0:1:1:1 2:5:1:2:0:0 1:0:0:1:0:0 3:0:0:1:0:0 4:0:0:1:1:1 6:4:1:2:0:0');
   assert.strictEqual(t.spacesNext(t.spacesBy(5)).id, 1); assert.strictEqual(t.spacesNext(t.spacesBy(6)), null);
 });
+test('how many spaces somebody has is one number, in the left menu, on the tab of People and over the list: one that is put away, or stands under one that is, is not counted, and neither is one closed to them', async () => {
+  const deep = put => spaces.stub([{ id: 1, handle: 'Ops', people: { 51: 'admin', 55: 'member' } }, { id: 2, handle: 'Canada', up: 1, hung: { id: 201, num: 1000 }, people: { 52: 'admin' }, archived: put }, { id: 3, handle: 'Cleaning', up: 2, hung: { id: 202, num: 1000 }, people: { 56: 'member' } }, { id: 4, handle: 'HR', up: 1, hung: { id: 203, num: 2000 }, closed: true, people: { 53: 'admin' } }, { id: 5, handle: 'USA', people: { 54: 'admin' } }], { admins: [99] });
+  // the line over the list, as the page writes it, and the lines under it: the ones that are not put away
+  const over = page.slice(page.indexOf("const say = (sel, html) => {"), page.indexOf("    say('[data-wsawayh]'")), away = page.slice(page.indexOf('  const spacesAway = '), page.indexOf('  /* At the end of a line, two numbers'));
+  const says = async (who, put) => { const a = app(); deep(put); const me = { id: P[who], handle: who }, { list } = await a.list(me), at = {}, T = tree$({ list });
+    const rows = new Function('spacesAbove', 'list', away + 'return list.filter(w => !spacesAway(w));')(T.spacesAbove, list);
+    new Function('document', 'rows', 'spacesShut', 'Hx', 'n', 'icon', 'pic', over)({ querySelector: s => at[s] = at[s] || {} }, rows, () => new Set(), (h, t, ...v) => t.replace(/\{([^{}]*)\}/g, (all, term) => term || String(v.shift())), String, () => '', () => '');
+    return [await a.count(me), Number(/<span>(\d+) spaces?</.exec(at['[data-wshead]'].innerHTML)[1]), rows.length]; };
+  assert.deepStrictEqual([await says('fay'), await says('cal'), await says('dee'), await says('gil')], [[3, 3, 4], [3, 3, 4], [1, 1, 1], [1, 1, 1]], 'HR has its line in Ops, and is counted for nobody it is closed to');
+  assert.deepStrictEqual([await says('fay', true), await says('dee', true), await says('eve', true)], [[1, 1, 2], [1, 1, 1], [0, 0, 0]], 'Canada is put away, and Cleaning with it, but for whoever opens Cleaning alone'); assert.strictEqual(await app().count(null), 0);
+});
 test('a line ends in two numbers under their two pictures, each saying what it counts, and its title says whether it is open', () => {
   const seen = [[1, 0, 0, 6, 1, 3], [2, 1, 1, 3, 2], [3, 2, 2, 1, 1], [4, 1, 1, 1, 1, 0, true], [5, 0, 0, 2]].map(([id, under, depth, members, direct, staff, archived]) => ({ id, under, depth, members, direct, staff, archived, handle: 'T' + id, name: 'T' + id })), fill = (h, t, ...v) => require('./7780728').plain(t).replace(/\{\}/g, () => v.shift());
   const nums = new Function('spacesList', 'spacesBy', 'esc', 'n', 'Tx', page.slice(page.indexOf('  const spacesAbove = '), page.indexOf('  function spacesCount()')) + page.slice(page.indexOf('  const spacesAway = '), page.indexOf('  // One line a space:')) + 'return spacesNums;')(() => seen, id => seen.find(w => w.id === id) || null, String, String, fill);

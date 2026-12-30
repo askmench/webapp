@@ -241,8 +241,8 @@
     // something, where the menu holds it with that (Tasks with one space, whichever of its tasks is open), is that entry and not the app's own
     const openAt = decodeURIComponent(location.pathname).toLowerCase(), whole = openAt + location.search.toLowerCase(), at = e => String(e[0]).toLowerCase(), leads = e => at(e).lastIndexOf('/') > 0 && (openAt + '/').startsWith(at(e) + '/') && !(TAB_OF[name] && /[?&]tab=/.test(whole));      // (the payroll of a space is not its tasks)
     const onIt = () => (location.search && all.find(e => at(e) === whole)) || all.filter(leads).sort((a, b) => at(b).length - at(a).length)[0];
-    // (a tab is its app; and Calendar open by itself is Tasks, where the menu has that alone)
-    const app = overOf(name) || name, bornAs = v => String(APP_VIEWS[v] || '').toLowerCase(), isCur = e => { const x = onIt(); return x ? at(e) === at(x) : at(e) === openAt || (!!e[5] && e[5] === bornAs(TAB_OF[app] && !all.some(y => y[5] === bornAs(app)) ? TAB_OF[app] : app)); };
+    // (a tab is its app, where the menu has that. One that is an app by itself too is the one of the two the menu has: Calendar open by itself is Tasks there, and Projects open in People is Projects)
+    const app = overOf(name) || name, bornAs = v => String(APP_VIEWS[v] || '').toLowerCase(), stands = () => [app, name, ...(TAB_OF[name] || [])].find(v => all.some(y => !!y[5] && y[5] === bornAs(v))) || app, isCur = e => { const x = onIt(); return x ? at(e) === at(x) : at(e) === openAt || (!!e[5] && e[5] === bornAs(stands())); };
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const hrefOf = e => e[0], label = e => e[3], draw = e => e[4] || icon(e[2]);
     // an entry as it is drawn: where it leads, nothing, an icon to fall back on, its name, its picture, what the open page is matched by, the entry itself

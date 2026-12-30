@@ -2,7 +2,7 @@
 // What they are called, how they look and their order are Mench's (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  // the tabs of the app (TABS, page/start.js): each a kind of person, called what the server calls it (`kind`, apps/3900176.js)
+  // the tabs of the app (TABS, page/start.js): each a kind of person, called what the server calls it (`kind`, apps/3900176.js). Projects stands before them, an app that Mench places there
   PeopleTabs: { TeamUsers: 'TeamUsers', HomeOwners: 'HomeOwners', Guests: 'Guests' },
   PeopleFilters: { _: 'names', genie: 'PeopleFiltersGenieStatus', source: 'PeopleFiltersBroughtInBy' },
   PeopleGenieStatus: { '': 'PeopleGenieStatusOnOrOff', on: 'PeopleGenieStatusActiveOnGenie', off: 'PeopleGenieStatusNotActiveOnGenie' },

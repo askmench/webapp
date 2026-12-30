@@ -49,7 +49,8 @@ module.exports = {
     // the window of somebody in People, for a teammate with an account
     { handle: 'PersonSectionsTheirAccount', name: 'Their account on {Mench}', cover: 'far fa-address-card', under: [['PersonSections', 1]], bio: 'What a teammate logs in with, for whoever may read it, and the {spaces} they are in, each with their role.' }
   ],
-  /** @type {any[][]} */ links: [],
+  // Projects is the first tab of People, and an app by itself as well
+  /** @type {any[][]} */ links: [['TabsThatStandAlone', 'Workspaces', 3], ['PeopleTabs', 'Workspaces', 1]],
   /** @type {any[][]} */ named: [],
   // Apps opens on its connectors: its tabs are one kind each, and none holds them all together
   /** @type {any[][]} */ apart: [['AppsTabs', 'AppsTabsAll']],
@@ -60,6 +61,13 @@ module.exports = {
     { handle: 'AppsTabs', was: 'What there is: every app, the connectors, the views, the skills and the loops.', now: 'What there is: the {connectors}, the views, the {skills} and the {loops}.' },
     { handle: 'AppsTabsAll', was: 'Every app, whatever it does.', now: 'Everything there is, however it stands.' },
     { intent: 'OpenTheAppsYouNeed', was: 'Search all of it together, or one kind at a time.', now: 'Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.' },
+    // Projects is the first tab of People, which goes on opening on Teammates
+    { handle: 'PeopleTabs', was: 'The tabs of People: a kind of person each. The app opens on the first.', now: 'The tabs of People: {Spaces}, then a kind of person each. The app opens on the first kind of person.' },
+    { handle: 'People', was: 'Everyone your PMS connections brought in: users, homeowners and guests. Search them by name, email or phone, and open one for their bookings, the tasks given to them and the listings they own.',
+      now: 'Everyone you work with and host: your teammates, homeowners and {guests}, and your {spaces} with the people in each. Search people by name, email or phone, and open one for their {reservations}, the {tasks} given to them and the {listings} they own.' },
+    { intent: 'KnowEveryGuestAndOwner', was: '- One search goes through all three, and says how many fit in each.', now: '- It opens on Teammates. Before that tab stands {Spaces}, to look after people by the {space} they are in: all that the {app} {Spaces} does, with the number it has in your {left menu}.\n- One search goes through all three kinds of people, and says how many fit in each.' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'New teammate, over the first tab, gives', now: 'New teammate, over Teammates, gives' },
+    { intent: 'PutPeopleAndWorkTogether', was: '- Projects stand in a tree, up to five levels deep.', now: '- {Spaces} stand in a tree, up to five levels deep. You find them in the {app} {Spaces} and in the first tab of {People}: the same page in both.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' }
   ],
   /** @type {Record<string, string>} */ texts: {},

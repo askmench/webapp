@@ -238,8 +238,8 @@
     const lines = []; for (const w of rows) { lines.push(shelf ? draw(w, inAway(w), false) : draw(w, w.depth, spacesHid(w) && !(beside && tasksWay(w)))); if (w === foot) { let li = ws.boxes.get(add.id); if (!li) { li = document.createElement('li'); li.className = 'wsr wsaddr'; li.innerHTML = spacesBox(add); ws.boxes = new Map([[add.id, li]]); } li.style.setProperty('--d', add.depth + 1); li.hidden = spacesHid(add) || spacesShut().has(add.id); lines.push(li); } }
     lay(lines, ul); ul.classList.toggle('wsany', ws.sel.size > 0);
     if (box) lay(ws.away ? away.map(w => draw(w, inAway(w), false)) : [], box);
-    const say = (sel, html) => { const el = document.querySelector(sel); if (el && el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } }, kin = rows.filter(w => w.kids), some = kin.some(w => !spacesShut().has(w.id));
-    say('[data-wshead]', '<span>' + (rows.length === 1 ? Hx('Say1Space4p4n', "1 {space}") : Hx('SaySpaces41ne', "{} {spaces}", n(rows.length))) + '</span>' + (kin.length > 1 ? '<button type="button" class="linkbtn" data-wsfolds="' + (some ? 1 : '') + '">' + (some ? Hx('SayFoldAll', "Fold all") : Hx('SayUnfoldAll', "Unfold all")) + '</button>' : '') + '<span class="wsgrow"></span>'
+    const say = (sel, html) => { const el = document.querySelector(sel); if (el && el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } }, kin = rows.filter(w => w.kids), some = kin.some(w => !spacesShut().has(w.id)), theirs = rows.filter(w => !w.shut).length;      // (one closed to them has its line, and is none of theirs: `count`, apps/5734145.js)
+    say('[data-wshead]', '<span>' + (theirs === 1 ? Hx('Say1Space4p4n', "1 {space}") : Hx('SaySpaces41ne', "{} {spaces}", n(theirs))) + '</span>' + (kin.length > 1 ? '<button type="button" class="linkbtn" data-wsfolds="' + (some ? 1 : '') + '">' + (some ? Hx('SayFoldAll', "Fold all") : Hx('SayUnfoldAll', "Unfold all")) + '</button>' : '') + '<span class="wsgrow"></span>'
       + '<span class="wsnum" title="' + Hx('SayMembersWhoIsInASpaceOrInASpaceUnderItEachCou4qyi', "{Members}: who is in {a space} or in {a space} under it, each counted once") + '">' + icon('user') + '</span><span class="wsnum" title="' + Hx('SaySpacesHowManyStandUnderItAtEveryLevel4mey', "{Spaces}: how many stand under it, at every level") + '">' + pic('Workspaces', 'building') + '</span>');
     say('[data-wsawayh]', tops.length ? '<button type="button" class="linkbtn" data-wsaways aria-expanded="' + ws.away + '">' + icon(ws.away ? 'chevron-down' : 'chevron-right') + ' ' + Hx('SayArchived4p37', "Archived ({})", n(tops.length)) + '</button>' : '');
     say('[data-wsfoot]', (wsSeen.asked || []).length ? '<p class="pad dim">' + Hx('SayWaitingToBeLetIn8k14', "Waiting to be let in: {}", wsSeen.asked.map(w => esc(w.name)).join(', ')) + '</p>' : '');
@@ -248,7 +248,7 @@
     if (at) { const again = own.isConnected ? own : at.id && at.by ? document.querySelector('[data-wsid="' + at.id + '"] [' + at.by + ']') : null; if (again && document.activeElement !== again) { again.focus({ preventScroll: true }); if (caret && again === own) own.setSelectionRange(...caret); } }
     return true;
   }
-  const spacesAt = () => { const w = spacesBy(ws.open); const to = appOn('spaces', w ? '@' + w.handle : ''); if (location.pathname !== to) { history.replaceState(null, '', to); render.where = location.pathname + location.search; } };      // the address, of the space that is open now
+  const spacesAt = () => { const w = spacesBy(ws.open), to = appOn('spaces', w ? '@' + w.handle : ''); if (location.pathname + location.search !== to) { history.replaceState(null, '', to); render.where = location.pathname + location.search; } };      // the address, of the space that is open now: in Spaces, or in its tab of People
   views.spaces = async arg => {
     document.title = W('Workspaces') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
