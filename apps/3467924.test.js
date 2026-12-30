@@ -180,6 +180,15 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     s.listen(0, '127.0.0.1', () => ready({ root: 'http://127.0.0.1:' + s.address().port, seen, close: () => new Promise(done => { s.closeAllConnections(); s.close(done); }) })); });
   const fake = handler => fakeWith((one, n) => [200, handler(one.body, n)]);
   const { SERVICES } = require('./3467924.makers'), CLAUDE = SERVICES[3467909], GEMINI = SERVICES[3455007];
+  await test('what each round of an answer found is a message of its own at OpenAI, which reads again only up to where one ended; Claude keeps the question and the last round; anybody else is sent one message', async () => {
+    const parts = [{ text: 'What needs me?', cache: true }, { text: 'found one', turn: true, cache: false }, { text: 'found two', turn: true, cache: true }], sent = {}, env = { 42858: 'AI_BASE_CHATGPT', 3467909: 'AI_BASE_CLAUDE', 3423948: 'AI_BASE_GROK' };
+    for (const [id, base] of Object.entries(env)) { const s = await fake(() => ({ choices: [{ message: { content: '{"title":"Done"}' } }], content: [{ type: 'text', text: '{"title":"Done"}' }], stop_reason: 'end_turn', usage: {} })); process.env[base] = s.root;
+      for (const p of [parts, parts.slice(0, 1)]) assert.ok((await SERVICES[id].ask('key', 'model-x', 'rules', p, { cache: true })).text); delete process.env[base]; await s.close(); sent[id] = s.seen.map(x => x.body); }
+    const words = m => m.map(x => x.role + ': ' + (typeof x.content === 'string' ? x.content : x.content.map(c => c.text).join(' + ')));
+    assert.deepStrictEqual(sent[42858].map(b => words(b.messages)), [['system: rules', 'user: What needs me?', 'user: found one', 'user: found two'], ['system: rules', 'user: What needs me?']]);
+    assert.deepStrictEqual(words(sent[3423948][0].messages), ['system: rules', 'user: What needs me? + found one + found two']); assert.deepStrictEqual(words(sent[3467909][0].messages), ['user: What needs me? + found one + found two']);
+    assert.deepStrictEqual(sent[3467909][0].messages[0].content.map(c => !!c.cache_control), [true, false, true]);
+  });
   await test('Claude runs code in Anthropic\'s sandbox: the tool is asked for by its name, a paused turn goes on in the same container, and the runs are counted', async () => {
     const s = await fake((body, n) => n === 1
       ? { stop_reason: 'pause_turn', container: { id: 'cont_1', expires_at: '2027-01-01T00:00:00Z' }, usage: { input_tokens: 100, output_tokens: 20, server_tool_use: { code_execution_requests: 1 } },

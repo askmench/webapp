@@ -251,12 +251,14 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
     return {
       parts: { proposed, reads }, holds: () => conns.length > 0, shut() { shut = true; },      // holds: whether it is told what a connection holds, one the intent names or one it opened
       rules, conns: conns.length, opens: others.length,      // conns: the connections the intent names; opens: those it may open besides
-      // what has been found so far, as the next question says it
-      said() {
-        if (!found.length) return '';
-        let all = found.map(f => came('one action', { round: f.round, action: f.do, connection: f.on, given: JSON.stringify(f.with).slice(0, 300) }) + '\n' + f.found), size = all.reduce((n, s) => n + s.length, 0), dropped = 0;
-        while (size > MOST.kept && all.length > 1) { size -= all[0].length; all.shift(); dropped++; }      // the oldest go first, when there is more than a model should be handed
-        return [came('found so far', { dropped }), ...all, came(over ? 'last round' : 'act again')].join('\n\n');
+      /* What has been found so far, as the next question says it: one part for each round, in their order. What one question held stands in the next as it was, and what is new comes after it, so that a maker that keeps
+         a question for some minutes reads it from there, at a fraction of its price. `out`: how a text leaves here, with what is masked in it */
+      turns(out = (/** @type {string} */ t) => t) {
+        if (!found.length) return [];
+        const all = found.map(f => ({ round: f.round, says: came('one action', { round: f.round, action: f.do, connection: f.on, given: JSON.stringify(f.with).slice(0, 300) }) + '\n' + f.found })); let size = all.reduce((n, x) => n + x.says.length, 0), dropped = 0;
+        while (size > MOST.kept && all.length > 1) { size -= all[0].says.length; all.shift(); dropped++; }      // the oldest go first, when there is more than a model should be handed
+        const rounds = [...new Set(all.map(x => x.round))], last = rounds.length - 1;
+        return rounds.map((n, i) => ({ text: out([...(i ? [] : [came('found so far', { dropped })]), ...all.filter(x => x.round === n).map(x => x.says), came(over && i === last ? 'last round' : 'act again')].join('\n\n')), turn: true, cache: i === last }));
       },
       wants: raw => (over ? null : wantsOf(raw)),
       // One round: every action it asked for, in order. A reading is carried out; a change is looked up and kept to propose.

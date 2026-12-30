@@ -1327,13 +1327,13 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     for (;;) {
       air.said = '';
       // an answer that acts is asked round after round: the rules and the question stay the same and are marked for the
-      // maker's cache (where it keeps one on request), and what its actions found so far follows as a part of its own
-      const said = through ? g.mask.out(through.said()) : '', fixed = [{ text: sending }, ...seenAgain.parts, ...shown.parts];
+      // maker's cache (where it keeps one on request), and what each round of actions found follows as a part of its own
+      const since = through ? through.turns(t => g.mask.out(t)) : [], fixed = [{ text: sending }, ...seenAgain.parts, ...shown.parts];
       if (through) fixed[fixed.length - 1] = { ...fixed[fixed.length - 1], cache: true };      // the mark goes on the last part that stays the same, so what the intent shows is kept with it
       // The web and its member's apps are never read in one answer: a page that takes a model over would have it carry off what it reads
       // in them. Whichever comes first closes the other: a connection the intent names from the start, the web from the first look on
       const onWeb = (web || opens) && !(through && through.holds());
-      const askIt = () => askWhole(app.service, h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb && web && skill('SearchTheWebForWhatIsCurrent'), opens: onWeb && opens && skill('OpenThePagesAnIntentNames'), cache: !!through, code, ...asking, ...(air.shows ? { hears: t => { air.said = t; } } : {}) });
+      const askIt = () => askWhole(app.service, h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), [...fixed, ...since], { web: onWeb && web && skill('SearchTheWebForWhatIsCurrent'), opens: onWeb && opens && skill('OpenThePagesAnIntentNames'), cache: !!through, code, ...asking, ...(air.shows ? { hears: t => { air.said = t; } } : {}) });
       got = via.got ? via.got : await askIt();
       // @AIRetry: an app that could not be reached, took too long or took no more requests just then is asked once more,
       // once for an answer, and never once something was read through a connection

@@ -46,6 +46,8 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
   const pub = { Say }, A = acts({ q, pms, pub, beside, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
   return { A, ran, notes, logs, conns, asked };
 }
+// what the next question says of all that was found, as one text
+const saidOf = t => t.turns().map(x => x.text).join('\n\n');
 const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, handle: 'ModelX' };
 
 (async () => {
@@ -92,7 +94,7 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     const host = t.rules.split('connection = Code')[0], code = t.rules.split('connection = Code')[1];
     assert.ok(/action = look; does = Look at a thing\.;\s+takes: what = what; optional = true; means = what to look at;/.test(host) && /action = change; changes = true;/.test(host), host);
     assert.ok(/action = look;/.test(code) && !/action = change;/.test(code) && /read only = true/.test(code), 'at read the change is not offered, and the model is told why');
-    assert.strictEqual(t.said(), '', 'nothing found yet');
+    assert.strictEqual(saidOf(t), '', 'nothing found yet');
   });
 
   await test('a reading is carried out at once and put before the model; a change is planned and kept, never run', async () => {
@@ -101,7 +103,7 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.deepStrictEqual(ran, [['look', 'Render', { what: 'a' }], ['plan', 'Render', { to: 'blue' }]], 'the change at Render was planned; the one through the connection that only reads was not even looked up');
     assert.ok(!ran.some(r => r[0] === 'run'), 'nothing that changes anything was run');
     assert.strictEqual(t.proposed(), 1);
-    const said = t.said();
+    const said = saidOf(t);
     assert.ok(/round = 1; action = look; connection = Host; given = \{"what":"a"\};\n\{"saw":"a"\}/.test(said));
     assert.ok(/"proposed":"Change the thing to blue","mind":"\(proposed\) member = Shervin;"/.test(said));
     assert.ok(/\(read only\)/.test(said) && /\(no such action\) others = look, change;/.test(said) && /\(not named\) member = Shervin; name = nobody; others = @Host, @Code;/.test(said));
@@ -109,15 +111,22 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.ok(logs.some(l => /ModelX acted for member 1 on intent 900, round 1: look, change, change, dance, look, look$/.test(l)) && !logs.some(l => /blue|"what"/.test(l)), 'the log names the actions and nothing they were given');
   });
 
+  await test('each round of what was found is a part of its own, and what one question held stands in the next as it was: a maker reads it from what it kept', async () => {
+    const { A } = world(), t = await A.acting(me, intent), look = what => t.round([{ do: 'look', on: 'host', with: { what } }]); assert.deepStrictEqual(t.turns(), []);
+    await look('a'); const one = t.turns(); await look('b'); await look('c'); const all = t.turns(x => x.replace('"saw":"c"', '"saw":"[masked]"'));
+    assert.deepStrictEqual([one.length, all.length], [1, 3]); assert.strictEqual(all[0].text, one[0].text, 'what was sent before was written anew'); assert.ok(/"saw":"b"/.test(all[1].text) && !/"saw":"a"/.test(all[1].text) && /\[masked\]/.test(all[2].text));
+    assert.deepStrictEqual(all.map(x => [x.turn, x.cache]), [[true, false], [true, false], [true, true]], 'the last of them is where the next question goes on'); assert.ok(all.every(x => /\(act again\)$/.test(x.text)));
+  });
+
   await test('an error nobody counted on goes to the log by its kind alone, and to the model as one that did not answer; what is offered is what may be done', async () => {
     const w = world(), secret = () => { throw Object.assign(new Error('connect to 10.0.0.7 with secret-detail'), { code: 'ECONNRESET' }); }; w.conns[50].adapter.holds = secret; const t = await w.A.acting(me, intent, { model: 'ModelX' });
-    assert.ok(/not reached/.test(t.rules) && !/secret-detail|10\.0\.0\.7/.test(t.rules)); await t.round([{ do: 'look', on: 'host', with: { what: 'fault' } }]); assert.ok(!/secret-detail/.test(t.said() + w.logs.join('\n')) && w.logs.some(l => /look through connection 50 failed: Error$/.test(l)), w.logs.join('\n'));
-    const only = await world().A.acting(me, intent, { model: 'ModelX', readOnly: true }); await only.round([{ do: 'dance', on: 'host', with: {} }]); assert.ok(/\(no such action\) others = look;/.test(only.said()), only.said());
+    assert.ok(/not reached/.test(t.rules) && !/secret-detail|10\.0\.0\.7/.test(t.rules)); await t.round([{ do: 'look', on: 'host', with: { what: 'fault' } }]); assert.ok(!/secret-detail/.test(saidOf(t) + w.logs.join('\n')) && w.logs.some(l => /look through connection 50 failed: Error$/.test(l)), w.logs.join('\n'));
+    const only = await world().A.acting(me, intent, { model: 'ModelX', readOnly: true }); await only.round([{ do: 'dance', on: 'host', with: {} }]); assert.ok(/\(no such action\) others = look;/.test(saidOf(only)), saidOf(only));
   });
   await test('what went wrong is said to the model in words, and a fault says nothing of itself', async () => {
     const { A } = world(), t = await A.acting(me, intent);
     await t.round([{ do: 'look', on: 'host', with: { what: 'boom' } }, { do: 'look', on: 'host', with: { what: 'fault' } }, { do: 'change', on: 'host', with: {} }]);
-    const said = t.said();
+    const said = saidOf(t);
     assert.ok(/"problem":"It is not there \(Render said: no such thing\)"/.test(said) && /"problem":"\(not done\)"/.test(said) && /"problem":"Say what it becomes"/.test(said));
     assert.ok(!/secret-detail/.test(said)); assert.strictEqual(t.proposed(), 0);
   });
@@ -125,12 +134,12 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
   await test('what is found is cut to what a model should be handed, the oldest first, and the rounds end', async () => {
     const { A } = world(), t = await A.acting(me, intent);
     for (let r = 0; r < acts.MOST.rounds; r++) { assert.ok(t.wants('{"actions":[{"do":"look"}]}'), 'round ' + (r + 1)); await t.round(Array.from({ length: 2 }, () => ({ do: 'look', on: 'host', with: { what: 'big' } }))); }
-    const said = t.said();
+    const said = saidOf(t);
     assert.ok(said.length < acts.MOST.kept + 4000, 'no more than is kept: ' + said.length); assert.ok(/\(found so far\) dropped = \d+;/.test(said) && /"cut_short":"\(cut short\) most = /.test(said));
     assert.ok(/\(last round\)$/.test(said)); assert.strictEqual(t.wants('{"actions":[{"do":"look"}]}'), null, 'after the last round a reply is an answer, whatever it asks for');
     const many = await world().A.acting(me, intent);
     await many.round(Array.from({ length: 6 }, (_, i) => ({ do: 'change', on: 'host', with: { to: 'c' + i } }))); await many.round([{ do: 'change', on: 'host', with: { to: 'c7' } }]);
-    assert.strictEqual(many.proposed(), acts.MOST.proposals); assert.ok(/\(proposed enough\) most = 6;/.test(many.said()));
+    assert.strictEqual(many.proposed(), acts.MOST.proposals); assert.ok(/\(proposed enough\) most = 6;/.test(saidOf(many)));
   });
 
   await test('a proposal is a line of the lead and an intent written by the model, found by the answer', async () => {
@@ -206,7 +215,7 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.ok(/connection = Tools\n *holds = {3}ToolBox, with 2 tools\nservice = an MCP server/.test(t.rules) && /action = peek; does = Look, and change nothing\.;\s+takes: what = at; optional = true; means = what to look at;/.test(t.rules) && /action = poke; changes = true; does = Poke something\.;/.test(t.rules), t.rules.slice(-500));
     await t.round([{ do: 'peek', on: 'tools', with: { at: 'the door' } }, { do: 'poke', on: 'tools', with: { at: 'the bell' } }]);
     assert.deepStrictEqual(ran, [['peek', { at: 'the door' }]], 'the one that only reads was run; the other was planned and not run');
-    assert.ok(/\{"answered":"saw the door"\}/.test(t.said()) && /"proposed":"Call Poke with \{\\"at\\":\\"the bell\\"\}"/.test(t.said()), t.said());
+    assert.ok(/\{"answered":"saw the door"\}/.test(saidOf(t)) && /"proposed":"Call Poke with \{\\"at\\":\\"the bell\\"\}"/.test(saidOf(t)), saidOf(t));
     await t.keep(by, { id: 960 });
     assert.deepStrictEqual(await A.decide(me, { intent: 960, n: 1, approve: true }), { ok: true, state: 'done', said: 'Poked' });
     assert.deepStrictEqual(asked[1], { only: [], key: 'poke' }, 'approving asks its service for that one action again');
@@ -225,7 +234,7 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     const off = world({ down: true }), td = await off.A.acting(me, { id: 902 });
     assert.ok(/connection = Tools\nfailed = The MCP server did not answer\nservice = an MCP server/.test(td.rules), td.rules.slice(-300));
     await td.round([{ do: 'peek', on: 'tools', with: {} }]);
-    assert.ok(/\(no such action\)/.test(td.said()));
+    assert.ok(/\(no such action\)/.test(saidOf(td)));
     const kept = world(), tk = await kept.A.acting(me, { id: 902 }); await tk.round([{ do: 'poke', on: 'tools', with: { at: 'x' } }]); await tk.keep(by, { id: 961 });
     const gone = acts({ q: async () => [], pms: { ...kept.pmsOf, reach: async () => null, notesOf: async () => [] }, pub: { Say } });
     await refused(() => gone.decide(me, { intent: 961, n: 1, approve: true }), /That proposal is not there/);
@@ -275,17 +284,17 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.ok(t && t.conns === 0 && t.opens === 3, 'his own three that an AI can act through');
     assert.ok(!/^connections = /m.test(t.rules) && /^may open = @Host, @Code, @Tools$/m.test(t.rules) && !/holds = /.test(t.rules), t.rules);
     await t.round([{ do: 'look', on: 'host', with: { what: 'a' } }]);
-    assert.ok(/\(open it first\) name = Host;/.test(t.said()) && !w.ran.length, 'nothing is done through a connection before it is opened');
+    assert.ok(/\(open it first\) name = Host;/.test(saidOf(t)) && !w.ran.length, 'nothing is done through a connection before it is opened');
     await t.round([{ do: 'open', on: 'theirs', with: {} }, { do: 'open', on: 'host', with: {} }]);
-    assert.ok(/\(none to open\) member = Shervin; name = theirs; others = /.test(t.said()) && /connection = Host\nholds =   Render thing \(id-1\)\nservice = Render\n[\s\S]*action = look;/.test(t.said()), t.said());
+    assert.ok(/\(none to open\) member = Shervin; name = theirs; others = /.test(saidOf(t)) && /connection = Host\nholds =   Render thing \(id-1\)\nservice = Render\n[\s\S]*action = look;/.test(saidOf(t)), saidOf(t));
     await t.round([{ do: 'look', on: 'host', with: { what: 'a' } }, { do: 'change', on: 'host', with: { to: 'b' } }, { do: 'open', on: 'host', with: {} }]);
     assert.deepStrictEqual(w.ran.map(r => r[0]), ['look', 'plan'], 'read at once; a change is planned and proposed, never run');
-    assert.strictEqual(t.proposed(), 1); assert.ok(/\(open already\)/.test(t.said()));
+    assert.strictEqual(t.proposed(), 1); assert.ok(/\(open already\)/.test(saidOf(t)));
     const ro = await w.A.acting(me, bare, { open: { reads: true }, readOnly: true }); await ro.round([{ do: 'open', on: 'host', with: {} }]);
-    assert.ok(/action = look;/.test(ro.said()) && !/action = change;/.test(ro.said()), 'read only: an opened connection offers no change');
+    assert.ok(/action = look;/.test(saidOf(ro)) && !/action = change;/.test(saidOf(ro)), 'read only: an opened connection offers no change');
     const many = await world({ overview: cs => [50, 51, 52].map(id => seen(cs[id])) }).A.acting(me, bare, { open: { reads: true } });
     await many.round([{ do: 'open', on: 'host', with: {} }, { do: 'open', on: 'code', with: {} }, { do: 'open', on: 'tools', with: {} }]);
-    assert.ok(!/\(opened enough\)/.test(many.said()));
+    assert.ok(!/\(opened enough\)/.test(saidOf(many)));
     const named = await w.A.acting(me, { id: 902 }, { open: { reads: true } });
     assert.ok(named.conns === 1 && named.opens === 2 && /^connections = /m.test(named.rules) && !/^several = /m.test(named.rules) && /^may open = @Host, @Code$/m.test(named.rules), 'a named connection is told at once, the rest may be opened');
   });
@@ -293,15 +302,15 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     const seen = [], stays = [{ key: 'who_stays', kind: 'Things', takes: { 'when?': 'a day' }, tells: 'Who stays.', run: async (client, given, ctx) => { seen.push(['read', ctx.me.id, ctx.site.id, ctx.conn.handle]); return { guest: 'Dana' }; } },
       { key: 'move', kind: 'Things', changes: true, takes: { to: 'when' }, tells: 'Move a stay.', plan: async (client, given, ctx) => { seen.push(['plan', ctx.me.id, ctx.conn.handle, ctx.signs]); return { on: 'Home', with: { to: given.to }, says: 'Move it to ' + given.to }; }, run: async (client, w, ctx) => { seen.push(['run', ctx.me.id, ctx.site.id, ctx.conn.handle, w.to]); return { said: 'Moved' }; } }], site = { id: 2738 };
     const { A, notes } = world({ beside: { Render: stays } }), a = await A.acting(me, { id: 901 }, { model: 'ModelX', signs: 'By X', site }); assert.ok(/who_stays/.test(a.rules) && /change/.test(a.rules));
-    await a.round([{ do: 'who_stays', on: '', with: {} }, { do: 'move', on: '', with: { to: 'Friday' } }]); assert.match(a.said(), /Dana/); assert.strictEqual(a.proposed(), 1); await a.keep(by, { id: 950 });
+    await a.round([{ do: 'who_stays', on: '', with: {} }, { do: 'move', on: '', with: { to: 'Friday' } }]); assert.match(saidOf(a), /Dana/); assert.strictEqual(a.proposed(), 1); await a.keep(by, { id: 950 });
     const r = await A.decide(me, { intent: 950, n: 1, approve: true, site }); assert.deepStrictEqual([r.state, r.said], ['done', 'Moved']); assert.deepStrictEqual(seen, [['read', 1, 2738, 'Host'], ['plan', 1, 'Host', 'By X'], ['run', 1, 2738, 'Host', 'Friday']]); assert.strictEqual(notes.length, 1);
-    const open = await A.acting(me, { id: 901 }, { model: 'ModelX', site, everybody: true }); assert.ok(!/who_stays/.test(open.rules) && /not everybody reads/.test(open.rules), open.rules); await open.round([{ do: 'who_stays', on: 'host', with: {} }]); assert.ok(/not everybody reads/.test(open.said()) && !/Dana/.test(open.said())); assert.strictEqual(seen.length, 3);
+    const open = await A.acting(me, { id: 901 }, { model: 'ModelX', site, everybody: true }); assert.ok(!/who_stays/.test(open.rules) && /not everybody reads/.test(open.rules), open.rules); await open.round([{ do: 'who_stays', on: 'host', with: {} }]); assert.ok(/not everybody reads/.test(saidOf(open)) && !/Dana/.test(saidOf(open))); assert.strictEqual(seen.length, 3);
   });
   await test('an answer that read the web opens nothing and does nothing through a connection, whatever it asks for', async () => {
     const w = world({ overview: cs => [50, 51].map(id => seen(cs[id])) }), t = await w.A.acting(me, { id: 905 }, { open: { reads: true } });
     assert.strictEqual(t.holds(), false, 'told that there are connections, and of none what it holds'); t.shut();
     await t.round([{ do: 'open', on: 'host', with: {} }, { do: 'look', on: 'host', with: { what: 'a' } }]);
-    assert.ok(t.said().split('(web first) member = Shervin').length === 3 && !t.holds() && !w.ran.length && !/holds = /.test(t.said()), t.said());
+    assert.ok(saidOf(t).split('(web first) member = Shervin').length === 3 && !t.holds() && !w.ran.length && !/holds = /.test(saidOf(t)), saidOf(t));
     const o = await w.A.acting(me, { id: 905 }, { open: { reads: true } }); await o.round([{ do: 'open', on: 'host', with: {} }]); assert.strictEqual(o.holds(), true, 'and one it opened counts from then on');
     assert.strictEqual((await w.A.acting(me, intent)).holds(), true, 'as one the intent names does from the start');
   });
@@ -316,14 +325,14 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     const line = await A.lineFor(me, { reads: true }); assert.deepStrictEqual(line.list.map(c => [c.handle, c.reads, c.proposes]), [['MENCH', ['Reservations', 'Tasks'], []]]); assert.strictEqual(await A.lineFor(me, { reads: false }), null); assert.strictEqual(await A.lineFor({ id: 2, handle: 'Bo' }, { reads: true }), null);
     assert.strictEqual(await A.acting(me, { id: 950 }, { open: { reads: false } }), null, 'others read this one'); assert.strictEqual(await A.acting(me, { id: 951 }, { open: { reads: true }, alone: true }), null, 'a loop that names none of its apps');
     const named = await A.acting(me, { id: 950 }, { open: { reads: true }, alone: true, site: { id: 2738 } }); assert.deepStrictEqual([named.conns, named.opens], [1, 0]); assert.ok(/arrivals/.test(named.rules));
-    await named.round([{ do: 'arrivals', on: 'mench', with: { from: '2026-12-28' } }]); assert.deepStrictEqual(looked, [[1, 2738, { from: '2026-12-28' }]]); assert.ok(/Anna/.test(named.said()));
+    await named.round([{ do: 'arrivals', on: 'mench', with: { from: '2026-12-28' } }]); assert.deepStrictEqual(looked, [[1, 2738, { from: '2026-12-28' }]]); assert.ok(/Anna/.test(saidOf(named)));
     const beside = await A.acting(me, { id: 951 }, { open: { reads: true } }); assert.deepStrictEqual([beside.conns, beside.opens], [0, 1]);
   });
   await test('an agent looks into the apps its own intents name and proposes there; what is an agent\'s own is offered to nobody else, and what is of no app to all', async () => {
     require('../born').forget(); const act = (key, kind, more = {}) => ({ key, kind, takes: {}, tells: key, run: async () => ({ did: key }), ...(more.changes ? { plan: async () => ({ on: '', with: {}, says: 'Do #' + key, shows: [] }) } : {}), ...more });
     const ours = { born: 'MENCH', who: 'Mench', on: ['Reservations', 'tasks'], has: async () => true, acts: [act('arrivals', 'Reservations'), act('open_tasks', 'tasks')], more: [act('repairs', 'fix', { also: ['operations'] }), act('find', 'search', { any: true }), act('write_task', 'tasks', { changes: true }), act('learn', 'customagents', { changes: true, agents: true }), act('ask_agent', 'customagents', { agents: true, asks: true })] };
     const at = { mench: 2738, pmsactions: 4000, reservations: 71000, tasks: 71001, fix: 71002, operations: 71003, search: 71004, customagents: 71005 }, q = async (sql, args) => (/lower/.test(sql) && args.some(a => Array.isArray(a) && a.some(x => String(x).toLowerCase() === 'mench')) ? Object.entries(at).map(([born, id]) => ({ born, id })) : /FROM mench\.entities/.test(sql) ? [{ id: 2738, handle: 'MENCH', name: 'Mench' }] : []);
-    const A = require('./5699954')({ q, pms: { reach: async () => null, overview: async () => [], clientFor: async () => { throw new Error('nobody connects Mench'); } }, pub: { Say }, ours, log: () => {} }), all = [...ours.acts, ...ours.more].map(a => a.key), of = async more => { const a = await A.acting(me, { id: 951 }, { open: { reads: true }, site: { id: 2738 }, ...more }); if (a && !a.conns) await a.round([{ do: 'open', on: 'mench', with: {} }]); return a ? all.filter(k => new RegExp('\\b' + k + '\\b').test(a.rules + a.said())) : null; };
+    const A = require('./5699954')({ q, pms: { reach: async () => null, overview: async () => [], clientFor: async () => { throw new Error('nobody connects Mench'); } }, pub: { Say }, ours, log: () => {} }), all = [...ours.acts, ...ours.more].map(a => a.key), of = async more => { const a = await A.acting(me, { id: 951 }, { open: { reads: true }, site: { id: 2738 }, ...more }); if (a && !a.conns) await a.round([{ do: 'open', on: 'mench', with: {} }]); return a ? all.filter(k => new RegExp('\\b' + k + '\\b').test(a.rules + saidOf(a))) : null; };
     assert.deepStrictEqual(await of({}), ['arrivals', 'open_tasks', 'find'], 'any answer: the usual look-ups, and what belongs to no app'); const agent = names => ({ id: 5, handle: 'Scout', name: 'Scout', store: true, names: names.map(id => ({ id, says: '' })) }), who = async () => ({});
     assert.deepStrictEqual(await of({ among: new Set(), agent: agent([71003]), consult: who }), ['repairs', 'find', 'learn', 'ask_agent'], 'those its intents name, and nothing it does not'); assert.deepStrictEqual(await of({ among: new Set(), agent: agent([71001]) }), ['open_tasks', 'find', 'write_task', 'learn'], 'it proposes in an app it is given by itself, and asks nobody where it was asked itself');
     assert.deepStrictEqual(await of({ among: new Set(), agent: agent([]), readOnly: true, consult: who }), ['find', 'ask_agent'], 'one whose member lets no AI model propose reads alone'); assert.strictEqual(await A.acting(me, { id: 951 }, { open: { reads: false }, among: new Set(), agent: agent([71001]) }), null, 'others read this one');
