@@ -92,8 +92,8 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
   async function skills(site, me, body = {}) {
     await allowed(me, 'MayApproveConnectors', 'MayChangeIntents');
     const asked = listOf(body.skills, AT_ONCE.skills).map(s => ({ app: low(bare(s.app)), name: inert(line(s.name, LETTERS.title)), does: told(s.about), tag: short(letters(s.tag) || letters(s.app + s.name)) }));
-    const at = await idsOf(q, ['Skill', 'ConnectorGroups', 'AgentApps', 'apps']), skill = N(at.skill); if (!skill) throw new pub.Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
-    const lists = [...new Set((await groupsOf(q)).values()), N(at.agentapps), N(at.apps)].filter(Boolean), of = new Map((await under(q, lists, { 'u.named': [...new Set(asked.map(s => s.app))] })).map(r => [low(r.handle), N(r.id)]));
+    const at = await idsOf(q, ['Skill', 'ConnectorGroups', 'AgentApps', 'AIApps', 'apps']), skill = N(at.skill); if (!skill) throw new pub.Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
+    const lists = [...new Set((await groupsOf(q)).values()), N(at.agentapps), N(at.aiapps), N(at.apps)].filter(Boolean), of = new Map((await under(q, lists, { 'u.named': [...new Set(asked.map(s => s.app))] })).map(r => [low(r.handle), N(r.id)]));
     const why = s => (!of.has(s.app) ? 'app' : !s.name ? 'name' : !/[A-Za-z]/.test(s.tag) ? 'tag' : s.does.length > LETTERS.does ? 'about' : ''), left = asked.filter(why).map(s => ({ app: s.app, tag: s.tag, why: why(s) })), fine = asked.filter(s => !why(s));
     const other = [], done = { made: 0, there: 0 };
     if (fine.length) await together(pool, async run => {

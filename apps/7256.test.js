@@ -16,7 +16,8 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: which intent is a skill of an a
     if (!(await mench.entities(q, { id: ID.MENCH }, 'id')).length) await q(`SELECT mench.append(12274, 12274, 12274, p_id => $1, p_value => E'@MENCH\\n\\nMENCH')`, [ID.MENCH]);
     const site = ID.ENTITY, write = (by, value) => mench.write(q, site, by, ID.INTENT, { value }), skill = 7704290;
     await write(ID.MENCH, '#GmailSend\nSend\n\nSends it.\n\n@' + skill + '\n@77'); await write(ID.MENCH, '#GmailRule\nA rule of Mench itself\n\n@' + skill); await write(ID.ENTITY, '#GmailOfMyOwnHouse\nMine\n\n@' + skill + '\n@77');
-    const said = await mench.intents(q, { if: BROUGHT(skill) }, 'p.hashtag'); assert.deepStrictEqual(said.map(p => p.hashtag), ['GmailSend']);
+    await write(ID.MENCH, '#HowTheEngineAnswers\nOne of the engine\n\nSays how.\n\n@' + skill + '\n@' + ID.MENCH);
+    const said = await mench.intents(q, { if: BROUGHT(skill) }, 'p.hashtag'); assert.deepStrictEqual(said.map(p => p.hashtag), ['GmailSend'], 'and one of the engine is none of an app');
     const names = async (typed, more) => (await pub.suggest(q, '#', typed, null, 'true OR p.id = ANY($L::bigint[])', [], more)).map(x => x.name);
     assert.deepStrictEqual(await names('gmail', { after: BROUGHT(skill) }), ['GmailRule', 'GmailOfMyOwnHouse', 'GmailSend']); assert.deepStrictEqual(await names('gmail'), ['GmailRule', 'GmailSend', 'GmailOfMyOwnHouse'], 'the shortest first where nothing is said of it'); assert.deepStrictEqual((await names('gmailsend', { after: BROUGHT(skill) }))[0], 'GmailSend');
   } finally { await pool.end(); }

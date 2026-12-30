@@ -7,8 +7,8 @@ const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
 
 // The skills of apps are written by the site itself, by the thousand (3900164.catalogue.js), each a reference to @Skills (born @Skill) and to its app, on two lines of their own.
-// They come after what people wrote, unless the hashtag or the number of one is what was typed (tier 100 and up).
-const BROUGHT = skill => (Number(skill) ? `(p.creator = ${MENCH} AND p.body LIKE E'%\\n@${Number(skill)}\\n@%')` : 'false');
+// They come after what people wrote (a skill of the engine, which references @MENCH, does not), unless the hashtag or the number of one is what was typed (tier 100 and up).
+const BROUGHT = skill => (Number(skill) ? `(p.creator = ${MENCH} AND p.body LIKE E'%\\n@${Number(skill)}\\n@%' AND p.body NOT LIKE E'%\\n@${MENCH}%')` : 'false');
 /** Each in the tier it is ranked in: what the site brought in, under all the rest. Pure @param {any[]} rows */
 const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r, tier: Number(r.tier) / 100 } : r));
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
