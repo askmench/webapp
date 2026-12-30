@@ -1,6 +1,5 @@
   /* ---------- the sheet of an intent: its members down the side, its columns across the top ---------- */
   const sheet = { data: null, by: '', down: false, full: false };      // by: the column the rows are ordered by ('' is the order they arrived in)
-  const isEmoji = c => !!c && c.length <= 16 && !/[\w<>&\s]/.test(c);
   const HOW = () => ({ all: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAllOf0rtv', "went through all of")], any: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAnyOf568c', "went through any of")], notAll: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayDidNotGoThroughAllOf6tp4', "did not go through all of")], notAny: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayWentThroughNoneOf5l9m', "went through none of")],
     allU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAllOf37tf', "are under all of")], anyU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAnyOf48fx', "are under any of")], notAllU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreNotUnderAllOf6njk', "are not under all of")], notAnyU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreUnderNoneOf4gpy', "are under none of")] });
   const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThis18pi', "{Members} who went through this.")
