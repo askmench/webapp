@@ -722,6 +722,7 @@ What Mench connects to and what it shows are apps, and Apps holds them all, with
 - A loop is a skill that repeats by itself, as often as it says.
 - Each app says how many skills it has, its loops among them, and lists them on its page.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
+- Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
 These views are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 
