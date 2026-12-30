@@ -103,12 +103,13 @@ function world({ loop = false, core = false, said = [], offers = false } = {}) {
   if (core) for (const [id, tag, by] of [[201, 'AnswerInIdeas', 1], [202, 'GoOnWithATalk', MENCH], [203, 'MyOwnRule', 555]]) add(id, tag, by, tag + '\nWhenever.\n\nSo.\n@Skill\n@MENCH', [[MENTION, SKILL], [MENTION, MENCH]]);
   // what an AI model wrote in answers: a skill for the space to its administrator, a loop to a member, one that names no space; and what somebody wrote for an app
   if (offers) {
-    add(301, 'BotSkill', BOT, 'Pool towels\nA guest asks for towels\n\nIn the closet.\n@Skill\n@Superhost', [[MENTION, SKILL], [MENTION, SPACE]]);
-    add(302, 'BotLoop', BOT, 'Sum up the week\nEvery Monday\n\nSay what came in, by day.\n@\u200bLoops 0 9 * * 1\n@777\n@Skill\n+#1\n@903', [[MENTION, SKILL], [MENTION, PAYROLL], [MENTION, 903]]);      // (and what the site says of an answer after its words)
-    add(303, 'BotIdea', BOT, 'An idea\n\nFor nobody.\n@Skill', [[MENTION, SKILL]]);
+    add(301, 'BotSkill', BOT, 'Pool towels\nA guest asks for towels\n\nIn the closet.\n@7704290\n@Superhost', [[MENTION, SKILL], [MENTION, SPACE]]);
+    add(302, 'BotLoop', BOT, 'Sum up the week\nEvery Monday\n\nSay what came in, by day.\n@\u200bLoops 0 9 * * 1\n@777\n@7704290\n+#1\n@903', [[MENTION, SKILL], [MENTION, PAYROLL], [MENTION, 903]]);      // (and what the site says of an answer after its words)
+    add(303, 'BotIdea', BOT, 'An idea\n\nFor nobody.\n@7704290', [[MENTION, SKILL]]);
+    add(305, 'BotSpeaks', BOT, 'The line @Skill makes this a skill\n\nTake @7704290 out of it where that was not meant.\n+#1', [[MENTION, SKILL]]);
     add(304, 'ForGuesty', 99, 'Block a night\n\nBlock it in Guesty.\n@Skill\n@Guesty', [[MENTION, SKILL], [MENTION, GUESTY]]);
   }
-  const askers = { 301: 1, 302: 99, 303: 1 };
+  const askers = { 301: 1, 302: 99, 303: 1, 305: 1 };
   const entities = new Map([[BOT, { handle: 'Claude', name: 'Claude' }], [GUESTY, { handle: 'Guesty', name: 'Guesty', creator: 1 }], [903, { handle: 'AskedWithOwnKey', name: 'Asked with a key of one\'s own' }], [LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
   if (core) entities.set(MENCH, { handle: 'MENCH', name: 'MENCH' });
   const q = async (sql, args) => {

@@ -43,12 +43,13 @@ module.exports = ({ q, pub, kinds, spaces, makers, LIMITS, now = Date.now, log =
   // a link by which an intent references an entity by itself
   const PLAIN = a => `${a}.type = ${MENTION} AND ${a}.intent_in IS NOT NULL AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND coalesce(${a}.value, '') = ''`;
   // Every skill there is, or those that became one after the link `from`, each put where it belongs: `counts` [[an app, how many of its skills are in place]], `own` the others, `n` how many are an app's, `older` those that
-  // were an intent already when it was looked last, `top` the newest link there is and `last` the newest intent
+  // were an intent already when it was looked last, `top` the newest link there is and `last` the newest intent. (After an import there are a hundred thousand of them where the database expects
+  // five, and it would compare each with each. So it is told how: the links of each skill by themselves, OFFSET 0, and what is left out by NOT IN, which it looks up in memory)
   const SURVEY = from => `WITH k AS MATERIALIZED (SELECT l.intent_in AS id, min(l.creator) AS by FROM ${from ? '(SELECT * FROM mench.links WHERE id > $6 OFFSET 0)' : 'mench.links'} l WHERE l.entity_in = ANY($1::bigint[]) AND ${PLAIN('l')} GROUP BY 1),
-      a AS MATERIALIZED (SELECT DISTINCT l.intent_in AS id, l.entity_in AS app FROM k JOIN mench.links l ON l.intent_in = k.id WHERE l.entity_in = ANY($2::bigint[]) AND ${PLAIN('l')}),
-      no AS MATERIALIZED (SELECT DISTINCT l.intent_in AS id FROM k JOIN mench.links l ON l.intent_in = k.id WHERE l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND (l.type = ANY($3::bigint[]) OR l.entity_in = ANY($4::bigint[]))),
-      x AS MATERIALIZED (SELECT a.id, a.app FROM a JOIN k ON k.id = a.id JOIN mench.entities e ON e.id = a.app WHERE (k.by = ANY($5::bigint[]) OR k.by = e.creator) AND NOT EXISTS (SELECT 1 FROM no WHERE no.id = a.id))
-    SELECT (SELECT json_agg(json_build_array(y.app, y.n)) FROM (SELECT app, count(*) AS n FROM x GROUP BY 1) y) AS counts, (SELECT count(DISTINCT id) FROM x) AS n, (SELECT array_agg(k.id) FROM k WHERE NOT EXISTS (SELECT 1 FROM x WHERE x.id = k.id)) AS own,
+      a AS MATERIALIZED (SELECT DISTINCT k.id, its.app, k.by FROM k CROSS JOIN LATERAL (SELECT l.entity_in AS app FROM mench.links l WHERE l.intent_in = k.id AND l.entity_in = ANY($2::bigint[]) AND ${PLAIN('l')} OFFSET 0) its),
+      no AS MATERIALIZED (SELECT k.id FROM k WHERE EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = k.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND (l.type = ANY($3::bigint[]) OR l.entity_in = ANY($4::bigint[])) OFFSET 0)),
+      x AS MATERIALIZED (SELECT a.id, a.app FROM a JOIN mench.entities e ON e.id = a.app WHERE (a.by = ANY($5::bigint[]) OR a.by = e.creator) AND a.id NOT IN (SELECT no.id FROM no))
+    SELECT (SELECT json_agg(json_build_array(y.app, y.n)) FROM (SELECT app, count(*) AS n FROM x GROUP BY 1) y) AS counts, (SELECT count(DISTINCT id) FROM x) AS n, (SELECT array_agg(k.id) FROM k WHERE k.id NOT IN (SELECT x.id FROM x)) AS own,
       ${from ? '(SELECT array_agg(k.id) FROM k WHERE k.id <= $7)' : 'NULL'} AS older, (SELECT max(id) FROM mench.links) AS top, (SELECT max(id) FROM mench.intents) AS last`;
   const args = async () => [await kinds(), (await apps()).map(a => a.id), LIMITS, await spaces(), await makers()];
   let held = null, busy = null, news = null;
