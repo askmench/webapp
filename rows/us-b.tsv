@@ -20,7 +20,7 @@ AZ|trust-yes|32-2151||
 AZ|work-ctrl|23-1601||
 AZ|comp-one|23-961;23-902||
 AZ|hoa-docs|33-1806.01;33-1260.01||
-AZ|lost-cap|33-302|?|
+AZ|lost-cap|33-302|$500|
 AZ|ins-sum|9-500.39|$500,000|Where a city or county asks for it. A platform with as much cover counts.
 AZ|other-rule|9-500.39||Give the neighbours a number to call, where a city in Arizona asks for it~A city may ask that the homes next to a short-term rental are told of it, and that somebody answers for it at any hour of the day.
 CA|lic-local|GOV 65850||
@@ -61,8 +61,8 @@ CT|coll-platform|219 § 12-408;219 § 12-407||A short-term rental facilitator co
 CT|long-days|219 § 12-407|30 days in a row|
 CT|ten-out|830 § 47a-2||
 CT|skip-crime|952 § 53a-119||
-CT|fair-wide|814c § 46a-64||
-CT|animal-right|813 § 46a-44||
+CT|fair-wide|814c § 46a-64;814c § 46a-81d||
+CT|animal-right|814b § 46a-44||
 CT|cam-crime|952 § 53a-189a||
 CT|leak-days|669 § 36a-701b|60 days|
 CT|data-act|743jj § 42-518||
@@ -70,14 +70,14 @@ CT|rec-all|925 § 52-570d||For the telephone.
 CT|mgr-estate|392 § 20-311||
 CT|work-abc|567 § 31-222||
 CT|comp-one|568 § 31-284||
-CT|lost-cap|834a § 44-1|?|
+CT|lost-cap|763 § 44-1|?|
 CT|alarm-both|541 § 29-292||
 CT|traf-train|319a § 17a-106g||
 DC|lic-state|30-201.02||A basic business licence with a short-term rental endorsement, for one property to a host, valid for two years.
 DC|home-yes|30-201.02||
-DC|city-rules|30-201.06|| A home without its host in it may be let for 90 nights a year at the most.
+DC|city-ban|30-201.02;30-201.06||The District is its own city. A home without its host in it may be let for 90 nights a year at the most.
 DC|num-both|30-201.06;30-201.08||
-DC|tax-sales|47-2002;47-2002.02;47-2002.03|15.95% in all|Several taxes add up to it.
+DC|tax-sales|47-2002;47-2002.02;47-2002.03|15.95% in all|Several taxes add up to it; the tax office of the District says the sum.
 DC|coll-platform|30-201.08;47-2001||
 DC|long-days|47-2001|90 days in a row|
 DC|ten-out|30-201.07||

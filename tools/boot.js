@@ -1,7 +1,6 @@
 /* Brings the rows and the checks into a page of a legislature: await GO('CA') */
 window.GO = async (st, h = 'genie-law-rows') => {
-  const g = p => fetch('https://raw.githubusercontent.com/askmench/webapp/' + h + '/' + p + '?' + Date.now()).then(r => r.text())
-  const [c, u, ...f] = await Promise.all(['tools/check.js', 'tools/urls.js', 'rows/us-b.tsv', 'rows/us-c.tsv', 'rows/us-d.tsv', 'rows/ca.tsv'].map(g))
+  const all = JSON.parse(window.name), c = all['tools/check.js'], u = all['tools/urls.js'], f = Object.keys(all).filter(k => /^rows/.test(k)).map(k => all[k])
   ;(0, eval)(c); const mod = { exports: {} }; new Function('module', u)(mod); window.U = mod.exports.URL
   window.ROWS = f.filter(x => !/^404/.test(x)).join('\n').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('|'))
   const by = (pre, post = '') => (t, s) => { const n = s.split(' ').pop().replace(/[.\-\/:]/g, '\\$&'); let best = ''; for (const m of t.matchAll(new RegExp(pre + n + '(?![\\w-])' + post, 'g'))) { const rest = t.slice(m.index + m[0].length), nx = rest.search(new RegExp(pre + '\\d[\\w.:-]*' + post)); const seg = rest.slice(0, nx < 0 ? 15000 : Math.min(nx, 60000)); if (seg.length > best.length) best = seg } return best }
