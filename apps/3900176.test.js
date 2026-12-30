@@ -120,6 +120,10 @@ function make() {
     assert.deepStrictEqual([all.n, all.genie, all.bulk], [6, { on: 2, off: 4 }, { on: 4, off: 2 }]); assert.deepStrictEqual((await see(p, { views: '' })).rows.map(x => x[0]), ['A. Reyes', 'Dana Fox'], 'the tab opens on the ones Genie is on for'); assert.deepStrictEqual((await see(p, { views: 'TeamUsers:off' })).rows.map(x => x[0]), ['Bo L', 'Eve Noor', 'Finn Orr', 'Marsh Cy']);
     assert.deepStrictEqual((await see(p, { q: 'dana' })).rows.map(x => x[0]), ['Dana Fox']); assert.deepStrictEqual((await see(p, { q: 'cleaning' })).rows.map(x => x[0]), ['Dana Fox', 'Finn Orr']); assert.deepStrictEqual((await see(p, { q: 'dana@example.com' })).rows, [], 'what somebody signs in with is not told'); assert.strictEqual((await see(p, { source: 'Mine' })).rows.length, 4, 'no connection brought them in');
     assert.strictEqual((await p.people(ME, { kind: 'Guests', views: '' })).kinds.find(k => k.kind === 'TeamUsers').n, 2);
+    // whoever may read private values is shown how they log in, and finds them by it
+    const READS = { id: 1, powers: ['mayreadprivatevalues'] }, told = async (me, x, query = {}) => (await x.people(me, { kind: 'TeamUsers', views: 'TeamUsers:all', ...query })).rows.filter(r => r.own).map(r => r.sub), both = world([{ ...folk[3], by: [[3288, 'dana@example.com'], [4783, '+16045550199']] }, folk[4]]);
+    assert.deepStrictEqual(await told(READS, both), ['@Dana · dana@example.com · +16045550199', '@Finn']); assert.deepStrictEqual(await told(READS, both, { q: '0199' }), ['@Dana · dana@example.com · +16045550199']);
+    for (const me of [ME, { ...READS, viaKey: true }]) assert.deepStrictEqual(await told(me, both), ['@Dana', '@Finn']);
     // switched like anybody, by whoever runs a space they are in
     const wrote = [], w = world(folk, undefined, wrote), turn = (x, body) => x.setPeopleGenie({ id: 1 }, ME, body);
     assert.strictEqual((await turn(w, { on: true, people: ['@Finn'] })).changed, 1); assert.deepStrictEqual(wrote.splice(0).map(x => [Number(x.type), Number(x.entity_in), Number(x.entity_out)]), [[4230, 501, 905]]);

@@ -845,7 +845,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!(await ensure(st, ['people', 'listings', 'bookings']))) return waiting(st);
     const on = await peopleOn(st), team = await teamOf(me, r, st), fit = await peopleFit(r, st, query, on, kinds, team.alone), skip = Math.max(0, N(query.skip));
     const bookings = bookedBy(st), ties = personTies(st);
-    const rows = fit.list.slice(skip, skip + ROWS.people).map(({ o, name, mate }) => { if (mate) return { h: mate.handle, k: 'TeamUsers', name, sub: '@' + mate.handle, pic: '', cover: mate.cover, where: '', src: [], g: mate.on ? 'on' : 'off', own: true, ls: 0, tags: mate.spaces.slice(0, 4) };
+    const rows = fit.list.slice(skip, skip + ROWS.people).map(({ o, name, mate }) => { if (mate) return { h: mate.handle, k: 'TeamUsers', name, sub: ['@' + mate.handle, ...(mate.reach || [])].filter(Boolean).join(' · ').slice(0, 160), pic: '', cover: mate.cover, where: '', src: [], g: mate.on ? 'on' : 'off', own: true, ls: 0, tags: mate.spaces.slice(0, 4) };
       const ls = [...(ties.get(o.id) || new Map()).keys()], own = team.same.get(o.id);
       return { h: o.handle, k: o.kind, name, sub: [own && '@' + own.handle, o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 160),
         pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o),
@@ -854,11 +854,12 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   }
   /* The teammates who have an account on Mench: the people of the spaces the staff's connections are shared with, and of the ones above and under those (apps/5734145.js, mates). One whom a PMS has
      among its staff too, by the same email address or phone number, or by the same name, stands there once, as the PMS has them, with the handle of the account: `same`, Map(staff → account). `alone` are
-     the others, such as somebody who was given an account on Mench itself; `on`, the links by which Genie is on for one */
+     the others, such as somebody who was given an account on Mench itself; `on`, the links by which Genie is on for one; `reach`, the email address and the number they log in with, for whoever may read private values */
   async function teamOf(me, r, st) {
     const staff = [...st.objs.values()].filter(o => o.kind === 'TeamUsers' && !o.gone), of = new Set(staff.flatMap(o => [...o.keepers])), near = r.conns.filter(c => [c.id, ...(c.kin || [])].some(k => of.has(N(k)))).flatMap(c => (c.spaces || []).map(N));
     const all = near.length ? await mates(me, new Set(near)) : [], at = new Map(all.map(m => [m.id, m])), by = new Map(), same = new Map(), called = name => 'n' + words(name).sort().join(' '), keys = (field, v) => { const x = field === EMAIL ? sitekey.email(v) : sitekey.phone(v); return x ? field + x : ''; };
-    if (all.length) for (const l of await mench.links(q, { entity_in: [EMAIL, PHONE], entity_out: [...at.keys()], value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.value')) by.set(keys(N(l.entity_in), l.value), at.get(N(l.entity_out)));
+    const told = !!me && !me.viaKey && !me.viaLoop && may(me, 'MayReadPrivateValues');
+    if (all.length) for (const l of await mench.links(q, { entity_in: [EMAIL, PHONE], entity_out: [...at.keys()], value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id')) { const m = at.get(N(l.entity_out)), way = N(l.entity_in) === EMAIL ? 0 : 1; by.set(keys(N(l.entity_in), l.value), m); if (told) (m.reach = m.reach || [])[way] = m.reach[way] || String(l.value); }
     for (const m of all) if (!by.has(called(m.name))) by.set(called(m.name), m);
     for (const o of staff) { const m = [keys(EMAIL, o.f.Email), keys(PHONE, o.f.Phone), called(o.f.FullName || '')].filter(k => k.length > 1).map(k => by.get(k)).find(Boolean); if (m) same.set(o.id, m); }
     const had = new Set([...same.values()].map(m => m.id)), alone = all.filter(m => !had.has(m.id)), genie = alone.length ? await entityGenieId() : 0;
@@ -899,7 +900,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     // a teammate with an account of their own, whom no connection brought in
     for (const mate of team) {
-      const hay = words([mate.name, mate.handle, ...mate.spaces].join(' ')).join(' '), says = mate.on ? 'on' : 'off', g = views.get('TeamUsers'); if (!asked.every(w => hay.includes(w))) continue;
+      const hay = words([mate.name, mate.handle, ...mate.spaces, ...(mate.reach || []), ...(mate.reach || []).map(x => String(x || '').replace(/\D/g, ''))].filter(Boolean).join(' ')).join(' '), says = mate.on ? 'on' : 'off', g = views.get('TeamUsers'); if (!asked.every(w => hay.includes(w))) continue;
       const okKind = !want || want === 'TeamUsers', okG = !g || g === says;
       if (okG && !src) counted.get('TeamUsers').n++; if (okKind && !src) genie[says]++;
       if (okKind && okG && !src) { bulk[says === 'off' ? 'on' : 'off']++; list.push({ mate, name: mate.name, says }); }
