@@ -1,6 +1,6 @@
 # Order supplies for a home
 
-Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Reports, and every cleaning task opens its form with the home already chosen.
+Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Operations, and every cleaning task opens its form with the home already chosen.
 
 - It is delivered today, or at the next checkout, whose day is shown. Where nobody is booked yet the order waits, and gets its day as soon as somebody is. Where a guest stays on or cancels, the day follows.
 - What is not on the list, you write in.

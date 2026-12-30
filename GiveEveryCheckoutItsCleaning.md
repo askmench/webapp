@@ -7,6 +7,7 @@ Each checkout of the days ahead with the cleaning task that belongs to it, and a
 - A home gets one cleaning a day, also where it is listed more than once.
 - What a person changed stays: a title somebody gave, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
+- Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.
 - What no rule can decide is left for you, under Needs a look.
 
 #GiveEveryCheckoutItsCleaning @TaskMapper

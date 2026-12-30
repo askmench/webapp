@@ -1,6 +1,6 @@
 # Have what is broken in a home fixed
 
-Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Reports, and every cleaning task opens its form with the home already chosen.
+Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Operations, and every cleaning task opens its form with the home already chosen.
 
 - Choose the listing by its nickname or its address. Two listings of one home are one choice.
 - Say what it is in a few words, and more under them. Add photos or a video.

@@ -1,6 +1,6 @@
 # Report what the homes you look after need
 
-Reports has a tab for each of the five things there are to report. Each report is an intent that names its home, so it can be found, read and answered like any other. It is pending until it is done, and each tab says how many are.
+Operations has a tab for each of the five things there are to report. Each report is an intent that names its home, so it can be found, read and answered like any other. It is pending until it is done, and each tab says how many are.
 
 - Request Fix: say what is broken in a home, or could be better there. It becomes a task of whoever takes care of that home.
 - Order Supply: say what a home runs short of, and when it is to come.

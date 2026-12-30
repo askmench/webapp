@@ -1,6 +1,6 @@
 # Know what every home has in stock
 
-Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Reports, there once something is kept track of in a home you look after.
+Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations, there once something is kept track of in a home you look after.
 
 - Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
 - Say how many there are, and how many there should be. What is short stands in red.

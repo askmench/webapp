@@ -7,5 +7,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
 - Patterns shows what comes up again and again, and at which listings.
 - Each rating leads to its listing, its reservation and its guest.
+- A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
+- Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
 
 #LearnFromEveryRating @Reviews

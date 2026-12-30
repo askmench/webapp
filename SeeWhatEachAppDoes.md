@@ -341,7 +341,7 @@ Reference @PayPalInvoice where a part of a path is about money. When somebody fi
 
 ### Report what the homes you look after need
 
-Reports has a tab for each of the five things there are to report. Each report is an intent that names its home, so it can be found, read and answered like any other. It is pending until it is done, and each tab says how many are.
+Operations has a tab for each of the five things there are to report. Each report is an intent that names its home, so it can be found, read and answered like any other. It is pending until it is done, and each tab says how many are.
 
 - Request Fix: say what is broken in a home, or could be better there. It becomes a task of whoever takes care of that home.
 - Order Supply: say what a home runs short of, and when it is to come.
@@ -597,6 +597,8 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
 - Patterns shows what comes up again and again, and at which listings.
 - Each rating leads to its listing, its reservation and its guest.
+- A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
+- Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
 
 #LearnFromEveryRating @Reviews
 
@@ -609,6 +611,7 @@ Each checkout of the days ahead with the cleaning task that belongs to it, and a
 - A home gets one cleaning a day, also where it is listed more than once.
 - What a person changed stays: a title somebody gave, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
+- Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.
 - What no rule can decide is left for you, under Needs a look.
 
 #GiveEveryCheckoutItsCleaning @TaskMapper
@@ -625,7 +628,7 @@ Some reservations name a building with several units, and none of its units. Res
 
 ### Order supplies for a home
 
-Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Reports, and every cleaning task opens its form with the home already chosen.
+Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Operations, and every cleaning task opens its form with the home already chosen.
 
 - It is delivered today, or at the next checkout, whose day is shown. Where nobody is booked yet the order waits, and gets its day as soon as somebody is. Where a guest stays on or cancels, the day follows.
 - What is not on the list, you write in.
@@ -1002,7 +1005,7 @@ What each company Genie works for owes, its cards, its invoices, and what was pa
 
 ### Pay people for the work they finished
 
-Payroll turns finished tasks into pay, for each project and each period. It is a tab of Reports and of Financials.
+Payroll turns finished tasks into pay, for each project and each period. It is a tab of Operations and of Financials.
 
 - A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
 - A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.
@@ -1018,7 +1021,7 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 
 ### Know what every home has in stock
 
-Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Reports, there once something is kept track of in a home you look after.
+Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations, there once something is kept track of in a home you look after.
 
 - Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
 - Say how many there are, and how many there should be. What is short stands in red.
@@ -1031,7 +1034,7 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 
 ### Be paid back what you paid for a home
 
-Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Log Expense is a tab of Reports and of Financials, and every cleaning task opens its form with the home already chosen.
+Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Log Expense is a tab of Operations and of Financials, and every cleaning task opens its form with the home already chosen.
 
 - Choose the listing by its nickname or its address, write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both, each as a photo or a PDF. Only whoever may read the expense opens them.
 - Which payroll it belongs to follows from the listing: its company and its currency. Whoever runs that payroll is told at once, and approves it or declines it.
@@ -1050,7 +1053,7 @@ Financials holds the money of your homes, a tab for each part of it.
 - Reconciliation says how many of your past payouts are matched to money that arrived, and what is still missing.
 - Pace Report says how fast your nights sell, and what to change in your prices.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
-- Log Expense and Payroll are the same as in Reports, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
+- Log Expense and Payroll are the same as in Operations, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
 - Billing says what Genie costs, with your cards, your invoices and what you paid.
 
 #KeepTheMoneyOfYourHomesInOnePlace @Financials
@@ -1358,7 +1361,7 @@ Their terms differ, so they are given time: up to 45 days after check-out, and u
 
 ### Have what is broken in a home fixed
 
-Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Reports, and every cleaning task opens its form with the home already chosen.
+Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Operations, and every cleaning task opens its form with the home already chosen.
 
 - Choose the listing by its nickname or its address. Two listings of one home are one choice.
 - Say what it is in a few words, and more under them. Add photos or a video.
@@ -2222,6 +2225,14 @@ A guest who adds something to their stay may enter their card on the page of Str
 - @Loops 600
 
 #LookWhetherGuestsPaidForMore @JobUpsellHolds
+
+#### Bring each review to whoever cleaned before that stay
+
+A guest finds a home as it was cleaned last. So the server looks for every cleaning that is Finished: who did it, and who came in next. What that guest writes in their review is then shown in Reviews to whoever cleaned, without the name of the guest, and counts in their average. A cleaning that is opened again is left out until it is done.
+
+- @Loops 3600
+
+#BringEachReviewToWhoeverCleaned @JobReviewsToCleaners
 
 ### Make one entity of two that are the same person
 
