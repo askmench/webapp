@@ -3,14 +3,14 @@ AL|city-ban|11-52-70||
 AL|tax-lodging|40-26-1|4%, and 5% in the counties of the mountain lakes|
 AL|long-days|40-26-1|180 days in a row or more|
 AL|ten-out|35-9A-122||
-AL|skip-crime|34-15-18||
+AL|skip-crime|13A-8-10||
 AL|animal-right|21-7-4||
 AL|cam-crime|13A-11-41||
 AL|leak-days|8-38-5|45 days|
 AL|rec-one|13A-11-30||
 AL|mgr-estate|34-27-30||
 AL|comp-few|25-5-50|five employees|
-AL|lost-cap|34-15-10;34-15-12|?|
+AL|lost-cap|34-15-13;34-15-12|only what was handed over, where a safe is offered and a notice says so|
 IA|city-rules|414.1;331.301||A city or county may not ban them, nor ask for a permit fee that it asks of no other home.
 IA|lic-tax|423A.5||
 IA|tax-lodging|423A.3|5%|
@@ -52,8 +52,11 @@ LA|tax-sales|47:301;47:302|5%|
 LA|long-days|47:301|two months in a row or more|
 LA|eject-inn|21:75||
 LA|skip-crime|21:21||
+LA|coll-platform|47:340.1||
+LA|alarm-both|40:1581||
+LA|work-ctrl|23:1472||
 LA|fair-base|51:2247||
-LA|animal-right|46:1953||
+LA|animal-right|46:1953;21:52||
 LA|cam-crime|14:283||
 LA|leak-days|51:3074|60 days|
 LA|rec-one|15:1303||

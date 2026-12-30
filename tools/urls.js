@@ -2,6 +2,7 @@
 const pad = (s, n) => String(s).padStart(n, '0');
 const HRS = [[1,'Vol01_Ch0001-0042F'],[43,'Vol02_Ch0046-0115'],[116,'Vol03_Ch0121-0200D'],[201,'Vol04_Ch0201-0257'],[258,'Vol05_Ch0261-0319'],[320,'Vol06_Ch0321-0344'],[345,'Vol07_Ch0346-0398'],[399,'Vol09_Ch0431-0435H'],[436,'Vol10_Ch0436-0474'],[475,'Vol11_Ch0476-0490'],[491,'Vol11_Ch0476-0490'],[501,'Vol12_Ch0501-0588'],[601,'Vol13_Ch0601-0676'],[701,'Vol14_Ch0701-0853']];
 const LAW_CA = { GOV: 'GOV', RTC: 'RTC', CIV: 'CIV', PEN: 'PEN', HSC: 'HSC', BPC: 'BPC', LAB: 'LAB' };
+const LA = {'14:283':78391,'14:67':78605,'15:1303':78938,'15:541.1':814465,'21:21':81991,'21:52':82000,'21:75':82001,'21:76':82002,'23:1168':83392,'23:1472':83555,'33:4721':91118,'37:1431':93260,'37:1436':93265,'40:1581':97690,'46:1953':100503,'46:1956':100506,'47:301':101815,'47:302':101816,'47:340.1':1186690,'51:2247':104291,'51:3074':322030,'9:3258':107472};
 const URL = {
   AZ: s => { const [t, r] = s.split('-'); const [a, b] = r.split('.'); return `https://www.azleg.gov/ars/${t}/${pad(a, 5)}${b ? '-' + b : ''}.htm` },
   CA: s => { const [c, n] = s.split(' '); return `https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=${LAW_CA[c]}&sectionNum=${n}.` },
@@ -32,6 +33,8 @@ const URL = {
   WI: s => `https://docs.legis.wisconsin.gov/document/statutes/${s}`,
   WV: s => `https://code.wvlegislature.gov/${s}/`,
   UT: s => { const [t, c, n] = s.split('-'); return `https://le.utah.gov/xcode/Title${t}/Chapter${c}/${t}-${c}-S${n}.html` },
+  LA: s => `https://legis.la.gov/legis/${LA[s] ? 'Law.aspx?d=' + LA[s] : 'LawsContents.aspx'}`,
+  AL: s => `https://alaleg.gov/code-of-alabama?section=${s}`,
   IN: s => `https://iga.in.gov/ic/2026/Title_${s.split('-')[0]}.html`,
   IA: s => `https://www.legis.iowa.gov/docs/code/${s}.pdf`
 };
