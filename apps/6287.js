@@ -211,7 +211,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   async function skillsOf(site, me, { app = '', category = '', words = '', from = 0 }) {
     const bare = v => low(String(v || '').trim().replace(/^@/, '')), at = bare(app), group = bare(category), { all, trades } = at || group ? await everyApp(site, me) : { all: [], trades: [] }, of = at ? all.filter(a => low(a.handle) === at) : group ? all.filter(a => standsIn(a, group, trades)) : null;
     const r = await parts.some({ of: of && of.map(a => Number(a.id)), words: String(words || '').slice(0, 200), from: Math.min(20000, Math.max(0, Math.floor(Number(from)) || 0)) });
-    return { ok: true, n: r.n, cut: r.cut, more: r.more || undefined, rows: r.rows.map(x => ({ does: ['skill'], tag: x.tag, name: x.name, about: few(x.when || x.how, 200), apps: x.apps, edits: may(me, 'MayChangeIntents') || undefined })) };
+    return { ok: true, n: r.n, cut: r.cut, more: r.more || undefined, rows: r.rows.map(x => ({ does: ['skill'], tag: x.tag, name: x.name, about: few(x.when || x.how, 200), apps: x.apps, effect: x.effect, edits: may(me, 'MayChangeIntents') || undefined })) };
   }
   // GET /api/skills: what Mench knows how to do and what runs by itself, as far as this reader reads it, those that wait for a yes among them, with the spaces and the listings a skill can be written for. Not the skills of the apps, which are too many: skillsOf
   async function known(site, me) {

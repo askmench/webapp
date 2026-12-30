@@ -14,6 +14,7 @@ test('a hashtag is cut where a word of it begins, and one that is taken is tried
 });
 test('a skill says what it is called, what it does after an empty line, and what it is a skill of', () => {
   assert.strictEqual(Catalogue.wordsOf({ name: 'Send', does: 'Sends it.' }, 5, 6), 'Send\n\nSends it.\n\n@5\n@6'); assert.strictEqual(Catalogue.wordsOf({ name: 'Send', does: '' }, 5, 6), 'Send\n\n@5\n@6');
+  const said = Catalogue.wordsOf({ name: 'Send', does: 'Sends it.' }, 5, 6, 8); assert.strictEqual(said, 'Send\n\nSends it.\n\n@5\n@6\n@8', 'and last what using it comes to'); assert.strictEqual(Catalogue.marked(said, 9, [8]), 'Send\n\nSends it.\n\n@5\n@6\n@9', 'another takes its place'); assert.strictEqual(Catalogue.marked('Send\n\n@5\n@68', 9, [6]), 'Send\n\n@5\n@68\n@9', 'and nothing else goes');
 });
 test('nobody brings a list through a key, nor without the rights to place an app and to write what holds for everybody', async () => {
   const c = Catalogue({ q: async () => { throw new Error('nothing is asked'); }, pool: null, home: () => 1, asks: async (me, a) => a === 'MayApproveConnectors' });
@@ -46,5 +47,10 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: each app and each skill once, w
     assert.strictEqual(rows[0].body, 'Send an email\n\nSends to #\u200beveryone.\n\n@' + skill + '\n@' + gmail); assert.strictEqual((await mench.links(q, { entity_in: skill, type: ID.MENTION }, 'id')).length, 3); assert.strictEqual((await mench.intents(q, { id: taken }, 'body'))[0].body, 'Something else');
     const t = await c.skills({ id: site }, me, { skills }); assert.deepStrictEqual([t.made, t.there], [0, 3], 'nor is a skill written twice, the one that got another hashtag neither');
     await assert.rejects(c.skills({ id: site }, me, { skills: Array(601).fill(skills[0]) }), pub.Say);
+    // what using each comes to is said of those that are there, once, and put right where it is another; a new one says it from the start, and what is no choice of the list is left out
+    const [reads, changes] = [await have('Reads'), await have('Changes')], effect = async list => { const x = await c.skills({ id: site }, me, { skills: list }); return [x.made, x.there, x.marked, (x.left || []).map(l => l.why).join()]; }, says = async h => (await mench.intents(q, { named: h }, 'body, version, id'))[0], links = async h => (await mench.links(q, { intent_in: N((await says(h)).id), type: ID.MENTION }, 'entity_in, num', 'num')).map(l => N(l.entity_in));
+    assert.deepStrictEqual(await effect([{ ...skills[0], effect: 'changes' }, { ...skills[1], effect: 'changes' }]), [0, 2, 2, '']); assert.strictEqual((await says('GmailSend2')).body, rows[0].body + '\n@' + changes); assert.deepStrictEqual(await links('GmailSend2'), [skill, gmail, changes]);
+    const was = (await says('GmailSend2')).version; assert.deepStrictEqual(await effect([{ ...skills[0], effect: 'changes' }, { ...skills[1], effect: 'reads' }]), [0, 2, 1, '']); assert.strictEqual((await says('GmailSend2')).version, was, 'one that says it already is left'); assert.strictEqual((await says('GmailRead')).body, 'Read an email\n\n@' + skill + '\n@' + gmail + '\n@' + reads); assert.deepStrictEqual(await links('GmailRead'), [skill, gmail, reads]);
+    assert.deepStrictEqual(await effect([{ app: 'Gmail', tag: 'GmailList', name: 'List emails', about: '', effect: 'reads' }, { app: 'Gmail', tag: 'GmailOdd', name: 'Odd', about: '', effect: '_' }]), [1, 0, 0, 'effect']); assert.deepStrictEqual(await links('GmailList'), [skill, gmail, reads]);
   } finally { await pool.end(); }
 });

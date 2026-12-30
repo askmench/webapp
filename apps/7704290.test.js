@@ -138,7 +138,7 @@ function app({ loop = false, core = false, said = [], offers = false, runs = tru
   const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS, approvedskills: YES, declinedskills: NO, ...(core ? { mench: MENCH } : {}) }) };
   // what a limited intent opens to: the people placed under the space (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
-  const many = { look: async () => ({ own: new Set(intents.keys()), counts: new Map([[GUESTY, 12]]), n: 12 }), apps: async () => [{ id: GUESTY, handle: 'Guesty', name: 'Guesty' }], part: async x => ({ n: 12, more: true, rows: [{ id: 900, hashtag: 'MakeAList', body: 'Make a list\n\nIt makes one in Guesty.\n@Skill\n@Guesty', apps: [GUESTY] }], asked: x }) };
+  const many = { look: async () => ({ own: new Set(intents.keys()), counts: new Map([[GUESTY, 12]]), n: 12 }), apps: async () => [{ id: GUESTY, handle: 'Guesty', name: 'Guesty' }], part: async x => ({ n: 12, more: true, rows: [{ id: 900, hashtag: 'MakeAList', body: 'Make a list\n\nIt makes one in Guesty.\n@Skill\n@Guesty\n@Changes', apps: [GUESTY], effect: 'changes' }], asked: x }) };
   const a = make({ q, pool, pub, pms, many, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => (core ? [1] : []) });
   return { a, wrote, made, told, answers, intents };
 }
@@ -292,6 +292,6 @@ t('an answer that names the skills on a line of its own, or says there when to r
 });
 t('what somebody writes as a skill of an app is suggested to whoever runs Mench, and to nobody else but its writer; the skills of the apps are given some at a time', async () => {
   const { a } = app({ offers: true, core: true }), RUNS = { ...ME, powers: ['maychangeintents'] }, of = async me => ((await a.list(me)).skills.find(s => s.tag === 'ForGuesty') || {}).waits; assert.deepStrictEqual([await of(RUNS), await of({ id: 555 })], [[{ space: 'Guesty', name: 'Guesty', yours: true, no: undefined, self: undefined }], undefined]); assert.strictEqual((await of(HELPER))[0].yours, undefined);
-  assert.deepStrictEqual(await a.some({ of: [GUESTY] }), { n: 12, cut: undefined, more: true, rows: [{ tag: 'MakeAList', name: 'Make a list', when: '', how: 'It makes one in Guesty.', apps: ['Guesty'] }] }); assert.deepStrictEqual(await a.counts(), { counts: new Map([[GUESTY, 12]]), n: 12 });
+  assert.deepStrictEqual(await a.some({ of: [GUESTY] }), { n: 12, cut: undefined, more: true, rows: [{ tag: 'MakeAList', name: 'Make a list', when: '', how: 'It makes one in Guesty.', apps: ['Guesty'], effect: 'changes' }] }); assert.deepStrictEqual(await a.counts(), { counts: new Map([[GUESTY, 12]]), n: 12 });
 });
 Promise.all(waiting).then(() => console.log('skills: ' + passed + ' passed'));

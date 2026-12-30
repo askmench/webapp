@@ -10,13 +10,14 @@
                `is`: the entity it is already, by its handle, which is placed there as it is.
                What is on Mench already is given the words it lacks, the picture where it has none kept here (an icon, or one at somebody else's address), and its name in the list's capitals and spaces
                `look`: nothing is written. Each says what Mench holds under that name, for whoever decides whether that is the same thing
-     skills    { skills: [{ app, tag, name, about }] }
-               each is an intent of the site itself, so it is in place for everybody at once. No word of it is a reference but the two it ends with
+     skills    { skills: [{ app, tag, name, about, effect }] }
+               each is an intent of the site itself, so it is in place for everybody at once. No word of it is a reference but the ones it ends with
+               `effect`: what using it comes to, a choice of @SkillEffects (reads, changes, deletes). One that is there already takes it where it lacks it, and another in place of the one it has
 
    What is there already is found: an app under a group, by its handle or its name, and a skill of an app, by its hashtag and what it is called. So a list that broke off is sent again, and goes on where it stood.
-   What is left out says which part of it was not right (`why`: its name, its group, the entity it is said to be, its app, its hashtag, what it does, or `taken`). */
+   What is left out says which part of it was not right (`why`: its name, its group, the entity it is said to be, its app, its hashtag, what it does, its effect, or `taken`). */
 const mench = require('../interactions'), together = require('../together'), pub = require('../publish'), { refused } = require('../rights');
-const { idsOf } = require('../born'), { INCLUDE, ENTITY, INTENT, MENTION } = require('../ids');
+const { idsOf } = require('../born'), { INCLUDE, ENTITY, INTENT, MENTION } = require('../ids'), EFFECTS = require('./7748583').births('SkillEffects');
 const Sx = require('../say');
 const N = Number, low = v => String(v ?? '').toLowerCase(), line = (v, most) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most).trim();
 const AT_ONCE = { apps: 60, skills: 600 }, SIDE_BY_SIDE = 6, LETTERS = { name: 120, about: 1500, title: 200, does: 9000 }, LONGEST = 55, TRIES = 9;      // (55: what engine/mench.js takes for a hashtag. TRIES: how many numbers a taken one is tried with)
@@ -31,8 +32,10 @@ const told = v => inert(String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t\u0
 function short(tag) { if (tag.length <= LONGEST) return tag; let end = LONGEST; while (end > 30 && !/[A-Z]/.test(tag[end])) end--; return tag.slice(0, end > 30 ? end : LONGEST); }
 /** the hashtags one is tried with, the first free one of which it gets: its own, then with a number. Pure @param {string} tag */
 const tries = tag => [short(tag), ...Array.from({ length: TRIES - 1 }, (x, i) => { const n = String(i + 2); return short(tag).slice(0, LONGEST - n.length) + n; })];
-/** The words of a skill of an app, with what it references by its number: what it is called, what it does, and what it is a skill of. Pure */
-const wordsOf = ({ name, does }, skills, app) => [name, '', ...(does ? [does, ''] : []), '@' + skills, '@' + app].join('\n');
+/** The words of a skill of an app, with what it references by its number: what it is called, what it does, what it is a skill of, and what using it comes to. Pure */
+const wordsOf = ({ name, does }, skills, app, effect = 0) => [name, '', ...(does ? [does, ''] : []), '@' + skills, '@' + app, ...(effect ? ['@' + effect] : [])].join('\n');
+/** The same words with another effect at their end, in place of the one they had. Pure @param {string} body @param {number} effect @param {number[]} had */
+const marked = (body, effect, had) => [...String(body).split('\n').filter(l => !had.some(id => l.trim() === '@' + id)), '@' + effect].join('\n');
 
 /* q, pool      the database.   home()  the site itself.   asks(me, action)  may they (rights.js)
    freeHandle(run, name)       the handle of a new entity.   media, base()  where a picture is kept (media.js) */
@@ -91,29 +94,33 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
 
   async function skills(site, me, body = {}) {
     await allowed(me, 'MayApproveConnectors', 'MayChangeIntents');
-    const asked = listOf(body.skills, AT_ONCE.skills).map(s => ({ app: low(bare(s.app)), name: inert(line(s.name, LETTERS.title)), does: told(s.about), tag: short(letters(s.tag) || letters(s.app + s.name)) }));
-    const at = await idsOf(q, ['Skill', 'ConnectorGroups', 'AgentApps', 'AIApps', 'apps']), skill = N(at.skill); if (!skill) throw new pub.Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
+    const asked = listOf(body.skills, AT_ONCE.skills).map(s => ({ app: low(bare(s.app)), name: inert(line(s.name, LETTERS.title)), does: told(s.about), tag: short(letters(s.tag) || letters(s.app + s.name)), effect: String(s.effect || '') }));
+    const at = await idsOf(q, ['Skill', 'ConnectorGroups', 'AgentApps', 'AIApps', 'apps', ...Object.values(EFFECTS)]), skill = N(at.skill), effectOf = k => (Object.hasOwn(EFFECTS, k) && N(at[low(EFFECTS[k])])) || 0, effects = Object.keys(EFFECTS).map(effectOf).filter(Boolean); if (!skill) throw new pub.Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
     const lists = [...new Set((await groupsOf(q)).values()), N(at.agentapps), N(at.aiapps), N(at.apps)].filter(Boolean), of = new Map((await under(q, lists, { 'u.named': [...new Set(asked.map(s => s.app))] })).map(r => [low(r.handle), N(r.id)]));
-    const why = s => (!of.has(s.app) ? 'app' : !s.name ? 'name' : !/[A-Za-z]/.test(s.tag) ? 'tag' : s.does.length > LETTERS.does ? 'about' : ''), left = asked.filter(why).map(s => ({ app: s.app, tag: s.tag, why: why(s) })), fine = asked.filter(s => !why(s));
-    const other = [], done = { made: 0, there: 0 };
+    const why = s => (!of.has(s.app) ? 'app' : !s.name ? 'name' : !/[A-Za-z]/.test(s.tag) ? 'tag' : s.does.length > LETTERS.does ? 'about' : s.effect && !effectOf(s.effect) ? 'effect' : ''), left = asked.filter(why).map(s => ({ app: s.app, tag: s.tag, why: why(s) })), fine = asked.filter(s => !why(s));
+    const other = [], done = { made: 0, there: 0, marked: 0 };
     if (fine.length) await together(pool, async run => {
-      // who has each of these hashtags: what it is called, and what it references
+      // who has each of these hashtags: what it is called, what it says, and what it references
       const held = new Map(), look = async tags => { const ask = [...new Set(tags.map(low))].filter(t => !held.has(t)); for (const t of ask) held.set(t, null);
-        for (const p of ask.length ? await mench.intents(run, { named: ask, given: { mention: MENTION } }, `p.hashtag, split_part(coalesce(p.body, ''), E'\\n', 1) AS title, ARRAY(SELECT l.entity_in FROM mench.links l WHERE l.intent_in = p.id AND l.type = :mention AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS names`) : []) held.set(low(p.hashtag), { title: p.title, names: p.names.map(N) }); };
+        for (const p of ask.length ? await mench.intents(run, { named: ask, given: { mention: MENTION } }, `p.id, p.version, p.hashtag, coalesce(p.body, '') AS body, split_part(coalesce(p.body, ''), E'\\n', 1) AS title, ARRAY(SELECT l.entity_in FROM mench.links l WHERE l.intent_in = p.id AND l.type = :mention AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS names`) : []) held.set(low(p.hashtag), { id: N(p.id), version: N(p.version), tag: p.hashtag, body: p.body, title: p.title, names: p.names.map(N) }); };
       await look(fine.map(s => s.tag)); const twice = new Set(), seen = new Set(); for (const s of fine) { const t = low(s.tag); if (held.get(t) || seen.has(t)) twice.add(s.tag); seen.add(t); } if (twice.size) await look([...twice].flatMap(tries));
-      const fresh = [], addresses = new Set((await under(run, [N(at.apps)].filter(Boolean))).map(r => low(r.handle)));      // (no intent takes the address of an app: publish.js, appNamed)
+      const fresh = [], marks = new Map(), addresses = new Set((await under(run, [N(at.apps)].filter(Boolean))).map(r => low(r.handle)));      // (no intent takes the address of an app: publish.js, appNamed)
       for (const s of fine) {
-        const app = of.get(s.app); let tag = '', there = false;
-        for (const t of tries(s.tag)) { if (addresses.has(low(t))) continue; if (!held.has(low(t))) await look([t]); const h = held.get(low(t)); if (!h) { tag = t; break; } if (h.names.includes(app) && h.names.includes(skill) && h.title === s.name) { there = true; break; } }
-        if (there) { done.there++; continue; } if (!tag) { left.push({ app: s.app, tag: s.tag, why: 'taken' }); continue; }
+        const app = of.get(s.app); let tag = '', there = null;
+        for (const t of tries(s.tag)) { if (addresses.has(low(t))) continue; if (!held.has(low(t))) await look([t]); const h = held.get(low(t)); if (!h) { tag = t; break; } if (h.names.includes(app) && h.names.includes(skill) && h.title === s.name) { there = h; break; } }
+        if (there) { done.there++; const to = effectOf(s.effect); if (to && there.id && !there.names.includes(to)) marks.set(there.id, { ...there, to, had: there.names.filter(id => effects.includes(id)) }); continue; } if (!tag) { left.push({ app: s.app, tag: s.tag, why: 'taken' }); continue; }
         held.set(low(tag), { title: s.name, names: [skill, app] }); if (tag !== s.tag) other.push([s.tag, tag]); fresh.push({ ...s, tag, id: app });
       }
-      const ids = await mench.writeAll(run, home(), home(), fresh.map(s => ({ type: INTENT, value: '#' + s.tag + '\n' + wordsOf(s, skill, s.id) })));
-      await mench.writeAll(run, home(), home(), ids.flatMap((id, i) => [skill, fresh[i].id].map((entity_in, n) => ({ type: MENTION, entity_in, intent_in: id, num: n + 1 })))); done.made = fresh.length;
+      const ids = await mench.writeAll(run, home(), home(), fresh.map(s => ({ type: INTENT, value: '#' + s.tag + '\n' + wordsOf(s, skill, s.id, effectOf(s.effect)) })));
+      await mench.writeAll(run, home(), home(), ids.flatMap((id, i) => [skill, fresh[i].id, effectOf(fresh[i].effect)].filter(Boolean).map((entity_in, n) => ({ type: MENTION, entity_in, intent_in: id, num: n + 1 })))); done.made = fresh.length;
+      // what using one that is there comes to: a new version of it that says so, and the link that goes with it
+      const all = [...marks.values()], old = all.some(m => m.had.length) ? new Map((await mench.links(run, { intent_in: all.filter(m => m.had.length).map(m => m.id), entity_in: effects, entity_out: mench.NONE, intent_out: mench.NONE, type: MENTION }, 'id, intent_in', 'id')).map(l => [N(l.intent_in), N(l.id)])) : new Map();
+      await mench.writeAll(run, home(), home(), all.map(m => ({ type: INTENT, intent_in: m.id, value: '#' + m.tag + '\n' + marked(m.body, m.to, m.had), replaces: m.version })));
+      await mench.writeAll(run, home(), home(), all.map(m => ({ type: MENTION, entity_in: m.to, intent_in: m.id, num: 3, replaces: old.get(m.id) }))); done.marked = all.length;
     });
-    if (done.made) { changed(); log('[pms] member ' + me.id + ' brought ' + done.made + ' skills of ' + new Set(fine.map(s => s.app)).size + ' apps'); }
+    if (done.made + done.marked) { changed(); log('[pms] member ' + me.id + ' brought ' + done.made + ' skills of ' + new Set(fine.map(s => s.app)).size + ' apps, and said of ' + done.marked + ' that were there what using them comes to'); }
     return { ok: true, ...done, left: left.length ? left : undefined, other: other.length ? other : undefined };
   }
   return { apps, skills };
 };
-Object.assign(module.exports, { inert, told, short, tries, wordsOf, AT_ONCE });
+Object.assign(module.exports, { inert, told, short, tries, wordsOf, marked, AT_ONCE });

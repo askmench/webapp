@@ -76,7 +76,12 @@ module.exports = {
     { handle: 'LargestListInMB', name: 'Largest List in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 124, '10']], bio: 'How large a file may be that a list is read from.' },
     // the industries of Apps, first among the categories of each of its tabs (apps/6287.js)
     { handle: 'AppIndustries', name: 'Industries', cover: 'far fa-industry', under: [['AppsMenus', 10]], bio: 'First among the categories of every tab of {Apps}, each a business with whatever there is for it: its {connectors}, its {views}, its {skills} and its {loops}. What stands under one is what it holds, in this order: categories, and single {apps}.' },
-    { handle: 'AppsForHospitality', name: 'Hospitality', cover: 'far fa-bell-concierge', under: [['AppIndustries', 1]], bio: 'Whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.' }
+    { handle: 'AppsForHospitality', name: 'Hospitality', cover: 'far fa-bell-concierge', under: [['AppIndustries', 1]], bio: 'Whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.' },
+    // what using a skill of an app comes to (apps/7704290.menus.js): each references the one it is, so whoever reads it knows whether to ask first
+    { handle: 'SkillEffects', name: 'What {a skill} does', cover: 'far fa-bolt', under: [['AppsMenus', 5], ['ContextEnds', 32, '1']], named: 'Skill', bio: 'What using {a skill} comes to: it only looks something up, it changes something, or it takes something away. {A skill} of an app references the one it is, so that {an AI model} knows which ones to ask about first.' },
+    { handle: 'Reads', name: 'Reads', cover: 'far fa-eye', under: [['SkillEffects', 1]], bio: 'It only looks something up, and leaves everything as it is.' },
+    { handle: 'Changes', name: 'Changes', cover: 'far fa-pen', under: [['SkillEffects', 2]], bio: 'It adds something, changes it or sends it. {An AI model} asks whoever it is done for first.' },
+    { handle: 'Deletes', name: 'Deletes', cover: 'far fa-trash-can', under: [['SkillEffects', 3]], bio: 'It takes something away, often for good. {An AI model} asks whoever it is done for first, each time.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
   /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4]],
@@ -90,6 +95,7 @@ module.exports = {
     { intent: 'PushKnowingItIsLive', by: '', was: "Afterwards read the server's log and open what you changed.", now: "Afterwards wait for what the checks on {GitHub} say of it (`npm run pushed` waits for them), and mend what failed before anything else: every push after it fails too, whoever made it, and each failure is mailed to the owner. Read the server's log, and open what you changed." },
     { handle: 'AppsTabs', was: 'What there is: every app, the connectors, the views, the skills and the loops.', now: 'What there is: the {connectors}, the views, the {skills} and the {loops}.' },
     { handle: 'AppsTabsAll', was: 'Every app, whatever it does.', now: 'Everything there is, however it stands.' },
+    { intent: 'OpenTheAppsYouNeed', was: 'and lists them on its page.', now: 'and lists them on its page. Each says whether it only reads, changes something or deletes it, so that {an AI model} knows which ones to ask you about first.' },
     { intent: 'OpenTheAppsYouNeed', was: 'Search all of it together, or one kind at a time.', now: 'Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.' },
     { intent: 'OpenTheAppsYouNeed', was: 'to one category, and to what you type.', now: 'to one category, and to what you type.\n- Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' },

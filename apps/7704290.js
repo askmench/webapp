@@ -386,11 +386,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
       apps/3467924.js). '' for every other answer @param {string} text */
   async function suggested(text) { const K = await kinds(); return K.own && (String(text ?? '').split('\n').some(l => isKind(l, K)) || runsAt(text, [K.loopsAs, 'Loops'])) ? '@' + K.own.handle : ''; }
 
-  /** Some of the skills of the apps, fifty at a time: { rows: [{ tag, name, when, how, apps: [the handles of its apps] }], more, n, cut }. `of`: the apps they are to be of (ids), every one where it is null; `words`: what somebody typed
+  /** Some of the skills of the apps, fifty at a time: { rows: [{ tag, name, when, how, apps: [the handles of its apps], effect: what using it comes to }], more, n, cut }. `of`: the apps they are to be of (ids), every one where it is null; `words`: what somebody typed
       @param {{ of?: number[] | null, words?: string, from?: number }} asked */
   async function some(asked) {
     const r = await many.part(asked), text = await wordsOf(r.rows), apps = await many.apps(), by = new Map(apps.map(a => [a.id, a.handle])), names = new Map(apps.map(a => [a.id, by.get(a.at) || a.handle]));
-    return { n: r.n, cut: r.cut, more: r.more, rows: r.rows.map(p => { const x = parse(text.get(p.id)); return { tag: p.hashtag, name: x.name, when: x.when, how: x.how, apps: [...new Set(p.apps.map(id => names.get(id)).filter(Boolean))] }; }) };
+    return { n: r.n, cut: r.cut, more: r.more, rows: r.rows.map(p => { const x = parse(text.get(p.id)); return { tag: p.hashtag, name: x.name, when: x.when, how: x.how, apps: [...new Set(p.apps.map(id => names.get(id)).filter(Boolean))], effect: p.effect }; }) };
   }
   /** How many skills each app has in place: { counts: Map(its number → how many), n: of all of them } */
   const counts = async () => { const { counts: of, n } = await many.look(); return { counts: of, n }; };
