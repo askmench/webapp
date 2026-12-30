@@ -1,4 +1,4 @@
-  /* Log Expense (apps/7703504.js), a tab of Reports and of Financials: what somebody paid for a home, which a payroll pays back to them once it was approved. Its page lists what is pending, of every payroll the member
+  /* Log Expense (apps/7703504.js), a tab of Operations and of Financials: what somebody paid for a home, which a payroll pays back to them once it was approved. Its page lists what is pending, of every payroll the member
      sees something of: until it was approved, and then until the payroll that has it is paid; and behind a press what is settled (page/reports.js). For whoever runs a payroll, everybody's, each with a yes and a no
      beside it. The form stands in a window, opened there or from a task about a home. It asks for the home, found by its nickname or its address (page/homepick.js), the amount, what it was for, and the receipt, a
      photo of what was bought, or both (page/photos.js); once the home is picked it says which payroll that is, in which currency, who approves it, and what the amount does to it. Who logs it is fixed; whom it is for is
@@ -32,7 +32,7 @@
   /* ---------- the form, in a window ---------- */
   async function exOpen(home = null) {
     const [r, is] = await Promise.all([get('/api/expenses?view=form').catch(() => null), home ? homeIs(home) : null]); if (!r || !r.ok || !r.can) return toast((r && r.error) || (r && r.ok ? Tx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}") : Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")));
-    Object.assign(ex, { home: is, to: null, who: '', amount: '', words: '', any: !!r.any, own: r.own || [], space: ((r.own || [])[0] || {}).handle || '', most: r.files, asks: r.asks || null });
+    Object.assign(ex, { home: is, to: null, who: '', amount: '', words: '', any: !!r.any, cur: r.cur || '', own: r.own || [], space: ((r.own || [])[0] || {}).handle || '', most: r.files, asks: r.asks || null });
     const d = dialog(W('Expenses'), pic('Expenses', 'receipt'), '<div class="ex" tabindex="-1" autofocus>' + exForm() + '</div>' + repEnd(Hx('SayLogThisExpense', "Log this {expense}")), { exgo: 1 }); dlgApp('Expenses');
     d.addEventListener('close', () => { photosGone('ex'); Object.assign(ex, { home: null, to: null }); }, { once: true }); if (ex.home || ex.any) exWhere(); if (!ex.home) hpFocus(d);
   }
@@ -48,7 +48,7 @@
   }
   // something that is for no home, by whoever may log for others: which payroll it goes on, where they run several
   const exNone = () => (!ex.any || ex.home || ex.own.length < 2 ? '' : '<label class="exf"><span>' + Hx('SayWhichPayroll', "Which {payroll}") + '</span><select class="field" id="exspace">' + ex.own.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === ex.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>');
-  const exCur = () => (ex.to && ex.to.currency ? ex.to.currency.code : '$'), exPeople = () => (ex.to && ex.to.people) || [];
+  const exCur = () => (ex.to && ex.to.currency ? ex.to.currency.code : ex.cur || '$'), exPeople = () => (ex.to && ex.to.people) || [];
   // whom it is for: chosen by whoever may log for others, once it is known which payroll it goes on; everybody else sees their own name, fixed
   const exFor = () => '<label class="exf"><span>' + Hx('SayFor', "For") + '</span><select class="field" id="exwho"' + (exPeople().length ? '' : ' disabled') + '><option value="">' + esc(ME.name || ME.handle) + '</option>' + exPeople().map(x => '<option value="' + esc(x.handle) + '"' + (ex.who === x.handle ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>';
   // an amount as it is typed, read as the server reads it (typed, apps/7703504.js): below 0 with a minus before its first digit

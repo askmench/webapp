@@ -46,7 +46,7 @@
 
    Where it is a task (@AppAdds @todo), what was written in at the first step of words that is @Required says what is to be done, in the member's own words: the title is <what was picked>: <its first line>, and the rest stands
    under it. What was answered at a step of the form is no step of the task, to be checked off (asked). It lists what is still open, and what is closed (@CompletedTasks) only where that is asked for; the number beside the
-   app counts what is open. Such an app is a tab of Reports: its page lists, and its form stands in a window, opened there or from a task about a home. */
+   app counts what is open. Such an app is a tab of Operations: its page lists, and its form stands in a window, opened there or from a task about a home. */
 const mench = require('./ledger');
 const { may } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger

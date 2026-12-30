@@ -8,10 +8,10 @@ const DAN = { id: 7, handle: 'Dan', name: 'Dan' }, CARA = { id: 8, handle: 'Cara
 spaces.stub([{ id: 10, handle: 'Company', name: 'Company', people: { 5: 'admin' } }, { id: 11, handle: 'USA', name: 'Superhost USA', up: 10, people: { 8: 'admin', 7: 'member' } }]);
 const NAMED = [[5, 'Ann'], [7, 'Dan'], [8, 'Cara'], [9, 'Bob']].map(([id, handle]) => ({ id, handle, name: handle })), HOMES = [{ id: 61, h: 'Listing1', t: 'SFROOM 2131-R1', city: 'San Francisco', at: [11, 10], cur: 'USD', words: [], all: [{ id: 61, h: 'Listing1', t: 'SFROOM 2131-R1' }, { id: 62, h: 'Listing2', t: 'SFB1 2131-R1' }] }];
 // `rows`: what was logged; `files`: what the member sent; `homes`: null while they are read; `pays`: which payroll pays for the home, or none
-function app({ rows = [], files = { receipt1: { id: 9001, handle: 'receipt1', by: 7 } }, homes = HOMES, pays = true, runs = false } = {}) {
+function app({ rows = [], files = { receipt1: { id: 9001, handle: 'receipt1', by: 7 } }, homes = HOMES, pays = true, runs = false, more = [] } = {}) {
   const wrote = [], USA = { id: 11, handle: 'USA', name: 'Superhost USA', cover: '', runs, paid: true, code: 'USD', currency: { id: 42, handle: 'USDollars', name: 'US dollars', code: 'USD' }, people: new Set([7, 8]) }, days = { start: '2026-12-16', end: '2026-12-31', pay: '2027-01-07' };
   const q = async (sql, args) => (/FROM mench\.entities/.test(sql) && args.some(a => [].concat(a).some(h => ['receipt1', 'item1', 'other'].includes(h))) ? Object.values(files).filter(f => args.some(a => [].concat(a).includes(f.handle)) && args.includes(f.by)) : /FROM mench\.entities/.test(sql) ? NAMED.filter(u => args.every(a => (Array.isArray(a) ? a.map(Number).includes(u.id) : !NAMED.some(x => x.handle.toLowerCase() === a) || a === u.handle.toLowerCase()))) : []);
-  const payroll = { ids: async () => K, ready: () => true, theirs: async me => [{ ...USA, runs: runs || me.id === 5 }], logged: async () => rows, forHome: async () => (pays ? USA : null), bookOf: async () => ({ today: '2026-12-28', on: () => days }), act: async (site, me, body) => { wrote.push(body); return { ok: true }; },
+  const payroll = { ids: async () => K, ready: () => true, theirs: async me => [{ ...USA, runs: runs || me.id === 5 }, ...more], logged: async () => rows, forHome: async () => (pays ? USA : null), bookOf: async () => ({ today: '2026-12-28', on: () => days }), act: async (site, me, body) => { wrote.push(body); return { ok: true }; },
     company: async () => [USA], soon: (...x) => wrote.push('soon'), waiting: async (k, x, who) => (who ? 1 : 3),
     items: { hands: async () => ({ alone: id => id === 5 }), add: async (site, me, k, x) => { wrote.push(x); return { ok: true, hashtag: 'E1', waits: me.id !== 5, for: ['Ann'] }; } } };
   const of = { of: async () => homes && { rows: homes }, one: async (me, h) => (homes || []).find(x => x.h === h) || null, shown: ({ h, t, city }) => ({ h, t, city }) };
@@ -32,6 +32,10 @@ const good = { listing: 'Listing1', amount: '24.50', words: 'Bulbs for the @kitc
   await t('an amount below 0 is taken off the next payroll. With no photo only by whoever may log for others', async () => {
     const { a, wrote } = app(); await a.act('site', DAN, { ...good, amount: '-24.50' }); assert.deepStrictEqual([wrote[0].amount, wrote[0].back, wrote[0].says], [-24.5, false, 'It is taken off the next payroll of Dan.']); await refused(a.act('site', DAN, { ...good, amount: '-24.50', files: [] }), /receipt/);
     await a.act('site', ANN, { ...good, amount: '-24.50', files: [], person: 'Dan' }); assert.deepStrictEqual([wrote[1].amount, wrote[1].who.handle, wrote[1].refs, wrote[2]], [-24.5, 'Dan', ['Listing1'], 'soon'], 'approved as it is written, it is on a payroll at once'); await refused(a.act('site', ANN, { ...good, files: [] }), /receipt/);
+  });
+  await t('the currency a member is paid in is said before they pick a home, where it is one and the same', async () => {
+    const cur = async o => (await app(o).a.page(DAN, { view: 'form' })).cur, other = (handle, code) => ({ id: 12, handle, name: handle, code, runs: false, paid: true, people: new Set([7]) });
+    assert.strictEqual(await cur(), 'USD'); assert.strictEqual(await cur({ more: [other('LA', 'USD')] }), 'USD'); assert.strictEqual(await cur({ more: [other('Canada', 'CAD')] }), undefined, 'paid in two countries: the home says which');
   });
   await t('what is missing or not theirs is said, and nothing is written', async () => {
     const { a, wrote } = app({ files: { receipt1: { id: 9001, handle: 'receipt1', by: 7 }, other: { id: 9002, handle: 'other', by: 8 } } }); for (const amount of ['', '0', '-0', 'lots', String(MOST + 1), String(-MOST - 1)]) await refused(a.act('site', DAN, { ...good, amount }), /amount/i);

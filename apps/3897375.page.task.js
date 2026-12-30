@@ -1,5 +1,5 @@
   /* ---------- a task in its window ----------
-     Over the list, whose address it takes with its hashtag behind it, over a day of the Calendar, or over a list of Reports.
+     Over the list, whose address it takes with its hashtag behind it, over a day of the Calendar, or over a list of Operations.
 
      At its top stands what is said of it: its status, its space, whom it is given to, its dates, what it pays, the minutes it should take, who reads it. Under that its words, without the lines that say one of
      these again. Then four tabs (@TaskWindowTabs): its checklist, where it has one; what was written about it since; the time on it; and everything that happened to it.
@@ -220,7 +220,7 @@
   /* ---------- a task, changed in its window ---------- */
   // Once something was changed: the page behind it is read again, and so is the window
   async function taskAfter() {
-    const on = route()[0], d = $('tdlg'); if (['tasks', 'calendar', 'messages'].includes(on) || document.querySelector('#main [data-rep]')) await render();      // (messages: a task taken from a conversation; the lists of Reports, over which one is opened: taskOver)
+    const on = route()[0], d = $('tdlg'); if (['tasks', 'calendar', 'messages'].includes(on) || document.querySelector('#main [data-rep]')) await render();      // (messages: a task taken from a conversation; the lists of Operations, over which one is opened: taskOver)
     if (tk.open && d && d.open) await taskOpen(tk.open);
   }
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its {steps} is still open. {A task} is finished after its {steps}") : Tx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its {steps} are still open. {A task} is finished after its {steps}", n));

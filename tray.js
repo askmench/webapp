@@ -57,6 +57,16 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // Operations has its name back (apps/7929278.md)
+    { intent: 'ReportWhatYourHomesNeed', was: 'Reports has a tab for each of the five things', now: '{Operations} has a tab for each of the five things' },
+    { intent: 'HaveWhatIsBrokenInAHomeFixed', was: 'Request Fix is a tab of Reports,', now: 'Request Fix is a tab of {Operations},' },
+    { intent: 'OrderSuppliesForAHome', was: 'It is a tab of Reports,', now: 'It is a tab of {Operations},' },
+    { intent: 'BePaidBackWhatYouPaidForAHome', was: 'is a tab of Reports and of', now: 'is a tab of {Operations} and of' },
+    { intent: 'KnowWhatEveryHomeHasInStock', was: 'is a tab of Reports,', now: 'is a tab of {Operations},' },
+    { intent: 'PayPeopleForFinishedWork', was: 'It is a tab of Reports and of', now: 'It is a tab of {Operations} and of' },
+    { intent: 'KeepTheMoneyOfYourHomesInOnePlace', was: 'are the same as in Reports,', now: 'are the same as in {Operations},' },
+    { handle: 'Fix', was: 'A tab of Reports. Report what is broken', now: 'A tab of {Operations}. Report what is broken' }, { handle: 'SupplyOrders', was: 'A tab of Reports. Order what a home needs', now: 'A tab of {Operations}. Order what a home needs' },
+    { handle: 'Expenses', was: 'A tab of Reports and of', now: 'A tab of {Operations} and of' }, { handle: 'Payroll', was: 'A tab of Reports and of', now: 'A tab of {Operations} and of' },
     { intent: 'KeepThePicturesWeShow', was: 'and it stays when it is taken down there.', now: 'and it stays when it is taken down there. Where {an intent} shows a photo that the earlier platform kept as a small square, the photo itself takes its place, whole.' },
     // Reviews: whose cleaning each is of
     { intent: 'LearnFromEveryRating', was: '- Each {rating} leads to its {listing}, its {reservation} and its {guest}.', now: '- Each {rating} leads to its {listing}, its {reservation} and its {guest}.\n- A home is found as it was cleaned last. So each cleaning that is done is tied to the {guest} who came in next, and what that {guest} writes to whoever cleaned. The tab Cleaners shows how each of them does.\n- Whoever cleans and reads none of your {connections} sees the {reviews} of the stays they cleaned for, and no others: the {rating}, the home and what was written for everyone, without the name of the {guest}.' },

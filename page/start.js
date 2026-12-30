@@ -107,8 +107,8 @@
   /* An app that is a tab of another. Which are, and in which order, the ledger says: the row of tabs of an app is a menu (LEDGER.tabs.rows, from ROWS in menus.js), and an app whose entity stands in it is a tab of that
      app. Place another there and it has its tab, take one out and it is an app by itself. It opens at that app's address with its own handle after it (/listings?tab=licenses), and the address it had by itself leads there, with
      whatever it was opened on (route, page/shell.js). Over it stand that app's name and the row of its tabs (appHead).
-     An app that is nothing but its tabs, being none of them itself, opens as the first of them (firstOf), which needs no word in its address: /reports is what is to be fixed, /reports/@Crew?tab=payroll the payroll of a space.
-     A tab may stand in two rows: Log Expense and Payroll are in Reports and in Financials. The address says in which one the reader is, and a link keeps them there; from any other page it leads
+     An app that is nothing but its tabs, being none of them itself, opens as the first of them (firstOf), which needs no word in its address: /operations is what is to be fixed, /operations/@Crew?tab=payroll the payroll of a space.
+     A tab may stand in two rows: Log Expense and Payroll are in Operations and in Financials. The address says in which one the reader is, and a link keeps them there; from any other page it leads
      into the one their left menu has, else into the first of the two, where the address it had by itself leads too.
      One listed under @TabsThatStandAlone is an app by itself as well (ALONE): Calendar holds every date at its own address, and in Tasks the tasks alone. A link to it keeps the reader where they are, in the one or in the other;
      from any other page it leads into the app of its tab where their left menu has that and not the app itself (menuApps, the apps in it: menuDraw, page/shell.js). `overOf` says which app a view stands in here, or ''.

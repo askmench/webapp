@@ -1,4 +1,4 @@
-  /* Inventory (apps/7929284.js), a tab of Reports: what every home has in stock. Three views, the entities under @InventoryViews. Checks, which it opens on: the reports that are pending, those that were asked for and
+  /* Inventory (apps/7929284.js), a tab of Operations: what every home has in stock. Three views, the entities under @InventoryViews. Checks, which it opens on: the reports that are pending, those that were asked for and
      those where something is short, and behind a press the ones that are settled (page/reports.js). Listings: a line for each home, with what it has; a press opens it, where every number is changed in its place and saved
      as it is left, and items are put in and taken out. Items: a line for each, added up over the listings it is in. Whoever looks after a home checks it in a window (ckOpen), opened from the button of the page, by a
      link with ?p=<nickname>, or from a task about that home, once an administrator has set what should be there; they need to read no listing for it. */

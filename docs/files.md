@@ -102,7 +102,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `formlists.js` what a member picks from at a step of such a form where the list is their own: their projects and the people in them, their calendars, reservations, tasks and AI models, and whether they have
   anything to fill a form in for.
 - `saidapp.js` an app that has no code of its own: an intent on the ledger says what its page shows (`@AppPage`), its form, what it lists, its columns and its buttons. The page draws it with
-  `page/saidapp.js`, whose lists the other tabs of Reports are drawn by too (`page/reports.js`). Order Supply and Request Fix are two. It also gives what waits for a home's next checkout its day (`@JobNextCheckouts`), and writes what a guest reports as the guest (`report`). How: `#AddAnAppToMench`.
+  `page/saidapp.js`, whose lists the other tabs of Operations are drawn by too (`page/reports.js`). Order Supply and Request Fix are two. It also gives what waits for a home's next checkout its day (`@JobNextCheckouts`), and writes what a guest reports as the guest (`report`). How: `#AddAnAppToMench`.
 - `pins.js` what an intent or an entity in a left menu opens on: its own page, or an app (Documents with `#about`, Tasks with one space).
 - `menucount.js` the number beside each entry of the left menu: what each app's counts, as the ledger says it (`@MenuNumbers`), and when it is counted again. How each is
   counted is `menuCount` in `server.js`. How: `#AddAnAppToMench`.

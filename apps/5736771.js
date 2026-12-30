@@ -19,10 +19,10 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
       return byId.open || byId.granted || Number(byId.creator) === mine || all ? { moved: byId.hashtag } : { locked: true, hashtag: String(tag) };
     }
     const [p] = await mench.intents(q, { named: tag, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`);
-    if (!p) {                                                                       // a hashtag it had before; or the old address of an app, whose entity was renamed
-      const now = await formerly('#', tag); if (now) return { moved: now };
+    if (!p) {                                                                       // the old address of an app, whose entity was renamed, with whatever it was opened on; or a hashtag an intent had before
       const was = await formerly('@', tag), [app] = was ? await q(`SELECT u.handle FROM mench.entities u JOIN mench.links l ON l.entity_out = u.id AND l.entity_in = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL WHERE lower(u.handle) = lower($1) LIMIT 1`, [was, APPS_HOME, pub.INCLUDE]) : [];
-      return app ? { movedApp: app.handle } : null;
+      if (app) return { movedApp: app.handle };
+      const now = await formerly('#', tag); return now ? { moved: now } : null;
     }
     if (!p.open && !p.granted && Number(p.creator) !== mine && !all) return { locked: true, hashtag: p.hashtag };
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts

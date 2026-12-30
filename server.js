@@ -2309,7 +2309,7 @@ const menuHolds = () => made('what a left menu can hold', async () => {
   for (const a of apps.values()) if (a.status === 'live') put(a, { gated: a.power ? a.born : '', everyone: 0, offered: !a.hidden || kinds.has(a.id) });
   return out;
 });
-// The apps that are tabs of another, each with the one that stands for it: whoever had Payroll in their menu has Reports in its place
+// The apps that are tabs of another, each with the one that stands for it: whoever had Payroll in their menu has Operations in its place
 const menuTabs = () => made('the apps that stand for their tabs', async () => { const tabs = drawn().filter(overOf), ids = await born.idsOf(q, [...new Set([...tabs, ...tabs.map(overOf)])]); return new Map(tabs.map(b => [Number(ids[b]) || 0, Number(ids[overOf(b)]) || 0])); });
 // Every signed-in member pins and sorts. Whoever may take @MayChangeMenus changes any menu; the three steps below it are key actions of their own (rights.js)
 const MENU_STEPS = { own: 'MayChangeTheirWholeMenu', space: 'MayChangeTheirSpacesMenu', site: 'MayChangeTheirSitesMenu' };

@@ -1,4 +1,4 @@
-// App 7703504 on mench.com: Log Expense (@LogExpense, born @Expenses): what somebody paid for a home, which a payroll pays back to them once it was approved. A tab of Reports and of Financials.
+// App 7703504 on mench.com: Log Expense (@LogExpense, born @Expenses): what somebody paid for a home, which a payroll pays back to them once it was approved. A tab of Operations and of Financials.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Who: a member who is in a project that has homes, its own or those of a project above it (homes.js). What they fill in: which home it was for, what they already paid themselves, what it was for, and the receipt, a photo of
@@ -28,8 +28,9 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
   const Say = pub.Say, known = async () => { const k = await payroll.ids(); return payroll.ready(k) && k.PayrollExpense && k.PayrollAdjustment ? k : null; };
   const notYet = () => new Say(Sx('SayReimbursementsAreNotReadyOnThisSiteYet', "{Reimbursements} are not ready on this {site} yet"));
 
-  // What the form needs: whether this member has anything to fill it in for, whether they may log for others, the payrolls something that is for no home can go on then (`own`), and what it asks
-  async function form(me, k, all) { const got = await homes.of(me), any = may(me, 'MayLogForOthers') || undefined, can = !got || got.rows.length > 0 || (!!any && all.some(x => x.runs)), own = any ? all.filter(x => x.runs).map(({ handle, name }) => ({ handle, name })) : undefined; return { can, any, own, files: PAYS.files, asks: can ? await asks(me) : undefined, got }; }
+  // What the form needs: whether this member has anything to fill it in for, whether they may log for others, the payrolls something that is for no home can go on then (`own`), the currency they are paid in where that is one and
+  // the same (`cur`: said before a home is picked), and what it asks
+  async function form(me, k, all) { const got = await homes.of(me), any = may(me, 'MayLogForOthers') || undefined, can = !got || got.rows.length > 0 || (!!any && all.some(x => x.runs)), own = any ? all.filter(x => x.runs).map(({ handle, name }) => ({ handle, name })) : undefined, codes = new Set(all.map(x => x.code).filter(Boolean)), cur = codes.size === 1 ? [...codes][0] : undefined; return { can, any, own, cur, files: PAYS.files, asks: can ? await asks(me) : undefined, got }; }
   // Settled is what was paid, and what was declined
   const settled = r => (r.state === 'approved' ? !!(r.on && r.on.paid) : r.state !== 'waiting');
 

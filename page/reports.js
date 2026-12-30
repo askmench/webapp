@@ -1,4 +1,4 @@
-  /* Reports: what its tabs have in common, whatever is reported in them (page/saidapp.js, and the apps with code of their own: Log Expense, Inventory, Payroll).
+  /* Operations: what its tabs have in common, whatever is reported in them (page/saidapp.js, and the apps with code of their own: Log Expense, Inventory, Payroll).
        the window of a new report     reportOpen(key, home), or any button with data-report="<key>" and, where the home is known, data-home='{"h": …, "t": …}': on the tab itself, and in a task about a home, such as its
                                       cleaning, which stays open behind it. A link to a tab with ?p=<the nickname of a home> opens it with that home picked. It closes once the report is sent
        the list of a tab              how many are pending and how many are done, side by side (repBar), and those that are pending; the ones that are done where that is pressed (?done=1). A line opens the task it is, over

@@ -1,4 +1,4 @@
-// App 7929284 on mench.com: Inventory (@Inventory): what every listing has in stock. A tab of Reports.
+// App 7929284 on mench.com: Inventory (@Inventory): what every listing has in stock. A tab of Operations.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* An item is an entity of its own, under @InventoryItems, made the first time somebody keeps track of it. Two links tie it to a listing, both of the one type Include:
@@ -110,7 +110,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
           items: [...x.items].map(([id, i]) => ({ i: (of(id) || {}).h, should: i.should, now: i.now, at: i.at || undefined, by: (faces.get(i.by) || {}).name })).filter(i => i.i) }; }),
       sets: check.sets ? check.sets.length : undefined, form: check.form, reports: check.reports, people: [...ask].map(id => face(faces.get(id))).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)) };
   }
-  // How many reports are still open, for the number beside the tab and the one beside Reports: those that were asked for and are not made yet, and those where something is short that nobody has seen to
+  // How many reports are still open, for the number beside the tab and the one beside Operations: those that were asked for and are not made yet, and those where something is short that nobody has seen to
   async function open(me) { const at = me.viaKey ? null : await ids(); return at ? listed(await reports(me, at)).filter(r => !r.done).length : 0; }
   // The number beside the tab: the same; null where nothing is kept track of in any home this member reads or may check and no report is open, or while the listings are being read: then the tab is out of sight (WHILE_ANY, page/start.js)
   async function count(me) {
