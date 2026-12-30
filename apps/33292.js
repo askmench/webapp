@@ -23,7 +23,7 @@ module.exports = ({ LEGEND, asWord, legend, q, quiet, typesNow, under }) => {
     // counting takes a moment, and nearly every reader finds that something was written since: the last count is given at once while a
     // new one is made, which the page asks for by itself a moment later
     if (!memo.busy) memo.busy = (async () => {
-      const [{ total, by, entities, intents, links }, tree, of] = await Promise.all([counted(), typesNow(), born.idsOf(q, ['TotalInteractions', 'ArchivedInteractions'])]), TOTAL = N(of.totalinteractions) || LEGEND.interactions, ARCHIVED = N(of.archivedinteractions);
+      const [{ total, by, entities, intents, links }, tree, of] = await Promise.all([counted(), typesNow(), born.idsOf(q, ['ArchivedInteractions'])]), TOTAL = LEGEND.interactions, ARCHIVED = N(of.archivedinteractions);
       const [app, all] = await mench.entities(q, { id: [LEGEND.stats, TOTAL] }, 'id, handle, name, cover, bio').then(us => [LEGEND.stats, TOTAL].map(id => { const u = us.find(x => N(x.id) === id); return u ? asWord(u) : null; }));
       const line = (x, is, count) => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is, count });
       const parts = []; for (const p of await under(LEGEND.stats)) {
