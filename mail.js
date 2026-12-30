@@ -83,16 +83,16 @@ function report({ site, title, words, rows, since, link, why }) {
 }
 
 // An intent sent to a list (tolist.js): its words as they read, an address in them a link, its photos, and the
-// intents it leads on to. photos: [url]. on: [{ title, link }]. why, address: who sent it to whom, and where they are, at the foot
+// intents it leads on to. photos: [url]. on: [{ title, link }]. link: where it stands, or '' to name no place. why, address: who sent it to whom, and where they are, at the foot
 const linked = t => esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, u => '<a href="' + u + '" style="color:' + colors.of('blue') + '">' + u + '</a>');
 function letter({ site, title, words, photos = [], on = [], link, why, address }) {
   const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), open = Sx('SayOpenItOn9uzk', "Open it on {}", line(site) || 'Mench'), foot = [line(why), line(address)].filter(Boolean);
-  const text = [String(words || '').trim(), on.map(x => line(x.title) + ': ' + x.link).join('\n'), open + ': ' + link, foot.join('\n')].filter(Boolean).join('\n\n');
+  const text = [String(words || '').trim(), on.map(x => line(x.title) + ': ' + x.link).join('\n'), link ? open + ': ' + link : '', foot.join('\n')].filter(Boolean).join('\n\n');
   const html = '<div style="max-width:640px;margin:0 auto;font:16px/1.55 Arial,sans-serif;color:' + colors.of('ink') + '"><h1 style="font:700 24px/1.25 Arial,sans-serif;margin:0 0 16px">' + esc(line(title)) + '</h1>'
     + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 14px">' + linked(p).replace(/\n/g, '<br>') + '</p>').join('')
     + photos.map(u => '<p style="margin:0 0 14px"><img src="' + esc(u) + '" alt="" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;border-radius:12px"></p>').join('')
     + on.map(x => '<p style="margin:0 0 10px"><a href="' + esc(x.link) + '" style="color:' + colors.of('blue') + ';font-weight:700">' + esc(line(x.title)) + '</a></p>').join('')
-    + '<p style="margin:20px 0 0"><a href="' + esc(link) + '" style="color:' + colors.of('blue') + '">' + esc(open) + '</a></p>'
+    + (link ? '<p style="margin:20px 0 0"><a href="' + esc(link) + '" style="color:' + colors.of('blue') + '">' + esc(open) + '</a></p>' : '')
     + foot.map(x => '<p style="margin:18px 0 0;font-size:12px;color:' + colors.of('muted') + '">' + esc(x) + '</p>').join('') + '</div>';
   return { subject: line(title).slice(0, 180), text, html };
 }

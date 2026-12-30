@@ -3,7 +3,8 @@
    dropdown of an intent, for whoever wrote it. The rule of who may write to whom is the one a loop's email goes by (reach.js, mayWrite).
 
    What goes to a space goes out from its own site, or from that of the nearest space above it that has one: its people hear from where they
-   work, and its links lead there (siteFor).
+   work, and its links lead there (siteFor). It ends with a link to the intent, except where the words give the address of the site itself and nothing
+   is left out of them: then that is where they send whoever reads them, and there is no other (sends).
 
    Each person gets an intent once by each way, on however many lists they are; whoever stopped emails, stopped this list, answered
    STOP, or whose address bounced or reported us, is left out, and the window says how many and why before anything goes.
@@ -34,6 +35,8 @@ const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 const GSM = /^[\n\r -~£¥èéùìòÇØøÅåÆæßÉÄÖÑÜ§¿äöñüà€]*$/;
 const partsOf = t => { const plain = GSM.test(t), n = [...t].length + (plain ? (t.match(/[\^{}\\[\]~|€]/g) || []).length : 0); return plain ? (n <= 160 ? 1 : Math.ceil(n / 153)) : n <= 70 ? 1 : Math.ceil(n / 67); };
 const cut = (t, most) => t.length <= most ? t : t.slice(0, most).replace(/\s+\S*$/, '') + '…';
+// Whether words give the address of a site itself, with no page of it named
+const sends = (words, host) => (String(words || '').match(/https?:\/\/[^\s<>"]+/gi) || []).some(u => u.replace(/^https?:\/\//i, '').replace(/[.,;:!?)\]'/]+$/, '').toLowerCase() === String(host).toLowerCase());
 
 /* q, pool   the database.  born, spaces, reach   as they are elsewhere.  sayer  the class of what is said to a person
    audience(me, entity)   the people of a list `me` may write to, or null.  intentOf(me, id)  an intent as its writer reads it
@@ -86,8 +89,9 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   // The site it goes out from: for a space its own, or that of the nearest space above it that has one, so that its people hear from where they work and are led there, whichever site its writer is on. For a list, the one its writer is on
   async function siteFor(site, list) { const p = await spaces.now(); for (let t = p.byId.get(list); t; t = p.byId.get(t.up)) { const own = !t.site ? null : t.id === N(site.id) ? site : await siteOf(t.id); if (own) return own; } return site; }
   async function words(me, site, p, list, by, address) {
-    const n = await intentOf(me, N(p.id)), link = 'https://' + site.host + '/' + n.hashtag;
-    if (by === 'text') return { ...n, words: cut([site.name + ': ' + (n.title || '#' + n.hashtag), n.words].filter(Boolean).join('\n'), SENDS.chars) + '\n' + link + '\n' + Sx('SayReplySTOPToStop2m3j', "Reply STOP to stop.") };
+    const n = await intentOf(me, N(p.id)), all = [site.name + ': ' + (n.title || '#' + n.hashtag), n.words].filter(Boolean).join('\n'), said = by === 'text' ? cut(all, SENDS.chars) : all;
+    const whole = by !== 'text' || (said === all && !n.photos.length && !n.on.length), link = whole && sends(n.words, site.host) ? '' : 'https://' + site.host + '/' + n.hashtag;
+    if (by === 'text') return { ...n, words: [said, link, Sx('SayReplySTOPToStop2m3j', "Reply STOP to stop.")].filter(Boolean).join('\n') };
     return { ...n, ...letter({ site: site.name, title: n.title || '#' + n.hashtag, words: n.words, photos: n.photos, on: n.on.map(x => ({ title: x.title, link: 'https://' + site.host + '/' + x.hashtag })), link,
       why: Sx('SaySentYouThisBecauseYouAreOnOn2nb0', "@{} sent you this because you are on “{}”, on {}.", me.handle, list.name, site.name), address }) };
   }

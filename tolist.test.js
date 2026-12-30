@@ -64,6 +64,15 @@ test('what goes to a space goes out from its own site, or from that of the neare
   await x.do({ do: 'send', get: 3 }); await x.list.go(); assert.strictEqual(x.links.find(k => k.entity_out === 1 && k.type === 3112531).site, 20, 'its sending is of that site, so what goes on later does too'); assert.deepStrictEqual([x.mails.length, (await x.last()).state], [3, 'done']);
   assert.strictEqual((await w(40).do({ do: 'look' })).from, 'Genie', 'a site with no address any more is passed over'); assert.strictEqual((await w(0).do({ do: 'look' })).from, 'Camp', 'with none above it, the one its writer is on'); assert.strictEqual((await world().do({ do: 'look' })).from, 'Camp', 'and so for a list');
 });
+test('words that give the address of the site itself send there and nowhere else, unless something is left out of them', async () => {
+  const w = (words, more = {}) => world({ intentOf: async () => ({ hashtag: 'News', title: 'The camp opens', words, photos: [], on: [], ...more }) }), text = async (...a) => (await w(...a).do({ do: 'look', by: 'text' })).words, email = async (...a) => (await w(...a).do({ do: 'look' })).words;
+  for (const at of ['https://camp.org', 'https://camp.org/', 'HTTPS://Camp.org.']) {
+    assert.strictEqual(await text('Go to ' + at), 'Camp: The camp opens\nGo to ' + at + '\nReply STOP to stop.'); assert.ok((await email('Go to ' + at)).startsWith('Go to ' + at + '\n\n@maya sent you this'), at); }
+  for (const at of ['https://camp.org/Map', 'https://camp.org.uk', 'https://my.camp.org', 'camp.org']) { assert.match(await text('Go to ' + at), /\nhttps:\/\/camp\.org\/News\n/, at); assert.match(await email('Go to ' + at), /\nOpen it on Camp: https:\/\/camp\.org\/News\n/, at); }
+  const long = 'https://camp.org ' + 'water '.repeat(400); assert.match(await text(long), /…\nhttps:\/\/camp\.org\/News\n/, 'the rest of it is read there'); assert.doesNotMatch(await email(long), /Open it on/, 'an email holds all of it');
+  for (const more of [{ photos: ['https://x.org/a.jpg'] }, { on: [{ title: 'The map', hashtag: 'Map' }] }]) { assert.match(await text('https://camp.org', more), /\/News\n/, 'a text cannot show these'); assert.doesNotMatch(await email('https://camp.org', more), /Open it on/); }
+  const m = o => mail.letter({ site: 'Camp', title: 'T', words: 'W', why: 'Y', ...o }).html; assert.match(m({ link: 'https://camp.org/News' }), /<a href="https:\/\/camp\.org\/News"/); assert.doesNotMatch(m({ link: '' }), /<a |Open it on/);
+});
 test('too fast for Amazon waits a minute; eight refused in a row stops it', async () => {
   const w = world({ people: 3, email: async (id, W) => { if (id === 2 && !W.slow) { W.slow = true; throw new Error('Maximum sending rate exceeded'); } return ''; } }); await w.do({ do: 'send', get: 3 }); await w.list.go(); assert.deepStrictEqual(w.mails, [1]); await w.list.go(); assert.deepStrictEqual(w.mails, [1, 2, 3]);
   const b = world({ people: 30, email: async () => { throw new Error('MessageRejected'); } }); await b.do({ do: 'send', get: 30 }); await b.list.go(); assert.deepStrictEqual([(await b.last()).state, (await b.last()).not], ['failing', 8]);
