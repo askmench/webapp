@@ -110,13 +110,18 @@ NS|animal-fine|SDA 13||
 NS|comp-few|WCA 3|three workers|Regulations set that number, and say which businesses are in it.
 NS|tax-sales|HST 165|14%|It is the harmonized sales tax, 9% of it for the province. The federal act sets how it is charged.
 NS|other-rule|STRR 4||Expect a platform to keep seven years of your bookings in Nova Scotia~It keeps the name, the address and the registration number of each host, the nights and the prices, and the province may look at them.
-PE|lic-state|TIA 3||
-PE|num-both|TIA 3||
-PE|city-ban|MGA 180||
-PE|fair-wide|HRA 2||
-PE|ten-vac|RTA 4||
-PE|lost-cap|INN 3|?|
+PE|lic-state|TIA 2||For any stay of less than a month, also only to advertise it. The licence runs from April to March, and ends when the home is sold or leased. Without one the first fine is $1,000 at the least, for each day.
+PE|num-both|TIA 2;TIA 6.2||A platform takes a listing down within seven days of being told that its number is missing or no longer holds.
+PE|city-ban|MGA 180;PA 16||
 PE|tax-sales|HST 165|15%|It is the harmonized sales tax, 10% of it for the province. The federal act sets how it is charged.
+PE|ctax-yes|MGA 161||The city or town sets the rate. What an owner does not hand over becomes a claim on the home.
+PE|ten-days|RTA 4|two months in a row|Until then a home with a tourism licence is outside the act.
+PE|eject-inn|TIA 7||For acting in a way that harms the name of the place or disturbs other guests.
+PE|reg-yes|TIA 6||Name, address, and the unit they rent. The owner also sends the department a return every month of how full the home was.
+PE|fair-wide|HRA 2;HRA 1||
+PE|comp-one|WCA 2||
+PE|lost-cap|TIA 9|nothing, unless it is the owner’s own fault or was handed over|
+PE|other-rule|TIA 6.1;TIA 6.2||Expect a platform to tell Prince Edward Island whose homes it lists~Platforms register with the province, may be asked every three months for the address, the licence number and the owner of each home, and keep seven years of bookings and prices. The province may pass it on to cities.
 NL|lic-state|TAA 3||
 NL|reg-yes|TAA 4||Records and reports, as the regulations ask.
 NL|ctax-cap|TLGA 118|4%|
