@@ -17,7 +17,7 @@
   const justNow = () => performance.now() < 20000 && (performance.getEntriesByType('navigation')[0] || {}).type === 'reload';
   function come(id) {
     if (coming.has(id)) return coming.get(id);
-    const s = document.createElement('script'); s.src = '/app.' + id + '.js?v=' + PARTS.v[id];
+    const s = document.createElement('script'); s.src = '/app.' + id + '.js?v=' + PARTS.v[id] + (PARTS.t && PARTS.t[id] ? '-' + PARTS.t[id] : '');
     const worn = dress(id), got = new Promise((done, fail) => {
       s.onload = () => HERE.has(id) ? done() : fail(new Error(Tx('SayThatDidNotLoad', "That did not load")));
       s.onerror = async () => {

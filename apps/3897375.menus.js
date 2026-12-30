@@ -8,6 +8,7 @@ module.exports = {
   TaskTeamMenu: { edit: 'TaskTeamMenuEdit', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
     delete: 'TaskTeamMenuDelete' },
   TaskStatus: { _: 'names', Pending: 'Pending', Working: 'Working', Finished: 'Finished', Cancelled: 'Cancelled' },
+  CompletedTasks: { Pending: 'Pending', Working: 'Working', Finished: 'Finished', Cancelled: 'Cancelled' },      // which of them are done: the ones that stand there
   TaskDueGroups: { _: 'names', past: 'TasksOverdue', today: 'TasksDueToday', tomorrow: 'TasksDueTomorrow', week: 'TasksDueThisWeek', next: 'TasksDueNextWeek', later: 'TasksDueLater', none: 'TasksNoDueDate' },
   // the tabs of the app: the list of the tasks, which is the app itself, and the same tasks on their days (TAB_OF, page/start.js)
   TasksTabs: { tasks: 'TasksTabsList', calendar: 'calendar' },

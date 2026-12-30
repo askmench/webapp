@@ -127,8 +127,8 @@
   const since = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : a ? Tx('SayAgo072k', "{} ago", a) : ''; };          // nothing is said of a time this clock has not reached
   const hsLast = l => !l.last ? Tx('SayThereAreNoInteractionsYet5bqu', "There are no {interactions} yet.") : Hx('SayTheLatestIsInteraction5m4d', "The latest is {interaction} {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", esc(since(l.last.time))) : ''));
   function hsSummary(l) {
-    const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
-    return '<div class="hssum"><div class="tiles">' + tile('interactions', 'interactions') + tile('entities', 'entities') + tile('intents', 'intents') + tile('links', 'links') + '</div>'
+    const tile = (key, about) => '<a href="/@' + esc(H(key)) + '"' + (about ? ' title="' + esc(about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(key)) + '</a>';
+    return '<div class="hssum"><div class="tiles">' + tile('interactions', ofItself('interactions')) + tile('entities', ofItself('entities')) + tile('intents', ofItself('intents')) + tile('links', ofItself('links')) + '</div>'
       + '<p class="hint"><span class="pulse"></span>' + Hx('SayEveryInteractionEachWrittenAfterTheOneBefore4o68', "Every {interaction}, each written after the one before it and never changed once written.") + ' <span data-last>' + hsLast(l) + '</span>'
       + '</p></div>';
   }

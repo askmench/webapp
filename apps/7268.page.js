@@ -1,6 +1,6 @@
   // Duplicate Entities: the entities that share a name, hidden from the App Store
   views.entitydupes = async () => {
-    const app = 'SourceDuplicates', about = (word(app) || {}).about;
+    const app = 'SourceDuplicates', about = ofItself('SourceDuplicates');
     document.title = W(app) + ' | ' + SITE.name;
     const r = await get('/api/duplicateentities');
     if (!r) return appHead(app) + empty(Tx('SayThisAppCouldNotBeRead', "This {app} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));

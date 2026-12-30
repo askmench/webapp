@@ -42,7 +42,7 @@
       + (j.kept || !timed ? '' : '<section class="lviews"><h3 class="lvh">' + icon('clock') + '<span>' + Hx('SayTurnsSinceThisServerStarted', "Turns since this server started") + '</span></h3>'
           + (j.log.length ? '<ul class="lvl bgturns">' + j.log.slice(0, 12).map(bgTurn).join('') + '</ul>' : '<p class="dim lnone">' + Hx('SayNoneYet39id', "None yet.") + '</p>') + '</section>');
   }
-  const bgAbout = () => '<p class="say">' + esc((word('BackgroundView') || {}).about || '') + '</p>';
+  const bgAbout = () => '<p class="say">' + esc(ofItself('BackgroundView')) + '</p>';
   const bgTile = (label, value, sub, bad, href) => '<div class="bgt' + (bad ? ' bad' : '') + '"><small>' + label + '</small><b>' + (href ? '<a href="' + esc(href) + '">' + value + '</a>' : value) + '</b><span>' + sub + '</span></div>';
   function bgHTML(r) {
     const s = r.server || {}, L = r.loops, mb = v => n(Math.round((Number(v) || 0) / 1048576));

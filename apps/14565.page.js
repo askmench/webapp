@@ -8,7 +8,7 @@
   const heroFacts = () => (SITE.facts || []).length ? '<p class="hfacts">' + SITE.facts.map(f => '<a class="hfact" href="' + esc(f.intent ? '/' + f.intent : '/@' + f.handle) + '"><span>' + esc(f.name) + '</span><b>' + esc(f.value) + '</b></a>').join('') + '</p>' : '';
   const grove = { path: null, grown: false, stop: null };      // where the reader is in the tree of the home page
   function groveHtml(forest) {
-    const hint = (word('HomeTree') || {}).about || '', more = word('LearnMore');
+    const hint = ofItself('HomeTree'), more = word('LearnMore');
     return '<section class="grove' + (ME ? ' brief' : '') + '" id="grove">'
       + '<div class="hero"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts()
       + '<div class="go">' + (more && LEGEND.about ? '<a class="btn" href="' + appOn('doc', LEGEND.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div></div></div>'
@@ -20,7 +20,7 @@
     const box = sec && sec.querySelector('.canopy'), trail = sec && sec.querySelector('.trail'), svg = box && box.querySelector('svg');
     if (!box || !svg) return;
     if (grove.stop) grove.stop();
-    const P = forest.intents, hint = (word('HomeTree') || {}).about || '', calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches, NS = 'http://www.w3.org/2000/svg';
+    const P = forest.intents, hint = ofItself('HomeTree'), calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches, NS = 'http://www.w3.org/2000/svg';
     const kids = path => path.length ? ((P[path[path.length - 1]] || { next: [] }).next.filter(t => P[t] && !path.includes(t))) : forest.roots.filter(t => P[t]);
     const ok = path => Array.isArray(path) && path.every((t, i) => kids(path.slice(0, i)).includes(t));
     let path = ok(grove.path) ? grove.path : forest.roots.length === 1 ? [forest.roots[0]] : [];      // a site with one pinned intent opens on it

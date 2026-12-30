@@ -30,15 +30,13 @@
     history.replaceState = (st, t, u) => swap({ ...keep(st), [DEPTH]: depthNow() }, t, plain(u));       // the same page, under another address
     if (!(history.state && typeof history.state === 'object' && DEPTH in history.state) || /%40/.test(location.href)) swap({ [DEPTH]: 0, ...keep(history.state) }, '', plain(location.href)); }      // the first page of this load (a reload keeps what it had)
   // What things are called. A part of this page that stands for an entity on Mench (an app, a menu entry, a button)
-  // shows that entity's own name and cover. They arrive with the page and are read again whenever Mench changes.
-  let LEGEND = window.MENCH_WORDS || { words: {} };
+  // shows that entity's own name and cover. They arrive with the page and are read again whenever Mench changes (MENCH_MARK: as it was when the page was sent).
+  let LEGEND = window.MENCH_WORDS || { words: {} }; LEGEND.mark = window.MENCH_MARK || '';
+  // What an app's own parts alone name comes at the beginning of its code (told in pageparts.js): its words, its menus. What the page knows already stays: it may have read it anew since
+  const tell = own => { for (const k of Object.keys(own)) LEGEND[k] = { ...own[k], ...LEGEND[k] }; };
   const word = handle => (LEGEND.words || {})[String(handle).toLowerCase()] || menuNode(handle);      // (an entry of a menu is named by its tree, below)
   const W = handle => (word(handle) || {}).name || handle;   // the name Mench gives it; its handle when Mench does not have it
-  // A menu made of the entities of one list on Mench stands in the order of that list's followers (LEGEND.under, read on
-  // the server with listorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
-  // menu. What the list does not hold comes after what it holds, as this code has it.
-  const inOrder = (list, items, keyOf = x => x) => { const at = new Map(((LEGEND.under || {})[String(list).toLowerCase()] || []).map((k, i) => [k, i]));
-    return items.map((x, i) => [x, at.has(String(keyOf(x)).toLowerCase()) ? at.get(String(keyOf(x)).toLowerCase()) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
+  const ofItself = handle => (word(handle) || {}).about || '';      // what it says of itself: the first line of its description. Of a name written out here, since the page is told it of no other
   // A menu of several levels is a tree of entities on Mench (apps/7748583.js). LEGEND.tree holds each tree whole, as Mench
   // has it now. menuKids(key) is what stands under one of its entries, in the order of that entry's followers: [{ k, id,
   // handle, name, cover, about, kids }], where `k` is the handle the entry was born with, in lower case, for an entry this
@@ -56,9 +54,8 @@
   };
   const menuKids = key => (menuNode(key) || {}).kids || [];
   const longest = what => (LEGEND.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, as Mench says (server.js, LENGTHS)
-  // (a page the server of before a deploy sent, read by this script: it has not every menu, so they are asked for once, now)
-  const menusWhole = l => !!(l && l.tree && l.tree.months && l.tabs);
-  if (!menusWhole(LEGEND)) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEGEND)) { LEGEND = l; saidIn(); } }).catch(() => {});
+  // (a page the server of before a deploy sent, read by this script: it was told in another way, so all of it is asked for once, now)
+  if (!LEGEND.mark) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (l && l.tree && !LEGEND.mark) { LEGEND = l; saidIn(); } }).catch(() => {});
   // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in Mench's order:
   // each { key, name, cover, about, handle }. `key` is what this code calls the choice (apps/7748583.js says it once, where the
   // entry is declared), so the code decides by the key and says the name. An entity somebody placed under the menu on

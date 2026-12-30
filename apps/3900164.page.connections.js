@@ -34,7 +34,7 @@
     : pmsLineIn(r, nu) ? '' : Hx('SayItAnswersWhatIsAnsweredOnMenchSwitchThatOnFi0ruw', "it answers what is answered on {Mench}: switch that on first");
   const pmsLines = c => {
     const r = pmsNums.get(c.handle.toLowerCase()), h = esc(c.handle);
-    const head = '<p class="pmsev">' + pic('PMSLines', 'comment') + '<b>' + esc(W('PMSLines')) + '</b><span class="dim">' + (r ? (r.numbers.length === 1 ? Hx('Say1Number5b74', "1 number") : Hx('SayNumbers3wde', "{} numbers", n(r.numbers.length))) : esc((word('PMSLines') || {}).about || '').split('. ')[0] + '.') + '</span>'
+    const head = '<p class="pmsev">' + pic('PMSLines', 'comment') + '<b>' + esc(W('PMSLines')) + '</b><span class="dim">' + (r ? (r.numbers.length === 1 ? Hx('Say1Number5b74', "1 number") : Hx('SayNumbers3wde', "{} numbers", n(r.numbers.length))) : esc(ofItself('PMSLines')).split('. ')[0] + '.') + '</span>'
       + '<button type="button" class="u" data-pmsnums="' + h + '">' + (r ? Hx('SayReadAgain', "Read again") : Hx('SayShowItsNumbers', "Show its numbers")) + '</button></p>';
     if (!r) return '<div class="pmsnum">' + head + '</div>';
     const wa = r.app === 'whatsapp', may = r.may || {}, sw = !!may.switch && !!may.read;
@@ -276,7 +276,7 @@
     const tagList = '<datalist id="pmsocctags">' + r.tags.map(t => '<option value="' + esc(t.name) + '">').join('') + '</datalist>';
     const none = pmsOcc.tag && !r.shown ? '<p class="hint">' + Hx('SayNoListingHasTheTagTheTagsTheyHave7519', "No {listing} has the tag {}{}. The tags they have:", '<b>' + esc(pmsOcc.tag) + '</b>', pmsOcc.syncing ? ' ' + Hx('SayAndIsSyncing55vh', "and is syncing") : '') + '</p><div class="pmschips">'
       + r.tags.slice(0, 60).map(t => '<button type="button" class="pmschip" data-pmsocctag="' + esc(t.name) + '">' + icon('tag') + esc(t.name) + ' <small>' + n(t.pricing + t.pms) + '</small></button>').join('') + '</div>' : '';
-    dialog(W('PMSOccupancy'), pic('PMSOccupancy', 'chart-bar'), '<p class="hint">' + esc((word('PMSOccupancy') || {}).about || '') + '</p>'
+    dialog(W('PMSOccupancy'), pic('PMSOccupancy', 'chart-bar'), '<p class="hint">' + esc(ofItself('PMSOccupancy')) + '</p>'
       + '<div class="pmsoccq"><input class="field" type="search" name="tag" list="pmsocctags" value="' + esc(pmsOcc.tag) + '" placeholder="' + Hx('SayAnyTag', "Any tag") + '" aria-label="' + esc((r.fields.ListingTags || {}).name || Tx('SayTag', "Tag")) + '" autocomplete="off">' + tagList
       + '<label class="pmsoccs"><input type="checkbox" name="syncing"' + (pmsOcc.syncing ? ' checked' : '') + '> ' + Hx('SaySyncingOnly', "Syncing only") + '</label><button type="submit" class="btn small">' + Hx('SayShow', "Show") + '</button>'
       + '<button type="button" class="btn small line" data-pmsoccfresh title="' + Hx('SayAskEachPricingToolAgainNow', "Ask each pricing tool again now") + '">' + icon('redo') + '</button></div>'
@@ -504,7 +504,7 @@
     $('dlg').close();
   });
   function pmsCompanyOpen(handle, name) {
-    dialog(W('PMSCompanyOf') + ': ' + name, coverIcon((word('PMSCompanyOf') || {}).cover, 'user'), '<p class="hint">' + esc((word('PMSCompanyOf') || {}).about || '') + '</p>' + pmsCompanyField() + dlgEnd(W('PMSCompanyOf')), { pmscoform: handle });
+    dialog(W('PMSCompanyOf') + ': ' + name, coverIcon((word('PMSCompanyOf') || {}).cover, 'user'), '<p class="hint">' + esc(ofItself('PMSCompanyOf')) + '</p>' + pmsCompanyField() + dlgEnd(W('PMSCompanyOf')), { pmscoform: handle });
     const q = document.querySelector('#dlg [data-pmscoq]'); if (q) q.focus();
   }
   document.addEventListener('submit', async e => {

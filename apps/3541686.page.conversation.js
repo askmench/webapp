@@ -243,7 +243,7 @@
   const callRead = async (chat, whom) => {
     let mine = ''; try { mine = localStorage.getItem('menchMyPhone') || ''; } catch (err) { /* a browser that keeps nothing */ }
     if (!mine) mine = ((await get('/api/msg/phone').catch(() => null)) || {}).phone || '';
-    return dialog(W('PMSCall') + (whom ? ' ' + whom : ''), pic('PMSCall', 'microphone'), '<p class="hint">' + esc((word('PMSCall') || {}).about || '') + '</p>'
+    return dialog(W('PMSCall') + (whom ? ' ' + whom : ''), pic('PMSCall', 'microphone'), '<p class="hint">' + esc(ofItself('PMSCall')) + '</p>'
       + fl('incallmy', Tx('SayYourOwnPhoneNumber', "Your own phone number"), '<input class="field" id="incallmy" name="my" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 604 555 0123" value="' + esc(mine) + '" required>', Hx('SayWithItsCountryCodeItIsKeptForYourNextCallAnd7f49', "With its country code. It is kept for your next call, and never shown to them."))
       + dlgEnd(W('PMSCall')), { incallform: chat });
   };
@@ -256,7 +256,7 @@
       const r = await get('/api/msg/froms').catch(() => null), srcs = (r && r.sources) || [];
       fresh.disabled = false;
       if (!srcs.length) return toast(Tx('SayNoneOfYourPhoneConnectionsMaySendATextYetInC8oxb', "None of your phone {connections} may send a text yet. In {Connectors}, give one {Read and write} for {}", W('PMSTexts')));
-      return dialog(W('PMSNewThread'), pic('PMSNewThread', 'comment'), '<p class="hint">' + esc((word('PMSNewThread') || {}).about || '') + '</p>'
+      return dialog(W('PMSNewThread'), pic('PMSNewThread', 'comment'), '<p class="hint">' + esc(ofItself('PMSNewThread')) + '</p>'
         + fl('intfrom', Tx('SayFrom', "From"), '<select class="field" id="intfrom" name="from">' + srcs.map(x => x.numbers.map(nu => '<option value="' + esc(x.connection + ' ' + nu.number) + '">' + esc(nu.number + (nu.name && nu.name !== nu.number ? ' · ' + nu.name : '') + ' · ' + x.name) + '</option>').join('')).join('') + '</select>')
         + fl('intto', Tx('SayTo', "To"), '<input class="field" id="intto" name="to" type="tel" inputmode="tel" autocomplete="off" placeholder="+1 604 555 0123" required>', Hx('SayAPhoneNumberWithItsCountryCode0bey', "A phone number, with its country code."))
         + fl('inttext', Tx('SayText', "Text"), '<textarea class="field" id="inttext" name="text" rows="4" maxlength="1600" required></textarea>')

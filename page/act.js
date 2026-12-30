@@ -1,6 +1,6 @@
   // https://mench.com/@14980 Dropdowns
   async function websiteAsk() {
-    const d = dialog(W('VerifyWebsite') || Tx('SayVerifyMyWebsite', "Verify my website"), pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
+    const d = dialog(W('VerifyWebsite') || Tx('SayVerifyMyWebsite', "Verify my website"), pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc(ofItself('VerifyWebsite')) + '</p>'
       + fl('wsdomain', Tx('SayYourDomain', "Your {domain}"), '<input class="field" id="wsdomain" name="domain" placeholder="' + Hx('SayExampleCom8car', "example.com") + '" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
       + '<div id="wshow"></div></div>' + dlgEnd(Tx('SayNext', "Next")), { website: '1' });
     return d;
@@ -45,7 +45,7 @@
     if (does.startsWith('walk:')) return late('focusOpen', String(c.intent).replace(/^#/, ''), '', does.slice(5));
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
-      const d = dialog(W('DownloadMyData') || Tx('SayDownloadMyData', "Download my data"), pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
+      const d = dialog(W('DownloadMyData') || Tx('SayDownloadMyData', "Download my data"), pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc(ofItself('DownloadMyData')) + '</p>'
         + '<div class="dlrow"><a class="btn" href="/api/export.json" download>' + Hx('SayEverythingAsJSON8pl7', "Everything, as JSON") + '</a><a class="btn line" href="/api/export.md" download>' + Hx('SayMyIntentsAsMarkdown1i7s', "My {intents}, as Markdown") + '</a></div>'
         + '<p class="dim small">' + Hx('SayPrivateIntentsAreOpenedForYouInTheFileSoKeep4x7b', "Private {intents} are opened for you in the file, so keep it somewhere safe.") + '</p>' + dlgEnd(''));
       return d;

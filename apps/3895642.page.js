@@ -39,4 +39,4 @@
     if (b.hasAttribute('data-ai')) late('aiOpen', handle, true);
     else if (route()[0] === 'entity') render();
   }, true);
-  views.suggest = async () => { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; };
+  views.suggest = async () => { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc(ofItself('WhoToFollow')) + '</p><section class="sugg page" id="suggpage"></section>'; };

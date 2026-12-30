@@ -62,4 +62,4 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
 
 ## The page
 
-- `pageparts.js` the page's parts as they are sent: what every page shares, and each app's own by itself (above, and `docs/site.md`).
+- `pageparts.js` the page's parts as they are sent: what every page shares, and each app's own by itself, with the styles and the names of Mench that it alone uses (above, and `docs/site.md`).

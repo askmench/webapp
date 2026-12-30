@@ -20,6 +20,8 @@
 //
 // The styles are parted in the same way: web/styles.css is what every page shares, and apps/<id>.css what an app's own parts
 // alone draw, which comes with that app's code as /app.<id>.css (sheets.test.js says which of them a style belongs in).
+// So is what Mench says, the words and the menus a page is drawn with: what one app's own parts alone name comes at the beginning
+// of its code (told).
 //
 // Every part keeps the two spaces its lines begin with, and what is sent keeps every line where it was, so a line of
 // /app.js or of /app.<id>.js is a line of a part.
@@ -124,23 +126,47 @@ function map(root = __dirname) {
      shared()     the version of what every page shares
      viewOf(born) the view that stands for an app, by the handle its entity was born with (APP_VIEWS in page/start.js)
      address(id)  where the page asks for an app's own code: by the version it knows, so a browser keeps it for as long as that app's code stays as it is. (…, 'css') its styles: the server says the colors of now after it */
-let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, code: string, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
+let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, code: string, names?: { by: Map<string, string>, about: Set<string> }, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
+/** @returns {NonNullable<typeof made>} */
 function now() {
   const own = new Set(styled()), mark = process.env.MENCH_DEV ? [...files(), ...scripts(), ...[...own].map(sheetOf), 'page/order.json', 'page/needs.json'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs).join() : '';
   if (made && made.mark === mark) return made;
   const its = map(), sent = new Map(), v = /** @type {Record<string, string>} */ ({}), keep = (/** @type {string} */ id, /** @type {string} */ text) => { sent.set(id, Buffer.from(text)); v[id] = version(own.has(id) ? text + read(sheetOf(id)) : text); };
   for (const id of ['', ...apps()]) {
     const text = bare(partsOf(id).map(f => read(f)).join('')), does = Object.keys(its.calls).filter(name => its.calls[name] === id);
-    keep(id, !id ? text : "'use strict'; " + text + "came('" + id + "', { " + does.join(', ') + ' });\n');
+    keep(id, !id ? text : BEGINS + text + "came('" + id + "', { " + does.join(', ') + ' });\n');
   }
   for (const f of scripts()) { const id = f.slice(5, -3); keep(id, bare(read(f)) + "came('" + id + "', {});\n"); }
   const views = new Map([...(/const APP_VIEWS = \{([^}]*)\}/.exec(read('page/start.js')) || ['', ''])[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[2].toLowerCase(), m[1]]));
   const { '': code, ...rest } = v; return (made = { mark, sent, views, code, said: { v: rest, css: [...own], ...its } });
 }
-const sent = (id = '') => /** @type {Buffer} */ (now().sent.get(id)), said = () => now().said, shared = () => now().code;
+const BEGINS = "'use strict'; ";      // the first words of an app's code, on the line its first part begins on
+/** `words`: what the app names of Mench and no other does (told), as the server writes it: at the beginning, on the first line, so every line stays where it was @param {string} [id] @param {Buffer} [words] */
+const sent = (id = '', words) => { const all = /** @type {Buffer} */ (now().sent.get(id)); return words && all ? Buffer.concat([Buffer.from(BEGINS), words, all.subarray(BEGINS.length)]) : all; };
+const said = () => now().said, shared = () => now().code;
 const viewOf = (/** @type {string} */ born) => now().views.get(String(born).toLowerCase());
 const address = (/** @type {string} */ id, kind = 'js') => '/app.' + id + '.' + kind + '?v=' + said().v[id];
-module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, address, parts, where, sentAt };
+// Who says each name in the code, in lower case, read once: `by` name → '' where a shared part does or the parts of several apps, the id of the app whose parts alone do. `about`: the ones a part asks what they say of themselves (ofItself, page/start.js)
+function names() {
+  const at = now(); if (at.names) return at.names;
+  const by = new Map(), about = new Set(); for (const [id, code] of at.sent) { const app = id.split('.')[0], text = code.toString(); for (const n of new Set(text.toLowerCase().match(/[a-z][a-z0-9_]*/g))) { const had = by.get(n); by.set(n, had === undefined || had === app ? app : ''); } for (const m of text.matchAll(/\bofItself\('(\w+)'\)/g)) about.add(m[1].toLowerCase()); }
+  return (at.names = { by, about });
+}
+/* What Mench says (LEGEND, legendRead in server.js), divided as the code is: { every, own }. `every` is told to every page, `own` (app → what) comes with the code of an app, since its own parts alone name it.
+     words   by the handle each was born with: its handle, its name and its icon, and what it says of itself where a part asks for that. An icon is its handle and its cover, and every page has them all
+     tree    the menus, in the same way
+     lists   what the window New offers, which comes with it (WRITING)
+   A name that no part says is told to nobody. `always`: the ones every page needs though no part spells them: the rows of tabs, the apps whose page is said on Mench */
+const WRITING = '44403';
+/** @param {any} data @param {Iterable<string>} [always] */
+function told(data, always = []) {
+  const { by, about } = names(), keep = new Set([...always].map(k => k.toLowerCase())), own = /** @type {Map<string, any>} */ (new Map([[WRITING, { lists: data.lists }]])), every = { ...data, words: {}, tree: {}, lists: undefined, mark: undefined };
+  const put = (/** @type {string} */ kind, /** @type {string} */ k, /** @type {any} */ x) => { const app = keep.has(k) || /^icon/.test(k) ? '' : by.get(k); if (app === undefined) return; if (app && !own.has(app)) own.set(app, {}); const at = app ? own.get(app) : every; (at[kind] = at[kind] || {})[k] = x; };
+  for (const [k, w] of Object.entries(data.words)) put('words', k, /^icon/.test(k) ? { handle: w.handle, cover: w.cover } : { handle: w.handle, name: w.name, cover: w.cover, about: about.has(k) ? w.about : undefined });
+  for (const [k, t] of Object.entries(data.tree)) put('tree', k, t);
+  return { every, own };
+}
+module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, address, names, told, parts, where, sentAt };
 
 if (require.main === module) {
   const arg = process.argv[2] || '', all = parts();

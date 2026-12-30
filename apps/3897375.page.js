@@ -12,7 +12,7 @@
   const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', tab: '', past: null, span: '', moved: false, draft: new Map(), menu: null, pop: null, focusAdd: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // open: the task its window is on, tab, past, span: which of its tabs, what happened to it, and which stretch of its time is being changed (3897375.page.task.js); add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on Mench: Finished and
   // Cancelled, in the order they stand in there. Until Mench lists them, those two.
-  const doneStates = () => { const l = (LEGEND.under || {}).completedtasks || [], k = menuChoices('TaskStatus').map(e => e.key), s = l.map(h => k.find(x => x.toLowerCase() === h)).filter(Boolean); return s.length ? s : ['Finished', 'Cancelled']; };
+  const doneStates = () => { const s = menuChoices('CompletedTasks').map(e => e.key); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
   // one about a home, such as its cleaning, has a button for each report that can be made of it, which opens that report's window over this one, with the home already chosen (apps/7938657.page.reports.js)

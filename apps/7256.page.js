@@ -24,7 +24,7 @@
   }
   function searchGuide() {
     guideFresh();
-    const site = SITE.handle || 'MENCH', other = ((LEGEND.lists || {}).ai || {}).handle || site, intent = guideNames.intent, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
+    const site = SITE.handle || 'MENCH', other = H('AIApps'), intent = guideNames.intent, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
     const say = Tx('SaySocialNetwork8y3i', "social network");
     return '<section class="sguide" aria-label="' + esc(W('SearchGuide')) + '"><h2>' + icon('search') + '<span>' + esc(W('SearchGuide')) + '</span></h2>'

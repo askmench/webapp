@@ -60,14 +60,14 @@ const ID = {
 /* The entities whose names the page shows (server.js, WORDS), by what its code calls each: the ones above, and those it only names. One made since is
    a name in WORDS itself, with a 0 for its number. */
 const WORDS = {
-  Superpowers: ID.SUPERPOWERS, AllAIAgents: ID.TOP_MODELS, AppViewed: ID.SEEN_APP, Messages: 3541686, AIApps: ID.AI_APPS, Media: 12524, FileUpload: ID.FILE, Image: ID.IMAGE,
+  Superpowers: ID.SUPERPOWERS, AllAIAgents: ID.TOP_MODELS, Messages: 3541686, AIApps: ID.AI_APPS, Media: 12524, FileUpload: ID.FILE, Image: ID.IMAGE,
   Video: ID.VIDEO, Search: 7256, stats: ID.STATS, login: 4269, logout: 7291, apps: ID.APPS, NewIdea: 44403, NewEntity: 42819, username: ID.NAME_MAX, entityhandle: 32338, EntityBio: 3423966,
   IdeaEditor: ID.INTENT_EDITOR, EntityEditor: ID.ENTITY_EDITOR, SeeMore: 14538, interactions: ID.INTERACTIONS, history: ID.HISTORY, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: ID.START,
-  Skip: ID.SKIP, Required: ID.REQUIRED, TreeMap: ID.TREE_MAP, Youre100Done: 14730, Back: 12991, Save: ID.SAVE, ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: ID.EMAIL,
-  Phone: ID.PHONE, Undiscovered: 43010, Subscriber: ID.ENTITY_NOTIFY, intents: ID.INTENT, entities: ID.ENTITY, nodes: ID.NODES, links: ID.LINKS, removal: ID.REMOVAL, memory: 4527, Followings: ID.FOLLOWINGS,
+  Skip: ID.SKIP, Required: ID.REQUIRED, TreeMap: ID.TREE_MAP, Youre100Done: 14730, Back: 12991, Save: ID.SAVE, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: ID.EMAIL,
+  Phone: ID.PHONE, intents: ID.INTENT, entities: ID.ENTITY, nodes: ID.NODES, links: ID.LINKS, removal: ID.REMOVAL, memory: 4527, Followings: ID.FOLLOWINGS,
   Followers: ID.FOLLOWERS, Views: ID.VIEWS, Mentions: ID.MENTIONS, Ideas: ID.IDEAS, Follows: ID.FOLLOWS, Quoted: ID.REPLIES, Quotes: ID.REFERENCES, entitycover: 6198, interactionvalue: ID.INTERACTION_VALUE,
   interactionnumber: ID.INTERACTION_NUMBER, interactiontype: ID.INTERACTION_TYPE, interactionup: ID.INTERACTION_UP, interactiondown: ID.INTERACTION_DOWN, ApplyChanges: 14039, EntityAdd: 14421, Updated: 14424,
-  LinkEntity: 26013, Unlink: ID.UNLINK, DeleteIdea: ID.DELETE_INTENT, EntityDeleted: ID.DELETE_ENTITY, FilterBy: 32599, SortBy: 32598, ExcludesAny: ID.EXCLUDES_ANY, VoteUp: ID.LIKE, Follow: ID.FOLLOW,
+  LinkEntity: 26013, Unlink: ID.UNLINK, FilterBy: 32599, SortBy: 32598, ExcludesAny: ID.EXCLUDES_ANY, VoteUp: ID.LIKE, Follow: ID.FOLLOW,
   Subscribe: ID.SUBSCRIBE, Mute: ID.MUTE, Block: ID.BLOCK, ReportEntity: ID.REPORT_ENTITY, ReportIntent: ID.REPORT_INTENT, PublicReply: ID.REPLY, CommunityNotes: ID.WARNING
 };
 const CALLED = {
