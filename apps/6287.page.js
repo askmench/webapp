@@ -4,7 +4,8 @@
 
      The tabs are what there is (@AppsTabs): the connectors, the views, the skills and the loops. It opens on the first. Under them stands one line that narrows any of them. All of it holds from tab to tab, as long as it means something there:
        how it stands    every one; those in use; those that ask for their member; and, while there are any, those somebody or an AI model suggests, which wait for a yes (@AppStatuses)
-       its category     of a connector the group it is in, of a view its kind; of a skill or a loop that of the app it is for, or the space it belongs to
+       its category     of a connector the group it is in, of a view its kind; of a skill or a loop that of the app it is for, or the space it belongs to. First stand the industries (@AppIndustries), such as hospitality: each holds
+                        categories and single apps of any kind, so it goes from tab to tab with its reader
        what is typed    in the names and the descriptions
      The first two stand in the address (?status=, ?category=).
 
@@ -18,8 +19,8 @@
   const st = { part: '', status: '', group: '', q: '', open: new Set(), shown: 0, holds: false, wait: 0 };      // the tab, what narrows it, what stands open in it, and how many are drawn; holds: the page is opened from a tab of its own, so what narrows it stays
   const stFresh = s => !!s.data && s.who === (ME ? ME.id : 0), stBatch = 60;
   async function stRead() {
-    const r = await get('/api/apps'), group = new Map((r.groups || []).map(g => [g.handle, g.name])); r.all = r.apps || [];
-    for (const x of r.all) x.find = low([x.name, x.handle, x.about, group.get(x.group), ...x.does.map(stOne)].filter(Boolean).join(' '));
+    const r = await get('/api/apps'), group = new Map((r.groups || []).map(g => [g.handle, g.name])), trades = (r.groups || []).filter(g => g.holds).map(g => [g.handle, new Set(g.holds)]); r.all = r.apps || [];
+    for (const x of r.all) { x.at = [x.group, ...trades.filter(([, of]) => of.has(x.group) || of.has(x.handle)).map(([h]) => h)]; x.find = low([x.name, x.handle, x.about, ...x.at.map(h => group.get(h)), ...x.does.map(stOne)].filter(Boolean).join(' ')); }
     Object.assign(stApps, { data: r, at: Date.now(), who: ME ? ME.id : 0 }); appShelf = new Map(r.all.map(x => [low(x.handle), x])); return r;
   }
   /* ---------- what stands in a tab ---------- */
@@ -28,8 +29,10 @@
   const stInUse = x => !!x.n || !!x.used;      // a connector the reader is connected to, whether it works or asks for them (`bad`: how many do: a sign-in to finish, a key refused, a reading that failed); and a view they opened lately, which the server knows by the app each interaction says. The left menu says how many there are beside Apps
   const stWords = () => low(st.q).trim().split(/\s+/).filter(Boolean), stFits = (x, words) => words.every(w => x.find.includes(w));
   const stIn = (x, part) => !part || x.does.some(d => ST[d] === part), stIs = (x, status) => !status || (status === 'active' ? stInUse(x) : status === 'attention' ? !!x.bad : false);
-  const stList = (part, { status = '', group = '', words = [] } = {}) => stApps.data.all.filter(x => stOpen(x) && stIn(x, part) && stIs(x, status) && (!group || x.group === group) && stFits(x, words));
+  const stAt = (x, group) => (x.at || [x.group]).includes(group);      // whether it stands in a category: its own, or an industry that holds it or its category
+  const stList = (part, { status = '', group = '', words = [] } = {}) => stApps.data.all.filter(x => stOpen(x) && stIn(x, part) && stIs(x, status) && (!group || stAt(x, group)) && stFits(x, words));
   const stBy = () => ({ status: st.status, group: st.group, words: stWords() });      // what narrows the tab in front
+  const stEach = () => ({ ...stBy(), group: stApps.data.groups.some(g => g.holds && g.handle === st.group) ? st.group : '' });      // and what narrows every tab: how something stands, what is typed, and an industry. A category is of one kind of them, and narrows none but the tab in front
   const stSkills = x => (x.skills || 0) + skOf(x.handle);      // how many skills an app has: its own, and those of the reader's spaces, of Mench and among the loops that work on it
   // In the order they are looked for: where something is typed, what is typed first in the name first. Then what asks for its member, what is in use, the views, the AI agents, which do the most, and every other connector by how much can be done with it
   function stSort(list) {
@@ -39,7 +42,7 @@
   }
   // how many a tab holds, with these things narrowing it
   const stCount = (part, by) => (by.status === 'suggested' ? skWaits(part, by).length : stIntents(part) ? skCount(part, by) : stList(part, by).length);
-  const stNums = (by = { status: st.status, words: stWords() }) => { for (const e of partsOf('apps')) partNums[e.key] = stIntents(e.key) && !stFresh(skKnown) && (ME || e.key === 'loops') ? undefined : stCount(e.key, by); };      // (a tab says how many of its own stand so and hold what is typed: both hold from tab to tab. A category is of one kind of them, and narrows none but the tab in front. Whoever is not signed in is told how many skills the apps have)
+  const stNums = (by = stEach()) => { for (const e of partsOf('apps')) partNums[e.key] = stIntents(e.key) && !stFresh(skKnown) && (ME || e.key === 'loops') ? undefined : stCount(e.key, by); };      // (a tab says how many of its own fit what narrows every tab. Whoever is not signed in is told how many skills the apps have)
 
   /* ---------- the line that narrows a tab ---------- */
   // A dropdown: `every` for all of it, then its choices, [value, name, how many fit what narrows the list besides], under a title for each kind of them where there are several
@@ -47,10 +50,11 @@
     const some = kinds.filter(k => k.of.length), one = ([v, name, k]) => '<option value="' + esc(v) + '"' + (v === st[what] ? ' selected' : '') + '>' + esc(name) + (k ? ' (' + n(k) + ')' : '') + '</option>';
     return '<label class="cnpick"><select data-stpick="' + what + '" aria-label="' + label + '"><option value="">' + every + '</option>' + some.map(k => (some.length > 1 && k.name ? '<optgroup label="' + esc(k.name) + '">' + k.of.map(one).join('') + '</optgroup>' : k.of.map(one).join(''))).join('') + '</select>' + icon('chevron-down') + '</label>';
   }
-  // The categories a tab has anything of, each with how many of it fit: [{ name, of: [[handle, name, how many]] }]
+  // The categories a tab has anything of, each with how many of it fit: [{ name, of: [[handle, name, how many]] }]. An industry comes first, the whole of it and then each category it holds, which is not said again among the others
   function stGroups(part) {
-    const by = { status: st.status, words: stWords() }, of = list => list.filter(g => stCount(part, { group: g.handle })).map(g => [g.handle, g.name, stCount(part, { ...by, group: g.handle })]), its = views => of(stApps.data.groups.filter(g => !!g.views === views));
-    return [...(stIntents(part) ? [{ name: Tx('SayYourSpaces', "Your {spaces}"), of: of(skSpacesOf()) }] : []), ...(part === 'views' ? [] : [{ name: W('PMSImporter'), of: its(false) }]), ...(part === 'pms' ? [] : [{ name: W('AppViews'), of: its(true) }])];
+    const all = stApps.data.groups, trades = all.filter(g => g.holds), held = new Set(trades.flatMap(g => g.holds)), by = { status: st.status, words: stWords() };
+    const of = list => list.filter(g => stCount(part, { group: g.handle })).map(g => [g.handle, g.holds ? Tx('SayAllOf7qea', "All of {}", g.name) : g.name, stCount(part, { ...by, group: g.handle })]), its = views => of(all.filter(g => !g.holds && !!g.views === views && !held.has(g.handle)));
+    return [...trades.map(t => ({ name: t.name, of: of([t, ...t.holds.map(h => all.find(g => g.handle === h)).filter(Boolean)]) })), ...(stIntents(part) ? [{ name: Tx('SayYourSpaces', "Your {spaces}"), of: of(skSpacesOf()) }] : []), ...(part === 'views' ? [] : [{ name: W('PMSImporter'), of: its(false) }]), ...(part === 'pms' ? [] : [{ name: W('AppViews'), of: its(true) }])];
   }
   // How something may stand, beside every one, each with how many do. What is suggested is there while there is any, or while it is what is looked at
   function stPicks(part) {
@@ -92,7 +96,7 @@
   function stNone(part) {
     const words = stWords(), others = partsOf('apps').filter(e => e.key !== part && partNums[e.key]);
     if (words.length) return '<div class="appnone dim"><p>' + (part === 'skills' ? Hx('SayNoSkillHoldsThoseWords121o', "No {skill} holds those words.") : part === 'loops' ? Hx('SayNoLoopHoldsThoseWords0b1m', "No {loop} holds those words.") : Hx('SayNoAppIsCalledThat381n', "No {app} is called that.")) + '</p><p class="stelse">'
-      + (st.status || st.group ? '<button type="button" class="btn small line" data-stclear>' + Hx('SaySearchEverythingHere', "Search everything here") + '</button>' : '') + others.map(e => '<a class="btn small line" data-keep data-sttab href="' + esc(stUrl(e.key, { status: st.status })) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</p></div>';
+      + (st.status || st.group ? '<button type="button" class="btn small line" data-stclear>' + Hx('SaySearchEverythingHere', "Search everything here") + '</button>' : '') + others.map(e => '<a class="btn small line" data-keep data-sttab href="' + esc(stUrl(e.key, stEach())) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</p></div>';
     if (st.status === 'attention') return empty(Tx('SayNothingNeedsYou', "Nothing needs you"), part === 'loops' ? Tx('SayEachLoopOfYoursDidItsWork9vbm', "Each {loop} of yours did its work.") : Tx('SayEachConnectionYouMadeWorks2lcf', "Each {connection} you made works."));
     if (st.status === 'active') return empty(Tx('SayNothingInUseYet', "Nothing in use yet"), Tx('SayConnectAnAppOrOpenAViewAndItIsHere8wog', "Connect {an app}, or open {a view}, and it is here."));
     return empty(Tx('SayNoAppsYet', "No {apps} yet"), Tx('SayAppsWillBeListedHereAsTheyOpen1pvy', "{Apps} will be listed here as they open."));

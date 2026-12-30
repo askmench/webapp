@@ -23,8 +23,8 @@
   const skOf = h => (skKnown.by.get(low(h)) || {}).n || 0, skLoopsOf = x => (skKnown.by.get(low(x.handle)) || {}).loops || 0, skAll = () => (stFresh(skKnown) ? skKnown.data.all : []);
   const skFor = x => (x.tags || []).filter(k => k[0] === '@').map(k => appShelf.get(low(k.slice(1)))).filter(Boolean), skSpacesOf = () => (stFresh(skKnown) ? skKnown.data.spaces : []);      // the apps one is about; the spaces of the reader that have skills
   const skOne = (x, part) => (part === 'loops') === skIsLoop(x);      // whether one is listed in a tab: the loops, or the skills that are none
-  // whether one is of a category: of one of the reader's spaces, or for an app of that category. And how it stands: in place, or running; asking for somebody: a loop itself, or the app a skill is for
-  const skIn = (x, group) => !group || (x.in || []).includes(group) || skFor(x).some(a => a.group === group), skIs = (x, status) => !status || (status === 'active' ? skRuns(x) : status === 'attention' ? (skIsLoop(x) ? skWrong(x) : skFor(x).some(a => a.bad)) : false);
+  // whether one is of a category: of one of the reader's spaces, or for an app of that category or industry. And how it stands: in place, or running; asking for somebody: a loop itself, or the app a skill is for
+  const skIn = (x, group) => !group || (x.in || []).includes(group) || skFor(x).some(a => stAt(a, group)), skIs = (x, status) => !status || (status === 'active' ? skRuns(x) : status === 'attention' ? (skIsLoop(x) ? skWrong(x) : skFor(x).some(a => a.bad)) : false);
   const skList = (part, { status = '', group = '', words = [] }) => skAll().filter(x => !x.waits && skOne(x, part) && skIs(x, status) && skIn(x, group) && stFits(x, words));
   // what waits for a yes, in a tab: among the skills, the loops, or those for its apps. What was declined is no part of the number
   const skWaits = (part, { group = '', words = [] }, no = false) => skAll().filter(x => x.waits && skNo(x) === no && skIn(x, group) && stFits(x, words) && (stIntents(part) ? skOne(x, part) : x.waits.some(w => { const a = appShelf.get(low(w.space)); return !!a && stIn(a, part); })));
@@ -55,7 +55,7 @@
   // What is typed is looked for among all of them, for the number of the tab and for what stands in the list; and where nothing is, those of each app that stands open
   let skTurn = 0;
   async function skLook() {
-    const mine = ++skTurn, words = stWords(), wants = [skAskFor({ status: st.status, words }), ...(st.part === 'skills' ? [skAskFor(stBy())] : []), ...(st.part !== 'skills' || words.length ? [] : [...st.open].filter(k => k[0] === '@').map(k => ({ app: k.slice(1) })))].filter(Boolean); if (!ME || !stApps.data || !wants.length) return;
+    const mine = ++skTurn, words = stWords(), wants = [skAskFor(stEach()), ...(st.part === 'skills' ? [skAskFor(stBy())] : []), ...(st.part !== 'skills' || words.length ? [] : [...st.open].filter(k => k[0] === '@').map(k => ({ app: k.slice(1) })))].filter(Boolean); if (!ME || !stApps.data || !wants.length) return;
     if (skGot.size > 60) skGot.clear(); await Promise.all(wants.map(x => skAsk(x))); if (mine === skTurn && $('stbody')) stDraw();
   }
   const skWait = () => '<p class="stmore dim" role="status">' + icon('spinner') + ' ' + Hx('SayLooking64uq', "Looking…") + '</p>';
