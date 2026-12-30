@@ -77,6 +77,6 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Validation & Utilities** (@UtilityConnectors): Checking phone numbers, addresses and tax numbers, short links, QR codes and other small jobs.
 - **Energy, Climate & Devices** (@EnergyConnectors): Power, emissions, trees and connected devices.
 - **Languages & Translation** (@LanguageConnectors): Translating an app, a page or a phrase, and dictionaries.
-- **AI Agents** (@AIConnectors): What answers and works for you: every AI model Mench lists, connected with a key of your own, and the agents that bring Mench into their own app, such as Claude Code. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused.
+- **AI Models** (@AIConnectors): What answers and works for you: every AI model Mench lists, connected with a key of your own, and the programs that bring Mench into their own app, such as Claude Code. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused.
 
 #ConnectWhatYouUse
