@@ -27,7 +27,7 @@
   const tagHref = tag => chatHref(tag[0] === '@' ? tag : 'in:' + tag);      // of a row of the list: "@Ana+@Bo", or a hashtag
   // the conversation that opened, under the address it has today: a link from before may have led there by another, and one with its people in another order
   const chatSaid = key => { const to = chatHref(key); if (route()[0] !== 'messages' || decodeURIComponent(location.pathname) === decodeURIComponent(to)) return; msgSide.at = to; rowMark(); history.replaceState(null, '', to + location.search); };
-  // Beside the list a conversation has a column of its own, which scrolls by itself (web/styles.css): nothing that is opened or done in it moves the page or the list. On a phone, where one of
+  // Beside the list a conversation has a column of its own, which scrolls by itself (apps/3541686.css): nothing that is opened or done in it moves the page or the list. On a phone, where one of
   // the two is the page, the page scrolls. `talkBox`: that column, or null on a phone
   const talkBox = () => { const box = document.querySelector('#main .mmain'); return box && getComputedStyle(box).overflowY === 'auto' ? box : null; };
   // a conversation is shown from its newest message, at its end; and whether the reader is there

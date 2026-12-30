@@ -18,7 +18,7 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
 // A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, the tests of each, and what a test reads in place of Mench (<id>.<part>.test.json).
-const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.md)$/;
+const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.css|\.md)$/;
 const isTest = f => /\.test\.js$/.test(f), isPagePart = f => /^\d+\.page(\.[a-z0-9]+)?\.js$/.test(f) && !isTest(f);
 const apps = ls('apps').filter(f => f !== 'README.md');
 
@@ -33,7 +33,7 @@ test('every file of the code belongs to an entity on Mench, and says which by it
 });
 
 test('every file of apps/ is in the index, and the index names no file that is not there', () => {
-  const index = read('apps/README.md'), named = new Set([...index.matchAll(/`(\d+(?:\.[a-z0-9]+)*\.(?:json|js|md))`/g)].map(m => m[1]));
+  const index = read('apps/README.md'), named = new Set([...index.matchAll(/`(\d+(?:\.[a-z0-9]+)*\.(?:json|js|css|md))`/g)].map(m => m[1]));
   const missing = apps.filter(f => !named.has(f)), gone = [...named].filter(f => !apps.includes(f));
   assert.deepStrictEqual(missing, [], 'say in apps/README.md which app each of these is, and what the file is: ' + missing.join(', '));
   assert.deepStrictEqual(gone, [], 'apps/README.md names files that are not in apps/: ' + gone.join(', '));
@@ -72,7 +72,7 @@ const sources = [];
 test('a comment, and a page beside the code, says what the code does and why, and not who asked for it or on which day: the commit says that', () => {
   const day = '\\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)', asked = new RegExp('(?:Shervin|Since|Until|since|until|before|Before)[, ]+(?:(?:on|at) )?' + day + '|\\(' + day + '(?: \\d{4})?[,:)]|Shervin, (?:that day|\\d{1,2}[:.])');
   const odd = [];
-  for (const f of [...sources, 'web/styles.css']) { if (f === 'layout.test.js') continue;
+  for (const f of [...sources, 'web/styles.css', ...apps.filter(f => /\.css$/.test(f)).map(f => 'apps/' + f)]) { if (f === 'layout.test.js') continue;
     for (const m of read(f).matchAll(/\/\*[\s\S]*?\*\/|(?:^[ \t]*\/\/[^\n]*\n)+|[ \t]\/\/ [^\n]*/gm)) { const w = asked.exec(m[0].replace(/\s*\n\s*(?:\/\/)?\s*/g, ' ')); if (w) odd.push(f + ': "' + w[0] + ' ..."'); } }
   for (const f of [...ls('').filter(x => /\.md$/.test(x)), ...ls('docs').map(x => 'docs/' + x), ...ls('apps').filter(x => /\.md$/.test(x)).map(x => 'apps/' + x)]) read(f).split('\n').forEach((l, i) => { const w = asked.exec(l); if (w) odd.push(f + ', line ' + (i + 1) + ': "' + w[0] + ' ..."'); });
   assert.deepStrictEqual(odd, [], 'leave the day and the request to the message of the commit: ' + odd.slice(0, 12).join('; '));

@@ -1,0 +1,5 @@
+.ksadd { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.ksadd .ksrepo { flex: 1 1 220px; min-width: 0; width: auto; }
+.ksfile { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: none; }
+.ksurl { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; }
+.ksurl .field { flex: 1; min-width: 0; width: auto; }

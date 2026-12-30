@@ -18,6 +18,9 @@
 // would inside one function. What the page has to know for it (which app has which view, what is called of it and what it answers)
 // is read out of the parts themselves (map), but for one thing: page/needs.json, the apps that say one another's names.
 //
+// The styles are parted in the same way: web/styles.css is what every page shares, and apps/<id>.css what an app's own parts
+// alone draw, which comes with that app's code as /app.<id>.css (sheets.test.js says which of them a style belongs in).
+//
 // Every part keeps the two spaces its lines begin with, and what is sent keeps every line where it was, so a line of
 // /app.js or of /app.<id>.js is a line of a part.
 //
@@ -41,6 +44,9 @@ const apps = (root = __dirname) => [...new Set(files(root).map(appOf))].filter(B
 const partsOf = (id = '', root = __dirname) => files(root).filter(f => appOf(f) === id);
 // A script an app's page asks for by itself, as it needs it: apps/<id>.browser.js, which the server and its tests read as well
 const scripts = (root = __dirname) => fs.readdirSync(path.join(root, 'apps')).filter(f => /^\d+\.browser\.js$/.test(f)).map(f => 'apps/' + f);
+// The apps with styles of their own; the file the styles of an app are in, or those every page shares (''); and all of them, one after the other
+const styled = (root = __dirname) => fs.readdirSync(path.join(root, 'apps')).filter(f => /^\d+\.css$/.test(f)).map(f => f.slice(0, -4));
+const sheetOf = (id = '') => id ? 'apps/' + id + '.css' : 'web/styles.css', styles = (root = __dirname) => ['', ...styled(root)].map(id => read(sheetOf(id), root)).join('');
 // The version of a text: what it says, in ten characters
 const version = (/** @type {string | Buffer} */ text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 10);
 // The parts with where each begins in the joined code: [{ file, src, at, line, lines }]. `at` counts characters, `line`
@@ -114,27 +120,27 @@ function map(root = __dirname) {
 /* What a browser is sent, made once: the parts do not change under a server that runs. On a development copy they do, and it is made again when one did.
      sent('')     what every page shares, as /app.js
      sent(id)     one app's own, as /app.<id>.js. Its last line says that it has come, and hands over what others call of it. A script of an app that its page asks for by itself is <id>.browser
-     said()       what a page is told as it is sent (PARTS in page/bring.js): the map, with the version of each app's code (`v`). A page asks for each by its version, so a browser keeps it until it says something else
+     said()       what a page is told as it is sent (PARTS in page/bring.js): the map, with the version of each app's code and styles (`v`), and which apps have styles of their own (`css`). A page asks for each by its version, so a browser keeps it until it says something else
      shared()     the version of what every page shares
      viewOf(born) the view that stands for an app, by the handle its entity was born with (APP_VIEWS in page/start.js)
-     address(id)  where the page asks for an app's own code: by the version it knows, so a browser keeps it for as long as that app's code stays as it is */
-let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, code: string, said: { v: Record<string, string> } & ReturnType<typeof map> } | null} */ (null);
+     address(id)  where the page asks for an app's own code: by the version it knows, so a browser keeps it for as long as that app's code stays as it is. (…, 'css') its styles: the server says the colors of now after it */
+let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, code: string, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
 function now() {
-  const mark = process.env.MENCH_DEV ? [...files(), ...scripts(), 'page/order.json', 'page/needs.json'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs).join() : '';
+  const own = new Set(styled()), mark = process.env.MENCH_DEV ? [...files(), ...scripts(), ...[...own].map(sheetOf), 'page/order.json', 'page/needs.json'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs).join() : '';
   if (made && made.mark === mark) return made;
-  const its = map(), sent = new Map(), v = /** @type {Record<string, string>} */ ({}), keep = (/** @type {string} */ id, /** @type {string} */ text) => { sent.set(id, Buffer.from(text)); v[id] = version(text); };
+  const its = map(), sent = new Map(), v = /** @type {Record<string, string>} */ ({}), keep = (/** @type {string} */ id, /** @type {string} */ text) => { sent.set(id, Buffer.from(text)); v[id] = version(own.has(id) ? text + read(sheetOf(id)) : text); };
   for (const id of ['', ...apps()]) {
     const text = bare(partsOf(id).map(f => read(f)).join('')), does = Object.keys(its.calls).filter(name => its.calls[name] === id);
     keep(id, !id ? text : "'use strict'; " + text + "came('" + id + "', { " + does.join(', ') + ' });\n');
   }
   for (const f of scripts()) { const id = f.slice(5, -3); keep(id, bare(read(f)) + "came('" + id + "', {});\n"); }
   const views = new Map([...(/const APP_VIEWS = \{([^}]*)\}/.exec(read('page/start.js')) || ['', ''])[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[2].toLowerCase(), m[1]]));
-  const { '': code, ...rest } = v; return (made = { mark, sent, views, code, said: { v: rest, ...its } });
+  const { '': code, ...rest } = v; return (made = { mark, sent, views, code, said: { v: rest, css: [...own], ...its } });
 }
 const sent = (id = '') => /** @type {Buffer} */ (now().sent.get(id)), said = () => now().said, shared = () => now().code;
 const viewOf = (/** @type {string} */ born) => now().views.get(String(born).toLowerCase());
-const address = (/** @type {string} */ id) => '/app.' + id + '.js?v=' + said().v[id];
-module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, version, map, bare, bareCss, sent, said, shared, viewOf, address, parts, where, sentAt };
+const address = (/** @type {string} */ id, kind = 'js') => '/app.' + id + '.' + kind + '?v=' + said().v[id];
+module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, address, parts, where, sentAt };
 
 if (require.main === module) {
   const arg = process.argv[2] || '', all = parts();

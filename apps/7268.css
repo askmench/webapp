@@ -1,0 +1,4 @@
+.rtab th[scope=row] { font-weight: 500; max-width: 420px; }
+.rtab td a + a, .rtab th a + a { margin-left: 4px; }
+.rtab td, .rtab th { white-space: normal; text-align: left; }
+.rtab td:nth-child(2):last-child { text-align: right; }

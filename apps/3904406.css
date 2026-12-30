@@ -1,0 +1,17 @@
+/* a loop on its intent's own page */
+.loop.lpat { margin: 14px 0 6px; padding: 4px 14px 12px; border: 1px solid var(--line); border-radius: 14px; }
+.lpat .lwhen > .ic, .lpat .lwhen > i { width: 14px; height: 14px; font-size: 14px; color: var(--muted); }
+.loop .lwhen .lstart { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+.loop .lwhen .lstart i, .loop .lwhen .lstart svg { font-size: .9em; width: 1em; height: 1em; color: var(--muted); }
+.loop .lasks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; font-size: 13.5px; }
+.loop .lask { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; color: inherit; }
+.loop .lask .av { width: 20px; height: 20px; font-size: 10px; }
+.loop .lvf { display: flex; gap: 6px; margin: 10px 0 0; overflow-x: auto; scrollbar-width: none; }
+.loop .lvf::-webkit-scrollbar { display: none; }
+.loop .lvf button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.loop .lvf button:hover:not(:disabled) { background: var(--hover); }
+.loop .lvf button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); background: var(--bg); font-weight: 600; }
+.loop .lvf button:disabled { opacity: .5; cursor: default; }
+.loop .lvf i { font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
+.lbook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 14px; }
+.lbook > span { flex: 1 1 220px; min-width: 0; color: var(--muted); }

@@ -1,0 +1,26 @@
+/* Login As: the members one may sign in as */
+.la .tfind { margin: 0 16px 12px; }
+#laout .larow { padding: 10px 16px; }
+.lalist { list-style: none; margin: 0; padding: 0; }
+.larow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lawho { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.lawho > span { display: flex; flex-direction: column; min-width: 0; }
+.lawho b, .lawho small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lawho:hover b { text-decoration: underline; }
+/* the accounts a link opens, above whom one may sign in as */
+.lalinks { margin: 0 16px 18px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 16px; }
+.lalinks h2 { margin: 0 0 4px; font-size: 17px; }
+.lalinks > p { margin: 0 0 10px; }
+.lalinks > .lalist { margin: 0 0 12px; }
+.lalinks .larow { flex-wrap: wrap; }
+.lalinks .larow:last-child { border-bottom: 0; }
+.lalinks .lawho { flex: 1 1 230px; }
+.lalinks .lawho small { white-space: normal; }
+.dlg .tickline { display: flex; align-items: center; gap: 9px; margin: 12px 0 0; cursor: pointer; }
+.asbar-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.asbar-who > span { min-width: 0; overflow-wrap: anywhere; }
+.asbar-who svg, .asbar-who i, .asbar-who img { flex: none; width: 15px; height: 15px; font-size: 15px; }
+.asbar-back { flex: none; padding: 5px 12px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.asbar-back:hover { background: var(--bg); color: var(--ink); }
+.asbar-back:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
+.asbar-back:disabled { opacity: .6; cursor: default; }

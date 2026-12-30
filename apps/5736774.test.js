@@ -36,7 +36,7 @@ test('a value that is one entity, by its number, is said by the handle it has to
 });
 test('the line that says what a link is stands in a row on every page: no app names a box of its own the same', () => {
   // the box of Context must not wear that line's class: it once stood the line in a column on every page of an entity
-  const css = read('web/styles.css'); assert.strictEqual((css.match(/^\.ctx \{/gm) || []).length, 1); assert.ok(!/class="ctx"/.test(read('apps/7723776.page.js')));
+  const css = require('../pageparts').styles(); assert.strictEqual((css.match(/^\.ctx \{/gm) || []).length, 1); assert.ok(!/class="ctx"/.test(read('apps/7723776.page.js')));
 });
 (async () => { for (const [name, fn] of all) { try { await fn(); n++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } }
   console.log(process.exitCode ? 'the page of an entity: some tests failed' : 'the page of an entity: ' + n + ' tests passed'); })();

@@ -1,0 +1,12 @@
+/* Send to a List (apps/7817951.page.js) */
+.tldlg select.field { width: 100%; }
+.tlwho p { margin: 0 0 6px; }
+.tlwho ul { margin: 0 0 8px; padding: 0 0 0 18px; color: var(--muted); font-size: 14px; }
+.tlreads summary { cursor: pointer; font-weight: 600; }
+.tlreads pre { margin: 8px 0 0; padding: 12px 14px; max-height: 260px; overflow: auto; border-radius: 12px; background: var(--soft); font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tldlg h3 { margin: 6px 0; font-size: 15px; }
+.tlsent { list-style: none; margin: 0; padding: 0; }
+.tlsent li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.tlsent li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tlsent small { display: block; }
+.tln { flex: none; font-variant-numeric: tabular-nums; }

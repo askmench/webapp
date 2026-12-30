@@ -1,0 +1,62 @@
+#sapto:empty { display: none; }
+#sapto > .hint { margin: 0; padding: 0; }
+#sapto { margin-top: -8px; }
+
+/* Reports (apps/7938657.page.reports.js): how many are pending and how many are done, how each stands, and the windows of a new one, whose foot stays in sight */
+.repsum { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14.5px; }
+.repsum a { padding: 4px 0; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.repsum a b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.repsum a[aria-current] { color: var(--ink); font-weight: 600; }
+.repsum a:hover { color: var(--ink); text-decoration: underline; }
+.saptab td .btn { white-space: nowrap; }
+.repwhen { white-space: nowrap; }
+.saptab .exdo { flex-wrap: nowrap; }
+.saptab .exdo .btn { padding-inline: 11px; white-space: nowrap; }
+.repst { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--st, var(--muted)); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.repend { position: sticky; bottom: 0; z-index: 25; display: grid; gap: 8px; margin: 0 -20px -20px; padding: 12px 20px 16px; background: var(--bg); border-top: 1px solid var(--line); }
+.repend .dlgbtns { position: static; align-items: center; margin: 0; padding: 0; border: 0; }
+dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); }
+
+/* An app whose page is said on Mench (apps/7938657.page.js): its form, and what it lists. Its combobox and messages are Expenses' own (.ex) */
+.sap .sapform { display: grid; gap: 16px; padding: 16px; }
+.sap .sapintro p { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.sap .saphead small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.sap .sapopts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 4px; }
+.sap .sapopt { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.sap .sapopt input { margin: 3px 0 0; accent-color: var(--ink); }
+.sap .sapopt span { display: grid; gap: 2px; }
+.sap .sapopt small { color: var(--muted); font-size: 12.5px; }
+.sap .sapopt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
+.sap .saphead { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sap .saphead h3 { margin: 0 0 3px; font-size: 15px; font-weight: 650; }
+.sap .sapabout { margin: 0; padding: 14px 16px 0; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+.sap .sapbtns { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; }
+.sap #saplist + .sapbtns { padding: 0 16px 24px; }
+.sap .sapfind { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 16px 10px; }
+.sap .sapfind input { flex: 1 1 200px; min-width: 0; }
+.sap .sapfind select { flex: 0 1 auto; max-width: 220px; }
+.sap .saptw { overflow-x: auto; margin-bottom: 24px; border-top: 1px solid var(--line); }
+.sap .saptab th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sap .saptab td { vertical-align: top; }
+.sap .saptab td:first-child { font-weight: 600; }
+.sap .saptab a { color: inherit; }
+.sap .saptab td small { color: var(--muted); }
+.sap .sapnone { padding: 6px 16px 24px; }
+@media (max-width: 690px) { .sap .sapfind select { flex: 1 1 calc(50% - 4px); max-width: none; min-width: 0; } }
+/* a list that is wider than its page (sapFit, apps/7938657.page.js), as on a phone: what a line is about first and how it stands beside it, the rest of it under that, each with what it is called, and what can be done about it at the end */
+.saptw.stack { overflow: visible; }
+.stack .saptab thead { display: none; }
+.stack .saptab, .stack .saptab tbody { display: block; }
+.stack .saptab tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.stack .saptab td { order: 2; padding: 0; border: 0; font-size: 13px; }
+.stack .saptab td:empty { display: none; }
+.stack .saptab td.num { text-align: left; }
+.stack .saptab td:first-child { order: 0; flex: 1 1 50%; min-width: 0; padding: 0; font-size: 14.5px; color: var(--ink); }
+.stack .saptab tr::after { content: ''; order: 1; flex: 1 1 100%; margin-top: -3px; }
+.stack .saptab td[data-how=state] .reptwo { justify-items: end; text-align: right; }
+.stack .reptwo > small { min-width: 0; }
+.stack .saptab td:not([data-how=state]) .reptwo { display: inline; }
+.stack .saptab td:not([data-how=state]) .reptwo > small::before { content: ' '; }
+.stack .saptab td[data-how=state] { order: 1; margin-left: auto; }
+.stack .saptab td[data-how=does] { order: 3; flex: 1 1 100%; padding-top: 5px; }
+.stack .saptab td:not(:first-child, [data-how=state], [data-how=does])::before { content: attr(data-name) ' '; color: var(--muted); }

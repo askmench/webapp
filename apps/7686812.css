@@ -1,0 +1,18 @@
+/* Mass Edit Links: an entity's value on each line of the intents that reference it */
+.lvhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lvhead b { overflow-wrap: anywhere; }
+.lvall { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.lvall .field, .lvfind { min-height: 38px; padding: 7px 12px; }
+.lvs { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; max-height: min(52vh, 560px); overflow: auto; }
+.lvp { padding: 10px 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; min-width: 0; }
+.lvp:first-child { border-top: 0; }
+.lvt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; min-width: 0; }
+.lvt a { font-weight: 500; overflow-wrap: anywhere; }
+.lvt a:hover { text-decoration: underline; }
+.lvt .ic { color: var(--muted); align-self: center; }
+.lvm { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.lvl .field.chg { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+.lvi, .lvwhy, .lvn { margin: 0; }
+.lvwhy { color: var(--red); font-weight: 500; }
+.lvn:empty { display: none; }
+@media (max-width: 560px) { .lvall { grid-template-columns: minmax(0, 1fr); gap: 4px; } .lvall .btn { justify-self: end; } }

@@ -1,0 +1,51 @@
+/* Context (apps/7723776.page.js), as a page and as a tab of an entity or an intent: the find line, the line to add, what an AI model is told in
+   the very words, the intents of it as rows, what else can be added, and Optimize Context with each version beside the one before */
+.ctxpage { padding: 0 16px 40px; }
+.ctxp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }      /* (not .ctx, which is the line that says what a link is, on every page of an entity) */
+.ctxp[data-ctxof] { padding: 14px 16px 40px; }
+.ctxp .hint, .ctxp .sec { margin: 0; }
+.ctxp .sec { display: flex; align-items: baseline; gap: 8px; padding: 0; }
+.ctxevery .sec { justify-content: space-between; }
+.ctxfind, .ctxtry { display: flex; gap: 8px; margin: 6px 0 2px; }
+.ctxfind .field, .ctxtry .field { flex: 1; min-width: 0; }
+.ctxsug, .ctxg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.ctxhead { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 16px; }
+.ctxhead > svg, .ctxhead > i, .ctxhead > img { flex: none; width: 40px; height: 40px; font-size: 32px; border-radius: 50%; }
+.ctxhead p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.ctxadd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px) auto; align-items: center; gap: 6px 8px; }
+.ctxadd label { grid-column: 1 / -1; font-weight: 600; font-size: 14px; }
+.ctxadd .field { width: 100%; }
+.ctxsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.ctxdo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.ctxsum .ctxdo { margin-left: auto; }
+.ctxhd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.ctxhd .ctxtry { flex: 0 1 280px; margin: 0; }
+.ctxr.ctxagainst { background: color-mix(in srgb, var(--yellow) 12%, transparent); }
+.ctxr .ctxpk { flex: none; width: 16px; height: 16px; margin: 3px 0 0; }
+.ctxrefs { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ctxno { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ctxno:hover { color: var(--ink); }
+.ctxsh { margin: 14px 0 0; font-size: 14px; }
+.ctxsh a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; }
+.ctxsh svg, .ctxsh i, .ctxsh img { width: 16px; height: 16px; font-size: 15px; border-radius: 50%; }
+.ctxgos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.ctxgo2 { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.ctxgo2:hover { background: var(--soft); }
+.ctxgo2 svg, .ctxgo2 i, .ctxgo2 img { flex: none; width: 15px; height: 15px; font-size: 14px; }
+.ctxopt { padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: 16px; }
+.ctxopt textarea { width: 100%; margin: 8px 0 2px; }
+.ctxgo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.ctxgo .btn:last-child { margin-left: auto; }
+.ctxrvs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.ctxrv { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.ctxrv.done { opacity: .6; }
+.ctxkeep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.ctxab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 8px; }
+.ctxab textarea { width: 100%; min-height: 150px; margin: 2px 0 0; font-size: 14px; }
+.ctxold { margin-top: 2px; padding: 8px 10px; min-height: 150px; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--soft); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+@media (max-width: 690px) {
+  .ctxab { grid-template-columns: minmax(0, 1fr); }      /* on a phone the new version goes under the old */
+  .ctxfind .field, .ctxtry .field, .ctxadd .field { font-size: 16px; }
+  .ctxadd { grid-template-columns: minmax(0, 1fr) auto; } .ctxadd input { grid-column: 1 / -1; }
+  .ctxhd .ctxtry { flex: 1 1 100%; } .ctxsum .ctxdo, .ctxgo .btn:last-child { margin-left: 0; }
+}

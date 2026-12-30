@@ -1,0 +1,30 @@
+/* ---------- stats: one total, and a line for each part of it (apps/33292.page.js) ----------
+   One column, however wide the window: a part, and set in under it what it is made of. Between a name and its numbers stands its share of the total as a bar. Every bar begins
+   on the same line and every number ends on the same line, so a long one is read against the next. On a phone the bar goes under the name. */
+.stall { padding: 26px 16px 20px; }
+.stall > b { display: block; width: fit-content; font: 700 clamp(46px, 13vw, 78px)/1 "Bodoni Moda", Georgia, serif; }
+.stall > p { margin: 0; line-height: 1.5; }
+.stsum { color: var(--muted); white-space: nowrap; }
+.stsum b { font-weight: 600; cursor: help; }
+.stall a:hover { text-decoration: underline; }
+.stpart { padding: 10px 0 12px; border-top: 1px solid var(--line); }
+.stpart h2 { margin: 0; font-size: 24px; line-height: 1.25; }
+.stpart .hint { margin: 0; padding: 0 16px 8px 62px; }
+.strow { --in: 0px; display: grid; grid-template-columns: 34px calc(clamp(130px, 24cqw, 300px) - var(--in)) minmax(0, 1fr) 58px 106px; align-items: center; gap: 2px 12px; padding: 6px 16px 6px calc(16px + var(--in)); line-height: 1.35; }
+.strow.two { --in: 46px; font-size: 16px; padding-block: 4px; }
+.strow:hover { background: var(--soft); }
+.strow .ico { text-align: center; font-size: 17px; color: var(--muted); }
+.strow .nm { min-width: 0; overflow-wrap: anywhere; }
+.strow .pc, .strow b { text-align: right; white-space: nowrap; font: 400 13px var(--mono); color: var(--muted); }
+.strow b { font-size: 14px; color: var(--ink); }
+h2 .strow b { font-weight: 600; font-size: 16px; }
+.stbar { height: 6px; border-radius: 3px; overflow: hidden; background: var(--soft); }
+h2 .stbar { height: 10px; border-radius: 5px; }
+.stbar i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: currentColor; transition: width .6s ease; }
+@media (max-width: 690px) { .strow { grid-template-columns: 34px minmax(0, 1fr) 96px; } .strow.two { --in: 22px; } .strow .stbar { grid-area: 2 / 2; } .strow .pc { grid-area: 2 / 3; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .stbar i { transition: none; } }
+.st .ico { text-align: center; color: var(--muted); }
+.st .ico code { font: 500 13px var(--mono); color: var(--ink); }
+.st.zero .ico code { color: var(--muted); }
+.kind summary .ico, .sec .ico { text-align: center; font-weight: 400; }
+.sec .ico { width: 34px; flex: none; font-size: 17px; }

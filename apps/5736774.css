@@ -1,0 +1,37 @@
+/* a profile opens with the picture, the name and the words: no banner behind it (a background belongs to a site's home page) */
+.prof { padding: 16px 16px 14px; border-bottom: 1px solid var(--line); }
+.prof .top { display: flex; justify-content: space-between; align-items: flex-end; }
+.prof h2 { margin: 8px 0 0; font-size: 21px; }
+.prof .top .btns { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
+.prof .top .btns .btn { white-space: nowrap; }
+.prof .top .btn[aria-pressed="true"] .ic, .prof .top .btn[aria-pressed="true"] i { margin-right: -2px; }
+.prof .filebig { margin: 14px 0 4px; }
+.prof .filebig img, .prof .filebig video { max-height: 70vh; width: auto; max-width: 100%; }
+
+/* on its own profile an entity's picture is three times the size it has in a hero */
+.prof .top .av.l { width: min(252px, 58vw); height: min(252px, 58vw); font-size: min(90px, 20vw); }
+.prof .top .av.l i { font-size: min(102px, 23vw); }
+.prof .top .av.l svg { width: 45%; height: 45%; }
+
+/* ---------- AI apps: the connection on a profile, and the window that makes it ---------- */
+.ailine { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
+.ailine .dim { flex: 1; min-width: 200px; }
+.ailine .warn { flex-basis: 100%; margin: 0; font-size: 13px; }
+.vpts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 10px 0 0; font-size: 14px; }      /* what a member earned by discovering (apps/7764008.js) */
+.vpts > span { color: var(--muted); font-size: 13px; }
+/* where an entity is, and what anybody may read of it (apps/5736774.facts.js) */
+.vwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.vwhere a { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; }
+.vwhere a:hover span { text-decoration: underline; }
+.vwhere .ic, .vwhere i { width: 12px; height: 12px; font-size: 12px; }
+.vfacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px 18px; margin: 14px 0 2px; }
+.vfacts dt { font-size: 13px; color: var(--muted); }
+.vfacts dt a { color: inherit; text-decoration: none; }
+.vfacts dt a:hover { text-decoration: underline; }
+.vfacts dd { margin: 1px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+.vfacts dd a { color: var(--blue); text-decoration: none; }
+.vfacts dd a:hover { text-decoration: underline; }
+.vsite { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; color: var(--blue); font-size: 14px; text-decoration: none; }
+.vsite:hover span { text-decoration: underline; }
+.vsite .ic, .vsite i { width: 14px; height: 14px; font-size: 14px; }
+.prof p.dim a { color: var(--blue); text-decoration: none; }

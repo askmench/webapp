@@ -295,7 +295,7 @@
     box.querySelector('.fxbar').setAttribute('aria-valuenow', String(fx.path.length));
     box.querySelector('.fxn').textContent = fx.path.length + ' / ' + Math.max(all, fx.path.length);
   }
-  // How Discover shows a walk. Its one picture stands beside what an intent says and asks: over it on a phone, to its left on a wide screen (web/styles.css). Several stay where its words have them
+  // How Discover shows a walk. Its one picture stands beside what an intent says and asks: over it on a phone, to its left on a wide screen (apps/44328.css). Several stay where its words have them
   const fxPlain = {
     app: 'tree',
     takes: p => { const pics = fxSeen(p); return pics.length === 1 && pics[0].handle ? pics : []; },

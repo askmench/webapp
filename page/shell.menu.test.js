@@ -5,7 +5,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const shell = read('page/shell.js'), css = read('web/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const shell = read('page/shell.js'), css = require('../pageparts').styles().replace(/\/\*[\s\S]*?\*\//g, '');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 

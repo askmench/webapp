@@ -1,0 +1,142 @@
+.wsall { color: var(--ink); }
+.wsbox { position: relative; display: flex; align-items: center; gap: 8px; margin: 10px 16px 4px; padding: 0 4px 0 12px; height: 42px; border: 1px solid var(--line); border-radius: 12px; }
+.wsbox:focus-within { border-color: var(--ink); }
+.wsbox > .wsic { width: 18px; height: 18px; background: none; color: var(--muted); }
+.wsbox input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; outline: none; }
+.wsbox .sug .wsic { width: 26px; height: 26px; }
+.wsbox .sug li { padding: 6px 10px; }
+.wsbox .sug li div > span { font-size: 13px; }
+.wsbox .sug li[aria-disabled] { opacity: .55; cursor: default; }
+.wshead { position: sticky; top: 61px; z-index: 6; display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 2px 16px; background: var(--bg); color: var(--muted); font-size: 13px; }
+.wshead .linkbtn, .wsawayh .linkbtn { color: var(--muted); font-size: 13px; text-decoration: none; }
+.wshead .linkbtn:hover, .wsawayh .linkbtn:hover { color: var(--ink); text-decoration: underline; }
+.wsawayh:not(:empty) { padding: 14px 16px 4px; }
+.wsawayh svg, .wsawayh i { width: 10px; height: 10px; font-size: 10px; }
+.wsl { list-style: none; margin: 0; padding: 0 16px; }
+.wsr { border-bottom: 1px solid var(--line); }
+.wsic { flex: none; position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
+.wsic svg, .wsic i, .wsic .ic { width: 12px; height: 12px; font-size: 12px; }
+.wsic .cve { font-size: 14px; line-height: 1; }
+.wsic img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* the picture of a space chooses it: a check takes its place under the pointer, and on every line once one is chosen */
+.wstick { cursor: pointer; }
+.wstick input { position: absolute; inset: 0; width: 17px; height: 17px; margin: auto; accent-color: var(--blue); cursor: pointer; opacity: 0; }
+.wstick:hover input, .wstick input:checked, .wstick input:focus-visible, .wsany .wstick input { opacity: 1; }
+.wstick:hover > :not(input), .wstick input:checked ~ *, .wstick input:focus-visible ~ *, .wsany .wstick > :not(input) { opacity: 0; }
+.wstick:hover, .wsany .wstick { background: none; }
+.wst { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: baseline; align-content: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; line-height: 34px; text-align: left; white-space: nowrap; overflow: hidden; }
+button.wst { cursor: pointer; }
+.wst b { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.wsr.open > .wsl1 .wst b { font-weight: 700; }
+/* the mark beside a name says that a press opens what is under the line, and turns and fills once it is open; the open line stays in
+sight while its people and settings are read */
+.wscar { flex: none; align-self: center; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: -2px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); transition: rotate .18s, background .18s; }
+.wscar svg, .wscar i { width: 8px; height: 8px; font-size: 8px; }
+.wsl1:hover .wscar, .wst:focus-visible .wscar { border-color: var(--ink); color: var(--ink); }
+.wsr.open > .wsl1 .wscar { rotate: 180deg; border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.wsr.open > .wsl1 { position: sticky; top: 93px; z-index: 5; background: var(--bg); }
+.wsr.open > .wsbody { animation: wsopen .18s ease-out; }
+.wst small { flex: 0 99999 auto; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+/* two numbers at the end of every line, each under its picture at the head of the list: the people, and the spaces under it */
+.wsnum { flex: none; width: 36px; color: var(--muted); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; cursor: default; }
+.wshead .wsnum { display: grid; place-items: center; }
+.wshead .wsnum + .wsnum { margin-left: -6px; }
+.wshead .wsnum svg, .wshead .wsnum i { width: 13px; height: 13px; font-size: 13px; }
+.wshead .wsgrow { flex: 1; }
+.wsglobe { flex: none; display: inline-grid; place-items: center; color: var(--muted); }
+.wsglobe svg, .wsglobe i { width: 13px; height: 13px; font-size: 13px; }
+.wsasks { flex: none; padding: 1px 9px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.wsdos { flex: none; display: inline-flex; min-width: 84px; justify-content: flex-end; }
+.wsdos .pmsib { opacity: 0; }
+.wsdos .pmsib:focus-visible, .wsdos .pmsib[aria-expanded="true"], .wsr.open > .wsl1 .pmsib { opacity: 1; }
+.wstw { flex: none; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+button.wstw { cursor: pointer; }
+button.wstw:hover { background: var(--hover); color: var(--ink); }
+.wstw svg, .wstw i { width: 10px; height: 10px; font-size: 10px; }
+.wsgrip { flex: none; position: relative; width: 14px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); }
+button.wsgrip { cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; }
+.wsl1:hover button.wsgrip, button.wsgrip:focus-visible { opacity: .8; }
+button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
+.wsmine > .wsl1 { cursor: grab; }
+.wspicked > .wsl1 { background: color-mix(in srgb, var(--blue) 13%, var(--bg)); box-shadow: inset 3px 0 0 var(--blue); }
+.wsghost > .wsl1 { opacity: .55; transition: opacity .2s .5s; }      /* not saved yet: seen only where saving takes a while */
+.wslit > .wsl1 { animation: wslit 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .wslit > .wsl1 { animation-duration: .01s; } }
+/* carried: the line stays, faint; the space it would go under is framed, a bar says between which two it would stand */
+.wsheld > .wsl1 { opacity: .4; }
+.wsdrop > .wsl1 { background: var(--soft); box-shadow: inset 0 0 0 2px var(--ink); border-radius: 8px; }
+.wsno > .wsl1 { opacity: .45; cursor: not-allowed; }
+.wscarry, .wscarry * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+body.wscarry .toast { visibility: hidden; }
+.wstag, .wsmark { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; }
+.wsmark { height: 3px; border-radius: 3px; background: var(--blue); }
+.wstag { max-width: 240px; padding: 5px 11px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wstop { position: fixed; left: var(--mid); bottom: 84px; z-index: 999; transform: translateX(-50%); padding: 10px 18px; border: 2px dashed var(--muted); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.wstop.wsdrop { border-color: var(--ink); border-style: solid; color: var(--ink); }
+.wsaddr .wsbox { height: 34px; margin: 4px 0 4px calc(var(--d, 0) * var(--step) + 34px); }
+.wsaddr .wsbox input { font-size: 14.5px; }
+.wsaddr .pmsib { width: 28px; height: 28px; }
+.wsmass .tmb > span { display: inline; }
+.ws:has(> .wsmass:not([hidden])) { padding-bottom: 96px; }
+/* "Move under": the spaces it may go under */
+.wswhere .field { margin-top: 10px; }
+.wstos { max-height: min(56dvh, 460px); margin: 10px -8px 0; overflow: auto; overscroll-behavior: contain; }
+/* somebody added who is placed in spaces under it: which they are, before anything is taken off */
+.wsplaces p { margin: 8px 0 0; }
+.wsplaces .q { margin: 0; }
+.wsplaces .q2 { margin-top: 14px; font-weight: 700; }
+.wspl { max-height: min(34dvh, 280px); margin: 10px 0 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 12px; list-style: none; overflow: auto; overscroll-behavior: contain; }
+.wspl li { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14.5px; line-height: 1.25; }
+.wspl li + li { border-top: 1px solid var(--line); }
+.wspl li > span:nth-child(2) { flex: 1; min-width: 0; }
+.wspl b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wspl small { color: var(--muted); font-size: 12px; }
+.wspl li > small { flex: none; }
+.wstos button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 8px 4px calc(8px + var(--d, 0) * 18px); border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.wstos button:hover, .wstos button:focus-visible, .wswhere .field:not(:placeholder-shown) + .wstos button:first-child { background: var(--hover); }
+.wstos button:disabled { color: var(--muted); cursor: default; background: none; }
+.wstos button > :last-child:not(span) { margin-left: auto; width: 13px; height: 13px; font-size: 13px; color: var(--green); }
+.wstos button > span:nth-child(2) { display: grid; min-width: 0; line-height: 1.3; }
+.wstos b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wstos small { color: var(--muted); font-size: 12px; }
+.wstos .dim { padding: 8px; }
+.wsbody .wsabout { margin: -6px 0 4px; }
+.wsbody .wsbox { height: 36px; margin: 0 0 6px; }
+.wsbody .wsbox input { font-size: 14px; }
+.wsp { margin: 0 0 8px; font-size: 13px; line-height: 1.4; }
+.wsp svg, .wsp i { width: 12px; height: 12px; font-size: 12px; vertical-align: -1px; }
+.wsask1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; }
+.wspeople { list-style: none; margin: 0; padding: 0; }
+.wspeople li { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 14px; }
+.wspeople .wsic { width: 22px; height: 22px; }
+.wspeople li > a, .wspeople li > small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wspeople li > small { flex: 1 1 0; font-size: 12.5px; }
+.wspeople li > small:has([data-wsonly]) { padding: 3px 0; line-height: 1.35; white-space: normal; }
+.wspeople a + .wsgrow { flex: 1; }
+.wspeople .btn.small { flex: none; min-height: 28px; padding: 0 11px; font-size: 13px; }
+.wsrole { color: var(--muted); font-size: 13px; }
+.wspeople .linkbtn { flex: none; color: var(--muted); font-size: 13px; }
+.wsgone { opacity: .4; }
+.wspeople select, .wsset select { max-width: 200px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
+.wssets { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 12px; }
+.wsset { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font-size: 13.5px; }
+.wsset > span { flex: none; }
+.wsset select { min-width: 0; max-width: 260px; }
+.wsclose { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.wsclose input { margin: 3px 0 0; }
+/* with a finger: taller lines, the grip always there, the menu in place of the plus and the pen */
+@media (hover: none) { .wst { line-height: 40px; } button.wsgrip { opacity: .6; width: 20px; height: 38px; margin-left: -6px; } button.wsgrip::before { left: 6px; } .wstw, button.wstw { width: 24px; height: 38px; } .wsdos { min-width: 0; } .wsdos .pmsib { opacity: 1; } .wsdos .wsdo { display: none; } .wsic { width: 26px; height: 26px; } .wstick:hover:not(:has(:checked)) > :not(input) { opacity: 1; } .wstick:hover input:not(:checked) { opacity: 0; } .wsany .wstick:hover > :not(input) { opacity: 0 !important; } .wsany .wstick:hover input { opacity: 1 !important; } }
+@media (max-width: 690px) { .wsh { display: none; } .wsnum { width: 28px; } .wspeople li:has(> small [data-wsonly]) { flex-wrap: wrap; padding: 3px 0; } .wspeople li > small:has([data-wsonly]) { flex: 1 0 100%; order: 1; padding-left: 30px; white-space: normal; } .wsaddr .wsbox { margin-left: calc(var(--d, 0) * var(--step) + 20px); } .wspeople select { max-width: 128px; } }
+.tstree > .wsr { border: 0; }
+.tstree .wstw { width: 17px; }
+.tstree:not(:has(button.wstw)) .wstw { width: 7px; }
+.tstree .wsgrip { position: absolute; left: calc(var(--d, 0) * var(--step) - 11px); }
+.tstree .wsaddr .wsbox { margin: 4px 0 4px 4px; }
+@media (min-width: 861px) { .f2 .tstree > .tsnear[hidden] { display: list-item !important; }
+}
+@media (max-width: 860px) { .tstree > .wsr + .wsr { border-top: 1px solid var(--line); } .tstree .wsgrip { position: relative; left: auto; }
+}
+@media (hover: none) and (min-width: 861px) { .tstree .wsgrip { left: calc(var(--d, 0) * var(--step) - 13px); width: 14px; margin: 0; } .tstree .wsgrip::before { left: 3px !important; } }
+.mateways { display: flex; flex-wrap: wrap; gap: 8px; }      /* a new teammate: the ways to tell them how to log in (apps/5734145.page.teammate.js) */
+@keyframes wsopen { from { opacity: 0; translate: 0 -6px; } }
+@keyframes wslit { from { background: color-mix(in srgb, var(--yellow) 45%, transparent); } }

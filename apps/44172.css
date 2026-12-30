@@ -1,0 +1,47 @@
+.slside { display: none; }
+.slsays { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.slpics { display: flex; width: 100%; height: 100%; will-change: transform; }
+.slpic, .slground { position: relative; flex: 0 0 100%; width: 100%; height: 100%; margin: 0; overflow: hidden; }
+.slpic img, .slpic video, .slpic canvas, .slground img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+.slpic.whole > img:not(.slsoft), .slpic.whole > video { object-fit: contain; object-position: 50% 30%; }
+.alone .slpic > img:not(.slsoft), .alone .slpic > video { object-fit: contain; object-position: 50% 50%; }
+.slpic > .slsoft { display: none; }
+.slpic.whole > .slsoft, .alone .slpic > .slsoft { display: block; }
+.slsoft { filter: blur(26px) brightness(.62) saturate(1.2); transform: scale(1.16); }
+.slshade { position: absolute; inset: 0; pointer-events: none; transition: opacity .2s; background: linear-gradient(to bottom, rgba(0, 0, 0, .52), transparent 110px), linear-gradient(to top, rgba(0, 0, 0, .62), rgba(0, 0, 0, .36) 20%, transparent 46%); }
+.slover { position: absolute; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; padding: calc(74px + env(safe-area-inset-top)) 20px var(--foot); transition: opacity .2s, visibility .2s; }
+.slover::-webkit-scrollbar { display: none; }
+.slover { scroll-padding: 64px 0 var(--foot); }
+.slover::before { content: ""; flex: 1 0 0; }
+.slover.long::before { flex: 0 0 min(38vh, 340px); }
+.slover.bare::after { content: ""; flex: 1 0 0; }
+.slover.bare.long::before, .slover.bare.long::after { flex: 0 0 0; }
+.slover.many { padding-bottom: calc(var(--foot) + 20px); }
+.slover.long { padding-bottom: calc(var(--foot) + 18px); }
+.slover.many.long { padding-bottom: calc(var(--foot) + 34px); }
+.slover.long { mask-image: linear-gradient(to bottom, transparent calc(44px + env(safe-area-inset-top)), #000 calc(92px + env(safe-area-inset-top)), #000 calc(100% - var(--foot) - 14px), transparent calc(100% - var(--foot) + 12px)); }      /* what runs on under the bar at the top and the buttons at the bottom fades out before it gets there */
+.slover > .fxin::before { content: ""; position: absolute; z-index: -1; inset: -120px -100vmax calc(-1 * var(--foot)); background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .44) 96px, rgba(0, 0, 0, .6) 180px); pointer-events: none; }
+.slover.many > .fxin::before { bottom: calc(-20px - var(--foot)); }
+.slover.bare > .fxin::before { inset: -130px -100vmax; background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .42) 110px, rgba(0, 0, 0, .42) calc(100% - 110px), transparent); }      /* the shade that goes with the words, however far up they reach */
+.sldots { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(var(--foot) - 2px); display: flex; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
+.sldots i { width: 6px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 3px rgba(0, 0, 0, .5); transition: width .2s, background .2s; }
+.sldots i.on { width: 18px; background: #fff; }
+.sldots b { font: 600 13px/1 var(--mono); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.slsays { position: absolute; z-index: 2; top: calc(64px + env(safe-area-inset-top)); left: 20px; right: 76px; margin: 0; font-size: 14px; }
+.slstep { position: absolute; z-index: 2; top: 50%; right: 18px; display: none; place-items: center; width: 46px; height: 46px; margin-top: -23px; border-radius: 50%; background: var(--glass); color: #fff; font-size: 18px; backdrop-filter: blur(9px); }
+.slstep.back { right: auto; left: 18px; }
+.slheld { position: absolute; inset: 0; display: none; place-items: center; font-size: 34px; color: #fff; pointer-events: none; }
+.held > .slheld { display: grid; }
+.slheld > * { box-sizing: content-box; padding: 24px; border-radius: 50%; background: var(--glass); }
+.alone .slover, .alone .slshade, .alone .slsays { opacity: 0; visibility: hidden; }
+.slside, .slsays { transition: opacity .2s, visibility .2s; }
+.reads .slside, .reads .slsays, .typing .slside, .typing .slsays { opacity: 0; visibility: hidden; }
+@media (hover: hover) and (pointer: fine) { .slstep { display: grid; } }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .slover { padding: 96px var(--side) var(--foot); }
+  .slover > .fxin::before { right: -340px; opacity: .8; mask-image: linear-gradient(to right, #000 calc(100% - 380px), transparent); }
+  .slshade { background: linear-gradient(to bottom, rgba(0, 0, 0, .45), transparent 120px), linear-gradient(to right, rgba(0, 0, 0, .74), rgba(0, 0, 0, .46) 38%, transparent 68%), linear-gradient(to top, rgba(0, 0, 0, .5), transparent 46%); }
+  .slpic.whole > img:not(.slsoft), .slpic.whole > video { object-position: 82% 50%; }
+  .slsays { left: var(--side); } .slstep.back { left: 14px; } .sldots { left: auto; right: 0; width: 40%; bottom: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .slover, .slshade, .sldots i { transition: none; } }

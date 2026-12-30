@@ -1,0 +1,43 @@
+.amlead { margin: 0; padding: 12px 16px; font-size: 15px; }
+.amdo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 16px 12px; }
+.amchips { padding: 0 16px 10px; }
+.ampromo { margin: 0 16px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.ampromo h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.ampromo ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.ampromo li span { margin-left: 8px; color: var(--muted); }
+.ampromo li span a { color: var(--blue); text-decoration: none; }
+.amtable th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.amtable th button:hover { color: var(--ink); text-decoration: underline; }
+.amtable td { font-variant-numeric: tabular-nums; }
+.amtable tbody th small { display: block; }
+.amtable code { font-size: 11.5px; }
+.amrank { color: var(--muted); }
+.amnow { color: var(--blue) !important; }
+.ampr { display: inline-flex !important; align-items: center; gap: 4px; color: var(--green) !important; }
+.amscore { position: relative; display: inline-grid; min-width: 64px; }
+.amscore i { height: 3px; margin-top: 3px; border-radius: 2px; background: var(--blue); }
+.amsrc { margin: 0; padding: 4px 16px; }
+
+/* All Models: a model more than one service offers says who */
+.amtable small.amby { display: block; color: var(--muted); }
+.amtable small.amby a { color: var(--blue); text-decoration: none; }
+.amtable small.amby a:hover { text-decoration: underline; }
+
+/* All Models, tighter: the release as an age badge, and every column as narrow as what it holds */
+.amtable table { width: 100%; }
+.amtable th, .amtable td { padding-left: 8px; padding-right: 8px; }
+.amtable thead th { white-space: normal; font-size: 12px; line-height: 1.25; vertical-align: bottom; }
+.amtable td { width: 1%; white-space: nowrap; }
+@media (min-width: 1200px) { .amtable td { width: auto; } }
+.amtable td.amrank { text-align: right; padding-right: 4px; }
+.amtable td.amage { text-align: center; }
+.amtable td.amage .wage { display: inline-block; }
+.amtable tbody th { width: auto; }
+.amtable tbody th small { overflow-wrap: anywhere; }
+.amtable .amscore { min-width: 56px; }
+
+/* All Models: a free price, its asterisk and its tooltip; Artificial Analysis's columns */
+.amfree { color: var(--green); font-weight: 600; white-space: nowrap; }
+.amfree[title] { cursor: help; }
+.amfree sup { font-size: .75em; margin-left: 1px; }
+.amaa { margin-left: 3px; font-size: 9px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }

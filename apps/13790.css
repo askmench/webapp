@@ -1,0 +1,16 @@
+/* ---------- the sheet of an intent ---------- */
+/* a sheet takes all the room beside the menu; the table scrolls inside its own box, so its first row and first column stay in sight */
+.sheethead { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.sheethead h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; }
+.sheethead p { margin: 0 0 6px; max-width: 70ch; }
+.sheethead p.dim { font-size: 14px; }
+.sheethead .btn { margin-top: 6px; }
+.sheetbox { overflow: auto; border-bottom: 1px solid var(--line); }
+.sheet thead .ci { display: block; height: 20px; font-size: 16px; line-height: 20px; }
+.sheet thead .cn { display: block; overflow: hidden; text-overflow: ellipsis; }
+.sheet .mem { position: sticky; left: 0; z-index: 1; min-width: 190px; max-width: 240px; font-weight: 600; }
+.sheet thead .mem { z-index: 3; }
+.sheet .mem a { display: flex; align-items: center; gap: 8px; }
+.sheet .mem a span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.sheet .mem a:hover span:last-child { text-decoration: underline; }
+@media (max-width: 690px) { .sheet .mem { min-width: 130px; max-width: 150px; } }

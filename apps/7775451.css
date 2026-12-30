@@ -1,0 +1,9 @@
+.nvwas del { text-decoration-color: var(--red); text-decoration-thickness: 1.5px; }
+.nvnow ins { text-decoration: none; background: color-mix(in srgb, var(--blue) 20%, transparent); border-radius: 3px; }
+/* the versions of an intent, the newest first */
+.nvlist { display: grid; gap: 8px; }
+.nvrow { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; min-width: 0; }
+.nvrow summary { padding: 11px 0; cursor: pointer; line-height: 1.5; }
+.nvrow p { margin: 0 0 8px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
+.nvsays { padding: 2px 0 4px; }
+.nvrow .nvwas { color: var(--muted); }

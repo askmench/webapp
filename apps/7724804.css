@@ -1,0 +1,18 @@
+/* What they are told (apps/7724804.page.js): the row under the words of the writing window, and what it opens */
+.spvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
+.spvrow .linkish { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.spvrow .linkish .ic { width: 11px; height: 11px; }
+.spvs { display: contents; }
+.spvs .ctxu { min-height: 26px; padding: 1px 10px; font-size: 13px; }
+.spvd { width: auto; max-width: 170px; min-height: 28px; padding: 2px 26px 2px 10px; font-size: 13px; }
+.spvmore { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+.spvl, .spvp, .spvh { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.spvm { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.spvm.off { opacity: .85; }
+.spvn, .spvc { display: grid; gap: 2px; min-width: 0; }
+.spvc { text-align: right; font-size: .9em; }
+.spvc.warn { text-align: left; max-width: 340px; }
+.spvp li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 2px; border-top: 1px solid var(--line); }
+.spvp li small { display: block; }
+.spvh li { font-size: .92em; }
+@media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } .spvd { font-size: 16px; } }

@@ -2557,7 +2557,7 @@ async function warmUp() {
     forms.look().catch(e => console.error('[forms] not read ahead: ' + quiet(e))),      // which intents the forms of the apps are: found among everything ever written, once
     (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, and what it reads first
       for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0], port });
-      for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await legend()).mark, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV(), ...Object.keys(pageparts.said().v).map(pageparts.address)]) await healthGet(file, { port, take });
+      for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await legend()).mark, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV(), ...Object.keys(pageparts.said().v).map(id => pageparts.address(id)), ...pageparts.said().css.map(sheetAt)]) await healthGet(file, { port, take });
       for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/inbox', '/api/forest', '/api/apps', '/api/skills', '/api/today']) await healthGet(path, { me, port }); }
     })()];
   await Promise.race([Promise.all(work), new Promise(done => setTimeout(done, WARM))]).catch(e => console.error('[start] ' + quiet(e)));
@@ -2940,14 +2940,16 @@ const packed = new Map();                                    // static files, co
 // them changes. Its version says both, `<the sheet>-<the colors and the widths>`, so an open page can tell what changed on Mench from an update of the site, and takes it (page/shell.js, designOwn)
 const WIDTHS = require('./numbers')({ page: 'WidthOfAPage', wide: 'WidthOfAWidePage' }), px = n => Math.max(600, Math.round(n) || 0) + 'px;';      // (never too narrow to change it back)
 const widths = () => { try { return '--page: ' + px(WIDTHS.page) + ' --wider: ' + px(WIDTHS.wide); } catch (e) { return ''; } };      // '' until Mench is read: then as the sheet itself has them
-const SHEET = path.join(WEB, 'styles.css'), ICONS = path.join(WEB, 'icons.js'), stamp = file => (process.env.MENCH_DEV ? fs.statSync(file).mtimeMs : 0); let sheetHeld = { key: '', text: Buffer.alloc(0), v: '' }, iconsHeld = { key: -1, v: '' };
-function sheet() {
-  const wide = widths(), looks = colors.mark() + wide.replace(/\D+/g, '.').slice(0, -1), key = looks + ':' + stamp(SHEET); if (sheetHeld.key === key) return sheetHeld;
-  const plain = fs.readFileSync(SHEET, 'utf8'), as = css => pageparts.bareCss(fontsOf.scaled(css));
-  return (sheetHeld = { key, text: Buffer.from(as(colors.dress(plain).replace(/--page: \d+px; --wider: \d+px;/, was => wide || was))), v: pageparts.version(as(plain)) + '-' + looks });
+const SHEET = path.join(WEB, 'styles.css'), ICONS = path.join(WEB, 'icons.js'), stamp = file => (process.env.MENCH_DEV ? fs.statSync(file).mtimeMs : 0), sheets = new Map(); let iconsHeld = { key: -1, v: '' };
+// `id`: of which app; '' for what every page shares
+function sheet(id = '') {
+  const file = path.join(__dirname, pageparts.sheetOf(id)), wide = widths(), looks = colors.mark() + wide.replace(/\D+/g, '.').slice(0, -1), key = looks + ':' + stamp(file), had = sheets.get(id); if (had && had.key === key) return had;
+  const plain = fs.readFileSync(file, 'utf8'), as = css => pageparts.bareCss(fontsOf.scaled(css)), text = Buffer.from(as(colors.dress(plain).replace(/--page: \d+px; --wider: \d+px;/, was => wide || was)));
+  const now = { key, text, v: (id ? pageparts.said().v[id] : pageparts.version(as(plain))) + '-' + looks }; sheets.set(id, now); return now;
 }
+const sheetAt = id => pageparts.address(id, 'css') + sheet(id).v.replace(/^[^-]*/, '');      // where a page asks for the styles of an app: by its version, and that of the colors
 const iconsV = () => { const key = stamp(ICONS); if (iconsHeld.key !== key) iconsHeld = { key, v: pageparts.version(fs.readFileSync(ICONS)) }; return iconsHeld.v; };
-// The code of the app an address opens is on its way with the page (page/bring.js asks for it by the same address): the home page's, an entity's, an intent's, or an app's, by its own handle and by that
+// The code of the app an address opens is on its way with the page, and its styles are there before anything is drawn (page/bring.js asks for it by the same address): the home page's, an entity's, an intent's, or an app's, by its own handle and by that
 // of the tab it is opened on; an app that is nothing but its tabs opens on the first of them
 let byHandle = { of: null, at: new Map() };
 function codeOf(u, legend, site) {
@@ -2957,7 +2959,7 @@ function codeOf(u, legend, site) {
   const view = h => byHandle.at.get(String(h || '').toLowerCase()), app = view(first), row = app && !views[app] && legend.tabs && legend.tree && legend.tree[String((legend.tabs.rows || {})[app]).toLowerCase()], tab = view(u.searchParams.get('tab')) || (row && row.s && row.s[0] && (pageparts.viewOf(row.s[0][0]) || row.s[0][0]));
   if (!first && site && site.homeKind === 'genie') add(views.geniehome);
   add(views[!first ? 'home' : first[0] === '@' ? 'entity' : !app ? 'intent' : views[tab] ? tab : app]);
-  return [...all].map(x => '<link rel="preload" as="script" href="' + esc(pageparts.address(x)) + '">\n').join('');
+  return [...all].map(x => (pageparts.said().css.includes(x) ? '<link rel="stylesheet" href="' + esc(sheetAt(x)) + '">\n' : '') + '<link rel="preload" as="script" href="' + esc(pageparts.address(x)) + '">\n').join('');
 }
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
 // A cover may be a reference to an entity that stands for a photo ("@Image0ba0…"). Wherever an answer carries such a cover,
@@ -3898,12 +3900,12 @@ const serve = async (req, res) => {
     const words = !asset && pool && state.mench ? await legend().catch(e => { console.error('[legend] ' + e.message); return null; }) : null;
     // some of what a page is drawn with is no file as it lies: its code is its parts, joined (pageparts.js), what every page shares or one app's own; the words are Mench's (legend); the stylesheet is in the colors of now.
     // A page that knows an app as it was before an update is told so, and loads itself anew (page/bring.js)
-    const code = /^\/app(?:\.(\d{1,18}(?:\.browser)?))?\.js$/.exec(url), its = code && (code[1] ? pageparts.said().v[code[1]] : pageparts.shared());
-    const joined = its ? { v: its, text: () => pageparts.sent(code[1]) } : url === '/words.js' ? await legend().then(() => ({ v: legendHeld.data.mark, text: () => legendHeld.text })) : file === SHEET ? { v: sheet().v, text: () => sheet().text } : null;
+    const code = /^\/app(?:\.(\d{1,18}(?:\.browser)?))?\.js$/.exec(url), its = code && (code[1] ? pageparts.said().v[code[1]] : pageparts.shared()), styles = (/^\/app\.(\d{1,18})\.css$/.exec(url) || [])[1], dressed = file === SHEET ? sheet() : styles && pageparts.said().css.includes(styles) ? sheet(styles) : null;
+    const joined = its ? { v: its, text: () => pageparts.sent(code[1]) } : url === '/words.js' ? await legend().then(() => ({ v: legendHeld.data.mark, text: () => legendHeld.text })) : dressed ? { v: dressed.v, text: () => dressed.text } : null;
     if (its && code[1] && u.searchParams.get('v') && u.searchParams.get('v') !== its) { res.writeHead(409, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end('Another version'); }
     const readIt = joined ? (f, done) => { let text = null, bad = null; try { text = joined.text(); } catch (x) { bad = x; console.error('[page] ' + x.message); } done(bad, text); } : fs.readFile;
     fs.stat(file, (err, stat) => {
-      if (code && !joined) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
+      if ((code || styles) && !joined) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
       if (!joined && (err || stat.isDirectory())) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
       readIt(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }

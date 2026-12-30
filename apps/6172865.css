@@ -1,0 +1,73 @@
+.loops .lph, .loop .lpl { display: grid; grid-template-columns: minmax(0, 1fr) 104px 132px 76px 44px 36px; align-items: center; gap: 8px; }
+.loops .lphl { white-space: nowrap; }
+.loop .lpof { min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loop .lpof { color: var(--muted); }
+.loops .lph { padding: 6px 7px 6px 15px; color: var(--muted); font-size: 13px; }
+.loops .lphn { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--ink); font-size: 15px; font-weight: 600; }
+.loops .lphn > svg, .loops .lphn > i { width: 14px; height: 14px; font-size: 14px; align-self: center; color: var(--muted); }
+.loops .lphn small { font-size: 13px; font-weight: 400; }
+.loops .lphc { justify-self: end; }
+.loops .lph .cnxclock { width: auto; margin: 0; }
+.loops .lps0 { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.loop .lpl { min-height: 48px; padding: 5px 6px 5px 14px; cursor: pointer; }
+.loop .lpl:hover { background: var(--hover); }
+.loop .lpn { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.loop .lpdot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); box-sizing: border-box; }
+.loop .lpdot.found { background: var(--green); border-color: var(--green); }
+.loop .lpdot.trouble { background: var(--red); border-color: var(--red); }
+.loop .lpdot.open { background: var(--yellow); border-color: var(--yellow); }
+.loop .lpdot.never { border-style: dashed; }
+.loop .lpt { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; color: inherit; font-weight: 700; }
+.loop .lps:not(:empty) { min-width: 9em; }      /* a long name leaves room for when it runs */
+.loop .lpt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loop .lpt:hover > span { text-decoration: underline; }
+.loop .lpt svg, .loop .lpt i { flex: none; width: 12px; height: 12px; font-size: 12px; }
+.loop .lps { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loop .lpnext, .loop .lpwhen { justify-self: end; font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; border-radius: 6px; }
+.loop .lpnext.paused { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 500; }
+.loop .lpnext.paused svg, .loop .lpnext.paused i { width: 10px; height: 10px; font-size: 10px; }
+.loop .lpnext.bad { color: var(--red); font-weight: 500; }
+.loop .lpnext:focus-visible, .loop .lpwhen:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.loop.paused .lpt, .loop.bad .lpt { color: var(--muted); }
+.loop .lpd { border-top: 1px solid var(--line); padding: 4px 14px 14px; background: var(--bg); }
+@media (max-width: 560px) {
+  .loops .lph, .loop .lpl { grid-template-columns: minmax(0, 1fr) auto 34px 32px; gap: 6px; }
+  .loops .lphl { display: none; }      /* a phone keeps how often it runs, under the name, and leaves the agent to the opened loop */
+  .loop .lpof { grid-column: 1; grid-row: 2; padding-left: 17px; font-size: 12px; }
+  .loop .lpl { padding-left: 10px; }
+  .loops .lph { padding-left: 11px; padding-right: 7px; }
+  .loop .lpn { flex-wrap: wrap; row-gap: 1px; column-gap: 9px; }
+  .loop .lpt { max-width: calc(100% - 18px); }
+  .loop .lps { flex-basis: 100%; padding-left: 17px; font-size: 12px; }
+}
+/* Background View: the jobs listed as the Loops page lists its loops, with one column fewer, and how the server stands above them */
+.bgv .lph, .bgv .loop .lpl { grid-template-columns: minmax(0, 1fr) 104px 84px 44px 36px; }
+.bgv .loop .lpt > svg, .bgv .loop .lpt > i, .bgv .loop .lpt > img { width: 14px; height: 14px; font-size: 13px; color: var(--muted); }
+.bgv .loop .lps:not(:empty) { flex: 0 0 auto; min-width: 0; }      /* how it stands, said in a word beside its name: the name keeps the room */
+.bgv .loop .lps.bad, .bgv .lphn small.bad { color: var(--red); font-weight: 500; }
+.bgv .bgsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 0 0 20px; }
+.bgv .bgt { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; }
+.bgv .bgt small { color: var(--muted); font-size: 12.5px; }
+.bgv .bgt b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bgv .bgt b a { color: inherit; }
+.bgv .bgt b a:hover { text-decoration: underline; }
+.bgv .bgt span { color: var(--muted); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.bgv .bgt.bad { border-color: var(--red); }
+.bgv .bgt.bad b { color: var(--red); }
+.bgv .loop .lpt > span { white-space: normal; }      /* the whole of what it is for, on two lines where it needs them */
+.loop .bgbad { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; color: var(--red); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.loop .bgbad svg, .loop .bgbad i { flex: none; width: 13px; height: 13px; font-size: 13px; align-self: center; }
+.loop .bgcounts { margin: 10px 0 0; font-size: 13.5px; }
+.loop .bgturns .lv { grid-template-columns: 10px 96px 68px minmax(0, 1fr); }      /* a turn: when, how long it took, what it came to */
+.loop .bgturns .lvsaid a.dim { white-space: nowrap; }
+.bgv .bghow { margin: 14px 2px 0; max-width: 70ch; }
+@media (max-width: 640px) { .loop .bgturns .lv { grid-template-columns: 10px minmax(0, 1fr) auto; } }
+@media (max-width: 560px) {
+  .bgv .lph, .bgv .loop .lpl { grid-template-columns: minmax(0, 1fr) auto 34px 32px; }
+  .bgv .bgsum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Loops, one loop on two lines: the whole title across the row, its dot before it and its chevron after; under it, in
+   gray, the agent it references, ← when it last ran, → when it runs next. (Background View keeps its one line: its rows
+   are not .lp2.) */
+.loops:not(.bgv) .lph { display: flex; }

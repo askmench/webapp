@@ -1,0 +1,15 @@
+/* Sort followers: a window as tall as the screen, one thin line a follower, to drag or move with its arrows */
+dialog.sortdlg { width: min(520px, calc(100vw - 24px)); height: calc(100dvh - 24px); max-height: calc(100dvh - 24px); overflow: hidden; }
+.sortform .sby { margin: 0; padding: 0 16px; }
+.sortform .sby { display: flex; gap: 6px; flex-wrap: wrap; }
+.slist { list-style: none; margin: 0; padding: 0 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.slist li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 18px 18px; align-items: center; gap: 6px; height: 20px; padding: 0 6px; border-radius: 5px; cursor: grab; font-size: 13px; line-height: 20px; }
+.slist li:hover { background: var(--hover); }
+.slist li.dragging { opacity: .45; background: var(--soft); }
+.slist .av { width: 16px; height: 16px; font-size: 9px; }
+.slist .sname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.slist .sname b { font-weight: 600; color: var(--ink); }
+.slist .tdots { width: 18px; height: 18px; padding: 0; opacity: 0; }
+.slist .tdots .ic { width: 12px; height: 12px; }
+.slist li:hover .tdots, .slist li:focus-within .tdots { opacity: 1; }
+.slist .tdots:disabled { opacity: 0 !important; }

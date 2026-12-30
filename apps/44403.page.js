@@ -354,7 +354,7 @@
   const moreMenu = kind => { const e = menuKids('NewNoteMenu').find(x => 'n' + x.id === kind);
     return '<div class="wadd">' + (e ? e.kids.map(u => wline('data-insline="@' + esc(u.handle) + '" title="' + esc(u.about || '') + '"', coverIcon(u.cover, 'at'), u.name)).join('') : '') + '</div>'; };
   // The replies an intent asks for, side by side: from people on the left (the forms, under the name Mench gives their
-  // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too: styles.css, .wcols.
+  // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too: apps/44403.css, .wcols.
   function replyMenu() {
     const L = wLists(), pollH = H('Poll'), pay = u => LEGEND.ids.pays.includes(Number(u.id));
     // the forms, headed by their list's own name on Mench

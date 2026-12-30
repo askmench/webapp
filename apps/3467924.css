@@ -1,0 +1,27 @@
+.aid h2 .av { width: 34px; height: 34px; }
+.aid .say { margin: 0 0 14px; line-height: 1.45; }
+.aimore { margin: 4px 0 10px; }
+.aimore summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 6px 0; }
+.aivers h3 { font-size: 15px; margin: 14px 0 4px; }
+.aivl { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+.aivl li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; border-radius: 10px; }
+.aivl li:hover { background: color-mix(in srgb, currentColor 5%, transparent); }
+.aivl li.off { opacity: .55; }
+.aivl a { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.aivl a > i, .aivl a > img { width: 22px; text-align: center; }
+.aivl a span { display: flex; flex-direction: column; min-width: 0; }
+.aivl small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.aivl em { font-style: normal; font-size: 12px; white-space: nowrap; color: var(--muted); }
+.aivl em.on { font-weight: 600; color: inherit; background: color-mix(in srgb, var(--yellow) 35%, transparent); padding: 1px 8px; border-radius: 999px; }
+.aiuse { font-size: 13.5px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; }
+.aiuse:empty { display: none; }
+
+/* the window of an AI connection whose service Mench does not mirror: the model that answers, and the button beside it */
+.aipick { display: flex; gap: 8px; align-items: center; margin: 6px 0 4px; }
+.aipick .field { flex: 1 1 auto; min-width: 0; }
+.aipick .btn { flex: 0 0 auto; }
+
+/* the AI connection window: the spaces a connection is shared with */
+.aishare h3 { margin: 14px 0 4px; font-size: 15px; }
+.aiws { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.aidfnow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

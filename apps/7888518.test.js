@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), colors = require('./7888518'), fonts = require('./42582.fonts');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const bare = s => s.replace(/\/\*[\s\S]*?\*\//g, ''), SHEET = bare(fs.readFileSync(path.join(__dirname, '..', 'web/styles.css'), 'utf8')), names = new Set(colors.all().map(c => c.name));
+const bare = s => s.replace(/\/\*[\s\S]*?\*\//g, ''), SHEET = bare(require('../pageparts').styles()), names = new Set(colors.all().map(c => c.name));
 (async () => {
   await test('the sheet names its colors and writes none but white and black', () => {
     assert.ok(names.size >= 16 && fs.readFileSync(path.join(__dirname, '..', 'web/styles.css'), 'utf8').includes('/*{{colors}}*/'));

@@ -1,0 +1,25 @@
+/* Listing Studio: the same lines and the same page of one, with what is to be changed first, its photos and its words */
+.hfr.lsl { grid-template-columns: minmax(180px, 1.1fr) 132px minmax(0, 1.6fr) minmax(0, 1.2fr); }
+.lsd { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.lsr { counter-reset: r; }
+.lsr > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 24px; padding: 12px 16px; }
+.lsr b { font-size: 15px; font-weight: 600; }
+.lsr p, .lstodo p { margin: 2px 0; color: var(--ink); font-size: 14px; line-height: 1.45; }
+:is(.lsr, .lstodo) p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.lsr small { color: var(--muted); font-size: 12.5px; }
+.lsr small a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.lstodo { margin: 0; padding: 0; list-style: none; }
+.lstodo li b { font-size: 14.5px; font-weight: 600; }
+.lsch { display: grid; grid-template-columns: minmax(0, 1fr) 140px; align-items: center; gap: 12px; }
+.lsch span:first-child { font-size: 14.5px; font-weight: 600; }
+.lsch span:first-child small { display: block; font-weight: 400; }
+.lspics { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; max-height: 340px; padding: 2px 16px 0; overflow-y: auto; }
+.lspics img { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: var(--soft); object-fit: cover; }
+.lsw { display: grid; gap: 12px; padding: 2px 16px 0; }
+.lsw label { display: grid; gap: 4px; }
+.lsw label span { font-size: 13.5px; font-weight: 600; }
+.lsw label small { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.lsw textarea { min-width: 0; width: 100%; field-sizing: content; max-height: 420px; line-height: 1.45; resize: vertical; }
+.lssave { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 10px 0; background: var(--bg); }
+.lssave small { color: var(--muted); font-size: 13px; }
+@container (max-width: 899px) { .hfr.lsl { grid-template-columns: minmax(0, 1fr) 120px; } .lsd { grid-column: 1 / -1; } .lsr > li { grid-template-columns: minmax(0, 1fr); } }

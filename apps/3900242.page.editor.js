@@ -11,7 +11,7 @@
   const edParts = () => menuChoices('EditorParts'), edUrl = e => urlOf('listingeditor') + (e === edParts()[0] ? '' : '&part=' + e.handle.toLowerCase());
   const edPart = () => { const all = edParts(), at = (new URLSearchParams(location.search).get('part') || '').toLowerCase(); return (at && all.find(e => e.handle.toLowerCase() === at)) || all[0]; };      // the sheet its address names
   const edAsk = part => '/api/listings/editor?part=' + part + '&genie=' + pk.genie + '&active=' + pk.pms, edTicks = () => ed.data.part === 'checklist', edTouch = () => matchMedia('(pointer: coarse)').matches;
-  const ED = { head: () => edTicks() ? 154 : 44, high: () => edTouch() ? 36 : 29, first: () => innerWidth < 690 ? 132 : 200 };      // how high the head and a line are, and how wide the first column (web/styles.css draws them so)
+  const ED = { head: () => edTicks() ? 154 : 44, high: () => edTouch() ? 36 : 29, first: () => innerWidth < 690 ? 132 : 200 };      // how high the head and a line are, and how wide the first column (apps/3900242.css draws them so)
   views.listingeditor = async () => {
     document.title = W('ListingEditor') + ' | ' + SITE.name;
     if (!ME) return signInFirst();

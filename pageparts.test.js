@@ -12,7 +12,7 @@ for (const f of ['web/icons.js', ...scripts()]) same(read(f), f);
 // what a slash, a quote and a template can be
 for (const src of ['a = b / c / d; // x', 'a = b /* one */ / c', 'if (x) y = /[/]\\/"/g.test(z) ? `a ${b ? `c // ${ { d: 1 }.d / 2 }` : /`/} /* e */` : "//"', 'return_ = x.return / 2', 'const u = () => { return /a\\/b/i };', "s = 'it\\'s // here' + \"/* and */\"", 'a = 1\n  /* two\n  lines */ b = 2', 'x = a++ / 2', 'f(/x/, [/y/], {z: /z/})', 'é = "—" // ok', 'a\u00a0= 1']) same(src, src);
 
-const css = fs.readFileSync(path.join(__dirname, 'web', 'styles.css'), 'utf8'), rules = s => s.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, '');
+const css = require('./pageparts').styles(), rules = s => s.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, '');
 assert.strictEqual(rules(bareCss(css)), rules(css)); assert.ok(!/\/\*|\n\s/.test(bareCss(css)));
 assert.strictEqual(bareCss('a{}\n\n  /* x */\n  b::before { content: "/* kept */"; }\n'), 'a{}\nb::before { content: "/* kept */"; }\n');
 console.log('the page as it is sent: 1 test passed (' + Math.round(sent.length / 1000) + ' of ' + Math.round(page.length / 1000) + ' thousand characters)');

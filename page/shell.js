@@ -110,8 +110,8 @@
     const pick = k => (designTry && designTry[k]) || (ME && ME.design && ME.design[k]) || (SITE.design && SITE.design[k]) || null;
     designSet({ head: pick('head'), body: pick('body'), size: pick('size'), colors: (SITE.design && SITE.design.colors) || '' });
     // a color changed on Mench while this page is open: it takes the sheet of now, where the code of the site is still the one it runs
-    const now = document.querySelector('link[href^="/styles.css"]'), want = LEGEND.look && '/styles.css?v=' + LEGEND.look, code = h => h.split('=')[1].split('-')[0];
-    if (now && want && now.getAttribute('href') !== want && code(now.getAttribute('href')) === code(want)) { const l = now.cloneNode(); l.setAttribute('href', want); l.onload = () => now.remove(); now.after(l); }
+    const main = document.querySelector('link[href^="/styles.css"]'), at = h => /^([^-]*)(-.*)?$/.exec(h), [, code, worn] = at(LEGEND.look || '');
+    if (main && worn && at(main.getAttribute('href'))[1] === '/styles.css?v=' + code) for (const l of [main, ...document.querySelectorAll('link[rel="stylesheet"][href^="/app."]')]) { const has = l.getAttribute('href'), want = at(has)[1] + worn; if (has !== want) { const n = l.cloneNode(); n.setAttribute('href', want); n.onload = () => l.remove(); l.after(n); } }
   }
   // choosing a font or a size in the editor shows it at once; Save keeps it, and closing without saving puts the page back
   document.addEventListener('change', async e => { const r = e.target; if (!r.matches || !r.matches('.dpf input[type="radio"]') || !r.checked) return;

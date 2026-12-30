@@ -1,0 +1,127 @@
+/* ---------- Channels: each listing with the channels it is on, and each channel over every listing ---------- */
+.chdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+
+/* Channels as a grid: a slim line a listing, a column a channel with its name upright, a dot in each cell (green live,
+   orange needs attention, red not live, a dash where it is not on that channel) and the rating there. The listing's
+   name stays in place while the channels are scrolled sideways. */
+.chgrid { overflow-x: auto; overscroll-behavior-x: contain; border-top: 1px solid var(--line); }
+.chgrid table { border-collapse: collapse; font-size: 13.5px; min-width: 100%; }
+.chgrid th, .chgrid td { padding: 0 6px; height: 32px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; font-weight: 400; }
+.chgrid thead th { height: 104px; vertical-align: bottom; padding-bottom: 8px; color: var(--muted); }
+.chgrid thead th.chg-n { font-weight: 600; color: var(--ink); }
+.chgrid .chv { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); font: inherit; font-weight: 600; color: var(--ink); white-space: nowrap; padding: 0; }
+.chgrid button.chv { cursor: pointer; }
+.chgrid button.chv:hover { text-decoration: underline; }
+.chgrid th[scope=row], .chgrid th.chg-n { position: sticky; left: 0; z-index: 1; background: var(--bg); padding-left: 16px; max-width: 260px; min-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.chgrid tbody tr:hover th[scope=row], .chgrid tbody tr:hover td { background: var(--hover); }
+.chgrid .chg-l { color: inherit; font-weight: 600; }
+.chgrid .chg-l:hover { text-decoration: underline; }
+.chgrid .chg-t { width: 34px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chgrid td.chg-t.live { color: var(--green); }
+.chgrid td.chg-t.need { color: var(--warn); }
+.chgrid td.chg-t.zero { color: var(--muted); font-weight: 400; }
+.chgrid td.chg-t.live.zero { color: var(--red); font-weight: 600; }
+.chgrid .chg-h, .chgrid .chg-c { text-align: center; min-width: 30px; }
+.chgrid .chg-h.wide { min-width: 76px; }
+.chg-c > a, .chg-c > span { display: inline-flex; align-items: center; gap: 5px; color: inherit; }
+.chg-c b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.chg-c small { color: var(--muted); font-size: 12px; }
+.chg-c.attention .chdot { background: var(--amber); }
+/* live with no reservation for a while: still green, with a ring to say so (it is said, not counted against it) */
+.chg-c.live.quiet .chdot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--amber); }
+.chtuck { padding: 6px 16px 18px; }
+.chtuck > .btn { display: inline-flex; align-items: center; gap: 6px; }
+.chtuck > .hint { margin: 10px 0 8px; }
+.chgrid.tucked { opacity: .85; }
+.chg-c.off .chdot { background: var(--red); }
+.chg-c.none { color: var(--muted); }
+.chgrid .chg-all th, .chgrid .chg-all td { background: var(--soft); font-weight: 600; }
+.chgrid .chg-c.sum { font-variant-numeric: tabular-nums; }
+.chgrid .chg-c.sum.live { color: var(--green); }
+.chgrid .chg-c.sum.need { color: var(--warn); }
+.chgrid .chg-c.sum.zero { color: var(--muted); font-weight: 400; }
+.chkey { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 10px 16px 18px; font-size: 13px; }
+.chkey .chg-c { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Channels grid: where there is a rating, it is the dot, coloured as the dot would be; how many ratings made it shows
+   only while the line is pointed at, so every cell stays narrow */
+.chg-c.live b { color: var(--green); }
+.chg-c.attention b { color: var(--amber); }
+.chg-c.off b { color: var(--red); }
+/* How many ratings made a rating: on the line pointed at it shows in grey on a line of its own just under the rating, laid
+   over the row's own space, so nothing moves: no row grows and no column widens */
+.chgrid tbody td.chg-c { position: relative; }
+.chgrid tbody td.chg-c small { position: absolute; left: 0; right: 0; bottom: 1px; font-size: 10px; line-height: 11px; text-align: center; color: var(--muted); visibility: hidden; pointer-events: none; }
+.chgrid tbody tr:hover td.chg-c small, .chgrid tbody tr:focus-within td.chg-c small { visibility: visible; }
+.chgrid tbody td.chg-c b { position: relative; top: -2px; }
+.chgrid .chg-h.wide { min-width: 44px; }
+
+/* Channels: what each channel is expected of. The box under each channel's name, its own share live under it; a column not
+   activated, faded; a cell set N/A, a missing one, a press to set it; resting on a cell, its last reservations. */
+.chgrid thead tr.chg-on th, .chgrid thead tr.chg-on td { height: 40px; vertical-align: middle; padding-top: 0; padding-bottom: 0; background: var(--soft); color: var(--ink); }
+.chgrid thead tr.chg-on th { font-weight: 600; cursor: help; }
+.chgrid thead tr.chg-on td.chg-c { line-height: 1; }
+.chon { display: inline-flex; padding: 2px; cursor: pointer; }
+.chon input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--green); }
+.chon input:disabled { cursor: default; }
+.chpct { display: block; margin-top: 2px; font-size: 10px; line-height: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chpct.full { color: var(--green); font-weight: 600; }
+.chgrid .choff { opacity: .38; }
+.chgrid tbody td.chg-c[data-chcell] { cursor: pointer; }
+.chgrid tbody td.chg-c[data-chcell]:hover, .chgrid tbody td.chg-c[data-chcell]:focus-visible { box-shadow: inset 0 0 0 1.5px var(--muted); outline: none; }
+.chg-c.na span { font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+.chg-c.na.set span { text-decoration: underline dotted; text-underline-offset: 2px; }
+.chg-c.none.miss span { color: var(--red); font-weight: 700; }
+.chg-c.forced span::after { content: ''; display: inline-block; width: 4px; height: 4px; margin-left: 2px; border-radius: 50%; background: var(--ink); vertical-align: top; }
+.chkey .chg-c.na { font-size: 13px; }
+.chkey .chg-c.na::before { content: none; }
+.chpop { width: min(330px, calc(100vw - 16px)); padding: 12px 14px; font-size: 13.5px; }
+.chpop .chpst { margin: 0; overflow-wrap: anywhere; }
+.chpop .chpst.dim { margin-top: 2px; font-size: 12.5px; }
+.chplast { margin: 8px 0 0 !important; }
+.chpres { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.chpres li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.chpres .chpd { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chpres .chpg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chpres .chpt { font-weight: 600; font-variant-numeric: tabular-nums; }
+.chphint { margin-top: 8px !important; font-size: 12px; }
+
+/* Channels: a picked cell; the numbers of what needs attention, each opening the
+   listings behind it; a live channel with no reservation in 30 days ringed orange, in 90 days red. */
+.chgrid tbody td.chg-c.chpicked { background: color-mix(in srgb, var(--blue) 16%, transparent); box-shadow: inset 0 0 0 2px var(--blue); }
+.chgrid tbody tr:hover td.chg-c.chpicked { background: color-mix(in srgb, var(--blue) 22%, transparent); }
+.chg-c.live.quiet.q30 .chdot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--amber); }
+.chg-c.live.quiet.q90 .chdot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--red); }
+.chgrid tbody td.chg-c.live.quiet b { border-radius: 5px; padding: 0 2px; }
+.chgrid tbody td.chg-c.live.quiet.q30 b { box-shadow: 0 0 0 1.5px var(--amber); }
+.chgrid tbody td.chg-c.live.quiet.q90 b { box-shadow: 0 0 0 1.5px var(--red); }
+.chneed { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 2px 4px; border-radius: 6px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.chneed:hover, .chneed:focus-visible { background: var(--hover); text-decoration: underline; }
+.chptask { margin: 6px 0 0 !important; font-size: 12.5px; display: flex; align-items: center; gap: 5px; }
+.chplink { margin: 8px 0 0 !important; font-size: 13px; }
+dialog.chneeddlg { white-space: normal; width: min(100vw, 560px); max-height: 85vh; display: flex; flex-direction: column; }
+dialog.chneeddlg:not([open]) { display: none; }
+.chneedl { list-style: none; margin: 10px 0 0; padding: 0; overflow-y: auto; flex: 1 1 auto; border-top: 1px solid var(--line); }
+.chneedl > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.chneedl > li > small { display: block; margin-top: 1px; font-size: 12.5px; }
+.chneedt { font-weight: 700; color: inherit; }
+.chneedt:hover { text-decoration: underline; }
+.chneedl ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.chneedl ul li { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
+.chneedl ul li > .chg-c { flex: none; width: 14px; display: inline-flex; justify-content: center; }
+.chneedl .chtaskl { white-space: nowrap; }
+dialog.chneeddlg .col .btn { gap: 6px; }
+.chsel .field { max-width: 260px; }
+/* Channels: N/A counts nowhere, but its colour and ring still say how the listing stands */
+.chg-c.na span { display: inline-block; border-radius: 5px; padding: 1px 3px; }
+.chg-c.na.na-live span { color: var(--green); }
+.chg-c.na.na-attention span { color: var(--amber); }
+.chg-c.na.na-off span, .chg-c.na.na-gone span { color: var(--red); }
+.chg-c.na.naq30 span { box-shadow: 0 0 0 1.5px var(--amber); }
+.chg-c.na.naq90 span { box-shadow: 0 0 0 1.5px var(--red); }
+.chkey .chg-c.na span { font-size: 10px; }
+/* Channels: a page address given where the PMS gives none */
+.chneeddlg .chpage { display: flex; gap: 6px; margin-top: 6px; }
+.chneeddlg .chpage .field { flex: 1 1 auto; min-width: 0; font-size: 13px; padding: 5px 8px; }
+/* Channels: a live listing whose live rating is under 75% needs a reset */
+.chg-c.live.reset b { color: var(--warn); background: color-mix(in srgb, var(--amber) 16%, transparent); border-radius: 5px; padding: 0 3px; }

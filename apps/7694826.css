@@ -1,0 +1,16 @@
+/* the window an agent is made and changed in */
+dialog.cxtdlg textarea.field { width: 100%; resize: vertical; }
+dialog.cxtdlg .dlgbtns { margin: 0; }
+dialog.cxtdlg .fl { padding: 0 18px; }
+dialog.cxtdlg .fl small { display: block; }
+.agl { flex: none; width: 104px; color: var(--muted); font-size: 13px; }
+.agr .agsum { width: 104px; }
+.agspend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agr .agspace { width: auto; max-width: 240px; }
+.agu details { flex: 1 1 260px; min-width: 0; }
+.agu summary { cursor: pointer; min-height: 24px; }
+.agt { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.agcs { margin: 0 0 8px 4px; }
+@media (max-width: 560px) { .agl { width: 100%; } }
+.cvspaces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cvx { border: 0; background: none; color: var(--muted); cursor: pointer; min-width: 24px; min-height: 24px; }

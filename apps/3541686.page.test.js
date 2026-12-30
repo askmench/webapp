@@ -3,14 +3,13 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const page = read('apps/3541686.page.js'), css = read('web/styles.css').replace(/\/\*[\s\S]*?\*\//g, ''), cut = (from, to) => { const a = page.indexOf(from), b = page.indexOf(to, a); assert.ok(a > 0 && b > a, 'not where it was: ' + from); return page.slice(a, b); };
+const page = read('apps/3541686.page.js'), css = require('../pageparts').styles().replace(/\/\*[\s\S]*?\*\//g, ''), cut = (from, to) => { const a = page.indexOf(from), b = page.indexOf(to, a); assert.ok(a > 0 && b > a, 'not where it was: ' + from); return page.slice(a, b); };
 let passed = 0; const tests = [], test = (name, fn) => tests.push([name, fn]);
 
 test('beside one another the two columns scroll by themselves, and the page does not', () => {
-  const at = css.indexOf('html:has(#main > .mcols)'), wide = css.slice(css.lastIndexOf('@media', at), css.indexOf('\n}', at));
-  assert.ok(/^@media screen and \(min-width: 691px\)/.test(wide), 'not said of every window wider than a phone');
+  const wide = [...css.matchAll(/^@media screen and \(min-width: 691px\) \{[^]*?\n\}/gm)].map(m => m[0]).join('\n');      // what is said of every window wider than a phone, by what every page shares and by the app
   assert.ok(/\.main:has\(> #main > \.mcols\) \{[^}]*height: 100dvh;[^}]*padding-bottom: 0;/.test(wide), 'the page is higher than the window: opening a conversation would scroll it, and the list with it');
-  assert.ok(/\.mside, \.mmain \{[^}]*overflow: hidden auto;[^}]*overscroll-behavior: contain;/.test(wide), 'a column does not scroll by itself');
+  for (const col of ['mside', 'mmain']) assert.ok(new RegExp('\\.' + col + ' \\{[^}]*overflow: hidden auto;[^}]*overscroll-behavior: contain;').test(wide), 'a column does not scroll by itself: ' + col);
   assert.ok(!/\.mside \{[^}]*position: sticky/.test(css), 'the list goes along with the page\'s scrolling'); assert.ok(/\.inhead \{ position: sticky; top: 0;/.test(css), 'the head of a conversation stands at the top of its column');
 });
 

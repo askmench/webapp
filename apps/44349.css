@@ -1,0 +1,139 @@
+/* ---------- calendar: the app @calendar, a month and the chosen day ---------- */
+.cstep .btn { font-weight: 500; }
+.ctitle { margin: 0; padding: 14px 16px 10px; font-size: 22px; }
+.cgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.chead { padding: 6px 8px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.cday { min-height: 112px; padding: 4px 4px 6px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cday:nth-child(7n + 7) { border-right: 0; }
+.cday.out { background: var(--soft); }
+.cday.out .cnum { color: var(--muted); }
+.cnum { align-self: flex-start; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; }
+.cnum:hover { background: var(--hover); }
+.cday.today .cnum { background: var(--yellow); color: #000; }      /* today and the line of now are in the yellow under the open tab, and the line is as thick */
+.cday.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.cchip { display: block; padding: 1px 6px; border-radius: 5px; font-size: 12px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.cchip.task { background: color-mix(in srgb, var(--green) 16%, transparent); }
+.cchip b { font-weight: 600; margin-right: 4px; }
+.cchip:hover { filter: brightness(.95); }
+.cmore, .cposted { font-size: 11.5px; color: var(--muted); padding: 0 6px; }
+.cposted { margin-top: auto; }
+.cagenda { padding: 14px 16px; border-top: 1px solid var(--line); }
+.cagenda h2 { margin: 0 0 10px; font-size: 17px; }
+.cagenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cagenda li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; align-items: start; }
+.cagenda .ctime { font-size: 12.5px; color: var(--muted); padding-top: 9px; }
+.cagenda li a { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 10px; }
+.cagenda li a:hover { background: var(--hover); }
+.cagenda li a .ic { margin-top: 3px; color: var(--muted); }
+.cagenda li a span { display: grid; min-width: 0; }
+.cagenda li a b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.cagenda li a small { color: var(--muted); }
+.cagenda li.wrote b { font-weight: 400; }
+@media (max-width: 690px) {
+  .cday { min-height: 54px; padding: 2px; align-items: center; }
+  .cday .cchip, .cday .cmore { display: none; }
+  .cday:has(.cchip)::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+  .cday .cposted { display: none; }
+  .chead { text-align: center; padding: 6px 0; }
+}
+
+/* Calendar: which of the two it is; how its tasks stand, or which events; the way to the days before and after */
+.ckinds.pfchips, .cshow.pfchips, .cviews.pfchips { gap: 6px; padding: 0; }
+.tabbar2 .cshow { margin-left: 8px; }
+.cchip.late, .cline.late, .cagenda li.late a { color: var(--red); }
+.cchip.task.late { background: color-mix(in srgb, var(--red) 12%, transparent); }
+.cstep { display: inline-flex; gap: 6px; }
+
+/* Calendar: month, week and day, what the choice leaves aside in light gray, and the member's settings */
+.cgrid { grid-template-columns: var(--wk, 0px) repeat(var(--cols, 7), minmax(0, 1fr)); }
+.cgrid:not([style*="--wk"]) { grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); }
+.cday:nth-child(7n + 7) { border-right: 1px solid var(--line); }
+.cday.last { border-right: 0; }
+.cwn { display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--soft); }
+.chead.cwn { padding: 6px 0; }
+.cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px 10px; }
+.cbar .ctitle { padding: 0; margin: 0; }
+.cbar .cviews { margin-left: auto; }
+.cchip.gone, .cline.gone { opacity: .42; }
+.cchip.gone { filter: grayscale(1); }
+.cagenda li.gone { opacity: .45; }
+.cday.gone .cnum { color: var(--muted); }
+.cmore { display: block; }
+.cmore:hover { color: var(--ink); }
+.ctgrid { display: grid; grid-template-columns: 64px repeat(var(--cols, 7), minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.ctgrid.cdayv { grid-template-columns: 64px minmax(0, 1fr); }
+.ctcorner, .cthead { position: sticky; top: 57px; z-index: 4; background: var(--bg); border-bottom: 1px solid var(--line); }      /* (they stay in sight under the head of the page, which is a little higher in one typeface than in another: from where the lowest ends) */
+.cthead { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-left: 1px solid var(--line); }
+.cthead small { color: var(--muted); font-size: 12px; }
+.cthead b { font-size: 18px; min-width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; }
+.cthead:hover b { background: var(--hover); }
+.cthead.today b { background: var(--yellow); color: #000; }
+.cthour { padding: 4px 8px 0 4px; font-size: 11.5px; color: var(--muted); text-align: right; border-bottom: 1px solid var(--line); }
+.ctcell { min-height: 44px; padding: 3px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.ctcell.callday { min-height: 34px; background: var(--soft); }
+.ctcell.now { position: relative; }
+.ctcell.now::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--at, 0) * 1% - 2px); height: 4px; background: var(--yellow); pointer-events: none; }      /* over what stands there, and under its words */
+.ctcell.now > *, .cblock > * { position: relative; z-index: 3; }
+/* what has a start and an end is one block over its hours, whose rows are quarters of an hour; what is at the same time stands beside it, from lane --k of --of on, --w of them wide; --l: the lines of its title there is room for */
+.ctgrid { grid-auto-rows: minmax(11px, auto); isolation: isolate; }
+.ctcell[style*="--of"] { padding-left: calc(100% / var(--of) * var(--k) + 3px); padding-right: calc(100% / var(--of) * (var(--of) - var(--k) - var(--w)) + 3px); }
+.cblock { position: relative; display: flex; flex-direction: column; contain: size; width: calc(100% / var(--of, 1) * var(--w, 1) - 4px); min-width: 0; margin: 1px 0 2px calc(100% / var(--of, 1) * var(--k, 0) + 2px); padding: 2px 6px 2px 5px; overflow: hidden; border-left: 3px solid var(--blue); border-radius: 5px; font-size: 12px; line-height: 16px; }
+.cblock::before { content: ''; position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, var(--blue) 14%, var(--bg)); }
+.cblock.task { border-color: color-mix(in srgb, var(--green) 65%, var(--bg)); }
+.cblock.task::before { background: color-mix(in srgb, var(--green) 16%, var(--bg)); }
+.cblock.late { border-color: var(--red); color: var(--red); }
+.cblock.late::before { background: color-mix(in srgb, var(--red) 12%, var(--bg)); }
+.cblock b { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.cblock > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--l, 1); overflow: hidden; overflow-wrap: anywhere; }
+.cblock.low { flex-direction: row; align-items: center; gap: 5px; padding-block: 0; }
+.cblock.low > span { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.cblock.many { contain: none; }
+.cbh { display: flex; justify-content: space-between; gap: 6px; }
+.cbh b { flex: none; }
+.cbh i { min-width: 0; overflow: hidden; font-style: normal; color: var(--muted); }
+.cblock.many > .cchip { flex: none; margin-inline: -3px; padding-inline: 3px; background: none; }
+a.cblock:hover { filter: brightness(.95); }
+.cblock.many > .cchip:hover { filter: none; background: var(--hover); }
+.cbh:hover b { text-decoration: underline; }
+.cblock.gone { opacity: .42; filter: grayscale(1); }
+.cblock.many > .gone { opacity: 1; filter: none; }
+.cdayv .cblock, .cdayv .cblock .cchip { font-size: 14px; line-height: 18px; }
+.cdayv .cblock { padding-inline: 8px; }
+.cdayv .cblock .cchip { line-height: 24px; }
+.cchip > :is(svg, i, img) { width: 11px; height: 11px; margin-right: 4px; font-size: 11px; vertical-align: -1px; }
+.cline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--blue) 12%, transparent); font-size: 14px; }
+.cline.task { background: color-mix(in srgb, var(--green) 14%, transparent); }
+.cline b { font-size: 12.5px; font-weight: 600; }
+.cline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cline small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.cstep .btn svg, .cstep .btn i { width: 13px; height: 13px; font-size: 13px; }
+.csets { margin: 10px 16px 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.csets h2 { margin: 0 0 10px; font-size: 15px; }
+.csetgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; }
+.csetgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.csetgrid select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
+.csets .hint { margin: 10px 0 0; }
+@media (max-width: 700px) {
+  .cday:has(.cchip.gone):not(:has(.cchip:not(.gone)))::after { background: var(--muted); opacity: .5; }
+  .cday:has(.cchip.late)::after { background: var(--red); }
+  .cwn { padding-top: 4px; font-size: 10px; }
+  .ctgrid { grid-template-columns: 40px repeat(var(--cols, 7), minmax(0, 1fr)); }
+  .cthead { padding: 4px 0; } .cthead b { font-size: 15px; min-width: 26px; height: 26px; } .cthour { padding: 3px 4px 0 0; font-size: 10px; }
+  .ctgrid:not(.cdayv) .cchip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; } .ctgrid:not(.cdayv) .cchip > * { display: none; } .ctgrid:not(.cdayv) .cposted { display: none; }
+  .cline { grid-template-columns: auto minmax(0, 1fr); } .cline small { display: none; }
+  .ctgrid:not(.cdayv) .cblock { padding: 0; } .ctgrid:not(.cdayv) .cblock > :not(.cbh), .ctgrid:not(.cdayv) .cbh b { display: none; } .ctgrid:not(.cdayv) .cbh { position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 13px; }      /* (a day is as wide as a finger: a block is pressed whole, and one of several says how many and leads to its day) */
+}
+
+@media (max-width: 690px) { .ctcorner, .cthead { top: 107px; } }
+.cchip.ev { border-left: 3px solid var(--blue); }
+.cline.ev { border-left: 3px solid var(--blue); }
+.evrow { display: flex; gap: 12px; margin: 0; align-items: flex-start; }
+.evrow > :last-child { min-width: 0; overflow-wrap: anywhere; }
+.evic { flex: none; width: 18px; color: var(--muted); }
+.evic svg { width: 18px; height: 18px; margin-top: 2px; }
+.evwords { max-height: 40vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.evall { display: flex; align-items: center; gap: 8px; }
+.evtimes { display: grid; gap: 12px; }
+.evpair { display: flex; gap: 8px; }
+.evpair input { min-width: 0; flex: 1 1 0; }
+.evtimes.whole input[type=time] { display: none; }

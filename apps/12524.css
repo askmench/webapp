@@ -1,0 +1,13 @@
+/* Photos added to a form (apps/12524.page.js): each small beside the others, with a cross that takes it out, and how far it is while it is on its way */
+.phbox { display: grid; gap: 8px; justify-items: start; }
+.phlist { display: flex; flex-wrap: wrap; gap: 8px; }
+.phfilm { display: grid; place-items: center; width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.phfilm .ic { width: 22px; height: 22px; fill: var(--muted); }
+.phpart { position: absolute; inset: auto 6px 6px; padding: 1px 0; border-radius: 6px; background: var(--bg); color: var(--ink); font-size: 11.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.phx { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--ink); cursor: pointer; }
+.phx .ic { width: 11px; height: 11px; fill: currentColor; }
+.phadd { position: relative; }
+.phadd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.phadd:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.phbox .exsay { margin: 0; font-size: 13.5px; }
+.phbox .exsay.bad { color: var(--red); }

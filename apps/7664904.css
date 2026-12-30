@@ -1,0 +1,3 @@
+.fline.mcline { padding: 0 16px 4px; }
+.mckey { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 16px 12px; }
+.mckey .pfbar2 { position: static; display: inline-flex; align-items: center; height: 24px; cursor: default; }

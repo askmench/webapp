@@ -3,7 +3,7 @@
 // Run: node page/onecolumn.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), css = read('web/styles.css').replace(/\/\*[\s\S]*?\*\//g, ''), shell = read('page/shell.js');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), css = require('../pageparts').styles().replace(/\/\*[\s\S]*?\*\//g, ''), shell = read('page/shell.js');
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ of: m[1].trim(), says: m[2] }));
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e.message); process.exitCode = 1; } };
 

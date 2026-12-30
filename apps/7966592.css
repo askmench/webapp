@@ -1,0 +1,17 @@
+.rp .rphead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 14px 16px 12px; }
+.rp .rphead b { min-width: 172px; font-size: 20px; font-weight: 700; text-align: center; }
+.rp .rphead small { color: var(--muted); font-size: 13px; }
+.rp .rpgo { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); font-size: 13px; }
+.rp .rpgo:hover { background: var(--hover); }
+.rp .rpgo svg { width: 13px; height: 13px; fill: currentColor; }
+.rp .rpof { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.rp .rpch { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp .rpch.up { color: var(--green); }
+.rp .rpch.down { color: var(--red); }
+.rp .rptable .rp-income { font-weight: 600; }
+.rpfull { display: inline-grid; grid-template-columns: 38px minmax(60px, 110px); align-items: center; gap: 8px; }
+.rpfull .pcb { margin: 0; }
+@container (max-width: 720px) { .rp .rptable tr > td.rp-change { grid-area: 1 / 3; } .rp .rptable td.rp-change::before { display: none; } .rpfull { grid-template-columns: 38px minmax(30px, 1fr); }
+}
+@media (max-width: 640px) { [data-rpviews].pfchips { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } }
+@media print { .rp .rpgo { display: none !important; } }
