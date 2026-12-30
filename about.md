@@ -696,7 +696,7 @@ Your invoices then stand in one list: who owes, who is late, and who has paid, a
 
 ### Send an intent to a list, by email or by text
 
-The menu of an intent you wrote sends it to a project you run or a list you made. Before anything goes you see who gets it, who does not and why, and what they will read. Each person gets it once, and can stop hearing from that list with one press.
+The menu of an intent you wrote sends it to a project you run or a list you made. Before anything goes you see who gets it, who does not and why, and what they will read. Each person gets it once, and can stop hearing from that list with one press. Where your words say {their_email} or {their_phone}, each reads the one they log in with.
 
 #SendAnIntentToAList
 
