@@ -129,7 +129,8 @@ MT|comp-one|39-71-401||
 MT|hoa-old|70-17-901||
 MT|lost-cap|70-6-501;70-6-502|$500|
 NE|tax-both|77-2701.02;81-3715|5.5% and 1%|
-NE|ctax-cap|81-3717;81-3718|4%|
+NE|ctax-cap|81-3716|4%|
+NE|data-act|87-1107||
 NE|ten-out|76-1408||
 NE|skip-crime|28-515||
 NE|fair-base|20-134||

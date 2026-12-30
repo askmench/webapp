@@ -1,0 +1,128 @@
+BC|lic-state|STRAA 6;STRAA 10||The provincial registry opened in 2025. Hotels and motels are left out.
+BC|city-ban|STRAA 16;LGA 479||A city may be stricter than the province, and may ask for a business licence of its own.
+BC|home-some|STRAA 14;STRAA 15||The home of the host, and one secondary suite or other dwelling on the same land. It holds in most communities of 10,000 people or more; others may ask to be under it, or to be taken out.
+BC|num-both|STRAA 13;STRAA 17||The registration number, and the business licence number where a city asks for a licence.
+BC|tax-lodging|PST 123|8%|It is the provincial sales tax on accommodation.
+BC|ctax-cap|PST 240|3%, and 2.5% more in Vancouver for major events|
+BC|coll-platform|PST 123||An online accommodation platform registers and collects it for the hosts on it.
+BC|long-days|PST 123|27 nights or more|
+BC|ten-vac|RTA 4||
+BC|eject-inn|HKA 1;HKA 3||Tenancy law leaves a holiday stay out, so the agreement with the guest decides.
+BC|skip-crime|HKA 2||The federal Criminal Code makes it an offence, and an innkeeper has a lien on what the guest left behind.
+BC|fair-wide|HRC 8||
+BC|animal-fine|GDSD 2;GDSD 4||The dog and its handler show a certificate of the province.
+BC|data-all|PIPA 6;PIPA 34||
+BC|reg-yes|HGR 2;STRAA 23||Name, home address, and the vehicle’s licence plate. A platform keeps its own records of each host and stay.
+BC|mgr-estate|RESA 3;RESA 1||The act speaks of rental property management for owners. Ask the BC Financial Services Authority whether short stays alone need it.
+BC|trust-yes|RESA 27||
+BC|comp-one|WCA 4||
+BC|work-ctrl|ESA 1||
+BC|hoa-docs|SPA 141;SPA 121||A strata may no longer forbid tenants, but its by-laws may still forbid short stays, with fines of up to $1,000 a day.
+BC|sub-ask|RTA 34||
+BC|lost-cap|HKA 3|nothing, unless it is the innkeeper’s own fault or was handed over|
+BC|other-rule|STRAA 12||Put nothing false in a registration or a listing in British Columbia~A host may not give the registry or a platform wrong information about the home, the host or the number.
+BC|other-rule|STRAA 26;STRAA 27||Know what a breach of the short-term rental act costs in British Columbia~The province itself may fine a host or a platform, for each day a breach goes on, beside what a city does.
+BC|other-rule|BPCPA 4||Say nothing in a listing that misleads a guest in British Columbia~A photo, a price or a description that could mislead is a deceptive act, whether or not it was meant so.
+AB|city-ban|MGA 640||
+AB|lic-tax|TLA 3||
+AB|tax-lodging|TLA 2|6%|It was 4% until April 2026. There is no sales tax.
+AB|coll-platform|TLA 3||An online broker collects the levy on what it books and is paid for.
+AB|long-days|TLA 1|28 days in a row or more|
+AB|ten-days|RTA 2|six months in a row|A guest of a hotel or a place like it is no tenant before that.
+AB|fair-wide|AHRA 4||
+AB|animal-fine|SDA 5||A fine of up to $300.
+AB|leak-soon|PIPA 34.1||To the commissioner, who may have you tell the people concerned.
+AB|data-all|PIPA 11||
+AB|mgr-pm|REA 17||
+AB|comp-one|WCA 14||
+AB|lost-cap|INN 8|?|
+SK|city-ban|PDA 52||
+SK|tax-sales|PST 5|6%|
+SK|coll-platform|PST 5||A marketplace facilitator and an online accommodation platform collect it.
+SK|ten-vac|RTA 5||
+SK|fair-wide|HRC 12||
+SK|mgr-pm|REA 18||
+SK|comp-one|WCA 2||
+MB|city-ban|PLA 71||Winnipeg licenses short-term rentals and holds most of them to the host’s own home.
+MB|tax-sales|RST 2|7%|
+MB|ctax-yes|MFA 6||
+MB|coll-platform|RST 9||
+MB|ten-vac|RTA 3||
+MB|fair-wide|HRC 13;HRC 9||
+MB|animal-right|HRC 13;SAPA 2||
+MB|lost-cap|HKA 3|?|
+MB|comp-one|WCA 2||
+ON|city-ban|MA 151;MA 8||
+ON|lic-local|MA 151||Ontario licenses no short-term rentals itself. Toronto, Ottawa and many other places do.
+ON|tax-sales|MA 400.1|13%|It is the harmonized sales tax, 8% of it for the province. The federal act sets how it is charged.
+ON|ctax-yes|MA 400.1;TAT 1||Most places that have one ask for 4% to 6%.
+ON|long-days|TAT 2|30 days or more|That is how most municipal by-laws are written. The sales tax ends at a month in a row.
+ON|ten-vac|RTA 5||For a stay of a season or less.
+ON|fair-wide|HRC 1||
+ON|animal-right|IASR 80.47||
+ON|reg-yes|HRGA 2||
+ON|alarm-both|FC 1||The Fire Code asks for smoke alarms on every storey and carbon monoxide alarms near every bedroom, where something in the home burns fuel or a garage is attached.
+ON|mgr-estate|TRESA 4||To trade in a lease for somebody else needs a registration.
+ON|comp-one|WSIA 67||
+ON|hoa-docs|CONDO 58;CONDO 56||
+ON|sub-ask|RTA 97||
+ON|lost-cap|INN 4|$40|More where it was the innkeeper’s own fault, or was handed over for the safe.
+QC|lic-state|TAA 5;TAA 6||A registration for each establishment, renewed every year, with a certificate that is posted at the entrance.
+QC|city-ban|TAA 23||To keep short stays out of a zone for the homes people live in themselves, a municipality has to follow a procedure of its own, and residents may ask for a vote.
+QC|home-some|TAA 23||Many boroughs and towns allow it only there. Look up the zoning of the address.
+QC|num-both|TAA 20.1;TAA 20.2||The number and the day the certificate ends.
+QC|tax-both|QST 16;QST 541.24|9.975% and 3.5%|
+QC|coll-platform|QST 541.25;QST 477.2||
+QC|long-days|QST 541.23|32 days or more|
+QC|ten-vac|CCQ 1892||
+QC|price-all|CPA 224||No price may be asked that is higher than the one advertised.
+QC|fair-wide|CHR 10;CHR 12||
+QC|animal-right|CHR 10||The means to make up for a handicap are protected with the person.
+QC|leak-soon|P391 3.5||To the Commission d’accès à l’information, and to the people concerned, where there is a risk of serious injury.
+QC|data-act|P391 27;P391 28||
+QC|ins-sum|TAR 11|$2,000,000|
+QC|comp-one|AIAOD 281||
+QC|hoa-docs|CCQ 1056||The declaration of co-ownership may say what the units are for.
+QC|sub-ask|CCQ 1870||
+QC|lost-cap|CCQ 2298;CCQ 2299|ten times the price of the room for a day|
+QC|other-rule|CFL 52;CFL 55||Put the listing and the contract in French first in Quebec~What is published to customers in Quebec has to be there in French, and a contract that the guest did not negotiate is given to them in French first.
+NB|city-ban|CPA 53||
+NB|ctax-cap|LGA 101.1|3.5%|
+NB|fair-wide|HRA 6||
+NB|animal-right|HRA 6||
+NB|lost-cap|INN 3|?|
+NB|comp-one|WCA 2||
+NS|lic-state|STRR 4;STRR 5||
+NS|num-both|STRR 5||
+NS|city-ban|MGA 220||
+NS|ctax-cap|MGA 75|3%|
+NS|ten-out|RTA 2||
+NS|fair-wide|HRA 5||
+NS|animal-fine|SDA 4||
+NS|comp-one|WCA 3||
+PE|lic-state|TIA 3||
+PE|num-both|TIA 3||
+PE|city-ban|MGA 180||
+PE|fair-wide|HRA 2||
+PE|ten-vac|RTA 4||
+PE|lost-cap|INN 3|?|
+NL|lic-state|TAA 4||
+NL|num-both|TAA 5||
+NL|fair-wide|HRA 11||
+NL|animal-right|SAA 3||
+NL|ten-vac|RTA 3||
+NL|lost-cap|INN 3|?|
+YT|lic-local|MA 245||
+YT|city-ban|MA 245||
+YT|tax-none|HTEA 1||
+YT|fair-wide|HRA 7||
+YT|ten-vac|RLTA 2||
+NT|lic-lodging|TA 3||
+NT|city-ban|CTV 70||
+NT|tax-none|TA 1||
+NT|fair-wide|HRA 11||
+NT|lost-cap|HKA 3|?|
+NU|lic-lodging|TTA 3||
+NU|tax-none|TTA 1||
+NU|fair-wide|HRA 12||
+NU|lost-cap|HKA 3|?|
