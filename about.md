@@ -61,7 +61,7 @@ An intent is plain text. Its first line is its title and says what the intent is
 
 ### Name anyone and anything with an @
 
-An entity is whoever or whatever can be named: a person, a project, a company, a place, a website, an app, an AI model, a language, a photo, even a field such as Email. Each has one handle, a picture and a page of its own.
+An entity is whoever or whatever can be named: a person, a project, a company, a place, a website, an app, an AI model, a language, a photo, even a field such as Email. Each has one handle, a picture and a page of its own. Press a handle wherever you see one, and that page opens.
 
 #NameAnyoneAndAnything @Entities
 
@@ -107,9 +107,19 @@ A name is a label. Mench keeps every reference by number, so when an entity or a
 
 ### See all that is linked to an entity or an intent
 
-The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. Under an intent stand its replies, its references, its mentions and its views.
+The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. Under an intent stand what comes next, the intents that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows.
 
 #SeeAllThatIsLinked @EntityMenu @IntentMenu
+
+#### Search a list and add to it, in one line
+
+Over every list on the page of an entity and of an intent stands one line.
+Plain words search the whole list as you type: what each is called, what an intent says, and the value on its link, where you may read it. A minus before a word leaves it out, and quotes keep words together.
+Press + to add to the list, or type its sign yourself: @ for an entity, # for an intent, and before it the mark of the kind of link it is to be. Begin a name, pick it, and write a value behind it where it has one. A name nobody has yet makes a new entity or a new intent.
+It offers what you may add: to what is yours, to what you run, and an answer to an intent of anybody.
+Where a page has a list with nothing in it, the + behind the last list opens it.
+
+#SearchAListAndAddToIt
 
 ### Look up a word Mench uses
 
@@ -242,9 +252,9 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 - **Report Entity** (@ReportEntity): A member reported an entity to the moderators, written with ?@. Hidden.
 - **Includes All** (@IncludesAll): Limit: only members under every entity named with :@ can read the intent.
 - **Includes Any** (@IncludesAny): Limit: only members under at least one of the entities named with ;@ can read the intent. Naming yourself makes it private.
-- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent.
-- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent.
-- **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits. They do not rewrite it. On a step of a form it says what the answer is added to: the number given there is written as said of that entity.
+- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@.
+- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@.
+- **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits, unless one of them leaves them out. They do not rewrite it. On a step of a form it says what the answer is added to: the number given there is written as said of that entity.
 - **Entity Exclude** (@EntityExclude)
 - **Entity Notify** (@EntityNotify): An intent names an entity with *@ so that they are notified about it.
 
@@ -595,7 +605,7 @@ Put one of these marks in front of a name, and your intent opens only to some. T
 ### Know who can open a limited intent
 
 Its writer, the people it names, and the members of a group it names. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
-- @AdminEntity whoever may read the intent and manage it
+- @AdminEntity whoever runs the intent: they manage it, and read it whatever its limits say, even in a group that it leaves out
 - @EntityInclude whoever does its work
 
 #KnowWhoOpensALimitedIntent
@@ -958,6 +968,13 @@ Minimize Menu gives the page more room on a small window. On a phone it is the s
 
 #ReadEveryPageAsOneList @LeftMenu
 
+### Choose what the page of an entity or an intent shows
+
+Under every entity and every intent stands a row of lists, one for each kind of link it has: whom it follows and who follows it, what comes next and what came before, its mentions, its views.
+On the page of one you made or run, press the three dots and choose Customize Menu. Carry a list up or down, and switch off the ones that do not belong there. The page opens on the first that holds something. Nothing is hidden by it: a list that is left out still opens at its address, for whoever may read it. Reset to default gives the page the menu every other has.
+
+#ChooseWhatAPageShows @CustomizeMenu
+
 ## Build on Mench
 
 An intent is plain text with two signs, so whoever can write text can write Mench: a person, a program or an AI agent.
@@ -1022,7 +1039,9 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 
 #### Make an app without code
 
-Say in one intent what the page of an app shows, and the app is there: a form people fill in, a list of what they wrote, its columns and its buttons.
+Open Apps, choose its tab Views and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
+
+What its page shows is said in one intent. The button at the foot of the page opens it, and what you change there is what the page shows. You can also write all of it yourself:
 
 1. Make an entity for the app, with its name and its picture, and have an administrator place it under Apps.
 2. Write its form: an intent for each thing it asks, each leading to the next.

@@ -1883,7 +1883,7 @@ Bring your conversations from ChatGPT, Claude, Grok or Gemini, and take what you
 - Choose the same files again, and it goes on where it stopped. Nothing is written twice.
 - Go on with an old conversation here, with any AI model you connected.
 - Download everything of yours, for another AI service or as one document.
-- Have yourself erased, from the dropdown of your own profile: on the day it names, who you are, what you wrote and what you sent are blanked. Until then you can take it back. Whoever runs a project you wrote for is told the day you ask, so that they can keep what they still need.
+- Ask to be erased, from the dropdown of your own profile. An administrator says yes first, and who you are, what you wrote and what you sent are blanked on the day you are told then. Until that day you can take it back. Whoever runs a project you wrote for is told of it as soon as the day is set, so that they can keep what they still need.
 - No AI model is asked, so it costs nothing.
 
 #BringYourHistoryFromOtherAI @MyData
@@ -1934,10 +1934,11 @@ Type your email or your mobile number, and a code of six digits comes to you. Th
 
 ### Decide who may do what
 
-Most of what can be done on Mench, every member can do. What not everybody may do is a key action, and this page lists each one with who may take it.
+Most of what can be done on Mench, every member can do. What not everybody may do is a key action, and this page lists each one with who may take it. Under them stands everything else, by who may: everyone, members, or members on the site itself.
 
 - Merging two entities, reading the history and changing what somebody else made are key actions. Each says what it covers and what it leaves out.
 - An administrator gives one to somebody with the plus, and takes it back after being asked once more.
+- An administrator also chooses who may do each of the other things, such as create an account or open Tasks. It holds within seconds.
 - Whoever has the superpower of Ideation may take them all. Reading private values, running every project and going past the limits are actions like the others: only what would let somebody take more than they were given stays an administrator's, such as who is given one.
 - An app that only some may open is opened by the action it stands under.
 - Nobody gives a right to themselves, and no key, agent or loop takes one that was given to a person.
@@ -2118,7 +2119,7 @@ Part of it is read back to prove that it opens, and what the pages read is compa
 
 #### Erase who asked for it once their day has come
 
-Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked.
+Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked. Where somebody still waits for an administrator to say yes, whoever may say it is written to again each week.
 
 - @Loops 3600
 

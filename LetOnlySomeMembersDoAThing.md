@@ -2,7 +2,7 @@
 
 Whenever not every member may do what a change of the code adds.
 
-What not every member may do is a key action, an entity under the one born KeyActions (`rights.js`). Whoever an administrator placed under it may do it. No file asks whether somebody is an administrator: `rights.test.js` fails where one does.
+What not every member may do is a key action, an entity under the one born KeyActions (`rights.js`). Whoever an administrator placed under it may do it. No file asks whether somebody is an administrator: `rights.test.js` fails where one does. What everybody else may do is said the same way: each thing a page is given or a press does is an entity, born MaySee or MayDo and a name, and the list it stands under says whom it is open to (`apps/10957.js`). An administrator changes that in Superpowers.
 
 1. Lay it in `tray.js`: its handle begins with May (MayMergeEntities), its name says the action, its description what whoever has it may do and what it leaves out, and it stands under KeyActions. An app that a superpower opens is placed under that by a line under `links`.
 2. Ask for it where the thing is done: `needs(me, 'MayMergeEntities')` refuses with the one sentence every such gate says, `may(me, …)` only answers, and `rights.can(id, …)` answers for a member by their number, for a loop. On the page, `given('MayMergeEntities')` says whether to draw what does it.

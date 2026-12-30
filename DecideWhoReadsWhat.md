@@ -28,7 +28,7 @@ Put one of these marks in front of a name, and your intent opens only to some. T
 ## Know who can open a limited intent
 
 Its writer, the people it names, and the members of a group it names. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
-- @AdminEntity whoever may read the intent and manage it
+- @AdminEntity whoever runs the intent: they manage it, and read it whatever its limits say, even in a group that it leaves out
 - @EntityInclude whoever does its work
 
 #KnowWhoOpensALimitedIntent

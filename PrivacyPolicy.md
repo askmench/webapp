@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on December 27, 2026.
+Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on December 30, 2026.
 This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.
 In short:
 - You choose what goes on Mench and who can read it.
@@ -75,7 +75,7 @@ Everything travels over https. Passwords are locked with AES-256. Administrators
 - See what Mench holds about you on your profile, and download all of it in My Data.
 - Change or remove what you published.
 - Disconnect a browser on the page of Mench for Chrome.
-- Have yourself erased: open your profile on Mench and choose Erase in its menu, or write to support@mench.com. Two weeks later we blank your name, your contacts, your passwords, your files and what you wrote, for a project too. Whoever runs that project is told the day you ask. Until your day comes you can change your mind. If you write to us, it is done within 30 days.
+- Ask to be erased: open your profile on Mench and choose Erase in its menu, or write to support@mench.com. An administrator confirms it first, or tells you why not. Two weeks after that we blank your name, your contacts, your passwords, your files and what you wrote, for a project too. Whoever runs that project is told as soon as it is confirmed. Until your day comes you can change your mind. It is done within 30 days of your asking.
 When somebody is erased, this stays:
 - What was signed or paid.
 - What others wrote, and that something once stood where theirs was.
