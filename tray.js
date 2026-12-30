@@ -42,14 +42,12 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
   /** @type {any[][]} */ links: [],
-  /** @type {any[][]} */ named: [[ID.HISTORY, 'InteractionOrders']],      // Orders of History
-  /** @type {any[][]} */ apart: [[7780730, 'InteractionOrders', ID.FOLLOW]],
-  /** @type {any[][]} */ merged: [[7780730, 'TotalInteractions']],      // @Ledger, the word there was for all of them together
+  /** @type {any[][]} */ named: [],
+  /** @type {any[][]} */ apart: [],
+  /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
-  /** @type {any[]} */ changes: [
-    { intent: 'LayInTheTrayWhatTheCodeNeeds', was: 'are placed by a line under `links` and taken apart by one under `apart`.', now: 'are placed by a line under `links`, named one after the other by one under `named`, and taken apart by one under `apart`.' },
-  ],
+  /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
