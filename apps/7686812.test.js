@@ -4,7 +4,7 @@
 const assert = require('assert');
 const make = require('./7686812');
 const { valueLines, rewrite, clean } = make;
-const Mench = require('../engine/mench.js');
+const Mench = require('../engine/mench.js'), { fits } = require('../tools/standin');
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 // the prefixes Mench has a type for: @ plain, ;@ includes any, :@ includes all, _@ admin; # plain, +# reply
@@ -61,8 +61,12 @@ const waits = [(async () => {
     shut: { id: 53, hashtag: 'Shut', creator: 9, body: 'Shut\n@FixedPayoutCAD 60\n;@Maria' },
     inline: { id: 54, hashtag: 'Inline', creator: 1, body: 'Pay @FixedPayoutCAD once' } };
   const asked = [];
+  // three that name @todo: one with no day (a template), one that starts on a day, and one with no day that is given to somebody
+  const says = [[50, 77, 5], [51, 77, 5], [51, 78, 5, '2026-12-28 11:00'], [54, 77, 5], [54, 9, 3453361], [52, 78, 5, '2026-12-29']].map(([intent_in, entity_in, type, value = null]) => ({ intent_in, entity_in, type, value, entity_out: null, intent_out: null }));
   const q = async (sql, args) => {
     asked.push(sql);
+    if (/AS born, c\.id/.test(sql)) return args[0].map(h => ({ born: h.slice(1), id: { '@todo': 77, '@startafter': 78, '@duedate': 79 }[h], live: true }));
+    if (/FROM mench\.links l/.test(sql) && /l\.intent_in, l\.entity_in/.test(sql)) return says.filter(fits(sql, args));
     if (/FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return entities[String(args[0]).toLowerCase()] ? [entities[String(args[0]).toLowerCase()]] : [];
     if (/SELECT EXISTS/.test(sql)) return [{ yes: Object.values(intents).some(p => args[2] || p.creator === args[3]) }];
     if (/count\(DISTINCT/.test(sql)) return [{ n: Object.keys(intents).length }];
@@ -93,6 +97,8 @@ const waits = [(async () => {
   assert.deepStrictEqual(r.intents.map(p => p.hashtag), ['Inline', 'Theirs', 'CADClean2B2B', 'CADClean1B1B'], 'the limited intent another wrote is not listed, even to an administrator');
   assert.deepStrictEqual(r.intents.find(p => p.hashtag === 'CADClean2B2B').lines, [{ k: 0, mark: '@', value: '145', names: undefined }]);
   assert.deepStrictEqual([r.intents[0].lines, r.intents[0].inline], [[], 1], 'named inside its words: no value to change');
+  assert.deepStrictEqual(r.intents.map(p => [p.hashtag, p.kind]), [['Inline', undefined], ['Theirs', undefined], ['CADClean2B2B', 'day'], ['CADClean1B1B', 'template']],
+    'a task with no day given to nobody is a template, one with a day is scheduled; one given to somebody, and an intent that is no task, are neither');
   assert.deepStrictEqual([r.entity.handle, r.total, r.more], ['FixedPayoutCAD', 5, null]);
   await assert.rejects(lv.list({}, member, 'FixedPayoutCAD'), e => e instanceof Refuse, 'not the entity\'s');
   assert.deepStrictEqual((await lv.list({}, maker, 'FixedPayoutCAD')).intents, [], 'the maker of the space: only intents they may change');

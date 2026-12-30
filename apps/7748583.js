@@ -34,6 +34,7 @@ const MENUS = Object.assign({
   SendToListStates: { _: 'names', going: 'SendToListStatesOnItsWay', done: 'SendToListStatesDone', stopped: 'SendToListStatesStopped', unsaid: 'SendToListStatesAmazonDoesNotSay', bounced: 'SendToListStatesTooManyBounced', failing: 'SendToListStatesRefused', noway: 'SendToListStatesNoWayOut', taken: 'SendToListStatesNoLongerYours' },
   NotReached: { _: 'names', had: 'NotReachedHaveItAlready', noaddress: 'NotReachedKeepNoAddress', nophone: 'NotReachedKeepNoPhone', nomail: 'NotReachedTakeNoMail', silent: 'NotReachedAnsweredStop', stopped: 'NotReachedStoppedThese', off: 'NotReachedTurnedOff', failed: 'NotReachedCouldNotBeSent' },
   MergeKeeps: { name: 'MergeKeepsName', handle: 'MergeKeepsHandle', cover: 'MergeKeepsPicture', bio: 'MergeKeepsDescription' },
+  MassEditLinksShow: { _: 'tips', template: 'MassEditLinksShowTemplates', day: 'MassEditLinksShowScheduled', '': 'MassEditLinksShowAll' },
   SortFollowersBy: { recent: 'SortFollowersByMostRecent', name: 'SortFollowersByName', handle: 'SortFollowersByHandle' },
   MassEditorAsks: { _: 'names tips', entity: 'MassEditorAsksHandle', text: 'MassEditorAsksText', find: 'MassEditorAsksFind', with: 'MassEditorAsksReplaceWith', cover: 'usercover' },
   SearchGuide: { _: 'tips', words: ['SearchGuideWords', { every: 'SearchGuideEveryWord', quotes: 'SearchGuideExactWords', minus: 'SearchGuideLeftOut' }],

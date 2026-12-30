@@ -12,8 +12,11 @@
 // Who: the member may change the entity (whoever may change any, the entity itself, the maker of a space: the Entity Editor's rule)
 // and may change the intent (its author, whoever may change any, a task's admins: the Intent Editor's rule, asked again by
 // publishing). A limited intent is listed only for a reader who may open it.
+//
+// Templates and booked tasks are told apart (`kind`): "@FixedPayoutCAD 110" stands in the template of a cleaning and in every cleaning
+// booked from it, and a new price for the one is not to rewrite the other.
 'use strict';
-const mench = require('../interactions'); const { may } = require('../rights');
+const mench = require('../interactions'), born = require('../born'), given = require('../given'); const { may } = require('../rights');
 const Sx = require('../say');
 const Mench = require('../engine/mench.js');
 
@@ -82,6 +85,18 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   const MINE = `($3 OR p.creator = $4 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.type = $5 AND g.entity_in = $4 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
   const REFS = `SELECT l.intent_in FROM mench.links l WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`;
 
+  // Which of these intents are a task with a day ('day': it starts or is due on one, as a booked cleaning does), and which a template
+  // ('template': a task with no day, given to nobody, the kind others are made from). Whatever is neither is not named.
+  async function kinds(ids) {
+    const E = await born.idsOf(q, ['todo', 'StartAfter', 'DueDate']), todo = N(E.todo) || 0, days = [E.startafter, E.duedate].map(N).filter(Boolean), out = new Map();
+    if (!todo || !ids.length) return out;
+    const says = new Map(ids.map(id => [N(id), new Set()]));
+    for (const l of await mench.links(q, { intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, if: '(l.entity_in = ANY(:named::bigint[]) OR l.type = ANY(:gives::bigint[]))', given: { named: [todo, ...days], gives: given.TYPES() } }, 'l.intent_in, l.entity_in, l.type, l.value'))
+      says.get(N(l.intent_in)).add(N(l.entity_in) === todo ? 'task' : days.includes(N(l.entity_in)) ? (String(l.value || '').trim() ? 'day' : '') : given.TYPES().map(N).includes(N(l.type)) ? 'given' : '');
+    for (const [id, s] of says) if (s.has('task')) { if (s.has('day')) out.set(id, 'day'); else if (!s.has('given')) out.set(id, 'template'); }
+    return out;
+  }
+
   // Whether the dropdown offers it on this entity's page: the member may change the entity and at least one intent references it
   // that they may change.
   async function any(me, u) {
@@ -107,10 +122,10 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     for (const p of page) if (any$(me) || N(p.creator) === me.id || await adminOf(me, p).catch(() => false)) keep.push(p);
     const { bodies, limited } = await read(keep, me);
     const open = keep.filter(p => bodies.get(String(p.id)) !== null && bodies.get(String(p.id)) !== undefined);      // limited and not this reader's to open: not listed
-    const names = await lookup([...open.map(p => bodies.get(String(p.id))), ...open.map(p => p.title || '')]);
+    const [names, kind] = await Promise.all([lookup([...open.map(p => bodies.get(String(p.id))), ...open.map(p => p.title || '')]), kinds(open.map(p => N(p.id)))]);
     const intents = open.map(p => {
       const text = named(bodies.get(String(p.id)), names).replace(/^\n+/, ''), v = valueLines(text, u.handle, typed);
-      return { hashtag: p.hashtag, title: named(p.title || '', names).slice(0, 160), limited: limited.has(String(p.id)) || undefined, mine: N(p.creator) === me.id || undefined,
+      return { hashtag: p.hashtag, title: named(p.title || '', names).slice(0, 160), limited: limited.has(String(p.id)) || undefined, mine: N(p.creator) === me.id || undefined, kind: kind.get(N(p.id)),
         lines: v.lines.map((l, k) => ({ k, mark: l.prefix + '@', value: l.value, names: l.names || undefined })), inline: v.inline || undefined };
     });
     const out = { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, intents, more, most: MAY.saved };

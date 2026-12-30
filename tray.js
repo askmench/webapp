@@ -80,6 +80,11 @@ module.exports = {
     { handle: 'Reads', name: 'Reads', cover: 'far fa-eye', under: [['SkillEffects', 1]], bio: 'It only looks something up, and leaves everything as it is.' },
     { handle: 'Changes', name: 'Changes', cover: 'far fa-pen', under: [['SkillEffects', 2]], bio: 'It adds something, changes it or sends it. {An AI model} asks whoever it is done for first.' },
     { handle: 'Deletes', name: 'Deletes', cover: 'far fa-trash-can', under: [['SkillEffects', 3]], bio: 'It takes something away, often for good. {An AI model} asks whoever it is done for first, each time.' },
+    // Mass Edit Links: the templates apart from the tasks that have a day (apps/7686812.js, apps/7686812.page.js)
+    { handle: 'MassEditLinksShow', name: 'What Mass Edit Links shows', cover: 'fas fa-filter', under: [['EntitiesMenus', 6]], bio: 'What the window that changes the values of {an entity}\'s {links} can be narrowed to, where both templates and scheduled {tasks} reference the {entity}. It opens on the first.' },
+    { handle: 'MassEditLinksShowTemplates', name: 'Templates', cover: 'far fa-copy', under: [['MassEditLinksShow', 1]], bio: '{Tasks} with no day that are given to nobody: the ones others are made from.' },
+    { handle: 'MassEditLinksShowScheduled', name: 'Scheduled', cover: 'far fa-calendar-check', under: [['MassEditLinksShow', 2]], bio: '{Tasks} that start or are due on a day, such as a booked cleaning.' },
+    { handle: 'MassEditLinksShowAll', name: 'All', cover: 'fas fa-list-ul', under: [['MassEditLinksShow', 3]], bio: 'Every {intent} that references the {entity} and that you may change.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
   /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4]],
@@ -112,6 +117,8 @@ module.exports = {
     { intent: 'KnowWhoOpensALimitedIntent', was: 'whoever may read the {intent} and manage it', now: 'whoever runs the {intent}: they manage it, and read it whatever its limits say, even in a group that it leaves out' },
     { handle: 'ExcludesAny', was: 'can read the {intent}.', now: 'can read the {intent}. Its writer still can, and so can whoever it names with _@.' }, { handle: 'ExcludesAll', was: 'can read the {intent}.', now: 'can read the {intent}. Its writer still can, and so can whoever it names with _@.' },
     { handle: 'FollowerAdd', was: 'and read it whatever its limits.', now: 'and read it whatever its limits, unless one of them leaves them out.' },
+    // Mass Edit Links: templates apart from scheduled tasks
+    { handle: 'MassEditLinks', was: 'change them in one window and save them all.', now: 'change them in one window and save them all. Templates and scheduled {tasks} are shown apart, so a new value for the ones leaves the others as they are.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

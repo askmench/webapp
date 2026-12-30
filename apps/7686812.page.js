@@ -1,7 +1,8 @@
   /* Mass Edit Links: on an entity's page, every intent that references it that the member may change, with the value written after
      it on each line that starts with it, in one window. Save writes each intent that changed once, as the member, through the
-     Intent Editor's rules (apps/7686812.js). An intent left as it was stays here with why. */
-  const lvRow = (p, handle) => '<li class="lvp" data-lvtag="' + esc(p.hashtag) + '" data-lvfind="' + esc(((p.title || '') + ' #' + p.hashtag).toLowerCase()) + '">'
+     Intent Editor's rules (apps/7686812.js). An intent left as it was stays here with why. Where both templates and tasks with a day
+     reference it, the window begins with the templates, and what is put in at once goes into the ones shown and no others. */
+  const lvRow = (p, handle) => '<li class="lvp" data-lvtag="' + esc(p.hashtag) + '" data-lvkind="' + esc(p.kind || '') + '" data-lvfind="' + esc(((p.title || '') + ' #' + p.hashtag).toLowerCase()) + '">'
     + '<div class="lvt"><a href="/' + esc(p.hashtag) + '" target="_blank" rel="noopener">' + esc(p.title || '#' + p.hashtag) + '</a><span class="dim">#' + esc(p.hashtag) + '</span>' + (p.limited ? icon('lock') : '') + '</div>'
     + p.lines.map(l => '<label class="lvl"><span class="lvm">' + esc(l.mark + handle) + '</span><input class="field" maxlength="4000" autocomplete="off" spellcheck="false" data-lvk="' + l.k + '" data-was="' + esc(l.value) + '" value="' + esc(l.value) + '"'
       + (l.names ? ' disabled title="' + esc(Tx('SayItsLineNamesAnotherEntityOrIntentAfterItChan9byn', "Its line names another {entity} or {intent} after it: change it in the {Editor}")) + '"' : '') + ' aria-label="' + esc(Tx('SayTheValueOfIn6jmb', "The value of @{} in #{}", handle, p.hashtag)) + '"></label>').join('')
@@ -13,6 +14,22 @@
     const intents = new Set(changed.map(i => i.closest('[data-lvtag]').dataset.lvtag)), out = form.querySelector('.lvn');
     if (out) out.textContent = !changed.length ? '' : changed.length === 1 ? Tx('Say1ValueChanged96cu', "1 value changed") : Tx('SayValuesChangedInIntents58w6', "{} values changed, in {} {intents}", n(changed.length), n(intents.size));
     return changed;
+  };
+  // What is shown: the intents of the kind chosen that the find leaves, and how many values one press would go into
+  const lvShow = form => {
+    const v = (($('lvfind') || {}).value || '').trim().toLowerCase(), kind = form.dataset.lvkind || '', all = form.querySelector('[data-lvall] small');
+    form.querySelectorAll('.lvp').forEach(li => { li.hidden = (!!v && !li.dataset.lvfind.includes(v)) || (!!kind && li.dataset.lvkind !== kind); });
+    if (all) all.textContent = n(form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').length);
+  };
+  // The kinds to choose between, each with how many it has: drawn where there are both, and again as more of the list comes in
+  const lvKinds = form => {
+    const box = form.querySelector('.lvkinds'), of = menuChoices('MassEditLinksShow'), count = { '': 0 };
+    if (!box) return;
+    form.querySelectorAll('.lvp').forEach(li => { count['']++; if (li.dataset.lvkind) count[li.dataset.lvkind] = (count[li.dataset.lvkind] || 0) + 1; });
+    const both = of.length > 1 && !!count.template && !!count.day;
+    if (!form.dataset.lvpicked) form.dataset.lvkind = both ? 'template' : '';
+    box.innerHTML = !both ? '' : of.map(e => '<button type="button" class="pfchip" data-lvshow="' + esc(e.key) + '" aria-pressed="' + ((form.dataset.lvkind || '') === e.key) + '"' + (e.about ? ' title="' + esc(e.about) + '"' : '') + '>' + esc(e.name) + ' <small>' + n(count[e.key] || 0) + '</small></button>').join('');
+    lvShow(form);
   };
   async function linkValuesOpen(handle, entry) {
     const title = entry.name || W('MassEditLinks'), cover = coverIcon(entry.cover, 'circle');
@@ -29,13 +46,15 @@
       + '<p class="say dim">' + (rows.length ? Hx('SayTheValueWrittenAfterOnEachLineThatStartsWith09z1', "The value written after @{} on each line that starts with it, in the {} {intents} that reference it that you may change. Change any of them and save: each {intent} that changed is edited once, as you.", esc(u.handle), n(rows.length) + (r.more ? '+' : ''))
         : Hx('SayNoIntentThatReferencesIsYoursToChange6g2k', "No {intent} that references @{} is yours to change.", esc(u.handle)))
         + (others > 0 && !r.more ? ' ' + Hx('SayMoreReferenceItThatYouMayNotChangeOrOpen9axc', "{} more reference it that you may not change, or open.", n(others)) : '') + '</p>'
-      + (values > 1 ? '<div class="lvall"><input class="field" id="lvall" maxlength="4000" autocomplete="off" placeholder="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '" aria-label="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '"><button type="button" class="btn small line" data-lvall>' + Hx('SayApplyToEveryValueShown', "Apply to every value shown") + '</button></div>' : '')
+      + '<div class="pfchips lvkinds" role="group" aria-label="' + esc(W('MassEditLinksShow')) + '"></div>'
+      + (values > 1 ? '<div class="lvall"><input class="field" id="lvall" maxlength="4000" autocomplete="off" placeholder="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '" aria-label="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '"><button type="button" class="btn small line" data-lvall>' + Hx('SayApplyToEveryValueShown', "Apply to every value shown") + ' <small></small></button></div>' : '')
       + (rows.length > 6 ? '<input class="field lvfind" id="lvfind" type="search" autocomplete="off" placeholder="' + esc(Tx('SayFindAnIntent', "Find {an intent}")) + '" aria-label="' + esc(Tx('SayFindAnIntent', "Find {an intent}")) + '">' : '')
       + '<ul class="lvs">' + rows.map(p => lvRow(p, u.handle)).join('') + '</ul>'
       + (r.more ? '<p class="dim small" data-lvmore>' + Hx('SayReadingTheRest4gcp', "Reading the rest…") + '</p>' : '')
       + '<p class="lvn dim" aria-live="polite"></p>'
       + dlgEnd(rows.length ? Tx('SaySaveValues', "Save values") : '', false, rows.length ? pic('ApplyChanges', 'check') : ''),
       { save: 'linkvalues', entity: u.handle });
+    lvKinds(d.querySelector('form'));
     if (r.more) lvRest(d.querySelector('form'), r.more);
     return d;
   }
@@ -49,7 +68,7 @@
       if (!here()) return;
       if (!r || !r.ok) { if (say) say.textContent = Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
       form.querySelector('.lvs').insertAdjacentHTML('beforeend', r.intents.map(p => lvRow(p, form.dataset.entity)).join(''));
-      const find = $('lvfind'); if (find && find.value) find.dispatchEvent(new Event('input', { bubbles: true }));
+      lvKinds(form);
       before = r.more;
     }
     if (say) say.remove();
@@ -59,7 +78,7 @@
     const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
     if (!form) return;
     if (e.target.matches('[data-lvk]')) return lvCount(form);
-    if (e.target.id === 'lvfind') { const v = e.target.value.trim().toLowerCase(); form.querySelectorAll('[data-lvfind]').forEach(li => { li.hidden = !!v && !li.dataset.lvfind.includes(v); }); }
+    if (e.target.id === 'lvfind') lvShow(form);
   });
   // Enter in the field for all of them puts its value in, and in the one that finds it does nothing more: it saved the whole
   // window before, with whatever had been changed until then
@@ -70,7 +89,9 @@
   });
   document.addEventListener('click', e => {
     const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
-    if (!form || !e.target.closest('[data-lvall]')) return;    // the one value into every field shown (the find narrows them); nothing is saved yet
+    const kind = form && e.target.closest('[data-lvshow]');
+    if (kind) { form.dataset.lvkind = kind.dataset.lvshow; form.dataset.lvpicked = '1'; lvKinds(form); return form.querySelector('.lvkinds [aria-pressed="true"]').focus(); }
+    if (!form || !e.target.closest('[data-lvall]')) return;    // the one value into every field shown (the kind chosen and the find narrow them); nothing is saved yet
     const v = ($('lvall') || {}).value || '';
     form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').forEach(i => { i.value = v; });
     $('dlg').dataset.dirty = '1';
@@ -101,6 +122,7 @@
     changed.forEach(i => { const li = i.closest('[data-lvtag]'); if (!left.has(li.dataset.lvtag.toLowerCase())) { i.value = i.value.trim(); i.dataset.was = i.value; } });
     form.querySelectorAll('[data-lvtag]').forEach(li => { const why = left.get(li.dataset.lvtag.toLowerCase()); if (why) li.insertAdjacentHTML('beforeend', '<p class="small lvwhy" role="note">' + esc(why) + '</p>'); });
     lvCount(form);
+    if (form.querySelector('.lvp[hidden] .lvwhy')) { const find = $('lvfind'); if (find) find.value = ''; form.dataset.lvkind = ''; form.dataset.lvpicked = '1'; lvKinds(form); }      // one that was left is out of sight: all of them are shown
     btn.disabled = false;
     $('dlg').dataset.dirty = '1';
     sayIn(form, (r.values ? said + '. ' : '') + (left.size === 1 ? Tx('SayOneIntentWasLeftAsItWasWhyIsUnderIt8ja5', "One {intent} was left as it was: why is under it") : Tx('SayIntentsWereLeftAsTheyWereWhyIsUnderEach023p', "{} {intents} were left as they were: why is under each", n(left.size))));
