@@ -145,7 +145,16 @@ NT|tax-none|GST 165||Only the federal goods and services tax of 5% is.
 NT|fair-wide|HRA 11||
 NT|lost-cap|HKA 3|?|
 NT|ctax-cap|CTV 70.1|4%|Yellowknife charges all of it since April 2025, on short-term rentals as well.
-NU|lic-lodging|TTA 3||
+NU|lic-lodging|TA 2;TAR 4||=A licence of the territory is needed for a place to stay in the wilderness: a lodge, a cabin or a camp out on the land. A home stay, a bed and breakfast or a hotel in a community needs none from the territory, and keeps to the other rules for places that take guests.
 NU|tax-none|GST 165||Only the federal goods and services tax of 5% is.
-NU|fair-wide|HRA 12||
-NU|lost-cap|HKA 3|?|
+NU|ins-sum|TAR 14|$2,000,000|It holds for every place that takes paying guests, a home stay too.
+NU|reg-yes|TAR 15;HKA 11||In it stand the name, the home address, the email address and the telephone number of each guest, the days they came and left, and their room. It is kept for a year, and guests are told that it is for tracing contacts and for the police.
+NU|other-rule|TAR 15||Report your guests to the tourism officer every month in Nunavut~Within ten days after each month an operator says how many guests stayed, how many nights they stayed on average, and which country, province or state each came from.
+NU|other-rule|TAR 18;TAR 21;TAR 25||Post the exits and the emergency numbers where guests stay in Nunavut~Guests find a telephone that works, the numbers for an emergency and for whoever looks after them, and signs to the exits. Flashlights are at hand for when the power fails.
+NU|other-rule|TAR 27||Advertise only what is true of a place to stay in Nunavut~No advertisement may say or show what is untrue, or what is made to mislead, inside Nunavut or outside it.
+NU|ten-vac|RTA 6||The act leaves out a stay in a hotel or in a place for tourists, and a vacation home let for a season or for a time.
+NU|eject-inn|HKA 9||
+NU|other-rule|HKA 1;HKA 3;HKA 4||Hold the luggage of a guest who owes for the stay, as an innkeeper may in Nunavut~The keeper of a hotel, a boarding house or a lodging house may keep it before it leaves the house, and answers for it. After a month it may be sold by public auction, with a month’s notice by registered letter first.
+NU|fair-wide|HRA 7;HRA 12||
+NU|animal-right|TAR 23||It may not be where food is made for others. Where it does not show that the animal is needed, a letter of a doctor or a nurse says so.
+NU|lost-cap|HKA 6;HKA 7;HKA 8|nothing, unless it is the hotel keeper’s own fault or was handed over|Those sections have to hang at the entrance.
