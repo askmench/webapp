@@ -1,4 +1,4 @@
-  /* Payroll (apps/7687070.js), a tab of Operations and of Financials. Whoever runs a project with a payroll opens on the payrolls of all they run, the newest first: those that are pending, with how many people each pays, their hours, what it pays
+  /* Payroll (apps/7687070.js), a tab of Operations, of Financials and of People. Whoever runs a project with a payroll opens on the payrolls of all they run, the newest first: those that are pending, with how many people each pays, their hours, what it pays
      back and what it comes to, and behind a press those that are paid (apps/7938657.page.reports.js). A line opens that payroll (?start=<its first day>): what each person is paid and out of what, what waits for approval, what is on every payroll, and what is
      due and not finished; there it is marked as paid. One is made in a window, where no loop made it yet. Everyone else opens on their own: every payroll whose last day is over, each opening to what made it up. What somebody paid for a home they
      log in Expenses (apps/7703504.page.js). */

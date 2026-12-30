@@ -123,7 +123,7 @@ const KINDS = {
   PMSCalendars: { as: 'object', one: () => Sx('SayCalendar', "Calendar"), profiles: ['PMSCalendarProfile'], title: ['Title'], sub: ['Timezone', 'Visibility'],
     about: () => Sx('SayACalendarOfAConnectedAccountWhatItIsCalledIs6bki', "A calendar of a connected account. What it is called is shown to the {members} of the connection that brought it in.") },
   PMSEvents: { as: 'intent', one: () => Sx('SayEvent', "Event"), group: 'intents', known: 'EventID', profiles: ['PMSEventProfile'], rel: { PMSCalendars: {} } },
-  // what came into a bank account or was paid through Stripe (apps/20144.js, apps/7930792.js, apps/20326.js), for Reconciliation: only money that came in. `shut`: opened to whoever made the connection and to
+  // what came into a bank account or was paid through Stripe (apps/20144.js, apps/7930792.js, apps/20326.js), for Payout Monitor: only money that came in. `shut`: opened to whoever made the connection and to
   // whoever runs a space it is shared with, and not to the others in that space
   PMSTransactions: { as: 'object', one: () => Sx('SayTransaction', "Transaction"), profiles: ['PMSTransactionProfile'], title: ['TransactionText'], sub: ['TransactionDate', 'TransactionAmount'], shut: true,
     about: () => Sx('SayMoneyThatCameIntoAConnectedAccountHowMuchItI9tgy', "Money that came into a connected account. How much it is and what it says are shown to whoever made the {connection} that brought it in, and to nobody else.") },

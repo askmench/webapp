@@ -1,5 +1,5 @@
 // App 7930792 on mench.com: Plaid (@Plaid), a connector of Connectors.
-// A member's own bank accounts, through the service most banks of North America sign in with, read for Reconciliation (apps/7930782.js). What Mench is: https://mench.com/about
+// A member's own bank accounts, through the service most banks of North America sign in with, read for Payout Monitor (apps/7930782.js). What Mench is: https://mench.com/about
 //
 //   how it connects   with a client ID and a secret of the member's own Plaid account, then Plaid's own page (Hosted Link), where they choose their bank and sign in to it. Mench never sees that page's
 //                     answers: it asks Plaid what came of it by the token it made the page with (link/token/get), and gets a token to read with that does not run out

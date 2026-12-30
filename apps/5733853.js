@@ -7,7 +7,7 @@
 //                      who read its connections) see its billing and may add, order and remove its cards and pay it
 //   Stripe             the account every company is a customer of is the Stripe connection whoever manages the billing chose
 //                      for it, one an administrator made (@BillingAccount). No other is ever charged through: an account
-//                      may be connected to read what guests paid (Reconciliation), and that money is another business's.
+//                      may be connected to read what guests paid (Payout Monitor), and that money is another business's.
 //                      Without one, Billing shows what is owed and asks for Stripe to be connected; cards wait
 //   a card             is entered on Stripe's own page and kept there. Mench holds the order the cards are tried in
 //                      (@BillingCards: the default first, then the backups) and the id of the company's customer

@@ -1,7 +1,11 @@
-// App 7930782 on mench.com, Reconciliation: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
+// App 7930782 on mench.com, Payout Monitor (born @Reconciliation): its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
 // What they are called, how they look and their order are Mench's (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
+  // what stands over the lists: its numbers, its parts, and the days it can look at, each so many back or 'all'
+  PayoutTiles: { _: 'names tips', owed: 'PayoutTilesOutstanding', reservations: 'PayoutTilesUnpaidReservations', listings: 'PayoutTilesUnpaidListings', highest: 'PayoutTilesHighestBalance' },
+  PayoutCards: { _: 'names tips', most: 'PayoutCardsMostUnpaid', highest: 'PayoutCardsHighestBalance', days: 'PayoutCardsDaysSinceCheckIn' },
+  PayoutDaysBack: { _: 'names values' },
   // the views of the app
   ReconcileViews: { open: 'ReconcileViewOpen', done: 'ReconcileViewDone', transactions: 'ReconcileViewTransactions', accounts: 'ReconcileViewAccounts' },
   // what ties a transaction to a reservation: the value of the link between the two names one of these
