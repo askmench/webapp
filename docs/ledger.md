@@ -2,7 +2,7 @@
 
 How an entity, an intent and a link are written, read, changed and counted, whatever the app. What Mench is, in full: https://mench.com/about
 
-These notes say ledger, chain and void, as the code does (`ledger.js`, `mench.chains`, `voids`). A reader of the site is told of Mench, of a record and of a removal.
+These notes say ledger, chain and void, as the code does (`ledger.js`, `mench.chains`, `voids`). A reader of the site is told of Mench, of an interaction and of a removal.
 
 ## Reading the ledger
 

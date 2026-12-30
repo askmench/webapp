@@ -104,7 +104,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
   await test('what is written is what was sent', async () => {
     let r = request('POST', '/intents', { body: { text: 'A title\nIts words', hashtag: '#Mine' } }); let out = await r.run();
     assert.deepStrictEqual(r.calls, [{ method: 'POST', path: '/api/intents', data: { text: 'A title\nIts words', hashtag: 'Mine' } }]);
-    assert.deepStrictEqual(out, { hashtag: 'Tag', url: 'https://mench.com/Tag', records: 2 });
+    assert.deepStrictEqual(out, { hashtag: 'Tag', url: 'https://mench.com/Tag', interactions: 2 });
     r = request('POST', '/intents/Tag/replies', { body: { text: 'I agree  \n' } }); out = await r.run();
     assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/intents', data: { text: 'I agree\n+#Tag' } }, 'a reply names the intent it answers, with the mark the ledger gives a reply');
     assert.strictEqual(out.reply_to, 'Tag');
@@ -117,7 +117,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     r = request('PATCH', '/entities/Cora', { body: { about: 'New words' } }); await r.run();
     assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/manage/entity/7', data: { name: 'Cora Mendes', handle: 'Cora', cover: 'far fa-star', bio: 'New words' } }, 'only what was sent changes');
     r = request('POST', '/links', { body: { under: 'Cora', entity: '@Oz', place: 2 } }); out = await r.run();
-    assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/manage/link', data: { of: '7', side: 'under', who: '@Oz', num: '2', value: '' } }); assert.deepStrictEqual(out, { link: '77', records: 2 });
+    assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/manage/link', data: { of: '7', side: 'under', who: '@Oz', num: '2', value: '' } }); assert.deepStrictEqual(out, { link: '77', interactions: 2 });
     for (const [m, p, body] of [['POST', '/intents', {}], ['POST', '/intents', { text: '   ' }], ['POST', '/intents', { text: 5 }], ['PATCH', '/entities/Cora', {}], ['PATCH', '/entities/Cora', { name: 5 }], ['POST', '/links', { under: 'Cora' }]]) {
       const bad = request(m, p, { body }); await refused(bad.run, 400); assert.ok(bad.calls.every(c => c.method === 'GET'), m + ' ' + p + ' with ' + JSON.stringify(body) + ' writes nothing');
     }
@@ -134,7 +134,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     const set = (body, says) => request('PUT', '/tasks/Paint/status', { body, site: (m, p) => m === 'POST' ? { status: 200, data: says } : null });
     let r = set({ status: 'Finished', step: '#Buy' }, { ok: true, hashtag: 'Paint', state: 'Finished', step: 'Finished', closed: ['Paint'], chains: 2 }); out = await r.run();
     assert.deepStrictEqual(r.calls, [{ method: 'POST', path: '/api/tasks/state', data: { task: 'Paint', step: 'Buy', state: 'Finished' } }]);
-    assert.deepStrictEqual([out.status, out.step, out.done_with_it, out.records], ['Finished', { hashtag: 'Buy', status: 'Finished' }, ['Paint'], 2]);
+    assert.deepStrictEqual([out.status, out.step, out.done_with_it, out.interactions], ['Finished', { hashtag: 'Buy', status: 'Finished' }, ['Paint'], 2]);
     const open = await refused(set({ status: 'Finished' }, { ok: false, open: 1, error: 'One of its steps is still open' }).run, 409); assert.strictEqual(open.message, 'One of its steps is still open', 'a refusal of the site is passed on as it was given');
     assert.ok(/#Roof/.test((await refused(set({ status: 'Working' }, { ok: false, busy: { hashtag: 'Roof', since: '' } }).run, 409)).message), 'one clock at a time: which task it runs on is said');
   });
@@ -149,7 +149,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
       for (const query of ['confirm=' + name, 'confirm=' + name.toLowerCase(), 'confirm=%23' + name, 'confirm=@' + name]) {
         const r = request('DELETE', path, { query }), out = await r.run(), wrote = r.calls.filter(c => c.method !== 'GET');
         assert.strictEqual(wrote.length, 1); assert.deepStrictEqual(wrote[0].data, { confirm: 'Tag', sure: true }, 'the site is told it was confirmed, with the name the site gave');
-        assert.deepStrictEqual(out, { removed: (path.startsWith('/intents') ? '#' : '@') + name, records: 2 });
+        assert.deepStrictEqual(out, { removed: (path.startsWith('/intents') ? '#' : '@') + name, interactions: 2 });
       }
     }
     const no = request('DELETE', '/intents/Tag', { query: 'confirm=Tag', site: (m, p) => /removal/.test(p) ? { status: 200, data: { may: false, why: 'Only its author removes an intent' } } : null }), e = await refused(no.run, 409);
@@ -214,7 +214,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.ok(!/\{[a-z]+\}/.test(list.map(e => e.curl).join(' ')), 'every example is a request that can be sent as it stands');
     assert.ok(md.includes('| `\\|#` | Unview | @Unview |') && md.includes('Leads \\| on'), 'a bar in a mark or a description does not break its table');
     assert.ok(md.indexOf('**Ideas**') < md.indexOf('The other kinds are not written in an intent') && md.indexOf('The other kinds') < md.indexOf('**Follows**') && !md.includes('**Views**'), 'marks are listed by kind, the ones an intent can carry first');
-    assert.ok(md.includes('30 requests a minute') && md.includes('120 a minute') && md.includes('10 records') && md.includes('`@Claude`'));
+    assert.ok(md.includes('30 requests a minute') && md.includes('120 a minute') && md.includes('10 interactions') && md.includes('`@Claude`'));
     assert.strictEqual(spec.openapi, '3.1.0'); assert.strictEqual(spec.servers[0].url, 'https://mench.com/api/v1'); assert.ok(spec.components.securitySchemes.key.scheme === 'bearer');
     assert.deepStrictEqual(spec.paths['/numbers'].get.security, [{}, { key: [] }], 'an open endpoint says it needs no key'); assert.strictEqual(spec.paths['/intents'].post.security, undefined);
     const ids = Object.values(spec.paths).flatMap(p => Object.values(p).map(o => o.operationId)); assert.strictEqual(new Set(ids).size, ids.length, 'no operation is named twice');
@@ -232,7 +232,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
       JSON.stringify(e.answer, (k, v) => { if (['hashtag', 'handle', 'root', 'reply_to', 'under'].includes(k) && v) assert.ok(ours.has(v) || e.key === 'APITypes', e.key + ' answers with ' + v); return v; });
     }
     assert.ok(of('APIWritePost').curl.includes(JSON.stringify({ text: 'A title\nIts words' })), 'a writing example carries the whole text of an intent there is'); assert.ok(of('APIReply').curl.includes('/intents/Next/replies"') && of('APIReply').answer.reply_to === 'Next');
-    assert.ok(of('APIContext').curl.includes('?for=') && of('APIContext').curl.includes('&about=@Cora')); assert.deepStrictEqual(of('APIUnlink').answer, { unlinked: '55', records: 1 }); assert.deepStrictEqual(of('APITypes').answer.kinds.map(k => k.kind), ['ideas'], 'a kind of link is shown by its marks');
+    assert.ok(of('APIContext').curl.includes('?for=') && of('APIContext').curl.includes('&about=@Cora')); assert.deepStrictEqual(of('APIUnlink').answer, { unlinked: '55', interactions: 1 }); assert.deepStrictEqual(of('APITypes').answer.kinds.map(k => k.kind), ['ideas'], 'a kind of link is shown by its marks');
     const long = api.listing('', named, { ...X, said: { ...X.said, APIReadPost: { ...X.said.APIReadPost, text: 'word '.repeat(90), leads_to: [1, 2, 3], lists: [] } } }).find(e => e.key === 'APIReadPost').answer;
     assert.ok(long.text.length < 125 && long.text.endsWith('word …') && long.leads_to.length === 2 && !('lists' in long), 'shortened: a long text where a word ends, the first of a list, and nothing empty');
     // a new Mench, whose ledger holds none of it: the requests are there, their answers are not made up

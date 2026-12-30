@@ -72,8 +72,8 @@
     const site = (lg.entities[r.site] || [])[1] || (lg.entities[r.site] || [])[0] || '';
     const app = r.app && lgField('app') ? '<span title="' + esc(lgName('app')) + '">' + esc((lg.entities[r.app] || [])[1] || (lg.entities[r.app] || [])[0] || String(r.app)) + '</span>' : '';      // the app it was written through, where it names one
     const facts = [lgEntity(r.by), esc(site), app, '<span title="' + esc(lgName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
-    const flags = (r.voidedBy !== null ? '<em class="out" title="' + Hx('SayRecordReplacedOrRemovedIt8i3z', "{Record} {} replaced or removed it", esc(r.voidedBy)) + '">' + Hx('SayRemoved99zp', "removed") + '</em>' : '')
-      + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfRecord1v2j', "It took the place of {record} {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
+    const flags = (r.voidedBy !== null ? '<em class="out" title="' + Hx('SayInteractionReplacedOrRemovedIt19g0', "{Interaction} {} replaced or removed it", esc(r.voidedBy)) + '">' + Hx('SayRemoved99zp', "removed") + '</em>' : '')
+      + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfInteraction4mwy', "It took the place of {interaction} {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
     return '<details class="chain' + (alone ? ' one' : '') + '" data-chain="' + r.id + '"' + (opened ? ' open' : '') + '><summary>' + badge + '<div><div class="who"><b>' + title + '</b><span title="' + esc(when.toLocaleString()) + '">' + ago(when) + '</span></div>'
       + '<div class="ctx">' + via({ name: t.name || String(r.type), mark: r.is === 'link' ? t.mark : '' }) + '<span class="dim">' + facts + '</span>' + flags + '</div>'
       + (r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.empty ? '<div class="val dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</div>' : sub ? '<div class="val">' + esc(sub) + '</div>' : '')
@@ -88,15 +88,15 @@
     const show = {
       id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + appOn('ledger', r.id) + '">' + Hx('SayOpenOnItsOwn', "Open on its own") + '</a>'),
       voids: () => [r.voids === null ? '' : lgChain(r.voids) + ' <span class="dim">' + (r.is === 'void' ? Hx('SayWhichItRemoves2eia', "which it removes") : Hx('SayWhichItReplaces4a8o', "which it replaces")) + '</span>', r.voidedBy === null ? '' : Hx('SayRemovedOrReplacedBy762k', "Removed or replaced by {}", lgChain(r.voidedBy))].filter(Boolean).join('<br>'),
-      time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheRecordInUTCToTheMicrosecond5fjq', "The time on the {record}, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
+      time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOfTheInteractionInUTCToTheMicrosecond4iuf', "The time of the {interaction}, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
       type: () => via({ name: t.name || '', mark: t.mark }) + stored('@', r.type) + (DIR[t.kind] ? ' <span class="dim">' + DIR[t.kind] + '</span>' : ''),
       site: () => entity(r.site), by: () => entity(r.by),
-      app: () => r.app ? entity(r.app) : '<span class="dim">' + Hx('SayNoneItWasWrittenBeforeRecordsNamedTheirAppOr66hr', "None: it was written before {records} named their {app}, or by the server itself") + '</span> <code class="dim">0</code>',
+      app: () => r.app ? entity(r.app) : '<span class="dim">' + Hx('SayNoneItIsFromBeforeInteractionsNamedTheirAppO7zav', "None: it is from before {interactions} named their {app}, or the server made it by itself") + '</span> <code class="dim">0</code>',
       ui: () => r.ui === null ? '' : entity(r.ui), uo: () => r.uo === null ? '' : entity(r.uo), pi: () => r.pi === null ? '' : intent(r.pi), po: () => r.po === null ? '' : intent(r.po),
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
       value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnMenchAndIsNotShownHer24p1', "{A private value}. It is kept on {Mench} and is not shown here.") + '</span>'
         : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</span>' : '')
-        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + appOn('ledger', r.id) + '">' + Hx('SayTheValueGoesOnOpenTheRecordOnItsOwnToReadAll1wvi', "The value goes on. Open the {record} on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
+        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + appOn('ledger', r.id) + '">' + Hx('SayTheValueGoesOnOpenTheInteractionOnItsOwnToRe039p', "The value goes on. Open the {interaction} on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
     };
     // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it (what is left out stays left out)
     const stay = !alone && lgParams().not ? { not: lgParams().not } : {};
@@ -125,11 +125,11 @@
 
   // The numbers at the top, each under the name the ledger gives what it counts, and the line under them.
   const since = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : a ? Tx('SayAgo072k', "{} ago", a) : ''; };          // nothing is said of a time this clock has not reached
-  const lgLast = l => !l.last ? Tx('SayNoRecordHasBeenWrittenYet0rag', "No {record} has been written yet.") : Hx('SayTheLatestIsRecord0m4e', "The latest is {record} {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", esc(since(l.last.time))) : ''));
+  const lgLast = l => !l.last ? Tx('SayThereAreNoInteractionsYet5bqu', "There are no {interactions} yet.") : Hx('SayTheLatestIsInteraction5m4d', "The latest is {interaction} {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", esc(since(l.last.time))) : ''));
   function lgSummary(l) {
     const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
     return '<div class="lsum"><div class="tiles">' + tile('chains', 'ideachains') + tile('entities', 'entities') + tile('intents', 'intents') + tile('links', 'links') + '</div>'
-      + '<p class="hint"><span class="pulse"></span>' + Hx('SayEveryRecordEachWrittenAfterTheOneBeforeItAnd5n76', "Every {record}, each written after the one before it and never changed once written.") + ' <span data-last>' + lgLast(l) + '</span>'
+      + '<p class="hint"><span class="pulse"></span>' + Hx('SayEveryInteractionEachWrittenAfterTheOneBefore4o68', "Every {interaction}, each written after the one before it and never changed once written.") + ' <span data-last>' + lgLast(l) + '</span>'
       + '</p></div>';
   }
   // The bar over the list. First what a chain is: entities, intents and the kinds of link, as chips. Then, behind one button, a
@@ -184,7 +184,7 @@
     out.textContent = n(r.total) + ' ' + W('ideachains');
   }
   const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoIntentIsCalled', "No {intent} is called") + ' ' + x).join('. ') + '.')
-    : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoRecordOnMenchMatchesThisTakeAFilterOffToSe645u', "No {record} on {Mench} matches this. Take a filter off to see more.") : Tx('SayMenchHoldsNoRecordYet040h', "{Mench} holds no {record} yet."));
+    : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoInteractionOnMenchMatchesThisTakeAFilterOf1w29', "No {interaction} on {Mench} matches this. Take a filter off to see more.") : Tx('SayMenchHoldsNoInteractionsYet0xkb', "{Mench} holds no {interactions} yet."));
   const lgClosed = () => notGiven() + (ME ? '' : '<p class="pad"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>');
   async function ledgerPage() {
     const p = lgParams(), [l, r] = await Promise.all([get('/ledger.json'), get(lgQuery(p))]);      // the server says whether this reader gets the list
@@ -205,7 +205,7 @@
     };
     const timed = (r.order === 'late' || r.order === 'early') && (p.from || p.to) && !['late', 'early'].includes(p.order || '');
     return appHead('history', side) + lgSummary(l) + lgFilters(p, r)
-      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyMembersWhoWereGivenItSeeThisListEmailsPh05h1', "Only {members} who were given it see this list. Emails, phone numbers and other {private values} are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachRecordC6swe', "With dates set, the list follows the time each {record} carries.") : '') + '</span><b id="lgtotal"></b></div>'
+      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyMembersWhoWereGivenItSeeThisListEmailsPh05h1', "Only {members} who were given it see this list. Emails, phone numbers and other {private values} are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeOfEachInter9z7f', "With dates set, the list follows the time of each {interaction}.") : '') + '</span><b id="lgtotal"></b></div>'
       + '<div id="chains" class="cards">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
       + (r.more ? moreAt(lgQuery(p, { before: r.more }), 'chains') : '');
   }
@@ -217,11 +217,11 @@
     lgKeep(r, true);
     const c = r.rows[0], title = lgName('id') + ' ' + id;
     document.title = title + ' | ' + SITE.name;
-    if (!c) return top(title) + empty(Tx('SayDoesNotExist4ivq', "{} does not exist", title), Tx('SayMenchHoldsNoRecordWithThisNumber56m5', "{Mench} holds no {record} with this number."));
+    if (!c) return top(title) + empty(Tx('SayDoesNotExist4ivq', "{} does not exist", title), Tx('SayMenchHoldsNoInteractionWithThisNumber0nl6', "{Mench} holds no {interaction} with this number."));
     ready = () => { const d = document.querySelector('details.chain'); if (d) chainOpened(d); };
     const step = (to, label) => to === null || to === undefined ? '' : '<a class="btn line small" href="' + appOn('ledger', to) + '">' + label + '</a>';
     return top(title, '<span class="btns">' + step(c.before, Tx('SayBefore', "Before")) + step(c.next, Tx('SayAfter', "After")) + '</span>') + chainRow(c, true, true)
-      + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">' + Hx('SayTheListStartingAtThisRecord6se2', "The list, starting at this {record}.") + '</span></div>';
+      + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">' + Hx('SayTheListStartingAtThisInteraction3kuw', "The list, starting at this {interaction}.") + '</span></div>';
   }
   const chainRows = u => { lgKeep(u); return u.rows.map(x => chainRow(x)).join(''); };      // the next batch of the list (page/lists.js)
   // Staying current: when the ledger has moved, the numbers are read again and whatever was written since is asked for.
@@ -249,7 +249,7 @@
       lgCount(p);
     } else if (!document.querySelector('[data-fresh]')) {
       const b = document.createElement('button');
-      b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = Tx('SayNewRecordsWereWrittenShowTheLatest2z2k', "New {records} were written. Show the latest");
+      b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = Tx('SayThereAreNewInteractionsShowTheLatest14dw', "There are new {interactions}. Show the latest");
       $('main').prepend(b);
     }
   }

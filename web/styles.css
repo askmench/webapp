@@ -384,14 +384,27 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .mine { display: flex; gap: 8px; align-items: baseline; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
 .sample .ic, .mine .ic, .ctx .ic, .val .ic { width: .9em; height: .9em; }
 
-/* ---------- the ledger in numbers ---------- */
-.total { padding: 26px 16px 16px; border-bottom: 1px solid var(--line); }
-.total > b { display: block; width: fit-content; font: 700 clamp(46px, 13vw, 78px)/1 "Bodoni Moda", Georgia, serif; }
-.total > span { color: var(--muted); }
-.total .hint { margin: 12px 0 0; } .hint code { font: 400 12.5px var(--mono); }
+/* ---------- stats: one total, and a line for each part of it (apps/33292.page.js) ----------
+   One column, however wide the window: a part, and set in under it what it is made of. Between a name and its numbers stands its share of the total as a bar. Every bar begins
+   on the same line and every number ends on the same line, so a long one is read against the next. On a phone the bar goes under the name. */
+.stall { padding: 26px 16px 20px; }
+.stall > b { display: block; width: fit-content; font: 700 clamp(46px, 13vw, 78px)/1 "Bodoni Moda", Georgia, serif; }
+.stall > span { color: var(--muted); } .stall a:hover { text-decoration: underline; }
+.stpart { padding: 14px 0 18px; border-top: 1px solid var(--line); }
+.stpart h2 { margin: 0; font-size: 24px; line-height: 1.25; } .stpart .hint { margin: 0; padding: 0 16px 8px 62px; }
+.stats { container-type: inline-size; padding-bottom: 32px; }
+.strow { --in: 0px; display: grid; grid-template-columns: 34px calc(clamp(130px, 24cqw, 300px) - var(--in)) minmax(0, 1fr) 58px 106px; align-items: center; gap: 2px 12px; padding: 8px 16px 8px calc(16px + var(--in)); }
+.strow.two { --in: 46px; font-size: 17px; } .strow:hover { background: var(--soft); }
+.strow .ico { text-align: center; font-size: 17px; color: var(--muted); } .strow .nm { min-width: 0; overflow-wrap: anywhere; }
+.strow .pc, .strow b { text-align: right; white-space: nowrap; font: 400 13px var(--mono); color: var(--muted); } .strow b { font-size: 14px; color: var(--ink); } h2 .strow b { font-weight: 600; font-size: 16px; }
+.stbar { height: 6px; border-radius: 3px; overflow: hidden; background: var(--soft); } h2 .stbar { height: 10px; border-radius: 5px; }
+.stbar i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: currentColor; transition: width .6s ease; } .st-archived .stbar { color: var(--muted); }
+@media (max-width: 690px) { .strow { grid-template-columns: 34px minmax(0, 1fr) 96px; } .strow.two { --in: 22px; } .strow .stbar { grid-area: 2 / 2; } .strow .pc { grid-area: 2 / 3; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .stbar i { transition: none; } }
+.hint code { font: 400 12.5px var(--mono); }
 .pulse { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--green); }
 .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 20px 16px 8px; font-size: 20px; }
-.stats b[data-n] { font-variant-numeric: tabular-nums; border-radius: 5px; }
+.stats b[data-n] { border-radius: 5px; }
 .sec b, .kind summary b { font: 500 15px var(--mono); }
 .st { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 16px; }
 .st:hover { background: var(--soft); }
@@ -401,7 +414,7 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .kind { border-top: 1px solid var(--line); padding-bottom: 6px; }
 .kind summary { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 13px 16px 9px; cursor: pointer; list-style: none; font-weight: 700; font-size: 17px; }
 .kind summary .ico, .sec .ico { text-align: center; font-weight: 400; }
-.kind summary a:hover, .sec a:hover, .total a:hover { text-decoration: underline; }
+.kind summary a:hover, .sec a:hover { text-decoration: underline; }
 .sec > span { display: inline-flex; align-items: baseline; gap: 10px; min-width: 0; }
 .sec .ico { width: 34px; flex: none; font-size: 17px; }
 .kind .hint.pad, .sec + .hint.pad { padding-left: 60px; }
@@ -1511,45 +1524,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .sread .via.bad { text-decoration: line-through; opacity: .7; }
 @media (max-width: 560px) { .sguide li { grid-template-columns: 1fr; gap: 3px; } }
 
-/* stats as a tree: each level stands in from the one above, with a line down its side */
-.stmap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; position: sticky; top: 0; background: var(--bg); z-index: 2; }
-.stmap > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.stmap a { padding: 3px 10px; border-radius: 999px; color: var(--muted); border: 1px solid var(--line); }
-.stmap a:first-child { color: var(--ink); font-weight: 600; background: var(--soft); border-color: transparent; }
-.stmap a:hover { background: var(--hover); color: var(--ink); }
-.stmap .stall { margin-left: auto; gap: 6px; }
-.stats .part { border-top: 1px solid var(--line); scroll-margin-top: 58px; }
-.stats .part > summary { list-style: none; cursor: pointer; }
-.stats .part > summary::-webkit-details-marker, .stats .grp > summary::-webkit-details-marker { display: none; }
-.stats .part > summary .sec { margin: 0; }
-.stats .sec > span::after { content: "\203A"; display: inline-block; margin-left: 9px; color: var(--muted); font-weight: 400; transition: transform .15s; }
-.stats details.part[open] > summary .sec > span::after { transform: rotate(90deg); }
-.stats div.part .sec > span::after { content: none; }
-.stats .kids { margin-left: 30px; border-left: 2px solid var(--line); }
-.stats .kind { scroll-margin-top: 58px; }
-.stats .kind > .kids { margin-left: 48px; border-left: 1px solid var(--line); }
-.stats .grp > .kids { margin-left: 14px; border-left: 1px dashed var(--line); }
-.stats .grp > summary { display: block; padding: 0; font-size: inherit; font-weight: inherit; list-style: none; cursor: pointer; }      /* a group's line is its own, not the grid of the kind it sits in */
-.stats .grp > summary h3 { display: flex; padding: 12px 16px 4px 14px; align-items: baseline; gap: 10px; }
-.stats .grp > summary h3 b { font: 400 13px var(--mono); }
-.stats .grp > summary h3 > span { flex: 1; }
-.stats .grp > summary h3 > span::after { content: "\203A"; display: inline-block; margin-left: 7px; transition: transform .15s; }
-.stats .grp[open] > summary h3 > span::after { transform: rotate(90deg); }
-.stats .kind .hint.pad, .stats .part > .hint.pad { padding-left: 60px; }
-.stats .pc { font: 400 12px var(--mono); font-style: normal; color: var(--muted); margin-right: 10px; }
-.stats .sec { display: flex; align-items: baseline; }
-.stats .sec > span { flex: 1; }
-.stats .kind summary { grid-template-columns: 34px minmax(0, 1fr) auto auto; }
-.stats .leaf { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.stats .leaf .st { padding-left: 8px; }
-.stats .leaf:hover { background: var(--soft); }
-.stats .stgo { padding: 6px 14px 6px 6px; color: var(--muted); }
-.stats .stgo:hover { color: var(--ink); }
-.stats .lit > summary, .stats div.part.lit { animation: stlit 1.2s ease-out; }
-@keyframes stlit { from { background: color-mix(in srgb, var(--yellow) 40%, transparent); } to { background: transparent; } }
-@media (max-width: 560px) { .stats .kids { margin-left: 12px; } .stats .kind > .kids { margin-left: 14px; } .stats .grp > .kids { margin-left: 8px; } .stmap .stall { margin-left: 0; } .stats .kind .hint.pad, .stats .part > .hint.pad { padding-left: 44px; } }
-@media (prefers-reduced-motion: reduce) { .stats .lit > summary, .stats div.part.lit { animation: none; } }
-
 /* the conversation above a reply, as on X: each intent above, its picture joined to the next by a line down the side */
 .thread { border-bottom: 0; }
 .upc { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px 0; cursor: pointer; }
@@ -1573,10 +1547,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .trnd .trf { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
 .trnd .trf span { font-weight: 600; color: var(--ink); }
 .trnd select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
-/* the stats tree: only the buttons that open and close it sit under the total */
-.stmap { position: static; justify-content: flex-end; }
-.nmn { cursor: pointer; }
-
 /* the apps that are one table read from the ledger */
 .rpin { display: flex; gap: 8px; padding: 4px 16px 10px; max-width: 560px; }
 .rpin input { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); }
@@ -1643,13 +1613,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .appender_31777 { color: var(--pink); }
 .appender_13550 { color: var(--green); }
 .appender_4486 { color: var(--amber); }
-/* stats: each level of an opened kind sits further in, with its count and its share on the right */
-.stats .leaf .st { display: flex; align-items: center; gap: 8px; }
-.stats .leaf .st .nm { flex: 1; min-width: 0; }
-.stats .kind > .kids { margin-left: 48px; border-left: 2px solid var(--line); }
-.stats .grp > .kids { margin-left: 22px; border-left: 1px dashed var(--line); padding-left: 4px; }
-.stats .grp > summary h3 b { font-weight: 600; }
-
 /* ---------- tasks: the app @tasks ---------- */
 /* the spaces down the left, the list beside them; on a narrower screen the spaces become a row of chips */
 .tasks { display: grid; grid-template-columns: 241px minmax(0, 1fr); align-items: start; }
@@ -1941,22 +1904,6 @@ dd .tterm b { font-weight: 600; }
 /* why the sign-in page was opened: the app the reader was on the way to */
 .signin .why { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 15px; margin-bottom: 4px; }
 .signin .why > :first-child { flex: none; margin-top: 2px; }
-
-/* ---------- stats: one column for every count, one for every share ----------
-   At every depth, opened or closed, each count ends on the same line down the page and each share on the line just before it.
-   The count and the share have widths of their own, every row ends the same way, and an administrator's rows keep room
-   at the end for the arrow to a type's chains, also where a row has none. */
-.stats { --stn: 6.6em; --stp: 4.6em; --stend: 16px; }
-.stats.stadm { --stend: 48px; }
-.stats .part b[data-n] { flex: none; display: inline-block; min-width: var(--stn); text-align: right; font-size: 14px; white-space: nowrap; }
-.stats .part .pc { flex: none; display: inline-block; width: var(--stp); margin: 0; text-align: right; white-space: nowrap; }
-.stats .sec { gap: 10px; padding-right: var(--stend); }
-.stats .kind > summary { column-gap: 10px; padding-right: var(--stend); }
-.stats .grp > summary h3 { gap: 10px; padding-right: var(--stend); }
-.stats .leaf .st { gap: 10px; padding-right: var(--stend); }
-.stats .leaf .st:not(:only-child) { padding-right: 0; }
-.stats .leaf .stgo { box-sizing: border-box; width: var(--stend); padding: 6px 16px 6px 0; text-align: right; }
-@media (max-width: 560px) { .stats { --stn: 5.4em; --stp: 4em; } .stats.stadm { --stend: 40px; } .stats .leaf .stgo { padding-right: 12px; } }
 
 /* ---------- At Work, a tab of Messages: its lines ---------- */
 #nav a, #tabbar a { position: relative; }

@@ -67,7 +67,7 @@ function outcome(run) {
     // what it wrote: records that are new or changed, messages brought in, changes sent out. What the entity no longer lists ("gone") is
     // counted on every run and written by none, so it is no change; chains written with none of these counted are said as chains
     const bits = [N(t.made) ? Sx('SayNew704c', "{} new", N(t.made)) : '', N(t.changed) ? Sx('SayChanged1gge', "{} changed", N(t.changed)) : '', !N(t.intents) ? '' : N(t.intents) === 1 ? Sx('Say1Message5257', "1 {message}") : Sx('SayMessages9zej', "{} {messages}", N(t.intents)), sent].filter(Boolean);
-    if (!bits.length && N(t.chains)) bits.push(N(t.chains) === 1 ? Sx('Say1RecordWritten0i9f', "1 {record} written") : Sx('SayRecordsWritten482a', "{} {records} written", N(t.chains)));
+    if (!bits.length && N(t.chains)) bits.push(N(t.chains) === 1 ? Sx('Say1InteractionWritten5ptb', "1 {interaction} written") : Sx('SayInteractionsWritten9m1y', "{} {interactions} written", N(t.chains)));
     if (bits.length) found.push('@' + s.handle + ': ' + bits.join(', '));
     if (t.state === 'done' && !N(t.failed) && !bad.length) continue;
     const who = '@' + s.handle, more = (N(t.failed) ? Sx('SayNotWritten9msp', ", {} not written", N(t.failed)) : '') + (bad.length ? Sx('SayNotFinished00if', ", not finished: {}", bad.join(', ')) : '') + (t.error ? ' (' + String(t.error).slice(0, 160) + ')' : '');

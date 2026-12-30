@@ -107,7 +107,7 @@
   }
   // Taken off the lists of the ledger, the spaces under it going up to where it stood. Asked first, but where one just made, with nobody else and nothing in it, is undone
   async function spacesDrop(w, undone) {
-    if (!undone && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheSpaceIsTakenOffTheListsItsMembersAreLetGo0ern', "The {space} is taken off the lists, its {members} are let go, and the {spaces} under it go up to where it stood. Its {tasks} stay, without it. {Mench} keeps {a record} of it.")))) return;
+    if (!undone && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheSpaceIsTakenOffTheListsItsMembersAreLetGo576n', "The {space} is taken off the lists, its {members} are let go, and the {spaces} under it go up to where it stood. Its {tasks} stay, without it. {Mench} keeps a history of it.")))) return;
     w = spacesBy(w.id); if (!w) return; const up = spacesBy(w.under); for (const k of spacesList().filter(x => x.under === w.id)) spacesPut(k, up, w);
     wsSeen.list = spacesList().filter(x => x !== w); spacesCount(); if (!undone) ws.undo = []; spacesDraw();
     spacesSave(() => ({ do: 'delete', space: w.handle, confirmed: true }), () => toast(undone ? Tx('SayPutBack', "Put back") : Tx('SayDeleted', "Deleted")));

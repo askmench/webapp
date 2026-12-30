@@ -25,7 +25,7 @@
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
   // Who is above and under an entity, by the kinds of link its page does not list, and what private fields say of it (what an app keeps for
   // itself, such as the AI a member chose): each leads to its links on the chain, which administrators read
-  const restOf = u => !(u.rest && u.rest.length) ? '' : '<p class="hint pad chainrest">' + pic('history') + ' ' + Hx('SayAlsoOnTheRecord18lo', "Also on the {record}:") + ' '
+  const restOf = u => !(u.rest && u.rest.length) ? '' : '<p class="hint pad chainrest">' + pic('history') + ' ' + Hx('SayAlsoInHistory3d2p', "Also in {History}:") + ' '
     + u.rest.map(t => '<a class="at" href="' + esc(urlOf('ledger') + '?' + (u.shape === 'up' ? 'down' : 'up') + '=' + encodeURIComponent(u.handle) + (t.up ? '&up=' + encodeURIComponent(t.up) : '&type=' + t.id) + '&state=live') + '">' + esc(t.name) + '</a> ' + n(t.count)).join(', ') + '</p>';
   // A list is drawn by what it is made of: intents as cards, links to an intent as rows about that intent, links to an entity as rows about that entity.
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);

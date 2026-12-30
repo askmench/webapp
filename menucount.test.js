@@ -36,7 +36,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const more = await menucount({ said: { keys: () => ['supplies'], count: async () => 4 } }).read(site, me, 'supplies', day, { said: r.said }); assert.deepStrictEqual([more.counts, more.kinds, more.means.supplies], [{ supplies: 4 }, { supplies: 'total' }, 'What this app lists for you'], 'an app whose page is said on the ledger');
   });
   await test('what the lists hold and nobody counts is named, and so is a page that stands in none of them', () => {
-    const mc = menucount({ CountIntentsSaved: async () => 3, said: { keys: () => ['supplies'], count: async () => 4 } }).lacks(['saved', 'supplies', 'stats', 'newapp', 'tasks']); assert.strictEqual(mc.counts, counts.length); assert.ok(mc.unknown.length === mc.counts - 1 && !mc.unknown.includes('CountIntentsSaved'));
+    const mc = menucount({ CountIntentsSaved: async () => 3, said: { keys: () => ['supplies'], count: async () => 4 } }).lacks(['saved', 'supplies', 'history', 'newapp', 'tasks']); assert.strictEqual(mc.counts, counts.length); assert.ok(mc.unknown.length === mc.counts - 1 && !mc.unknown.includes('CountIntentsSaved'));
     assert.deepStrictEqual(mc.silent, ['newapp', 'tasks'], 'one that counts, one that says so itself and one that stands among the apps without are not');
   });
 

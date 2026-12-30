@@ -393,7 +393,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       : mine ? mine
       : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsAnEntityTheSiteItselfReadsSoItStaysItCanSt2nwa', "@{} is {an entity} the {site} itself reads, so it stays. It can still be renamed", u.handle)
       : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is {a site}. Take its {domain} off it first", u.handle)
-      : c.typing || typed > MAY.voided || (typed && !mayAll(me)) ? Sx('SayIsATypeThatRecordsOnMenchCarrySoItStays171r', "@{} is a type that {records} on {Mench} carry, so it stays", u.handle)
+      : c.typing || typed > MAY.voided || (typed && !mayAll(me)) ? Sx('SayIsATypeThatInteractionsOnMenchCarrySoItStays8yjd', "@{} is a type that {interactions} on {Mench} carry, so it stays", u.handle)
       : intents === 1 ? Sx('SayWrote1IntentRemoveItFirst6sp4', "@{} wrote 1 {intent}. Remove it first", u.handle)
       : intents ? Sx('SayWroteIntentsRemoveThemFirst7qlh', "@{} wrote {} {intents}. Remove them first", u.handle, intents.toLocaleString('en'))
       : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayTakeWithItUnlin9g98', "@{} has {} {links}, more than one removal may take with it ({}). Unlink some first", u.handle, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';

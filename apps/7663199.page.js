@@ -187,7 +187,7 @@
   async function mdTakeBack(id) {
     const x = ((md.data && md.data.imports) || []).find(i => i.id === id); if (!x) return;
     const what = [x.chats ? Tx('SayConversations5hwy', "{} {conversations}", n(x.chats)) : '', x.memory ? Tx('SayLinesOfMemory62aw', "{} lines of memory", n(x.memory)) : '', x.docs ? Tx('SayDocuments93kl', "{} documents", n(x.docs)) : ''].filter(Boolean).join(', ');
-    if (!(await sure(Tx('SayTakeThisImportBack7uye', "Take this import back?"), Tx('SayTakeItBack', "Take it back"), (what ? Tx('SayItWrote1eud', "It wrote {}.", what) + ' ' : '') + Tx('SayTheyComeOffTheSiteAndItsFileCanNoLongerBeOpe1qxq', "They come off the {site} and its file can no longer be opened. {Mench} keeps the {records} that wrote them: nothing on it is ever deleted.")))) return;
+    if (!(await sure(Tx('SayTakeThisImportBack7uye', "Take this import back?"), Tx('SayTakeItBack', "Take it back"), (what ? Tx('SayItWrote1eud', "It wrote {}.", what) + ' ' : '') + Tx('SayTheyComeOffTheSiteAndItsFileCanNoLongerBeOpe2duj', "They come off the {site} and its file can no longer be opened. {Mench} keeps the {interactions} that wrote them: nothing on it is ever deleted.")))) return;
     md.back = { id, intents: 0 }; mdPaint();
     for (let turn = 0; turn < 4000; turn++) {
       const r = await mdSend('/api/mydata', { remove: { import: id, confirmed: true } });
@@ -325,7 +325,7 @@
         + x.files.map(f => '<a class="btn small line" href="' + esc(f.url) + '" target="_blank" rel="noopener" download>' + Hx('SayTheFile6xlc', "The file, {}", sizeOf(f.bytes)) + '</a>').join('')
         + (back ? '<span class="dim" data-mdbacksaid>' + Hx('SayTakingItBackIntents6m19', "Taking it back: {} {intents}", n(md.back.intents)) + '</span>' : '<button type="button" class="btn small line" data-mdback="' + esc(x.id) + '">' + Hx('SayTakeBack', "Take back") + '</button>') + '</li>'; };
     return '<ul class="mdfacts"><li>' + icon('lock') + '<span>' + Hx('SayWhatYouBringInIsWrittenAsIntentsOnlyYouAndAd9oip', "What you bring in is written as {intents} only you and {administrators} can open on this {site}. {An agent} is told of it only when it answers {an intent} that is yours alone.") + '</span></li>'
-      + '<li>' + icon('circle-info') + '<span>' + Hx('SayWhatYouBringInIsNotEncryptedSoWhoeverRunsThi0m6t', "What you bring in is not encrypted, so whoever runs this {site}'s database can read it, as with any {intent}. And {Mench} never deletes: an import you take back comes off the {site}, and the {records} that wrote it stay.") + '</span></li>'
+      + '<li>' + icon('circle-info') + '<span>' + Hx('SayWhatYouBringInIsNotEncryptedSoWhoeverRunsThi189q', "What you bring in is not encrypted, so whoever runs this {site}'s database can read it, as with any {intent}. And {Mench} never deletes: an import you take back comes off the {site}, and the {interactions} that wrote it stay.") + '</span></li>'
       + '<li>' + icon('circle-check') + '<span>' + Hx('SayNoAIModelIsAskedAnythingWhileItIsBroughtInIt6x5m', "No {AI model} is asked anything while it is brought in. It costs you nothing.") + '</span></li></ul>'
       + '<h2 class="sec"><span>' + Hx('SayBringInFrom', "Bring in from") + '</span></h2><ul class="mdprov cards">' + r.providers.map(row).join('') + '</ul>'
       + '<h2 class="sec"><span>' + Hx('SayBroughtIn', "Brought in") + '</span><b>' + n(r.imports.length) + '</b></h2>'

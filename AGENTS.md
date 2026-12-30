@@ -41,7 +41,7 @@ word they were written with (`{intent}`, `{space}`). The code, the tables and th
 handle something was **born** with keeps an older word, because it never changes: `'users'` finds @Entities, `'Post'` @Intent, `'NewIdea'` the
 button New, `Workspaces` the spaces (`TERMS` and `NAMES` in `terms.js`). No text, name or description says user, post, source, note or AI app
 to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). Nor ledger, chain or void: those are the code's own words (`ledger.js`,
-`mench.chains`, `voids`) and these notes', and a reader is told of Mench, of a record and of a removal (`#SayInBracesWhatMenchCallsAThing`).
+`mench.chains`, `voids`) and these notes', and a reader is told of Mench, of an interaction and of a removal (`#SayInBracesWhatMenchCallsAThing`).
 
 **A handle can change; an id never does.** The code finds an entity by its id, by a name `ids.js` gives it, or by the handle it was born with
 (`born.js`), never by the handle it wears today.
@@ -85,7 +85,7 @@ A rule is changed there, by whoever may change any intent, and holds from then o
 follows is only which rules there are, so that you know what to look for:
 
 - **Keep Mench the source of truth, so anyone can see and change what it is** (`#KeepMenchTheSourceOfTruth`): `#KeepTheTypesOfLinkFew`, `#ShowNothingFromThinAir`, `#NameEverythingFromMench`, `#WriteEveryInstructionOnMench`, `#PutEveryEntityTheCodeNamesOnMench`, `#TitleEveryIntentByWhatItIsFor`, `#KeepEverythingInTheMenchTables`, `#AddToMenchAndNeverRewriteIt`, `#ReadMenchFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEveryEntityAndIntentAContext`.
-- **Write who did what on every record, so it can always be traced** (`#WriteWhoDidWhatOnEveryRecord`): `#WriteWhatAPersonAsksForAsThem`, `#WriteAnAIsChangeAsThatAI`, `#StampTheAppOnEveryRecord`, `#PublishOnlyWhatItsAuthorHasRead`.
+- **Write who did what on every interaction, so it can always be traced** (`#WriteWhoDidWhatOnEveryInteraction`): `#WriteWhatAPersonAsksForAsThem`, `#WriteAnAIsChangeAsThatAI`, `#StampTheAppOnEveryInteraction`, `#PublishOnlyWhatItsAuthorHasRead`.
 - **Let Mench decide who may see and do what, never a setting on the server** (`#LetMenchDecideWhoMay`): `#LetAccessGoDown`, `#ReadAdministratorsFromMench`, `#IncludeByFollowingAndLeaveOutByBlocking`, `#LetTheWriterChooseWhoReads`, `#ActWithNoMoreThanAMembersRights`.
 - **Speak in words Mench holds, and call each thing by one name** (`#SpeakInTheWordsOfMench`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
 - **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.

@@ -29,7 +29,7 @@
 const LAST = /** @param {string} born */ born => ({ born, last: true });
 /** @type {Record<string, string | { born: string, last: boolean }>} */
 const TERMS = {
-  intent: 'Post', entity: 'users', space: 'Workspaces', subspace: 'SubTeam', link: LAST('links'), record: 'ideachains',
+  intent: 'Post', entity: 'users', space: 'Workspaces', subspace: 'SubTeam', link: LAST('links'), interaction: 'ideachains',
   handle: LAST('userhandle'), hashtag: LAST('posthashtag'), member: 'Members', administrator: 'Administrators', superpower: 'Superpowers',
   app: 'apps', view: 'AppViews', connector: 'PMSImporter', connection: 'PMSConnections', 'AI model': 'AIApps', model: LAST('AIApps'), 'AI agent': 'AIAgents', agent: LAST('AIAgents'),
   version: 'NoteVersions', task: 'tasks', loop: 'Loops', skill: LAST('Skill'), form: 'Forms', agreement: 'Agreements', document: 'doc', sheet: 'sheet', presentation: 'presentation',
@@ -51,7 +51,7 @@ const CALLED = ['Mench', 'Genie', 'PMS', 'Ideation', 'Amazon Web Services', 'Art
 
 // The words that mean something else as often as not (a link to a page, an app of Google's, to reply): put in braces when a text is new, and
 // from then on its writer's to decide; and among the hints of a form, which speak of other companies' screens, offered and not ticked
-const OFTEN = new Set(['link', 'app', 'view', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'record',
+const OFTEN = new Set(['link', 'app', 'view', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'interaction',
   'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool', 'mapping']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (related.js)

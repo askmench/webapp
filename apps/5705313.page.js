@@ -2,11 +2,11 @@
   let forkLast = null;      // the fork just made, kept so the page still says it when it draws itself again
   const forkDone = r => '<div class="forkdone"><b>' + Hx('SayTheForkIsMade3qvz', "The {fork} {} is made", esc(r.postfix)) + '</b>'
       + '<ul><li>' + Hx('SayTables065b', "Tables: {}", '<code>' + esc(r.tables.join(', ')) + '</code>') + '</li>'
-      + '<li>' + Hx('SayRecordsEntitiesLinksIntentsSitesWithTheirDom3v57', "{} {records}: {} {entities}, {} {links}, {} {intents}. {} {sites} with their {domains}.", n(r.chains), n(r.entities), n(r.links), n(r.intents), n(r.sites)) + '</li>'
+      + '<li>' + Hx('SayInteractionsEntitiesLinksIntentsSitesWithThe22w0', "{} {interactions}: {} {entities}, {} {links}, {} {intents}. {} {sites} with their {domains}.", n(r.chains), n(r.entities), n(r.links), n(r.intents), n(r.sites)) + '</li>'
       + '<li>' + Hx('SayLaunchesOnTheSite9e68', "Launches on {}, the {site} {}.", '<b>' + esc(r.domain) + '</b>', esc(r.site.name)) + '</li>'
       + '<li>' + Hx('SayFirstAdministratorMemberUnderSuperpowerOfIde9h75', "First {administrator}: @{}, {member} {}, under {@SuperpowerOfIdeation}. They sign in with the email or the phone you gave.", esc(r.admin.handle), esc(r.admin.id)) + '</li>'
-      + '<li>' + Hx('SayRecordIdsRunFromTo4y5n', "{Record} ids run from {} to {}.", esc(r.lowest), esc(r.highest)) + '</li></ul></div>';
-  const forkRows = list => (list || []).map(f => '<li><b>' + esc(f.postfix) + '</b><span class="dim">' + Hx('SayRecordsEntitiesLinksIntents61nv', "{} {records}, {} {entities}, {} {links}, {} {intents}", n(f.chains), n(f.entities), n(f.links), n(f.intents)) + '</span><code>' + esc(f.tables.join(' ')) + '</code></li>').join('') || '<li class="dim">' + Hx('SayNoneYet39id', "None yet.") + '</li>';
+      + '<li>' + Hx('SayInteractionIdsRunFromTo5x29', "{Interaction} ids run from {} to {}.", esc(r.lowest), esc(r.highest)) + '</li></ul></div>';
+  const forkRows = list => (list || []).map(f => '<li><b>' + esc(f.postfix) + '</b><span class="dim">' + Hx('SayInteractionsEntitiesLinksIntents9jop', "{} {interactions}, {} {entities}, {} {links}, {} {intents}", n(f.chains), n(f.entities), n(f.links), n(f.intents)) + '</span><code>' + esc(f.tables.join(' ')) + '</code></li>').join('') || '<li class="dim">' + Hx('SayNoneYet39id', "None yet.") + '</li>';
   document.addEventListener('submit', async e => {
     const f = e.target.closest('#forkform'); if (!f) return; e.preventDefault();
     const v = k => f.elements[k].value.trim(), msg = f.querySelector('[data-forkmsg]'), b = f.querySelector('button[type=submit]'); msg.textContent = '';
@@ -21,7 +21,7 @@
     document.title = W('fork') + ' | ' + SITE.name;
     const r = await get('/api/fork').catch(() => null);
     const code = t => '<pre class="forkcode"><code>' + esc(t) + '</code></pre>', file = r && r.ok ? r.file : 'mench-basic.sql';
-    const facts = r && r.ok ? '<p class="hint">' + Hx('SayEntitiesAndLinksInRecordsKBMadeFromThisMench1zeo', "{} {entities} and {} {links}, in {} {records} ({} KB). Made from this {Mench} {}, again at most every six hours.", r.entities.toLocaleString(), r.links.toLocaleString(), r.chains.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
+    const facts = r && r.ok ? '<p class="hint">' + Hx('SayEntitiesAndLinksInInteractionsKBMadeFromThis8pi7', "{} {entities} and {} {links}, in {} {interactions} ({} KB). Made from this {Mench} {}, again at most every six hours.", r.entities.toLocaleString(), r.links.toLocaleString(), r.chains.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
       : '<p class="err">' + esc((r && r.error) || Tx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute")) + '</p>';
     // A fork inside this database: an administrator names a postfix, the domain it launches on and its first administrator,
     // and four tables are made under that postfix beside this ledger's own.
@@ -36,7 +36,7 @@
       + '<p class="err" data-forkmsg role="status"></p><p><button type="submit" class="btn">' + icon('code-fork') + '<span>' + Hx('SayMakeTheFork', "Make the {fork}") + '</span></button></p></form>'
       + '<div id="forkmade">' + (forkLast ? forkDone(forkLast) : '') + '</div>'
       + '<h3>' + Hx('SayForksInThisDatabase', "{Forks} in this database") + '</h3><ul class="forklist" id="forklist">' + forkRows(r.forks) + '</ul>'
-      + '<p class="hint">' + Hx('SayAForkKeepsTheIdsItsEntitiesHaveHereBecauseTh59jl', "{A fork} keeps the ids its {entities} have here, because the code names many of them by number; its own {records} are numbered on from there. Nothing on this page removes {a fork}.") + '</p></section>';
+      + '<p class="hint">' + Hx('SayAForkKeepsTheIdsItsEntitiesHaveHereBecauseTh4dga', "{A fork} keeps the ids its {entities} have here, because the code names many of them by number; its own {interactions} are numbered on from there. Nothing on this page removes {a fork}.") + '</p></section>';
     return appHead('fork') + '<div class="relaunch forkpg cards">' + inside
       + '<section><p>' + Hx('SayStartAMenchOfYourOwnTheSameCodeOnYourOwnData9c67', "Start {a Mench} of your own: the same code, on your own database, beginning from the {entities} every {Mench} needs. Nothing of anyone on {} comes with it.", esc(SITE.name)) + '</p>'
       + '<h2>' + Hx('Say1TheCode6gka', "1. The code") + '</h2>'

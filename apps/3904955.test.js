@@ -112,7 +112,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
 
   await test('the chain: the guard that keeps a written chain as it is has to be there and on', async () => {
     let c = caseOf(await health(world().x).run(), 'TestChainKept');
-    assert.ok(c.ok && /a record, once written, is never changed or deleted/.test(c.says), c.says);
+    assert.ok(c.ok && /an interaction, once written, is never changed or deleted/.test(c.says), c.says);
     let w = world(); let q = w.x.q; w.x.q = async (sql, args) => /pg_trigger/.test(sql) ? [] : q(sql, args);
     c = caseOf(await health(w.x).run(), 'TestChainKept');
     assert.ok(!c.ok && /is not in the database/.test(c.says), c.says);
@@ -127,7 +127,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('each part that does not hold fails its own case, and says what it found', async () => {
     const fails = async (over, handle, says) => { const { x } = world(over), c = caseOf(await health(x).run({ me: { id: 1 } }), handle); assert.ok(!c.ok, handle + ' passed'); assert.ok(says.test(c.says), handle + ': ' + c.says); };
     const T = 1765270000000, copy = (over, on = true) => ({ copy: async () => ({ on, night: over && NIGHT(T, over) }) });
-    await fails(copy({ at: new Date(T - 31 * 3600000).toISOString() }), 'TestChainCopied', /^4,786,026 records lie locked in 2 files \(240 MB\), made 31 hours ago and read back\. A copy is made every night, so one is missing$/);
+    await fails(copy({ at: new Date(T - 31 * 3600000).toISOString() }), 'TestChainCopied', /^4,786,026 interactions lie locked in 2 files \(240 MB\), made 31 hours ago and read back\. A copy is made every night, so one is missing$/);
     await fails({ ...copy(null), started: T - 4 * 3600000 }, 'TestChainCopied', /There is no copy of Mench in the bucket/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [{ cache: 'links', held: 3000, same: 2999, lacks: 0, extra: 0, differ: 1 }] } }), 'TestChainCaches', /have come apart, .*links 2,999 \/ 3,000/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [], open: ['SLetter', 'SPlan'] } }), 'TestClosedStays', /for is gone.*: #SLetter, #SPlan$/);
@@ -336,7 +336,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     let c = caseOf(await health(world({ errors: () => [{ kind: '[ratings] no key for member …', times: 9 }] }).x).run(), 'TestErrorsQuiet');
     assert.ok(!c.ok && /9 times within a day: \[ratings\] no key for member …/.test(c.says), c.says);
     const w = world(), ask = w.x.q; w.x.q = async (sql, args) => (/WHERE c\.app = 0/.test(sql) ? [{ n: '820', none: '2', last: '7931002' }] : ask(sql, args));
-    c = caseOf(await health(w.x).run(), 'TestChainsNameTheirApp'); assert.ok(!c.ok && /^2 of the 820 records/.test(c.says) && /7931002/.test(c.says), c.says);
+    c = caseOf(await health(w.x).run(), 'TestChainsNameTheirApp'); assert.ok(!c.ok && /^2 of the 820 interactions/.test(c.says) && /7931002/.test(c.says), c.says);
   });
 
   await test('background jobs: one that is late, stuck or failing is named with what it said; a paused one is said, and loops paused is a failure of its own', async () => {

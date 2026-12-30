@@ -63,20 +63,20 @@ const within = (work, ms, list) => new Promise((done, stop) => { const t = setTi
 const RUN = {
   async TestChainKept(x) {
     const [g] = await x.q(`SELECT t.tgenabled AS on FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname = 'chains' AND t.tgname = 'chains_guard'`);
-    return !g ? fail(Sx('SayTheGuardThatKeepsAWrittenRecordFromBeingChan6ezh', "The guard that keeps a written {record} from being changed or deleted is not in the database")) : g.on === 'D' ? fail(Sx('SayTheGuardThatKeepsAWrittenRecordFromBeingChan01as', "The guard that keeps a written {record} from being changed or deleted is switched off"))
-      : pass(Sx('SayTheGuardIsOnARecordOnceWrittenIsNeverChanged0dkb', "The guard is on: {a record}, once written, is never changed or deleted"));
+    return !g ? fail(Sx('SayTheGuardThatKeepsAWrittenInteractionFromBein76fg', "The guard that keeps a written {interaction} from being changed or deleted is not in the database")) : g.on === 'D' ? fail(Sx('SayTheGuardThatKeepsAWrittenInteractionFromBein7ep3', "The guard that keeps a written {interaction} from being changed or deleted is switched off"))
+      : pass(Sx('SayTheGuardIsOnAnInteractionOnceWrittenIsNeverC36je', "The guard is on: {an interaction}, once written, is never changed or deleted"));
   },
   async TestChainRead(x) {
     const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id)) AS links,
       (SELECT count(*) FROM (SELECT version FROM mench.entities ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version)) AS entities,
       (SELECT count(*) FROM (SELECT version FROM mench.intents ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = p.version)) AS intents`);
     const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.entities) && (N(r.entities) === 1 ? Sx('Say1Entity3xke', "1 {entity}") : Sx('SayEntities8fr6', "{} {entities}", N(r.entities))), N(r.intents) && (N(r.intents) === 1 ? Sx('Say1Intent2zao', "1 {intent}") : Sx('SayIntents0htp', "{} {intents}", N(r.intents)))].filter(Boolean);
-    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoRecordWh3c76', "Among the newest the pages read, {} go back to no {record}: what the pages show and what {Mench} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents3rp7', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {record}"));
+    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoInteract06kl', "Among the newest the pages read, {} go back to no {interaction}: what the pages show and what {Mench} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents0cka', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {interaction}"));
   },
   // every chain says through which app it was written (applayer.js)
   async TestChainsNameTheirApp(x) {
     const [r] = await mench.chains(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.app = 0) AS none, max(c.id) FILTER (WHERE c.app = 0) AS last');
-    return N(r.none) ? fail(Sx('SayOfTheRecordsOfTheLastHourDoNotSayThroughWhic2igq', "{} of the {} {records} of the last hour do not say through which {app} they were written. The last is {}", N(r.none), N(r.n), String(r.last))) : pass(Sx('SayEachOfTheRecordsOfTheLastHourSaysThroughWhic224k', "Each of the {} {records} of the last hour says through which {app} it was written", N(r.n)));
+    return N(r.none) ? fail(Sx('SayOfTheInteractionsOfTheLastHourDoNotSayThroug193t', "{} of the {} {interactions} of the last hour do not say through which {app} they were made. The last is {}", N(r.none), N(r.n), String(r.last))) : pass(Sx('SayEachOfTheInteractionsOfTheLastHourSaysThroug7b1v', "Each of the {} {interactions} of the last hour says through which {app} it was made", N(r.n)));
   },
   async TestChainWriter(x) {
     const [f] = await x.q(`SELECT (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname = ANY($1)) AS there,
@@ -89,8 +89,8 @@ const RUN = {
     if (last && N(last.id) < N(a.id)) { await pause(x, 1500); [got, last] = await read(); }      // the count it has is given at once, while a new one is made (apps/33292.js): what comes a moment later is the new one
     if (got.status !== 200 || !last) return fail(Sx('SayMenchInNumbersWasNotAnswered6wb6', "{Mench} in numbers was not answered: {}", (got.status || got.error)));
     // a chain written in the last few seconds may not be in the numbers yet: they are read again at most once a second
-    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayRecordsTheNewestWritten7dch', "{} {records}, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
-      : fail(Sx('SayEveryoneIsToldTheNewestRecordIsAndMenchHolds39if', "Everyone is told the newest {record} is {}, and {Mench} holds {}, written {}: the pages are not being told when something is written", last.id, a.id, (ago(a.time, x.now()))));
+    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayInteractionsTheNewestWritten8tsd', "{} {interactions}, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
+      : fail(Sx('SayEveryoneIsToldTheNewestInteractionIsAndMench439s', "Everyone is told the newest {interaction} is {}, and {Mench} holds {}, written {}: the pages are not being told when something is written", last.id, a.id, (ago(a.time, x.now()))));
   },
   // Every number the site decides by is an entity on the ledger with a number on it (numbers.js). One that is not goes on as it last was, and is said here
   async TestNumbersThatDecide(x) {
@@ -106,7 +106,7 @@ const RUN = {
   async TestChainCopied(x, m) {
     const c = await (m.copy = m.copy || x.copy()), n = c.night; if (!c.on) return pass(Sx('SayThisSiteKeepsNoFilesSoItKeepsNoCopyEither6r61', "This {site} keeps no files, so it keeps no copy either"));
     if (!n) return x.now() - x.started < 3 * 3600000 ? pass(Sx('SayTheFirstCopyIsOnItsWay', "The first copy is on its way")) : fail(Sx('SayThereIsNoCopyOfMenchInTheBucket1v62', "There is no copy of {Mench} in the bucket"));
-    const said = Sx('SayRecordsLieLockedInFilesMadeAndReadBack711k', "{} {records} lie locked in {} files ({}), made {} and read back", n.chains.toLocaleString('en'), n.blocks.length, size(n.blocks.reduce((a, b) => a + b.bytes, 0)), ago(n.at, x.now()));
+    const said = Sx('SayInteractionsLieLockedInFilesMadeAndReadBack6fcj', "{} {interactions} lie locked in {} files ({}), made {} and read back", n.chains.toLocaleString('en'), n.blocks.length, size(n.blocks.reduce((a, b) => a + b.bytes, 0)), ago(n.at, x.now()));
     return x.now() - Date.parse(n.at) > 30 * 3600000 ? fail(said + '. ' + Sx('SayACopyIsMadeEveryNightSoOneIsMissing542u', "A copy is made every night, so one is missing")) : pass(said);
   },
   // ...and that night, everything the pages read was made again from every chain and compared, line by line (mench.compare)
@@ -114,7 +114,7 @@ const RUN = {
     const c = await (m.copy = m.copy || x.copy()), k = c.night && c.night.caches; if (!k) return pass(Sx('SayNothingWasComparedYet', "Nothing was compared yet"));
     const off = k.rows.filter(r => N(r.held) !== N(r.same) || N(r.lacks) || N(r.extra) || N(r.differ)), held = name => N((k.rows.find(r => r.cache === name) || {}).held).toLocaleString('en');
     return off.length ? fail(Sx('SayWhatThePagesReadAndWhatWasWrittenHaveComeApa7rsr', "What the pages read and what was written have come apart, {}: {}", ago(k.at, x.now()), list(off.map(r => r.cache + ' ' + N(r.same).toLocaleString('en') + ' / ' + N(r.held).toLocaleString('en')))))
-      : pass(Sx('SayEntitiesIntentsAndLinksSaidWhatTheRecordsSay63rx', "{} {entities}, {} {intents} and {} {links} said what the {records} say, {}", held('entities'), held('intents'), held('links'), ago(k.at, x.now())));
+      : pass(Sx('SayEntitiesIntentsAndLinksSaidWhatTheInteractio3hgp', "{} {entities}, {} {intents} and {} {links} said what the {interactions} say, {}", held('entities'), held('intents'), held('links'), ago(k.at, x.now())));
   },
   // ...and no intent stands open that is for somebody who is gone: a deletion leaves it closed (readers.js, opened)
   async TestClosedStays(x, m) {

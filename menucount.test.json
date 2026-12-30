@@ -7,6 +7,7 @@
   },
   "NumbersOfHowMany": {
     "CountEntitiesAndIntents": { "name": "Active entities and intents on Mench", "apps": "Search" },
+    "CountInteractions": { "name": "Interactions on Mench, in total", "apps": "stats" },
     "CountIntentsSaved": { "name": "Intents you saved", "apps": "saved" },
     "CountTasksOpen": { "name": "Your open tasks, not finished or cancelled", "apps": "tasks" },
     "CountReportsOpen": { "name": "Reports that are not settled yet", "apps": "Operations" },
@@ -66,5 +67,5 @@
     "CountAIModels": { "name": "AI models listed and ranked", "apps": "AllModels" },
     "CountBackgroundJobs": { "name": "Background jobs the server runs by itself", "apps": "BackgroundView" }
   },
-  "AppsWithoutANumber": "HostReports WhoToFollow moderation history stats API feed AIUsage FirstSteps fork Context SourceDuplicates login logout GenieHome"
+  "AppsWithoutANumber": "HostReports WhoToFollow moderation history API feed AIUsage FirstSteps fork Context SourceDuplicates login logout GenieHome"
 }
