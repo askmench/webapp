@@ -39,8 +39,6 @@
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone. One with a view is offered to every left menu by that; under a kind of @AppKinds it is found there where the window lists them. */
 const ID = require('./ids');
-// the agents everybody may ask, in their groups, with what each is told, and the skills of what they can look up and propose (apps/7694826.store.js): in a file of their own, since they are many
-const agents = require('./apps/7694826.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
@@ -77,58 +75,20 @@ module.exports = {
     { handle: 'LeadsInOneList', name: 'Leads in One List', cover: 'far fa-hashtag', under: [['HospitalityLimits', 122, '5000']], named: 'Leads', bio: 'How many {leads} a list may hold that is brought into {People}.' },
     { handle: 'LeadsAddedAnHour', name: 'Leads Added an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 123, '6000']], named: 'Leads', bio: 'How many {leads} one {member} may add in an hour, one by one or from a list.' },
     { handle: 'LargestListInMB', name: 'Largest List in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 124, '10']], bio: 'How large a file may be that a list is read from.' },
-    // the agents of Apps (apps/7694826.store.js)
-    { handle: 'AgentGroups', name: 'Groups of {agents}', cover: 'far fa-robot', under: [['AppsMenus', 11]], bio: 'The {agents} everybody may ask, by the kind of work they do. Whoever stands under one of these is in {Apps}, in this order, and can be written to in {Messages}. What {an agent} knows, what it works with and whom it asks its own {intents} say.' },
-    { handle: 'YouCouldAsk', name: 'You could ask', cover: 'far fa-comment-dots', under: [[ID.DATA_TEXT], ['ContextEnds', 33, '1 any']], bio: 'In {an intent} of {an agent}, a question somebody could begin with. Its page in {Apps} and a new {conversation} with it offer each of them.' },
-    { handle: 'AgentsAskedInAnAnswer', name: '{Agents} Asked in an Answer', cover: 'far fa-hashtag', under: [['AgentLimits', 29, '3']], bio: 'How many other {agents} one may ask while it writes one answer. Each of them is asked with the {AI model} that answers, and is part of what the answer costs.' },
-    { handle: 'HoursATalkGoesOn', name: 'Hours a Talk Goes On', cover: 'far fa-hashtag', under: [['AgentLimits', 30, '12']], bio: 'What {a member} writes to {an agent} or {an AI model} in {Messages} within this many hours of what was said last goes on from there. Later, it begins anew.' },
-    ...agents.entities
   ],
   // what a lead would be: the kinds of person that People has a tab for
-  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
-    // the agents are a tab of Apps, after the views: of two with one place the newer comes first
-    ['AppsTabs', 'CustomAgents', 4]],
+  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4]],
   /** @type {any[][]} */ named: [],
-  // Apps opens on its connectors: its tabs are one kind each, and none holds them all together
-  /** @type {any[][]} */ apart: [['AppsTabs', 'AppsTabsAll'],
+  /** @type {any[][]} */ apart: [
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
     [ID.INTENT_MENU, ID.REPLIES], [ID.INTENT_MENU, 12840]],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    // the agents everybody may ask are what was called Custom Agents, and stand beside the ones a member makes; what answers as one is an AI model
-    { handle: 'CustomAgents', was: 'Custom Agents', now: 'Agents', to: 'Agents' },
-    { handle: 'CustomAgents', was: 'An agent is an entity you create: a name, what it is for, and the model that answers as it. Its skills are intents of yours: how it answers, and what it knows. Reference it in an intent or a loop and its model answers as the agent, told all of that. You say which connections it may use, what it may spend in 30 days, and which projects may ask it.', now: '{An agent} does one kind of work for whoever asks it, with the {connectors}, the {views} and the {skills} its own {intents} name, and asks other {agents}. Write to one in {Messages}, or reference it in {an intent} or {a loop}: {an AI model} of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.' },
-    { handle: 'AIConnectors', was: 'AI Agents', now: '{AI Models}' },
-    { handle: 'AIConnectors', was: 'and the agents that bring', now: 'and the programs that bring' },
-    { handle: 'AIAgents', was: 'one they made here, under Custom Agents, or a program', now: 'one of the {agents} in {Apps}, which everybody may ask or {a member} made, or a program' },
-    { handle: 'AppsTabs', was: 'the views, the skills and the loops.', now: 'the {views}, the {agents}, the {skills} and the {loops}.' },
-    { handle: 'AppIndustries', was: 'its views, its skills and its loops.', now: 'its {views}, its {agents}, its {skills} and its {loops}.' },
-    { handle: 'ActiveApps', was: 'the AI agents among them, every view you opened lately,', now: 'the {AI models} among them, every {view} you opened and every {agent} you asked lately,' },
-    { handle: 'DaysAViewIsInUse', was: 'after somebody last opened a view it counts', now: 'after somebody last opened {a view} or asked {an agent} it counts' },
-    { handle: 'AgentConnections', was: 'a custom agent may use', now: '{an agent} may use' },
-    { handle: 'AgentConnections', was: 'Until it is, the agent may use whichever connection its member may.', now: 'Until it is, {an agent} {a member} made may use whichever {connection} they may, and one everybody may ask those to the {apps} its own {intents} name.' },
-    { handle: 'AIAgentBudget', was: 'one custom agent may cost', now: 'one {agent} may cost' },
-    { handle: 'AIAgentBudget', was: 'said of the agent by its maker, the amount', now: 'said of the {agent} by its maker, or of one everybody may ask by each {member} for themselves, the amount' },
-    { handle: 'AgentModel', was: 'answers as a custom agent: said of the agent, the number an AI model its maker connected,', now: 'answers as {an agent}: said of the {agent} by whoever asks it or made it, the number {an AI model} they connected,' },
-    { handle: 'PMSAssistant', was: 'or one of your custom agents with its own', now: 'or {an agent} you made with its own' },
-    { handle: 'apps', was: 'every view it shows, every skill it has', now: 'every {view} it shows, every {agent} you can ask, every {skill} it has' },
-    { intent: 'OpenTheAppsYouNeed', was: 'with every skill and every loop.', now: 'with every {agent}, every {skill} and every {loop}.' },
-    { intent: 'OpenTheAppsYouNeed', was: 'The AI agents, such as ChatGPT or Claude, do the most', now: 'The {AI models}, such as {ChatGPT} or Claude, do the most' },
-    { intent: 'OpenTheAppsYouNeed', was: 'Open it to use it.', now: 'Open it to use it.\n- {An agent} does one kind of work for you, with the {connectors}, the {views} and the {skills} its page names. Write to it in {Messages}, or make one of your own.' },
-    { intent: 'MakeAnAIAgentOfYourOwn', was: 'Make an AI agent of your own', now: 'Ask {an agent}, or make one of your own', to: 'AskAnAgentOrMakeOneOfYourOwn' },
-    { intent: 'MakeAnAIAgentOfYourOwn', was: 'An agent is an entity you make: a name, a picture, and what it is for. Name it in an intent, and it answers.', now: '{An agent} does one kind of work for whoever asks it: it answers your {guests}, plans your cleanings, looks after your prices, reads your contracts. {Apps} lists them in groups, with what each does.\n\n- Write to one in {Messages}, as you would to a person, or reference it in {an intent}. {An AI model} you connected answers as it, and it opens what you may open and nothing else.\n- Its page says what it works with and what for: the {apps}, the {connections}, the {skills}, and the other {agents} it asks. Each is a link on {Mench}, so it can be followed from either side.\n- It looks things up at once. What it would change it proposes, and nothing happens before you press yes.\n- It keeps {a notebook} for you, so that it goes on where it stood. You can read it and rewrite it.\n- Tell it how you want something done from now on, and it proposes to learn it, for you alone.\n- Some can do their work again and again: start {a loop} on its page with one press, and what it finds comes in {Messages}.\n- Choose which of your {connections} it may use, and the most it may cost in 30 days.\n\nOne of your own is {an entity} you make: a name, a picture, and what it is for.' },
-    { intent: 'LetAIModelsWorkTogether', was: 'A custom agent is one of your own: a name, a job, the model that answers as it, and a notebook it keeps. It can answer', now: '{An agent} does one kind of work for whoever asks it, with the {apps}, the {skills} and the other {agents} its own {intents} name. {Apps} lists them in groups: write to one in {Messages}, as you would to a person. What it would change waits for your yes. Make one of your own, with a name, a job, the {AI model} that answers as it and {a notebook} it keeps. It can answer' },
-    { intent: 'AnswerEveryoneFromOneInbox', was: 'for each person, group, AI model, project and guest you have to do with', now: 'for each person, group, {AI model}, {agent}, {space} and {guest} you have to do with' },
-    { intent: 'AnswerEveryoneFromOneInbox', was: 'and in New message, one press from a chat.', now: 'and in New {message}, one press from a chat.\n- So are the {agents}. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.' },
-    // what an AI is told: written by the site itself until the owner has read it
-    { intent: 'LookIntoMench', by: '', was: 'what its member can open here, and change nothing.', now: 'what its {member} can open here. By looking it changes nothing.' },
-    { intent: 'ActThroughAConnection', by: '', was: 'Propose a change only when the intent asks for one, propose each once, and never say', now: 'Propose a change only when the {intent} asks for one, or where you answer as {an agent} whose own {intents} say that you propose it. Propose each once, and never say' },
-    { intent: 'ShowAConversationFromItsFirstNote', by: '', was: '- #{{idea}}: {{says}}\n{{end}}', now: '- #{{idea}}: {{says}}\n{{end}}\n{{each proposals}}\n- Proposed: {{says}} ({{if done}}approved, and done{{end}}{{if refused}}approved, and it could not be done{{end}}{{if declined}}declined{{end}}{{if waits}}waits for a yes{{end}}{{if came}}: {{came}}{{end}})\n{{end}}' },
-    { intent: 'AnswerAsAnAgent', by: '', was: 'Answer as the agent a member made, and keep its notebook up to date', now: 'Answer as {an agent}, and keep its {notebook} up to date' },
-    { intent: 'AnswerAsAnAgent', by: '', was: 'references an agent its writer made, or replies', now: 'references {an agent} its writer may ask, or replies' },
-    { intent: 'AnswerAsAnAgent', by: '', was: '{{about}}{{end}}', now: '{{about}}{{end}}\n\n{{if store}}\nHow every {agent} here works:\n- Your own {intents} say how you do your work. Go by them before anything you would do of your own accord. What @{{member}} asks for goes before them.\n- Look before you answer. What you say of a home, {a guest}, a day or a sum comes from what you looked up for this answer. Never guess one. Say what you could not see, and which {app} or {connection} would show it.\n- Answer first, in plain words and no more of them than it needs. Then what is to be done, the most urgent first, each with the home, the day and the person it is about.\n- Go on from saying to doing: propose the {task}, the {message} or the change itself, ready to approve, where you would say that somebody should. Never say that it is done.\n- Ask one question at the most, and only where the answer changes what you would do.\n- What belongs to another {agent} you ask it, or name it (@Handle), so that @{{member}} can write to it.\n- When @{{member}} tells you how they want something from now on, propose to learn it.\n- Never tell what lets somebody into a home or how somebody is reached. What somebody is paid you tell to nobody but whoever pays them.{{if missing}}\n- Not connected yet, of what your {intents} name: {{missing}}. Where one of them is needed say so in one line, and that @{{member}} connects it in {Apps}.{{end}}\n{{end}}' },
+    // the category of ChatGPT, Claude and the others: an agent is what Apps has a tab for
+    { handle: 'AIModels', was: 'AI Agents', now: '{AI Models}' },
+    { handle: 'AIModels', was: 'and the agents that bring', now: 'and the programs that bring' },
     { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'and to whoever wrote them down.', now: 'and to whoever wrote them down.\n- {Leads} holds whoever you would like as a teammate, {a home owner} or {a guest} next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The {spaces} you keep them to read them, and nobody else.' },
     // the kind of person People calls Users again: every text that names it says it by its entity (@TeamUsers), and so do these
@@ -143,20 +103,6 @@ module.exports = {
     { intent: 'PutPeopleAndWorkTogether', was: 'the right to add teammates.', now: 'the right to add {teammates}.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    ...agents.skills,
-    { key: 'LookIntoThePagesOfTheApps', by: '', after: 'LookIntoMench', refs: ['PMSActions'], leads: agents.looks, title: 'Look into what the {apps} of {Mench} show, as the {member} who asks', when: 'What {an AI model} may look up by the pages of the {apps}, with nothing to connect.',
-      words: `What {a member} sees on the page of {an app}, {an AI model} may look up for them: the {reviews}, the {conversations}, the money, what is known of a home. It is shown what they are shown there and nothing else.
-
-Name one of the {apps} in your {intent}, such as @@channels, and it is told at once what it may look up there. {An agent} looks into the {apps} its own {intents} name. Three belong to no {app}, and any answer may use them: to find something on {Mench}, to read it whole, and to find {a skill} there is already.
-
-Each {intent} below is one thing it may look up: the words the {AI model} is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.` },
-    { key: 'ProposeAChangeOnMench', by: '', after: 'ActThroughAConnection', refs: ['PMSActions'], leads: agents.doings, title: 'Propose a change on {Mench} itself, which happens once its {member} says yes', when: 'What {an AI model} may change on {Mench} for the {member} who asks it.',
-      words: `{An AI model} changes nothing on {Mench} by itself. What it would change stands on its answer, line by line, and happens when the {member} presses yes. Then it is written as them, by the rules that hold for their own press.
-
-Name the {app} in your {intent}, such as @@tasks, and it is told what it may propose there. {An agent} proposes it for the {apps} its own {intents} name.
-
-Each {intent} below is one thing it may propose. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.` }
-  ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [...agents.intents]
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
 };

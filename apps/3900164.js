@@ -332,7 +332,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // The kinds a connection holds something of, as Mench names them, each with how many.
   const named$ = (t, named) => named.filter(k => t.kinds[kindBorn(k)] > 0).map(k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '', n: t.kinds[kindBorn(k)], opens: ['object', 'intent'].includes((M.KINDS[kindBorn(k)] || {}).as) }));
   /* The services among the apps (apps/6287.js), for whoever looks, each with its group, the skill by which an AI model works in it (`skill`), and how many connections to it this member reads (`n`), with how many of theirs ask for
-     something: to be signed in to, a space, another key, or a reading that failed (`bad`). `building`: how it is asked is found out as they connect it. `may`: they may connect one. `only`: one app alone, by its handle.
+     something: to be signed in to, a space, another key, or a reading that failed (`bad`). `building`: how it is asked is found out as they connect it. `may`: they may connect one. `only`: one app alone, by its handle, or those of a Set of numbers.
      For the server itself: `adapter`, and `held`, the app each connection is to */
   // how the connectors stand that these connections wait for: Map(the app's number → what 3900164.builds.js says of it)
   const standsOf = async (conns, may = false) => { const by = new Map(); for (const c of conns) if (c.pms && !c.pms.adapter) by.set(c.pms.id, [...(by.get(c.pms.id) || []), c]); return builds.stands([...by].map(([id, waits]) => ({ id, conns: waits })), may); };
@@ -345,7 +345,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     // (one whose app has no connector yet asks for its member where that could not be built, waits for another key, or for an AI model that can build it)
     for (const c of mine) if (c.pms && (c.pms.adapter ? stuck(c) : ['failed', 'key', 'ai'].includes((stands$.get(c.pms.id) || {}).state))) bad.set(c.pms.id, (bad.get(c.pms.id) || 0) + 1);
     return { may, held, groups: (await groups(at)).map(g => ({ handle: g.handle, name: g.name || g.handle, models: g.born === 'aimodels' || undefined })),
-      list: all.filter(p => !only || p.handle.toLowerCase() === only.toLowerCase()).map(p => ({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, adapter: p.adapter, skill: (p.adapter && p.adapter.skill) || undefined, acts: !!(p.adapter && (p.adapter.acts || p.adapter.actsFor)),
+      list: all.filter(p => !only || (typeof only === 'string' ? p.handle.toLowerCase() === only.toLowerCase() : only.has(p.id))).map(p => ({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, adapter: p.adapter, skill: (p.adapter && p.adapter.skill) || undefined, acts: !!(p.adapter && (p.adapter.acts || p.adapter.actsFor)),
         building: (n.has(p.id) && builds.jobs.has(p.id)) || undefined, n: n.get(p.id) || undefined, bad: bad.get(p.id) || undefined })) };
   }
   // The services a member is connected to, by a connection of their own or by one of a space they are in, however it stands: the numbers of their entities
