@@ -22,6 +22,8 @@ assert.ok(!got.some(f => /64a0/.test(f.path)));
 const kept = JSON.stringify(got);
 for (const value of ['Loft', 'House', 'Vancouver', 'Example St', 'airbnb2', 'CAD', 'net']) assert.ok(!kept.includes(value), value + ' was kept');
 assert.ok(got.every(f => Object.keys(f).join() === 'path,filled' && Number.isInteger(f.filled)));
+// a reading the clock started that found nothing new is not written, unless the one before it failed: what is known of the connection would go on being that
+{ const run = (o = {}) => ({ state: 'done', interactions: 0, kinds: [{ state: 'done' }], ...o }), same = require('./3900164').reported; assert.deepStrictEqual([same(run(), true, null), same(run(), true, { state: 'done' }), same(run(), false, null), same(run(), true, { state: 'failed' }), same(run({ interactions: 2 }), true, null), same(run({ state: 'failed' }), true, null), same(run({ kinds: [{ state: 'failed' }] }), true, null)], [false, false, true, true, true, true, true]); }
 // the fullest fields come first
 assert.ok(got[0].filled >= got[got.length - 1].filled);
 // a list of plain values (tags) is counted as values, and nothing at all gives nothing

@@ -107,6 +107,9 @@ function coverage(rows, most = 300) {
   return [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, most).map(([path, filled]) => ({ path, filled }));
 }
 
+/* Whether the report of a run is written. Of one the clock started that changed nothing and went well it is not (`quiet`), unless the last one there is says that it failed: that would go on being what is known of the connection. `last`: what that one says */
+const reported = (run, quiet, last) => !quiet || !!run.interactions || run.state !== 'done' || run.kinds.some(k => k.state !== 'done') || (last || {}).state === 'failed';
+
 /* ---------- what is changed here of what a PMS keeps ---------- */
 const KEPT = require('../numbers')({ most: 'CharactersInAnImportedField' });      // as long as what an import keeps of a field: a longer one would lose its end here
 // whether a value is one its field takes: what is said where it is not, else ''
@@ -1660,8 +1663,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       const told = { state: run.state, by: me.id, site: site.id, company: conn.company, how: how || undefined, started: run.started, finished: run.finished, requests: run.requests, interactions: run.interactions, made: sum('made'), matched: sum('matched'), changed: sum('changed'), same: sum('same'), failed: sum('failed'), gone: sum('gone'), placed: sum('placed'), intents: sum('intents') || undefined,
         kinds: run.kinds.map(k => ({ born: k.born, state: k.state, read: k.read, made: k.made, matched: k.matched, changed: k.changed, same: k.same, failed: k.failed, gone: k.gone, placed: k.placed || undefined, intents: k.intents || undefined, left: k.left || undefined, interactions: k.interactions, note: k.note || undefined })) };
       totalsMemo.delete(conn.id); checked.set(conn.id, now());
-      // a run by the schedule that changed nothing and went well writes nothing at all, not even its report
-      try { if (!quiet) await engine.mark(site.id, me.id, conn.id, null); if (!quiet || run.interactions || run.state !== 'done' || run.kinds.some(k => k.state !== 'done')) await engine.report(site.id, conn.id, told); } catch (e) { log('[pms] the report of an import of connection ' + conn.id + ' was not written: ' + String(e && e.message).slice(0, 160)); }
+      // a run by the schedule that changed nothing and went well writes nothing at all, not even its report (reported)
+      try { const last = quiet ? await engine.lastReport(conn.id).catch(() => null) : null; if (!quiet) await engine.mark(site.id, me.id, conn.id, null); if (reported(run, quiet, last && last.data)) await engine.report(site.id, conn.id, told); } catch (e) { log('[pms] the report of an import of connection ' + conn.id + ' was not written: ' + String(e && e.message).slice(0, 160)); }
       try { run.totals = await totalsOf(conn.id); } catch (e) { run.totals = null; }
       moved();
       { const t = setTimeout(() => { sendWaiting(conn.id).catch(() => {}); }, 1500); if (t.unref) t.unref(); }      // what was changed on Mench while it ran is sent, and read back
@@ -2911,5 +2914,5 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
-Object.assign(module.exports, { merged, marksIn });
+Object.assign(module.exports, { merged, marksIn, reported });
 module.exports.LISTS = LISTS;
