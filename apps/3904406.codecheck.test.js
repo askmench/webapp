@@ -16,7 +16,9 @@ function pretend(files) {
     state.sent.push({ method: o.method, path: u.pathname, body });
     let x;
     if (u.pathname === '/user/repos') return j(u.searchParams.get('page') === '1' ? [{ id: 99, full_name: 'askmench/webapp', default_branch: 'main' }] : []);
-    if (rest === '/pulls' && o.method === 'GET') return j(state.pulls);
+    if (rest === '/pulls' && o.method === 'GET') return j(state.pulls.filter(p => p.state !== 'closed'));
+    if ((x = /^\/pulls\/(\d+)$/.exec(rest)) && o.method === 'PATCH') { Object.assign(state.pulls.find(p => p.number === Number(x[1])), body); return j({}); }
+    if ((x = /^\/commits\/(\w+)\/status$/.exec(rest))) return j({ state: (state.status || {})[x[1]] || 'pending' });
     if (rest === '/pulls') { const made = { number: 7, html_url: 'https://github.com/askmench/webapp/pull/7', head: { ref: body.head }, base: { ref: body.base } }; state.pulls.push(made); return j(made, 201); }
     if ((x = /^\/git\/ref\/heads\/(.+)$/.exec(rest))) { const at = state.branches[decodeURIComponent(x[1])]; return at ? j({ object: { sha: at } }) : j({ message: 'Not Found' }, 404); }
     if ((x = /^\/git\/trees\/(.+)$/.exec(rest))) return j({ sha: x[1], tree: Object.entries(held.get(x[1])).map(([path, words]) => ({ path, mode: '100644', type: 'blob', sha: sha(words), size: Buffer.byteLength(words) })) });
@@ -114,6 +116,19 @@ test('while a pull request of the loop waits, no model is asked', async () => {
   const out = await t.run();
   assert.strictEqual(t.asked.length, 0);
   assert.match(out.found[0], /pull request #3 waits/);
+});
+
+test('a pull request of the loop whose tests fail is closed, and the run goes on', async () => {
+  const t = setUp(FILES(), () => CHANGE);
+  t.gh.pulls.push({ number: 3, state: 'open', html_url: 'https://github.com/askmench/webapp/pull/3', head: { ref: check.BRANCH + '1', sha: hex(3) } });
+  t.gh.status = { [hex(3)]: 'success' };
+  assert.match((await t.run()).found[0], /pull request #3 waits/);
+  assert.strictEqual(t.asked.length, 0);
+  t.gh.status = { [hex(3)]: 'failure' };
+  const out = await t.run();
+  assert.match(out.found[0], /closed pull request #3, which failed its tests/);
+  assert.strictEqual(t.gh.pulls[0].state, 'closed');
+  assert.ok(t.asked.length > 0, 'the next parts are read');
 });
 
 test('each run goes on after the parts read before it, as many as the loop says, and begins again after the last', async () => {

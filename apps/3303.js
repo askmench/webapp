@@ -54,6 +54,7 @@
 //   GET  /repos/{o}/{r}/pulls/{n}  and  .../files      ... and body, merged, mergeable_state, additions, deletions; the files as a commit's
 //   POST /repos/{o}/{r}/pulls                          { title, head, base, body } → { number, html_url }
 //   PUT  /repos/{o}/{r}/pulls/{n}/merge                { merge_method: merge | squash | rebase, sha } → { merged, sha }
+//   PATCH /repos/{o}/{r}/pulls/{n}                     { state: closed }              GET .../commits/{sha}/status → { state }
 //   GET  /search/code?q=<words>+repo:<o>/<r>           { total_count, items: [{ path, text_matches: [{ fragment }] }] }
 'use strict';
 const lanes = require('./3900164.lanes');
