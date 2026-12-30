@@ -49,8 +49,8 @@
     return '<dl class="pfdl">' + line(Hx('SayProfile', "{Profile}"), '<a href="/@' + esc(a.h) + '">@' + esc(a.h) + '</a>') + (a.email ? line(Hx('SayEmailAddress', "Email address"), lock + esc(a.email)) : '') + (a.phone ? line(Hx('SayPhoneNumber', "Phone number"), lock + esc(a.phone)) : '')
       + (a.places.length ? line(Hx('SaySpaces', "{Spaces}"), a.places.map(x => '<span class="pfplace">' + esc(x.name) + ' <small class="dim">' + esc(menuSay('TeamRoles', x.role)) + '</small></span>').join('')) : '') + '</dl>';
   }
-  // somebody who works with them and has no account yet is given one from Teammates, in the window of Projects (apps/5734145.page.teammate.js)
-  const pfMate = () => pf.p.kind === 'TeamUsers' && given('MayAddTeammates') ? '<button type="button" class="btn small" data-pfmate>' + icon('user-plus') + '<span>' + Hx('SayNewTeammate', "New teammate") + '</span></button>' : '';
+  // somebody who works with them and has no account yet is given one from Users, in the window of Projects (apps/5734145.page.teammate.js)
+  const pfMate = () => pf.p.kind === 'TeamUsers' && given('MayAddTeammates') ? '<button type="button" class="btn small" data-pfmate>' + icon('user-plus') + '<span>' + Hx('SayNewTeammate', "New {teammate}") + '</span></button>' : '';
   function pfPeopleList() {
     const s = pf.p;
     if (!s.rows.length) { const asked = s.q || s.view || s.source, there = asked ? menuChoices(TABS.people).filter(e => partNums[e.key] > 0) : [];      // the tabs where somebody fits it

@@ -56,7 +56,7 @@ const KINDS = {
   Channels: { as: 'option', choice: 'Channels' },
   HomeOwners: { as: 'object', one: () => Sx('SayHomeOwner1giq', "{Home Owner}"), people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSOwnerProfile'], title: ['FullName', 'BusinessName', 'Email'], sub: ['Email', 'Phone'],
     about: () => Sx('SayAnOwnerOfAListingAPMSManagesWhoTheyAreIsShow1a91', "An owner of {a listing} {a PMS} manages. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
-  TeamUsers: { as: 'object', one: () => Sx('SayTeamUser5ict', "{Team User}"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Email'], sub: ['JobTitle', 'Email'],
+  TeamUsers: { as: 'object', one: () => Sx('SayTeammate', "{Teammate}"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Email'], sub: ['JobTitle', 'Email'],
     about: () => Sx('SayAPersonWhoWorksInAPMSAccountWhoTheyAreIsShow5p65', "A person who works in {a PMS} account. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   // somebody an app knows (a customer, a lead, a subscriber), and whoever writes to a connected phone number, WhatsApp or mailbox and is known as nobody else yet (apps/3900164.pmsimport.js)
   PhoneBook: { as: 'object', one: () => Sx('SayContact', "Contact"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Company', 'Email'], sub: ['Company', 'Phone'],

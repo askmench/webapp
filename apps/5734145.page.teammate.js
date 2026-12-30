@@ -7,7 +7,7 @@
   async function newTeammate({ space = '', typed = '', done = null, again = false } = {}) {
     if (!ME) return go(loginFor());
     const r = await get('/api/spaces').catch(() => null); if (!wsSeen || !ws.busy) spacesTake(r, ws.n);
-    const list = spacesList().filter(w => w.runs && !w.shut && !spacesAway(w)), at = String(space || mateNow.space).toLowerCase(), title = Tx('SayNewTeammate', "New teammate"); if (!again) mateNow.done = done;
+    const list = spacesList().filter(w => w.runs && !w.shut && !spacesAway(w)), at = String(space || mateNow.space).toLowerCase(), title = Tx('SayNewTeammate', "New {teammate}"); if (!again) mateNow.done = done;
     if (!list.length) return dialog(title, icon('user-plus'), '<p class="say">' + Hx('SayYouRunNoSpaceYetMakeOneFirstThenAddPeopleToI7qzc', "You run no {space} yet. Make one first, then add people to it.") + '</p>' + dlgEnd(''), {});
     const say = String(typed).trim(), mail = /\S@\S+\.\S/.test(say), known = typed && typeof typed === 'object' ? typed : { [mail ? 'email' : /^[+(\d][\d\s().-]{6,}$/.test(say) ? 'phone' : 'name']: say }, roles = menuPairs('TeamRoles').filter(([k]) => k === 'member' || k === 'admin').sort((a, b) => (a[0] === 'admin') - (b[0] === 'admin'));
     dialog(title, icon('user-plus'),
@@ -16,7 +16,7 @@
       + fl('mt_phone', Tx('SayPhoneNumber', "Phone number"), '<input class="field" id="mt_phone" name="phone" type="tel" inputmode="tel" maxlength="40" autocomplete="off" value="' + esc(known.phone || '') + '">', Hx('SayOneOfTheTwoIsEnoughTheyLogInWithEitherByACod0lvs', "One of the two is enough. They log in with either, by a code we send them."))
       + fl('mt_space', Tx('SaySpace', "{Space}"), '<select class="field" id="mt_space" name="space"><option value="">' + Hx('SayChooseASpace', "Choose {a space}") + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '"' + (w.handle.toLowerCase() === at ? ' selected' : '') + '>' + '\u2003'.repeat(w.depth) + esc(w.name) + '</option>').join('') + '</select>', Hx('SayTheyHaveAccessToItAndToEverySpaceUnderIt1he5', "They have access to it and to every {space} under it."))
       + fl('mt_role', Tx('SayRole', "Role"), '<select class="field" id="mt_role" name="role">' + roles.map(([k, name]) => '<option value="' + k + '">' + name + '</option>').join('') + '</select>')
-      + dlgEnd(Tx('SayAddTeammate', "Add teammate")), { save: 'teammate' });
+      + dlgEnd(Tx('SayAddTeammate', "Add {teammate}")), { save: 'teammate' });
   }
   const mateAfter = r => { if (r.now && spacesTake(r.now, ws.n)) spacesDraw(); const w = spacesBy(ws.open); if (w && document.querySelector('.wstree')) spaceLook(w); if (mateNow.done) mateNow.done(r); };
   saves.teammate = async (form, d) => {

@@ -37,7 +37,7 @@ const TERMS = {
   listing: 'Listings', mapping: 'Mapping', arbitrage: 'DirectRentals', reservation: 'Reservations', guest: 'Guests', lead: 'Leads', review: 'Channels', channel: 'ListingChannels', payroll: 'Payroll', expense: 'Expense', inventory: 'Inventory', license: 'Licenses', calendar: 'calendar',
   site: 'Sites', domain: 'Domains', step: 'step', rating: 'Rating', invoice: 'Invoice', profile: 'Profile', draft: 'Drafts', feed: 'feed', fork: 'fork', vault: 'Vault', 'private value': 'PrivateValues', 'custom field': 'CustomFields',
   'multi-unit': 'PMSListingTypeMulti', reimbursement: 'PayrollExpense', adjustment: LAST('PayrollAdjustment'), 'MCP server': 'MCPServer', 'test case': 'TestCases', 'background job': 'BackgroundJobs', widget: LAST('LeftMenuWidgets'),
-  repository: 'PMSRepositories', 'saved reply': 'SavedReplies', 'PMS task': 'PMSTasks', 'agent skill': 'PMSAgentSkills', complex: 'Complexes', service: 'PMSServices', tool: 'PMSTools', 'home owner': 'HomeOwners', 'team user': 'TeamUsers', 'guest review': 'GuestReviews', 'phone number': 'PhoneNumbers', 'WhatsApp chat': 'PMSWhatsApp', notebook: LAST('AgentNotebooks'), batch: 'Batch', mention: 'Mention', follower: 'Followers', point: 'Points'
+  repository: 'PMSRepositories', 'saved reply': 'SavedReplies', 'PMS task': 'PMSTasks', 'agent skill': 'PMSAgentSkills', complex: 'Complexes', service: 'PMSServices', tool: 'PMSTools', 'home owner': 'HomeOwners', teammate: 'TeamUsers', 'guest review': 'GuestReviews', 'phone number': 'PhoneNumbers', 'WhatsApp chat': 'PMSWhatsApp', notebook: LAST('AgentNotebooks'), batch: 'Batch', mention: 'Mention', follower: 'Followers', point: 'Points'
 };
 // What one entity is called, as the texts write it, where it was born with another name (a name that is its handle spaced out needs no line)
 /** @type {Record<string, string | { born: string, last?: boolean, bare?: boolean }>} */
@@ -52,7 +52,7 @@ const CALLED = ['Mench', 'Genie', 'PMS', 'Ideation', 'Amazon Web Services', 'Art
 // The words that mean something else as often as not (a link to a page, an app of Google's, to reply): put in braces when a text is new, and
 // from then on its writer's to decide; and among the hints of a form, which speak of other companies' screens, offered and not ticked
 const OFTEN = new Set(['link', 'app', 'view', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'interaction',
-  'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool', 'mapping', 'lead']);
+  'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool', 'mapping', 'lead', 'teammate']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (apps/31912.related.js)
 const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'at the source', 'at their source', 'Payment Intent', 'legal entity', 'legal entities', 'Guest Review', 'Apps & Credentials', 'Security credential', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
