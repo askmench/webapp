@@ -5,7 +5,7 @@ const mench = require('../interactions');
 const often = require('../often');
 const together = require('../together');
 const dns = require('dns').promises, https = require('https'), net = require('net');
-const born = require('../born'), pub = require('../publish');
+const born = require('../born'), pub = require('../publish'), { needs } = require('../rights');
 const Sx = require('../say');
 
 const HOUR = require('../numbers')({ checks: 'WebsiteChecksAnHour' });
@@ -38,7 +38,9 @@ module.exports = ({ DEV, LEGEND, beat, pool, q, sign }) => {
     return r ? domainOf(r.value) : '';
   }
   const checked = often(() => HOUR.checks);
+  // for whoever may take the key action @MayVerifyWebsites: the check mark says that the site itself looked
   async function website(site, me, body) {
+    needs(me, 'MayVerifyWebsites');
     const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisMenchYet1ldv', "Website checks are not set up on this {Mench} yet"));
     const mineNow = async run => mench.links(run, { entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id, value');
     const write = async work => { const out = await together(pool, work);

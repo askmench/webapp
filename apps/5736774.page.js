@@ -11,7 +11,7 @@
     const [kind, ...unit] = f.holds.split(' '), got = valueSays([kind], f.value); return (got ? valueHtml(got) : esc(f.value)) + (unit.length ? ' ' + esc(unit.join(' ')) : ''); };
   const factsOf = list => (!list ? '' : '<dl class="vfacts">' + list.map(f => '<div><dt><a href="/@' + esc(f.handle) + '">' + esc(f.name) + '</a></dt><dd>' + factSays(f) + '</dd></div>').join('') + '</dl>');
   views.entity = async handle => {
-    const path = entityPath(handle, new URLSearchParams(location.search));
+    const sp = new URLSearchParams(location.search), looked = typedAt(), path = entityPath(handle, sp) + lbAsks('entity', handle, sp.get('tab') || '', looked);      // (the words its list is searched for, and what was added to it just now: apps/3898679.page.js)
     let u = await earlyTake(path);                         // asked already, as the pointer came to rest on the link that led here
     if (u === undefined) u = await get(path);
     if (u && u.moved) { history.replaceState(null, '', '/@' + u.moved + location.search + location.hash); return views.entity(u.moved); }      // an old handle leads to the one it has now
@@ -19,10 +19,9 @@
     if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as Mench spells the handle
     document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
     const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
-    const chips = cur ? chipsOf(u.types, u.only, cur.count, at + '?tab=' + encodeURIComponent(u.tab), u.shape === 'views') : '';
     // what other apps show of it comes before it is drawn, where it has any: its Context, the member's connections to it where it is a PMS, and that its maker shut it down, of an AI model (page/bring.js)
-    const context = u.shape === 'context', [tab, connected, shut] = await Promise.all([context ? late('ctxTab', '@' + u.handle) : '', ME && u.pms ? late('pmsOf', u.handle) : '', u.shut ? late('shutLine', u.shut) : '']), list = context ? tab : listOf(u);
-    ready = () => { stripHold(); pointsFill(); if (context) late('ctxFill'); };
+    const context = u.shape === 'context', [tab, connected, shut] = await Promise.all([context ? late('ctxTab', '@' + u.handle) : '', ME && u.pms ? late('pmsOf', u.handle) : '', u.shut ? late('shutLine', u.shut) : '']);
+    ready = () => { stripHold(); pointsFill(); lbReady(); if (context) late('ctxFill'); };
     views.backHref = '/';
     const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
     const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
@@ -34,11 +33,11 @@
       : ai.following ? '<span class="dim">' + Hx('SayFollowingConnectYourOwnKeyAndAnswersTheInten6w8z', "Following. Connect your own {} key and @{} answers the {intents} where you reference it.", esc(ai.who), esc(u.handle)) + '</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">' + Hx('SayConnect', "Connect") + '</button>'
       : '<span class="dim">' + Hx('SayFollowToConnectItWithYourOwnKey45aa', "Follow @{} to connect it with your own {} key.", esc(u.handle), esc(ai.who)) + '</span>')
       + (ai.last && !ai.last.ok ? '<p class="warn">' + Hx('SayTheLastAnswerDidNotArrive9zjd', "The last answer did not arrive: {}.", aiSays(ai.last, true).replace(/\.$/, '')) + '</p>' : '') + '</div>';
-    return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('entity', { entity: u.handle, own: u.own, made: !!u.made, runs: !!u.runs, page: true, bare: u.view === false ? 1 : undefined, sortable: u.sortable || undefined, lv: u.linkValues || undefined, erases: u.erases || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
+    return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('entity', { entity: u.handle, own: u.own, made: !!u.made, runs: !!u.runs, page: true, bare: u.view === false ? 1 : undefined, sortable: u.sortable || undefined, lv: u.linkValues || undefined, erases: u.erases || undefined, cm: u.customizes || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
       + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
       + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
       + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + placeLine(u.where) + factsOf(u.facts) + shut + (u.person ? '<p class="vpts" id="vpts" data-of="' + esc(u.handle) + '" hidden></p>' : '') + (u.file && u.file.kind === 'document' ? '<p>' + paperLink(u.file) + '</p>' : u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
-      + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
-      + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
-      + (context ? list : list + moreOf(u)) + restOf(u);
+      + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''), false, lbEmpties('entity', u.handle, u.empty))
+      + noteOf(cur, u.own ? '' : '@' + u.handle)
+      + (context ? tab : !cur ? '' : listBar({ kind: 'entity', name: u.handle, id: u.id, tab: u.tab, list: cur.id, called: cur.name, count: cur.count, takes: u.takes, find: u.find, found: u.found, types: u.types, only: u.only, views: u.shape === 'views', rows: listOf(u), more: u.more }) + restOf(u));
   };

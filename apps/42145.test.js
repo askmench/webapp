@@ -23,12 +23,12 @@ console.log((good.length + bad.length) + ' profile checks passed');
     if (/SELECT l\.entity_out AS id FROM mench\.links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [{ id: MENU_TYPE }];
     if (/mench\.append/.test(sql)) wrote.push(sql); return [];
   };
-  const P = require('./42145.js')({ q: async () => [], pub: { Say }, under: async () => [], menu: { type: async () => MENU_TYPE, of: async (r, me) => ({ site: 'Genie', may: !!me.admin, apps: 21, widgets: 3 }) } });
+  const P = require('./42145.js')({ q: async () => [], pub: { Say }, under: async () => [], menus: [{ type: async () => 777, of: async () => { throw new Error('asked for a menu of another type'); } }, { type: async () => MENU_TYPE, of: async (r, me) => ({ site: 'Genie', may: !!me.admin, on: true, apps: 21, widgets: 3 }) }] });
   const site = { id: 3 }, u = { id: 500 }, field = async me => P.shown(await P.of(run, me, u, site)).profiles[0].fields[0], f = await field({ id: 1, admin: true });
   assert.deepStrictEqual([f.kind, f.holds, f.locked, f.options], ['menu', { site: 'Genie', apps: 21, widgets: 3 }, undefined, []]);
   assert.strictEqual((await field({ id: 2 })).locked, true, 'offered to somebody who may not change it');
   assert.strictEqual(await P.save(run, site, { id: 1, admin: true }, u, { fields: { [FIELD]: { options: ['5'] } }, sure: true }), 0); assert.deepStrictEqual(wrote, [], 'the profile wrote a menu');
-  const none = require('./42145.js')({ q: async () => [], pub: { Say }, under: async () => [], menu: { type: async () => MENU_TYPE, of: async () => null } });
+  const none = require('./42145.js')({ q: async () => [], pub: { Say }, under: async () => [], menus: [{ type: async () => MENU_TYPE, of: async () => null }] });
   assert.strictEqual((await none.of(run, { id: 1, admin: true }, u, site)).count, 0, 'an entity that is no site was given a menu');
   console.log('4 left menu checks passed');
 })().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });
@@ -38,7 +38,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
   const q = async (sql) => /SELECT l\.entity_out AS id FROM mench\.links l WHERE l\.entity_in = ANY/.test(sql) ? [{ id: 901 }]
     : /AS dynamic/.test(sql) ? [{ profile: 'WebsiteSettings', handle: 'interactiondomain', id: 14870, dynamic: true, field: false, types: null },
       { profile: 'WebsiteSettings', handle: 'DefaultLeftMenu', id: 900, dynamic: false, field: true, types: 'DataMenuApps:901' }] : [];
-  const lines = await require('./42145.js')({ q, pub: { Say }, under: async () => [], menu: { type: async () => 901, of: async () => null } }).survey();
+  const lines = await require('./42145.js')({ q, pub: { Say }, under: async () => [], menus: [{ type: async () => 901, of: async () => null }] }).survey();
   assert.deepStrictEqual(lines, ['@WebsiteSettings for @interactiondomain: @DefaultLeftMenu (DataMenuApps)']);
   console.log('the survey counts the Default Left Menu as shown');
 })().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });

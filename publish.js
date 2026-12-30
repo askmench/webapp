@@ -68,11 +68,12 @@ const TITLE_INDEXED = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![
 // TITLE_PLAIN: what an intent's words say first, for a query that itself keeps a limited intent from whoever may not read it.
 // TITLE: the same, and nothing for an intent with a limit on it (see limitWith below), so a list that names intents never names
 // what a limited one says: the page names it by its hashtag, or opens it for a reader who may read it. `col` is <alias>.body.
+// With `me`, the list is for that reader alone, and names every intent they may open.
 const TITLE_PLAIN = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+[ \\t]*$)[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
-const TITLE = col => {
+const TITLE = (col, me) => {
   if (!limiter || !limiter.limits.length) return TITLE_PLAIN(col);
   const at = col.includes('.') ? col.slice(0, col.lastIndexOf('.')) : 'mench.intents';
-  return `CASE WHEN EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[])) THEN NULL ELSE ${TITLE_PLAIN(col)} END`;
+  return `CASE WHEN ${me && limiter.reads ? limiter.reads(me, at) : `NOT EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[]))`} THEN ${TITLE_PLAIN(col)} END`;
 };
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
@@ -242,7 +243,7 @@ async function preview(q, text, me, edit) {
 }
 
 /* ---------- an intent with a limit on it ---------- */
-// The server names the types that limit who reads an intent (limitWith, server.js). An intent that carries any of them (a message,
+// The server names the types that limit who reads an intent, and the rule by which a reader opens one (limitWith, server.js). An intent that carries any of them (a message,
 // a private task, a report, what a connection brings in) is written as it reads, like every intent: the server gives its
 // words, and the values on its links, only to its author and to whoever its limits name. Its hashtag, unless its author
 // chose one, is made at random, so its name, which anyone can look up, says nothing about it.
@@ -256,8 +257,8 @@ const isLimited = parsed => !!limiter && parsed.refs.some(r => !r.creates && r.a
 const goneReaders = (parsed, links) => links.filter(l => limiter && limiter.limits.includes(l.type) && parsed.gone.some(g => g.as.id === l.type && g.id === (g.sign === '@' ? l.entity_in : l.intent_out)));
 const opens = (parsed, before, current) => !!limiter && !isLimited(parsed) && parsed.gone.some(g => limiter.limits.includes(g.as.id)) && (!current || before.some(l => limiter.limits.includes(l.type)));
 // An edit of one line (`only`, below): a name in the words that no link says stays words, as it was, but for what that line speaks of
-const asWords = (parsed, before, theirs) => { parsed.refs = parsed.refs.filter(r => {
-  const w = r.creates ? null : wantOf(r, 0, parsed), stands = !!w && (theirs(w) || before.some(l => l.type === w.type && l.entity_in === w.entity_in && l.intent_out === w.intent_out));
+const asWords = (parsed, before, theirs, makes) => { parsed.refs = parsed.refs.filter(r => {
+  const w = r.creates ? null : wantOf(r, 0, parsed), stands = w ? theirs(w) || before.some(l => l.type === w.type && l.entity_in === w.entity_in && l.intent_out === w.intent_out) : Object.hasOwn(makes, r.name.toLowerCase());
   if (!stands) { r.ref = false; r.text = r.prefix + r.sign + r.name; } return stands; }); };
 const GONE = () => Sx('SayWhoThisWasForIsGoneFromMenchNameWhoReadsItIn4nr1', "Who this was for is gone from {Mench}. Name who reads it instead");
 
@@ -276,7 +277,8 @@ const guardWith = g => { guarded = g; };
 //   changed(intent)                           said once a change of an intent is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
 // `only` (the same) says that an edit changes one line, which speaks of these entities (apps/4592.js): it touches the links to them, and every other link stands as it did. A name that
-// the words of an old intent say and no link says stays words, and a link that they do not say stays.
+// the words of an old intent say and no link says stays words, and a link that they do not say stays. Or it says { entities, intents, makes, adds }, for a line that names an intent too:
+// `makes` holds the title of each new one it begins, by the hashtag that is to be its, and with `adds` the line is a new one, which adds its links and takes back none (apps/3898679.listbar.js).
 //   own(run, { text, author, fresh })       the words of an intent with nothing in them that names its writer as its admin, and those of a new task with nobody named so (given.js)
 //   within(refs, me, author, run)           the lines that keep an intent written inside this one to the readers of this one (readers.js)
 let editRules = { editors: null, guard: null, check: null, words: null, changed: null, own: null, within: null };
@@ -290,7 +292,7 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 // writer: a message a guest sent, brought in by a connection. The intent is theirs: it reads as their intent. Every link of it
 // is the writer's own interaction, which is how Mench still says who brought it in. An edit never changes whose an intent is.
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, only, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
-  text = clean(text);
+  text = clean(text); const line = only ? { makes: {}, adds: false, ...only, entities: Array.isArray(only) ? only : only.entities || [], intents: [...(only.intents || [])] } : null;
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > MOST.text) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", many(MOST.text)));
   const t = await types(run);
@@ -353,8 +355,8 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyCanChangeA14el', "Only its author, or whoever may change any, can change {an intent}"));
     }
-    const before = current ? await linksOf(run, Number(current.id), t) : [], theirs = l => !only || only.includes(Number(l.entity_in));      // (theirs: whether an edit may touch this link)
-    if (only) asWords(parsed, before, theirs);
+    const before = current ? await linksOf(run, Number(current.id), t) : [], theirs = l => !line || line.entities.includes(Number(l.entity_in)) || (!!l.intent_out && line.intents.includes(Number(l.intent_out)));      // (theirs: whether an edit may touch this link)
+    if (line) asWords(parsed, before, theirs, line.makes);
     const held = goneReaders(parsed, before);
     if (!held.length && opens(parsed, before, current)) throw new Say(GONE());
     const limited = isLimited(parsed) || held.length > 0, author = current ? Number(current.creator) : Number(as) || me.id;
@@ -367,10 +369,10 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const made = new Map(), stays = limited && editRules.within && parsed.refs.some(r => r.creates) ? await editRules.within([...parsed.refs, ...held.map(l => ({ as: { id: l.type }, sign: l.entity_in ? '@' : '#', node: { id: l.entity_in || l.intent_out } }))], me, author, run) : [];      // a #hashtag nobody has yet becomes a new intent of its own, read by whoever reads the one it is written in
     for (const r of parsed.refs) {
       if (!r.creates) continue;
-      const key = r.name.toLowerCase(), words = r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+      const key = r.name.toLowerCase(), words = (line && line.makes[key]) || r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
       if (key === tag.toLowerCase()) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
       if (!made.has(key)) made.set(key, { id: stays.length ? (await writeOne(run, { site, me, text: [words, ...stays].join('\n'), hashtag: r.name, language: DEFAULT_LANGUAGE })).id : await add({ type: INTENT, value: '#' + r.name + '\n' + words }), hashtag: r.name });
-      r.node = made.get(key);
+      r.node = made.get(key); if (line) line.intents.push(Number(r.node.id));
     }
     const plainBody = Mench.canonical(parsed, s => s.node.id);                        // every name replaced by its id
     const interaction = await add({ type: INTENT, intent_in: current ? Number(current.id) : null, replaces: current ? Number(current.version) : null, value: '#' + tag + '\n' + plainBody }, current ? 0 : author);
@@ -380,7 +382,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const kept = new Set(held.map(l => l.id));
     if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
     if (!trusted && editRules.words) { const why = await editRules.words(run, { me, text, parsed }); if (why) throw new Say(why); }
-    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent, parsed)).filter(theirs), ...(only ? before.filter(l => !theirs(l)) : held)] });
+    if (current && (!trusted || (line && line.adds)) && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent, parsed)).filter(w => theirs(w) && !(line && line.adds && before.some(l => keyOf(l) === keyOf(w)))), ...(line ? before.filter(l => line.adds || !theirs(l)) : held)] });
     let n = 0, written = 1 + made.size;
     // a line whose value changed is one interaction: its new link says which it takes the place of. (stays: the links some line still says word for word)
     const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent, parsed)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }
@@ -399,13 +401,13 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (same) { kept.add(same.id); if (same.num !== want.num && !only) { await write({ ...want, replaces: same.id }); written++; } }
       else {
         if (guarded && me.viaKey && want.entity_in && await guarded(want.entity_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
-        const old = turned(want); if (old) kept.add(old.id); if (only) want.num = (old || before.find(l => theirs(l) && !kept.has(l.id) && !stays$.has(l.id)) || want).num;      // (the line stays where it stood, and so does its link)
+        const old = line && line.adds ? null : turned(want); if (old) kept.add(old.id); if (line && !line.adds) want.num = (old || before.find(l => theirs(l) && !kept.has(l.id) && !stays$.has(l.id)) || want).num;      // (the line stays where it stood, and so does its link)
         await write(old ? { ...want, replaces: old.id } : want); written++;
         if (had && want.entity_in && !had.entities.has(Number(want.entity_in)) && !added.entities.includes(Number(want.entity_in))) added.entities.push(Number(want.entity_in));
         if (had && want.intent_out && !had.intents.has(Number(want.intent_out)) && !added.intents.includes(Number(want.intent_out))) added.intents.push(Number(want.intent_out));
       }
     }
-    for (const l of before) if (!kept.has(l.id) && theirs(l)) { await add({ type: REMOVAL, replaces: l.id }); written++; }
+    for (const l of before) if (!kept.has(l.id) && theirs(l) && !(line && line.adds)) { await add({ type: REMOVAL, replaces: l.id }); written++; }
     const holderOf = await mench.intents(run, { named: tag, id: { not: intent } }, '1', '', 1);
     if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
     return { id: intent, hashtag: tag, interactions: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
@@ -425,28 +427,32 @@ const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weig
 // The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all: most of the time
 // they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
 // begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
-// (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
+// An intent with a limit comes last by its title, and only to who wrote it or whom it names.
+// (reads: SQL that is true of the intents this reader may read; names: the types of link that name a reader; among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
 // last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is, the smaller the better, apps/5736774.facts.js)
-async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint' } = {}) {
-  const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
-  if (!s) return [];
-  const begins = s.replace(/_/g, '\\_') + '%', holds = '%' + begins;
+async function suggest(q, sign, text, me, { reads = 'true', names = [], among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint' } = {}) {
+  const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40), several = String(text || '').slice(0, 120).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  if (!s && !several.length) return [];
+  const begins = s ? s.replace(/_/g, '\\_') + '%' : '', named$ = !s || (several.length > 1 && /\s/.test(String(text).trim())), holds = named$ ? '%' + several.join('%') + '%' : '%' + begins;      // (named$: words of a name or a title, as they follow each other in it, and no handle)
   if (sign === '@') {                                       // the busiest writers ahead of the rest; then what everybody knows, the best known first (@RankOfWhatEverybodyKnows), then whoever is on Mench, then what fewer know
-    const ORDER = `exact DESC, wrote DESC, CASE WHEN rank IS NULL THEN ${SUGGESTS.known} + 1 WHEN rank > ${SUGGESTS.known} THEN rank + 1 ELSE rank END, long`;
-    const find = (where, args, of = last && ' AND NOT ' + last) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS wrote
+    const ORDER = `exact DESC, starts DESC, wrote DESC, CASE WHEN rank IS NULL THEN ${SUGGESTS.known} + 1 WHEN rank > ${SUGGESTS.known} THEN rank + 1 ELSE rank END, long`;
+    // (starts: a word of its name begins so, which comes before a name that has it somewhere inside a word: Nina before Dining)
+    const find = (where, args, of = last && ' AND NOT ' + last, starts = 'false') => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, (${starts}) AS starts, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS wrote
         FROM mench.entities u WHERE ${where}${among}) u ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.weighed}) u WHERE true${skip}${of} ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.shown}`, args);
     const rows = await find(`lower(u.handle) LIKE $2`, [s, begins]);
-    if (rows.length < SUGGESTS.shown) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins]));
+    if (rows.length < SUGGESTS.shown) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins], undefined, `$3 <> '' AND (lower(coalesce(u.name, '')) LIKE $3 OR lower(coalesce(u.name, '')) LIKE '% ' || $3)`));
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
     return rows.slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
-  const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.intents p WHERE ${where} ORDER BY exact DESC, later, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.weighed}) p
-      WHERE (${openSql.replace('$L', '$2')} OR p.creator = $3)${among} ORDER BY p.exact DESC, p.later, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.shown}`, [s, limits, me ? me.id : 0, ...args]);
-  const rows = await find(`lower(p.hashtag) LIKE $4`, [begins]);
-  if (rows.length < SUGGESTS.shown && s.length >= 2) rows.push(...await find(`to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $4)
-      AND lower(${TITLE('p.body')}) LIKE $5 AND NOT lower(p.hashtag) LIKE $6`, [s + ':*', holds, begins]));
-  const best = rows.slice(0, SUGGESTS.shown), names = await lookup(q, best.map(r => r.title));
-  return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
+  const find = (where, args, order = 'length(p.hashtag), p.hashtag') => q(`SELECT p.hashtag, ${TITLE_PLAIN('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.intents p WHERE ${where} ORDER BY exact DESC, later, ${order} LIMIT ${SUGGESTS.weighed}) p
+      WHERE ${reads}${among} ORDER BY p.exact DESC, p.later, ${order} LIMIT ${SUGGESTS.shown}`, [s, ...args]);
+  const byTitle = title => `to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $2)
+      AND lower(${title}) LIKE $3 AND NOT lower(p.hashtag) LIKE $4`, words = [named$ ? several.map(w => w + ':*').join(' & ') : s + ':*', holds, begins], more = () => rows.length < SUGGESTS.shown && (s || several.join('')).length >= 2;
+  const rows = await find(`lower(p.hashtag) LIKE $2`, [begins]);
+  if (more()) rows.push(...await find(byTitle(TITLE('p.body')), words));
+  if (more() && me) rows.push(...await find(`${byTitle(TITLE_PLAIN('p.body'))} AND ${TITLE('p.body')} IS NULL AND (p.creator = $5 OR p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = $5 AND l.type = ANY($6) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL))`, [...words, me.id, names], 'p.id DESC'));
+  const best = await titled(q, rows.slice(0, SUGGESTS.shown));
+  return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }
 
-module.exports = { KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

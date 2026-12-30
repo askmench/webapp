@@ -23,8 +23,8 @@
   const skOf = h => (skKnown.by.get(low(h)) || {}).n || 0, skLoopsOf = x => (skKnown.by.get(low(x.handle)) || {}).loops || 0, skAll = () => (stFresh(skKnown) ? skKnown.data.all : []);
   const skFor = x => (x.tags || []).filter(k => k[0] === '@').map(k => appShelf.get(low(k.slice(1)))).filter(Boolean), skSpacesOf = () => (stFresh(skKnown) ? skKnown.data.spaces : []);      // the apps one is about; the spaces of the reader that have skills
   const skOne = (x, part) => (part === 'loops') === skIsLoop(x);      // whether one is listed in a tab: the loops, or the skills that are none
-  // whether one is of a category: of one of the reader's spaces, or for an app of that category. And how it stands: in place, or running; asking for somebody: a loop itself, or the app a skill is for
-  const skIn = (x, group) => !group || (x.in || []).includes(group) || skFor(x).some(a => a.group === group), skIs = (x, status) => !status || (status === 'active' ? skRuns(x) : status === 'attention' ? (skIsLoop(x) ? skWrong(x) : skFor(x).some(a => a.bad)) : false);
+  // whether one is of a category: of one of the reader's spaces, or for an app of that category or industry. And how it stands: in place, or running; asking for somebody: a loop itself, or the app a skill is for
+  const skIn = (x, group) => !group || (x.in || []).includes(group) || skFor(x).some(a => stAt(a, group)), skIs = (x, status) => !status || (status === 'active' ? skRuns(x) : status === 'attention' ? (skIsLoop(x) ? skWrong(x) : skFor(x).some(a => a.bad)) : false);
   const skList = (part, { status = '', group = '', words = [] }) => skAll().filter(x => !x.waits && skOne(x, part) && skIs(x, status) && skIn(x, group) && stFits(x, words));
   // what waits for a yes, in a tab: among the skills, the loops, or those for its apps. What was declined is no part of the number
   const skWaits = (part, { group = '', words = [] }, no = false) => skAll().filter(x => x.waits && skNo(x) === no && skIn(x, group) && stFits(x, words) && (stIntents(part) ? skOne(x, part) : x.waits.some(w => { const a = appShelf.get(low(w.space)); return !!a && stIn(a, part); })));
@@ -55,7 +55,7 @@
   // What is typed is looked for among all of them, for the number of the tab and for what stands in the list; and where nothing is, those of each app that stands open
   let skTurn = 0;
   async function skLook() {
-    const mine = ++skTurn, words = stWords(), wants = [skAskFor({ status: st.status, words }), ...(st.part === 'skills' ? [skAskFor(stBy())] : []), ...(st.part !== 'skills' || words.length ? [] : [...st.open].filter(k => k[0] === '@').map(k => ({ app: k.slice(1) })))].filter(Boolean); if (!ME || !stApps.data || !wants.length) return;
+    const mine = ++skTurn, words = stWords(), wants = [skAskFor(stEach()), ...(st.part === 'skills' ? [skAskFor(stBy())] : []), ...(st.part !== 'skills' || words.length ? [] : [...st.open].filter(k => k[0] === '@').map(k => ({ app: k.slice(1) })))].filter(Boolean); if (!ME || !stApps.data || !wants.length) return;
     if (skGot.size > 60) skGot.clear(); await Promise.all(wants.map(x => skAsk(x))); if (mine === skTurn && $('stbody')) stDraw();
   }
   const skWait = () => '<p class="stmore dim" role="status">' + icon('spinner') + ' ' + Hx('SayLooking64uq', "Looking…") + '</p>';
@@ -74,10 +74,11 @@
     const walk = x => { if (seen.has(x.tag)) return; seen.add(x.tag); (kids.get(x.tag) || []).forEach(walk); }; tops.forEach(walk);
     for (const x of list) if (!seen.has(x.tag)) { tops.push(x); walk(x); }      // (a ring of intents leading to each other has no top: the first stands for it)
     return { tops, kids }; };
-  function skStand(x, { mixed, loops }) {                   // what is to be said of how it stands: whose it is where they stand mixed, that it is a loop where not all of them are, what is wrong, then, of a loop, its times in the reader's own clock
+  function skStand(x, { mixed, loops }) {                   // what is to be said of how it stands: whose it is where they stand mixed, what using it comes to where it says so, that it is a loop where not all of them are, what is wrong, then, of a loop, its times in the reader's own clock
     const at = (kind, text, tip) => '<span' + (kind ? ' class="' + kind + '"' : '') + (tip ? ' title="' + tip + '"' : '') + '>' + text + '</span>', loop = skIsLoop(x), homes = x.listings || [], home = h => { const l = (skKnown.data ? skKnown.data.listings : []).find(y => y.h === h); return l ? l.t : ''; };
     const whose = !mixed ? '' : (x.apps || []).map(h => appShelf.get(low(h))).filter(Boolean).map(a => a.name).join(', ') || x.from || (x.in || []).map(h => ((skKnown.data ? skKnown.data.spaces : []).find(s => s.handle === h) || {}).name).filter(Boolean).join(', ');
-    return [whose ? at('stdo', esc(whose)) : '', loop && !loops ? at('stdo', esc(stOne('loop')), Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "{A loop} runs on a schedule: {Genie} does not answer {guests} by it")) : '',
+    const comes = x.effect ? menuEntry('SkillEffects', x.effect) : null;
+    return [whose ? at('stdo', esc(whose)) : '', comes ? at(x.effect === 'deletes' ? 'bad' : '', coverIcon(comes.cover, 'bolt') + ' ' + esc(comes.name), esc(comes.about)) : '', loop && !loops ? at('stdo', esc(stOne('loop')), Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "{A loop} runs on a schedule: {Genie} does not answer {guests} by it")) : '',
       loop && !x.ok ? at('bad', Hx('SayNotSet', "Not set"), Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) : '', x.state === 'trouble' ? at('bad', x.stands ? esc(bgState(x.stands)) : Hx('SayItsLastRunWasNotDone', "Its last run was not done")) : '',
       loop && x.ok ? at('', esc(loopOften(x)), esc(x.says)) : '', x.paused ? at('', icon('pause') + ' ' + Hx('SayPaused', "Paused")) : loop && x.next ? at('', Hx('SayNextIn1iyq', "next in {}", esc(loopUntil(x.next)))) : '', loop && x.last ? at('', Hx('SayLastRan61ub', "last ran {}", esc(agoWords(x.last)))) : '',
       homes.length ? at('', homes.length === 1 && home(homes[0]) ? esc(home(homes[0])) : Hx('SayListings8f6b', "{} {listings}", n(homes.length)), esc(homes.map(home).filter(Boolean).join(', '))) : '', x.yes ? at('', icon('check') + ' ' + Hx('SayWaitsForYourYes0ugd', "waits for your yes")) : ''].filter(Boolean).join('');

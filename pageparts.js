@@ -167,7 +167,10 @@ function told(data, always = []) {
   for (const [k, t] of Object.entries(data.tree)) put('tree', k, t);
   return { every, own };
 }
-module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, address, names, told, parts, where, sentAt };
+/* The two as a browser reads them: a script every page asks for, and the first words of an app's code (tell in page/start.js). tools/proof.js reads them back */
+const asCode = { every: (/** @type {any} */ x) => 'window.MENCH_WORDS = ' + JSON.stringify(x) + ';\n', own: (/** @type {any} */ x) => 'tell(' + JSON.stringify(x) + '); ' };
+
+module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, address, names, told, asCode, parts, where, sentAt };
 
 if (require.main === module) {
   const arg = process.argv[2] || '', all = parts();

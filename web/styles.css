@@ -92,6 +92,8 @@ body.folded, body.sheets { --rail: 76px; }
 .text a.tag, .text a.at { font-weight: 500; }
 .text a.at, .text a.tag { color: var(--blue); -webkit-touch-callout: none; }      /* a reference reads exactly as it is written, mark and sign included; held on a phone, it opens its card (glance.js) */
 .text a.ref:hover { text-decoration: underline; }
+/* A handle leads to its entity wherever it stands (page/handles.js): it reads as the words around it do, and is underlined under the pointer */
+[data-leads] { cursor: pointer; -webkit-touch-callout: none; } [data-leads]:hover { text-decoration: underline; } .toast a[data-leads] { margin: 0; font-weight: inherit; text-decoration: none; } .toast a[data-leads]:hover { text-decoration: underline; }
 .text a.appref { display: inline-block; margin-left: 2px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }      /* beside a reference to an app: loads it; to a page of the web: opens it */
 .text a.appref:hover { background: var(--hover); color: var(--ink); text-decoration: none; }
 /* A line of an intent that gives a field its value (page/fieldvalues.js): the reference as it is written, and the value as a person says it, in a frame of its own. Whoever may change
@@ -462,14 +464,9 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .fl .field[readonly], .fl .field[disabled] { background: var(--soft); color: var(--muted); }
 .dlg .say { margin: 0; line-height: 1.5; }
 .dlg h3 { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
-.dlg .err, .adder .err { margin: 0; color: var(--red); font-weight: 500; }
+.dlg .err { margin: 0; color: var(--red); font-weight: 500; }
 .dlgbtns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px 16px; background: var(--bg); border-top: 1px solid var(--line); }
 .btn.bad { background: var(--red); color: #fff; }
-.adder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); align-items: center; }
-.adder [name=who] { grid-column: 1 / -1; }
-.adder .field { min-height: 38px; padding: 7px 12px; }
-.adder .err { grid-column: 1 / -1; }
-@media (max-width: 520px) { .adder { grid-template-columns: minmax(0, 1fr); } .adder .btn { justify-self: end; } }
 .lvl .field { min-height: 38px; padding: 7px 12px; }
 label.lvl { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 10px; align-items: center; }
 .lvl .field:disabled { background: var(--soft); color: var(--muted); }

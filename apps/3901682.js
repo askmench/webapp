@@ -43,7 +43,8 @@ const rowOf = (r, c) => {
 };
 const listsOf = tabs => (tabs || []).filter(t => !t.closed).map(t => ({ list: t.key, name: t.name, about: t.about || undefined, count: num(t.count) }));
 const said = tabs => listsOf(tabs).map(l => String(l.name).toLowerCase() === String(l.list).toLowerCase() ? l.list : l.list + ' (' + l.name + ')').join(', ') || 'none';
-const pick = (tabs, asked) => (tabs || []).find(t => String(t.key).toLowerCase() === String(asked).toLowerCase() || String(t.name).toLowerCase() === String(asked).toLowerCase());
+// the list that was asked for by its handle or its name, where there is one: the page says which it opened, one its menu leaves out as well (apps/31916.js)
+const opened = (tabs, list) => (list.asked ? (tabs || []).find(t => t.key === list.tab && !t.closed) : undefined);
 const cursor = c => { const v = str(c.query.get('next')); if (v && !/^[A-Za-z0-9.]{1,60}$/.test(v)) throw new Fail(400, Sx('SayNextIsTheValueAnEarlierAnswerGave8548', "\"next\" is the value an earlier answer gave")); return v; };
 const open = c => (c.body.public === true || c.body.public === 'true' ? { public: true } : {});      // said outright: an intent is opened to everyone
 const textOf = c => { const t = typeof c.body.text === 'string' ? c.body.text : ''; if (!t.trim()) throw new Fail(400, Sx('SaySendTheIntentAsTextPlainTextItsFirstLineTheT3t5h', "Send the {intent} as \"text\": plain text, its first line the title")); return t; };
@@ -53,8 +54,9 @@ async function readEntity(c, handle, more = '') {
   const r = got(await c.inner('GET', '/api/entity/' + enc(handle) + more));
   return r.moved ? got(await c.inner('GET', '/api/entity/' + enc(r.moved) + more)) : r;
 }
+const finds = c => { const v = str(c.query.get('find')); return v ? '&find=' + enc(v) : ''; };      // (what a list is narrowed to: apps/3898679.listbar.js)
 async function readIntent(c, tag, list, next) {
-  const more = list ? '?links=' + enc(list) + (next ? '&before=' + enc(next) : '') : '', first = got(await c.inner('GET', '/api/intent/' + enc(tag) + more));
+  const more = list ? '?links=' + enc(list) + (next ? '&before=' + enc(next) : '') + finds(c) : '', first = got(await c.inner('GET', '/api/intent/' + enc(tag) + more));
   const r = first.moved ? got(await c.inner('GET', '/api/intent/' + enc(first.moved) + more)) : first;
   if (r.locked) throw new Fail(403, Sx('SayIsLimitedToTheMembersItNamesAndThisRequestIs2i69', "#{} is limited to the {members} it names, and this request is not one of them", (r.hashtag || tag)));
   return r;
@@ -82,6 +84,7 @@ const press = async (c, verb, body, on, counted) => { const r = got(await c.inne
 const P = { hashtag: { name: 'hashtag', in: 'path', required: true, about: () => Sx('SayTheHashtagOfAnIntentWithoutThe8yrc', "The {hashtag} of {an intent}, without the #"), eg: x => x.intent.hashtag },
   handle: { name: 'handle', in: 'path', required: true, about: () => Sx('SayTheHandleOfAnEntityWithoutThe6mjt', "The {handle} of {an entity}, without the @"), eg: x => x.entity.handle },
   next: { name: 'next', in: 'query', about: () => Sx('SayForThePageAfterThisOneTheNextValueOfTheAnswe8zty', "For the page after this one: the \"next\" value of the answer before") },
+  find: { name: 'find', in: 'query', about: () => Sx('SayOnlyWhatHoldsTheseWordsWhatEachIsCalledTheWo0cc6', "Only what holds these words: what each is called, the words of {an intent}, and the value of its {link}. -word leaves out, and \"two words\" stand together") },
   confirm: { name: 'confirm', in: 'query', about: () => Sx('SayTheSameNameOnceMoreToGoAheadWithoutItTheAnsw26ae', "The same name once more, to go ahead. Without it the answer says what would be removed and removes nothing") } };
 
 /* What the documentation shows as an example is on Mench, so whoever reads it can open it, and a request that reads answers as it is shown.
@@ -142,20 +145,18 @@ const ENDPOINTS = [
     run: async c => { const r = got(await c.inner('GET', '/api/tree/' + enc(tagOf(c.params.hashtag))));
       return { root: r.root, count: num(r.count), complete: !r.more, intents: (r.intents || []).map(p => ({ ...intentOf(p, c), depth: num(p.depth), under: p.parent || null, leads_to: p.next || [], closed: p.closed ? true : undefined, counts: undefined })) }; } },
   { key: 'APIPostList', group: 'read', needs: 'none', method: 'GET', path: '/intents/{hashtag}/{list}',
-    params: [P.hashtag, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheIntentNamesUnderListsByItsListOrItsN11wl', "A list the {intent} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIPostList.list }, P.next], answer: x => x.said.APIPostList,
-    run: async c => { const tag = tagOf(c.params.hashtag), first = await readIntent(c, tag), tab = pick(first.menu, c.params.list);
-      if (!tab || tab.closed) throw new Fail(404, Sx('SayHasNoListCalledItHas7c3j', "#{} has no list called {}. It has: {}", first.hashtag, c.params.list, said(first.menu)));
-      const r = (await readIntent(c, tag, tab.key, cursor(c))).list || {};
+    params: [P.hashtag, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheIntentNamesUnderListsByItsListOrItsN11wl', "A list the {intent} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIPostList.list }, P.find, P.next], answer: x => x.said.APIPostList,
+    run: async c => { const it = await readIntent(c, tagOf(c.params.hashtag), str(c.params.list), cursor(c)), r = it.list || {}, tab = opened(it.menu, r);
+      if (!tab) throw new Fail(404, Sx('SayHasNoListCalledItHas7c3j', "#{} has no list called {}. It has: {}", it.hashtag, c.params.list, said(it.menu)));
       return { list: tab.key, name: tab.name, about: tab.about || undefined, intents: (r.intents || []).map(p => intentOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
   { key: 'APIReadUser', group: 'read', needs: 'none', method: 'GET', path: '/entities/{handle}',
     params: [P.handle], answer: x => x.said.APIReadUser,
     run: async c => { const r = await readEntity(c, handleOf(c.params.handle));
       return { ...entityOf(r, c), counts: r.social ? { followers: num(r.social.followers), following: num(r.social.following) } : undefined, lists: listsOf(r.tabs) }; } },
   { key: 'APIUserList', group: 'read', needs: 'none', method: 'GET', path: '/entities/{handle}/{list}',
-    params: [{ ...P.handle, eg: x => x.scopes }, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheEntityNamesUnderListsByItsListOrItsN6rjd', "A list the {entity} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIUserList.list }, P.next], answer: x => x.said.APIUserList,
-    run: async c => { const first = await readEntity(c, handleOf(c.params.handle)), h = first.handle, tab = pick(first.tabs, c.params.list);
-      if (!tab || tab.closed) throw new Fail(404, Sx('SayHasNoListCalledItHas2yo7', "@{} has no list called {}. It has: {}", first.handle, c.params.list, said(first.tabs)));
-      const next = cursor(c), r = await readEntity(c, h, '?tab=' + enc(tab.key) + (next ? '&before=' + enc(next) : ''));
+    params: [{ ...P.handle, eg: x => x.scopes }, { name: 'list', in: 'path', required: true, about: () => Sx('SayAListTheEntityNamesUnderListsByItsListOrItsN6rjd', "A list the {entity} names under \"lists\", by its \"list\" or its \"name\""), eg: x => x.said.APIUserList.list }, P.find, P.next], answer: x => x.said.APIUserList,
+    run: async c => { const next = cursor(c), r = await readEntity(c, handleOf(c.params.handle), '?tab=' + enc(str(c.params.list)) + (next ? '&before=' + enc(next) : '') + finds(c)), tab = opened(r.tabs, r);
+      if (!tab) throw new Fail(404, Sx('SayHasNoListCalledItHas2yo7', "@{} has no list called {}. It has: {}", r.handle, c.params.list, said(r.tabs)));
       return { list: tab.key, name: tab.name, about: tab.about || undefined, intents: (r.intents || []).map(p => intentOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
 
   { key: 'APIWritePost', group: 'write', needs: 'write', method: 'POST', path: '/intents',

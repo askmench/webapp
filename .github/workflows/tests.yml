@@ -1,13 +1,13 @@
 # https://mench.com/@3904955 Test Cases
-# Every push is tested.
-#
-# These are the three checks a person runs before pushing (AGENTS.md): every test of the repository, no text of the
-# site written bare, and the type notes of the sources that begin with // @ts-check. Here the tests have a database of
-# their own as well (MENCH_TEST_PG), so Mench's own rules, a merge and the teams are tried as they run for real.
-# The host can be told to deploy only once this has passed (on Render: Auto-Deploy, "After CI Checks Pass").
+# Every push to main is tested, and every pull request, by the one command a person runs before pushing: `npm test` (AGENTS.md). Here the tests have a database of their own as well
+# (MENCH_TEST_PG), so Mench's own rules, a merge and the teams are tried as they run for real. A branch somebody only tries something on is not tested: what fails is mailed to the owner.
+# Whoever pushed waits for it (`npm run pushed`), and mends what failed before anything else, since every push after it fails too. What the daily check of the code proposes
+# (apps/3904406.codecheck.js: a pull request from a branch loop/code-…) is a proposal, and waits for somebody to read it: one that fails gets its red mark, and mails nobody.
+# The host can be told to deploy only once this has passed (on Render: Auto-Deploy, "After CI Checks Pass"). What Mench is, in full: https://mench.com/about
 name: tests
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
@@ -15,6 +15,8 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      all: ${{ steps.all.outcome }}
     services:
       postgres:
         image: postgres:18          # as the live site's
@@ -31,7 +33,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+        id: all
+        continue-on-error: ${{ startsWith(github.head_ref, 'loop/') }}
         env:
           MENCH_TEST_PG: postgres://postgres:scratch@127.0.0.1:5432/mench_scratch
-      - run: node tools/words.js
-      - run: npm run types
+  mark:          # (a job of its own, so what the proposal's code runs with may write nothing)
+    needs: tests
+    if: needs.tests.outputs.all == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - run: gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state=failure -f context=tests -f description="npm test fails on it" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}

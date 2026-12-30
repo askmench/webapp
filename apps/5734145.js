@@ -421,6 +421,6 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const [currencies, languages] = (await Promise.all([CURRENCIES, pub.LANGUAGES].map(id => entities.under(q, id)))).map(list => list.map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).sort((a, b) => a.name.localeCompare(b.name)));
     return { currencies: currencies.filter(c => c.code), languages: languages.map(({ code, ...l }) => l) };
   });
-  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, count, reach, choices, mates };
+  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, count, reach, choices, mates, coverOf };
 };
 module.exports.seat = seat;

@@ -12,9 +12,11 @@ const one = (follows, more = {}) => { const at = { mench: 'as it was', site: 'as
   assert.ok(/you may not/.test(said[2]) && /it is so already/.test(said[3])); assert.strictEqual(already.changes, 0, 'what cannot be told apart is not changed');
   assert.strictEqual(deaf.mench, 'as it was', 'what was not followed is changed back all the same');
   assert.deepStrictEqual((await proof({}, { all: [good, deaf], only: [1], wait: 60 })).map(x => x.n), [1]);
-  // a page is told of Mench in more than one place, and the proof finds a menu in whichever it is (page/start.js, tell): here one that an app alone names, with signs in it that end the telling elsewhere
-  const pages = { '/tasks': '<link href="/app.5.js?v=a-b"><script src="/words.js?v=c"></script><link href="/app.6.js?v=d">', '/words.js?v=c': 'window.MENCH_WORDS = {"words":{"tasks":{"name":"Tasks"}},"tree":{},"look":"1"};\n', '/app.6.js?v=d': "'use strict'; (function () { tell({ no: 1 }); })();",
-    '/app.5.js?v=a-b': "'use strict'; tell({\"words\":{\"done\":{\"name\":\"Done; \\\"so\\\"); \"}},\"tree\":{\"taskstatus\":{\"s\":[[\"Todo\"]]}}}); (function () { return ';'; })();" };
-  assert.strictEqual(await ten({ page: async at => pages[at] })[2].shows(false), true); pages['/app.5.js?v=a-b'] = "'use strict'; (function () {})();"; await assert.rejects(ten({ page: async at => pages[at] })[2].shows(false), /no such menu/);
+  // A page is told of Mench in more than one place, and the proof finds a menu in whichever it is: here one an app alone names, among signs that end the telling elsewhere. Words and code are
+  // written as the site writes them (pageparts.js), so a new way of writing them that the proof cannot read fails here, and not after the push
+  const { address, asCode, sent } = require('../pageparts'), [app, other] = ['3897375', '3900164'].map(id => address(id)), codeOf = (id, own) => sent(id, Buffer.from(own ? asCode.own(own) : '')).toString();
+  const site = { '/tasks': '<link rel="preload" as="script" href="' + app + '">\n<link rel="preload" as="script" href="' + other + '">\n<script src="/words.js?v=c"></script>', '/words.js?v=c': asCode.every({ words: { tasks: { name: 'Tasks' } }, tree: {}, look: '1' }),
+    [app]: codeOf('3897375', { words: { done: { name: 'Done; "so"); ' } }, tree: { taskstatus: { s: [['Todo']] } } }), [other]: codeOf('3900164') }, order = () => ten({ page: async at => site[at] })[2].shows(false);
+  assert.strictEqual(await order(), true); site[app] = codeOf('3897375'); await assert.rejects(order(), /no such menu/);
   console.log('proof: 6 tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

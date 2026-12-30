@@ -9,8 +9,8 @@
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : does.startsWith('walk:') ? !!c.intent && !!c.walk : !!ME && (      // (walk: Slide and Discover, on an intent that a walk starts at)
-    does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out everywhere
-
+    does === 'inviteLink' || does === 'downloadData' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out, on every device of theirs
+    does === 'verifyWebsite' ? !!c.entity && !!c.own && !!c.page && given('MayVerifyWebsites') :      // ...and proving that a website is theirs, for whoever may
     does === 'sortFollowers' ? !!c.entity && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? MANY.some(given) && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
@@ -18,10 +18,10 @@
     : does === 'duplicate' ? (c.intent ? given('MayChangeIntents') || !!c.mine : !!c.entity && given('MayPlaceEntities'))        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may place one where the other stands
     : does === 'removeEntity' ? !!c.entity && !c.own && (given('MayRemoveEntities') || !!c.made)      // whoever was given it; or whoever made it (a photo they sent), which the server checks again
     : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (given(does === 'removeIntent' ? 'MayRemoveIntents' : 'MayChangeIntents') || !!c.mine)
-    : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') : given('MayRemoveIntents') && !!c.view)
+    : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') || !!c.ours : given('MayRemoveIntents') && !!c.view)      // (ours: between two entities that are theirs)
     : does === 'history' ? given('MayReadHistory') && (!!c.link || !!c.intent || !!c.entity)
     : does === 'loginAs' ? !!c.entity && !c.own && given('MayLogInAs') && !ME.viaKey           // Login As: on another entity (the server asks again)
-    : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (it may change the entity and an intent that references it)
+    : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (this member may take that key action, and change the entity and an intent that references it)
     : does === 'erase' ? !!c.entity && !!c.page && (!!c.own || !!c.erases) && !ME.viaKey      // Erase: a member themselves, and a person somebody who may erases (the server asks again)
     : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && given('MayMergeEntities') && !ME.viaKey  // Merge: on another entity's page (the server asks again)
     : does === 'addContext' ? !!c.intent && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on an intent they can open (the server asks again)
@@ -30,6 +30,7 @@
     : does === 'aiEdit' ? !!c.intent && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any intent they can open (the server asks again)
     : does === 'checkAnswer' ? !!c.intent && !!c.told && !!ME.aiApps && !ME.viaKey      // Check This Answer: on an answer an AI model wrote for this reader (the server asks again)
     : does === 'versions' ? !!c.intent && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on an intent that was changed since
+    : does === 'pageMenu' ? (!!c.entity || !!c.intent) && !!c.page && !!c.cm && !ME.viaKey      // Customize Menu: on the page of an entity or an intent, for whoever may say which lists it shows (the server says who, and asks again)
     : does === 'pin' || does === 'unpin' ? (!!c.intent || !!c.entity) && !c.own && !ME.viaKey && pinCan(c) === does      // Pin to Left Menu, or out of it: every member signed in on the site, on any intent and any entity but themselves, whose profile is in the menu anyway (page/leftmenupins.js)
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.entity && !c.own && !!c.rel : false);

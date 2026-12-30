@@ -14,5 +14,6 @@
 .lvl .field.chg { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
 .lvi, .lvwhy, .lvn { margin: 0; }
 .lvwhy { color: var(--red); font-weight: 500; }
-.lvn:empty { display: none; }
+.lvn:empty, .lvkinds:empty { display: none; }
+.lvkinds.pfchips { gap: 6px; padding: 0; }
 @media (max-width: 560px) { .lvall { grid-template-columns: minmax(0, 1fr); gap: 4px; } .lvall .btn { justify-self: end; } }

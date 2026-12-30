@@ -1,12 +1,12 @@
   /* The page of an intent: its words, the intents inside it, where it leads next, and each kind of link it has. */
   views.intent = async tag => {
-    const sp = new URLSearchParams(location.search), lk = /^[A-Za-z0-9]{1,55}$/.test(sp.get('links') || '') ? sp.get('links') : '';
-    const p = await get('/api/intent/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
+    const sp = new URLSearchParams(location.search), lk = /^[A-Za-z0-9]{1,55}$/.test(sp.get('links') || '') ? sp.get('links') : '', asks = lbAsks('intent', tag, lk, typedAt());      // (the words its list is searched for, and what was added to it just now: apps/3898679.page.js)
+    const p = await get('/api/intent/' + encodeURIComponent(tag) + (lk || asks ? '?links=' + lk + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') + asks : ''));
     if (p && p.moved) { history.replaceState(null, '', '/' + p.moved + location.search + location.hash); return views.intent(p.moved); }      // an old hashtag leads to the one it has now
     if (p && p.movedApp) { history.replaceState(null, '', location.pathname.replace(/^\/[^/]*/, '/' + p.movedApp.toLowerCase()) + location.search + location.hash); render(); return ''; }      // an app's old address leads to the one it has now, with whatever it was opened on
     if (!p) return head('#' + tag, true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
     if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as Mench spells the hashtag
-    if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
+    if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + esc(loginFor()) + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
     // what other apps show of it comes before it is drawn, where it has any: its agreement, the story it tells, how it runs, its Context (page/bring.js)
     const context = p.list.shape === 'context', loops = loopOf(p), [agreed, told, story, runs, tab] = await Promise.all([p.agreement ? late('agrBar', p) : '', p.story ? late('storyWords', p) : {}, p.story ? late('storyBar', p) : '', loops ? late('loopAt', p) : '', context ? late('ctxTab', '#' + p.hashtag) : '']);
     // a question's intents are its answers: each has a press that chooses it, beside what it says
@@ -21,13 +21,14 @@
     const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
     // an address that says to begin (/Hashtag?start) opens the walk at once: the link for whoever is to fill it in. The page under it goes by its own address again, and is there when they leave the walk
     if (sp.has('start') && views.focusTag) ready = (was => () => { if (was) was(); history.replaceState(null, '', '/' + p.hashtag); late('focusOpen', p.hashtag); })(ready);
-    const more = l.more ? moreAt('/api/intent/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
     const real = refsOf(p.known); if (l.shape === 'mentions') for (const r of l.rows) { const F = r.value ? fieldOf(real, r.handle) : null, says = F && valueSays(F, r.value); if (says) r.value = says.text; }      // what it says of a field, said here as in its words
-    const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
-      + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + (context ? tab : linkRows(l) + more);
+    const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true, lbEmpties('intent', p.hashtag, l.empty))
+      + noteOf(cur, p.mine ? '' : '@' + p.author.handle)
+      + (context ? tab : !cur ? '' : listBar({ kind: 'intent', name: p.hashtag, tab: l.tab, list: cur.id, called: cur.name, count: cur.count, takes: l.takes, find: l.find, found: l.found, types: l.types, only: l.only, views: l.shape === 'views', rows: linkRows(l), more: l.more }));
+    ready = (was => () => { if (was) was(); lbReady(); })(ready);
     if (context) ready = (was => () => { if (was) was(); late('ctxFill'); })(ready);
     if (loops) ready = (was => () => { if (was) was(); late('loopFill'); })(ready);
-    const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('intent', { intent: p.hashtag, mine: p.mine, page: true, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.view === false ? { bare: 1 } : {}), ...(views.focusTag ? { walk: 1 } : {}) });      // (its sheet, document and presentation stand under the intent: driveBar)
+    const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('intent', { intent: p.hashtag, mine: p.mine, page: true, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.customizes ? { cm: 1 } : {}), ...(p.view === false ? { bare: 1 } : {}), ...(views.focusTag ? { walk: 1 } : {}) });      // (its sheet, document and presentation stand under the intent: driveBar)
     views.backHref = p.previous ? '/' + p.previous : '/';
     // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the intent itself
     const up = p.above || [], upRow = x => x.locked
@@ -38,13 +39,15 @@
         + actsOf(x) + '</div></article>';
     // room enough under a short reply for it to reach the top of the window, as X leaves it
     // (placed again while pictures above it load and push it down, unless the reader has scrolled since)
-    if (up.length) ready = (was => () => { if (was) was(); if (location.hash) return;
+    // (the page that is on screen already, drawn again because something changed or was added, stays where its reader is: they are placed once, as they arrive)
+    const again = drawnPage === 'intent/' + p.hashtag.toLowerCase(), y = window.scrollY;
+    if (up.length) ready = (was => () => { if (was) was(); if (location.hash && !typedAt()) return;
       let mine = -1;
       const place = () => { const now = document.querySelector('#main .now'), room = $('uproom'); if (!now || (mine >= 0 && Math.abs(window.scrollY - mine) > 2)) return;
         const top = document.querySelector('.head'), at = Math.round(now.getBoundingClientRect().top + window.scrollY - (top ? top.offsetHeight + (parseFloat(getComputedStyle(top).top) || 0) : 0));      // (on a phone the head stands under the site's own bar)
         if (room) room.style.height = Math.max(0, at + window.innerHeight - (document.documentElement.scrollHeight - room.offsetHeight)) + 'px';
-        window.scrollTo(0, at); mine = window.scrollY; };
-      place(); for (const t of [120, 400, 1000, 2000]) setTimeout(place, t); })(ready);
+        window.scrollTo(0, again ? y : at); mine = window.scrollY; };
+      place(); if (!again) for (const t of [120, 400, 1000, 2000]) setTimeout(place, t); })(ready);
     // an intent that leads nowhere and names an app that sets out from an intent (`begins`, apps/6287.js: Domains) is begun in that
     // app, so its button says Start, and nothing says the reader is done
     const begins = p.nexts.length || p.closedNexts ? null : (p.known || []).map(k => k[0] === '@' && (LEGEND.appsOnIntent || {})[k.slice(1).split(' ')[0].toLowerCase()]).find(a => a && a.begins && opensTo(a));

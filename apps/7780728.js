@@ -42,7 +42,7 @@ const TERMS = {
 // What one entity is called, as the texts write it, where it was born with another name (a name that is its handle spaced out needs no line)
 /** @type {Record<string, string | { born: string, last?: boolean, bare?: boolean }>} */
 const NAMES = { New: 'NewIdea', 'Guest Stay': 'YourStay', Editor: 'IdeaEditor', 'Entity Editor': 'SourceEditor', Knowledge: 'KnowledgeSources', 'AI Settings': 'AIUsage', 'Mench for Chrome': 'ChromeExtension', Arbitrage: 'DirectRentals', Mappings: 'Mapping', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
-  Genie: { born: 'GenieAI', bare: true }, Ideation: LAST('SuperpowerOfIdeation'), 'Talk To Genie': 'Genie', PMS: 'PMSApps', 'Request Fix': 'Fix', 'Order Supply': 'SupplyOrders', 'Log Expense': 'Expenses', 'Monthly Report': 'HostReports', 'Texts & Calls': 'PMSTexts', 'Waiting for you': 'GenieAITabsWaitingForYou', Yes: 'YesOrNoYes', No: 'YesOrNoNo',
+  Genie: { born: 'GenieAI', bare: true }, Ideation: LAST('SuperpowerOfIdeation'), 'Talk To Genie': 'Genie', PMS: 'PMSApps', 'Request Fix': 'Fix', 'Order Supply': 'SupplyOrders', 'Log Expense': 'Expenses', 'Monthly Report': 'HostReports', 'Texts & Calls': 'PMSTexts', 'Waiting for you': 'GenieAITabsWaitingForYou', Yes: 'YesOrNoYes', No: 'YesOrNoNo', Erase: 'EraseEntity', 'Sign Out': 'SignOutEverywhere',
   Anthropic: 'Claude', Arena: 'ArenaAI', 'Amazon Web Services': 'AWS', Brave: 'BrowsersBrave' };
 
 // The names a text says of itself, of a service or of a company: they mean nothing else, so tools/words.js puts them in braces wherever they stand

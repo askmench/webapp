@@ -1,5 +1,6 @@
   /* Erase, in a member's own dropdown, and in anybody's for whoever may (apps/7663199.erase.js): what goes, what stays and from which day, said before it is asked for.
-     It is asked for by typing the handle, and taken back in the same window until that day. */
+     It is asked for by typing the handle, and taken back in the same window until that day. What a member asks for themselves waits for a yes: whoever may give it sees the
+     same window, from the dropdown of that member or from Messages, and says yes by typing the handle, or no and why. */
   const eraseDay = day => { const [y, m, d] = String(day).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); };
   eraseOpen = windowOnce(eraseOpen);                        // it reads before it opens (page/onewindow.js)
   async function eraseOpen(handle, entry) {
@@ -7,8 +8,12 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     const g = r.goes, s = r.stays, at = '<b>@' + esc(r.entity.handle) + '</b>', data = { erase: r.entity.handle }, some = (k, one, more) => (k ? k === 1 ? one() : more(n(k)) : ''), list = rows => '<ul class="erlist">' + rows.filter(Boolean).map(x => '<li>' + x + '</li>').join('') + '</ul>';
     if (r.asked) return dialog(title, mark, '<p class="say">' + Hx('SayWillBeErasedOn7n07', "{} will be erased on {}.", at, '<b>' + esc(eraseDay(r.asked.day)) + '</b>') + ' ' + Hx('SayUntilThenItCanBeTakenBack42jn', "Until then it can be taken back.") + '</p>' + dlgEnd(Tx('SayTakeItBack', "Take it back")), { ...data, back: '1' });
-    if (r.why.length) return dialog(title, mark, '<p class="say">' + Hx('SayThisHasToBeSettledFirst6sbe', "This has to be settled first:") + '</p>' + list(r.why.map(esc)) + dlgEnd(''), {});
-    return dialog(title, mark, '<p class="say">' + Hx('SayWhatIsAndWroteHereIsBlankedOnUntilThenItCanB21xs', "What {} is and wrote here is blanked on {}. Until then it can be taken back, and after it never.", at, '<b>' + esc(eraseDay(r.day)) + '</b>') + '</p>'
+    if (r.waits && r.needsYes) return dialog(title, mark, '<p class="say">' + Hx('SayOnYouAskedToBeErasedAnAdministratorHasToSayY4zsy', "On {}, you asked to be erased. {An administrator} has to say yes first, and you are emailed what they say.", '<b>' + esc(eraseDay(r.waits.day)) + '</b>') + ' ' + Hx('SayYouCanTakeItBackUntilItIsDone8588', "You can take it back until it is done.") + '</p>' + dlgEnd(Tx('SayTakeItBack', "Take it back")), { ...data, back: '1' });
+    const day = '<b>' + esc(eraseDay(r.day)) + '</b>', yes = !!r.waits && !r.own, asks = yes ? '<p class="say">' + Hx('SayOnAskedToBeErasedItWaitsForYourYes0gl6', "On {}, {} asked to be erased. It waits for your yes.", '<b>' + esc(eraseDay(r.waits.day)) + '</b>', at) + '</p>' : '';      // yes: whoever may give it looks at what somebody asked for
+    const whyNot = fl('erw', Tx('SayWhyNotTheyAreToldByEmail5w5e', "Why not? They are told by email"), '<textarea class="field" id="erw" name="why" rows="3"></textarea>');
+    if (r.why.length) return dialog(title, mark, asks + '<p class="say">' + Hx('SayThisHasToBeSettledFirst6sbe', "This has to be settled first:") + '</p>' + list(r.why.map(esc)) + (yes ? whyNot + dlgEnd(Tx('SaySayNo', "Say no")) : dlgEnd('')), yes ? { ...data, no: '1' } : {});
+    return dialog(title, mark, asks + '<p class="say">' + (r.needsYes ? Hx('SayAnAdministratorHasToSayYesFirstWithinDaysOfT2lqw', "{An administrator} has to say yes first. Within {} days of that, what {} is and wrote here is blanked. Until then it can be taken back, and after it never.", n(r.wait), at)
+        : Hx('SayWhatIsAndWroteHereIsBlankedOnUntilThenItCanB21xs', "What {} is and wrote here is blanked on {}. Until then it can be taken back, and after it never.", at, day)) + '</p>'
       + '<h3>' + Hx('SayWhatGoes', "What goes") + '</h3>' + list([
         Hx('SayNameHandlePictureAndDescriptionEmailAddressA345e', "Name, {handle}, picture and description, email address and phone number"),
         [some(g.intents, () => Hx('Say1IntentWithEveryVersionOfIt38ui', "1 {intent}, with every version of it"), k => Hx('SayIntentsWithEveryVersionOfThem6pf3', "{} {intents}, with every version of them", k)), some(g.answers, () => Hx('Say1AnswerAnAIModelWrote1tks', "1 answer {an AI model} wrote"), k => Hx('SayAnswersAIModelsWrote3yfy', "{} answers {AI models} wrote", k))].filter(Boolean).join('; '),
@@ -19,15 +24,22 @@
       + '<h3>' + Hx('SayWhatStays', "What stays") + '</h3>' + list([
         some(s.kept, () => Hx('Say1IntentThatWasSignedOrPaidFor6uw3', "1 {intent} that was signed, or paid for"), k => Hx('SayIntentsThatWereSignedOrPaidFor632k', "{} {intents} that were signed, or paid for", k)), some(s.made, () => Hx('Say1EntityOthersUse1mek', "1 {entity} others use"), k => Hx('SayEntitiesOthersUse44uc', "{} {entities} others use", k)),
         Hx('SayWhatOthersWroteAndThatSomethingStoodHereAndW9zep', "What others wrote, and that something stood here, and when"), Hx('SayTheCopiesMadeEachNightLockedForMoreDays6vmi', "The copies made each night, locked, for {} more days", n(r.copies))])
-      + (r.tells.length ? '<p class="dim">' + Hx('SayWhoeverRunsIsToldTodaySoThatTheyCanKeepWhatT9iru', "Whoever runs {} is told today, so that they can keep what they still need.", '<b>' + esc(listed(r.tells)) + '</b>') + '</p>' : '')
+      + (r.tells.length ? '<p class="dim">' + (r.needsYes ? Hx('SayWhoeverRunsIsToldOnceThereIsAYesSoThatTheyCa9xk8', "Whoever runs {} is told once there is a yes, so that they can keep what they still need.", '<b>' + esc(listed(r.tells)) + '</b>') : Hx('SayWhoeverRunsIsToldTodaySoThatTheyCanKeepWhatT9iru', "Whoever runs {} is told today, so that they can keep what they still need.", '<b>' + esc(listed(r.tells)) + '</b>')) + '</p>' : '')
       + (r.from ? '<p class="dim">' + Hx('SayTheyCameInThroughHaveThemErasedThereTooOrIts06ir', "They came in through {}. Have them erased there too, or its next update brings them back.", '<b>' + esc(r.from) + '</b>') + '</p>' : '')      // a guest of a booking system, say
       + (r.own ? '<p class="dim">' + Hx('SayTakeACopyAlongFirst936h', "Take a copy along first: {}", '<a href="/api/export.json" download>' + esc(W('DownloadMyData')) + '</a>') + '</p>' : r.told ? '<p class="dim">' + Hx('SayTheyAreToldByEmailAndCanTakeItBackThemselves7c8s', "They are told by email, and can take it back themselves.") + '</p>' : '')
-      + fl('erc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", '@' + r.entity.handle), '<input class="field" id="erc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') + dlgEnd(Tx('SayEraseOn0w1j', "Erase on {}", eraseDay(r.day)), true), data);
+      + '<div data-eryes>' + fl('erc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", '@' + r.entity.handle), '<input class="field" id="erc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">')
+      + (yes ? '<p><button type="button" class="linkish" data-erno>' + Hx('SaySayNoInstead', "Say no instead") + '</button></p>' : '') + '</div>' + (yes ? '<div data-erwhy hidden>' + whyNot + '</div>' : '')
+      + dlgEnd(r.needsYes ? Tx('SayAskToBeErased', "Ask to be erased") : yes ? Tx('SayYesEraseOn50l6', "Yes, erase on {}", eraseDay(r.day)) : Tx('SayEraseOn0w1j', "Erase on {}", eraseDay(r.day)), true), data);
   }
+  document.addEventListener('click', e => {
+    const open = e.target.closest && e.target.closest('[data-eraseopen]'); if (open) { e.preventDefault(); return eraseOpen(open.dataset.eraseopen, doEntry('erase')); }      // from Messages
+    const b = e.target.closest && e.target.closest('#dlg [data-erno]'); if (!b) return;
+    const f = b.closest('form'); f.dataset.no = '1'; f.querySelector('[data-eryes]').hidden = true; f.querySelector('[data-erwhy]').hidden = false; f.querySelector('button[type=submit]').textContent = Tx('SaySayNo', "Say no"); f.why.focus();
+  });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.dataset || !f.dataset.erase) return; e.preventDefault();
-    const btn = f.querySelector('button[type=submit]'), back = f.dataset.back === '1'; btn.disabled = true; sayIn(f, '');
-    const r = await post('/api/mydata/erase', back ? { entity: f.dataset.erase, back: true } : { entity: f.dataset.erase, confirm: f.confirm.value }).catch(() => null); btn.disabled = false;
+    const btn = f.querySelector('button[type=submit]'), who = f.dataset.erase, back = f.dataset.back === '1', no = f.dataset.no === '1'; btn.disabled = true; sayIn(f, '');
+    const r = await post('/api/mydata/erase', back ? { entity: who, back: true } : no ? { entity: who, no: true, why: f.why.value } : { entity: who, confirm: f.confirm.value }).catch(() => null); btn.disabled = false;
     if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    $('dlg').close(); toast(back ? Tx('SayTakenBackNothingIsErased8cis', "Taken back. Nothing is erased") : Tx('SayWillBeErasedOn5pn5', "@{} will be erased on {}", f.dataset.erase, eraseDay(r.day)));
+    $('dlg').close(); toast(back ? Tx('SayTakenBackNothingIsErased8cis', "Taken back. Nothing is erased") : no ? r.told ? Tx('SayIsNotErasedAndIsToldWhy0n2m', "@{} is not erased, and is told why", who) : Tx('SayIsNotErasedTheyKeepNoAddressSoTellThemYourse2cij', "@{} is not erased. They keep no address, so tell them yourself", who) : r.waits ? Tx('SayAskedForAnAdministratorHasToSayYesFirst9pj3', "Asked for. {An administrator} has to say yes first") : Tx('SayWillBeErasedOn5pn5', "@{} will be erased on {}", who, eraseDay(r.day))); render();
   });

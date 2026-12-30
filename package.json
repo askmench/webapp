@@ -1,7 +1,7 @@
 {
   "name": "mench",
   "version": "0.1.0",
-  "description": "Mench: a social network where every #hashtag is one post and every @handle is one source",
+  "description": "Mench: a social network where every #hashtag is one intent and every @handle is one entity",
   "license": "AGPL-3.0-only",
   "private": true,
   "engines": {
@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tools/test.js",
+    "pushed": "node tools/pushed.js",
     "types": "npx --yes -p typescript@7.0.2 tsc -p jsconfig.json"
   },
   "dependencies": {

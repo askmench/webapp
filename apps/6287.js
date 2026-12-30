@@ -174,10 +174,17 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const opensHere = a => a.status !== 'live' || !!(a.href || a.open);      // a tab of another app is no app beside it
   const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what Apps lists for everyone: one that is hidden or not live yet is told an administrator alone
   const inPlace = a => !a.waits && (!a.does.includes('loop') || (a.ok && !a.paused));      // a skill in force, and a loop that runs at its times
+  const under = async of => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, type: pub.INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l')) : []), underBorn = async h => under([Number(await born.idOf(q, h)) || 0].filter(Boolean));
   // The categories of the views, as the kinds the Left Menu window lists the apps by (@AppKinds): { list: [{ handle, name }], of: Map(a view → the handle of its kind) }
   const viewKinds = () => made('the categories of the views', async () => {
-    const id = Number(await born.idOf(q, 'AppKinds')) || 0, under = async of => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, type: pub.INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l')) : []), kinds = id ? await under([id]) : [], of = new Map();
+    const kinds = await underBorn('AppKinds'), of = new Map();
     for (const k of kinds) for (const a of await under([Number(k.id)])) if (!of.has(Number(a.id))) of.set(Number(a.id), k.handle); return { list: kinds.map(k => ({ handle: k.handle, name: k.name, views: true })), of }; });
+  /* The industries (@AppIndustries), each with what stands under it, in its order: categories of either kind, and single apps. One goes across the tabs, so whoever works in it finds the connectors, the views, the skills and
+     the loops for it together: [{ handle, name, holds: [handle] }] */
+  const industries = () => made('the industries of the apps', async () => {
+    const all = await underBorn('AppIndustries'), of = await under(all.map(g => Number(g.id))); return all.map(g => ({ handle: g.handle, name: g.name, holds: of.filter(x => Number(x.at) === Number(g.id)).map(x => x.handle) })); });
+  // whether an app stands in a category, said in lower case: its own, or an industry that holds it or its category
+  const standsIn = (a, group, trades) => low(a.group) === group || trades.some(t => low(t.handle) === group && t.holds.some(h => low(h) === low(a.group) || low(h) === low(a.handle)));
   // The connectors, each in its category. The AI models are one of those with what else Mench lists there (Claude Code), and are read by themselves, with how their keys stand
   const connectors = (services, models) => { const g = ((services && services.groups) || []).find(x => x.models), of = new Set((models || []).map(m => m.id));
     return [...(models || []).map(m => ({ ...m, does: ['connector'], model: true, group: g ? g.handle : undefined })), ...((services && services.list) || []).filter(p => !of.has(p.id)).map(({ acts, skill, adapter, ...p }) => ({ ...p, does: ['connector'] }))]; };
@@ -189,22 +196,22 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const joined = lists => { const by = new Map(); for (const a of lists.flat()) { const key = a.tag ? '#' + low(a.tag) : '@' + low(a.handle), had = by.get(key); by.set(key, had ? { ...had, ...a, about: had.about || a.about, tags: had.tags || a.tags ? [...new Set([...(had.tags || []), ...(a.tags || [])])] : undefined, does: DOES.filter(d => had.does.includes(d) || a.does.includes(d)) } : a); } return [...by.values()]; };
   // What each kind gives is read by itself: where one cannot be read just now the other is listed, and `short` says which is missing
   const reading = () => { const short = new Set(); return { short, from: (does, work) => Promise.resolve().then(work).catch(e => { console.error('[apps] the ' + does + 's could not be read: ' + (e && e.message)); short.add(does); return null; }) }; };
-  // Every app this reader has (a tab of another app is no app beside it), the connectors for whoever looks: { own, services, all, kinds, short }
+  // Every app this reader has (a tab of another app is no app beside it), the connectors for whoever looks: { own, services, all, kinds, trades, short }
   async function everyApp(site, me, { from, short } = reading(), only = '') {
-    const [own, services, models, kinds] = await Promise.all([apps(site, me), from('connector', () => parts.services(me, only)), from('connector', () => parts.models(me && !me.viaKey ? me : null)), viewKinds()]);
-    return { own, services, kinds, short, all: joined([own.apps.filter(opensHere).map(a => ({ ...a, group: kinds.of.get(a.id), does: ['view'] })), connectors(services, models)]) };
+    const [own, services, models, kinds, trades] = await Promise.all([apps(site, me), from('connector', () => parts.services(me, only)), from('connector', () => parts.models(me && !me.viaKey ? me : null)), viewKinds(), industries()]);
+    return { own, services, kinds, trades, short, all: joined([own.apps.filter(opensHere).map(a => ({ ...a, group: kinds.of.get(a.id), does: ['view'] })), connectors(services, models)]) };
   }
-  // GET /api/apps: those apps, each with how many skills it has that everybody reads, and the categories the page narrows them by
+  // GET /api/apps: those apps, each with how many skills it has that everybody reads, and the categories the page narrows them by, the industries first
   async function store(site, me) {
-    const read = reading(), [{ own, services, kinds, all, short }, skills] = await Promise.all([everyApp(site, me, read), read.from('skill', () => parts.counts())]), few$ = a => (a.does.includes('view') ? a.about : few(a.about, 90));
-    return { ok: true, admin: own.admin, blocks: own.admin ? BLOCK : undefined, connects: !!(services && services.may), short: short.size ? [...short] : undefined, groups: [...((services && services.groups) || []), ...kinds.list], skills: skills ? skills.n : 0,
+    const read = reading(), [{ own, services, kinds, trades, all, short }, skills] = await Promise.all([everyApp(site, me, read), read.from('skill', () => parts.counts())]), few$ = a => (a.does.includes('view') ? a.about : few(a.about, 90));
+    return { ok: true, admin: own.admin, blocks: own.admin ? BLOCK : undefined, connects: !!(services && services.may), short: short.size ? [...short] : undefined, groups: [...trades, ...((services && services.groups) || []), ...kinds.list], skills: skills ? skills.n : 0,
       apps: all.map(({ id, ...a }) => ({ ...a, about: few$(a), skills: (skills && skills.counts.get(Number(id))) || undefined })) };
   }
-  /** GET /api/skills?app=@Handle, ?q=words, ?category=Handle, ?from=50: some of the skills of the apps, those of one app or of one category, or whichever hold the words: { rows, more, n } */
+  /** GET /api/skills?app=@Handle, ?q=words, ?category=Handle, ?from=50: some of the skills of the apps, those of one app, of one category or of one industry, or whichever hold the words: { rows, more, n } */
   async function skillsOf(site, me, { app = '', category = '', words = '', from = 0 }) {
-    const bare = v => low(String(v || '').trim().replace(/^@/, '')), at = bare(app), group = bare(category), { all } = at || group ? await everyApp(site, me) : { all: [] }, of = at ? all.filter(a => low(a.handle) === at) : group ? all.filter(a => low(a.group) === group) : null;
+    const bare = v => low(String(v || '').trim().replace(/^@/, '')), at = bare(app), group = bare(category), { all, trades } = at || group ? await everyApp(site, me) : { all: [], trades: [] }, of = at ? all.filter(a => low(a.handle) === at) : group ? all.filter(a => standsIn(a, group, trades)) : null;
     const r = await parts.some({ of: of && of.map(a => Number(a.id)), words: String(words || '').slice(0, 200), from: Math.min(20000, Math.max(0, Math.floor(Number(from)) || 0)) });
-    return { ok: true, n: r.n, cut: r.cut, more: r.more || undefined, rows: r.rows.map(x => ({ does: ['skill'], tag: x.tag, name: x.name, about: few(x.when || x.how, 200), apps: x.apps, edits: may(me, 'MayChangeIntents') || undefined })) };
+    return { ok: true, n: r.n, cut: r.cut, more: r.more || undefined, rows: r.rows.map(x => ({ does: ['skill'], tag: x.tag, name: x.name, about: few(x.when || x.how, 200), apps: x.apps, effect: x.effect, edits: may(me, 'MayChangeIntents') || undefined })) };
   }
   // GET /api/skills: what Mench knows how to do and what runs by itself, as far as this reader reads it, those that wait for a yes among them, with the spaces and the listings a skill can be written for. Not the skills of the apps, which are too many: skillsOf
   async function known(site, me) {

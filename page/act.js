@@ -33,7 +33,7 @@
   }
   // The entries that open a window of an app's own, each with the function that opens it: it is handed the handle or the hashtag the window is about, the entry, and what the dropdown stands on. Its code comes
   // as the dropdown opens (openDd, page/managing.js), so that a press finds it there
-  const OPENS = { loginAs: 'loginAsAsk', erase: 'eraseOpen', editEntity: 'entityEdit', linkValues: 'linkValuesOpen', mergeEntities: 'mergeOpen', sortFollowers: 'sortFollowers', treeMap: 'treeMap', toList: 'toListOpen', aiEdit: 'aiEditOpen', versions: 'versionsOpen', aiSources: 'aiEntitiesOpen', addContext: 'addContextOpen' };
+  const OPENS = { loginAs: 'loginAsAsk', erase: 'eraseOpen', editEntity: 'entityEdit', linkValues: 'linkValuesOpen', mergeEntities: 'mergeOpen', sortFollowers: 'sortFollowers', treeMap: 'treeMap', toList: 'toListOpen', aiEdit: 'aiEditOpen', versions: 'versionsOpen', aiSources: 'aiEntitiesOpen', addContext: 'addContextOpen', pageMenu: 'pageMenuOpen' };
   act = windowOnce(act, does => does === 'editEntity' || does === 'removeEntity' || does === 'removeIntent');      // these read before their window opens (page/onewindow.js)
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.entity).replace(/^@/, ''));

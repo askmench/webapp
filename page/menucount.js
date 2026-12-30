@@ -8,7 +8,7 @@
      shortened, whole where the pointer rests. `kinds` says what each is: 'new' what waits, 'total' how many there are, 'share' a share of a hundred, in
      percent, 'dollars' a sum in US dollars; `made` what one is made of, in words, where its reader says so; `means` what it counts, in words, and `said` the mark of those words: the server says them again once one of them changed. */
   let menuNumsGot = { counts: {}, kinds: {}, made: {}, means: {}, said: '' }, menuNumsWho = 0;
-  const nums = { busy: false, more: false, next: 0, mark: 0 };      // asked for just now; asked for again meanwhile; the clock for the next time; when the member last did something, as the server knew it when it last answered
+  const nums = { busy: false, more: false, next: 0, mark: 0, first: 0 };      // asked for just now; asked for again meanwhile; the clock for the next time; when the member last did something, as the server knew it when it last answered, and when it first did
   const partNums = {};                                       // the numbers of the tabs that are parts of the app in front (page/start.js), as its page read them last: { a tab's key: its number }
   function menuPaint() {
     const g = menuNumsGot;
@@ -39,7 +39,7 @@
     nums.next = setTimeout(() => { if (!document.hidden) menuNums(); }, nums.more ? Math.min(1000, Date.now() - at) : (r && r.again) || 60000);
     if (!r || !r.counts || !ME || ME.id !== who) return;
     Object.assign(menuNumsGot.counts, r.counts); Object.assign(menuNumsGot.kinds, r.kinds || {}); Object.assign(menuNumsGot.made, r.made || {}); if (r.means) Object.assign(menuNumsGot, { means: r.means, said: r.said });
-    menuPaint(); nums.mark = r.mark || 0; footAgain();
+    menuPaint(); nums.mark = r.mark || 0; nums.first = nums.first || nums.mark; footAgain();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) menuNums(); });      // back at a page that was out of sight
   // the page was just drawn: each tab of its app, and whatever else on it says one of these numbers, says it, the ones known at once and the rest once they are asked for

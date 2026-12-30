@@ -72,7 +72,7 @@ files leads its text, `https://mench.com/@Handle.md`. `layout.test.js` takes no 
 | `web/` | What is sent as it is: `index.html`, `styles.css` (the styles every page shares; an app's own are `apps/<id>.css`), the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
 | `db/` | The schema (`schema.sql`), the interactions a test's Mench begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what Mench weighs and whether its caches are right (`measure.js`). |
-| `tools/` | `words.js` wraps the texts the site writes (`#GiveATextOfTheSiteItsEntity`). `guide.js` prints the rules and the ways of working from mench.com. `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `interactions.js` finds a question or a write still said in SQL that the root's `interactions.js` can say, and says it (`node tools/interactions.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `proof.js` changes ten things on a new Mench and waits for the site to follow (after every push whose tests pass, `.github/workflows/proof.yml`). `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. `connector.js` says whether a text that describes a connector can work, and how it is understood. |
+| `tools/` | `words.js` wraps the texts the site writes (`#GiveATextOfTheSiteItsEntity`). `guide.js` prints the rules and the ways of working from mench.com. `test.js` runs every check there is before a push, and `pushed.js` waits for GitHub's after it. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `interactions.js` finds a question or a write still said in SQL that the root's `interactions.js` can say, and says it (`node tools/interactions.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `proof.js` changes ten things on a new Mench and waits for the site to follow (after every push whose tests pass, `.github/workflows/proof.yml`). `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. `connector.js` says whether a text that describes a connector can work, and how it is understood. |
 | `docs/` | What no app owns: `files.md` (what each shared file is), `interactions.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares), `connector.md` (a connector described from its first line to its last, for an app that does not exist). |
 | `types.d.ts`, `jsconfig.json` | The shapes of Mench for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
@@ -94,7 +94,7 @@ follows is only which rules there are, so that you know what to look for:
 - **Speak in words Mench holds, and call each thing by one name** (`#SpeakInTheWordsOfMench`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
 - **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.
 - **Keep secrets secret, and every other setting on Mench** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
-- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#KeepEveryPageInOneColumn`, `#GiveEveryAppOneKindOfAddress`, `#PinOnlyAppsWithAView`.
+- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#KeepEveryPageInOneColumn`, `#LetEveryHandleLeadToItsEntity`, `#GiveEveryAppOneKindOfAddress`, `#PinOnlyAppsWithAView`.
 - **Keep the code small, plain and tested, so anyone can follow it** (`#KeepTheCodeSmallAndPlain`): `#MakeTheCodeAsSmallAsItCanBe`, `#NameAnAppsFilesByItsNumber`, `#AddNoFrameworkAndNoBuildStep`, `#TestEveryChangeBesideWhatItTests`, `#PushKnowingItIsLive`.
 
 ## How each thing is done here
@@ -132,13 +132,15 @@ follows is only which rules there are, so that you know what to look for:
 
 ```bash
 npm install
-npm test                 # every *.test.js in the repository, half a minute; MENCH_TEST_PG names a scratch database for the ones that write
-node tools/words.js      # no text is written bare
-npm run types            # the files that begin with // @ts-check
+npm test                 # all that is checked: every *.test.js, that no text is written bare (tools/words.js), and the type notes (npm run types)
+npm run pushed           # right after a push to main: waits about five minutes for what GitHub's checks say of it, and says what failed and why
 ```
 
-Every push to GitHub runs these three by itself (`.github/workflows/tests.yml`); a red mark on a commit is one of
-them failing.
+Name a scratch database in `MENCH_TEST_PG` for `npm test`: about fifty tests write on one, and without it they are only tried in part.
+
+GitHub runs the same tests on every push to `main` and every pull request (`.github/workflows/tests.yml`), and then changes ten things on a new Mench to see that the site follows
+(`proof.yml`). **What fails there is mailed to the owner, and again with every push after it, whoever made that.** So whoever pushed waits for both, and mends what failed before anything
+else. Who changes how a page is told of Mench (`told` in `pageparts.js`, `tell` in `page/start.js`) runs that second check before the push: `node tools/proof.js`, on a copy of their own.
 
 To look at the site, give it a PostgreSQL database of your own with the `mench` schema (`db/schema.sql`, or a fork made
 by the Fork app) and start it with `MENCH_DEV=1 DATABASE_URL=… npm start`. Never point a development server at the
@@ -152,7 +154,7 @@ live database.
 - Say in the commit what changed for someone who uses the site, and who asked for it and when. A commit an AI wrote
   names the model in a `Co-Authored-By` line. A comment says what the code does and why, and never who asked or on which day
   (`layout.test.js`).
-- After the deploy, read the start of the server's log for errors, and open what you changed.
+- After the push, wait for GitHub's checks (`npm run pushed`). After the deploy, read the start of the server's log for errors, and open what you changed.
 
 ## Never
 

@@ -1,5 +1,5 @@
   // https://mench.com/@5736771 Intent
-  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type Mench gives that mark to. An intent's author always reads it, and so do administrators.
+  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type Mench gives that mark to. An intent's author always reads it, and so do whoever runs it (_@) and administrators.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
     const say = { INCLUDES_ANY: Tx('SayLockedToOnlyAnyonePlacedUnderItsAuthorAndAdm1qvy', "Locked to {}: only {}, anyone placed under {}, its author and {administrators} can read this.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
@@ -475,7 +475,7 @@
   };
   const seqOf = p => p.starts && p.counts.next ? '<span class="actg seqg">' + seqBtn(p.hashtag, p.counts.next, p.shape) + '</span>' : '<span class="actg seqg" aria-hidden="true"></span>';
   const actsOf = (p, keep) => '<div class="acts" data-pid="' + p.id + '">' + seqOf(p)
-    + '<span class="actg"><button type="button" class="actb" data-reply-to="' + esc(p.hashtag) + '"' + (p.limited ? ' data-limited="1"' : '') + ' aria-label="' + esc(replyWord(p.limited)) + '" title="' + esc(replyWord(p.limited)) + '">' + icon('comment') + '</button>' + countOf(p, 'replies', p.counts.replies, W('PublicReply'), '?links=' + encodeURIComponent(H('Quoted')) + '#links') + '</span>'
+    + '<span class="actg"><button type="button" class="actb" data-reply-to="' + esc(p.hashtag) + '"' + (p.limited ? ' data-limited="1"' : '') + ' aria-label="' + esc(replyWord(p.limited)) + '" title="' + esc(replyWord(p.limited)) + '">' + icon('comment') + '</button>' + countOf(p, 'replies', p.counts.replies, W('PublicReply'), '?links=' + encodeURIComponent(H('NextIntents')) + '#links') + '</span>'
     + (W('Reposted') ? '<span class="actg"><button type="button" class="actb repost" data-repost="' + esc(p.hashtag) + '" data-quotes="' + ((p.counts.quotes) || 0) + '" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '" title="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '">' + pic('Reposted', 'retweet') + '</button>'
       + countOf(p, 'reposts', (p.counts.reposts || 0) + (p.counts.quotes || 0), W('Reposted'), '') + '</span>' : '')
     + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-intent="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'

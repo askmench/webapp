@@ -50,7 +50,9 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
      BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
   // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what
   // (nor is a person put into a space here, or taken out of one: that is for whoever runs the space, in Spaces)
-  const placing = async (run, me, upper) => { needs(me, PLACE); if (mayAll(me)) return;
+  // Without that key action, a member places under one another what is theirs: an entity they made or are, under an entity they made or are (`both`)
+  const both = async (run, me, ends) => { const of = me && !ends.includes(undefined) ? await mench.entities(run, { id: ends }, 'id, creator') : []; for (const u of of) if (N(u.id) !== me.id && !(await owns(me, u))) return false; return of.length === 2; };
+  const placing = async (run, me, upper, lower) => { if (!may(me, PLACE) && !(await both(run, me, [upper, lower]))) needs(me, PLACE); if (mayAll(me)) return;
     if (await powered(run, N(upper))) throw new Refuse(theirs());
     if ((await spaces.now()).byId.has(N(upper))) throw new Refuse(Sx('SayWhoAndWhatIsInASpaceIsForWhoeverRunsItToSayI4yal', "Who and what is in {a space} is for whoever runs it to say, in {Spaces}")); };
 
@@ -76,7 +78,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   async function menus() {
     // entries this code wrote itself (Duplicate, Copy handle, Copy hashtag), found by the handles they were born with
     const out = {};
-    const BORN_DOES = { duplicatecopy: 'duplicate', copyhandle: 'copyHandle', copyhashtag: 'copyHashtag', invitelink: 'inviteLink', downloadmydata: 'downloadData', verifywebsite: 'verifyWebsite', loginas: 'loginAs', masseditlinks: 'linkValues', mergeusers: 'mergeEntities', aiedit: 'aiEdit', checkanswer: 'checkAnswer', noteversions: 'versions', sendtolist: 'toList', aisources: 'aiSources', addtocontext: 'addContext', sortfollowers: 'sortFollowers', masseditor: 'massEditor', signouteverywhere: 'leaveEverywhere', eraseentity: 'erase', pintoleftmenu: 'pin', unpinfromleftmenu: 'unpin', slide: 'walk:slide', tree: 'walk:tree' };
+    const BORN_DOES = { duplicatecopy: 'duplicate', copyhandle: 'copyHandle', copyhashtag: 'copyHashtag', invitelink: 'inviteLink', downloadmydata: 'downloadData', verifywebsite: 'verifyWebsite', loginas: 'loginAs', masseditlinks: 'linkValues', mergeusers: 'mergeEntities', aiedit: 'aiEdit', checkanswer: 'checkAnswer', noteversions: 'versions', sendtolist: 'toList', aisources: 'aiSources', addtocontext: 'addContext', sortfollowers: 'sortFollowers', masseditor: 'massEditor', signouteverywhere: 'leaveEverywhere', eraseentity: 'erase', pintoleftmenu: 'pin', unpinfromleftmenu: 'unpin', customizemenu: 'pageMenu', slide: 'walk:slide', tree: 'walk:tree' };
     const born = idsOf ? await idsOf(q, Object.keys(BORN_DOES)).catch(() => ({})) : {}, doesOf = new Map(Object.entries(born).map(([h, id]) => [Number(id), BORN_DOES[h]]));
     for (const d of await under(DROPDOWNS)) {
       const key = WHERE[d.id];
@@ -314,16 +316,17 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   // Add one. `who` is "@handle" for an entity that exists, or a name: then the entity is made first, as the earlier platform
   // made one (a handle from the name, the plain picture), by whoever typed it.
   async function addLink(site, me, body) {
-    needs(me, PLACE);
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const side = body.side === 'above' ? 'above' : body.side === 'under' ? 'under' : null, who = String(body.who ?? '').trim();
     if (!side || !/^\d{1,18}$/.test(String(body.of ?? ''))) throw new Say(Sx('SaySayWhichEntityThisIsAddedTo', "Say which {entity} this is added to"));
     if (!who) throw new Say(Sx('SayTypeHandleForAnEntityThatExistsOrANameForANe0ty4', "Type @{handle} for {an entity} that exists, or a name for a new one"));
     const type = body.type === undefined || body.type === null || body.type === '' ? INCLUDE : N(body.type);
     if (!(await followTypes()).some(t => t.id === type)) throw new Say(Sx('SayThatIsNotATypeOfLinkBetweenTwoEntities', "That is not a type of {link} between two {entities}"));
+    if (type !== INCLUDE) needs(me, PLACE);                 // (whom somebody follows, mutes or blocks is theirs to press: apps/3453406.js)
     const typedNum = String(body.num ?? '').trim();
     if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say(Sx('SayTheNumberOfALinkIsAWholeNumber', "The number of {a link} is a whole number"));
     const value = String(body.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null;
-    const fresh = who.startsWith('@') ? null : await readFields({ name: who, handle: '', cover: 'far fa-at', bio: '' });
+    const fresh = who.startsWith('@') ? null : await freshEntity(me, who, body.cover);
     return write(async run => {
       const [focus] = await mench.entities(run, { id: String(body.of) }, 'id, handle');
       if (!focus) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
@@ -332,12 +335,10 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
         other = await findEntity(run, who.slice(1).split(/\s/)[0]);
         if (!other) throw new Say(Sx('SayDoesNotExistTypeANameWithoutToMakeANewEntity9cnh', "{} does not exist. Type a name without @ to make a new {entity}", (who.split(/\s/)[0])));
       } else {
-        const handle = await freeHandle(run, fresh.name);
-        const id = await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...fresh, handle }) });
-        other = { id, handle }; created = true;
+        other = await fresh.make(run, site); created = true;
       }
       if (N(other.id) === N(focus.id)) throw new Say(Sx('SayAnEntityIsNotPlacedUnderItself', "{An entity} is not placed under itself"));
-      const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other; await placing(run, me, upper.id);
+      const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other; await placing(run, me, upper.id, lower.id);
       if (CONTACT.includes(N(upper.id))) throw new Say(Sx('SayAContactIsAddedByTheMemberWhenTheySignInOrSi5jq1', "A contact is added by the {member}, when they sign in or sign up"));
       if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayServiceSecretsAreKeptInTheServersSettingsNot84gs', "Service secrets are kept in the server's settings, not on {Mench}"));
       if (value) { const no = await unique(run, N(upper.id), N(lower.id), value); if (no) throw new Say(no); }      // a value no two entities may share (apps/7660794.js)
@@ -350,6 +351,13 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     });
   }
 
+  // An entity that is made as it is added somewhere: its name is read before anything is written, and `make` writes it in the change that adds it
+  async function freshEntity(me, name, cover) {
+    if (!may(me, PLACE) && !me.makes) throw new Refuse(refused());
+    const typed = await readFields({ name, handle: '', cover: cover || 'far fa-at', bio: '' }); if (!(await coverOk(typed.cover, me))) typed.cover = 'far fa-at';
+    return { name: typed.name, make: async (run, site) => { const handle = await freeHandle(run, typed.name); return { id: N(await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...typed, handle }) })), handle }; } };
+  }
+
   // Remove one: a link between two entities, or a view. The link is removed; what it joined stays.
   async function unlink(site, me, id) {
     if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchLink', "No such {link}"));
@@ -358,7 +366,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       const [l] = await mench.links(run, { id: String(id) }, 'id, type, entity_in, entity_out, intent_in, intent_out');
       if (!l) throw new Say(Sx('SayThatLinkIsAlreadyGone', "That {link} is already gone"));
       const between = l.entity_in !== null && l.entity_out !== null && l.intent_in === null && l.intent_out === null;
-      if (between) await placing(run, me, l.entity_in); else needs(me, 'MayRemoveIntents');      // (what somebody did with an intent, a view)
+      if (between) await placing(run, me, l.entity_in, N(l.type) === INCLUDE ? l.entity_out : undefined); else needs(me, 'MayRemoveIntents');      // (what somebody did with an intent, a view)
       if (!between && !views.includes(N(l.type))) throw new Say(Sx('SayAnIntentsReferencesAreWrittenInItsTextChange6ajw', "{An intent}'s references are written in its text. Change them in the {Editor}"));
       await removeAll(run, site, me, [l.id]);
       return { ok: true, interactions: 1 };
@@ -526,5 +534,5 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return out;
   }
 
-  return { menus, entityEditor, relatedTo, saveEntity, field, createEntity, addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.removed; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
+  return { menus, entityEditor, relatedTo, saveEntity, field, createEntity, freshEntity, handleFor: name => freeHandle(q, name), addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.removed; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
 };

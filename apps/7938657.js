@@ -48,21 +48,26 @@
    Where it is a task (@AppAdds @todo), what was written in at the first step of words that is @Required says what is to be done, in the member's own words: the title is <what was picked>: <its first line>, and the rest stands
    under it. What was answered at a step of the form is no step of the task, to be checked off (asked). It lists what is still open, and what is closed (@CompletedTasks) only where that is asked for; the number beside the
    app counts what is open. Such an app is a tab of Operations: its page lists, and its form stands in a window, opened there or from a task about a home. */
-const mench = require('../interactions');
-const { may } = require('../rights');
+const mench = require('../interactions'), terms = require('./7780728'), together = require('../together');
+const { may, needs } = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const Mench = require('../engine/mench.js'), spaces = require('../spaces'), zones = require('../zones'), entities = require('../entities'), { clean } = require('./44328'), { inDays } = require('./5706747'), { LEADS, UNDER } = require('../listorder'), gives = require('../given');
 const ID = require('../ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('../listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
-const SHOWS = require('../numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm' });
+const SHOWS = require('../numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm', name: 'CharactersInTheNameOfAField', about: 'CharactersInADescription', fields: 'FieldsOfANewApp' });
 const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes', applaw: 'law' };      // what a line says, by the handle its first entity was born with
 const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'CompletedTasks'];
 const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
+// what a field of a new app can hold (the menu @AppAsks, apps/6287.menus.js), by what the step that asks for it references: an id, or the handle one was born with
+const HOLDS = { text: [ID.TEXT], number: [ID.NUMBER], date: [ID.DATE], url: [ID.URL], choice: [ID.SINGLE], several: [ID.MULTI], listing: [ID.TEXT, 'GenieActivated'], photo: [ID.FILE] };
 const KEPT = 15000;                                          // for how long what an app says of its page is kept before it is read again
 const WAITS = 300;                                           // how many that wait for a checkout are looked at in one turn, the newest first
 const LONG = 120;                                            // a title is no longer than this: of a longer first line it says how it begins, and all of it stands under it
 const givesWork = (d, t) => !!t.todo && d.adds.some(x => x.sign === '@' && x.id === t.todo);      // whether what is written with its form is a task
 
 /* ---------- pure ---------- */
+const oneOf = name => { const at = name.lastIndexOf(' ') + 1; return name.slice(0, at) + terms.one(name.slice(at)); };      // one of what an app lists: Idea, of Ideas
+// a name as a handle or a hashtag: its words run together, each with a capital, without accents
+const camel = v => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('');
 // a member's words as they are put into an intent: a sign before a name is kept apart from it, so that none of them is a reference
 const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 /** What a member wrote of something that is to be done, as a title and what stands under it @param {any} v @returns {{ title: string, rest: string[] }} */
@@ -112,7 +117,7 @@ const ASKED = new Set(['pick', 'picks', 'counts', 'choice', 'several', 'number',
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`) and one again (`change`), the words of one as its writer has them (`source`), which entities
     are files (`IS_FILE`) and where each opens (`files`), and where an app is (`placeOf`) */
-module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, byWhom, laws = null, moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, home = () => 0, byWhom, laws = null, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
   /* ---------- the apps that are said on Mench ---------- */
@@ -129,7 +134,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
       const limits = new Map(); for (const l of pages.length ? await mench.links(q, { type: LIMITS, intent_in: pages.map(p => p.id) }, 'intent_in, entity_in, type') : []) limits.set(N(l.intent_in), [...(limits.get(N(l.intent_in)) || []), { id: N(l.entity_in), any: N(l.type) === ID.INCLUDES_ANY }]);
       for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, limits: limits.get(p.id) || null }); }
       const text = JSON.stringify([...out].map(([b, d]) => [b, d.app.handle])); Object.assign(held, { at: Date.now(), all: out, pages: ids });      // (pages: every intent that says a page, one that no longer counts too)
-      if (text !== held.text) { const first = !held.text; held.text = text; if (!first) moved(); log('[apps] said on Mench: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
+      if (text !== held.text) { const first = !held.text; held.text = text; moved(first); log('[apps] said on Mench: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
       return out;
     })().finally(() => { held.run = null; });
   }
@@ -251,7 +256,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: may(me, 'MayChangeIntents') || (!!me && N(d.app.creator) === N(me.id)) || undefined, title: title.trim(), about: about.join('\n').trim(), ...shown, columns: heads(lines.columns), rows: lines.rows, more: lines.more, pending, settled, buttons: opened };
   }
   async function buttonsOf(d, me) {
-    const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY(me), given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body')} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
+    const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY(me), given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body', me)} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
     await pub.titled(q, [...ps.values()]);
     for (const b of d.buttons) { const p = b.sign === '#' && ps.get(b.id), u = b.sign === '@' && us.get(b.id); if (p) out.push({ name: b.words || p.title || '#' + p.hashtag, href: '/' + p.hashtag }); else if (u) out.push({ name: b.words || u.name, cover: u.cover, href: placeOf(u.born, u.handle) || '/@' + u.handle }); }
     return out;
@@ -327,6 +332,34 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, day: due.get(N(c.id)) || '', by: c.author ? c.author.name || c.author.handle : '', who: N(c.author && c.author.id), time: c.time, about: about.get(N(c.id)) || [] }));
   }
 
+  /* ---------- a new one ---------- */
+  /** GET /api/app: what the window that makes a new app needs @param {any} me */
+  const offers = async me => { needs(me, 'MayMakeApps'); return { ok: true, name: SHOWS.name, about: SHOWS.about, fields: SHOWS.fields, spaces: (await spacesApp.brief(me)).filter(p => !p.archived).map(p => ({ handle: p.handle, name: p.name })) }; };
+  /** POST /api/app { make: { name, handle, cover, about, title, space, fields: [{ name, kind, optional, options }] } }: a new app, as whoever makes it (@MayMakeApps), all of it or none: its entity, placed under @apps;
+      an intent for each thing its form asks; and the one that says what its page shows. It lists the intents that reference it. `space`: it is for that space alone @param {any} site @param {any} me @param {any} said */
+  async function make(site, me, said = {}) {
+    needs(me, 'MayMakeApps'); const line = (v, most = SHOWS.name) => inert(String(v ?? '').replace(/\s+/g, ' ')).slice(0, most), name = line(said.name), about = line(said.about, SHOWS.about), X = String(said.handle || '').replace(/^@/, '').trim() || camel(name).slice(0, 30);
+    if (name.length < 2) throw new Say(Sx('SayGiveTheAppAName', "Give the {app} a name")); if (!/^[A-Za-z0-9]{2,30}$/.test(X) || !/[A-Za-z]/.test(X)) throw new Say(Sx('SayTheHandleOfAnAppIsLettersAndDigits2To30OfThe0hnd', "The {handle} of {an app} is letters and digits, 2 to 30 of them, with at least one letter"));
+    const space = said.space ? (await spacesApp.brief(me)).find(p => !p.archived && low(p.handle) === low(said.space)) : null; if (said.space && !space) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    const fields = (Array.isArray(said.fields) ? said.fields : []).slice(0, SHOWS.fields).map(f => { const kind = String((f && f.kind) || ''), label = line(f && f.name), picks = kind === 'choice' || kind === 'several'; if (!Object.hasOwn(HOLDS, kind)) throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
+      if (!label) throw new Say(Sx('SayGiveEveryFieldAName', "Give every field a name")); const options = picks ? [...new Set(String(f.options || '').split(/[,\n]/).map(o => line(o)).filter(Boolean))].slice(0, SHOWS.fields) : []; if (picks && options.length < 2) throw new Say(Sx('SayWriteWhatCanBeAtLeastTwoWithACommaBetweenThe7jrk', "Write what {} can be, at least two, with a comma between them", label));
+      return { label, kind, options, need: !f.optional }; });
+    if (fields.filter(f => f.kind === 'listing').length > 1) throw new Say(Sx('SayAListingCanBeAskedForOnceInAnApp', "{A listing} can be asked for once in {an app}")); if ((await mench.entities(q, { named: X }, 'id')).length || await born.typedOf(q, X)) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", X));      // (an entity born with it goes by another today)
+    const ids = await born.idsOf(q, [...Object.keys(PARTS), 'GenieActivated', 'InputsNothing', 'RequireMemberApps', 'OpenToMembersHere']), of$ = h => (typeof h === 'number' ? h : N(ids[low(h)]) || 0), known = [...Object.keys(PARTS), ...Object.values(HOLDS).flat(), ID.REQUIRED, ID.INTERACTION_CREATOR, ID.INTERACTION_TIME];
+    const today = new Map((await mench.entities(q, { id: [...new Set(known.map(of$).filter(Boolean))] }, 'id, handle')).map(u => [N(u.id), '@' + u.handle])), at$ = h => today.get(of$(h)) || ''; let interactions = 0;
+    await together(pool, async run => {
+      const lay = async (tag, title, lines) => { const r = await pub.writeOne(run, { site, me: { id: me.id }, text: [title, ...lines, ...(space ? ['', ';@' + space.handle] : [])].join('\n'), hashtag: space ? undefined : await pub.freeTag(run, tag.slice(0, 50)), trusted: true }); interactions += r.interactions || 0; return '#' + r.hashtag; };      // (one that is kept to a space has a hashtag that says nothing)
+      const entity = async (handle, called, cover, bio = '') => { interactions++; return mench.write(run, site.id, me.id, ID.ENTITY, { value: mench.entityOf({ handle, cover, name: called, bio }) }); }, place = async (list, id, by = me.id) => { if (list) { interactions++; await mench.write(run, site.id, by, INCLUDE, { entity_in: list, entity_out: id }); } };
+      const app = await entity(X, name, await spacesApp.coverOf(run, said.cover, 'far fa-cube'), about); for (const list of [apps, of$('InputsNothing'), of$('RequireMemberApps')]) await place(list, app);
+      if (of$('OpenToMembersHere')) for (const [w, called, cover] of [['See', Sx('SayOpen3uj6', "Open {}", name), 'far fa-eye'], ['Do', Sx('SayAddTo9rm9', "Add to {}", name), 'far fa-pen']]) if (!(await mench.entities(run, { named: 'May' + w + X }, 'id')).length) await place(of$('OpenToMembersHere'), await entity('May' + w + X, called, cover), home());      // whom it is open to, as this site says it of every app until an administrator says otherwise in Superpowers (apps/10957.js)
+      const asks = async (tag, f) => { const to = []; for (const [i, o] of f.options.entries()) to.push(await lay(tag + (camel(o) || i + 1), o, [])); return lay(tag, f.label, [...HOLDS[f.kind].map(at$), f.need ? at$(ID.REQUIRED) : '', ...to].filter(Boolean)); };
+      const title = await asks(X + 'Title', { label: line(said.title) || Sx('SayTitle', "Title"), kind: 'text', options: [], need: true }); for (const [i, f] of fields.entries()) f.step = await asks(X + (camel(f.label) || 'Field' + (i + 1)), f);
+      const form$ = await lay(X + 'Form', oneOf(name), [title, ...fields.map(f => f.step)]);
+      await lay(X + 'Page', about || name, [at$('AppPage') + ' @' + X, at$('AppForm') + ' ' + form$, at$('AppLists') + ' @' + X, at$('AppColumns') + ' ' + [title, ...fields.map(f => f.step), at$(ID.INTERACTION_CREATOR) + ' ' + Sx('SayWrittenBy', "Written by"), at$(ID.INTERACTION_TIME) + ' ' + Sx('SayWhen', "When")].join(', ')]);
+    });
+    log('[apps] member ' + me.id + ' made @' + X + ' in ' + interactions + ' interactions' + (space ? ', for space ' + space.id : '')); await look(true); return { ok: true, handle: X, name, interactions };
+  }
+
   /* ---------- the day of what waits for a checkout ---------- */
   /** @JobNextCheckouts: what was written for the day the next guest of a home checks out, where no stay was booked yet, gets its day as soon as one is; and what has a day follows the stay while that day is still to come:
       a guest who stays on, one who cancelled, another who comes before. The day after the choice is changed, and the day it is due where that is the same one: nothing else. As its writer, who asked for just that
@@ -350,6 +383,6 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, changed, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, form, asked, open, schedule };
+  return { look, now, changed, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, form, asked, open, schedule, offers, make };
 };
-require('../numbers').live(module.exports, { PARTS, readPage, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });
+require('../numbers').live(module.exports, { PARTS, HOLDS, readPage, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });

@@ -157,23 +157,25 @@ const LIMITS = [ID.INCLUDES_ALL, ID.INCLUDES_ANY, ID.EXCLUDES_ALL, ID.EXCLUDES_A
 // references: OFFSET 0 has the database do that. Without it the database gathers every limit on Mench first wherever it expects
 // many intents, a third of a second to show thirty of them.
 const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($L) OFFSET 0)`;
-// Who may open an intent behind a limit, besides its author and whoever may open them all: a member its work is given to or whom it names with
+// Who may open an intent behind a limit, besides its author and whoever may open them all: whoever runs it, whom it names with _@ (Admin Entity), whatever else it says; a member its work is given to or whom it names with
 // ;@ (that is what a direct or a group message is, and an AI's answer to a limited intent names whoever asked), a member placed under
 // an entity it names with ;@ (Includes Any), and a member placed under every entity it names with :@ (Includes All). "Placed under" is
 // an Include link from the group to the member, which only the group's own side writes, never a member's press. `who` is a member's
 // id, or a value of the question by its name or its number (':me', '$4').
 // An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it. Who is in which, and
 // what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
-// Whom an intent leaves out it opens to in no way, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
+// Whom an intent leaves out it opens to in no way, unless they run it, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
 // is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (links_left_out): so which leave this member out is asked once for a question.
 const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, saysOf, isRef } = require('./listed');      // what a link says without a type of its own
 const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
 const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = type => `SELECT gx.intent_in FROM mench.links gx WHERE gx.type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
   return `ARRAY(${of(ID.EXCLUDES_ANY)} AND ${at} UNION ALL ${of(ID.EXCLUDES_ALL)} GROUP BY gx.intent_in HAVING bool_and(${at}))`; };
 const GRANTED = (alias, who, id = Number(who)) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
-  return `(${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND (
-    (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w, id)})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))) OFFSET 0))`; };
+  return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND ((gr.type = ${given.RUNS} AND gr.entity_in = ${w}) OR (${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND (
+    (gr.type IN (${[given.WORK, NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w, id)})
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))))) OFFSET 0)`; };
+/** Whether a reader may read an intent, as SQL over its row `a`: it is open, it is theirs, or it opens to them. A list asks this, and never whether they may open any (readFor, below) */
+const READABLE = (me, a = 'p') => `(${OPEN.replace('p.id', a + '.id').replace('$L', `'{${LIMITS}}'::bigint[]`)}${me && me.id ? ` OR ${a}.creator = ${Number(me.id)} OR ${GRANTED(a, me.id)}` : ''})`;
 
 // Who may see a file. A photo, a video or a voice note is an entity of its own, and open to everyone it would be listed under
 // @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open an intent
@@ -214,10 +216,10 @@ const LEGEND = { stats: ID.STATS, nodes: ID.NODES, links: ID.LINKS, removal: ID.
   emailUs: ID.EMAIL_US,                                             // each site's own address is the value of the link that places it under @EmailUs
   entityMenu: ID.ENTITY_MENU, intentMenu: ID.INTENT_MENU, entityOrder: ID.ENTITY_ORDER, intentOrder: ID.INTENT_ORDER,      // the two menus, and which of their entries opens first
   evenEmpty: ID.EVEN_EMPTY,                                           // @ShowEvenifEmpty: entries offered with nothing in them, to whoever can add to them
-  followings: ID.FOLLOWINGS, followers: ID.FOLLOWERS, replies: ID.REPLIES, references: ID.REFERENCES }; // entries of those menus that are lists of types in their own right
+  followings: ID.FOLLOWINGS, followers: ID.FOLLOWERS }; // entries of the first that are lists of types in their own right
 // The entities whose names the interface borrows. Each is kept by its id on Mench, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
-const WORDS = { ...ID.WORDS, Leads: 0, NewNotePublic: 0, NewNoteJustMe: 0, ArchivedInteractions: 0, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, slide: 0, tree: 0, AISources: 0, CheckAnswer: 0, PhonesToTell: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarKinds: 0, LoopViewKinds: 0, TaskDueGroups: 0, AIBudgetWeekly: 0, AIAppBudget: 0, AIModelBudget: 0, BackgroundView: 0, AIRanking: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AINeverSend: 0, AIBudgetAnswer: 0, AILoopEvery: 0, BestAnswer: 0, FailedAnswer: 0, CachedInputTokens: 0, Auto: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { ...ID.WORDS, Leads: 0, NewNotePublic: 0, NewNoteJustMe: 0, ArchivedInteractions: 0, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, slide: 0, tree: 0, AISources: 0, CheckAnswer: 0, PhonesToTell: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, NextIntents: 0, DefaultMenu: 0, CustomizeMenu: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarKinds: 0, LoopViewKinds: 0, TaskDueGroups: 0, AIBudgetWeekly: 0, AIAppBudget: 0, AIModelBudget: 0, BackgroundView: 0, AIRanking: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AINeverSend: 0, AIBudgetAnswer: 0, AILoopEvery: 0, BestAnswer: 0, FailedAnswer: 0, CachedInputTokens: 0, Auto: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   ConnectorRequestScope: 0, AppViews: 0, LeftMenu: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, Today: 0, HomeFile: 0, ListingStudio: 0, GenieScorecard: 0, YourStay: 0, Upsells: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, ListingEditor: 0, ListingsByTag: 0, Upcoming: 0, ExchangeRates: 0, GuestWants: 0, SkillFacts: 0, Expenses: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, Operations: 0, Financials: 0, GenieHome: 0, HostReports: 0, PaceReport: 0, OccupancyGoal: 0, Reconciliation: 0, AutomaticBilling: 0, BillingDetails: 0, Inventory: 0, InventoryReport: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesShow: 0, ConversationSummary: 0, CalendarViews: 0, CalendarSettings: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ReleasedOn: 0, RetiredOn: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, PMSImporter: 0, ConnectorPermissions: 0, PMSConnections: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSProofs: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenLinks: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesGroupBy: 0, MessagesByProperty: 0, MessagesByKind: 0, DownloadMyData: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, RecentlyCreated: 0, Credentials: 0, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, SourceDuplicates: 0, HomeTree: 0, LearnMore: 0 };
 // The fields of an interaction. Mench lists them under @Interactions, each an entity with its own name and icon; this says which
 // column of an interaction each of those entities stands for. History shows the fields Mench lists, in Mench's order.
@@ -250,12 +252,13 @@ async function contentPulse() {
 }
 const homeMemo = new Map();                                   // site id -> { cp, feed, at }; the first batch of a home page's intents
 const homeRead = new Map();                                   // site id -> the site, and when its home was last read
+const visitorsFeed = site => reader.run({ me: null }, () => api.feed(site));      // what is kept of it goes to whoever comes next, so it is what a visitor may read, whoever asked first
 async function homeFeed(site, before) {
   if (/^\d{1,18}$/.test(before || '')) return api.feed(site, before);          // the batches after the first are read as asked
   const cp = await contentPulse(), h = homeMemo.get(site.id);
   homeRead.set(site.id, { site, at: Date.now() });
   if (h && h.cp === cp) return h.feed;
-  const feed = await reader.run({ me: null }, () => api.feed(site));      // kept for everybody, so it is read as a visitor reads it: what is one member's own (what they may change of an intent) stands on no page of another
+  const feed = await visitorsFeed(site);
   homeMemo.set(site.id, { cp, feed, at: Date.now() });
   return feed;
 }
@@ -268,7 +271,7 @@ async function warmHomes() {
     if (Date.now() - r.at > 3600000) { homeRead.delete(id); continue; }
     const h = homeMemo.get(id);
     if (h && h.cp === cp) continue;
-    const feed = await api.feed(r.site); homeMemo.set(id, { cp, feed, at: Date.now() });
+    const feed = await visitorsFeed(r.site); homeMemo.set(id, { cp, feed, at: Date.now() });
     if (r.site.homeKind === 'tree') await api.forest(r.site).catch(() => {}); if (r.site.homeKind === 'genie') await genieHome.page(r.site).catch(() => {});
   }
   return '';
@@ -771,8 +774,8 @@ const legend = () => made('the legend', legendRead);
 let toldHeld = { of: null, by: null, every: { v: '', text: Buffer.alloc(0) }, own: new Map(), parts: '' };
 async function toldNow() {
   const l = await legend(), by = pageparts.said(); if (toldHeld.of === l && toldHeld.by === by) return toldHeld;
-  const as = (text, long) => ({ v: pageparts.version(text).slice(0, long), text: Buffer.from(text) }), { every, own } = pageparts.told(l, [...Object.values(l.tabs.rows), ...l.saidApps.filter(x => !x.law).map(x => x.born)]), its = new Map([...own].map(([id, x]) => [id, as('tell(' + JSON.stringify(x) + '); ', 6)]));
-  return (toldHeld = { of: l, by, every: as('window.MENCH_WORDS = ' + JSON.stringify(every) + ';\n', 10), own: its, parts: JSON.stringify({ ...by, t: Object.fromEntries([...its].map(([id, x]) => [id, x.v])) }) });
+  const as = (text, long) => ({ v: pageparts.version(text).slice(0, long), text: Buffer.from(text) }), { every, own } = pageparts.told(l, [...Object.values(l.tabs.rows), ...l.saidApps.filter(x => !x.law).map(x => x.born)]), its = new Map([...own].map(([id, x]) => [id, as(pageparts.asCode.own(x), 6)]));
+  return (toldHeld = { of: l, by, every: as(pageparts.asCode.every(every), 10), own: its, parts: JSON.stringify({ ...by, t: Object.fromEntries([...its].map(([id, x]) => [id, x.v])) }) });
 }
 const codeAt = (id, told) => pageparts.address(id) + (told && told.own.has(id) ? '-' + told.own.get(id).v : '');      // where a page asks for the code of an app: by its version, and that of what it is told
 async function legendRead() {
@@ -998,11 +1001,11 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
   // which of these offer the reader a new version of an intent of theirs (apps/7723500.js)
   const offered = asker && asker.id && !asker.viaKey && ids.length ? await aiEdit.offers(asker, ids.map(Number)).catch(() => new Map()) : new Map();
-  // the intents by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words
+  // the intents by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words to whoever may read them
   const quoting = new Map();
-  if (ids.length) for (const x of await q(`SELECT l.intent_in, p.hashtag, ${TITLE('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
+  if (ids.length) for (const x of await q(`SELECT l.intent_in, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
       JOIN mench.intents o ON o.id = l.intent_in JOIN mench.entities u ON u.id = p.creator
-      WHERE l.intent_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${OPEN.replace('$L', '$3')} ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [ids, T.next, LIMITS])) {
+      WHERE l.intent_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${READABLE(asker)} ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [ids, T.next])) {
     const k = String(x.intent_in), l = quoting.get(k) || [];
     if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
     quoting.set(k, l);
@@ -1218,9 +1221,9 @@ const api = {
     }
     if (kind !== 'entities') {
       const [{ n }] = await mench.intents(q, { if: `lower(p.hashtag) LIKE '%' || :low || '%'`, given: { low } }, 'count(*) AS n');
-      const rows = await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted, u.handle AS by FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' AND $2::bigint[] IS NOT NULL ${order('p.hashtag')}`, [low, LIMITS]);
+      const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' ${order('p.hashtag')}`, [low, LIMITS]);
       const tn = await lookup(rows.map(r => r.title), []);
-      const list = rows.map(r => { const reads = r.open || r.granted || any || Number(r.creator) === mine; return { hashtag: r.hashtag, title: reads ? named(r.title || '', tn) : '', by: r.by, limited: !r.open || undefined }; });
+      const list = rows.map(r => ({ hashtag: r.hashtag, title: named(r.title || '', tn), by: r.by, limited: !r.open || undefined }));
       out.intents = { count: Number(n), taken: list.find(r => r.hashtag.toLowerCase() === low) || null, rows: list };
     }
     return out;
@@ -1593,7 +1596,7 @@ async function keys() { return keyring || (keyring = await siteKey.open({ given:
 
 /* ---------- limited intents: read only by who may read them ---------- */
 // An intent that carries any of the limits (publish.js) is read by its author and the members it names, with ;@ (Includes
-// Any) or _@ (Admin Entity), by their own entity, and by the members of the groups it names. Its words and the values on its
+// Any) or _@ (Admin Entity, whatever its limits say), by their own entity, and by the members of the groups it names. Its words and the values on its
 // links are on Mench as they read; the server gives them to those readers and to nobody else. Whoever may read
 // private values sees that it is there, and who it names, but not what it says. Who is reading is known for the whole of a request (reader
 // below), so every list that shows intents opens the ones this reader may read and no others.
@@ -1628,7 +1631,7 @@ async function readFor(rows, me) {
 const bodiesFor = async (rows, me) => (await readFor(rows, me)).bodies;
 // one intent's words for the server's own use on a reader's behalf (an AI asked by them, the editor of its author)
 const bodyFor = async (row, me) => (await bodiesFor([row], me)).get(String(row.id));
-pub.limitWith({ limits: LIMITS });
+pub.limitWith({ limits: LIMITS, reads: READABLE });
 
 /* ---------- values no list shows ---------- */
 // A link's value is shown by every list of links, except these: a member's email and phone (by their field), what a member keeps
@@ -1657,11 +1660,13 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
     kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
 })).fields;
-const { isMark } = require('./apps/3541686.own');
+const { isMark, MARK } = require('./apps/3541686.own');
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request): a Follow's, but where it only names what the
 // Follow is for, what a private field says of somebody, and what is noted beside an intent on a private list (listed.js). A member's own mark on a conversation (done, starred,
 // snoozed) is among them: whoever it is with is not told
 const hiddenValue = r => !!r && ((Number(r.type) === social.TYPE.follow && !isRef(r.value)) || isMark(r.value) || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)) || (Number(r.type) === LISTED && privateValues.fields.has(Number(r.entity_out))));
+// The same in SQL, of the link `a`, once privateFields() was read: what no search through the values of a list may find (apps/3898679.listbar.js)
+const HIDDEN_VALUE = (a = 'l') => { const own = `'{${[...SECRET_FIELDS, ...privateValues.fields]}}'::bigint[]`; return `((${a}.type = ${Number(social.TYPE.follow)} AND coalesce(${a}.value, '') !~ '^@[0-9]+$') OR coalesce(${MARK(a + '.value')}, false) OR coalesce(${a}.entity_in, 0) = ANY(${own}) OR (${a}.type = ${LISTED} AND coalesce(${a}.entity_out, 0) = ANY(${own})))`; };
 // The fields placed under @PrivateValues themselves. What one says of somebody (their Default AI, what an email was stopped for, the rate they
 // are paid) is no place they stand under: no list of what is above or under an entity shows it
 const listedPrivate = async () => { await privateFields(); return privateValues.listed; };
@@ -1704,6 +1709,10 @@ const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({
 // Who is signed in: the cookie of a sign-in, on one site, and signing out of that site everywhere (apps/4269.session.js)
 const rights = require('./rights')({ q, admins: ADMINS, realPeople, lent: id => byLink.has(id) });      // who may take a key action of the site, as Mench says it
 const byWhom = async () => [HOME.id, ...(await rights.who('MayChangeIntents'))], bosses = () => rights.who('MayRunEverySpace');      // whose intents the site works by (its rules, its skills, what an app with no code shows): its own, and those of whoever may change any intent
+// ...and whom everything else is open to (apps/10957.js): what each address does (DOORS) and gives (READS), and the app it is the doing of
+const whoMay = require('./apps/10957'), openTo = whoMay({ q, pool, home: () => HOME.id, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, appOf: at => appAt(at), log: line => console.log('[rights] ' + line),
+  things: () => [...[...DOORS].map(([at, d]) => ({ kind: 'Do', at, most: d.who })), ...[...READS].map(([at, r]) => ({ kind: 'See', at, most: r.who === 'known' ? 'member' : r.who })),
+    ...[...saidApps.now().keys()].flatMap(b => [{ kind: 'Do', at: 'app/' + b, most: DOORS.get('app').who }, { kind: 'See', at: 'app/' + b, most: READS.get('app').who }])] });      // (each app whose page is said on Mench, by its own name)
 const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.of, kept, pool, q, sign, letIn: (...a) => byLink.stands(...a) });
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 Object.assign(api, require('./apps/33292')({ LEGEND, asWord, legend, q, quiet, typesNow, under }));      // Stats
@@ -1749,7 +1758,8 @@ const profiles = require('./apps/42145')({ q, pub, under, unique: uniqueOr, cont
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list),
   wrong: async (field, value, name) => field === Number(await born.idOf(q, harness.BORN.quiet)) ? harness.quietWrong(value, name) : '',      // a value its field cannot be read by, beyond its type
   // a site's left menu, in its profile: whether the reader may change it, and what it holds. It is changed in the Left Menu window (apps/3904759.js), not here
-  menu: { type: async () => born.idOf(q, 'DataMenuApps'), of: (run, me, u) => siteMenuSaid(me, u) } });      // dynamic profiles: the fields Mench asks of an entity (a member's contact and the old service secrets are shown, never changed)
+  // and the menu every page of an entity, or of an intent, has where nobody chose one for it, in the profile of @Entities and of @Intents (apps/31916.js)
+  menus: [{ type: () => born.idOf(q, 'DataMenuApps'), of: (run, me, u) => siteMenuSaid(me, u) }, { type: () => born.idOf(q, 'DataPageMenu'), of: (run, me, u) => pageMenu.said(me, u) }] });      // dynamic profiles: the fields Mench asks of an entity (a member's contact and the old service secrets are shown, never changed)
 // What takes its name from an entity, and what says it: whoever renames it is shown them, and changes them with it
 const related = require('./apps/31912.related')({ q, pool, pub, home: HOME.id, realPeople, hidden: async l => { await privateFields(); return hiddenValue(l); }, log: m => console.log('[related] ' + m),
   saying: birth => (saidOf().get(birth) || { n: 0 }).n, saidAs: birth => [...(saidOf().get(birth) || { keys: [] }).keys], file: () => IS_FILE() });
@@ -2030,7 +2040,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   bareKeys: async () => (await pms.bare(q)).length,      // what connections hold and does not lie locked
   privates: async () => ({ id: await born.idOf(q, 'PrivateValues').catch(() => 0), fields: (await privateFields()).size }),
   words: () => ({ want: SAYS.want ? SAYS.want.words.length : 0, held: SAYS.ids.size, lists: SAYS.want ? SAYS.want.lists.length : 0 }),
-  skills: () => engine.health(), lacking: () => born.lacking().filter(h => !Object.keys(tray.waits).some(w => w.toLowerCase() === h)),
+  skills: () => engine.health(), lacking: () => born.lacking().filter(h => !whoMay.optional(h) && !Object.keys(tray.waits).some(w => w.toLowerCase() === h)),
   // (an icon is the cover of the entity born @Icon and its name; the magnifying glass alone was born @IconMagnifier, as page/icons.js has it)
   icons: async () => { const born = name => name === 'search' ? 'IconMagnifier' : 'Icon' + name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(''), code = pageparts.code();
     const w = (await legend()).words, want = [...new Set([...code.matchAll(/\bicon\('([a-z][a-z0-9-]*)'/g)].map(m => born(m[1].replace(/-on$/, ''))))]; return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },
@@ -2137,7 +2147,8 @@ const sets = require('./apps/7931624')({ q, made, works: {
   TextTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.texted(x.site, x.request) },
   EmailWhoCanConnectItNow: { needs: ['site', 'built'], does: x => connectorTell.built(x.site, x.built) },
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) },
-  BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) }      // (waited for: what a payroll paid is finished by the time it says that it was paid)
+  BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) },      // (waited for: what a payroll paid is finished by the time it says that it was paid)
+  EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) }
 } });
 const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms,
   // what a step of a workflow does in its member's name, each as they would by hand (apps/5706747.js)
@@ -2196,7 +2207,7 @@ const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANT
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), listedOn: a => ai.listedOn(a) }, context,
   fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m), spaces: me => spaces.told(me) });
 // ...and whoever asks for it erased
-const erasing = require('./apps/7663199.erase')({ pool, q, after: (...a) => sets.after(...a), home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), lent: id => byLink.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
+const erasing = require('./apps/7663199.erase')({ pool, q, after: (...a) => sets.after(...a), home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), mayErase: () => rights.who('MayEraseEntities'), lent: id => byLink.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
   connections: { remove: (me, handle) => pms.remove({ id: HOME.id }, me, { connection: handle, confirmed: true }) }, files: media, reached: async id => (await contactsOf(EMAIL, id)).length > 0, tell: (id, { subject, text, site = HOME }) => writeTo(id, { kind: 'safety', subject, text, site }),
   moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
@@ -2295,7 +2306,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 const linkValues = require('./apps/7686812')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 // The fields of an intent (apps/4592.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
-const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
+const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, limited: async id => (await limitedOf([id])).has(String(id)), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
   write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
   again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./apps/7688806')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, REMOVAL: pub.REMOVAL,
@@ -2336,15 +2347,13 @@ const menuTabs = () => made('the apps that stand for their tabs', async () => { 
 const MENU_STEPS = { own: 'MayChangeTheirWholeMenu', space: 'MayChangeTheirSpacesMenu', site: 'MayChangeTheirSitesMenu' };
 // an intent has no picture of its own: a hashtag, or the picture of the AI model it references
 const { calledBy } = require('./apps/7697939');      // an intent by its hashtag, or by its title where that says nothing
-const menuIntents = { cover: `(SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
-    JOIN mench.entities a ON a.id = m.entity_in WHERE m.type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`,
-  may: (me, limits = '$2') => OPEN.replace('$L', limits) + (me && me.id ? ` OR p.creator = ${Number(me.id)} OR ${GRANTED('p', Number(me.id))}` : '') };
+const menuCover = `(SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
+    JOIN mench.entities a ON a.id = m.entity_in WHERE m.type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`;
 const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, 'MayChangeMenus'), may: (step, me) => rights.may(me, MENU_STEPS[step]),
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: async id => { const u = await memberAs(id); return u && { ...u, ...(await rights.of(id)) }; }, bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
-  intents: (menus, me) => q(`SELECT l.id, l.type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body')} AS title, ${menuIntents.cover} FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
-    WHERE l.entity_in = ANY($1::bigint[]) AND l.type IN (${T.pin}, ${ID.BLOCK}) AND l.entity_out IS NULL AND l.intent_in IS NULL AND (${menuIntents.may(me)}) ORDER BY ${listOrder.LEADS('l')}`, [menus, LIMITS]),
-  intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: menuIntents.may(me, ':limits'), given: { limits: LIMITS } }, `p.id, p.hashtag, ${TITLE('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuIntents.cover}`))[0] || null,
+  intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, type: [T.pin, ID.BLOCK], entity_out: mench.NONE, intent_in: mench.NONE, if: READABLE(me) }, `l.id, l.type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
+  intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuCover}`))[0] || null,
   // what an intent or an entity in a menu opens on, itself or an app (apps/3904759.pins.js)
   pins: require('./apps/3904759.pins')({ opensOn, led: ids => merging.mergedInto(ids), bare: viewless,
     entities: ids => made('the entities in left menus ' + ids.join(), async () => new Map((await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(u => [Number(u.id), u]))),
@@ -2352,12 +2361,12 @@ const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands:
     fit: async (a, kind, id, me) => kind === 'entity' ? (a.only === 'space' ? !!me && (await spaces.of(me)).in.has(id) : a.only === 'person' ? !!me && id !== me.id && await isMember(id) : true)
       : (!a.needs || (await mench.links(q, { intent_in: id, entity_in: a.needs, type: T.mention }, '1', '', 1)).length > 0) && (a.only !== 'sheet' || await maySheet(me, (await mench.intents(q, { id }, 'id, creator'))[0])) }) });
 // one a pin in a menu leads to, by its name, where whoever asks may read it: { id }, or null
-async function findFor(kind, name, me) { return (await (kind === 'intent' ? q(`SELECT p.id FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND (${menuIntents.may(me)})`, [name, LIMITS]) : mench.entities(q, { named: name }, 'id')))[0] || null; }
-// what the profile of a site says of its left menu: { site, may, apps, widgets }, how many it holds. Null for an entity that is no site
+async function findFor(kind, name, me) { return (await (kind === 'intent' ? mench.intents(q, { named: name, if: READABLE(me) }, 'p.id') : mench.entities(q, { named: name }, 'id')))[0] || null; }
+// what the profile of a site says of its left menu: { site, may, on, apps, widgets }, how many it holds. Null for an entity that is no site
 async function siteMenuSaid(me, u) {
   const site = (await loadSites()).find(x => Number(x.id) === Number(u.id)); if (!site) return null;
   const at = { ...site, id: Number(site.id), host: hostsOf(site)[0] || '' }, h = await leftMenus.has(at, { me: 'all' });
-  return { site: site.handle, may: (await leftMenus.rights(at, me)).site, apps: h.rows.filter(r => r.what === 'app').length, widgets: h.widgets.filter(w => w.on).length };
+  const apps = h.rows.filter(r => r.what === 'app').length; return { site: site.handle, may: (await leftMenus.rights(at, me)).site, on: apps > 0, apps, widgets: h.widgets.filter(w => w.on).length };
 }
 // What there is to go to by its name, of what a search finds: the people, the spaces, and the listings, guests and reservations of the
 // booking systems its reader connected; then intents. The other entities (the site's own words, types of link, fields) stay with
@@ -2375,8 +2384,8 @@ async function menuFind(site, me, text) {
 // Close at hand, to pin with nothing typed: the spaces the member is in, and the intents they opened last
 async function menuNear(site, me) {
   const how = await spaces.of(me), p = await spaces.now(), mine = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
-  const seen = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
-      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $1 OR ${GRANTED('p', '$1', me.id)}) ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen, LIMITS]), bare = await viewless('intent', seen.map(x => x.id));
+  const seen = await q(`SELECT p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
+      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen]), bare = await viewless('intent', seen.map(x => x.id));
   return { ok: true, found: [...mine.map(t => ({ key: '@' + t.handle, name: t.name, cover: t.cover || '', pin: 'entity', space: t.people.size })), ...seen.filter(x => x.title && !bare.has(Number(x.id))).slice(0, 12).map(x => ({ key: '#' + x.hashtag, name: calledBy(x.hashtag, x.title), pin: 'intent', about: x.title }))] };
 }
 // What the field of the menu that pulls up on a phone finds (page/wholemenu.js): apps, then people, spaces and listings, then intents
@@ -2404,9 +2413,9 @@ const widgetRows = {
     await pub.titled(q, rows); trend.at = Date.now(); trend.rows = rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag, count: r.n }));
     return trend.rows;
   },
-  recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
-      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$3')} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen, LIMITS]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
-  recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(*) OVER ()::int AS total FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+  recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
+      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
+  recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body', me)} AS title, count(*) OVER ()::int AS total FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save, opensAny(me)]); await pub.titled(q, rows);
     return { total: rows.length ? rows[0].total : 0, rows: rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })) }; },
   // the member's open tasks that have a due date, the soonest first
@@ -2437,9 +2446,15 @@ async function widgetsFor(site, me) {
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
 const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), mates: (me, list) => spacesApp.mates(me, list), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
-const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
+const { IMPORTED, importedNames, importedBy, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, pms, pool, portfolio, present,
   privateFields, privateValues, q, quietEntities, slowPool, social, viewless }); Object.assign(api, searchApp);      // Search
+// The names that begin as was typed, for whoever may be offered them. among: SQL that keeps to some of them
+const suggested = async (sign, typed, me, among = '') => pub.suggest(q, sign, typed, me, { reads: READABLE(me), names: [...given.TYPES(), NAMED], among: among + (sign === '#' ? await social.unheard(me) : await social.unmet(me, 'u', typed)), skip: quietEntities('u', typed, me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS),
+  rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined });      // (whom they blocked, and who blocked them, is not among them; after: a skill of an app, behind what people wrote)
+// The line over each list on the page of an entity and of an intent: what its words find there, and what it adds (apps/3898679.listbar.js)
+const listBar = require('./apps/3898679.listbar')({ q, pub, idsOf: born.idsOf, runs: changesEntity, led: me => [...spaces.stand(spaces.held(), me.id).runs], makes: me => mayMakeEntities.make(me), once: async me => { if (!may(me, 'MayGoPastLimits') && await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw manyChanges(); },
+  manage, social, fields, write: (...a) => writeIntent(...a), importedBy, reads: me => READABLE(me), suggest: suggested, as: asApp });
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
@@ -2500,9 +2515,9 @@ const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });   
 const listingEditor = require('./apps/3900242.editor')({ q, pub, pms, portfolio, born });      // Editor, a tab of Listings: many listings changed at once, at their PMS
 // The apps that have no code of their own: what each shows is said by an intent on Mench (apps/7938657.js), Order Supply and Request Fix among them. An intent written with one is written as any other: what it sets off follows
 const genieLaw = require('./apps/9347229')({ q, born, byWhom, ai, pub, log: m => console.log(m) }), manyLaws = require('./apps/9347229.many')({ q, pool, pub, born, changed: () => genieLaw.changed(), log: m => console.log(m) });      // Genie Law: the law of short-term rentals, place by place
-const saidApps = require('./apps/7938657')({ laws: genieLaw, q, born, pub, spacesApp, homes, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text, guest) => (guest ? writeAsGuest(site, me, text) : writeIntent(site, me, { text }, { formed: true })),
+const saidApps = require('./apps/7938657')({ laws: genieLaw, q, pool, home: () => HOME.id, born, pub, spacesApp, homes, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text, guest) => (guest ? writeAsGuest(site, me, text) : writeIntent(site, me, { text }, { formed: true })),
   change: (site, me, id, text) => pub.publish(pool, q, { site, me, text, edit: id, trusted: true }), source: (...a) => api.sourceRead(...a), files: ids => filesAmong(ids), IS_FILE,
-  placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, moved: () => kept.forget('the legend'), log: m => console.log(m) });
+  placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, moved: first => { if (!first) kept.forget('the legend'); kept.forget('whom each thing of the site is open to'); }, log: m => console.log(m) });
 /* What a member can report from a task that names a home, such as its cleaning: the home as the forms know it (apps/3900242.homes.js), and those of the apps under @TaskReports that take a report of it from them (Inventory, where something is
    set there). Nothing where the task names none of the homes they look after, or none of these apps is theirs, as in a company that does not work with them */
 const REPORTS = { fix: (me, home) => saidApps.takes(me, 'fix', home), supplyorders: (me, home) => saidApps.takes(me, 'supplyorders', home), expenses: (me, home) => expenses.takes(me, home), inventory: (me, home) => inventory.takes(me, home) };
@@ -2611,13 +2626,16 @@ async function fileEntity(site, me, kept) {
 }
 // The files among these entities: id → { handle, url, kind }.
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.intent asked for one intent to open where it stands, with the intents inside it (apps/7766231.js)
-const COUNTS_ONLY = '\u0000counts';                         // api.entity and api.intent asked for their menu's counts alone (a glance)
+const COUNTS_ONLY = '\u0000counts', EVERY_LIST = '\u0000every';                         // api.entity and api.intent asked for their menu's counts alone (a glance); and for every list their page could show
+// which lists the page of an entity and of an intent shows, and who says so (apps/31916.js)
+const pageMenu = require('./apps/31916')({ q, pool, under, owns: changesEntity, Say: pub.Say, Refuse: pub.Refuse, moved: () => { beat.at = 0; }, log: line => console.log(line),
+  pages: { entity: (site, me, name) => api.entity(site, name, me, EVERY_LIST), intent: (site, me, name) => api.intent(site, name, me, EVERY_LIST) } });
 // what several models answered to one intent, side by side, and lined up by one press (apps/7880240.js)
 const agree = require('./apps/7880240')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
-Object.assign(api, require('./apps/5736771')({ context: contextApp, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
+Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named,
-  opens: () => !!(reader.getStore() || {}).all, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
-Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE,
+  opens: () => !!(reader.getStore() || {}).all, READABLE, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
+Object.assign(api, require('./apps/5736774')({ context: contextApp, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
@@ -2949,12 +2967,12 @@ function sheet(id = '') {
 const sheetAt = id => pageparts.address(id, 'css') + sheet(id).v.replace(/^[^-]*/, '');      // where a page asks for the styles of an app: by its version, and that of the colors
 const iconsV = () => { const key = stamp(ICONS); if (iconsHeld.key !== key) iconsHeld = { key, v: pageparts.version(fs.readFileSync(ICONS)) }; return iconsHeld.v; };
 // The code of the app an address opens is on its way with the page, and its styles are there before anything is drawn (page/bring.js asks for it by the same address): the home page's, an entity's, an intent's, or an app's, by its own handle and by that
-// of the tab it is opened on; an app that is nothing but its tabs opens on the first of them
+// of the tab it is opened on; an app that is nothing but its tabs opens on the first of them, and one that is said on Mench has no code to send (apps/7938657.page.js draws it)
 let byHandle = { of: null, at: new Map() };
 function codeOf(u, told, site) {
   const { views, v, needs } = pageparts.said(), legend = told && told.of, of = (legend && legend.words) || {}, all = new Set(), add = id => { if (id && v[id] && !all.has(id)) { all.add(id); (needs[id] || []).forEach(add); } };
   let first = ''; try { first = decodeURIComponent(u.pathname).split('/')[1] || ''; } catch (e) { /* a broken % names nothing */ }
-  if (byHandle.of !== of) byHandle = { of, at: new Map(Object.keys(of).map(b => [of[b].handle.toLowerCase(), pageparts.viewOf(b)])) };
+  if (byHandle.of !== of) { const said = new Set(((legend && legend.saidApps) || []).map(a => a.born)); byHandle = { of, at: new Map(Object.keys(of).map(b => [of[b].handle.toLowerCase(), pageparts.viewOf(b) || (said.has(b) ? b : '')])) }; }
   const view = h => byHandle.at.get(String(h || '').toLowerCase()), app = view(first), row = app && !views[app] && legend.tabs && legend.tree && legend.tree[String((legend.tabs.rows || {})[app]).toLowerCase()], tab = view(u.searchParams.get('tab')) || (row && row.s && row.s[0] && (pageparts.viewOf(row.s[0][0]) || row.s[0][0]));
   if (!first && site && site.homeKind === 'genie') add(views.geniehome);
   add(views[!first ? 'home' : first[0] === '@' ? 'entity' : !app ? 'intent' : views[tab] ? tab : app]);
@@ -3207,7 +3225,7 @@ function toldOfSafety(site, me, what, name, space) {
     .catch(e => console.error('[browser] member ' + me.id + ' was not emailed (' + what + '): ' + quiet(e)));
 }
 /* ---------- the doors: what is written through each address (POST), and who may go through it ----------
-   By whom they open to:
+   Who may is on Mench, where an administrator changes it (apps/10957.js, the app Superpowers). Here is how wide each was made to open, which is as wide as Mench can open it:
      anyone    whoever asks: what stands behind it sees for itself who that is
      member    whoever is signed in, a program with a member's key, and a member's loop
      here      whoever is signed in on the site itself, asking from its own pages
@@ -3278,6 +3296,7 @@ const DOORS = new Map(Object.entries({
     'pms/mailback': (site, me, body) => mailBackOf(me, body.connection, true),      // Amazon asked to keep the addresses that bounce or report an email
     payroll: (site, me, body) => payroll.act(site, me, body),
     // an administrator's own
+    superpowers: (site, me, body) => openTo.set(site, me, body),          // whom something is open to, changed (apps/10957.js)
     duplicatecontacts: (site, me, body) => dupes.submit(site, me, body).finally(() => { profileCounts.clear(); entityTwins.forget(); }),      // the groups a page confirmed, each merged as Merge does it
     'pms/act': (site, me, body) => acts.decide(me, { intent: Number(body.intent), n: Number(body.n), approve: body.approve === true, site }),
     'pms/try': (site, me, body) => pms.tryKeys(site, me, body), 'pms/take': (site, me, body, x) => pms.takeOver(site, me, { ...body, origin: cameAt(x.req) }),      // keys tried as they are pasted; and a connection nobody keeps, taken over
@@ -3291,7 +3310,7 @@ const DOORS = new Map(Object.entries({
     'inbox/act': async (site, me, body) => { const done = await inbox.act(site, me, body); if (done && done.ok && body.do === 'back') messaging.givenBack(site, me, [body.threads || body.thread].flat().slice(0, 100)).catch(e => console.error('[msg] what waits in a conversation that was given back was not answered: ' + quiet(e))); return done; }, 'inbox/summary': (site, me, body) => inbox.summarize(site, me, body), 'inbox/translate': (site, me, body) => inbox.translate(site, me, body), 'inbox/primary': (site, me, body) => inbox.setPrimary(site, me, body),
     // rentals
     'listings/genie': (site, me, body) => portfolio.setGenie(site, me, body), 'listings/mapping': (site, me, body) => mapping.act(site, me, body), 'listings/editor': (site, me, body) => listingEditor.act(site, me, body), 'people/genie': (site, me, body) => portfolio.setPeopleGenie(site, me, body), 'people/leads': (site, me, body) => leads.act(site, me, body), listingchannels: (site, me, body) => portfolio.setChannels(site, me, body),
-    licenses: (site, me, body) => (body.do === 'sync' ? portfolio.syncLicenses(site, me) : portfolio.setLicense(site, me, body)), unassign: (site, me, body) => unassign.act(site, me, body), app: (site, me, body, x) => (x.rest.length === 1 ? saidApps.add(site, me, x.rest[0], body) : undefined), inventory: (site, me, body) => inventory.act(site, me, body), reconciliation: (site, me, body) => reconcile.act(site, me, body), homefile: (site, me, body) => homeFile.act(site, me, body), pacereport: (site, me, body) => pace.act(site, me, body), expenses: (site, me, body) => expenses.act(site, me, body), directrentals: (site, me, body) => directRentals.act(site, me, body),
+    licenses: (site, me, body) => (body.do === 'sync' ? portfolio.syncLicenses(site, me) : portfolio.setLicense(site, me, body)), unassign: (site, me, body) => unassign.act(site, me, body), app: (site, me, body, x) => (x.rest.length === 1 ? saidApps.add(site, me, x.rest[0], body) : !x.rest.length && body.make ? saidApps.make(site, me, body.make) : undefined), inventory: (site, me, body) => inventory.act(site, me, body), reconciliation: (site, me, body) => reconcile.act(site, me, body), homefile: (site, me, body) => homeFile.act(site, me, body), pacereport: (site, me, body) => pace.act(site, me, body), expenses: (site, me, body) => expenses.act(site, me, body), directrentals: (site, me, body) => directRentals.act(site, me, body),
     'channels/read': async (site, me, body) => ({ ok: true, reading: body.stop ? ratingsRead.stop(me) : await ratingsRead.start(site, me, { most: body.most }) }), 'channels/task': (site, me, body) => ratingsRead.task(site, me, body),
     'geniebilling/card/start': async (site, me, body, x) => stripe(genieBilling.cardStart(site, me, body, async space => whereAsked(x.req) + await pathOf('GenieBilling', '/@' + space))), 'geniebilling/card/done': (site, me, body) => stripe(genieBilling.cardDone(site, me, body)), 'geniebilling/card': (site, me, body) => stripe(genieBilling.card(site, me, body)),
     'geniebilling/automatic': (site, me, body) => stripe(genieBilling.automatic(site, me, body)), 'geniebilling/details': (site, me, body) => genieBilling.details(site, me, body), 'geniebilling/pay': (site, me, body) => stripe(genieBilling.pay(site, me, body)), 'geniebilling/admin': (site, me, body) => stripe(genieBilling.admin(site, me, body))
@@ -3304,7 +3323,7 @@ const DOORS = new Map(Object.entries({
     'entities/many': (site, me, body) => manyEntities.many(site, me, body),      // many entities at once, from a list, by an administrator
     'pms/apps': (site, me, body) => catalogue.apps(site, me, body), 'pms/skills': (site, me, body) => catalogue.skills(site, me, body),      // many apps, or many skills of apps, by whoever may place the one and write the other
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
-    'mydata/erase': async (site, me, body, x) => { if (await backOf(site, x.req, me)) throw new pub.Refuse(Sx('SayYouAreSignedInAsSomebodyElseGoBackToYourself3v1b', "You are signed in as somebody else. Go back to yourself first")); return asApp('MyData', () => (body.back ? erasing.back(site, me, body) : erasing.ask(site, me, body))); },      // somebody asks to be erased, or takes it back (Login As asks for nobody)
+    'mydata/erase': async (site, me, body, x) => { if (await backOf(site, x.req, me)) throw new pub.Refuse(Sx('SayYouAreSignedInAsSomebodyElseGoBackToYourself3v1b', "You are signed in as somebody else. Go back to yourself first")); return asApp('MyData', () => (body.back ? erasing.back(site, me, body) : body.no ? erasing.no(site, me, body) : erasing.ask(site, me, body))); },      // somebody asks to be erased, or takes it back; whoever may says yes, or no (Login As asks for nobody)
     'fork/make': makeFork,
     tolist: (site, me, body) => asApp('SendToList', () => toList.act(site, me, body)),      // Send to a List: whom an intent could go to, who would get it, and sending it (apps/7817951.js)
     'logout/everywhere': async (site, me, body, x) => { const r = await asApp('logout', () => leaveEverywhere(site, me, body)); x.res.setHeader('set-cookie', session.out); return r; },      // on every device, on this site alone
@@ -3340,8 +3359,16 @@ function shut(who, me, req) {
   if (!me || (here && me.viaKey) || (who === 'person' && me.viaLoop)) return [401, here ? Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") : Sx('SaySignInFirst', "Sign in first")];
   return here && req.headers['sec-fetch-site'] === 'cross-site' ? [400, Sx('SayAnswerFromThisSite', "Answer from this {site}")] : null;
 }
+// ...and why what an address does or gives is shut to whoever asks, as Mench says it: what was made for fewer than it says there stays theirs
+async function closed(kind, at, most, me, req) {
+  const no = shut(most, me, req); if (no) return no;
+  const { who, name } = await openTo.of(kind, at, most); if (who !== 'given') return who === most ? null : shut(who, me, req);
+  return !me ? [401, Sx('SaySignInFirst', "Sign in first")] : rights.may(me, name) ? null : [403, rights.refused()];
+}
+// (an app whose page is said on Mench goes by its own name behind /api/app, and is opened and closed by it)
+const ownName = (first, rest) => (first === 'app' && rest.length ? 'app/' + saidApps.bornOf(rest[0]) : first);
 async function through(door, req, res, site, me) {
-  const why = shut(door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
+  const why = await closed('Do', ownName(door.name, door.rest), door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
   if (why || json415) { req.resume(); return json(res, why ? why[0] : 415, { ok: false, error: why ? why[1] : Sx('SaySendJSON175d', "Send JSON") }); }
   const no = appShut(me, appAt([door.name, ...door.rest].join('/'))); if (no) { req.resume(); return json(res, 403, { ok: false, error: no }); }
   const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), done = await door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) });
@@ -3352,7 +3379,7 @@ async function through(door, req, res, site, me) {
   return json(res, 200, done);
 }
 /* ---------- the reads: what each address gives (GET), and whom it answers ----------
-   Whom it answers:
+   Whom it answers at the most (Mench says whom it does, as with the doors):
      anyone    whoever asks, signed in or not
      member    whoever is signed in, a program with a member's key, and a loop. Anybody else is told to sign in, and a page shows its sign-in
      here      whoever is signed in on the site itself; anybody else as above
@@ -3364,6 +3391,7 @@ const told = work => Promise.resolve(work).catch(e => { if (e instanceof pub.Say
 const toldAnyhow = work => Promise.resolve(work).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }));      // (an AI's maker that does not answer is no trouble of this server)
 const some = (arg, ...keys) => Object.fromEntries(keys.map(k => [k, arg(k)]));
 const onSite = me => me && !me.viaKey ? me : null;
+const listAsked = (arg, req) => { if (arg('find')) looks(req); return { find: String(arg('find') || ''), alone: arg('alone') === '1', first: /^\d{1,18}$/.test(arg('first') || '') ? arg('first') : '' }; };
 const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); };
 const READS = new Map(Object.entries({
   anyone: {
@@ -3371,7 +3399,7 @@ const READS = new Map(Object.entries({
     me: async (site, me, arg, rest, req) => ({ entity: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
       menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), discovers: await discoveryApps.of(me.id).catch(() => ''),
       kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }),
-    app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : undefined,      // an app whose page is said on Mench (apps/7938657.js)
+    app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
     law: (site, me, arg) => genieLaw.get(site, onSite(me), arg),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },
@@ -3384,9 +3412,13 @@ const READS = new Map(Object.entries({
     },
     // entities and intents
     timeline: (site, me, arg) => api.timeline(site, me, arg), feed: (site, me, arg) => homeFeed(site, arg('before')), tofollow: (site, me, arg) => api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined),
-    intent: (site, me, arg, rest) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type')),
-    entity: (site, me, arg, rest) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type')), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
+    // (find: what is looked for in the list that is asked for; alone: that list and nothing beside it; first: the link that stands first in it, which was added just now)
+    intent: (site, me, arg, rest, req) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'), listAsked(arg, req)),
+    entity: (site, me, arg, rest, req) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'), listAsked(arg, req)), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
     tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: (site, me, arg, rest) => api.discover(site, rest.join('/'), me), document: (site, me, arg, rest) => documents.read(site, rest.join('/'), me), sheet: (site, me, arg, rest) => api.sheet(site, rest.join('/'), me),
+    // (which of these names an entity goes by today that this reader may see: a handle that a page shows leads there, page/handles.js)
+    handles: async (site, me, arg) => { const named = String(arg('name') || '').toLowerCase().split(',').filter(h => /^[a-z0-9_]{1,55}$/.test(h)).slice(0, 100);
+      return { ok: true, handles: named.length ? (await mench.entities(q, { named, ...(opensAny(me) ? {} : { if: FILE_SEEN('u', me ? me.id : 0) }) }, 'lower(u.handle) AS h')).map(u => u.h) : [] }; },
     names: (site, me, arg) => api.names(site, some(arg, 'q', 'kind'), me), glance: (site, me, arg) => api.glance(site, some(arg, 'intent', 'entity'), me), peek: (site, me, arg) => api.peek(site, some(arg, 'intent', 'entity', 'what'), me),
     mine: (site, me, arg) => social.mine(me, String(arg('ids') || '').split(',')), reports: (site, me) => social.reports(me, lookup, named, TITLE), order: (site, me, arg, rest) => told(orderRead(me, decodeURIComponent(rest[0] || ''))),
     points: async (site, me, arg, rest) => { const [u] = rest[0] ? await mench.entities(q, { named: rest[0].replace(/^@/, '') }, 'id') : me ? [me] : [];      // (a person's alone: an AI model and a site write intents too)
@@ -3400,8 +3432,7 @@ const READS = new Map(Object.entries({
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !may(me, 'MayChangeEntities') ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
-      const sign = arg('sign') === '#' ? '#' : '@', apart = sign === '#' ? await social.unheard(me) : await social.unmet(me, 'u', arg('q'));      // (whom they blocked, and who blocked them)
-      return pub.suggest(q, sign, arg('q'), me, OPEN, LIMITS, { among: (sign === '#' ? '' : among) + apart, skip: quietEntities('u', arg('q'), me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS), rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined }); },      // (after: a skill of an app, behind what people wrote)
+      const sign = arg('sign') === '#' ? '#' : '@'; return suggested(sign, arg('q'), me, sign === '#' ? '' : among); },
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '', ...iconFor(String(arg('name') || '').slice(0, 233)) }),      // a handle made from a name, free on Mench, and an icon its words ask for: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),
@@ -3422,7 +3453,7 @@ const READS = new Map(Object.entries({
     'pms/companies': (site, me, arg) => pms.companies(site, me, arg('q'))
   },
   member: {
-    superpowers: async () => ({ ok: true, ...(await rights.list()) }),      // who holds each superpower, and who may take each key action (rights.js)
+    superpowers: async () => ({ ok: true, ...(await rights.list()), open: await openTo.list() }),      // who holds each superpower, who may take each key action (rights.js), and whom everything else is open to (apps/10957.js)
     'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way); },
@@ -3460,8 +3491,9 @@ const READS = new Map(Object.entries({
     saved: (site, me, arg) => api.saved(me, arg('before')), // what the window that changes a left menu opens with; what its search finds; and which apps can open an intent or an entity
     leftmenu: (site, me, arg) => told((async () => arg('find') ? menuFind(site, me, arg('find')) : arg('near') ? menuNear(site, me) : arg('fits') ? { ok: true, fits: await leftMenus.fits(me, arg('fits')) } : leftMenus.open(await menuSite(site, arg('site')), me, { of: arg('of') || '', space: arg('space') || '' }))()),
     // what an editor opens with, and what a removal or a merge would do
-    'manage/removal': (site, me, arg) => arg('entity') || arg('intent') ? manage.removalOf(me, arg('entity') ? 'entity' : 'intent', arg('entity') || arg('intent')) : undefined, 'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
-    manage: (site, me, arg, rest) => rest[0] === 'entity' && rest[1] ? rest[2] === 'related' ? manage.relatedTo(me, rest[1], { name: arg('name'), handle: arg('handle') }) : manage.entityEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : undefined,
+    'manage/removal': (site, me, arg) => arg('entity') || arg('intent') ? manage.removalOf(me, arg('entity') ? 'entity' : 'intent', arg('entity') || arg('intent')) : undefined, 'manage/add': (site, me, arg, rest, req) => { looks(req); return told(listBar.look(onSite(me), some(arg, 'of', 'list', 'type', 'q'))); },      // what there is to add to a list, as it is typed in the line over it (apps/3898679.listbar.js)
+    'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
+    manage: (site, me, arg, rest) => rest[0] === 'entity' && rest[1] ? rest[2] === 'related' ? manage.relatedTo(me, rest[1], { name: arg('name'), handle: arg('handle') }) : manage.entityEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : rest[0] === 'menu' && rest[1] ? pageMenu.state(site, me, rest[1], decodeURIComponent(rest[2] || '')) : undefined,
     // a messaging connection's numbers, what a thread can be answered with, the numbers a new text can leave from, and the phone their calls ring on
     'msg/lines': (site, me, arg) => messaging.lines(site, me, arg('connection')), 'msg/thread': (site, me, arg) => messaging.about(site, me, arg('thread')), 'msg/froms': (site, me) => messaging.froms(site, me), 'msg/phone': (site, me) => keeps.phone(me),
     // what the connections brought in (apps/3900176.js)
@@ -3486,6 +3518,7 @@ async function readAt(path, site, me, arg, req) {
   if (!read) return none;
   if (read.who === 'known' && !me) return [401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") }];
   if ((read.who === 'member' && !me) || (read.who === 'here' && !onSite(me))) return [200, { signin: true }];
+  const kept = await closed('See', exact ? path : ownName(first, rest), read.who === 'known' ? 'member' : read.who, me, { headers: {} }); if (kept) return kept[0] === 401 && read.who !== 'known' ? [200, { signin: true }] : [kept[0], { ok: false, error: kept[1] }];
   const no = appShut(me, appAt(path)); if (no) return [403, { ok: false, error: no }];
   const out = await read.run(site, me, arg, exact ? [] : rest, req);
   return out === undefined ? none : out === null ? [404, { error: Sx('SayNotFound', "Not found") }] : [200, out];
@@ -3517,19 +3550,20 @@ async function writeAsGuest(site, who, text) {
   await sets.after('WhenAnIntentIsWritten', { site, me: who, done, sure: false }); return { ok: true, ...done };
 }
 async function writeIntent(site, me, body, how = {}) {
-  const edit = editOf(body), no = how.only ? '' : await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
+  const one = !!how.only && !how.only.adds;                  // a value changed on a line it has: nothing new is named by it (apps/4592.js)
+  const edit = editOf(body), no = one ? '' : await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
   if (!how.only && !mayIntent(me.id)) throw tooMany();
   if (await isFresh(me)) {                                   // a new account: fewer intents an hour, and fewer people named in each, written or edited
-    if (!how.formed && !how.only && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
+    if (!how.formed && !one && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
     if (!edit && !mayFresh(me.id, 'intent', MAY.freshIntents)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
   }
-  if (!how.only) await social.guard(me, body.text, edit);    // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
+  if (!one) await social.guard(me, body.text, edit);    // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
   await loopCheck(me, body.text, edit);                    // a loop says when it runs
   const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
   // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public
   // and a program that changes an intent keeps it to its readers where its words leave them out
   const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
-  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only });
+  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only, first: how.first });
   if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
   beat.at = 0;
   // what follows (apps/7931624.js): an AI model or agent it names answers it. The reader does not wait for the answer
@@ -3593,6 +3627,8 @@ async function stepOn(site, me, body) {
 async function managing(site, me, body, { rest: [what, id, verb] }) {
   const often = manyChanges;
   if (!may(me, 'MayGoPastLimits') && !mayEdit(me.id)) throw often();
+  if (what === 'menu') return pageMenu.save(site, me, String(id || ''), decodeURIComponent(verb || ''), body);      // the menu of one page, or the one every page has (apps/31916.js)
+  if (what === 'add' && !id) return listBar.add(site, onSite(me), body);      // one more in a list, from the line over it (apps/3898679.listbar.js)
   if (what === 'entity' && !id) {
     if (await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw often();      // a new account: as with its intents, fewer than later
     // every member makes entities while Mench keeps New Entity under no superpower; placing one under another is a key action

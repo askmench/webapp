@@ -34,7 +34,7 @@
       else for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); if (p && (!sel.kind || sel.kind === p.kind)) { sel.kind = p.kind; sel.items.set(p.key, p); } }
       return selBar();
     }
-    if (!sel.on || e.target.closest('#selbar, dialog, .ddmenu, .head, #nav, #tabbar, .tabs, .chips, [data-adder], .more')) return;
+    if (!sel.on || e.target.closest('#selbar, dialog, .ddmenu, .head, #nav, #tabbar, .tabs, .chips, [data-adder], [data-lbar], .more')) return;
     const row = e.target.closest(PICKABLE), p = row && pickOf(row);
     if (!row) return;
     e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
@@ -69,13 +69,7 @@
     render();
     return r;
   }
-  // Adding to the entities above or under a profile (whoever may place entities): "@handle" links an entity that exists, a name makes a new one first.
-  const adder = u => !u.adds || !given('MayPlaceEntities') ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
-    + '<input class="field" name="who" list="addsug" placeholder="' + esc(Tx('SayHandleAName56ey', "{}: @{handle}   {}: a name", W('LinkEntity'), W('NewEntity'))) + '" aria-label="' + esc(Tx('SayOr2fex', "{}, or {}", W('LinkEntity'), W('NewEntity'))) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
-    + '<select class="field" name="type" aria-label="' + esc(W('interactiontype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === LEGEND.ids.INCLUDE ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
-    + '<input class="field" name="value" placeholder="' + esc(W('interactionvalue')) + '" aria-label="' + esc(W('interactionvalue')) + '" maxlength="4000" autocomplete="off">'
-    + '<button class="btn" type="submit">' + pic('EntityAdd', 'plus') + esc(W('EntityAdd')) + '</button>'
-    + '<button class="btn line" type="button" data-newentity data-of="' + u.adds.of + '" data-side="' + u.adds.side + '">' + pic('NewEntity', 'user') + esc(W('NewEntity')) + '</button><p class="err" role="alert" hidden></p></form>';
+  // Adding by a line of its own, where a page has no list with a line over it (apps/3898679.page.js): Superpowers, which asks for a member. "@handle" links an entity that exists, a name makes a new one first.
   let addTimer = 0;
   document.addEventListener('input', e => {
     const box = e.target.closest('[data-adder] [name=who]');
@@ -126,7 +120,7 @@
       if (!r.ok) { btn.disabled = false; return say(r.error || Tx('SayThatDidNotGoThrough', "That did not go through")); }
       toast(replyWord(r.limited) + ': #' + r.hashtag);
       if ((r.asks || []).length) return go('/' + r.hashtag);      // an AI answers it: its own page opens, with the conversation above it and the answer coming in under it
-      history.replaceState(null, '', '/' + form.dataset.reply + '?links=' + encodeURIComponent(H('Quoted')) + '#links');
+      history.replaceState(null, '', '/' + form.dataset.reply + '?links=' + encodeURIComponent(H('NextIntents')) + '#links');
       render();
     } catch (err) { btn.disabled = false; say(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
   });

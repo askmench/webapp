@@ -82,6 +82,16 @@ async function whole(url) {
       const got = await src$('Heron'); assert.ok(/^@Heron \(Blue Heron\): Twelve rooms by the water$/m.test(got.text), got.text); assert.ok(/^Stands under: @Homes$/m.test(got.text) && /^Check-in: 4 pm$/m.test(got.text) && !/604/.test(got.text), 'its fields, and never a way to reach somebody: ' + got.text);
       assert.ok(/^- @Room1 \(Room 1\): Sleeps two$/m.test(got.text)); const a = got.intents.find(x => x.intent === 'Arrive'); assert.ok(/The key is in the box by the door/.test(a.words) && /Leave the lamp on/.test(a.words), 'the whole tree: ' + a.words); assert.ok(!tags(got).includes('KeyStep'), 'an intent told as part of another is not told again');
     });
+    await test('a record a connection brought in says what it stands under to who reads it, and to nobody else', async () => {
+      const HOME = 'S0000000000000e', STAY = 'S0000000000000f';
+      await entity(HOME); await entity(STAY); await entity('Nights'); await link(IN, { ui: U[HOME], uo: U[STAY] }); await link(IN, { ui: U.Nights, uo: U[STAY], v: '2' }); await intent('Boiler', 'The boiler was fixed', { at: [STAY] });
+      const theirs = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async rows => rows.map(r => ({ ...r, value: String(r.value) })), hidden: async () => hidden, says: require('./3895805.tally').SAYS,
+        imported: h => /^S[0-9a-f]{14}$/.test(h), titles: async (rows, who) => { if (who && who.reads) for (const r of rows) r.title = 'Flat 3'; } });
+      const said = async o => { const [u] = await theirs.readEntities([U[STAY]], 0); return (await theirs.entity(u, o)).text; };
+      assert.ok(/^Stands under: @S0000000000000e$/m.test(await said({ me: { ...me, reads: true }, them: alone })), 'its reader is told where it stands');
+      for (const o of [{ me: null, them: all }, { me: { ...me, reads: true }, them: all }, { me, them: alone }]) assert.ok(!/Stands under|S0000000000000e/.test(await said(o)), 'everyone else is not: ' + await said(o));
+      await q('DELETE FROM mench.links WHERE intent_in = $1', [P.Boiler]); await q('DELETE FROM mench.intents WHERE id = $1', [P.Boiler]);
+    });
     await test('only an intent that references an entity is part of its context: not one it wrote, made or pinned, and not what an answer says of itself', async () => {
       const said = async (tag, words, o = {}) => { const id = await intent(tag, words, { by: 'Claude', ...o }); await link(AT, { ui: U.Shervin, pi: id, v: SAID.asked }, U.Claude); return id; };
       await entity('Ferry', 'The Ferry', 'It crosses twice a day'); await intent('FerryWrote', 'Rain all week', { by: 'Ferry' }); await link(GRANT, { ui: U.Ferry, pi: await intent('FerryRuns', 'Paint the deck', { by: 'Ferry' }) }, U.Ferry);      // its own, once with nothing said of it and once naming it as its admin

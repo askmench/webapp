@@ -20,13 +20,14 @@ t('every action the code asks for is said in apps/10957.md, and it says no other
   const asked = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/'(May[A-Z][A-Za-z]+)'/g)].map(m => m[1])));
   const said = new Set([...fs.readFileSync(path.join(__dirname, 'apps', '10957.md'), 'utf8').matchAll(/`(May[A-Z][A-Za-z]+)`/g)].map(m => m[1]));
   assert.deepStrictEqual([...asked].sort(), [...said].sort());
-  const laid = require('./tray').entities.map(e => e.handle).filter(h => /^May[A-Z]/.test(h)); for (const h of laid) assert.ok(asked.has(h), '@' + h + ' is laid for Mench and asked for nowhere');
+  const laid = require('./tray').entities.map(e => e.handle).filter(h => /^May(?!(?:See|Do)[A-Z])[A-Z]/.test(h));      // (MaySee… and MayDo… are apps/10957.js's: doors.test.js)
+  for (const h of laid) assert.ok(asked.has(h), '@' + h + ' is laid for Mench and asked for nowhere');
 });
 
 // the files that know who administers the site: where it is read from Mench and said of a session, and where somebody who does is kept from what is done to others
-const KNOW = ['rights.js', 'spaces.js', 'server.js', 'page/start.js', 'apps/4269.js', 'apps/4269.session.js', 'apps/3901682.keys.js', 'apps/27238.js', 'apps/27238.link.js', 'apps/7663199.erase.js'];
+const KNOW = ['rights.js', 'apps/10957.js', 'spaces.js', 'server.js', 'page/start.js', 'apps/4269.js', 'apps/4269.session.js', 'apps/3901682.keys.js', 'apps/27238.js', 'apps/27238.link.js', 'apps/7663199.erase.js'];
 // and those that ask `mayAll`, for what would let somebody take more than they were given: each is said in apps/10957.md, "What stays an administrator's"
-const THEIRS = ['rights.js', 'page/start.js', 'apps/10957.page.js', 'apps/31912.js', 'apps/31912.many.js', 'apps/3453406.js', 'apps/7688806.js', 'apps/42145.js', 'publish.js', 'apps/4592.js', 'apps/7694841.mcp.js', 'apps/3901682.keys.js', 'apps/27238.js', 'apps/27238.link.js', 'apps/7663199.erase.js', 'apps/6287.js', 'apps/7694817.about.js'];
+const THEIRS = ['rights.js', 'apps/10957.js', 'page/start.js', 'apps/10957.page.js', 'apps/31912.js', 'apps/31912.many.js', 'apps/3453406.js', 'apps/7688806.js', 'apps/42145.js', 'publish.js', 'apps/4592.js', 'apps/7694841.mcp.js', 'apps/3901682.keys.js', 'apps/27238.js', 'apps/27238.link.js', 'apps/7663199.erase.js', 'apps/6287.js', 'apps/7694817.about.js'];
 t('no file asks whether somebody administers the site: it asks for a key action, but for the few things that stay theirs', () => {
   const files = ['.', 'apps', 'page'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(d, f))), of = re => files.filter(f => re.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
   assert.deepStrictEqual(of(/\b(?:me|ME|asker|reader|them)\.admin\b|\bisAdmin\b|\b(?:admins|ADMINS)\.(?:has|size)\b|\.\.\.(?:admins|ADMINS)\b|\[\.\.\.(?:admins|ADMINS)\]/).filter(f => !KNOW.includes(f)), [], 'ask for the key action: may(me, ...), rights.can(id, ...), rights.who(...)');

@@ -49,6 +49,8 @@ const breathe = () => new Promise(r => setImmediate(r));
 const interactionOf = x => ({ type: x.t, entity_in: x.a, entity_out: x.b, num: x.n, value: x.v, replaces: x.d });
 const slices = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
 const low = s => String(s || '').toLowerCase();
+// where a listing's license stands, as the score counts it: only a license that holds is one, valid or expiring soon (never an expired one, nor one the city does not take)
+const licenseCounts = state => state === 'ok' || state === 'soon' ? 'licensed' : state === 'none' ? 'missing' : state;
 const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.-]/g, '')); return Number.isFinite(n) ? n : null; };
 const day = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '';
 const yes = v => v === undefined || v === '' ? null : /^(yes|true|1)$/i.test(String(v));
@@ -1795,8 +1797,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
         const looked = s && want.length && s.value === want.join(' ') ? { local: !!(s.num & 1) || !t.local, fed: !!(s.num & 2) || !t.fed, at: s.at } : null;
         return { key, name, on: true, state: at.state, why: at.why, page: page && page.url ? page.url : '', seen: looked || undefined };
       });
-      sum.total++; sum[state === 'none' ? 'missing' : state === 'unread' ? 'unread' : state === 'exempt' ? 'exempt' : 'licensed']++;
-      if (state === 'soon' || state === 'expired' || state === 'cityno') sum[state]++; if (c && c.can) sum.editable++;
+      sum.total++; sum[licenseCounts(state)]++;
+      if (state === 'soon') sum.soon++; if (c && c.can) sum.editable++;
       if (t && channels.some(x => x.on && x.seen && !(x.seen.local && x.seen.fed))) sum.unseen++;
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), room: plan.roomsOf(o).join(', '), state,
         license: t || null, pms: g || undefined, channels,
@@ -2156,5 +2158,5 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const keepersOf = async me => (await readerOf(me)).keepers;
   return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, tookIn, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, whereIs, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
-Object.assign(module.exports, { pmsSays, theirs, owesOf });
+Object.assign(module.exports, { pmsSays, theirs, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

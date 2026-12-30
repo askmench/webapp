@@ -29,9 +29,9 @@
      here, a few lines each, after everything else in the menu. */
   const wdg = { at: '', list: null, read: null };      // `read`: the widgets on their way, for a page that says which are on
   /* The lists at the foot, and the numbers their titles begin with, follow Mench as the menu's own numbers do (page/menucount.js): they are read
-     again as a page is drawn, at once where the member did something (nums.mark), and else every twenty seconds at the most while Mench moves.
+     again as a page is drawn, at once where the member did something (nums.mark: the first one the page hears is of when it opened, and brings nothing new), and else every twenty seconds at the most while Mench moves.
      Only while they are on screen, and only what reads differently is drawn, never under a pointer that is down. */
-  const foot = { at: 0, mark: '' }, footKey = () => (ME ? ME.handle : '') + ':' + nums.mark + ':' + pulseSeen, footPut = (box, html) => { if (box.said !== html && !pressed) { box.said = html; box.innerHTML = html; } box.hidden = !html; };
+  const foot = { at: 0, mark: '' }, footKey = () => (ME ? ME.handle : '') + ':' + (nums.mark === nums.first ? '' : nums.mark) + ':' + pulseSeen, footPut = (box, html) => { if (box.said !== html && !pressed) { box.said = html; box.innerHTML = html; } box.hidden = !html; };
   function footAgain() {
     if ((foot.mark === nums.mark && Date.now() - foot.at < 20000) || !['recent', 'aichats', 'wdg'].some(id => $(id) && $(id).getClientRects().length)) return;
     foot.mark = nums.mark; foot.at = Date.now(); recentDraw(); aiChatsShow(); widgetsDraw();

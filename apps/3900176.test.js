@@ -317,5 +317,9 @@ function make() {
     assert.deepStrictEqual(names(say('Checked Out', '2026-12-10', '2026-12-13')), [true, false, false, false]);
     for (const t of [say(null), say('Confirmed', '2026-12-17', '2026-12-19')]) for (const w of ['9988', 'Lockbox Code', 'Cleaning Budget', 'Gym Information']) assert.ok(!t.all.includes(w), w);
   });
+  await test('only a license that holds counts towards the score', async () => {
+    const { licenseCounts } = require('./3900176');
+    assert.deepStrictEqual(['ok', 'soon', 'expired', 'cityno', 'none', 'unread', 'exempt'].map(licenseCounts), ['licensed', 'licensed', 'expired', 'cityno', 'missing', 'unread', 'exempt']);
+  });
   console.log('portfolio: ' + n + ' tests passed');
 })().catch(e => { console.error('portfolio: FAILED', e); process.exit(1); });

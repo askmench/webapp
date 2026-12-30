@@ -9,12 +9,14 @@ const api = require('./3901682');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-// what the site answers at each of its own addresses
+// what the site answers at each of its own addresses. A page says which of its lists it opened, and whether that is the one asked for, by its handle or its name
+const opens = (tabs, asked) => { const t = tabs.find(x => [x.key, x.name].some(w => w.toLowerCase() === String(asked || '').toLowerCase())); return { tab: (t || tabs[0]).key, asked: !!t || undefined }; };
+const entity$ = { id: 7, handle: 'Cora', name: 'Cora Mendes', cover: '', bio: 'Hello', tabs: [{ key: 'intents', name: 'Prompts', count: 2 }, { key: 'Followers', name: 'Followers', about: 'The entities under this one', count: 1 }, { key: 'Views', name: 'Views', count: 3, closed: true }],
+    intents: [], rows: [{ id: '55', uid: 8, type: { name: 'Follow', mark: '+@' }, time: '2026-12-08T00:00:00.000Z', handle: 'Oz', name: 'Oz', cover: '', hidden: true, value: '' }], more: 54, social: { followers: 1, following: 2 } };
+const intent$ = { id: 9, hashtag: 'Tag', title: 'A title', text: 'Its words', time: '2026-12-08T00:00:00.000Z', author: { handle: 'Cora', name: 'Cora Mendes' }, counts: { views: 1, next: 1, likes: 2, saves: 0, replies: 1, reposts: 0 },
+    menu: [{ key: 'Quoted', name: 'Replies', count: 1 }], list: { intents: [{ hashtag: 'Reply', title: 'A reply' }], rows: [], more: null }, nexts: [{ hashtag: 'Next', title: 'Next step' }], above: [] };
 const SITE = [
-  [/^\/api\/entity\//, { id: 7, handle: 'Cora', name: 'Cora Mendes', cover: '', bio: 'Hello', tabs: [{ key: 'intents', name: 'Prompts', count: 2 }, { key: 'Followers', name: 'Followers', about: 'The entities under this one', count: 1 }, { key: 'Views', name: 'Views', count: 3, closed: true }],
-    intents: [], rows: [{ id: '55', uid: 8, type: { name: 'Follow', mark: '+@' }, time: '2026-12-08T00:00:00.000Z', handle: 'Oz', name: 'Oz', cover: '', hidden: true, value: '' }], more: 54, social: { followers: 1, following: 2 } }],
-  [/^\/api\/intent\//, { id: 9, hashtag: 'Tag', title: 'A title', text: 'Its words', time: '2026-12-08T00:00:00.000Z', author: { handle: 'Cora', name: 'Cora Mendes' }, counts: { views: 1, next: 1, likes: 2, saves: 0, replies: 1, reposts: 0 },
-    menu: [{ key: 'Quoted', name: 'Replies', count: 1 }], list: { intents: [{ hashtag: 'Reply', title: 'A reply' }], rows: [], more: null }, nexts: [{ hashtag: 'Next', title: 'Next step' }], above: [] }],
+  [/^\/api\/entity\//, q => ({ ...entity$, ...opens(entity$.tabs, q.get('tab')) })], [/^\/api\/intent\//, q => ({ ...intent$, list: { ...intent$.list, ...opens(intent$.menu, q.get('links')) } })],
   [/^\/api\/contextserver\/remember$/, { ok: true, intent: 'S4f1c2a9b7e3d10', waits: true }],      // Context Server (apps/7694841.js): a line sent back, which waits
   [/^\/api\/contextserver\?give=1&for=/, { ok: true, text: '@BlueHeron: Twelve rooms', entities: [{ handle: 'BlueHeron', name: 'Blue Heron', intents: 1, of: 1 }], intents: 1, connections: 0, intent: 'What they wrote holds.' }],
   [/^\/api\/tasks$/, { tasks: [{ hashtag: 'Paint', title: 'Paint the roof', state: 'Working', space: { handle: 'Heron', name: 'Heron' }, people: [{ handle: 'Oz' }], due: '2026-12-31', private: true, steps: [1, 3] }, { hashtag: 'Alone', title: 'In no space', people: [] }] }],      // Tasks (apps/3897375.js)
@@ -33,7 +35,7 @@ function request(method, path, { query = '', body = {}, me = { handle: 'Cora', n
   const found = api.find(method, path), calls = [];
   assert.ok(found && found.endpoint, method + ' ' + path + ' is an endpoint');
   const inner = async (m, p, data) => { calls.push({ method: m, path: p, data }); const over = site && site(m, p, data); if (over) return over;
-    if (m !== 'GET') return { status: 200, data: WROTE }; const hit = SITE.find(([re]) => re.test(p)); return hit ? { status: 200, data: hit[1] } : { status: 404, data: { error: 'No such address' } }; };
+    if (m !== 'GET') return { status: 200, data: WROTE }; const hit = SITE.find(([re]) => re.test(p)); return hit ? { status: 200, data: typeof hit[1] === 'function' ? hit[1](new URLSearchParams(p.split('?')[1])) : hit[1] } : { status: 404, data: { error: 'No such address' } }; };
   const c = { site: { name: 'MENCH' }, where: 'https://mench.com', page: '/api', me, method, params: found.params, query: new URLSearchParams(query), body, named: k => ({ handle: k, name: k, cover: '', about: '', on: false }),
     types: async () => ({ kinds: [{ key: 'ideas', name: 'Ideas', about: '', types: [{ id: 1, handle: 'Next', name: 'Next', group: '', about: 'Leads to', prefix: '', sign: '#' }, { id: 2, handle: 'View', name: 'View', about: '', prefix: null, sign: '' }] }] }), replyMark: async () => '+#', inner };
   return { endpoint: found.endpoint, calls, run: () => found.endpoint.run(c) };
@@ -170,9 +172,11 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
 
   await test('a list is asked for by its name on Mench, and a closed one is not offered', async () => {
     let r = request('GET', '/entities/Cora/followers'); let out = await r.run();
-    assert.strictEqual(r.calls[1].path, '/api/entity/Cora?tab=Followers'); assert.strictEqual(out.list, 'Followers'); assert.strictEqual(out.next, '54');
+    assert.deepStrictEqual(r.calls.map(c => c.path), ['/api/entity/Cora?tab=followers'], 'in one question, so that a list the menu of its page leaves out is read as well'); assert.strictEqual(out.list, 'Followers'); assert.strictEqual(out.next, '54');
     assert.deepStrictEqual(out.rows[0], { link: '55', type: 'Follow', mark: '+@', time: '2026-12-08T00:00:00.000Z', entity: { handle: 'Oz', url: 'https://mench.com/@Oz', name: 'Oz', cover: '', about: '', counts: undefined }, intent: undefined, from: undefined, chose: undefined, other: undefined, value: undefined, hidden: true });
-    r = request('GET', '/entities/Cora/PROMPTS', { query: 'next=54' }); await r.run(); assert.strictEqual(r.calls[1].path, '/api/entity/Cora?tab=intents&before=54', 'found by the name it is shown under, too');
+    r = request('GET', '/entities/Cora/PROMPTS', { query: 'next=54' }); out = await r.run(); assert.deepStrictEqual([r.calls[0].path, out.list], ['/api/entity/Cora?tab=PROMPTS&before=54', 'intents'], 'found by the name it is shown under, too');
+    r = request('GET', '/entities/Cora/Followers', { query: 'find=night%20crew&next=54' }); await r.run(); assert.deepStrictEqual(r.calls.map(c => c.path), ['/api/entity/Cora?tab=Followers&before=54&find=night%20crew'], 'narrowed to what holds these words');
+    r = request('GET', '/intents/Tag/Mentions', { query: 'find=keys' }); await r.run().catch(() => {}); assert.ok(/^\/api\/intent\/Tag\?links=Mentions&find=keys$/.test(r.calls[0].path), r.calls[0].path);
     for (const list of ['Views', 'nothing']) { const e = await refused(request('GET', '/entities/Cora/' + list).run, 404); assert.ok(/intents \(Prompts\), Followers/.test(e.message) && !/Views/.test(e.message.split('It has:')[1]), e.message); }
     await refused(request('GET', '/entities/Cora/Followers', { query: 'next=1;drop' }).run, 400);
     out = await request('GET', '/entities/Cora').run(); assert.deepStrictEqual(out.lists.map(l => l.list), ['intents', 'Followers']); assert.deepStrictEqual(out.counts, { followers: 1, following: 2 });

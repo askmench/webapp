@@ -40,6 +40,9 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: each app has the skills that ar
     assert.deepStrictEqual(await named({ words: 'slack message' }), ['SlackPost', 'SlackReact', 'GmailPass']); assert.ok(pass);
     const call = await skill('CallSomebody', 'Call somebody', site, [kind, tab, slack]); clock += 1500; const then = await m.look(); assert.deepStrictEqual([then.counts.get(slack), then.counts.get(tab)], [6, undefined], 'the skills of a tab are those of the app it is a tab of, each once');
     assert.deepStrictEqual((await m.part({ of: [slack], words: 'call' })).rows.map(p => p.id), [call]); assert.strictEqual((await m.apps()).find(a => a.id === tab).at, slack);
+    // what using one comes to is said with it, and one that says nothing of it says nothing. It is counted as before: what it references besides makes it no other app's
+    const reads = await have('Reads'), look = await skill('SlackHistory', 'Read a channel', site, [kind, slack, reads]); clock += 1500; born.forget(); const last = many({ q, pub, kinds: async () => [kind], spaces: async () => [team], makers: async () => [site], over: async () => new Map([[tab, slack]]), LIMITS: [], now: () => clock }), seen = (await last.part({ of: [slack] })).rows;
+    assert.deepStrictEqual([seen.find(p => p.id === look).effect, seen.find(p => p.id === post).effect, seen.find(p => p.id === look).apps], ['reads', undefined, [slack]]); assert.strictEqual((await last.look()).counts.get(slack), 7);
     assert.ok(post && find && hers && more && list && make);
   } finally { await pool.end(); }
 });

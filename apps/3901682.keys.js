@@ -131,19 +131,19 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
   // What the documentation shows as examples (apps/3901682.js says what each is), as Mench has it now: the endpoints that need no key are
   // asked as anybody would ask them, and what an example needs besides is read here
   async function apiExamples(req, site) {
-    const N = Number, named = await apiNames(), who = [N(site.id), ...(await byWhom())], where = whereOf(req), at = await born.idsOf(q, ['API']), entity = at.api || 0, open = p => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', '$2');
+    const N = Number, named = await apiNames(), who = [N(site.id), ...(await byWhom())], where = whereOf(req), at = await born.idsOf(q, ['API', 'NextIntents']), entity = at.api || 0, open = p => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', '$2');
     const ask = async (key, params = {}) => apiRun(req, site, null, apiv1.ENDPOINTS.find(e => e.key === key), { method: 'GET', params, query: new URLSearchParams(), body: {} }).catch(() => undefined);
     const born$ = (await born.intentsOf(q, [apiv1.SHOWN])).get(apiv1.SHOWN.toLowerCase()) || 0, [top] = await q(`SELECT p.id, p.hashtag FROM mench.intents p WHERE p.id = $1 AND ${open('p')}`, [born$, LIMITS]);
     const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
       top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.links n JOIN mench.intents t ON t.id = n.intent_out JOIN mench.links r ON r.intent_out = t.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.intents a ON a.id = r.intent_in
           WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, REPLY, NEXT, who]) : [],
       mench.interactions(q, { with: { c2: 'replaces' }, type: LEGEND.removal, 'c2.entity_in': mench.SOME, 'c2.entity_out': mench.SOME, 'c2.alone': true }, 'c.replaces AS id', 'c.id', 1),
-      mench.entities(q, { id: [LEGEND.references, LEGEND.followers] }, 'id, handle'),
+      mench.entities(q, { id: [at.nextintents || 0, LEGEND.followers] }, 'id, handle'),
       q(`SELECT (SELECT count(*) FROM mench.links WHERE intent_in = $1 OR intent_out = $1) AS intent, (SELECT count(*) FROM mench.links WHERE (entity_in = $3 OR entity_out = $3) AND intent_in IS NULL AND intent_out IS NULL) AS entity,
           (SELECT count(DISTINCT l.intent_in) FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${open('p')}) AS named`, [top ? top.id : 0, LIMITS, entity])]);
     const list = id => (lists.find(u => N(u.id) === id) || {}).handle || '', scopes = named('APIScopes').handle, kept = new Set(apiv1.SCOPES.map(x => named(x[1]).handle));
     const [APIIndex, APINumbers, APITypes, APIReadPost, APIPostTree, APIPostList, reply, APIReadUser, APIUserList] = await Promise.all([ask('APIIndex'), ask('APINumbers'), ask('APITypes'), ...(top ? [ask('APIReadPost', { hashtag: top.hashtag }), ask('APIPostTree', { hashtag: top.hashtag }),
-      ask('APIPostList', { hashtag: top.hashtag, list: list(LEGEND.references) })] : [undefined, undefined, undefined]), to && ask('APIReadPost', { hashtag: to.hashtag }), ask('APIReadUser', { handle: named('API').handle }), ask('APIUserList', { handle: scopes, list: list(LEGEND.followers) })]);
+      ask('APIPostList', { hashtag: top.hashtag, list: list(at.nextintents) })] : [undefined, undefined, undefined]), to && ask('APIReadPost', { hashtag: to.hashtag }), ask('APIReadUser', { handle: named('API').handle }), ask('APIUserList', { handle: scopes, list: list(LEGEND.followers) })]);
     if (APIUserList) APIUserList.rows = APIUserList.rows.filter(r => r.entity && kept.has(r.entity.handle));      // (whoever follows that entity stands in its list too)
     return { where, scopes, gone: gone && String(gone.id), said: { APIIndex, APINumbers, APITypes, APIReadPost, APIPostTree, APIPostList, APIReadUser, APIUserList }, reply: reply && { ...reply, to: to.to },
       intent: APIReadPost && { ...APIReadPost, links: N(has.intent), interactions: 1 + (await pub.parse(q, apiv1.sourceOf(APIReadPost))).refs.length }, entity: APIReadUser && { ...APIReadUser, links: N(has.entity), named: N(has.named) } };

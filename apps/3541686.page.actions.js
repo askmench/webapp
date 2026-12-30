@@ -27,6 +27,7 @@
       left: () => [mine ? Hx('SayYouTookOutOf0i4d', "You took {} out of {}", to, ws) : Hx('SayTookYouOutOf60eb', "{} took you out of {}", by, ws), ''],
       asks: () => [mine ? Hx('SayYouAskedToJoin19yu', "You asked to join {}", ws) : Hx('SayAsksToJoin0g81', "{} asks to join {}", by, ws), ''],
       erase: () => [Hx('SayAskedToBeErasedOnWhatTheyWroteForIsErasedToo45ui', "{} asked to be erased. On {} what they wrote for {} is erased too. Keep what you still need", by, day, '<b>' + esc(listed(x.spaces)) + '</b>'), ''],
+      erasing: () => [x.said === 'yes' ? Hx('SayAskedToBeErasedAndWasToldYes5cr6', "{} asked to be erased, and was told yes", by) : x.said === 'no' ? Hx('SayAskedToBeErasedAndWasToldNo3xa1', "{} asked to be erased, and was told no", by) : x.open ? Hx('SayAsksToBeErasedAndWaitsForAYes9dyu', "{} asks to be erased, and waits for a yes", by) : Hx('SayAskedToBeErased3cmw', "{} asked to be erased", by), ''],
       sides: () => [x.open ? Hx('SayChangedHereAndIn78mq', "Changed here and in {}", by) : Hx('SayChangedHereAndInAndYouSaidWhichOneStands6mpe', "Changed here and in {}, and you said which one stands", by), of],
       follow: () => [mine ? Hx('SayYouFollowed6mif', "You followed {}", to) : Hx('SayFollowedYou044k', "{} followed you", by), ''],
       like: () => [mine ? Hx('SayYouLikedThis', "You liked this") : Hx('SayLikedThis89je', "{} liked this", by), x.yours ? actTitle(x.yours) : ''],
@@ -39,7 +40,7 @@
   }
   // where an action leads: the task it is about, the intent, the space, the person
   const actHref = x => ['task', 'free', 'closed', 'state', 'handed', 'moved', 'sides'].includes(x.kind) && x.intent ? appOn('tasks', x.intent.hashtag) : x.kind === 'paid' ? urlOf('invoices') + '?tab=paid' : ['placed', 'left', 'asks'].includes(x.kind) && x.ws ? appOn('spaces', '@' + x.ws.handle)
-    : ['follow', 'trouble', 'erase'].includes(x.kind) ? '/@' + (x.mine && x.to ? x.to : x.by).handle : ['loop', 'loopfail'].includes(x.kind) && x.intent ? appOn('loops', x.intent.hashtag) : x.kind === 'like' && x.yours ? '/' + x.yours.hashtag : x.intent ? '/' + x.intent.hashtag : x.tag ? '/' + x.tag : '';
+    : ['follow', 'trouble', 'erase', 'erasing'].includes(x.kind) ? '/@' + (x.mine && x.to ? x.to : x.by).handle : ['loop', 'loopfail'].includes(x.kind) && x.intent ? appOn('loops', x.intent.hashtag) : x.kind === 'like' && x.yours ? '/' + x.yours.hashtag : x.intent ? '/' + x.intent.hashtag : x.tag ? '/' + x.tag : '';
   // the same in one line of a list, which is a link itself
   const actShort = x => { const [says, of] = actSays(x); return '<span class="acti">' + actIcon(x.kind) + '</span> ' + says + (of ? ': ' + of : ''); };
 
@@ -56,6 +57,7 @@
   function actLine(x, hidden) {
     const [says, of] = actSays(x), href = actHref(x), words = x.kind === 'review' || x.kind === 'loop' || x.kind === 'loopfail' ? x.said : ['reply', 'mention', 'sign'].includes(x.kind) && x.intent && !x.closed ? x.intent.words : '';
     const tag = x.intent ? esc(x.intent.hashtag) : '', does = x.open && x.kind === 'asks' && x.ws ? '<button type="button" class="btn small" data-workjoin="letin" data-space="' + esc(x.ws.handle) + '" data-who="' + esc(x.by.handle) + '">' + Hx('SayLetIn', "Let in") + '</button><button type="button" class="btn small line" data-workjoin="decline" data-space="' + esc(x.ws.handle) + '" data-who="' + esc(x.by.handle) + '" data-name="' + esc(x.by.name) + '">' + Hx('SayDecline', "Decline") + '</button>'
+      : x.open && x.kind === 'erasing' ? '<button type="button" class="btn small" data-eraseopen="' + esc(x.by.handle) + '">' + Hx('SaySeeWhatGoesAndAnswer1nyg', "See what goes, and answer") + '</button>'
       : x.open && x.kind === 'free' ? '<button type="button" class="btn small" data-ttake="' + tag + '">' + Hx('SayTakeIt', "Take it") + '</button>' : x.mine || !tag ? '' : x.kind === 'sign' ? '<a class="btn small" href="/' + tag + '">' + Hx('SayOpenItToSign', "Open it to sign") + '</a>'
       : ['reply', 'mention'].includes(x.kind) ? '<a class="btn small line" href="/' + tag + '#reply">' + (x.lock && x.lock.open ? Hx('SayReplyPublicly', "Reply publicly") : Hx('SayReplyThere', "Reply there")) + '</a>' : '';
     return '<li class="mact' + (x.gone ? ' gone' : '') + '"' + (hidden ? ' hidden' : '') + '><span class="mactl"><span class="acti">' + actIcon(x.kind) + '</span><span class="mactt">' + says + (of ? ': ' + (href ? '<a href="' + esc(href) + '"' + (x.intent && x.intent.title ? ' title="' + esc(x.intent.title) + '"' : '') + '>' + of + '</a>' : of) : '')

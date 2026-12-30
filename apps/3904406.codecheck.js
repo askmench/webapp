@@ -8,8 +8,9 @@
 //             with one pull request: nothing reaches the branch the site runs until its writer merges it, and GitHub tests it first
 //   the log   each part is written up by the model as a reply to the loop, with what the question took. The view of the run says
 //             which parts were read, what was changed and where, and what was left to decide
-//   limits    one pull request at a time: while one waits, no model is asked. Of the files there it changes only the one it read
-//             a part of, and the tray. It never reads or changes a test or the schema; a test it writes is a new one
+//   limits    one pull request at a time: while one waits, no model is asked. One that fails its tests is never merged, so it is
+//             closed, its branch kept, and the run goes on. Of the files there it changes only the one it read a part of, and the
+//             tray. It never reads or changes a test or the schema; a test it writes is a new one
 // What the loop says: `@CodeCheck`, and on the same line how many parts a run reads (3 where it says none, 10 at the most). It
 // names the repository, or the GitHub connection where that reaches one repository, with Read and write. It may name an AI model;
 // else the writer's default one answers.
@@ -95,6 +96,8 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     if (!d) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it"));
     return d;
   }
+  // whether GitHub says that what it ran on a commit failed. Where it cannot be asked, that is not known and nothing has failed
+  const failed = async (client, full, sha) => { const said = sha && await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status').catch(() => null); return !!said && ['failure', 'error'].includes(said.state); };
   // Mench's rules as Mench has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
     const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
@@ -107,7 +110,11 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     const check = N(await born.idOf(q, 'CodeCheck')), found = [], trouble = [];
     const { client, repo, does } = await repositoryOf(me, loop), full = repo.full_name, base = repo.default_branch;
     const open = (await client.call('GET', client.rp(full) + '/pulls?state=open&per_page=100') || []).find(p => String((p.head && p.head.ref) || '').startsWith(BRANCH));
-    if (open) return { found: [Sx('SayPullRequestWaitsToBeMergedOrClosedSoNoAIMode0d5t', "pull request #{} waits to be merged or closed, so no {AI model} was asked: {}", N(open.number), String(open.html_url || ''))], trouble };
+    if (open && !(await failed(client, full, open.head.sha))) return { found: [Sx('SayPullRequestWaitsToBeMergedOrClosedSoNoAIMode0d5t', "pull request #{} waits to be merged or closed, so no {AI model} was asked: {}", N(open.number), String(open.html_url || ''))], trouble };
+    if (open) {
+      await client.call('PATCH', client.rp(full) + '/pulls/' + N(open.number), { state: 'closed' });
+      found.push(Sx('SayClosedPullRequestWhichFailedItsTests1mxj', "closed pull request #{}, which failed its tests: {}", N(open.number), String(open.html_url || '')));
+    }
     const model = await modelOf(me, loop), rules = await rulesOf(site, me);
     const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
     // the parts read so far: the write-ups under this loop that reference @CodeCheck
