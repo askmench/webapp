@@ -33,8 +33,8 @@
     if (s === 'none' && x.state !== 'none') return false; if (s === 'soon' && x.state !== 'soon') return false; if ((s === 'expired' || s === 'cityno') && x.state !== s) return false;
     if (s === 'unseen' && !(L && x.channels.some(c => c.on && c.seen && !(c.seen.local && c.seen.fed)))) return false;
     if (s === 'exempt' && x.state !== 'exempt') return false; if (s === 'unread' && x.state !== 'unread') return false;
-    // every listing that needs a license (all but the exempt ones), and those whose license is set
-    if (s === 'required' && x.state === 'exempt') return false; if (s === 'set' && !['ok', 'soon', 'expired', 'cityno'].includes(x.state)) return false;
+    // every listing that needs a license (all but the exempt ones), and those whose license holds
+    if (s === 'required' && x.state === 'exempt') return false; if (s === 'set' && !['ok', 'soon'].includes(x.state)) return false;
     if (!lc.q) return true;
     const g = x.pms || {}, w = L && L.holder, hay = low([x.t, x.where, w && w.name, w && w.email, w && w.phone, L && L.local, L && L.also, L && L.fed, g.exempt].filter(Boolean).join(' '));
     return low(lc.q).split(/\s+/).filter(Boolean).every(w$ => hay.includes(w$));
@@ -79,7 +79,7 @@
   function lcHead(r) {
     const pct = r.percent === null ? '–' : r.percent + '%', srcs = r.sources || [], mine = srcs.some(c => c.own && c.perm !== 'none');
     return '<div class="rthead"><span class="rtscore big' + (r.percent === 100 ? ' hi' : r.percent >= 80 ? ' mid' : ' lo') + '">' + pct + '</span><p>'
-      + Hx('SayOfTheListingsThatNeedOneHaveALicenseInTheirP2275', "{} of the {} {listings} that need one have {a license} in their {PMS}.", '<b>' + n(r.licensed) + '</b>', n(r.total - r.exempt))
+      + Hx('SayOfTheListingsThatNeedOneHaveAValidLicenseInT2a80', "{} of the {} {listings} that need one have a valid {license} in their {PMS}.", '<b>' + n(r.licensed) + '</b>', n(r.total - r.exempt))
       + (r.exempt ? ' ' + (r.exempt === 1 ? Hx('Say1MoreIsLicenseExempt73es', "1 more is {license} exempt.") : Hx('SayMoreAreLicenseExempt0s9g', "{} more are {license} exempt.", '<b>' + n(r.exempt) + '</b>')) : '') + (r.expired ? ' ' + Hx('SayExpired6rt0', "{} expired.", '<b>' + n(r.expired) + '</b>') : '') + (r.cityno ? ' ' + Hx('SayNotValidAtTheCity54ev', "{} not valid at the city.", '<b>' + n(r.cityno) + '</b>') : '') + (r.soon ? ' ' + (r.soon === 1 ? Hx('Say1ExpiresWithinDays6z5q', "1 expires within {} days.", r.soonDays) : Hx('SayExpireWithinDays0pa9', "{} expire within {} days.", '<b>' + n(r.soon) + '</b>', r.soonDays)) : '')
       + (r.unseen ? ' ' + Hx('SayAreNotShownOnALivePageThatWasRead8td4', "{} are not shown on a live page that was read.", '<b>' + n(r.unseen) + '</b>') : '') + '</p>'
       + (mine ? '<button type="button" class="btn small" data-lcsync' + (r.syncing ? ' disabled' : '') + '>' + icon('rotate') + ' ' + (r.syncing ? Hx('SaySynchronizing2r9u', "Synchronizing…") : Hx('SaySynchronize', "Synchronize")) + '</button>' : '') + '</div>'
