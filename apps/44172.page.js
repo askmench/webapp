@@ -67,11 +67,11 @@
   function slPut(stage, old, html, dir) {
     slStop(); const el = sl.next && sl.next.html === html ? sl.next.el : slDraw(html), from = sl.y, h = stage.clientHeight; sl.next = null; sl.y = 0; slAlone(false);
     for (const x of stage.querySelectorAll('.fxslide')) if (x !== old && x !== el) x.remove();
-    el.classList.remove('out'); el.inert = false; if (!el.isConnected) stage.appendChild(el); slRoom(el); if (old) old.classList.add('out');
+    el.classList.remove('out'); el.inert = false; if (!el.isConnected) stage.appendChild(el); slRoom(el); if (old) old.classList.add('out'); fx.box.classList.remove('reads');
     const film = slFront(el) && slFront(el).querySelector('video'); if (film && film.currentTime) film.currentTime = 0;
     if (!dir || !old || slCalm()) { if (old) old.remove(); el.style.transform = ''; slPlay(); return el; }
     const left = h - Math.abs(from), ms = Math.max(140, Math.min(280, left * 0.45)), both = [slGo(old, from, -dir * h, ms), slGo(el, from + dir * h, 0, ms)]; fx.moving = true;
-    sl.moved = () => { sl.moved = null; both.forEach(a => a.cancel()); old.remove(); el.style.transform = ''; fx.moving = false; fx.look.ahead(); }; both[1].onfinish = slStop; slPlay();
+    sl.moved = () => { sl.moved = null; both.forEach(a => a.cancel()); old.remove(); el.style.transform = ''; fx.moving = false; fx.look.ahead(); }; both[1].onfinish = slStop; const over = sl.moved; setTimeout(() => { if (sl.moved === over) over(); }, ms + 200); slPlay();      // (a page that is out of sight may never say that it finished)
     return el;
   }
   // The video in front plays, every other one is still. A browser that lets none play with its sound before a press plays it without
@@ -109,6 +109,7 @@
       else if (step) slTo((Number(slBox(fxNow()).dataset.at) || 0) + Number(step.dataset.slstep));
       else if (e.target.closest('.fxstage') && slFront(fxNow()) && !e.target.closest('.fxin, a, button, video[controls]')) { if (slFilm()) slHold(); else slAlone(!d.classList.contains('alone')); }
     });
+    d.addEventListener('scroll', e => { const o = e.target; if (slOn() && o.matches && o.matches('.fxslide:not(.out) > .slover')) d.classList.toggle('reads', o.scrollTop > 40); }, { passive: true, capture: true });      // words that run up under the buttons at the side have that room to themselves
     d.addEventListener('cancel', e => { if (slOn() && d.classList.contains('alone')) { e.preventDefault(); e.stopImmediatePropagation(); slAlone(false); } }, true);      // Escape brings the words back first
     // A finger: across moves among the photos of the slide, up and down moves the slide itself, once what stands on it has no further to scroll that way. Which of them it is, its first few points decide
     const wide = el => { for (let x = el; x && x !== d; x = x.parentElement) if (x.scrollWidth > x.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };      // (what scrolls across by itself keeps the finger)
@@ -167,7 +168,8 @@
     app: 'slide', turns: true, takes: p => fxPics(p), frame: slFrame, put: slPut, key: slKey,
     ahead() { clearTimeout(sl.wait); sl.wait = setTimeout(slAhead, 40); },
     foot() { slShow.ahead(); const say = fx.box.querySelector('.fxsay'); if (fx.path.length === 1 && !fx.done && !fx.check && !say.textContent && window.matchMedia('(pointer: coarse)').matches) say.textContent = Tx('SaySwipeUp', "Swipe up"); },
-    left() { slStop(); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, drag: null, y: 0 }); sl.films.clear(); sl.at.clear(); sl.got.clear(); }
+    sized() { fx.box.querySelectorAll('.fxslide').forEach(slRoom); },
+    left() { slStop(); fx.box.classList.remove('reads'); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, drag: null, y: 0 }); sl.films.clear(); sl.at.clear(); sl.got.clear(); }
   };
   function slideLook() { slHear(fx.box); return slShow; }
   views.slide = on => fxPage('slide', on);

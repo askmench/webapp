@@ -16,7 +16,7 @@
        put     (stage, old, html, dir) => lays a slide on the stage and gives it. dir 1: it comes after the one there, -1: before it, 0: it is simply there. fx.moving while it moves
        ahead   () => fetches what comes next, before it is asked for
        left    () => the walk is closed, or goes on in another app
-       turns   true where it hears swipes and the wheel itself; key: (event) => true for a key that it answered; foot: () => after the foot was drawn */
+       turns   true where it hears swipes and the wheel itself; key: (event) => true for a key that it answered; foot: () => after the foot was drawn; sized: () => after a phone's keys came up or went */
   const fx = { box: null, data: null, look: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null };
   const fxCur = () => fx.path[fx.path.length - 1];
   const fxIntent = tag => fx.data.intents[tag];
@@ -235,7 +235,7 @@
     const typed = k => { const v = several ? String(a.vals[k] || '') : a.value, id = several ? 'data-fxk="' + k + '"' : 'id="fxv"';
       return '<label class="fxfield"><span class="fxhow">' + (p.most ? Hx('SayHowManyFromTo5p09', "How many, from {} to {}", Math.max(1, p.least || 1), Math.min(p.most, p.left === undefined ? p.most : p.left)) : esc(menuSay('FormFields', k)) + mark) + '</span>'
         + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="' + longest('answer') + '">' + esc(v) + '</textarea>'
-          : '<input ' + id + ' ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
+          : '<input ' + id + ' enterkeyhint="next" ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
     let ask = fxFills(p, a); if (ask) ask = (must ? '<p class="fxhow">' + must + '</p>' : '') + ask;
     else if (p.unsold) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisIsNotOnSaleNow29gx', "This is not on sale now.") + (p.unsold === 'mine' ? ' <button type="button" class="u" data-sellagain="' + esc(p.hashtag) + '" data-name="' + esc(p.title || '#' + p.hashtag) + '">' + Hx('SaySellItAgain', "Sell it again") + '</button>' : '') + '</span></p>';
     else if (p.left === 0) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SaySoldOut18kh', "Sold out.") + '</span></p>';
@@ -386,7 +386,15 @@
     if (href) { if (history.state && history.state.fx) history.replaceState(null, '', href); else history.pushState(null, '', href); window.scrollTo(0, 0); return render(); }
     if (history.state && history.state.fx) history.back(); else render();
   }
-  const fxShut = () => { if (fx.look) fx.look.left(); fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null; };
+  const fxShut = () => { if (fx.look) fx.look.left(); fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null; fxKeys(); };
+  // A phone's keys lie over the page, and the window stays as high as it was. While they are up the walk is as high as what is left to see, so its buttons stand on them and what is written stays in sight
+  function fxKeys() {
+    const d = fx.box, v = window.visualViewport; if (!d || !v) return;
+    const was = d.style.height, whole = d.querySelector('.fxwhole').getBoundingClientRect(), up = d.open && v.scale < 1.05 && whole.bottom - v.offsetTop - v.height > 80; d.classList.toggle('typing', up);
+    d.style.setProperty('--full', Math.round(whole.height) + 'px'); d.style.height = up ? Math.round(v.height) + 'px' : ''; d.style.top = up ? Math.round(v.offsetTop) + 'px' : '';
+    if (!d.open || d.style.height === was) return; if (fx.look.sized) fx.look.sized(); const at = document.activeElement; if (up && at && at.closest('.fxslide')) at.scrollIntoView({ block: 'nearest' });
+  }
+  if (window.visualViewport) for (const k of ['resize', 'scroll']) window.visualViewport.addEventListener(k, fxKeys);
   // left, and the page under it is there again: going back shuts every window, so one that is to open next waits for that
   const fxLeft = () => new Promise(done => { const back = !!(history.state && history.state.fx); if (back) addEventListener('popstate', () => setTimeout(done, 0), { once: true }); fxLeave(); setTimeout(done, back ? 2000 : 0); });
   // whether what stands on the slide in front has no further to scroll that way (an app whose slides scroll inside says what does: data-fxroll)
@@ -394,7 +402,7 @@
   function fxBox() {
     if (fx.box) return fx.box;
     const d = document.createElement('dialog'); d.className = 'fx'; d.id = 'fx'; d.setAttribute('aria-label', Tx('SayOneAtATime', "One at a time"));
-    d.innerHTML = '<header class="fxtop"><button type="button" class="fxx" data-fx="leave" aria-label="' + Hx('SayLeaveAndGoBackToThePage', "Leave and go back to the page") + '" title="' + Hx('SayLeave', "Leave") + '">' + icon('times') + '</button>'
+    d.innerHTML = '<i class="fxwhole" aria-hidden="true"></i><header class="fxtop"><button type="button" class="fxx" data-fx="leave" aria-label="' + Hx('SayLeaveAndGoBackToThePage', "Leave and go back to the page") + '" title="' + Hx('SayLeave', "Leave") + '">' + icon('times') + '</button>'
       + '<div class="fxbar" role="progressbar" aria-label="' + Hx('SayHowFarThrough', "How far through") + '" aria-valuemin="1"><i></i></div><span class="fxn" aria-hidden="true"></span><button type="button" class="fxx fxturn" data-fx="app" hidden></button></header>'
       + '<div class="fxstage"></div>'
       + '<footer class="fxfoot"><button type="button" class="btn line" data-fx="back"></button><span class="fxsay" role="status" aria-live="polite"></span><button type="button" class="btn" data-fx="next"></button></footer>';

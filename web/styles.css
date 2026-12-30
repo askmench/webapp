@@ -1036,6 +1036,8 @@ dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24p
 dialog.fx { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); overflow: hidden; }
 dialog.fx[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 dialog.fx::backdrop { background: var(--bg); }
+.fxwhole { position: fixed; top: 0; left: 0; width: 0; height: 100vh; height: 100dvh; visibility: hidden; }      /* how high the window is, whatever a phone's keys leave of it (fxKeys) */
+.fxfield > * { scroll-margin: 14px 0; }
 .fxtop { display: flex; align-items: center; gap: 14px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); }
 .fxx { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 18px; }
 .fxx:hover { background: var(--hover); } .fxx[hidden] { display: none; }
@@ -1125,10 +1127,10 @@ dialog.fx.sl { --foot: calc(80px + env(safe-area-inset-bottom)); --glass: color-
 .slsoft { filter: blur(26px) brightness(.62) saturate(1.2); transform: scale(1.16); }
 .slshade { position: absolute; inset: 0; pointer-events: none; transition: opacity .2s; background: linear-gradient(to bottom, rgba(0, 0, 0, .52), transparent 110px), linear-gradient(to top, rgba(0, 0, 0, .62), rgba(0, 0, 0, .36) 20%, transparent 46%); }
 .slover { position: absolute; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; padding: calc(74px + env(safe-area-inset-top)) 20px var(--foot); transition: opacity .2s, visibility .2s; }
-.slover::-webkit-scrollbar { display: none; }
+.slover::-webkit-scrollbar { display: none; } .slover { scroll-padding: 64px 0 var(--foot); }
 .slover::before { content: ""; flex: 1 0 0; } .slover.long::before { flex: 0 0 min(38vh, 340px); } .slover.long:has(.fxopts, .fxfield, .fxfile, .fxsign, .fxsap)::before { flex-basis: min(24vh, 210px); }      /* longer than the screen: it begins lower, so the photo is seen first; what asks something begins sooner */
 .slover.bare::after { content: ""; flex: 1 0 0; } .slover.bare.long::before, .slover.bare.long::after { flex: 0 0 0; }
-.slover.many { padding-bottom: calc(var(--foot) + 20px); }
+.slover.many { padding-bottom: calc(var(--foot) + 20px); } .slover.long { padding-bottom: calc(var(--foot) + 18px); } .slover.many.long { padding-bottom: calc(var(--foot) + 34px); }
 .slover.long { mask-image: linear-gradient(to bottom, transparent calc(44px + env(safe-area-inset-top)), #000 calc(92px + env(safe-area-inset-top)), #000 calc(100% - var(--foot) - 14px), transparent calc(100% - var(--foot) + 12px)); }      /* what runs on under the bar at the top and the buttons at the bottom fades out before it gets there */
 .sl .slover > .fxin { position: relative; flex: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 22px rgba(0, 0, 0, .4); }
 .slover > .fxin::before { content: ""; position: absolute; z-index: -1; inset: -120px -100vmax calc(-1 * var(--foot)); background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .44) 96px, rgba(0, 0, 0, .6) 180px); pointer-events: none; }
@@ -1137,12 +1139,12 @@ dialog.fx.sl { --foot: calc(80px + env(safe-area-inset-bottom)); --glass: color-
 .sl .fxt { font-size: clamp(25px, 7vw, 42px); }
 .sl .fxopts, .sl .fxfield, .sl .fxfile, .sl .fxsign, .sl .fxsap { margin-top: 18px; }
 .sl .fxhow, .sl .fxin .dim { color: rgba(255, 255, 255, .82); }
-.sl .fxopt, .sl .fxnote { border: 1.5px solid var(--rim); background: var(--glass); backdrop-filter: blur(9px); }
+.sl .fxopt, .sl .fxnote { border: 1.5px solid var(--rim); background: color-mix(in srgb, #000 46%, transparent); }
 .sl .fxopt { padding: 12px 15px; } .sl .fxopt small { color: inherit; opacity: .78; } .sl .fxopt kbd { border-color: var(--rim); color: inherit; }
 .sl .fxopt:hover { background: color-mix(in srgb, #000 56%, transparent); }
 .sl .fxopt[aria-pressed="true"] { background: #fff; border-color: #fff; color: #000; text-shadow: none; }
 .sl .fxopt[aria-pressed="true"] kbd { color: #000; }
-.sl .fxfield textarea, .sl .fxfield input, .sl .fxfield select { background: color-mix(in srgb, #000 48%, transparent); border-color: var(--rim); backdrop-filter: blur(9px); }
+.sl .fxfield textarea, .sl .fxfield input, .sl .fxfield select { background: color-mix(in srgb, #000 48%, transparent); border-color: var(--rim); }
 .sl .fxfield textarea:focus, .sl .fxfield input:focus { border-color: #fff; }
 .sldots { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(var(--foot) - 2px); display: flex; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
 .sldots i { width: 6px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 3px rgba(0, 0, 0, .5); transition: width .2s, background .2s; } .sldots i.on { width: 18px; background: #fff; }
@@ -1153,6 +1155,10 @@ dialog.fx.sl { --foot: calc(80px + env(safe-area-inset-bottom)); --glass: color-
 .slheld { position: absolute; inset: 0; display: none; place-items: center; font-size: 34px; color: #fff; pointer-events: none; } .held > .slheld { display: grid; } .slheld > * { box-sizing: content-box; padding: 24px; border-radius: 50%; background: var(--glass); }
 .alone .slover, .alone .slshade, .alone .slsays, .alone .fxfoot, .alone .fxbar, .alone .fxn, .alone .fxturn { opacity: 0; visibility: hidden; }
 .alone .fxbar { flex: 1; }
+.slside, .slsays { transition: opacity .2s, visibility .2s; } .reads .slside, .reads .slsays, .typing .slside, .typing .slsays { opacity: 0; visibility: hidden; }
+/* While a phone's keys are up the window is only as high as what is left to see (fxKeys): the photo stays as large as it was, and the words take the room there is */
+.typing .fxfoot { padding-bottom: 12px; } dialog.fx.sl.typing { --foot: 72px; }
+.sl.typing .slpics, .sl.typing .slground { height: var(--full); } .sl.typing .slover.long::before { flex-basis: 0; }
 @media (hover: hover) and (pointer: fine) { .slstep { display: grid; } }
 @media (hover: none) { .sl .fxopt kbd { display: none; } .sl .fxopt { grid-template-columns: 1fr auto; } }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {      /* a wide screen: the words stand to the left, and what is shown whole to the right of them */
