@@ -11,6 +11,7 @@
                                       A line opens with what was given at the first step of the form, where that is its first column, and otherwise with its title
      @AppButtons #AnIntent Help       what else can be opened from it
      @AppAdds @todo +@Ann             what each intent written with its form references besides: a task given to somebody, an AI model that answers it, a reply to a workflow
+     @AppLaw @BritishColumbia         the law of short-term rentals there (apps/9347229.js): its page shows that, and nothing of the rest. Alone on its line, the law of every place there is
      @AppGoesTo @AListOfSpaces        which space what is written goes to, where its form picks a home: the one of that list nearest to it (apps/3900242.homes.js, goesTo), and to whoever runs it. As a task it is given to
                                       them, due on the day its form chose
 
@@ -53,7 +54,7 @@ const Sx = require('../say');                                  // what the serve
 const Mench = require('../engine/mench.js'), spaces = require('../spaces'), zones = require('../zones'), entities = require('../entities'), { clean } = require('./44328'), { inDays } = require('./5706747'), { LEADS, UNDER } = require('../listorder'), gives = require('../given');
 const ID = require('../ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('../listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
 const SHOWS = require('../numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm' });
-const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes' };      // what a line says, by the handle its first entity was born with
+const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes', applaw: 'law' };      // what a line says, by the handle its first entity was born with
 const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'CompletedTasks'];
 const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
 const KEPT = 15000;                                          // for how long what an app says of its page is kept before it is read again
@@ -71,16 +72,16 @@ function titled(v) {
 }
 // an intent's words without the lines that only reference (what it asks, what that is added to, where it leads, who reads it): those Mench says it references, with a mark before them or without
 const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).split(' ')[0].toLowerCase())); return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].replace(/^[^@#A-Za-z0-9]{1,2}(?=[@#])/, '').toLowerCase())).join('\n').trim(); };
-/** What an intent says of an app's page, from its words as Mench keeps them (references by number): { app, form, lists, columns, buttons, adds, goes, words }, each thing it names { sign, id, mark, words }
+/** What an intent says of an app's page, from its words as Mench keeps them (references by number): { app, form, lists, columns, buttons, adds, goes, law, words }, each thing it names { sign, id, mark, words }
     @param {any} body @param {Map<number, string>} parts an entity's number → what its line says */
 function readPage(body, parts) {
-  const out = { app: 0, form: 0, lists: [], columns: [], buttons: [], adds: [], goes: [], words: '' }, words = [];
+  const out = { app: 0, form: 0, lists: [], columns: [], buttons: [], adds: [], goes: [], law: -1, words: '' }, words = [];
   for (const ln of Mench.tokenize(String(body || ''))) {
     const first = ln.segs.find(s => s.ref || (s.text || '').trim()), part = first && first.ref && first.sign === '@' && !first.prefix ? parts.get(N(first.name)) : '';
     if (!part) { if (ln.segs.some(s => !s.ref && (s.text || '').trim()) || !ln.segs.some(s => s.ref)) words.push(ln.raw); continue; }      // (a line that only references wires the intent)
     const named = []; for (const s of ln.segs.slice(ln.segs.indexOf(first) + 1)) { if (s.ref) named.push({ sign: s.sign, id: N(s.name), mark: s.prefix || '', words: '' }); else if (named.length) named[named.length - 1].words += s.text; }
     for (const x of named) x.words = x.words.trim().replace(/[,;·]+$/, '').trim();
-    if (part === 'app') out.app = (named.find(x => x.sign === '@') || {}).id || out.app; else if (part === 'form') out.form = (named.find(x => x.sign === '#') || {}).id || out.form; else out[part].push(...named);
+    if (part === 'app') out.app = (named.find(x => x.sign === '@') || {}).id || out.app; else if (part === 'form') out.form = (named.find(x => x.sign === '#') || {}).id || out.form; else if (part === 'law') out.law = (named.find(x => x.sign === '@') || {}).id || 0; else out[part].push(...named);
   }
   out.words = words.join('\n').trim(); return out;
 }
@@ -111,7 +112,7 @@ const ASKED = new Set(['pick', 'picks', 'counts', 'choice', 'several', 'number',
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`) and one again (`change`), the words of one as its writer has them (`source`), which entities
     are files (`IS_FILE`) and where each opens (`files`), and where an app is (`placeOf`) */
-module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, byWhom, moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, byWhom, laws = null, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
   /* ---------- the apps that are said on Mench ---------- */
@@ -239,6 +240,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
   /** GET /api/app/<the app>: its words, its form and what can be picked there, what it lists, and what else it opens; of tasks, how many are `pending` and how many are `settled`. ?form=1: its form alone, for its window over another page; ?done=1: of tasks, those that are settled @param {any} me @param {string} handle @param {any} query */
   async function page(me, handle, query = {}) {
     const d = await of(handle); if (!d) return null; const words = await opens(d, me); if (words === null || (!me && d.app.members)) return me ? { ok: false, locked: true, error: Sx('SayThisAppIsKeptToOthers', "This {app} is kept to others") } : { signin: true };
+    if (d.law >= 0 && laws) return { ok: true, name: d.app.name, cover: d.app.cover, by: d.hashtag, law: await laws.page(me, d.law) };
     const { f, mine, own, pick, shown } = await asks(me, d, query.space);
     if (query.for) { const home = own && mine ? await homes.one(me, query.for, { next: true }) : null, to = home && await goesTo(me, d, home), who = to && to.heads.length ? await mench.entities(q, { id: to.heads }, `id, coalesce(nullif(name, ''), handle) AS name`) : []; return { ok: true, to: to ? { name: to.name, heads: who.map(u => u.name) } : null }; }
     const names = new Map([...pick.of.values()].flat().filter(Boolean).flatMap(x => [...(x.all || []).map(o => [low(o.h), x.t]), [low(x.h), x.t]]));      // (a home by its name, whichever of its listings a line says)
@@ -313,7 +315,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
   async function takes(me, handle, home) { const d = await of(handle), f = d && (await opens(d, me)) !== null ? await form(d) : null; return !!f && !!f.homes && await fills(f, me) && !!(await goesTo(me, d, home)); }
   // The number beside it in a menu: how many it lists for this member; of tasks, those that are open, or those that are closed (`done`)
   async function count(me, handle, done = false) {
-    const d = await of(handle); if (!d || !me || (await opens(d, me)) === null) return null; const w = which(d, await form(d), me), t = await at(); if (!w) return null;
+    const d = await of(handle); if (!d || !me || (await opens(d, me)) === null) return null; if (d.law >= 0) return laws ? laws.count(d.law) : null; const w = which(d, await form(d), me), t = await at(); if (!w) return null;
     if (givesWork(d, t)) still(w, t, done); return N((await mench.intents(q, w, 'count(*) AS n'))[0].n);
   }
 

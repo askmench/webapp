@@ -638,5 +638,11 @@
  "ItemsOfAPayrollRead": 3000,
  "CharactersInWhatAnExpenseWasFor": 160,
  "DaysAViewIsInUse": 30,
- "RankOfWhatEverybodyKnows": 10000
+ "RankOfWhatEverybodyKnows": 10000,
+ "CharactersOfAQuestionOnTheLaw": 1000,
+ "RulesPutBeforeAModel": 60,
+ "TurnsOfATalkOnTheLaw": 6,
+ "RulesGenieIsToldOfAPlace": 14,
+ "LawPagesLookedAtInARun": 160,
+ "DaysBetweenLooksAtALawPage": 7
 }
