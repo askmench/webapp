@@ -86,9 +86,6 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    // the category of ChatGPT, Claude and the others: an agent is what Apps has a tab for
-    { handle: 'AIModels', was: 'AI Agents', now: '{AI Models}' },
-    { handle: 'AIModels', was: 'and the agents that bring', now: 'and the programs that bring' },
     { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'and to whoever wrote them down.', now: 'and to whoever wrote them down.\n- {Leads} holds whoever you would like as a teammate, {a home owner} or {a guest} next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The {spaces} you keep them to read them, and nobody else.' },
     // the kind of person People calls Users again: every text that names it says it by its entity (@TeamUsers), and so do these

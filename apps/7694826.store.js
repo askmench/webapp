@@ -7,7 +7,8 @@
      the agent      an entity: its name, its picture and what it is for
      its group      the entity it stands under, which stands under @AgentGroups. The first of a group leads it
      its intents    as many as it needs. Each references the agent and @Skill, each on a line of its own with nothing behind it, and says one part of how it works. What such an intent names is what the agent works with, and the line
-                    that names it says what for: "@Reservations who arrives and who leaves". So an app is named, another agent, an entity of any kind; and an intent it leads to (#Hashtag) is a skill the agent has as well
+                    that names it says what for: "@Reservations who arrives and who leaves". So an app is named, another agent, an entity of any kind; a category of the apps or an industry, which names whatever stands in it
+                    ("@AppsForHospitality the tools they have connected"); and an intent it leads to (#Hashtag) is a skill the agent has as well
      what to ask    each line of them that references @YouCouldAsk is a question somebody could begin with ("@YouCouldAsk Who arrives today?"): its page and a conversation with it offer them
      a loop         one of those intents that says when it would run, in plain words that start nothing: "@Loops 0 15 * * *" with a sign in it that keeps it from being a reference. A member starts it for themselves, with one press
 
@@ -18,7 +19,7 @@
 const mench = require('../interactions'), born = require('../born'), { made } = require('../memory'), { UNDER, LEADS } = require('../listorder');
 const Sx = require('../say');
 const { INCLUDE, MENTION, NEXT } = require('../ids');
-const N = Number, LIST = 'AgentGroups', KINDS = ['Skill', 'Skills'], ASK = 'YouCouldAsk', SOON = 20000;
+const N = Number, LIST = 'AgentGroups', KINDS = ['Skill', 'Skills'], ASK = 'YouCouldAsk', SOON = 20000, SHELVES = ['ConnectorGroups', 'AppKinds', 'AppIndustries'];
 
 /* q         asks the database
    makers    whose words are an agent's own, besides whoever made it: [ids];  LIMITS: the types of link that keep an intent to some */
@@ -30,6 +31,15 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
     for (const g of groups) { const its = rows.filter(r => N(r.at) === g.id && !of.has(N(r.id))); its.forEach((r, i) => of.set(N(r.id), { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: r.maker || '', makerId: N(r.creator), group: g.id, first: !i, store: true })); }
     return { groups, of };
   });
+  // What stands in each category of the apps, and in each industry, which holds categories of either kind and single apps: Map(its id → { apps: [ids], links: whether it is one of connectors })
+  const shelves = () => made('what stands in each category of the apps', async () => {
+    const at = await born.idsOf(q, SHELVES), [links, views, trades] = SHELVES.map(h => N(at[h.toLowerCase()]) || 0), under = async of => (of.length ? (await mench.links(q, { entity_in: of, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_in AS at, l.entity_out AS id')).map(r => ({ at: N(r.at), id: N(r.id) })) : []);
+    const tops = await under([links, views, trades].filter(Boolean)), out = new Map(tops.map(t => [t.id, { apps: [], links: t.at === links }])), rows = await under([...out.keys()]), trade = new Set(tops.filter(t => t.at === trades).map(t => t.id));
+    for (const r of rows) if (!trade.has(r.at)) out.get(r.at).apps.push(r.id);
+    for (const r of rows) if (trade.has(r.at)) { const its = out.get(r.at), held = out.get(r.id); its.apps.push(...(held ? held.apps : [r.id])); if (held && held.links) its.links = true; } return out;
+  });
+  /** Those of these entities that are a category or an industry, each with what stands in it: Map(id → { apps, links }) @param {number[]} ids */
+  const within = async ids => { const all = await shelves(); return new Map(ids.filter(id => all.has(N(id))).map(id => [N(id), all.get(N(id))])); };
   const kinds = async () => { const at = await born.idsOf(q, KINDS); return KINDS.map(h => N(at[h.toLowerCase()])).filter(Boolean); };
   // a link by which an intent references an entity by itself, with nothing behind it
   const PLAIN = a => `${a}.type = ${MENTION} AND ${a}.intent_in IS NOT NULL AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND coalesce(${a}.value, '') = ''`;
@@ -55,14 +65,14 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
   let all = null, busy = null;
   const every = async () => { if (all && now() - all.at < SOON) return all.of; busy = busy || (async () => { const { of } = await held(), got = await linked([...of.values()]); all = { at: now(), of: got }; return got; })().finally(() => { busy = null; }); return all ? all.of : busy; };
   const forget = () => { all = null; };
-  /** The agents whose intents name this entity, with what each says it uses it for: [{ ...agent, says }] @param {number} id */
-  const working = async id => { const [{ of }, map] = await Promise.all([held(), every()]), out = []; for (const [a, x] of map) { const n = x.names.find(y => y.id === N(id)); if (n && of.has(a)) out.push({ ...of.get(a), says: n.says }); } return out; };
+  /** The agents whose intents name this entity, or a category or an industry it stands in, with what each says it uses it for: [{ ...agent, says }] @param {number} id */
+  const working = async id => { const [{ of }, map, all] = await Promise.all([held(), every(), shelves()]), at = new Set([...all].filter(([, x]) => x.apps.includes(N(id))).map(([s]) => s)), out = []; for (const [a, x] of map) { const n = x.names.find(y => y.id === N(id)) || x.names.find(y => at.has(y.id)); if (n && of.has(a)) out.push({ ...of.get(a), says: n.says }); } return out; };
   /** How many intents each agent has that are its own: Map(id → n) */
   const counts = async () => new Map([...await every()].map(([id, x]) => [id, x.own.length]));
   // the agent somebody names, with its sign or without
   const find = async handle => { const want = String(handle || '').trim().replace(/^@/, '').toLowerCase(); return [...(await held()).of.values()].find(a => a.handle.toLowerCase() === want || a.name.toLowerCase() === want) || null; };
   // what is said of an agent in the lists: the first sentence of what it is for
   const short = a => String(a.about || '').split('\n')[0];
-  return { held, linked, every, working, counts, find, short, forget, notThere: () => Sx('SayThereIsNoSuchAgent', "There is no such {agent}") };
+  return { held, linked, every, working, counts, find, within, short, forget, notThere: () => Sx('SayThereIsNoSuchAgent', "There is no such {agent}") };
 };
 module.exports.LIST = LIST;

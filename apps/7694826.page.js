@@ -6,8 +6,8 @@
   views.customagents = () => stPage('customagents');
   // Something its intents name: its picture, its name, what for, and, of a connector, whether it is connected
   function agWorks(w) {
-    const link = w.does === 'connector', at = !link || !ME ? '' : w.bad ? '<span class="agst no">' + Hx('SayNeedsYou', "Needs you") + '</span>' : w.n ? '<span class="agst yes">' + icon('check') + ' ' + Hx('SayConnected', "Connected") + '</span>' : '<a class="btn small line" href="' + esc(stOn(w)) + '">' + esc(W('PMSConnect')) + '</a>';
-    return stLine(w, { to: w.to || stOn(w), says: esc(w.says || ''), side: w.does === 'agent' ? stTalk(w) : at });
+    const link = w.does === 'connector' || !!w.links, to = w.does === 'category' ? stUrl(w.links ? 'pms' : 'views', { group: w.handle }) : stOn(w), at = !link || !ME ? '' : w.bad ? '<span class="agst no">' + Hx('SayNeedsYou', "Needs you") + '</span>' : w.n ? '<span class="agst yes">' + icon('check') + ' ' + Hx('SayConnected', "Connected") + '</span>' : '<a class="btn small line" href="' + esc(to) + '">' + esc(W('PMSConnect')) + '</a>';
+    return stLine(w, { to: w.to || to, says: esc(w.says || ''), side: w.does === 'agent' ? stTalk(w) : at });
   }
   // A loop it could run: what it does and when, in the reader's own clock, and the press that begins it. One the reader has begun stands among their loops
   const agLoop = (x, handle) => stLine(x, { to: '/' + x.tag, pic: false, says: esc(loopOften(x)) + (x.does ? ' · ' + esc(x.does.split('\n')[0]) : ''),
