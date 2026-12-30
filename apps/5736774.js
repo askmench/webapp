@@ -5,12 +5,12 @@ const mench = require('../interactions');
 const answersOf = require('./6016312.answers'), known = require('./5736774.facts'), born = require('../born'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
-module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
+module.exports = ({ context, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames,
   legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf }) => {
-  // A profile, laid out by Mench's own entity menu (@EntityMenu): its entries, in its order, under their own names.
-  // What each entry lists is what the earlier platform listed under it:
+  // A profile, laid out by its menu (apps/31916.js): what @EntityMenu lists, in its order, or what whoever runs this entity chose for it.
+  // What each entry lists:
   //   @Intents       the intents this entity wrote                      @Entities       the entities this entity created
   //   @Ideas       the links between intents this entity made         @Followings  the entities this one is under
   //   @Mentions    the intents that reference this entity             @Followers   the entities under this one
@@ -18,8 +18,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
   //                was sent to or by them                                      two other entities
   //   @Context     what an AI model is told when an intent references it
   // An entry with nothing in it is not offered. Visitors see the intents and the mentions that are open to everyone; the
-  // member themselves, and whoever may read private values (rights.js), see every entry. The entry that opens first is Mench's to say
-  // (@EntityLoadingOrder), then the first that holds something. `tab` is an entry's handle.
+  // member themselves, and whoever may read private values (rights.js), see every entry. The first that holds something opens first. `tab` is an entry's handle.
   async function entity(site, handle, me, tab, before, only) {
     // An entity's id in place of its handle (/@43017): it leads to the entity's own address. A handle always holds a
     // letter, so a number is never one.
@@ -43,14 +42,14 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     // a link is read only where the reader can open the intents on its ends: an intent with a limit keeps its links to itself
     const MAY_INTENT = col => own || any ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = ${col} AND ${SEEN}))`;
     // a member's own left menu, and what they pinned in it, is in no list: neither of what they made or did, nor on what they pinned (apps/3904759.js)
-    const menus = Number(await born.idOf(q, leftmenu.KINDS.own).catch(() => 0)) || 0, apart = leftmenu.unlisted(menus);
+    const menus = Number(await born.idOf(q, leftmenu.KINDS.own).catch(() => 0)) || 0, apart = leftmenu.unlisted(menus), pages = Number(await born.idOf(q, 'PageMenu').catch(() => 0)) || 0;
     const QUIET = await social.unheard(me);                 // what somebody wrote whom the reader muted or blocked, or who blocked them, is among no mentions
     // what the code knows how to list: who may see it, what it is made of ($1 the entity, $2 the entry's types, $3 the types that limit an intent), and its order
     const KNOWN = {
       [LEGEND.intents]: { open: true, shape: 'intents', from: `mench.intents p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
       [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}`, at: 'l.id' },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND ${own ? '$3::bigint[] IS NOT NULL' : SEEN}${QUIET}`, at: 'l.id' },
-      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}${apart.link('l')}`, at: 'l.id' },
+      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND l.entity_out IS DISTINCT FROM ${pages} AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}${apart.link('l')}`, at: 'l.id' },      // (what the menu of an intent's page holds is no view of it)
       [LEGEND.entities]: { shape: 'entities', from: `mench.entities x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}${apart.entity('x.id')}`, at: 'x.id' },
       [LEGEND.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followings), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${SAID}`, byNum: true },
       [LEGEND.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followers), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${NOBODY}`, byNum: true },
@@ -64,11 +63,15 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     // value, is theirs. a copy of each entry for this request. The list is shared by every request;
     // written onto directly, a profile read at the same moment as another (crawlers read them all day) could have its entries'
     // entity and types replaced by the other's, and be given that entity's empty list.
-    const menu = (await under(LEGEND.entityMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
+    // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
+    const every$ = tab === EVERY_LIST, OLD = { first: LEGEND.intents, all: LEGEND.intents, mentions: K.mentions, activity: K.views, following: LEGEND.followings, followers: LEGEND.followers };
+    const asked = every$ || tab === COUNTS_ONLY ? '' : String(tab || '').toLowerCase(), isAsked = t => !!asked && ((t.key || t.handle).toLowerCase() === asked || String(t.name).toLowerCase() === asked || t.id === OLD[asked]);
+    const chose = every$ ? { entries: await pageMenu.offers('entity') } : await pageMenu.of('entity', Number(u.id)), menu = chose.entries.filter(e => KNOWN[e.id]).map(e => ({ ...e }));
+    if (asked && !menu.some(isAsked)) menu.push(...(await pageMenu.offers('entity')).filter(e => KNOWN[e.id] && isAsked(e)).slice(0, 1).map(e => ({ ...e })));      // (a list its menu leaves out still opens at its address)
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || '');
     // how many each entry holds, remembered for a minute (and dropped when Mench changes)
-    const memoKey = [u.id, own, any, personal, own || (any && personal) ? '' : mine, QUIET].join();      // (each reader's own: how many there are that this one may open)
+    const memoKey = [u.id, own, any, personal, own || (any && personal) ? '' : mine, QUIET, menu.map(e => e.id).join('.')].join();      // (each reader's own: how many there are that this one may open)
     let counts = (profileCounts.get(memoKey) || {}).counts;
     if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
       counts = {};
@@ -83,16 +86,14 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     // holds for whoever may add to them.
     const evenEmpty = places ? (await under(LEGEND.evenEmpty)).map(x => x.id) : [];
     const some = n => n === null || n > 0;
-    const tabs = menu.filter(e => some(counts[e.id]) || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
+    const tabs = menu.filter(e => every$ || some(counts[e.id]) || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
+    if (every$) return { id: Number(u.id), name: '@' + u.handle, tabs, customizes: await pageMenu.mayOf('entity', me, u) };      // every list it could show, for whoever chooses among them
     if (tab === COUNTS_ONLY) return { tabs };                                       // a glance: the entries and how many each holds, nothing more
-    // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
-    const OLD = { first: LEGEND.intents, all: LEGEND.intents, mentions: K.mentions, activity: K.views, following: LEGEND.followings, followers: LEGEND.followers };
-    const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
-    const order = (await under(LEGEND.entityOrder)).map(x => x.id);
+    const order = chose.own ? [] : (await under(LEGEND.entityOrder)).map(x => x.id);
     const first = order.map(id => tabs.find(t => t.id === id && some(t.count))).find(Boolean) || tabs.find(t => some(t.count)) || tabs[0] || null;
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
-    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', intents: [], rows: [], more: null, only: null };
+    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, tabs, shape: '', intents: [], rows: [], more: null, only: null };
     if (!paging) {                                                                    // what the page shows beside the list, asked all at once
       const [contact, files, aiState, around, website, lv, isPms, people, shut, erases, said] = await Promise.all([
         own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
@@ -108,6 +109,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
         known.of(q, Number(u.id)).catch(() => null)]);                            // an AI model with a last day: when, and who answers in its place
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
+      if (mine) out.customizes = (await pageMenu.mayOf('entity', me, u).catch(() => false)) || undefined;      // who says which of these lists its page shows: Customize Menu
       if (mine) out.runs = (await spacesApp.runsSpace(me, u).catch(() => false)) || undefined;      // a space or a site they run: they are offered to edit it too, as the server lets them (apps/31912.js, `owns`)
       out.file = files.get(Number(u.id)) || null;
       if (aiState) out.ai = aiState;

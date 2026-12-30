@@ -1,0 +1,45 @@
+  /* Customize Menu (apps/31916.js): which lists the page of an entity or of an intent shows, and in which order. It is opened from the three dots of that page, by whoever made or runs what it is
+     the page of, and from the Entity Editor of @Entities and of @Intents (the field @DefaultMenu), where it is the menu every page has that has none of its own.
+     What is in the menu stands on top, in its order: a row is carried by its grip, or moved with the arrow keys. What it could hold besides stands under it, and a press on its switch puts
+     it in, last. Reset takes back all that was chosen for this page: it has the default again. */
+  pageMenuOpen = windowOnce(pageMenuOpen);                  // it reads the menu before it opens (page/onewindow.js)
+  /* of one page, by the name of what it is the page of and what its dropdown is about (`c`, page/act.js), or the default of all of a `kind`, whose lists the field `held` says */
+  async function pageMenuOpen(name, entry, c, { kind = c && c.intent ? 'intent' : 'entity', held = null } = {}) {
+    const at = '/api/manage/menu/' + kind + (name ? '/' + encodeURIComponent(name) : ''), lost = () => Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
+    const r = await ask(at).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || lost());
+    let list = r.entries; const was = JSON.stringify(list.filter(x => x.on).map(x => x.id)), on = () => list.filter(x => x.on), dirty = () => JSON.stringify(on().map(x => x.id)) !== was;
+    const title = name ? W('CustomizeMenu') : W('DefaultMenu'), d = document.createElement('dialog'); d.className = 'dlg pm'; d.setAttribute('aria-label', title);
+    const row = x => '<li data-pme="' + x.id + '"' + (x.on ? ' data-on' : '') + '>' + (x.on ? '<button type="button" class="pmgrip" data-pmgrip aria-label="' + Hx('SayMoveDragItOrPressTheUpOrDownArrowKey6fj1', "Move {}: drag it, or press the up or down arrow key", esc(x.name)) + '"></button>' : '')
+      + '<span class="pmi">' + coverIcon(x.cover, 'circle') + '</span><span class="pmn"><b>' + esc(x.name) + '</b>' + (x.count === undefined || x.count === null ? '' : ' <i>' + n(x.count) + '</i>') + '<small>' + esc(x.about) + '</small></span>'
+      + '<button type="button" class="lmesw" role="switch" aria-checked="' + x.on + '" data-pmturn aria-label="' + esc(x.name) + '"><i></i></button></li>';
+    const draw = () => { const off = list.filter(x => !x.on);
+      d.querySelector('.pml').innerHTML = on().map(row).join(''); d.querySelector('.pmoff').innerHTML = off.map(row).join(''); d.querySelector('.pmno').hidden = !off.length; d.querySelector('[type=submit]').disabled = !dirty(); };
+    d.innerHTML = '<form novalidate><h2>' + coverIcon((word(name ? 'CustomizeMenu' : 'DefaultMenu') || {}).cover, 'bars') + '<span>' + esc(title) + '</span></h2>'
+      + '<p class="say">' + (name ? Hx('SayWhatThePageOfShowsInThisOrderItOpensOnTheFir2dum', "What the page of {} shows, in this order. It opens on the first that holds something, and one with nothing in it is not shown.", '<b>' + esc(r.name) + '</b>')
+        : kind === 'entity' ? Hx('SayWhatThePageOfEveryEntityShowsInThisOrderWher0g68', "What the page of every {entity} shows, in this order, where nobody chose a menu for it. It opens on the first that holds something, and one with nothing in it is not shown.")
+          : Hx('SayWhatThePageOfEveryIntentShowsInThisOrderWher1zgd', "What the page of every {intent} shows, in this order, where nobody chose a menu for it. It opens on the first that holds something, and one with nothing in it is not shown.")) + '</p>'
+      + '<ol class="pml"></ol><h3 class="pmno">' + Hx('SayNotInTheMenu', "Not in the menu") + '</h3><ul class="pml pmoff"></ul>'
+      + dlgEnd(Tx('SaySave', "Save")).replace('<div class="dlgbtns">', '<div class="dlgbtns">' + (r.own ? '<button type="button" class="btn line pmback" data-pmback>' + Hx('SayResetToDefault', "Reset to default") + '</button>' : '')) + '</form>';
+    document.body.appendChild(d); draw();
+    const f = d.querySelector('form'), leave = async () => { if (dirty() && !(await sure(Tx('SayCloseWithoutSaving2yf9', "Close without saving?"), Tx('SayClose', "Close"), Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.")))) return; d.close(); };
+    const send = async body => { for (const b of d.querySelectorAll('.dlgbtns button')) b.disabled = true; sayIn(f, '');
+      const done = await post(at, body).catch(() => null); for (const b of d.querySelectorAll('.dlgbtns button')) b.disabled = false;
+      if (!done || !done.ok) return sayIn(f, (done && done.error) || lost());
+      d.close(); toast(body.reset ? Tx('SayTheMenuIsTheDefaultAgain', "The menu is the default again") : Tx('SaySaved', "Saved")); if (held) held.textContent = on().map(x => x.name).join(', '); else render(); };
+    // the order as it stands in the window now
+    const ordered = () => { const ids = [...d.querySelectorAll('.pml > li[data-on]')].map(li => Number(li.dataset.pme)); list = [...ids.map(id => list.find(x => x.id === id)), ...list.filter(x => !x.on)]; d.querySelector('[type=submit]').disabled = !dirty(); };
+    rowSorter(d, { rows: '.pml > li[data-on]', grip: '[data-pmgrip]', held: 'pmdrag', box: () => d, moved: ordered });
+    d.addEventListener('click', async e => {
+      if (e.target.closest('[data-close]')) return leave();
+      if (e.target.closest('[data-pmback]')) return (await sure(Tx('SayResetTheMenuOf42hb', "Reset the menu of {}?", r.name), Tx('SayResetToDefault', "Reset to default"), Tx('SayItsPageShowsWhatEveryPageLikeItShowsWhatWasC9ba5', "Its page shows what every page like it shows. What was chosen here is taken back."))) ? send({ reset: true }) : undefined;
+      const b = e.target.closest('[data-pmturn]'); if (!b) return;
+      const x = list.find(y => y.id === Number(b.closest('li').dataset.pme)); if (x.on && on().length === 1) return sayIn(f, Tx('SayLeaveAtLeastOneListInTheMenu', "Leave at least one list in the menu")); sayIn(f, '');
+      list = x.on ? [...on().filter(y => y !== x), { ...x, on: false }, ...list.filter(y => !y.on)] : [...on(), { ...x, on: true }, ...list.filter(y => !y.on && y !== x)]; draw();
+      const same = d.querySelector('li[data-pme="' + x.id + '"] [data-pmturn]'); if (same) same.focus({ preventScroll: true });
+    });
+    f.addEventListener('submit', e => { e.preventDefault(); if (dirty()) send({ entries: on().map(x => x.id) }); });
+    d.addEventListener('cancel', e => { if (e.target === d) { e.preventDefault(); leave(); } }); d.addEventListener('close', () => d.remove());
+    d.showModal();
+  }
+  // from the Entity Editor, which stays open under it
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pagemenu]'); if (b) { e.preventDefault(); pageMenuOpen('', null, null, { kind: b.dataset.pagemenu, held: b.parentNode.querySelector('[data-pmheld]') }); } });

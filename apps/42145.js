@@ -21,6 +21,8 @@
 //   @UniversalDynamicInputs  fields every entity has
 //   @DataMenuApps            a site's left menu: said here, how much it holds, and changed in a window of its own
 //                            (apps/3904759.js, apps/7661209.page.js: one editor for every menu)
+//   @DataPageMenu            which lists the page of every entity shows, or of every intent: said here for the entities that stand for
+//                            them all, and changed in a window of its own as well (apps/31916.js, apps/31916.page.js)
 //
 // Who reads and writes a profile: the entity itself, and whoever may change any entity and read private values (rights.js). A value is kept as
 // the earlier platform kept it, on the link, where the site shows it to those alone. A choice
@@ -43,10 +45,12 @@ const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential, by any name it ever had, is shown locked and its value is never sent, whoever asks: a rename never opens one
 const MAY = require('../numbers')({ options: 'OptionsInOneChoice' });                                              // the most options one choice offers, and the most fields one profile shows
 
-module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', wrong = async () => '', menu = null }) => {
+module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', wrong = async () => '', menus = [] }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
+  // the data types of a menu that has a window of its own, each with what says it: `of` gives { may, on, … } for whoever may open that window, or null where this entity has no such menu
+  const menuTypes = async () => new Map((await Promise.all(menus.map(async m => [N(await Promise.resolve(m.type()).catch(() => 0)) || 0, m.of]))).filter(x => x[0]));
 
   // The profile of one entity: its profiles in Mench's order, each with its fields, what each offers and what it holds.
   // `site` is the site being visited: the profiles pinned to that site come first, and open.
@@ -93,16 +97,16 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const html = new Map((await under(HTML_TYPES)).map(x => [x.id, String(x.value || '').trim().toLowerCase()]));
     const most = Math.max(10, Math.min(MAY.options, N(((await under(DEFAULTS)).find(x => x.id === MAX_FIELDS) || {}).value) || MAY.options));
     const kept$ = new Set([...contact, ...kept].map(N)), called = await made('every name of the fields ' + fids.join(' '), () => entities.called(q, fids)), secret = f => kept$.has(f.id) || SECRETISH.test([f.name, f.handle, ...(called.get(f.id) || [])].join(' '));
-    const menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // @DataMenuApps: a site's left menu
+    const menuOf = await menuTypes();
     const ready = [];
     for (const f of fields) {
       const ts = typed.filter(t => N(t.field) === f.id), t = ts.find(x => [SINGLE, MULTI].includes(N(x.type))) || ts[0];
       if (!t) continue;                                        // not placed under a data type: Mench has not said how it is answered
       if (ready.length >= most) break;
       const type = N(t.type), choice = type === SINGLE || type === MULTI;
-      if (menuType && type === menuType) {                       // a site's left menu: what it holds, for whoever may change it to open its window
-        const holds = await menu.of(run, me, u).catch(e => { console.error('[profiles] the left menu was not read: ' + e.message); return null; });
-        if (holds) ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: 'menu', multi: false, input: '', hint: '', required: false, locked: !holds.may, kept: false, options: [], values: [], on: holds.apps > 0, links: [], holds: { site: holds.site, apps: holds.apps, widgets: holds.widgets } });
+      if (menuOf.has(type)) {                                   // a menu: what it holds, for whoever may change it to open its window
+        const had = await menuOf.get(type)(run, me, u).catch(e => { console.error('[profiles] a menu was not read: ' + e.message); return null; });
+        if (had) { const { may: mine, on, ...holds } = had; ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: 'menu', multi: false, input: '', hint: '', required: false, locked: !mine, kept: false, options: [], values: [], on, links: [], holds }); }
         continue;
       }
       if (!choice && !KNOWN.has(type)) continue;                 // a data type this code does not know how to ask for yet (survey() names them at the start)
@@ -247,12 +251,12 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         (SELECT string_agg(tu.handle || ':' || t.entity_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.entities tu ON tu.id = t.entity_in WHERE t.entity_out = c.entity_out AND t.entity_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
       FROM mench.links p JOIN mench.entities pu ON pu.id = p.entity_out JOIN mench.links c ON c.entity_in = p.entity_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.entities cu ON cu.id = c.entity_out
       WHERE p.entity_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${listOrder.UNDER('p')}, ${listOrder.UNDER('c')}`, [PROFILES, DYNAMIC_ENTITIES, FIELDS, PLACED, kinds]);
-    const by = new Map(), menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;
+    const by = new Map(), menuOf = await menuTypes();
     for (const r of rows) { const e = by.get(r.profile) || { entities: [], fields: [], out: [] }; by.set(r.profile, e);
       if (r.dynamic) { e.entities.push('@' + r.handle); continue; }
       if (!r.field) continue;
       const types = String(r.types || '').split('+').filter(Boolean).map(t => ({ handle: t.split(':')[0], id: N(t.split(':')[1]) })), t = types.find(x => x.id === SINGLE || x.id === MULTI) || types[0];
-      if (t && (t.id === SINGLE || t.id === MULTI || KNOWN.has(t.id) || (menuType && t.id === menuType))) e.fields.push('@' + r.handle + ' (' + t.handle + ')'); else e.out.push('@' + r.handle + (t ? ' (' + t.handle + ')' : ' (no data type)')); }
+      if (t && (t.id === SINGLE || t.id === MULTI || KNOWN.has(t.id) || menuOf.has(t.id))) e.fields.push('@' + r.handle + ' (' + t.handle + ')'); else e.out.push('@' + r.handle + (t ? ' (' + t.handle + ')' : ' (no data type)')); }
     return [...by].map(([name, e]) => '@' + name + ' for ' + (e.entities.join(' ') || 'nobody') + ': ' + (e.fields.join(', ') || 'no fields') + (e.out.length ? '. Not shown: ' + e.out.join(', ') : ''));
   }
 

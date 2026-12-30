@@ -1,0 +1,126 @@
+// The menu under an entity and under an intent: which lists its page shows, in which order, and who says so. What Mench is, in full: https://mench.com/about
+'use strict';
+/* Under every entity and every intent stands a row of lists, one for each kind of link it has. Each is an entity, with its own name, picture and
+   description, and the page knows what to list for it (apps/5736774.js, apps/5736771.js):
+
+     an entity    @Followings and @Followers, the links between two entities from both of their ends; @Views, @Mentions, @Ideas; and beside the
+                  kinds of link the @Intents it wrote, the @Entities it made, what it made others follow (@Follows), and its @Context
+     an intent    @PreviousIntents and @NextIntents, the links between two intents from both of their ends; @Views, @Mentions, @Follows; and its @Context
+
+   What a menu can hold stands under @EntityMenuChoices and @IntentMenuChoices. What it holds is said in one of two places:
+
+     the default          what stands under @EntityMenu, and under @IntentMenu, in its order. Whoever may take the key action @MayChangeMenus changes it, in the
+                          Entity Editor of @Entities and of @Intents, where it shows as the field @DefaultMenu (`said`, apps/42145.js)
+     one page's own       is said of that entity by the field @PageMenu: an Include from the field to it for each list, whose value names the list (@42279) and
+                          whose number is its place. An intent stands on @PageMenu once for each list, for that list, by a List Intent with its place. Whoever
+                          made or runs the entity or the intent chooses it: Customize Menu, in the three dots of its page
+
+   One page's own is the whole of its menu. Taken back, or chosen just as the default is, the page has the default again, whatever that becomes.
+
+   It says what a page shows, and closes nothing: a list that is left out still opens at its address, for whoever may read it, and a program reads it as before. One with
+   nothing in it is not shown. A page opens on the first that holds something; until the default was saved here once, what says which comes first are the two older lists
+   @EntityLoadingOrder and @IntentLoadingOrder.
+
+     offers(kind)                what a menu of this kind ('entity' or 'intent') can hold
+     of(kind, id)                what the page of this one holds: { entries, own }
+     holds(kind, id)             what one of them lists on such a page, in a few words
+     mayOf(kind, me, row)        may this member say what the page of this one holds? `row` is { id, creator }
+     state(site, me, kind, name) what the window opens with (apps/31916.page.js): one page's, by its handle or its hashtag, or the default where no name is given
+     save(site, me, kind, name, { entries: [ids in their order] } or { reset: true })
+     said(me, u)                 what the Entity Editor says of the default, for the entities that stand for all of them; null for any other */
+const mench = require('../interactions'), born = require('../born'), together = require('../together'), { may, needs } = require('../rights');
+const listOrder = require('../listorder');
+const Sx = require('../say');
+const ID = require('../ids'), { INCLUDE, GRANT, LISTED_INTENT } = ID;
+const { onList, saysOf } = require('../listed');
+const N = Number, FIELD = 'PageMenu', DEFAULTS = 'MayChangeMenus';
+// `first`: the older list that said which entry opens first. `all` and `app`: the two entities that stand for every one of them, @Entities with its app @Profile, and @Intents with @Intent
+const KINDS = { entity: { menu: ID.ENTITY_MENU, first: ID.ENTITY_ORDER, choices: 'EntityMenuChoices', all: ID.ENTITY, app: 'Profile' }, intent: { menu: ID.INTENT_MENU, first: ID.INTENT_ORDER, choices: 'IntentMenuChoices', all: ID.INTENT, app: 'Post' } };
+// what each list holds, as the window says it, by the number of its entity or the handle that was born with
+const HOLDS = {
+  entity: { [ID.FOLLOWINGS]: Sx.late(() => Sx('SayWhatItStandsUnderAndWhomItFollows8ez7', "What it stands under, and whom it follows")), [ID.FOLLOWERS]: Sx.late(() => Sx('SayWhatStandsUnderItAndWhoFollowsIt9sin', "What stands under it, and who follows it")), [ID.VIEWS]: Sx.late(() => Sx('SayWhatItDidOnIntentsOpenedLikedSavedAnsweredAS87ns', "What it did on {intents}: opened, liked, saved, answered {a step} of {a form}")),
+    [ID.MENTIONS]: Sx.late(() => Sx('SayTheIntentsThatReferenceIt', "The {intents} that reference it")), [ID.IDEAS]: Sx.late(() => Sx('SayTheLinksItMadeBetweenTwoIntents', "The {links} it made between two {intents}")), [ID.INTENT]: Sx.late(() => Sx('SayTheIntentsItWrote', "The {intents} it wrote")), [ID.ENTITY]: Sx.late(() => Sx('SayTheEntitiesItMade', "The {entities} it made")),
+    [ID.FOLLOWS]: Sx.late(() => Sx('SayTheLinksItMadeBetweenTwoOtherEntities', "The {links} it made between two other {entities}")), context: Sx.late(() => Sx('SayWhatAnAIModelIsToldOfIt6yb4', "What {an AI model} is told of it")) },
+  intent: { previousintents: Sx.late(() => Sx('SayWhatComesBeforeItTheOneItAnswersAndTheIntent32cs', "What comes before it: the one it answers, and the {intents} that lead to it")), nextintents: Sx.late(() => Sx('SayWhatComesAfterItTheIntentsThatAnswerItAndTho43lc', "What comes after it: the {intents} that answer it, and those it leads to")),
+    [ID.VIEWS]: Sx.late(() => Sx('SayWhatMembersDidOnItOpenedLikedSavedAnsweredAS46c3', "What {members} did on it: opened, liked, saved, answered {a step} of {a form}")), [ID.MENTIONS]: Sx.late(() => Sx('SayTheEntitiesItReferences', "The {entities} it references")), [ID.FOLLOWS]: Sx.late(() => Sx('SayWhoFollowsItsHashtag', "Who follows its {hashtag}")), context: Sx.late(() => Sx('SayWhatAnAIModelIsToldOfIt6yb4', "What {an AI model} is told of it")) }
+};
+
+/* pages { entity, intent }: (site, me, name) → what its page can list for this reader: { id, name, tabs, customizes }, or null, { locked } or { moved }. owns(me, u): who changes an entity besides
+   whoever may change any. under(id): what stands under an entity, in its order. Say, Refuse: publish.js */
+module.exports = ({ q, pool, under, pages, owns, Say, Refuse, moved = () => {}, log = () => {} }) => {
+  const field = async () => N(await born.idOf(q, FIELD).catch(() => 0)) || 0;
+  const offers = async kind => { const id = await born.idOf(q, KINDS[kind].choices).catch(() => 0); return id ? under(id) : []; };
+  const base = async kind => { const can = new Set((await offers(kind)).map(e => e.id)); return (await under(KINDS[kind].menu)).filter(e => can.has(e.id)); };
+  /** what was chosen for one page, in its order: [{ link, entry, num }] */
+  async function chosen(run, kind, id) {
+    const at = await field(); if (!at) return [];
+    const rows = await mench.links(run, kind === 'entity' ? { entity_out: id, if: saysOf('l', at) } : { intent_in: id, if: onList('l', at) }, `l.id, l.num, ${kind === 'entity' ? 'l.value' : 'l.entity_in'} AS entry`, listOrder.UNDER('l'));
+    return rows.map(r => ({ link: N(r.id), num: N(r.num), entry: N(String(r.entry || '').replace(/^@/, '')) || 0 }));
+  }
+  async function of(kind, id) {
+    const had = await chosen(q, kind, id); if (!had.length) return { entries: await under(KINDS[kind].menu), own: false };
+    const can = new Map((await offers(kind)).map(e => [e.id, e])), entries = [...new Set(had.map(x => x.entry))].filter(e => can.has(e)).map(e => can.get(e));
+    return entries.length ? { entries, own: true } : { entries: await under(KINDS[kind].menu), own: false };
+  }
+  async function mayOf(kind, me, row) {
+    if (!me || me.viaKey || me.viaLoop) return false;
+    if (kind === 'entity') return N(row.id) === N(me.id) || may(me, 'MayChangeEntities') || !!(await owns(me, row));
+    return N(row.creator) === N(me.id) || may(me, 'MayChangeIntents') || (await mench.links(q, { intent_in: row.id, type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;      // (its writer, whoever may change any, and whom it names as its administrator)
+  }
+
+  /** the page a name leads to, for whoever may say what it holds */
+  async function page(site, me, kind, name) {
+    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
+    let r = await pages[kind](site, me, name); if (r && r.moved) r = await pages[kind](site, me, r.moved);
+    if (!r || !r.id) return null;
+    if (!r.customizes) throw new Refuse(kind === 'entity' ? Sx('SayOnlyWhoeverMadeOrRunsSaysWhatItsPageShows68dj', "Only whoever made or runs {} says what its page shows", r.name) : Sx('SayOnlyWhoeverWroteOrRunsSaysWhatItsPageShows8a2v', "Only whoever wrote or runs {} says what its page shows", r.name));
+    return r;
+  }
+  /** what the list `id` holds on a page of this kind; '' where nothing is said of it here */
+  async function holds(kind, id) { const at = await born.idsOf(q, ['Context', 'PreviousIntents', 'NextIntents']), birth = Object.keys(at).find(h => N(at[h]) === N(id)); return String(HOLDS[kind][id] || HOLDS[kind][birth] || ''); }
+  // the rows of the window: what is in the menu, in its order, and then what it could hold besides
+  const rows = async (kind, all, on, counts) => { const says = new Map(await Promise.all(all.map(async e => [e.id, await holds(kind, e.id) || e.about]))), at = new Map(all.map(e => [e.id, e])), said = (e, is) => ({ id: e.id, name: e.name, cover: e.cover, about: says.get(e.id), on: is, count: counts ? counts.get(e.id) : undefined }), in$ = on.filter(id => at.has(id));
+    return [...in$.map(id => said(at.get(id), true)), ...all.filter(e => !in$.includes(e.id)).map(e => said(e, false))]; };
+  async function state(site, me, kind, name) {
+    if (!Object.hasOwn(KINDS, kind)) return undefined;
+    const all = await offers(kind); if (!all.length || !(await field())) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
+    if (!name) { needs(me, DEFAULTS); return { ok: true, kind, name: '', own: false, entries: await rows(kind, all, (await base(kind)).map(e => e.id), null) }; }
+    const r = await page(site, me, kind, name); if (!r) return null;
+    const can = new Set(r.tabs.map(t => t.id)), now = await of(kind, r.id);      // (what the page cannot list for whoever looks, such as the context of one that brings none, is not offered)
+    return { ok: true, kind, name: r.name, own: now.own, entries: await rows(kind, all.filter(e => can.has(e.id)), now.entries.map(e => e.id), new Map(r.tabs.map(t => [t.id, t.count]))) };
+  }
+
+  // Writes a list of entries as links: each at its place, the ones that say so already left as they are, and what is not in it taken back
+  async function lay(run, site, me, had, want, link) {
+    const kept = new Set();
+    for (const [i, e] of want.entries()) { const old = had.find(h => h.entry === e && !kept.has(h.link)); if (old) kept.add(old.link);
+      if (!old || old.num !== i + 1) { const [type, says] = link(e, i + 1, old); await mench.write(run, site.id, me.id, type, { ...says, replaces: old && old.link }); } }
+    const gone = had.filter(h => !kept.has(h.link)).map(h => h.link); if (gone.length) await mench.takeBack(run, site.id, me.id, gone);
+  }
+  async function save(site, me, kind, name, body = {}) {
+    if (!Object.hasOwn(KINDS, kind)) return undefined;
+    const K = KINDS[kind], can = new Set((await offers(kind)).map(e => e.id)), want = body.reset === true ? [] : [...new Set((Array.isArray(body.entries) ? body.entries : []).map(N))];
+    const there = () => { if (!want.length) throw new Say(Sx('SayLeaveAtLeastOneListInTheMenu', "Leave at least one list in the menu")); if (want.some(e => !can.has(e))) throw new Say(Sx('SayOneOfTheseListsIsNotThereAnyMoreOpenTheWindo3l08', "One of these lists is not there any more. Open the window again")); };
+    if (!name) {
+      needs(me, DEFAULTS); there();
+      await together(pool, async run => {
+        const had = (await mench.links(run, { entity_in: K.menu, entity_out: [...can], type: INCLUDE, alone: true }, 'l.id, l.num, l.value, l.entity_out AS entry', listOrder.UNDER('l'))).map(r => ({ link: N(r.id), num: N(r.num), entry: N(r.entry), value: r.value }));
+        await lay(run, site, me, had, want, (e, num, old) => [INCLUDE, { entity_in: K.menu, entity_out: e, num, value: old && old.value }]);
+        const first = (await mench.links(run, { entity_in: K.first, type: INCLUDE, alone: true }, 'l.id')).map(r => N(r.id)); if (first.length) await mench.takeBack(run, site.id, me.id, first);      // (the menu says it from now on)
+      });
+      moved(); log('[menus] member ' + me.id + ' changed the default menu of every ' + kind); return { ok: true, own: false };
+    }
+    const r = await page(site, me, kind, name); if (!r) return null;
+    const at = await field(); if (!at) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
+    if (body.reset !== true) there();
+    const list = String(want) === String((await base(kind)).map(e => e.id)) ? [] : want;      // chosen as the default is, it is the default's
+    await together(pool, async run => lay(run, site, me, await chosen(run, kind, r.id), list, (e, num) => kind === 'entity' ? [INCLUDE, { entity_in: at, entity_out: r.id, num, value: '@' + e }] : [LISTED_INTENT, { entity_in: e, entity_out: at, intent_in: r.id, num }]));
+    moved(); log('[menus] member ' + me.id + (list.length ? ' chose what the page of ' : ' gave the default back to ') + kind + ' ' + r.id + (list.length ? ' shows' : '')); return { ok: true, own: list.length > 0 };
+  }
+
+  async function said(me, u) {
+    const at = await born.idsOf(q, Object.values(KINDS).map(k => k.app)), kind = Object.keys(KINDS).find(k => [KINDS[k].all, N(at[KINDS[k].app.toLowerCase()])].includes(N(u.id))); if (!kind) return null;
+    return { may: may(me, DEFAULTS), on: true, page: kind, names: (await base(kind)).map(e => e.name) };
+  }
+  return { offers, of, mayOf, holds, state, save, said };
+};

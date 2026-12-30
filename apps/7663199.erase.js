@@ -31,7 +31,7 @@ const { ENTITY, INTENT, REMOVAL, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUD
 
 const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['AsksToBeErased', 'ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
 const MAY = require('../numbers')({ wait: 'DaysUntilErased', most: 'DaysErasingMayTake', copies: 'DaysACopyIsKept', asks: 'TimesErasingIsAskedADay', why: 'CharactersInADescription' });
-const reminded = require('./6172865.handover').map('erasing asked', new Map());      // a request → the day whoever may give it was last written to about it
+const reminded = require('./6172865.handover').map('erasing', new Map());      // a request → the day whoever may give it was last written to about it
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`, NODE = a => `num_nonnulls(${a}.entity_in, ${a}.entity_out, ${a}.intent_in, ${a}.intent_out) = 1`, LIVE = a => `EXISTS (SELECT 1 FROM mench.links ll WHERE ll.id = ${a}.id)`;
 const ids$ = rows => rows.map(r => N(r.id)), losers = value => [...String(value || '').matchAll(/ @(\d+)/g)].map(m => N(m[1]));      // the spaces a request names after its day
 

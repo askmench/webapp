@@ -60,7 +60,7 @@ const tree = (page, only, other) => ({ notesinside: { kids: [['page', page], ['o
   await test('intents that say open and lead to one another are sent two deep, and no further', async () => { assert.strictEqual((await make({ id: 1 }, undefined, { 2: [11] }).of([2], 'else', 2)).get('2').how, 'closed'); });
   await test('one rule: the page draws what the server says, and decides nothing by itself', () => {
     const server = ['server.js', 'apps/5736771.js', 'apps/5736774.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('');
-    assert.ok(/embeds: counts\[now\.id\] === 1 \? 'only' : 'else'/.test(server));
+    assert.ok(/embeds: only \? 'only' : 'else'/.test(server));
     assert.ok(!/embeds: true/.test(server), 'every view says where it is');
   });
   if (!process.exitCode) console.log('inside: ' + passed + ' tests passed');

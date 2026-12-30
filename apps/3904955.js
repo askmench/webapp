@@ -426,8 +426,7 @@ const ROWS = {
         const of = path.slice(0, path.indexOf('/{list}')), up = await x.get(of, { api: true }), lists = (up.data && up.data.lists) || [];
         if (up.status !== 200) return fail(Sx('SayGETWhoseListsThisReadsAnswered6r5x', "GET {}, whose lists this reads, answered {}", of, (up.status || up.error)));
         if (!lists.length) return pass(Sx('SayNothingToAskForNamesNoList637i', "Nothing to ask for: {} names no list", of));
-        // the list everyone reads of an entity or an intent, where it has one: who follows it, what answers it. Otherwise the first it names
-        const one = lists.find(l => /^(followers|replies)$/i.test(String(l.list))) || lists.find(l => /^(followings|references)$/i.test(String(l.list))) || lists[0];
+        const one = lists.find(l => l.count > 0) || lists[0];      // the first that holds something
         path = path.replace('{list}', encodeURIComponent(one.list || one.name));
       }
       const got = await x.get(path, { method: e.method, body: e.method === 'GET' ? undefined : {}, api: true });

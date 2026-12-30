@@ -242,7 +242,7 @@ Under every intent there is a row named by Mench's own types: Public Reply, Vote
 | Message of a thread | a reply to the **first** message of its thread, and never to the one before it. It says there when it was sent and which message of its service it is, `+#Thread 1766690400.52188`: the second is the link's number, the whole its value. So one link says which thread, in what order and when, and one index (`links_thread`) reads a thread in its order and finds its newest message (`listorder.js`, `NEWEST`). Nothing else is written of either |
 | Report | an intent the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to whoever holds `@SuperpowerOfIdeation` and whoever was given `@MayReadReports`, who read them at `/moderation`. |
 
-- **Who sees what.** Public replies and community notes are read by everyone who can open the intent; the rest of an intent's Replies entry stays with its author and administrators. Who follows whom (the Follow type alone, without values) is public on a profile, with the two counts; every other link there stays private.
+- **Who sees what.** Public replies and community notes are read by everyone who can open the intent; the hidden types among what comes next and what came before stay with its author and whoever may read private values. Who follows whom (the Follow type alone, without values) is public on a profile, with the two counts; every other link there stays private.
 - **Mute and block.** What somebody wrote is out of the lists of whoever muted them, and of either where one blocked the other: the feed, replies, a search, the intents that name an entity, the hashtags offered while one types, and what an AI model is told. Where one blocked the other, neither is offered to the other as a person: in a search, in the names offered, in Who to Follow. Whoever types the whole handle still finds them, to take a block back. All of it is asked of `apps/3453406.js` (`unheard`, `unmet`). Blocking ends the following both ways, and the blocked cannot follow again or reference the blocker's intents.
 - **Not membership.** The links a member places on themselves with a press never count as being in a group, so following a group does not open what is limited to it.
 - **Views open on Start.** A list of views opens on the Start type when there are any, with All beside it.
@@ -255,6 +255,7 @@ An entity, an intent or a link carries a dropdown where the reader may change it
 |---|---|
 | `@EntityEditor` Entity Editor | Handle, name, picture and words of an entity. Opened on a link between two entities, it also holds that link's type, value and number. |
 | `@Editor` Editor | Opens the intent in a window over the page. An intent's references to entities and intents are written in its text, and that is where they are changed. |
+| `@CustomizeMenu` Customize Menu | Which lists the page of this entity or intent shows, and in which order, for whoever made or runs it (`apps/31916.js`, `docs/site.md`). |
 | `@TreeMap` Tree Map | The whole tree an intent leads to, nested in the author's order, in a window. An intent reached from two places sits under the first and is named again under the second. For the intent's author and administrators. |
 | `@Unlink` Unlink | Removes a link between two entities, or a view. |
 | `@DeleteEntity` Delete Entity | Removes an entity: every link it has is removed but the ones that keep an intent closed to it, then the entity. |
@@ -325,8 +326,9 @@ An entity in a list carries its counts as an intent does: followers, following a
 | A profile, its open intents, the open intents that mention it | Everyone |
 | An intent with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author, whoever runs it (`_@`), whoever its limits let in, and whoever may take `@MayOpenLimitedIntents` |
 | The other entries of a profile's menu: Ideas, Views, Players, Followings, Followers, Follows | That member, and whoever may take `@MayReadPrivateValues`. They hold what a member did and the values kept about them, so the site keeps them closed although Mench asks no superpower for them. |
-| An intent's References and Mentions | Everyone who can open the intent |
-| An intent's Replies and Views | Its author, and whoever may take `@MayReadPrivateValues`: Views name the members who came. |
+| An intent's Next, Previous and Mentions | Everyone who can open the intent. An intent there they may not open is left out where it is the one that says so, and named by its hashtag alone where this one says it |
+| An intent's Views | Its author, and whoever may take `@MayReadPrivateValues`, read all of it. Everybody else reads the types Mench does not hide, without what was said |
+| Who follows an intent's hashtag | Its author, and whoever may take `@MayReadPrivateValues`. Everybody else reads how many |
 | A member's email and phone | That member alone, on their own profile |
 | Changing an entity, an intent or a link | See "Managing by hand" |
 | What Mench holds, and its latest interaction (`/history`) | Everyone |

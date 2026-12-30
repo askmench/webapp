@@ -30,6 +30,7 @@
     : does === 'aiEdit' ? !!c.intent && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any intent they can open (the server asks again)
     : does === 'checkAnswer' ? !!c.intent && !!c.told && !!ME.aiApps && !ME.viaKey      // Check This Answer: on an answer an AI model wrote for this reader (the server asks again)
     : does === 'versions' ? !!c.intent && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on an intent that was changed since
+    : does === 'pageMenu' ? (!!c.entity || !!c.intent) && !!c.page && !!c.cm && !ME.viaKey      // Customize Menu: on the page of an entity or an intent, for whoever may say which lists it shows (the server says who, and asks again)
     : does === 'pin' || does === 'unpin' ? (!!c.intent || !!c.entity) && !c.own && !ME.viaKey && pinCan(c) === does      // Pin to Left Menu, or out of it: every member signed in on the site, on any intent and any entity but themselves, whose profile is in the menu anyway (page/leftmenupins.js)
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.entity && !c.own && !!c.rel : false);

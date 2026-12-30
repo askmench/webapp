@@ -119,7 +119,6 @@ module.exports = {
     { handle: 'Changes', name: 'Changes', cover: 'far fa-pen', under: [['SkillEffects', 2]], bio: 'It adds something, changes it or sends it. {An AI model} asks whoever it is done for first.' },
     { handle: 'Deletes', name: 'Deletes', cover: 'far fa-trash-can', under: [['SkillEffects', 3]], bio: 'It takes something away, often for good. {An AI model} asks whoever it is done for first, each time.' },
     // Mass Edit Links: the templates apart from the tasks that have a day (apps/7686812.js, apps/7686812.page.js)
-    { handle: 'MassEditLinksShow', name: 'What Mass Edit Links shows', cover: 'fas fa-filter', under: [['EntitiesMenus', 6]], bio: 'What the window that changes the values of {an entity}\'s {links} can be narrowed to, where both templates and scheduled {tasks} reference the {entity}. It opens on the first.' },
     { handle: 'MassEditLinksShowTemplates', name: 'Templates', cover: 'far fa-copy', under: [['MassEditLinksShow', 1]], bio: '{Tasks} with no day that are given to nobody: the ones others are made from.' },
     { handle: 'MassEditLinksShowScheduled', name: 'Scheduled', cover: 'far fa-calendar-check', under: [['MassEditLinksShow', 2]], bio: '{Tasks} that start or are due on a day, such as a booked cleaning.' },
     { handle: 'MassEditLinksShowAll', name: 'All', cover: 'fas fa-list-ul', under: [['MassEditLinksShow', 3]], bio: 'Every {intent} that references the {entity} and that you may change.' },
@@ -141,9 +140,27 @@ module.exports = {
     { handle: 'WhenErasingWaitsForAYes', name: 'Somebody Asks to Be Erased', cover: 'far fa-user-clock', under: [['WhatAChangeSetsOff', 17]], bio: 'Somebody asked that who they are and what they wrote here be erased, and waits for {an administrator} to say yes or no. It happens again each week they wait.' },
     { handle: 'EmailWhoMayErase', name: 'Email Whoever May Say Yes', cover: 'far fa-envelopes', under: [['WhenErasingWaitsForAYes', 1]], bio: 'An email to everybody who may say yes or no to it, as {Superpowers} says: who asks, and since when. {Messages} says it to them as well.' },
     { handle: 'ActionErasingWaits', name: 'Asks to Be Erased', cover: 'far fa-user-clock', under: [['ActionsThatCount', 18]], bio: 'Somebody asks to be erased and waits for a yes or a no, from you or anybody else who may say it. It waits until one of you did, or until they take it back.' },
+    { handle: 'MassEditLinksShow', name: 'What Mass Edit Links shows', cover: 'fas fa-filter', under: [['SourcesMenus', 6]], bio: 'What the window that changes the values of {an entity}\'s {links} can be narrowed to, where both templates and scheduled {tasks} reference the {entity}. It opens on the first.' },
+    // which lists the page of an entity and of an intent shows, and who says so (apps/31916.js)
+    { handle: 'PreviousIntents', name: 'Previous', cover: 'fas fa-square-chevron-left fa-sharp appender_4486', under: [[ID.INTENT_MENU, 2]], bio: 'On the page of {an intent}: what comes before it. The one it answers, and the {intents} that lead to it.' },
+    { handle: 'NextIntents', name: 'Next', cover: 'fas fa-square-chevron-right fa-sharp appender_4486', under: [[ID.INTENT_MENU, 1]], bio: 'On the page of {an intent}: what comes after it. The {intents} that answer it, and those it leads to.' },
+    { handle: 'EntityMenuChoices', name: 'What the Menu of {an Entity} Can Hold', cover: 'far fa-list-check', under: [['SourcesMenus', 7]], bio: 'The lists the page of {an entity} knows how to show. Customize Menu offers them in this order.' },
+    { handle: 'IntentMenuChoices', name: 'What the Menu of {an Intent} Can Hold', cover: 'far fa-list-check', under: [['NotesMenus', 5]], bio: 'The lists the page of {an intent} knows how to show. Customize Menu offers them in this order.' },
+    { handle: 'PageMenu', name: 'Menu of a Page', cover: 'far fa-bars-staggered', under: [['PrivateValues']], bio: 'Which lists the page of one {entity} or one {intent} shows, and in which order, where whoever made or runs it chose. Without a choice of its own a page has the default menu.' },
+    { handle: 'CustomizeMenu', name: 'Customize Menu', cover: 'far fa-sliders', under: [[ID.ENTITY_DROPDOWN, 5], [ID.INTENT_DROPDOWN, 5]], bio: 'Choose which lists this page shows, and in which order. For whoever made or runs what it is the page of.' },
+    { handle: 'DataPageMenu', name: 'Menu of a Page', cover: 'far fa-list-check', under: [[ID.DATA_TYPES, 14]], bio: 'A data type: the field says which lists every page of a kind shows, and opens the window that changes it.' },
+    { handle: 'DefaultMenu', name: 'Default Menu', cover: 'far fa-bars-staggered', under: [[ID.UNIVERSAL], ['DataPageMenu']], bio: 'The lists every page shows where nobody chose others for it, in this order.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
-  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4]],
+  /** @type {any[][]} */ links: [
+    ['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
+    ['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
+    ['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
+    ['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
+    ['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
+    // the lists a page knows how to show (apps/31916.js): the kinds of link first, those between two of a kind from both of their ends
+    ...[ID.FOLLOWINGS, ID.FOLLOWERS, ID.VIEWS, ID.MENTIONS, ID.IDEAS, ID.INTENT, ID.ENTITY, ID.FOLLOWS, 'Context'].map((x, i) => ['EntityMenuChoices', x, i + 1]), ...['PreviousIntents', 'NextIntents', ID.VIEWS, ID.MENTIONS, ID.FOLLOWS, 'Context'].map((x, i) => ['IntentMenuChoices', x, i + 1]),
+  ],
   /** @type {any[][]} */ named: [],
   // Apps opens on its connectors: its tabs are one kind each, and none holds them all together
   /** @type {any[][]} */ apart: [['AppsTabs', 'AppsTabsAll']],
@@ -192,6 +209,13 @@ module.exports = {
     { intent: 'EraseWhoAskedForIt', was: 'what they are and wrote here is blanked.', now: 'what they are and wrote here is blanked. Where somebody still waits for {an administrator} to say yes, whoever may say it is written to again each week.' },
     { intent: 'PrivacyYourChoices', was: '- Have yourself erased: open your profile on Mench and choose Erase in its menu, or write to support@mench.com. Two weeks later we blank your name, your contacts, your passwords, your files and what you wrote, for a project too. Whoever runs that project is told the day you ask. Until your day comes you can change your mind. If you write to us, it is done within 30 days.', now: '- Ask to be erased: open your {profile} on {Mench} and choose {Erase} in its menu, or write to support@mench.com. {An administrator} confirms it first, or tells you why not. Two weeks after that we blank your name, your contacts, your passwords, your files and what you wrote, for {a space} too. Whoever runs that {space} is told as soon as it is confirmed. Until your day comes you can change your mind. It is done within 30 days of your asking.' },
     { intent: 'PrivacyPolicy', was: 'Last changed on December 27, 2026.', now: 'Last changed on December 30, 2026.' },
+    // the menu of a page is chosen (apps/31916.js)
+    { handle: 'MayChangeMenus', was: 'Change Any {Left Menu}\nThe {left menu} everyone has on {a site}, that of {a space}, and all of their own, with the {widgets} under each. Every {member} pins and sorts in their own without it.', now: 'Change Any Menu\nThe {left menu} everyone has on {a site}, that of {a space}, and all of their own, with the {widgets} under each. Every {member} pins and sorts in their own without it. And the lists the page of every {entity} and every {intent} shows, where nobody chose others for it.' },
+    { handle: 'SourceMenu', was: 'The lists shown on a profile: intents, mentions, views, followings, followers and the rest.', now: 'The lists the page of every {entity} shows, in this order, where nobody chose others for it. They are changed in the {Entity Editor} of {Entities}, as its default menu.' },
+    { handle: 'IdeationMenu', was: "The lists shown on an intent's page: replies, references, mentions and views.", now: 'The lists the page of every {intent} shows, in this order, where nobody chose others for it. They are changed in the {Entity Editor} of {Intents}, as its default menu.' },
+    { handle: 'SourceLoadingOrder', was: "Which entry of a profile's menu opens first.", now: "Which entry of the default menu of {a profile} opens first, until that menu was saved in the {Entity Editor} of {Entities}: from then on the first that holds something does." },
+    { handle: 'IdeaLoadingOrder', was: "Which entry of an intent's menu opens first.", now: "Which entry of the default menu of {an intent} opens first, until that menu was saved in the {Entity Editor} of {Intents}: from then on the first that holds something does." },
+    { intent: 'SeeAllThatIsLinked', was: 'Under an intent stand its replies, its references, its mentions and its views.', now: 'Under {an intent} stand what comes next, the {intents} that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
@@ -202,5 +226,8 @@ module.exports = {
         '- In a row that opens something else, the {handle} stands under the name, by itself, and is a press of its own. The rest of the row opens what it opens.', '- A button that does something, and a list to choose from, say a name and no {handle}: there a press does what the button says.',
         '- A word with an @ before it that nobody on {Mench} goes by stays a word.'].join('\n') },
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // what is chosen of the menu of a page (apps/31916.js)
+    { key: 'ChooseWhatAPageShows', title: 'Choose what the page of {an entity} or {an intent} shows', words: 'Under every {entity} and every {intent} stands a row of lists, one for each kind of {link} it has: whom it follows and who follows it, what comes next and what came before, its mentions, its views.\nOn the page of one you made or run, press the three dots and choose Customize Menu. Carry a list up or down, and switch off the ones that do not belong there. The page opens on the first that holds something. Nothing is hidden by it: a list that is left out still opens at its address, for whoever may read it. Reset to default gives the page the menu every other has.', refs: ['CustomizeMenu'], after: 'MakeMenchYourOwn' },
+  ]
 };

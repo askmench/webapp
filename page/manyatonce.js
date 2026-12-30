@@ -126,7 +126,7 @@
       if (!r.ok) { btn.disabled = false; return say(r.error || Tx('SayThatDidNotGoThrough', "That did not go through")); }
       toast(replyWord(r.limited) + ': #' + r.hashtag);
       if ((r.asks || []).length) return go('/' + r.hashtag);      // an AI answers it: its own page opens, with the conversation above it and the answer coming in under it
-      history.replaceState(null, '', '/' + form.dataset.reply + '?links=' + encodeURIComponent(H('Quoted')) + '#links');
+      history.replaceState(null, '', '/' + form.dataset.reply + '?links=' + encodeURIComponent(H('NextIntents')) + '#links');
       render();
     } catch (err) { btn.disabled = false; say(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
   });

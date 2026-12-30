@@ -350,7 +350,7 @@ What stays a text of the page is a sentence, a button of its own (Save, Cancel) 
 
 The same holds for structure. `/stats` is `@stats` as Mench lays it out: how many interactions are active, and under that number its two parts, each with a line for what it is made of (`apps/33292.js`): the nodes, which are the entities and the intents, and the four kinds of link, in Mench's order (the number on the listing link, and among equal numbers the newest link first). How many are archived, and how many both make, stand short beside the name of the number. How often the page refreshes is the value Mench keeps for `@stats` under `@PlatformDefault`.
 
-The two menus are Mench's as well. A profile's is `@EntityMenu` ("Entity Menu") and an intent's is `@IntentMenu` ("Intent Menu"): the entries each lists, in its order, under their own names, covers and descriptions. What an entry holds is what the earlier platform listed under it:
+The two menus are Mench's as well (`apps/31916.js`). A profile's is `@EntityMenu` ("Entity Menu") and an intent's is `@IntentMenu` ("Intent Menu"): the entries each lists, in its order, under their own names, covers and descriptions. That is the default, of every page nobody chose a menu for. What an entry holds:
 
 | Menu | Entry (handle, name today) | What it lists |
 |---|---|---|
@@ -362,12 +362,28 @@ The two menus are Mench's as well. A profile's is `@EntityMenu` ("Entity Menu") 
 | Entity | `@Followings` Followings | The entities this one is under, with the value of each link |
 | Entity | `@Followers` Followers | The entities under this one |
 | Entity | `@Follows` Follows | Links between two other entities that this entity made |
-| Intent | `@Replies` Replies | The intents that link to this one |
-| Intent | `@References` References | The intents this one links to, in the order its author gave them |
+| Intent | `@NextIntents` Next | What comes after it: the intents that answer it, the newest first, then those it leads to, in the order its author gave them |
+| Intent | `@PreviousIntents` Previous | What comes before it: the one it answers, then those that lead to it |
 | Intent | `@Mentions` Mentions | The entities it references, with what each reference says |
 | Intent | `@Views` Views | What people did on it |
+| Intent | `@Follows` Follows | Who follows its hashtag, for its author and whoever may read private values |
+| Both | `@Context` Context | What an AI model is told of it (`apps/7723776.md`) |
 
-An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Quotes`), and the types inside it are offered as filters. Which entry opens first is Mench's to say too: `@EntityLoadingOrder` for a profile, `@IntentLoadingOrder` for an intent. Add an entry to a menu on Mench and it appears only once the code knows what to list for it; remove or reorder one and the pages follow.
+**Two of a kind are linked in two directions**, and each has a list of its own. For entities the link says which stands above the other. For intents it depends on what the link says: one that leads to another comes before it, and one that answers another, notes something on it, copies it or waits for it comes after it.
+
+An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=NextIntents`), or by its name, and the types inside it are offered as filters. The entry that opens first is the first that holds something. Until the default was saved in its own window once, `@EntityLoadingOrder` and `@IntentLoadingOrder` say which comes first; saving it takes back what stands there.
+
+**Who says what a menu holds.** What a page knows how to list stands under `@EntityMenuChoices` and `@IntentMenuChoices`. An entry placed under a menu that is not among them is passed over.
+
+| Menu | Who | Where | On Mench |
+|---|---|---|---|
+| the default, of every entity or every intent | whoever may take the key action `@MayChangeMenus` | the field Default Menu in the Entity Editor of `@Entities` or `@Profile`, and of `@Intents` or `@Intent` | what stands under `@EntityMenu`, `@IntentMenu`, by number |
+| one entity's own | itself, whoever made it or runs it as a space, whoever may change any | Customize Menu, in the three dots of its page | an Include from the field `@PageMenu` to it for each list: the value names the list (`@42279`), the number is its place |
+| one intent's own | its writer, whom it names as its administrator (`_@`), whoever may change any | the same | a List Intent on `@PageMenu` for each list, with its place |
+
+One page's own is the whole of its menu, so what is added to the default later does not reach it. Reset to default takes it back, and so does choosing just what the default is. It says what a page shows and closes nothing: a list that is left out still opens at its address, for whoever may read it, and the API reads it as before. `@PageMenu` stands under `@PrivateValues`, so the choice itself is on no list of what the entity stands under, and in no list of views.
+
+`GET /api/manage/menu/<entity|intent>/<name>` gives what the window offers, with how much each list holds; `POST` there takes `{ entries: [ids, in order] }` or `{ reset: true }`. Without a name both are about the default.
 
 **Every kind of link between two entities is seen on the page of both**, and none stands on Mench that no page shows. Followings and Followers hold the kinds Mench places under those two entries and every other kind under `@Follows` that it does not hide (`sideTypes` in `server.js`), so a new kind is seen from its first day. A line says the place its link holds in a list sorted by hand (Interaction Number: the spaces under a space, the entries of a menu), and at the foot an administrator reads which kinds the list still leaves out, such as the ones an app keeps to itself, each leading to its interactions in History.
 
