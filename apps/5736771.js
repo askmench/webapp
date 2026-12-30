@@ -29,7 +29,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     const [card] = quick ? [null] : await present([p], { embeds: tab === INSIDE_LINES ? 'lines' : tab === INSIDE_ALL ? 'all' : 'page' });
     if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the intent alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
     const nexts = quick ? [] : await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: T.next, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`, listOrder.LEADS('l'));
-    const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, all]);
+    const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4', mine)}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, all]);
     const storyMark = await story.mark().catch(() => 0), marks = (await mench.links(q, { intent_in: p.id, type: T.mention, entity_in: [T.single, T.multi, T.text, T.required, T.startEntity, INVOICE, storyMark || 0] }, 'entity_in')).map(x => Number(x.entity_in));
     const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
     const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || all), shown = await present(open);

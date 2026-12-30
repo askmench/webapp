@@ -4,6 +4,7 @@
 const mench = require('../interactions'), sitekey = require('../sitekey');
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
+const { made } = require('../memory');
 const { BORN, idsOf } = require('../born'), harness = require('./5705434'), spaces = require('../spaces'), misses = require('./3467924.misses'), together = require('../together'), outbound = require('../outbound');
 const { amount, SAID, ASKS } = require('./3895805.tally'), { has, GENERIC, ALLOWS } = require('./3467924.makers'), { AI_LINKS } = require('./7880038'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, REMOVAL, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
@@ -413,9 +414,12 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   // The models among these entities: each listed under an AI app's list of versions (@ClaudeOpus55 under Claude's). An intent, a
   // loop among them, that references one is answered as that model (answers, below), so a loop says it asks it
   async function modelsAmong(ids) {
-    const off = await retired.off(), want = [...new Set((ids || []).map(N).filter(Boolean).map(id => off.get(id) || id))];
-    if (!want.length) return [];
-    return mench.links(q, { with: { u: 'entity_out', u2: 'entity_in' }, type: INCLUDE, entity_out: want, alone: true, if: `${BORN('u2')} LIKE '%versions'` }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`);
+    const off = await retired.off(); return modelsUnder((ids || []).map(N).map(id => off.get(id) || id));
+  }
+  // the same of these very entities, whatever took the place of one since. It is kept by the memory: who is a model is asked of every page that lists what models wrote
+  async function modelsUnder(ids) {
+    const want = [...new Set(ids.filter(Boolean))].sort((a, b) => a - b); if (!want.length) return [];
+    return (await made('the models among ' + want, () => mench.links(q, { with: { u: 'entity_out', u2: 'entity_in' }, type: INCLUDE, entity_out: want, alone: true, if: `${BORN('u2')} LIKE '%versions'` }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`))).map(m => ({ ...m, id: N(m.id) }));
   }
   // What a draft brings with it: the intents it leads to, the conversation it replies in, and every photo and video the three of them show (`d`: apps/7724804.js, refsOf)
   async function broughtBy(me, d) {
@@ -476,6 +480,6 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     });
   }
   return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, shares, share, billedOf, peopleLines, payerOf, stopMemo, stoppedFor,
-    state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong,
+    state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong, modelsUnder,
     broughtBy, titleOf, twinOf, modelEntity };
 };

@@ -214,7 +214,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     const said = (list, id, name) => (numbers(list).includes(String(id)) ? String(id) : name);      // as the text names it: what a number leads to is not said to who may not open it
     const intents = names('#'), entities = names('@'), out = [];
     if (intents.length) out.push(...(await q(`SELECT p.id, p.hashtag, u.handle FROM mench.intents p LEFT JOIN mench.links l ON l.type = $3 AND l.entity_in = $1 AND l.entity_out = p.creator AND l.intent_in IS NULL AND l.intent_out IS NULL LEFT JOIN mench.entities u ON u.id = l.entity_out
-      WHERE (lower(p.hashtag) = ANY($2) OR p.id = ANY($4::bigint[])) AND (l.id IS NOT NULL OR NOT (p.creator = $1 OR ${OPEN.replace('$L', '$5')} OR ${GRANTED('p', '$1')})
+      WHERE (lower(p.hashtag) = ANY($2) OR p.id = ANY($4::bigint[])) AND (l.id IS NOT NULL OR NOT (p.creator = $1 OR ${OPEN.replace('$L', '$5')} OR ${GRANTED('p', '$1', me.id)})
         AND NOT EXISTS (SELECT 1 FROM mench.links had WHERE had.intent_in = $6 AND had.intent_out = p.id AND had.entity_in IS NULL AND had.entity_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, intents, TYPE.block, numbers(intents), LIMITS, of ? N(of) : 0]))
       .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirIntentsCannotBeRepliedTo7spp', "@{} has blocked you, so their {intents} cannot be replied to or referenced", r.handle)
         : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", said(intents, r.id, r.hashtag)) })));

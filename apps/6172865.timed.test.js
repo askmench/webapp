@@ -8,6 +8,8 @@ const assert = require('assert'), timed = require('./6172865.timed');
   assert.strictEqual(said[0], 'whole;dur=142, database;dur=42;desc="3 questions"');
   assert.ok(/^1;dur=30;desc="apps\/6172865\.timed\.test\.js:\d+, 0 ms in"$/.test(said[1]), said[1]); assert.ok(/^2;dur=25;desc="apps\/6172865\.timed\.test\.js:\d+, 10 ms in"$/.test(said[2]), said[2]);
   three(); assert.ok(/q3;dur=7;/.test(took.says()));
+  // a line that asks again and again is said with how often, and how long in all
+  { let c = 0; const again = timed(() => c); for (let i = 0; i < 3; i++) { const x = again.asks('SELECT ' + i, []); c += 4; x(); } assert.ok(/l1;dur=12;desc="apps\/6172865\.timed\.test\.js:\d+, 3 times"$/.test(again.says()), again.says()); }
   // the plan of the longest goes to the log without the text it was asked about, and a question that writes is never asked again
   const log = [], asked = []; await took.plan(async sql => { asked.push(sql); return [{ 'QUERY PLAN': "Index Cond: (value = 'ann@example.com'::text)" }]; }, l => log.push(l));
   assert.deepStrictEqual(asked, ['EXPLAIN (ANALYZE, BUFFERS) SELECT 1']); assert.ok(log[0].endsWith("[plan] Index Cond: (value = '…'::text)"), log[0]);

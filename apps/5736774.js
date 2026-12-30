@@ -8,7 +8,7 @@ const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames,
   legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
-  q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
+  q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf }) => {
   // A profile, laid out by Mench's own entity menu (@EntityMenu): its entries, in its order, under their own names.
   // What each entry lists is what the earlier platform listed under it:
   //   @Intents       the intents this entity wrote                      @Entities       the entities this entity created
@@ -117,6 +117,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       if (isPms) out.pms = true;
       if (shut) out.shut = shut;
       if (erases) out.erases = true;                                                  // a person, whom this reader may erase (apps/7663199.erase.js)
+      if ((await viewless('entity', [u.id])).size) out.view = false;                  // an app with nothing to open, which is pinned in no menu
     }
     if (!paging && mine && (places || own || Number(u.creator) === mine)) { const n = counts[LEGEND.followers] || 0; if (n > 1 && n <= SHOWS.order) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
@@ -182,10 +183,10 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     if (['entities', 'up', 'down', 'between'].includes(k.shape)) {
       // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it
       const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle })), uids = out.rows.map(r => r.uid);
-      const [, cs, people] = await Promise.all([objs.length ? importedNames(objs, me, personal).catch(() => {}) : null, countsOf(uids, personal), realPeople(uids, mine)]);
+      const [, cs, people, none] = await Promise.all([objs.length ? importedNames(objs, me, personal).catch(() => {}) : null, countsOf(uids, personal), realPeople(uids, mine), viewless('entity', uids)]);
       if (objs.length) { const t = new Map(objs.filter(o => o.title).map(o => [o.id, o.title])); out.rows = out.rows.map(r => t.has(r.uid) ? { ...r, name: t.get(r.uid) } : r); }
       // a real person the reader does not follow yet is offered to be followed right in the list
-      out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
+      out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined, view: none.has(r.uid) ? false : undefined }));      // (view: false, an app with nothing to open: it is pinned in no menu)
     }
     if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
     if (restAsk) out.rest = [...((await restAsk) || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })), ...((await saidAsk) || []).map(r => ({ up: r.handle, name: r.name, count: Number(r.n) }))].filter(t => t.name);

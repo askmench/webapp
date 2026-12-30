@@ -187,7 +187,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         if (!isTask.has(b)) fresh.add(b);
       }
       if (fresh.size) {
-        for (const r of await mench.intents(run, { id: [...fresh], given: { limits: LIMITS, me: me.id } }, `p.id, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`))
+        for (const r of await mench.intents(run, { id: [...fresh], given: { limits: LIMITS, me: me.id } }, `p.id, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`))
           if (may(r, me)) opened.add(String(r.id));
         // a task: it references @todo, and not @ViewPerStart (a to-do done again from every start is walked as a step of it)
         const todo = new Set(), per = new Set();
@@ -265,7 +265,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function choicesOf(run, stepIds, me, k) {
     const out = new Map();
     if (!stepIds.length) return out;
-    const rows = (await run(`SELECT n.intent_in, p.id, p.hashtag, p.body, p.creator, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.links n JOIN mench.intents p ON p.id = n.intent_out WHERE n.intent_in = ANY($1::bigint[]) AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL AND p.body IS NOT NULL ORDER BY ${listOrder.LEADS('n')}`, [stepIds.map(String), NEXT, LIMITS, me.id])).filter(r => may(r, me));
+    const rows = (await run(`SELECT n.intent_in, p.id, p.hashtag, p.body, p.creator, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.links n JOIN mench.intents p ON p.id = n.intent_out WHERE n.intent_in = ANY($1::bigint[]) AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL AND p.body IS NOT NULL ORDER BY ${listOrder.LEADS('n')}`, [stepIds.map(String), NEXT, LIMITS, me.id])).filter(r => may(r, me));
     const theirs = await asksOf(run, [...new Set(rows.map(r => String(r.id)))], k);
     for (const r of rows) {
       const list = out.get(String(r.intent_in)) || [], a = theirs.get(String(r.id));
@@ -444,7 +444,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k) return { preparing: true };
     const known = await theirSpaces(q, me), theirs = [...known.values()].filter(theirsOf).map(w => w.id);
-    const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2')} AS granted FROM mench.intents p
+    const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2', me.id)} AS granted FROM mench.intents p
       WHERE p.id IN (SELECT t.intent_in FROM mench.links t WHERE t.entity_in = $1 AND t.intent_in IS NOT NULL AND t.entity_out IS NULL AND t.intent_out IS NULL)
         AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND (r.entity_in = $2 OR r.entity_in = ANY($4::bigint[])) AND r.entity_out IS NULL AND r.intent_out IS NULL)
           ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.links a WHERE ${onList('a', N(k.archive))} AND a.intent_out = p.id AND a.intent_in = p.id AND a.entity_in = $2)` : ''})      -- or a task they archived themselves
@@ -476,10 +476,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k || !me || !entities.length) return [];
     const known = await theirSpaces(q, me);
-    const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.intents p
+    const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.intents p
       WHERE p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)${only ? ' AND lower(p.hashtag) = lower($5)' : ''}
-        AND (p.creator = $4 OR (${isOpen('$3')}) OR ${GRANTED('p', '$4')})
+        AND (p.creator = $4 OR (${isOpen('$3')}) OR ${GRANTED('p', '$4', me.id)})
       ORDER BY p.id DESC LIMIT ${Math.max(1, Math.min(200, N(most) || 60))}`, [entities.map(N), k.todo, LIMITS, me.id, ...(only ? [tag(only)] : [])]);
     return describe(rows.filter(r => may(r, me)), me, k, known);
   }
@@ -494,7 +494,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k || !me) return { tasks: [], hidden: [] };
     const R = [...new Set(refs.map(N).filter(Boolean))], G = [...new Set(near.map(N).filter(Boolean))], dayRe = /^\d{4}-\d{2}-\d{2}$/;
-    const pick = `SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.intents p
+    const pick = `SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.intents p
       WHERE p.body IS NOT NULL AND p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)`;
     const byRef = R.length ? await q(pick + ` ORDER BY p.id DESC LIMIT 3000`, [R, k.todo, LIMITS, me.id]) : [];
@@ -533,7 +533,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!me) return { signin: true };
     const k = await ids();
     if (!k) return { preparing: true };
-    const [row] = await mench.intents(q, { named: tag(wanted), given: { limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+    const [row] = await mench.intents(q, { named: tag(wanted), given: { limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!row) return null;
     if (!may(row, me)) return { hashtag: row.hashtag, locked: true };
     const isTask = (await mench.links(q, { intent_in: row.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
@@ -548,7 +548,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // the steps: the tree the task leads to, in its author's order. A step that is a task carries what a task carries
     // (its own state, when it is due, how far its own steps are), and its steps follow under it.
     const nest = await walkSteps(q, row.id, me, k), stepIds = [...new Set(nest.map(x => x.id))];
-    const stepRows = stepIds.length ? await mench.intents(q, { id: stepIds, given: { limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`) : [];
+    const stepRows = stepIds.length ? await mench.intents(q, { id: stepIds, given: { limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`) : [];
     const stepCards = new Map((await present(stepRows)).map(c => [String(c.id), c]));
     const subIds = new Set(nest.filter(x => x.task).map(x => x.id)), subRows = stepRows.filter(r => subIds.has(String(r.id)));
     const subs = new Map((await describe(subRows, me, k, known)).map((d, i) => [String(subRows[i].id), d]));
@@ -588,10 +588,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     const own = states.get(String(row.id) + ':' + String(row.id));
     // the tasks it is a step of: every task that leads straight to it and that this member may open
-    const ups = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.type = :ext AND l.intent_out = :row AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = :todo AND d.entity_out IS NULL AND d.intent_out IS NULL)', given: { ext: NEXT, row: row.id, todo: k.todo, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`, 'p.id', 20);
+    const ups = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.type = :ext AND l.intent_out = :row AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = :todo AND d.entity_out IS NULL AND d.intent_out IS NULL)', given: { ext: NEXT, row: row.id, todo: k.todo, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 20);
     const parents = (await present(ups.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title }));
     // the comments: every intent that answers it and that this member may open, oldest first
-    const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.intent_out = :row AND l.type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL)', given: { row: row.id, answers: ANSWERS, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`, 'p.id', 300);
+    const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.intent_out = :row AND l.type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL)', given: { row: row.id, answers: ANSWERS, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 300);
     const comments = (await present(ans.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, author: c.author, time: c.time }));
     // the time spent on it, stretch by stretch, the newest first
     const stretches = await stretchesOf(q, k, [row.id]);
@@ -624,7 +624,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function history(site, me, wanted) {
     if (!me) return { signin: true };
     const k = await ids(); if (!k) return { preparing: true };
-    const given$ = { limits: LIMITS, me: me.id }, seen = `(${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`;
+    const given$ = { limits: LIMITS, me: me.id }, seen = `(${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`;
     const [row] = await mench.intents(q, { named: tag(wanted), given: given$ }, `p.id, p.hashtag, p.creator, ${seen}`);
     if (!row) return null; if (!may(row, me)) return { hashtag: row.hashtag, locked: true };
     const opens = async list => new Map(list.length ? (await present((await mench.intents(q, { id: list, given: given$ }, `${CARD}, ${seen}`)).filter(r => may(r, me)))).map(c => [String(c.id), { hashtag: c.hashtag, title: c.title }]) : []);
@@ -745,7 +745,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const want = STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase());
     if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}"));
     let done = null; const said = await together(pool, async run => {
-      const find = async h => (await mench.intents(run, { named: tag(h), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`))[0];
+      const find = async h => (await mench.intents(run, { named: tag(h), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`))[0];
       let task = await find(body.task);
       if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
       if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
@@ -868,7 +868,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const title = oneLine(body.title, 200), details = pub.clean(String(body.details || '')).trim().slice(0, MAY.text);
       lines = [title, ...(details ? details.split('\n') : [])];
       if (body.steps) {
-        const [st] = await mench.intents(q, { named: tag(body.steps), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+        const [st] = await mench.intents(q, { named: tag(body.steps), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
         if (!st || !may(st, me)) throw new Say(Sx('SayIsNotAnIntentYouCanUseAsSteps7nrt', "#{} is not {an intent} you can use as {steps}", tag(body.steps)));
         add('#' + st.hashtag);
       }
@@ -885,7 +885,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     let parent = null;
     const known = await theirSpaces(q, me), byHandle = new Map([...known.values()].map(w => [w.handle.toLowerCase(), w])), usable = theirsOf;
     if (body.under) {
-      const [up] = await mench.intents(q, { named: tag(body.under), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+      const [up] = await mench.intents(q, { named: tag(body.under), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
       parent = up && may(up, me) && (await standing(q, me, up, k)).may.set ? await read(site, up.hashtag, me) : null;
       if (!parent) throw new Refuse(Sx('SayOnlyTheCreatorOfATaskAndWhoeverRunsItsSpaceA4hbi', "Only the creator of {a task}, and whoever runs its {space}, add {steps} to it"));
       if (!(await mench.links(q, { intent_in: parent.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", parent.hashtag));
@@ -950,7 +950,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function answer(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const k = await ready();
-    const find = async h => (await mench.intents(q, { named: tag(h), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, p.body, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`))[0];
+    const find = async h => (await mench.intents(q, { named: tag(h), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, p.body, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`))[0];
     const task = await find(body.task);
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
@@ -1011,7 +1011,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
     if (!words.trim()) throw new Say(Sx('SayWriteACommentFirst', "Write a comment first"));
     if (words.length > MAY.text) throw new Say(Sx('SayThatIsTooLongForOneCommentCharactersAtMost0gzi', "That is too long for one comment: {} characters at most", MAY.text.toLocaleString('en-US')));
-    const [task] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+    const [task] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     if (!ours && !may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
     const t = await pub.types(q), answer = t.byId.get(REPLY);
@@ -1025,7 +1025,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // One task, as whatever changes it starts from: there, open to this member, and a task
   async function taskFor(me, k, wanted, run = q) {
-    const [intent] = await mench.intents(run, { named: tag(wanted), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+    const [intent] = await mench.intents(run, { named: tag(wanted), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!intent) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     if (!may(intent, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
     if (!(await mench.links(run, { intent_in: intent.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", intent.hashtag));
@@ -1084,7 +1084,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         lines = retitle(lines, title, { dates: [handles.get(k.due), handles.get(k.start)], todo: handles.get(k.todo) });
       }
       if (body.addStep !== undefined) {
-        const [st] = await mench.intents(q, { named: tag(body.addStep), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+        const [st] = await mench.intents(q, { named: tag(body.addStep), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
         if (!st || !may(st, me)) throw new Say(Sx('SayIsNotAnIntentYouCanOpenToStartANewStepTypeWh2bei', "#{} is not {an intent} you can open. To start a new {step}, type what it is", tag(body.addStep)));
         if (N(st.id) === N(intent.id)) throw new Say(Sx('SayATaskIsNotAStepOfItself', "{A task} is not {a step} of itself"));
         if (!new RegExp('(^|[^A-Za-z0-9])#' + st.hashtag + '(?![A-Za-z0-9])', 'i').test(lines.join('\n'))) lines.push('#' + st.hashtag);
@@ -1215,7 +1215,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
     if (!k.archive) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
-    const [intent] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+    const [intent] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!intent || !may(intent, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     if (!(await standing(q, me, intent, k)).may.shelve) throw new Refuse(Sx('SayOnlyWhoeverWroteThisTaskAndWhoeverRunsItsSpa4bqf', "Only whoever wrote this {task}, and whoever runs its {space}, put it away"));
     const on = body.on !== false;
@@ -1233,7 +1233,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     await ready();
-    const [row] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+    const [row] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!row || !may(row, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     const [c] = await present([row]);
     if (!c || c.closed) throw new Say(Sx('SayThatTaskCannotBeReadHere', "That {task} cannot be read here"));

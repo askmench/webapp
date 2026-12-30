@@ -105,8 +105,7 @@ async function viewless(q, kind, ids, view) {
   const at = await born.idsOf(q, ['Skill', 'Skills', 'Loops']);
   return new Set((await mench.links(q, { intent_in: ids.map(N), type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `(l.entity_in = ANY(:skills) OR (l.entity_in = :loops AND coalesce(l.value, '') <> ''))`, given: { skills: [at.skill, at.skills].filter(Boolean).map(N), loops: N(at.loops) || 0 } }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)));
 }
-// The same for the page, which offers no pin of one: the handles of such entities, and whether the words of an intent, as they are kept, make it a skill or a loop
-const viewlessHandles = async (q, view) => [...(await listed(q)).values()].filter(a => !view(a.born)).map(a => a.handle.toLowerCase()).sort();
+// The same of the words of an intent, as they are kept: whether they make it a skill or a loop
 const viewlessWords = q => made('the marks of a skill and of a loop', async () => { const at = await born.idsOf(q, ['Skill', 'Skills', 'Loops']), skills = [at.skill, at.skills].filter(Boolean).map(N).join('|');
   const is = new RegExp((skills ? '@(?:' + skills + ')(?![A-Za-z0-9])' : '(?!)') + (at.loops ? '|(?:^|\\n)[ \\t]*@' + N(at.loops) + '[ \\t]+\\S' : '')); return body => is.test(String(body || '')); });
 
@@ -474,4 +473,4 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
 
   return { ofSite, ofMine, widgetsOf, rights, open, save, pin, seen, fits, begin, first, has };
 };
-Object.assign(module.exports, { KINDS, FRAME, WIDGETS_FROM, list, widgets, layered, listed, viewless, viewlessHandles, viewlessWords, under, onSite, ofMember, entities, unlisted, titleOf, keptNow, write, empty, copy, ofSpaces, merged, kept, same, inPlace });
+Object.assign(module.exports, { KINDS, FRAME, WIDGETS_FROM, list, widgets, layered, listed, viewless, viewlessWords, under, onSite, ofMember, entities, unlisted, titleOf, keptNow, write, empty, copy, ofSpaces, merged, kept, same, inPlace });

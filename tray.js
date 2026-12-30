@@ -54,6 +54,7 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    { intent: 'ReadAndWriteMenchInTheSameWords', by: '', was: "`if: GRANTED('p', ':me'), given: { me: me.id }`.", now: "`if: GRANTED('p', ':me', me.id), given: { me: me.id }`. The last is who reads, by their number: whom they stand with is worked out once for a request that reads (`ready` in `spaces.js`), and the question takes it from there." },
     // Skills and Loops are tabs of Apps, and the AI agents a category of its connectors
     { handle: 'apps', was: 'Everything Mench connects to and every view it shows, in one place: open one to connect it or to use it. Active lists the ones in use, and Needs Attention is there while one of them asks for you. What Mench knows how to do, and what it does by itself, is in Skills.',
       now: 'Everything {Mench} connects to, every view it shows, every {skill} it has and every {loop} of yours, in one place: open one to connect it, to use it or to read it. One line narrows them: to what is in use, what needs you or what is suggested, to one category, and to what you type.' },

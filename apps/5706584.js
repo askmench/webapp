@@ -202,7 +202,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     if (!has) return null;
     const replies = await q(`SELECT a.id, a.hashtag, a.creator, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.entities u ON u.id = a.creator
       WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
-        AND ((${OPEN.replace('$L', '$3').replace(/p\.id/g, 'a.id')}) OR a.creator = $4 OR ${GRANTED('a', '$4')})
+        AND ((${OPEN.replace('$L', '$3').replace(/p\.id/g, 'a.id')}) OR a.creator = $4 OR ${GRANTED('a', '$4', mine)})
       ORDER BY a.id`, [intentId, REPLY, LIMITS, mine]);
     if (!replies.length) return null;
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id);

@@ -13,7 +13,7 @@ const BROUGHT = skill => (Number(skill) ? `(p.creator = ${MENCH} AND p.body LIKE
 const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r, tier: Number(r.tier) / 100 } : r));
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
-  homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social }) => {
+  homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social, viewless = async () => new Set() }) => {
   // How deep the search page reads, people and intents: a reader who scrolls this far is asked to narrow the search instead
   const SEARCH_DEEP = { u: 400, p: 900 };
   // What each search on the search page has shown so far, by a token its first page hands back: a later page is the best of
@@ -127,7 +127,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (rows.length >= L) capped.u = true;
       return rows; };
     const intents = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
-      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')}) AS may
+      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2', mine)}) AS may
       FROM (SELECT p.id, ${tier} AS tier, ${brought} AS brought FROM mench.intents p WHERE (${where})${n.sql}${unheard} ORDER BY brought, ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
       if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };
@@ -214,7 +214,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
     lap('counts');
     const cards = (await present(chosen, { embeds: full === 'page' ? 'else' : '' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
-    if (full) { const cs = await countsSoon; out.entities = out.entities.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page an entity shows its counts, as an intent does
+    if (full) { const cs = await countsSoon, none = await viewless('entity', out.entities.map(u => u.id)); out.entities = out.entities.map(u => ({ ...u, counts: cs.get(u.id), view: none.has(Number(u.id)) ? false : undefined })); }      // on the search page an entity shows its counts, as an intent does
     lap('cards');
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
     const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }

@@ -27,18 +27,18 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
     if (t.starts && t.calendar) for (const r of await mench.links(q, { entity_in: t.calendar, creator: out.makers, num: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_out = l.entity_out AND g.entity_in = :gone)', given: { gone: t.gone, title: t.title } }, 'l.entity_out AS id, l.creator, (SELECT x.value FROM mench.links x WHERE x.entity_out = l.entity_out AND x.entity_in = :title ORDER BY x.id DESC LIMIT 1) AS title')) out.cals.set(N(r.id), { title: plain(r.title), conn: by.get(N(r.creator)) });
     return out;
   }
-  const EVENTS = h => `FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in JOIN mench.links o ON o.intent_in = p.id AND o.entity_in = ANY('{${[...h.cals.keys()].join(',')}}'::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL
+  const EVENTS = (h, me) => `FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in JOIN mench.links o ON o.intent_in = p.id AND o.entity_in = ANY('{${[...h.cals.keys()].join(',')}}'::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL
     LEFT JOIN mench.links e ON e.intent_in = p.id AND e.entity_in = ${h.t.ends} AND e.entity_out IS NULL AND e.intent_out IS NULL
-    WHERE s.entity_in = ${h.t.starts} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.creator = ANY('{${h.makers.join(',')}}'::bigint[]) AND ${GRANTED('p', '$1')} AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.entity_in = ${h.t.gone} AND g.entity_out IS NULL AND g.intent_out IS NULL)`;
+    WHERE s.entity_in = ${h.t.starts} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.creator = ANY('{${h.makers.join(',')}}'::bigint[]) AND ${GRANTED('p', '$1', me.id)} AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.entity_in = ${h.t.gone} AND g.entity_out IS NULL AND g.intent_out IS NULL)`;
   const LAST = `left(coalesce(e.value, s.value), 10)`;
   async function counts(me, today) {
     const h = await held(me); if (!h.cals.size) return { all: 0, upcoming: 0, past: 0 };
-    const [c] = await q(`SELECT count(*)::int AS all, count(*) FILTER (WHERE ${LAST} >= $2)::int AS upcoming ${EVENTS(h)}`, [me.id, today]); return { all: c.all, upcoming: c.upcoming, past: c.all - c.upcoming };
+    const [c] = await q(`SELECT count(*)::int AS all, count(*) FILTER (WHERE ${LAST} >= $2)::int AS upcoming ${EVENTS(h, me)}`, [me.id, today]); return { all: c.all, upcoming: c.upcoming, past: c.all - c.upcoming };
   }
   // The events of these days, an item for each of their days: { date, time (on its first), until, event: true, field: its calendar, intent }; and whether the member has a calendar of their own to add to
   async function range(me, from, to, today) {
     const h = await held(me), out = { connected: h.conns.length, own: h.conns.some(c => c.own), items: [] }; if (!h.cals.size) return out;
-    for (const r of await q(`SELECT p.hashtag, p.body, o.entity_in AS cal, s.value AS starts, coalesce(e.value, s.value) AS ends ${EVENTS(h)} AND left(s.value, 10) <= $3 AND ${LAST} >= $2 ORDER BY s.value LIMIT 3000`, [me.id, from, to])) {
+    for (const r of await q(`SELECT p.hashtag, p.body, o.entity_in AS cal, s.value AS starts, coalesce(e.value, s.value) AS ends ${EVENTS(h, me)} AND left(s.value, 10) <= $3 AND ${LAST} >= $2 ORDER BY s.value LIMIT 3000`, [me.id, from, to])) {
       const a = day(r.starts), b = day(r.ends) < a ? a : day(r.ends), time = r.starts.slice(11, 16), end = r.ends.slice(11, 16), c = h.cals.get(N(r.cal));
       const item = { kind: 'date', event: true, over: b < today, field: { handle: c.conn.handle, name: c.title || c.conn.name, cover: '' }, intent: { hashtag: r.hashtag, title: plain(String(r.body || '').split('\n')[0]) } };
       for (let d = a < from ? from : a; d <= b && d <= to; d = next(d)) out.items.push({ ...item, date: d, time: d === a ? time : '', until: d === b && end && end !== time && (a === b || !time) ? end : undefined });
@@ -50,7 +50,7 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
   const may = async (me, c) => !!c && !!c.own && !me.viaKey && (await pms.permOf(c.id, KIND)) === 'write';
   const NOT = () => new Say(Sx('SayOnlyWhoeverConnectedThisCalendarChangesItWhi2c8e', "Only whoever connected this calendar changes it, while its Events are at Read and write in {Connectors}")), GONE = () => new Say(Sx('SayThatEventIsNoLongerInGoogleCalendar0spo', "That event is no longer in {Google Calendar}"));
   async function read(me, tag) {
-    const h = await held(me), [p] = h.cals.size ? await q(`SELECT p.id, p.hashtag, p.body, o.entity_in AS cal ${EVENTS(h)} AND lower(p.hashtag) = lower($2)`, [me.id, String(tag || '').replace(/^#/, '')]) : []; if (!p) return null;
+    const h = await held(me), [p] = h.cals.size ? await q(`SELECT p.id, p.hashtag, p.body, o.entity_in AS cal ${EVENTS(h, me)} AND lower(p.hashtag) = lower($2)`, [me.id, String(tag || '').replace(/^#/, '')]) : []; if (!p) return null;
     const v = new Map((await mench.links(q, { intent_in: p.id, entity_in: Object.values(h.t).filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in, value')).map(r => [N(r.entity_in), plain(r.value)])), of = k => v.get(h.t[k]) || '', c = h.cals.get(N(p.cal)), cut = String(p.body).indexOf('\n\n');
     return { conn: c.conn, id: of('id'), hashtag: p.hashtag, calendar: c.title || c.conn.name, title: plain(String(p.body).split('\n')[0]), start: of('starts'), end: of('ends'), place: of('place'), guests: of('guests'), organizer: of('organizer'), answer: of('answer'), video: of('video'), link: of('link'), words: cut < 0 ? '' : plain(String(p.body).slice(cut + 2)) };
   }

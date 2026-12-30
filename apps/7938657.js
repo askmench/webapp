@@ -184,9 +184,9 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
   const isIt = h => { const want = low(h); return o => low(o.h) === want || (o.all || []).some(x => low(x.h) === want); };      // (a home may be listed more than once: it is the same by any of them)
 
   /* ---------- what it lists ---------- */
-  const MAY = () => `(${OPEN.replace('$L', ':lim')} OR p.creator = :me OR ${GRANTED('p', ':me')})`;      // (asked each time: whom a space opens to follows its shape, which moves)
+  const MAY = me => `(${OPEN.replace('$L', ':lim')} OR p.creator = :me OR ${GRANTED('p', ':me', me ? me.id : 0)})`;      // (asked each time: whom a space opens to follows its shape, which moves)
   const which = (d, f, me, more = {}) => { const steps = f ? f.steps.flatMap(s => [...(ASKED.has(s.kind) && !s.options ? [s.id] : []), ...(s.options || []).map(o => o.id)]) : [], by = d.lists.filter(x => x.sign === '@').map(x => x.id); if (!by.length && !steps.length) return null;
-    return { body: mench.SOME, id: { not: [...held.pages, ...(f ? f.ids : [])] }, ...more, if: `${MAY()} AND ${by.length ? 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :mention AND o.entity_in = ANY(:by::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL)' : 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :next AND o.intent_out = ANY(:steps::bigint[]) AND o.entity_in IS NULL AND o.entity_out IS NULL)'} AND (:before::bigint = 0 OR p.id < :before)`,
+    return { body: mench.SOME, id: { not: [...held.pages, ...(f ? f.ids : [])] }, ...more, if: `${MAY(me)} AND ${by.length ? 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :mention AND o.entity_in = ANY(:by::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL)' : 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :next AND o.intent_out = ANY(:steps::bigint[]) AND o.entity_in IS NULL AND o.entity_out IS NULL)'} AND (:before::bigint = 0 OR p.id < :before)`,
       given: { lim: LIMITS, me: me ? me.id : 0, mention: MENTION, next: NEXT, by, steps, before: 0, ...(more.given || {}) } }; };
   // Its columns, each with what it is called and how it is read
   async function columnsOf(d, f, me) {
@@ -248,7 +248,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: may(me, 'MayChangeIntents') || (!!me && N(d.app.creator) === N(me.id)) || undefined, title: title.trim(), about: about.join('\n').trim(), ...shown, columns: heads(lines.columns), rows: lines.rows, more: lines.more, pending, settled, buttons: opened };
   }
   async function buttonsOf(d, me) {
-    const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY(), given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body')} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
+    const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY(me), given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body')} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
     await pub.titled(q, [...ps.values()]);
     for (const b of d.buttons) { const p = b.sign === '#' && ps.get(b.id), u = b.sign === '@' && us.get(b.id); if (p) out.push({ name: b.words || p.title || '#' + p.hashtag, href: '/' + p.hashtag }); else if (u) out.push({ name: b.words || u.name, cover: u.cover, href: placeOf(u.born, u.handle) || '/@' + u.handle }); }
     return out;

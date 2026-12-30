@@ -43,14 +43,14 @@ if (process.env.DATABASE_URL) {
   pool.on('error', e => console.error('database', e.message));
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every interaction says the app it was written through (apps/6287.layer.js).
-  applayer.track(pool, () => kept.wrote());
+  applayer.track(pool, wrote);
   // What a page reads goes through six connections of its own, and the database stops a question there after thirty seconds.
   // Else a few counts that run for hours could hold every connection there is, and the site would answer nobody. What is
   // written, and what works by itself, never waits for a page's question now, and no page waits longer than that for
   // another's.
   pagePool = new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 });
   pagePool.on('error', e => console.error('database', e.message));
-  applayer.track(pagePool, () => kept.wrote());
+  applayer.track(pagePool, wrote);
   // and its counts through four more, each stopped after four seconds (counted, below)
   countPool = new Pool({ connectionString: url, max: 4, ssl, options, statement_timeout: COUNT_MOST, connectionTimeoutMillis: 30000 });
   countPool.on('error', e => console.error('database', e.message));
@@ -167,12 +167,12 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id A
 // is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (links_left_out): so which leave this member out is asked once for a question.
 const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, saysOf, isRef } = require('./listed');      // what a link says without a type of its own
 const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
-const LEFT_OUT = w => { const at = `(gx.entity_in = ${w} OR gx.entity_in IN (${spaces.WITHIN(w)}))`, of = type => `SELECT gx.intent_in FROM mench.links gx WHERE gx.type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
+const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = type => `SELECT gx.intent_in FROM mench.links gx WHERE gx.type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
   return `ARRAY(${of(ID.EXCLUDES_ANY)} AND ${at} UNION ALL ${of(ID.EXCLUDES_ALL)} GROUP BY gx.intent_in HAVING bool_and(${at}))`; };
-const GRANTED = (alias, who) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
-  return `(${alias}.id <> ALL(${LEFT_OUT(w)}) AND EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND (
-    (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w)})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w)}))) OFFSET 0))`; };
+const GRANTED = (alias, who, id = Number(who)) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
+  return `(${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND (
+    (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w, id)})
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))) OFFSET 0))`; };
 
 // Who may see a file. A photo, a video or a voice note is an entity of its own, and open to everyone it would be listed under
 // @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open an intent
@@ -429,7 +429,7 @@ const menuCount = menuNumbers({
   CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
   CountEntitiesAndIntents: async () => { const l = await api.numbers(); return Number(l.entities || 0) + Number(l.intents || 0); }, CountInteractions: async () => { const l = await api.numbers(); return l.entities + l.intents + l.links; },
   CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
-      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, opensAny(me)]))[0].n),
+      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)})`, [me.id, LIMITS, T.save, opensAny(me)]))[0].n),
   CountTasksOpen: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;      // (done: a status @CompletedTasks lists, apps/3897375.js)
     const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase())); return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; },
   CountApps: async (site, me) => appStore.count(site, me),
@@ -800,7 +800,6 @@ async function legendRead() {
     ids: { INCLUDE: ID.INCLUDE, SINGLE: ID.SINGLE, MULTI: ID.MULTI, pays: PAYPAL_FORMS },      // the few entities the page itself tells apart (ids.js)
     leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: (hasView(e.born) && !(saidApps.now().get(e.born) || {}).limits) || undefined })),      // (one kept to some stands in no list that is everybody's: apps/3904759.js ofMine)
-    viewless: await leftmenu.viewlessHandles(q, hasView).catch(() => []),      // the entities that are apps with nothing to open: they are pinned in no menu
     // what an intent can reference to become something more: the forms of @HumanReplies, and the AI apps of @AIApps, as Mench lists them
     // (spaces: the Spaces app itself, for the button of the writing window that lists a member's own spaces; who they are is asked as the member, /api/spaces)
     lists: { forms: await listUnder(ID.FORMS), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? listUnder(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
@@ -1176,7 +1175,7 @@ const api = {
   // what this member may change of a task (their own line on one nobody has taken, when one given to them is due).
   async sourceRead(site, tag, me) {
     if (!me) return null;
-    const [p] = await mench.intents(q, { named: tag, given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
+    const [p] = await mench.intents(q, { named: tag, given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!p || !(p.open || p.granted || Number(p.creator) === me.id)) return null;
     const text = await bodyFor(p, me);
     if (text === null) return null;
@@ -1187,7 +1186,7 @@ const api = {
     if (!me) return null;
     const PER = (await legend()).perPage, cut = /^\d{1,18}$/.test(before || '') ? ` AND l.id < ${before}` : '';
     const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, l.id AS link FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
-      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, opensAny(me)]);
+      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, opensAny(me)]);
     return { shape: 'intents', intents: await present(rows.slice(0, PER), { embeds: 'else' }), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
   },
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
@@ -1605,6 +1604,8 @@ async function keys() { return keyring || (keyring = await siteKey.open({ given:
 // below), so every list that shows intents opens the ones this reader may read and no others.
 const { AsyncLocalStorage } = require('async_hooks');
 const reader = new AsyncLocalStorage(), readerNow = () => (reader.getStore() || {}).me || null;
+// something was written: what its request had asked once, and whom its reader was found to stand with, are asked again from here on
+function wrote() { kept.wrote(); const r = reader.getStore(); if (r && r.lists) r.lists.clear(); }
 // Which of these intents carry a limit
 async function limitedOf(ids) {
   const list = [...new Set((ids || []).filter(Boolean).map(String))];
@@ -1617,7 +1618,7 @@ async function mayOpen(rows, me) {
   if (!me || !rows.length) return out;
   for (const r of rows) if (Number(r.creator) === me.id) out.add(String(r.id));
   const ids = rows.filter(r => !out.has(String(r.id))).map(r => r.id);
-  if (ids.length) for (const r of await q(`SELECT p.id FROM mench.intents p WHERE p.id = ANY($1) AND ${GRANTED('p', '$2')}`, [ids, me.id])) out.add(String(r.id));
+  if (ids.length) for (const r of await q(`SELECT p.id FROM mench.intents p WHERE p.id = ANY($1) AND ${GRANTED('p', '$2', me.id)}`, [ids, me.id])) out.add(String(r.id));
   return out;
 }
 // The words of intents for this reader: { bodies: row id → text (null for a limited intent they may not open), limited, opened }
@@ -1724,7 +1725,7 @@ const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEGE
 const SNOOZE = require('./numbers').choices('NotificationLevel'), snoozes = () => new Map(SNOOZE().map(x => [x.id, x.n]));      // the months each snooze lasts, by the entity of it
 const members = async () => [ACTIVE, ...(pool ? await under(NOTIFY).catch(() => []) : []).map(x => x.id).filter(id => id !== ACTIVE)];
 // Spaces: who is in one, and what that opens (spaces.js), told where to ask
-spaces.use({ q: (sql, args) => q(sql, args), idsOf: born.idsOf, admins: ADMINS, bosses, members: () => members(), domains: T.domains, pulse: () => pulse() });
+spaces.use({ q: (sql, args) => q(sql, args), idsOf: born.idsOf, admins: ADMINS, bosses, members: () => members(), domains: T.domains, pulse: () => pulse(), keep: kept, here: () => (reader.getStore() || {}).lists });      // (lists: what the readers of one request are in, spaces.js ready)
 const isMember = async id => (await mench.links(q, { type: pub.INCLUDE, entity_in: await members(), entity_out: Number(id), alone: true }, '1', '', 1)).length > 0;      // has this entity an account?
 // Whether a member has asked not to be written to just now: snoozed, and the months are not over, or unsubscribed.
 async function quietNow(id) {
@@ -2379,7 +2380,7 @@ async function menuFind(site, me, text) {
 async function menuNear(site, me) {
   const how = await spaces.of(me), p = await spaces.now(), mine = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
   const seen = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
-      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $1 OR ${GRANTED('p', '$1')}) ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen, LIMITS]), bare = await viewless('intent', seen.map(x => x.id));
+      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $1 OR ${GRANTED('p', '$1', me.id)}) ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen, LIMITS]), bare = await viewless('intent', seen.map(x => x.id));
   return { ok: true, found: [...mine.map(t => ({ key: '@' + t.handle, name: t.name, cover: t.cover || '', pin: 'entity', space: t.people.size })), ...seen.filter(x => x.title && !bare.has(Number(x.id))).slice(0, 12).map(x => ({ key: '#' + x.hashtag, name: calledBy(x.hashtag, x.title), pin: 'intent', about: x.title }))] };
 }
 // What the field of the menu that pulls up on a phone finds (page/wholemenu.js): apps, then people, spaces and listings, then intents
@@ -2410,7 +2411,7 @@ const widgetRows = {
   recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
       JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$3')} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen, LIMITS]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
   recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(*) OVER ()::int AS total FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
-      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save, opensAny(me)]); await pub.titled(q, rows);
+      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save, opensAny(me)]); await pub.titled(q, rows);
     return { total: rows.length ? rows[0].total : 0, rows: rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })) }; },
   // the member's open tasks that have a due date, the soonest first
   mytasksdue: async (site, me) => { const r = await tasks.list(site, me); const list = (r && r.tasks) || [];
@@ -2442,7 +2443,7 @@ const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntiti
 const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
 const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, pms, pool, portfolio, present,
-  privateFields, privateValues, q, quietEntities, slowPool, social }); Object.assign(api, searchApp);      // Search
+  privateFields, privateValues, q, quietEntities, slowPool, social, viewless }); Object.assign(api, searchApp);      // Search
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
@@ -2618,7 +2619,7 @@ Object.assign(api, require('./apps/5736771')({ context: contextApp, agree, story
 Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
-  privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
+  privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
 // A file's address as a page reads it: an encrypted one (a file of a limited intent) is read from the site the reader is on (its address on Mench names
 // the site it was sent from), so a member's own sign-in comes with the request.
@@ -3735,7 +3736,7 @@ const serve = async (req, res) => {
       const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
       const [f] = await mench.entities(q, { if: `u.cover LIKE '%/' || :name AND ${IS_FILE()}`, given: { name } }, 'u.id, u.handle, u.creator', '', 1);
       const may = f && ((mine && Number(f.creator) === mine) || (await q(`SELECT 1 FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
-        AND (${OPEN.replace('$L', '$3')} OR ($2 > 0 AND (p.creator = $2 OR ${GRANTED('p', '$2')}))) LIMIT 1`, [f.id, mine, LIMITS])).length > 0 || (await mench.entities(q, { if: 'lower(cover) = lower(:handle)', given: { handle: '@' + f.handle } }, '1', '', 1)).length > 0);
+        AND (${OPEN.replace('$L', '$3')} OR ($2 > 0 AND (p.creator = $2 OR ${GRANTED('p', '$2', mine)}))) LIMIT 1`, [f.id, mine, LIMITS])).length > 0 || (await mench.entities(q, { if: 'lower(cover) = lower(:handle)', given: { handle: '@' + f.handle } }, '1', '', 1)).length > 0);
       const kept = !may && !!me && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
       if (!may && !kept) return me ? no(404, Sx('SayNotFound', "Not found")) : no(401, Sx('SaySignInToSeeThis', "Sign in to see this"));
       return await sendSealed(req, res, name, kept);
@@ -3772,7 +3773,8 @@ const serve = async (req, res) => {
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null);
-      reader.enterWith({ me, all: req.method === 'GET' && !!me && !me.viaKey && rights.may(me, 'MayOpenLimitedIntents'), took: req.headers['x-timing'] && may(me, 'MayRunBackgroundJobs') ? require('./apps/6172865.timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (apps/6172865.timed.js)
+      reader.enterWith({ me, lists: req.method === 'GET' ? new Map() : null, all: req.method === 'GET' && !!me && !me.viaKey && rights.may(me, 'MayOpenLimitedIntents'), took: req.headers['x-timing'] && may(me, 'MayRunBackgroundJobs') ? require('./apps/6172865.timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (apps/6172865.timed.js)
+      if (me) await spaces.ready(me.id).catch(() => {});      // whom they stand with, for every question of who may read; where it is not known each question asks it
       // Which app this request is the doing of (apps/6287.layer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
       // an intent on what gets written, never a permission: what the member may do is decided below as it always was.

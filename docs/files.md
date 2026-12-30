@@ -31,7 +31,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
 - `born.js` finding an entity by the handle it was born with, and who made this Mench (`born.OWNER`: whoever wrote the entity of its home site). In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of an entity already found: compared, it reads every entity there is.
 - `listorder.js` the one order of a list on Mench, in SQL and in JavaScript.
 - `spaces.js` who is in a space, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
-  `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a space is
+  `readers`, `ran`; in SQL, `GRANTED` in `server.js`, which takes whom a reader stands with from `ready`, once for a request), and none works it out again. What is changed about a space is
   `apps/5734145.js`.
 - `zones.js` what day it is, and what time, where a space works and where a home stands: a space's own time zone (chosen in Spaces), else that of the one above
   it, else the site's (`@SpaceTimeZone`); a home's own before any of them. Whatever asks for today, for a month or for when a period began asks it, and none types a city.

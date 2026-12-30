@@ -54,7 +54,7 @@ async function whole(url) {
     await put(spaces.IN, T.camp, P.kim, null, P.kim); await put(spaces.IN, T.camp, P.lou, 'subscribed', P.lou);      // signed up on the camp's site, by their own hand
     await put(spaces.IN, T.usa, P.eve, 'join', P.eve); await put(spaces.IN, T.other, P.di, null, P.di);              // asked to join; and wrote themselves in, which counts for nothing
     await put(spaces.IN, T.canada, robot);                                                                               // an entity with no account
-    let beat = 0, given = []; spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat), bosses: async () => given });
+    let beat = 0, given = [], lists = null; spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat), bosses: async () => given, here: () => lists });      // lists: what a request knows of its reader, as it begins (spaces.js, ready)
     const S = await spaces.now(), names = new Map(Object.entries(P).map(([h, i]) => [i, h])), said = ids => [...ids].map(i => names.get(i)).sort().join(' ');
     const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
     is([...S.byId.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13], 'every space on the list, and the one a connection imports for');
@@ -71,8 +71,11 @@ async function whole(url) {
     given = [P.kim]; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [12, true], 'and so does whoever was given that (rights.js), as soon as Mench says so');
     given = []; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [0, false], 'and no longer than it does');
 
-    // an intent kept to a space, reader by reader, as SQL answers it and as the numbers of New count it
-    const all = Object.keys(P), opens = async p => { const out = []; for (const m of all) { const [a] = await q(`SELECT ${GRANTED('p', P[m])} AS ok FROM mench.intents p WHERE p.id = $1`, [p]), [b] = await q(`SELECT ${GRANTED('p', '$2')} AS ok FROM mench.intents p WHERE p.id = $1`, [p, P[m]]); assert.strictEqual(a.ok, b.ok); if (a.ok) out.push(m); } return out.sort().join(' '); };
+    // an intent kept to a space, reader by reader, as SQL answers it and as the numbers of New count it: the same whether the question works out whom its reader stands with, or its request already did
+    const knows = async (m, work) => { lists = new Map(); try { await spaces.ready(P[m]); return await work(spaces.known(P[m])); } finally { lists = null; } };
+    const all = Object.keys(P), opens = async p => { const out = []; for (const m of all) { const [a] = await q(`SELECT ${GRANTED('p', P[m])} AS ok FROM mench.intents p WHERE p.id = $1`, [p]), [b] = await q(`SELECT ${GRANTED('p', '$2')} AS ok FROM mench.intents p WHERE p.id = $1`, [p, P[m]]); assert.strictEqual(a.ok, b.ok);
+      await knows(m, async () => { const asks = GRANTED('p', '$2', P[m]), [c] = await q(`SELECT ${asks} AS ok FROM mench.intents p WHERE p.id = $1`, [p, P[m]]); assert.ok(!asks.includes('gm.entity_out'), 'it is worked out again'); assert.strictEqual(c.ok, a.ok, m + ' reads intent ' + p + ' or not, by what their request knows of them'); });
+      if (a.ok) out.push(m); } return out.sort().join(' '); };
     const intent = async (to, who, why, about = []) => { const p = await kept(ANY, to.map(t => T[t]), about.map(a => L[a])); is(await opens(p), who, why); if (!about.includes('payroll')) is(said((await spaces.readers(to.map(t => T[t]), { only: about.length > 0 && !about.includes('onlyitspeople'), folk: about.includes('onlyitspeople') })).keys()), who, why + ' (as it is counted)'); };
     await intent(['ops'], 'ana bo cy di fay gil hana maya', 'everyone in the company, the closed space too: an intent speaks to everyone the space lists');
     await intent(['ops'], 'ana maya', 'a task of the company is not the subspaces\'', ['todo']);
@@ -125,6 +128,13 @@ async function whole(url) {
           if (!alls.has(p) && (p === 900 || sees.get(p).length)) assert.strictEqual(got.has(x), right, 'the answer to intent ' + p + ' is not told intent ' + x + ', which each of its readers reads'); told += got.has(x); far += got2.has(x); } }
       n++; assert.ok(told > ids.length * 2 && far > ids.length && far <= told, told + ' told, ' + far + ' where there are too many to ask');
       const alone = await rules().tells({ who: [P.kim] }, ids); is([...alone].every(x => x === 900 || sees.get(x).includes('kim')), true, 'an answer for one member alone is told what that member reads'); is((await rules().everyone({ by: P.maya, limits: ANY + ':' + T.canada + ':' })).who.map(i => names.get(i)).sort().join(' '), 'ana bo cy fay maya', 'an intent still being written has the readers it will have'); }
+
+    // what a request knows of its reader is one reader's, stands ten seconds, and comes out of the memory, which lets go of it as soon as they are placed somewhere or taken out (the pulse tells it that link)
+    { const keep = require('./memory')({ q }), was = Date.now, sees = m => knows(m, r => r.opens.filter(id => S.byId.has(id)).map(id => S.byId.get(id).handle).sort().join(' ')); spaces.use({ keep });
+      is([await sees('di'), await sees('eve')], ['usa', 'other'], 'each their own'); const l = await put(spaces.IN, T.crew, P.di); is(await sees('di'), 'usa', 'it was kept'); keep.changed([[T.crew, P.di, null]]); is([await sees('di'), await sees('eve')], ['crew usa', 'other'], 'placed in a space');
+      await drop(l); keep.changed([[T.crew, P.di, null]]); is(await sees('di'), 'usa', 'and taken out of it');
+      await knows('di', async r => { is([spaces.known(P.eve), GRANTED('p', '$2', P.eve) === GRANTED('p', '$2')], [null, true], 'nothing is said of anybody else by it'); const t = was(); Date.now = () => t + 10001; try { is(spaces.known(P.di), null, 'nor for longer than ten seconds'); } finally { Date.now = was; } });
+      spaces.use({ keep: null }); await spaces.now(); }
 
     // moved, let in, taken out, opened again: what a member opens follows from where they stand now, and Mench is asked again when it moved
     await drop(tree.canada); beat++; await spaces.now();

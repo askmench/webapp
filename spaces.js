@@ -51,7 +51,7 @@ const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`)
 const EMPTY = { ids: {}, bosses: new Set(), byId: new Map(), tops: [], sites: [], down: [], up: [], runs: [], made: [], makers: [], kept: [], own: [], folk: [], marks: { kept: '', own: '', folk: '' } };
 let held = EMPTY, at = null, reading = null;
 const signed = { at: null, by: new Map() };                    // who signed up on a site (signedUp, below)
-const has = { q: null, idsOf: async () => ({}), admins: new Set(), bosses: async () => [], members: async () => [], domains: 0, pulse: async () => '' };
+const has = { q: null, idsOf: async () => ({}), admins: new Set(), bosses: async () => [], members: async () => [], domains: 0, pulse: async () => '', keep: null, here: () => null };
 const use = given => { Object.assign(has, given); held = EMPTY; at = null; signed.at = null; };
 const overall = (p = held) => new Set([...has.admins, ...p.bosses]);      // who runs every space
 
@@ -82,10 +82,23 @@ const WITHIN = w => [`SELECT id FROM (${PLACED(w)}) gw`, SPEAKS(w)].filter(Boole
 // what they run, as far as an intent of payroll asks: whoever runs every space all of them, anyone else the ones the picture says
 const RUNS = w => `(SELECT gn.b FROM (VALUES ${pairs(held.runs.length ? held.runs : [[0, 0]])}) gn(a, b) WHERE gn.a = ${w})`;
 const NAMES = (intent, ids) => `EXISTS (SELECT 1 FROM mench.links gx WHERE gx.intent_in = ${intent}.id AND gx.entity_in = ANY(${list(ids)}) AND gx.entity_out IS NULL AND gx.intent_out IS NULL)`;
-/* Whether the entity in `col`, which the intent `intent` is kept to, lets the member `w` read it, as SQL for true or false. */
-const READS = (col, intent, w) => {
-  const above = ABOVE(w), signed = SIGNED(w), far = [...held.kept, ...held.own], but = ids => (ids.length ? ` AND NOT ${NAMES(intent, ids)}` : ''), runs = held.own.length ? ` AND (NOT ${NAMES(intent, held.own)} OR NOT ${IS_SPACE(col)} OR ${w} = ANY(${list(overall())}) OR ${col} IN ${RUNS(w)})` : '';
-  return `((${col} IN ${OPENS(w)}${runs})` + (above ? ` OR (${col} IN (${above})${but(far)})` : '') + (signed ? ` OR (${col} IN (${signed})${but([...far, ...held.folk])})` : '') + ')'; };
+/* The four lists of entities a question of who may read needs of one member: asked as part of every such question they are most of what it costs the database, a dozen times for one page. A request
+   that only reads has them worked out once, as it begins (`ready`), by the same words, out of the memory (memory.js), which lets go of them as soon as somebody is placed in anything or taken out of it;
+   `known` gives them to the questions of that request, for ten seconds and no longer. Whoever has none of them (a job of the server, a request that writes, another member) asks the whole question. */
+const LISTS = { opens: OPENS, above: ABOVE, signed: SIGNED, within: WITHIN };
+async function ready(id) {
+  const here = has.here(), w = N(id); if (!here || !w) return; await now();
+  const [r] = await (has.keep || has.q)(`SELECT ${Object.entries(LISTS).map(([k, of]) => `ARRAY(${of('$1::bigint') || 'SELECT 0::bigint WHERE false'}) AS ${k}`).join(', ')}`, [w]);
+  here.set(w, { at: Date.now(), ...Object.fromEntries(Object.keys(LISTS).map(k => [k, [...new Set(r[k].map(N))]])) });
+}
+const known = id => { const here = has.here(), r = here && here.get(N(id)); return r && Date.now() - r.at < 10000 ? r : null; };
+// one of the four in a question: the ids, where they are known, or what gives them; '' for one that holds nothing
+const among = (col, w, id, k) => { const of = known(id); if (of) return of[k].length ? `${col} = ANY(${list(of[k])})` : ''; const ask = LISTS[k](w); return ask && `${col} IN (${ask})`; };
+/* Whether the entity in `col`, which the intent `intent` is kept to, lets the member `w` read it, as SQL for true or false. `id`: the member's number, where `w` is the place of a parameter. */
+const READS = (col, intent, w, id = N(w)) => {
+  const far = [...held.kept, ...held.own], but = ids => (ids.length ? ` AND NOT ${NAMES(intent, ids)}` : ''), any = (is, more) => is && `(${is}${more})`;
+  const runs = held.own.length ? ` AND (NOT ${NAMES(intent, held.own)} OR NOT ${IS_SPACE(col)} OR ${w} = ANY(${list(overall())}) OR ${col} IN ${RUNS(w)})` : '';
+  return `(${[any(among(col, w, id, 'opens'), runs), any(among(col, w, id, 'above'), but(far)), any(among(col, w, id, 'signed'), but([...far, ...held.folk]))].filter(Boolean).join(' OR ') || 'false'})`; };
 
 /* What a reply to this intent says beside its readers, where the intent goes no further than its space, or than who runs it: the
    reply is not the task or the payroll the intent is, so by its limits alone it would speak to the spaces under. '@OnlyThisSpace',
@@ -283,4 +296,4 @@ async function standsFor(id, only = false) {
   return new Set([N(id), ...(await mench.links(has.q, { type: IN, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out))]);
 }
 
-module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, heads, nearest, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, groups, common, beside, mates, order: order$, READS, WITHIN, stops, stopOf, farOf, farAt, OPENS, held: () => held, stub };
+module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, heads, nearest, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, groups, common, beside, mates, order: order$, READS, WITHIN, among, ready, known, stops, stopOf, farOf, farAt, OPENS, held: () => held, stub };
