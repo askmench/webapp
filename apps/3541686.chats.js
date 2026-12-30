@@ -70,24 +70,28 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     const guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
     return `(${p} = ANY('{${skills.all().join(',')}}'::bigint[]) OR EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = ${p} AND g.entity_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
   }
+  // Two intents of which one answers the other: `one`, each with what it answers ('in') or what answers it ('out'), called `other`. Looked up intent by intent (OFFSET 0): left to itself the database takes the replies on Mench for
+  // a tenth of what they are, and reads them all
+  const ANSWERED = (one, way, other) => `mench.intents ${one} CROSS JOIN LATERAL (SELECT k.${way === 'in' ? 'intent_out' : 'intent_in'} AS id FROM mench.links k WHERE k.intent_${way} = ${one}.id AND k.type = ANY($3::bigint[]) AND k.entity_in IS NULL OFFSET 0) l JOIN mench.intents ${other} ON ${other}.id = l.id`;
   // The intents of a member's talk with AI apps, with the AI entity each is to or from: what they asked (an intent of theirs that
   // references an app or a version, or answers an intent one wrote) and what was answered them. Read from the links, by
   // index, for every app at once. An intent that names another person with ;@ belongs to that chat instead; translations are not talk.
-  const aiPairsSql = `WITH asks AS (
+  // `few`: the member wrote fewer intents than AI models did, so it goes by theirs; else by those of the models
+  const aiPairsSql = few => `WITH asks AS (
         SELECT l.intent_in AS id, l.entity_in AS who, NULL::bigint AS to_id FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in AND p.creator = $1
           WHERE l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL
-        UNION SELECT l.intent_in, o.creator, o.id FROM mench.intents o JOIN mench.links l ON l.intent_out = o.id AND l.type = ANY($3::bigint[]) AND l.entity_in IS NULL JOIN mench.intents p ON p.id = l.intent_in AND p.creator = $1
-          WHERE o.creator = ANY($2::bigint[])),
-      answers AS (SELECT r.id, r.creator AS who, o.id AS to_id FROM mench.intents r JOIN mench.links l ON l.intent_in = r.id AND l.type = ANY($3::bigint[]) AND l.entity_in IS NULL JOIN mench.intents o ON o.id = l.intent_out AND o.creator = $1
-          WHERE r.creator = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = r.id AND t.entity_in = $5 AND t.entity_out IS NULL AND t.intent_out IS NULL)),
+        UNION SELECT p.id, o.creator, o.id FROM ${few ? ANSWERED('p', 'in', 'o') : ANSWERED('o', 'out', 'p')} WHERE p.creator = $1 AND o.creator = ANY($2::bigint[])),
+      answers AS (SELECT r.id, r.creator AS who, o.id AS to_id FROM ${few ? ANSWERED('o', 'out', 'r') : ANSWERED('r', 'in', 'o')} WHERE o.creator = $1 AND r.creator = ANY($2::bigint[])
+          AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = r.id AND t.entity_in = $5 AND t.entity_out IS NULL AND t.intent_out IS NULL)),
       pairs AS (SELECT id, who, to_id, true AS mine FROM asks UNION SELECT id, who, to_id, false FROM answers)
-    SELECT x.id, x.who, x.to_id AS to, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])))`;
+    SELECT x.id, x.who, x.to_id AS to, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])) OFFSET 0)`;
   /** { sets, byApp: Map(app → { ids: every intent of that talk, mine: the last they asked, theirs: the last it answered, first }) } */
   async function aiPairs(me) {
     const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
     for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
     if (!all.length) return { sets, byApp: new Map() };
-    const rows = await q(api.aiPairsSql + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0]);
+    const [n] = await q(`SELECT (SELECT count(*) FROM (SELECT 1 FROM mench.intents WHERE creator = $1 LIMIT 5000) m)::int AS mine, (SELECT count(*) FROM (SELECT 1 FROM mench.intents WHERE creator = ANY($2::bigint[]) LIMIT 5000) t)::int AS theirs`, [me.id, all]);
+    const rows = await q(api.aiPairsSql(!!n && n.mine <= n.theirs) + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0]);
     // in the order they were written, each stands with the maker it is to or from. What was asked through a route (`via`) stays with it: the answer a maker's model gave there, and what is said to that answer
     const byApp = new Map(), at = new Map();
     for (const r of rows.map(r => ({ ...r, id: Number(r.id), who: Number(r.who) })).sort((a, b) => a.id - b.id)) {

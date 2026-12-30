@@ -278,8 +278,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const at = await ids();
     if (!me || !at.pmsconnections) return [];
     const all = await pmss(at), named = await kindsNamed(at), names = new Map(named.map(u => [kindBorn(u), u.name || u.handle])), out = [];
-    for (const c of [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].slice(0, 60)) {
-      const adapter = (c.pms && c.pms.adapter) || null, perms = adapter ? await permsOf(at, c).catch(() => new Map()) : new Map();
+    const list = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].slice(0, 60), said = await permsOfEach(at, list).catch(() => new Map());
+    for (const c of list) {
+      const adapter = (c.pms && c.pms.adapter) || null, perms = (adapter && said.get(c.id)) || new Map();
       out.push({ id: c.id, handle: c.handle, name: c.name, creator: c.creator, own: c.creator === me.id, spaces: (c.spaces || []).filter(w => w !== c.creator), ready: !!(adapter && c.company), service: c.pms ? c.pms.name : '', adapter,
         kinds: new Map([...perms].map(([born, v]) => [born, v.perm])), names });
     }
@@ -1130,13 +1131,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const mayChange = (adapter, born) => !!(adapter && ((adapter.writes && adapter.writes[born]) || (adapter.sends && adapter.sends[born]) || (adapter.settings && born === 'Listings')));
   const offers = adapter => adapter ? adapter.kinds.filter(k => k.pull && k.shape && M.KINDS[k.born] && M.KINDS[k.born].as !== 'self') : [];      // the kinds a member decides about
   // What a connection's member said of each kind: Map(born → { perm, link }). Empty for one made before this was asked, until settle() has carried it over.
-  async function permsOf(at, conn, run = q) {
-    const out = new Map(), opts = optionsOf(at), kinds = offers(conn.pms && conn.pms.adapter);
-    if (opts.size < 3 || !kinds.length) return out;
+  const permsOf = async (at, conn, run = q) => (await permsOfEach(at, [conn], run)).get(conn.id);
+  // the same of several, in one question: Map(connection → what was said of each kind)
+  async function permsOfEach(at, conns, run = q) {
+    const out = new Map(conns.map(c => [c.id, new Map()])), opts = optionsOf(at), kinds = new Map(conns.map(c => [c.id, offers(c.pms && c.pms.adapter)])), by = new Map(conns.filter(c => kinds.get(c.id).length).map(c => [c.id, c]));
+    if (opts.size < 3 || !by.size) return out;
     const born$ = new Map((await kindsNamed(at)).map(u => [N(u.id), u.born]));
-    for (const r of await mench.links(run, { entity_in: [...opts.keys()], entity_out: conn.id, type: INCLUDE, creator: conn.creator, num: mench.SOME, alone: true }, 'l.id, l.entity_in AS option, l.num', 'l.id')) {
-      const k = kinds.find(x => x.born.toLowerCase() === born$.get(N(r.num)));
-      if (k) out.set(k.born, { perm: opts.get(N(r.option)), link: N(r.id) });
+    for (const r of await mench.links(run, { entity_in: [...opts.keys()], entity_out: [...by.keys()], type: INCLUDE, creator: [...new Set([...by.values()].map(c => c.creator))], num: mench.SOME, alone: true }, 'l.id, l.entity_in AS option, l.entity_out AS conn, l.creator, l.num', 'l.id')) {
+      const c = by.get(N(r.conn)), k = c && c.creator === N(r.creator) && kinds.get(c.id).find(x => x.born.toLowerCase() === born$.get(N(r.num)));      // (its own member's word, and nobody else's)
+      if (k) out.get(c.id).set(k.born, { perm: opts.get(N(r.option)), link: N(r.id) });
     }
     return out;
   }

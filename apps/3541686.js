@@ -191,9 +191,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return all ? all.filter(t => t.genie && (!source || t.via.includes(source.handle))) : null;
   }
 
-  // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }]. Read from the links alone, nothing opened; kept five seconds for
+  // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }]. Read from the links alone (3541686.threads.js), nothing opened; kept five seconds for
   // a member, since a page of the inbox, its counts and a thread opened from it each ask for it.
-  const kept = new Map(), building = new Map();
+  const kept = new Map(), building = new Map(), threads = require('./3541686.threads')({ q, now, log });
   async function index(me) {
     const had = kept.get(me.id);
     if (had && now() - had.at < 5000) return had;
@@ -206,30 +206,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const at = await engine.ids(), sources = await pms.readable(me), out = { at: now(), sources, rows: [], ready: !!(at.ready && at.done) };
     if (!out.ready || !sources.length) { kept.set(me.id, out); return out; }
     const conns = sources.map(s => s.id), trusted = [...new Set(sources.flatMap(s => [s.id, ...s.kin]))], kinds = threadKinds.map(k => at.kind.get(k)).filter(Boolean), kindOf = new Map(threadKinds.map(k => [at.kind.get(k), k]));
-    const rows = await q(`SELECT l.intent_in AS intent, l.entity_in AS kind,
-        (SELECT o.entity_in FROM mench.links o WHERE o.intent_in = l.intent_in AND o.type = $3 AND o.entity_in = ANY($4::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL ORDER BY o.id DESC LIMIT 1) AS source,
-        ${listOrder.NEWEST('l.intent_in', '$5', a => `${a}.num || ':' || ${a}.intent_in`)} AS act,
-        (SELECT f.value FROM mench.links f WHERE f.intent_in = l.intent_in AND f.entity_in = $6 AND f.type = $2 AND f.entity_out IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS began,
-        EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = l.intent_in AND d.entity_in = $7 AND d.type = $2 AND d.entity_out IS NULL AND d.intent_out IS NULL) AS done
-      FROM mench.links l
-      WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($5::bigint[])
-        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $8 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL)`,
-      [kinds, MENTION, ONLY, conns, trusted, at.field.get('MessageAt') || 0, at.done, at.field.get('PartNumber') || 0]);
-    for (const r of rows) {
-      const source = N(r.source); if (!source) continue;                              // limited to a connection this member does not read
-      if (!r.began) continue;      // one intent for the whole conversation, as it came in before threads. Those left are the ones their app lists no more: each stands at its listing and its booking, and is a thread again once somebody writes in it
-      const began = N(String(r.began).split('.')[0]) || 0, [last, tail] = String(r.act || '').split(':').map(N);
-      out.rows.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '', began, last: Math.max(began, last || 0), tail: last >= began && tail || N(r.intent), done: !!r.done });
-    }
-    out.rows.sort((a, b) => b.last - a.last || b.intent - a.intent);
-    // the property each thread is about, then only what Genie is on for (see aboutListing)
-    if (out.rows.length) {
-      const byIntent = new Map(out.rows.map(r => [r.intent, r]));
-      for (const l of await q(`SELECT l.intent_in AS intent, l.entity_in AS u FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
-          WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [out.rows.map(r => r.intent), MENTION, N(at.kind.get('Listings')) || 0])) {
-        const r = byIntent.get(N(l.intent)); if (r && !r.listing) r.listing = N(l.u);
-      }
-    }
+    out.rows = (await threads({ kinds, conns, trusted, at: at.field.get('MessageAt') || 0, done: at.done, part: at.field.get('PartNumber') || 0, listings: N(at.kind.get('Listings')) || 0 })).sort((a, b) => b.last - a.last || b.intent - a.intent);
+    for (const r of out.rows) r.kind = kindOf.get(r.kind) || '';
+    // only what Genie is on for (see aboutListing)
     if (genie) {
       const on = await genie(me), keep = r => !aboutListing.has(r.kind) || (!!on && !!r.listing && on.has(r.listing));
       if (!on) out.waiting = true;                                                      // which properties Genie is on for is still being read: none of theirs is listed meanwhile
