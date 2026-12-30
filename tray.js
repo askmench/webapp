@@ -46,6 +46,7 @@ module.exports = {
     { handle: 'Encyclopedia', name: 'Encyclopedia', cover: 'far fa-book-atlas', bio: 'What people everywhere name: the places of the world, its languages, and whatever else everybody knows, each once, so it is there to be referenced. Each kind is a list of its own, the best known first.' },
     { handle: 'Facts', name: 'Facts', cover: 'far fa-list-check', under: [['Encyclopedia', 99]], bio: 'What is said of {an entity} for everybody to read, in this order: how many people live there, how large it is, when it began. What a link here says is what the numbers of that fact count.' },
     { handle: 'RankOfWhatEverybodyKnows', name: 'Rank of What Everybody Knows', cover: 'far fa-hashtag', under: [['IntentLimits', 24, '1000']], bio: 'While {a member} types a reference, the {entities} among the first so many of their kind come ahead of whoever is on {Mench}: a large city, a language. The rest of their kind come after.' },
+    { handle: 'MayAddTeammates', name: 'Add Teammates', cover: 'far fa-user-plus', under: [['KeyActions', 32]], bio: 'Make an account for somebody who has none yet, with their name and their email address or phone number, and add them to {a space} they run. Somebody who has an account already is never given a second one, nor another way to log in.' }
   ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ named: [],
@@ -53,7 +54,11 @@ module.exports = {
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [
+    { intent: 'PutPeopleAndWorkTogether', was: 'Somebody added to a project can open every project under it.', now: 'Somebody added to {a space} can open every {space} under it.\n- Somebody who has no account yet is added with New teammate: their name, their email address or phone number or both, the {space} and their role. They have an account from then on and log in with either one, by a code. It is for whoever runs the {space} and was given the right to add teammates.' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'with a tab for each kind: the people who work in it, homeowners and guests.', now: 'with a tab for each kind: the people who work in it, homeowners and {guests}. Your teammates who have an account on {Mench} stand beside the people who work in it, also those your booking system does not know.' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'is one person, whichever connection they came through.', now: 'is one person, whichever connection they came through.\n- New teammate, over the first tab, gives somebody an account and adds them to {a space} you run, in one window.' }
+  ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []

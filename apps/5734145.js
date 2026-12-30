@@ -12,6 +12,8 @@
      closing a space      takes an administrator of the space itself
      whoever made it     is its first administrator, and steps down or leaves like any other. Somebody always runs a space
      adding somebody     who is placed in spaces under it asks whether those places go, since they open all of these from here
+     a new teammate      somebody with no account yet: whoever runs the space and was given the key action (@MayAddTeammates) makes one for them, with a name and what they log in
+                         with, and they are in the space from then on. Somebody who has an account already is never given another, nor another way to log in
 
 
    Until that day a parent's administrator could change nothing in the spaces under it, a subspace's could take it out with nobody's
@@ -25,11 +27,12 @@ const listOrder = require('../listorder');
 const zones = require('../zones');
 const memory = require('../memory');
 const { saysOf, saysAnyOf } = require('../listed');      // what is said of a member and of a space, by the entities that say it
+const { needs } = require('../rights'), { spaced } = require('../sitekey');
 
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
-const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
+const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
    where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and
@@ -48,8 +51,9 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
 /* freeHandle  a handle nobody has, made from a name            isMember     has this entity an account?
    connections the connections a member reads (apps/3900164.js) staff        who the connections brought into these spaces: Map(space → [ids]), null while they are read
    paying      which of these spaces have a payroll set (apps/7687070.js): a Set
+   login       how an account is made for somebody else: { newcomer, account } (apps/4269.js)          siteOf   a site by its entity's id, with the address it answers at
    changed     told when who reads which connections changed    home         the home site's own space, which stands for the whole platform */
-module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), siteOf = async () => null, moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -162,6 +166,14 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   const among = async list => { const p = await spaces.now(); return new Set((list || []).map(N).filter(id => p.byId.has(id))); };
   const runsSpace = async (me, u) => !!me && !!u && (await among([u.id])).size > 0 && (await spaces.of(me)).runs.has(N(u.id));
   const count = async me => { if (!me) return 0; const p = await spaces.now(); return [...(await spaces.of(me)).opens].filter(id => !p.byId.get(id).archived).length; };
+  /* The teammates of these spaces, as People lists them beside the staff of a PMS: everyone with an account who is in one of them, or in one above or under it, of those this member opens.
+     [{ id, handle, name, cover, spaces: [their names], runs: whether this member runs one of those, runners: everybody who does }] */
+  const around = (p, id) => [id, ...spaces.above(p, id), ...spaces.under(p, id, true)];
+  async function mates(me, list) {
+    const p = await spaces.now(), how = await spaces.of(me), near = new Set([...list].map(N).filter(id => p.byId.has(id)).flatMap(id => around(p, id))), at = new Map();
+    for (const id of near) if (how.opens.has(id) && !p.byId.get(id).archived) for (const who of p.byId.get(id).people.keys()) at.set(who, [...(at.get(who) || []), id]);
+    const who = await named(at.keys()); return [...at].filter(([id]) => who.has(id)).map(([id, ids]) => ({ ...who.get(id), spaces: ids.map(x => p.byId.get(x).name), runs: ids.some(x => how.runs.has(x)), runners: [...new Set(ids.flatMap(x => [...spaces.runners(p, x)]))] }));
+  }
   /* Who can read an intent kept to these spaces (New): how many, and who they are: placed in one of them, only in a space under,
      in a space above, signed up on its site, or an administrator of the whole site (`site`), who reads any intent they open. `only`:
      the intent goes no further than its space */
@@ -338,6 +350,20 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
         for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, replaces: last ? N(last.id) : null }); });
       return done('set the currency, the language or the time zone of space ' + t.id);
     }
+    /* A new teammate: { name, email, phone, role }. The account first, then their place here, as anybody is added. One of the two is enough to log in with. Where somebody has one of them already nothing
+       is written, and the answer says who (`there`): they are added like any other member. Answers also where they log in: the site of the space, or of the nearest above it that has one */
+    if (what === 'teammate') {
+      needs(me, 'MayAddTeammates'); mustRun(t); const { newcomer, account } = login(), who = await newcomer(body);
+      if (who.has.length) { const had = await named(who.has.map(x => x.id)), [a, b] = who.has.map(x => ({ ...had.get(x.id), text: spaced(x.text) }));
+        if (b) throw new Say(Sx('SayBelongsToAndToEnterOnlyOneOfTheTwo23hg', "{} belongs to {} (@{}) and {} to {} (@{}). Enter only one of the two", a.text, a.name, a.handle, b.text, b.name, b.handle));
+        return { ok: false, there: { handle: a.handle, name: a.name, cover: a.cover }, already: t.people.has(a.id), ask: Sx('SayHasAnAccountAlreadyWith1b2w', "{} has an account already, with {}.", a.name, a.text) }; }
+      // Genie is on for them from the start where it works for the space: where a connection is shared with it, or with one above or under it (People, apps/3900176.js)
+      const near = around(p, t.id), genie = at.genieuseractivated && (await connections(me)).some(c => (c.spaces || []).some(x => near.includes(N(x))));
+      const u = await write(async run => { const made = await account(run, site, { ...who, by: me.id }); if (genie) await add(run, site, me, IN, { entity_in: at.genieuseractivated, entity_out: made.id }); return made; });
+      const role = body.role === 'admin' ? 'admin' : 'member'; await act(site, me, { do: 'add', space: t.handle, member: u.handle, role });
+      let at$ = null; for (let x = t; x && !at$; x = p.byId.get(x.up)) if (x.site) { const s = await siteOf(x.id); if (s && s.host) at$ = s; }
+      return done('made an account for member ' + u.id + ', in space ' + t.id, { handle: u.handle, name: who.name, space: t.handle, in: t.name, role, contacts: who.contacts.map(([, text]) => spaced(text)), site: { name: (at$ || site).name, host: (at$ || site).host || '' } });
+    }
     /* Its people. add { member, role, below }, role { member, role }, letin { member, below }, decline { member, confirmed }, remove { member, confirmed }, and
        leave, which is remove of oneself. Every link is written by who does it; the newest word on somebody replaces the ones before.
 
@@ -394,6 +420,6 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const [currencies, languages] = (await Promise.all([CURRENCIES, pub.LANGUAGES].map(id => entities.under(q, id)))).map(list => list.map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).sort((a, b) => a.name.localeCompare(b.name)));
     return { currencies: currencies.filter(c => c.code), languages: languages.map(({ code, ...l }) => l) };
   });
-  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, count, reach, choices };
+  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, count, reach, choices, mates };
 };
 module.exports.seat = seat;

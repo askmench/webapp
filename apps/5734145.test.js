@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert'), { writes } = require('../tools/standin'), fs = require('fs'), path = require('path');
 const spaces = require('../spaces'), make = require('./5734145'), { CURRENCIES } = require('../ids');
-const page = ['', '.move', '.space'].map(x => fs.readFileSync(path.join(__dirname, '5734145.page' + x + '.js'), 'utf8')).join('\n'), main = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const page = ['', '.move', '.space', '.teammate'].map(x => fs.readFileSync(path.join(__dirname, '5734145.page' + x + '.js'), 'utf8')).join('\n'), main = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 // The tree as the page keeps it (its own functions, cut out of it), over a list the server sent
 const tree$ = seen => new Function('wsSeen', page.slice(page.indexOf('  const spacesList = '), page.indexOf('  /* ---------- what is changed: here at once')) + '\nreturn { spacesList, spacesBy, spacesAbove, spacesNext, spacesPut, spacesCount, spacesMoves, spacesFits, spacesSits };')(seen);
 let n = 0; const list = [], test = (name, fn) => list.push([name, fn]);
@@ -21,7 +21,7 @@ const company = () => spaces.stub([
   { id: 5, handle: 'USA', people: { 54: 'admin' }, place: { id: 5, num: 0 } }], { admins: [99] });
 /* The app over a Mench that says who somebody is, keeps what is written, and knows nothing else */
 function app(more = {}) {
-  company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907 };
+  company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907, genieuseractivated: 950 };
   let last = 5000;
   const run = async (sql, args = []) => {
     const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, replaces: c.replaces ?? null }); return ++last; }); if (wrote1) return wrote1;
@@ -55,6 +55,24 @@ test('who may do what: every action, for each kind of person, and nothing is wri
     for (const [handle, id] of Object.entries(P)) { const a = app(), r = await a.act({ id: 1 }, { id, handle }, { do: what, ...body }).catch(e => e); if (r instanceof Error) { assert.ok(r instanceof Refuse || r instanceof Say, r.stack); assert.strictEqual(a.wrote.length, 0, what + ': something was written for ' + handle + ', who may not'); } else if (!r.already) { did.push(handle); assert.ok(a.wrote.length && a.wrote.every(w => w.by === id), what + ': written as somebody else than ' + handle); } else if (what === 'join') did.push(handle); }
     assert.strictEqual(did.sort().join(' '), who, what + ' ' + JSON.stringify(body));
   }
+});
+test('a new teammate: whoever runs the space and was given the right gives somebody an account and a place in it; who has one already is named, and nothing is written', async () => {
+  const RIGHT = ['mayaddteammates'], maria = { name: 'Maria Lopez', email: 'maria@example.com', phone: '6045550123' };
+  const world = (has = [], conns = []) => { const made = [], a = app({ isMember: async () => true, connections: async () => conns, siteOf: async id => id === 1 ? { id: 1, name: 'Ops', host: 'ops.example' } : null, login: () => ({ newcomer: async b => ({ name: b.name, contacts: [[1, 'maria@example.com'], [2, '+16045550123']], has }), account: async (run, site, who) => { made.push(who); return { id: 57, handle: 'lou' }; } }) }); return { ...a, made }; };
+  const does = async (who, body = {}, powers = RIGHT, has, conns) => { const a = world(has, conns), r = await a.act({ id: 1, name: 'Mench', host: 'mench.example' }, { id: P[who], handle: who, powers }, { do: 'teammate', space: 'Cleaning', ...maria, ...body }).catch(e => e); return { r, ...a }; };
+  const may = []; for (const who of Object.keys(P)) { const { r, made, wrote } = await does(who); if (r.ok) may.push(who); else { assert.ok(r instanceof Refuse || r instanceof Say, r.stack); assert.ok(!made.length && !wrote.length, who); } } assert.strictEqual(may.sort().join(' '), 'boss eve fay');
+  assert.ok(!(await does('eve', {}, [])).r.ok, 'to run the space is not enough'); assert.ok((await does('eve', {}, [])).r instanceof require('../publish').Refuse);
+  const { r, made, wrote } = await does('eve', { role: 'admin' }); assert.deepStrictEqual(made.map(x => [x.name, x.by, x.contacts.length]), [['Maria Lopez', P.eve, 2]]);
+  assert.deepStrictEqual(r, { ok: true, handle: 'lou', name: 'Maria Lopez', space: 'Cleaning', in: 'Cleaning', role: 'admin', contacts: ['maria@example.com', '+1 604 555 0123'], site: { name: 'Mench', host: 'mench.example' } });      // (none of these spaces is a site: they log in where they were added)
+  assert.ok(wrote.some(w => w.from === T.Cleaning && w.to === 57 && w.value === spaces.ROLE.admin && w.by === P.eve)); assert.ok((await does('eve')).wrote.some(w => w.to === 57 && w.value === spaces.ROLE.member), 'a member, unless it is said');
+  assert.ok(!wrote.some(w => w.from === 950)); for (const [at, on] of [[T.Canada, true], [T.USA, false]]) { const g = await does('eve', {}, RIGHT, [], [{ id: 800, spaces: [at] }]); assert.strictEqual(g.wrote.some(w => w.from === 950 && w.to === 57 && w.by === P.eve), on, 'Genie is on from the start where a connection is shared with the space, or with one above or under it'); }
+  const one = await does('eve', {}, RIGHT, [{ id: P.cal, text: 'maria@example.com' }]); assert.deepStrictEqual([one.r.ok, one.r.there.handle, one.r.already, one.r.ask, one.made.length, one.wrote.length], [false, 'cal', false, 'cal has an account already, with maria@example.com.', 0, 0]);
+  assert.strictEqual((await does('eve', {}, RIGHT, [{ id: P.dee, text: 'x@example.com' }])).r.already, true); const two = await does('eve', {}, RIGHT, [{ id: P.cal, text: 'maria@example.com' }, { id: P.lou, text: '+16045550123' }]); assert.match(two.r.message, /belongs to cal \(@cal\) and \+1 604 555 0123 to lou/); assert.ok(!two.wrote.length);
+});
+test('the teammates People lists: who is in the spaces of a connection, and in those above and under them, of the ones the reader opens', async () => {
+  const at = async (who, list) => (await app().mates({ id: P[who], handle: who }, list)).map(m => m.handle + ': ' + m.spaces.join(', ')).sort();
+  assert.deepStrictEqual(await at('fay', [T.Canada]), ['cal: Ops', 'dee: Cleaning', 'eve: Canada', 'fay: Ops']); assert.deepStrictEqual(await at('dee', [T.Canada]), ['dee: Cleaning'], 'no more than they open'); assert.deepStrictEqual(await at('fay', []), []); assert.deepStrictEqual(await at('uma', [T.USA]), ['uma: USA']);
+  const [dee] = (await app().mates({ id: P.eve, handle: 'eve' }, [T.Cleaning])).filter(m => m.handle === 'dee'); assert.strictEqual(dee.runs, true); assert.deepStrictEqual(dee.runners.sort(), [P.fay, P.eve, P.boss].sort(), 'whose word on Genie counts'); assert.ok((await app().mates({ id: P.dee, handle: 'dee' }, [T.Cleaning])).every(m => !m.runs));
 });
 test('the spaces under a space stand in one order for everyone; the ones at the top of a list, in each member\'s own', async () => {
   const places = async who => { const a = app(); await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'move', space: 'Canada', before: '' }); return a.wrote.map(w => [w.from, w.to, ...(w.value === spaces.asSpace() ? ['under it'] : [w.num])]); };

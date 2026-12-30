@@ -1,7 +1,7 @@
 // The store of what connections brought in reads its small part first (apps/3900176.js, FIRST). A stand-in Mench that
 // takes its time: the people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000
 // and 600 objects).
-const assert = require('assert'), spaces = require('../spaces');
+const assert = require('assert'), spaces = require('../spaces'), { fits, writes } = require('../tools/standin');
 spaces.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
 // what Mench says where a booking stands, how a listing is built and what a booking site means by its words (apps/3900264.bookings.js, theirwords.js)
 require('./3900264.bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', 'checked in': 'in', 'checked out': 'over', completed: 'over', canceled: 'off', cancelled: 'off', declined: 'off', expired: 'off' }, built: { 'multi-unit': 'multi', 'sub-unit': 'sub' } });
@@ -56,8 +56,8 @@ function make() {
     const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
   });
   // What two connections brought in, as links of a stand-in Mench: the questions the store asks of it are answered from the list
-  function store(more = () => {}, { reviews = [], cleaned = null } = {}) {      // (reviews: what guests wrote of a stay; cleaned: who cleaned before it, apps/3900252.cleaned.js)
-    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314, PlannedArrival: 315, PlannedDeparture: 316, BalanceDue: 317, FullyPaid: 318, Title: 319, Picture: 320, MinNights: 321, CheckInTime: 322, CheckOutTime: 323 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
+  function store(more = () => {}, { reviews = [], cleaned = null, team = [], wrote = [] } = {}) {      // (reviews: what guests wrote of a stay; cleaned: who cleaned before it, apps/3900252.cleaned.js; team: who has an account, and what they sign in with)
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314, PlannedArrival: 315, PlannedDeparture: 316, BalanceDue: 317, FullyPaid: 318, Title: 319, Picture: 320, MinNights: 321, CheckInTime: 322, CheckOutTime: 323, FullName: 324, Email: 325, Phone: 326 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
@@ -72,6 +72,8 @@ function make() {
       if (/SELECT id, handle, name, coalesce\(cover/.test(sql)) return args[0].map(id => ({ id, handle: 'E' + id, name: { 1: 'Ana', 11: 'Mine', 13: 'Theirs' }[id], cover: '' }));
       if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[2].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
       if (/SELECT id, handle FROM mench\.entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
+      if (/^SELECT l\.id, l\.entity_out, l\.creator FROM mench\.links/.test(sql)) return links.filter(fits(sql, args));
+      if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.links/.test(sql) && args.some(a => inc(a, 3288))) return team.flatMap(m => (m.by || []).map(([field, value]) => ({ entity_in: field, entity_out: m.id, value })));
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).reverse();
       if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
       if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));
@@ -92,7 +94,8 @@ function make() {
     link(102, 101, { value: '@' + CALENDAR }); link(101, 102, { value: '@' + CALENDAR }); link(103, 104, { value: '@' + CALENDAR }); link(106, 105, { value: '@' + CALENDAR, creator: 1 }); link(101, 105, { value: 'the same', creator: 1 });
     more({ put, link, links });
     const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries({ ...KIND, GuestReviews: 6 })), field: new Map(Object.entries({ ...F, ReviewRating: 331, ReviewedAt: 332 })), choice: new Map(Object.entries(C)) }) };
-    return require('./3900176')({ q, pool: null, engine, cleaned, readable: async m => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50], app: { name: 'Guesty' }, kin: [12] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }].filter(c => m.id !== 66 || c.id === 13), Say: class extends Error {}, Refuse: class extends Error {} });
+    const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: writes(sql, args, c => { wrote.push(c); return 9000 + wrote.length; }) || await q(sql, args || []) }), release() {} }) };
+    return require('./3900176')({ q, pool, engine, cleaned, mates: async (m, near) => (near.has(50) ? team : []).map(({ by, ...x }) => x), readable: async m => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50], app: { name: 'Guesty' }, kin: [12] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }].filter(c => m.id !== 66 || c.id === 13), Say: class extends Error {}, Refuse: class extends Error {} });
   }
   await test('Multi Calendar draws the nights a listing is blocked: which reservation of a linked listing blocks them, and never its own twice', async () => {
     const r = await store().reservations(ME, { view: 'calendar', status: 'booked', every: true, from: '2026-12-20', days: '30' }), lane = t => r.lanes.find(l => l.t === t);
@@ -107,6 +110,21 @@ function make() {
     assert.deepStrictEqual(all.lanes.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Theirs', 'Turned off']); assert.deepStrictEqual([row('Turned off').inactive, row('Home, party').unlisted, row('House').inactive], [true, true, undefined]);
     assert.deepStrictEqual(all.tags, [{ id: 412, name: 'Sea view' }, { id: 411, name: 'Zone: VA' }]); assert.deepStrictEqual(row('Home, party').tags, [411, 412]);
     assert.ok(!(await p.reservations(ME, { view: 'calendar', from: '2026-12-20', days: '14' })).lanes.some(l => l.t === 'Turned off'));
+  });
+  await test('a teammate with an account stands among the Users: once, where the PMS has them too, and on a line of their own where it does not, with Genie on or off like anybody', async () => {
+    const mate = (id, handle, name, by, more = {}) => ({ id, handle, name, cover: 'far fa-deer', spaces: ['Cleaning'], runs: true, runners: [1], by, ...more }), folk = [mate(901, 'Ana', 'Ana Reyes', [[3288, 'ana@example.com']]), mate(902, 'Bo', 'Bo Lind', [[4783, '+16045550102']]), mate(903, 'Cy', 'Cy  Marsh'), mate(904, 'Dana', 'Dana Fox', [[3288, 'dana@example.com']]), mate(905, 'Finn', 'Finn Orr')];
+    const world = (team, more = () => {}, wrote = []) => store(({ put, link, links }) => { put('TeamUsers', 701, 'u1', { FullName: 'A. Reyes', Email: 'Ana@Example.com' }); put('TeamUsers', 702, 'u2', { FullName: 'Bo L', Phone: '604 555 0102' }); put('TeamUsers', 703, 'u3', { FullName: 'Marsh Cy' }); put('TeamUsers', 704, 'u4', { FullName: 'Eve Noor', Email: 'eve@example.com' });
+      link(501, 701, { creator: 1 }); link(501, 904, { creator: 1 }); link(501, 905, { creator: 77 }); more(link, links); }, { team, wrote });
+    const see = async (p, query) => { const r = await p.people(ME, { kind: 'TeamUsers', views: 'TeamUsers:all', ...query }); return { rows: r.rows.map(x => [x.name, x.sub.split(' · ')[0], x.g, !!x.own]), n: r.kinds.find(k => k.kind === 'TeamUsers').n, genie: r.genie, bulk: r.bulk, view: r.view }; };
+    const p = world(folk), all = await see(p, {}); assert.deepStrictEqual(all.rows, [['A. Reyes', '@Ana', 'on', false], ['Bo L', '@Bo', 'off', false], ['Dana Fox', '@Dana', 'on', true], ['Eve Noor', 'eve@example.com', 'off', false], ['Finn Orr', '@Finn', 'off', true], ['Marsh Cy', '@Cy', 'off', false]], 'a link of somebody who runs none of their spaces turns nobody on');
+    assert.deepStrictEqual([all.n, all.genie, all.bulk], [6, { on: 2, off: 4 }, { on: 4, off: 2 }]); assert.deepStrictEqual((await see(p, { views: '' })).rows.map(x => x[0]), ['A. Reyes', 'Dana Fox'], 'the tab opens on the ones Genie is on for'); assert.deepStrictEqual((await see(p, { views: 'TeamUsers:off' })).rows.map(x => x[0]), ['Bo L', 'Eve Noor', 'Finn Orr', 'Marsh Cy']);
+    assert.deepStrictEqual((await see(p, { q: 'dana' })).rows.map(x => x[0]), ['Dana Fox']); assert.deepStrictEqual((await see(p, { q: 'cleaning' })).rows.map(x => x[0]), ['Dana Fox', 'Finn Orr']); assert.deepStrictEqual((await see(p, { q: 'dana@example.com' })).rows, [], 'what somebody signs in with is not told'); assert.strictEqual((await see(p, { source: 'Mine' })).rows.length, 4, 'no connection brought them in');
+    assert.strictEqual((await p.people(ME, { kind: 'Guests', views: '' })).kinds.find(k => k.kind === 'TeamUsers').n, 2);
+    // switched like anybody, by whoever runs a space they are in
+    const wrote = [], w = world(folk, undefined, wrote), turn = (x, body) => x.setPeopleGenie({ id: 1 }, ME, body);
+    assert.strictEqual((await turn(w, { on: true, people: ['@Finn'] })).changed, 1); assert.deepStrictEqual(wrote.splice(0).map(x => [Number(x.type), Number(x.entity_in), Number(x.entity_out)]), [[4230, 501, 905]]);
+    assert.strictEqual((await turn(w, { on: false, confirmed: true, people: ['Dana'] })).changed, 1); assert.strictEqual(wrote.splice(0).length, 1); assert.strictEqual((await turn(w, { on: true, filter: { kind: 'TeamUsers', views: 'TeamUsers:all' } })).changed, 4); assert.strictEqual(wrote.splice(0).length, 4);
+    await assert.rejects(turn(world([{ ...folk[4], runs: false }], undefined, wrote), { on: true, people: ['Finn'] }), /Only whoever runs/); assert.strictEqual(wrote.length, 0);
   });
   await test('Users and Homeowners open on the ones Genie is on for where there are several, stay as they were left, and a guest follows the listing they booked', async () => {
     const world = (on, off = []) => store(({ put, link, links }) => { for (const id of [701, 702, 703]) put('TeamUsers', id, 'u' + id, {}); put('Guests', 801, 'g1', {}); put('Guests', 802, 'g2', {});

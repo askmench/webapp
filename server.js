@@ -1786,7 +1786,7 @@ const byLink = require('./apps/27238.link')({ admins: ADMINS, pool, q, session, 
 const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND,
   PHONE, UNTIL_BACK, ENTITY_KIND, beat, contactOf, findMember, freeHandle, adminsOnMench, legend, memberBy, members, oneLine,
   pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
-const { loginStart, loginVerify, signup, leaveEverywhere } = signInWith({});
+const { loginStart, loginVerify, signup, account, newcomer, leaveEverywhere } = signInWith({});
 const commandRules = require('./apps/7661794');      // AI commands: what an intent references beside its AI to say how it is answered
 const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers: () => rights.who('MayOpenLimitedIntents'), opens: me => rights.asks(me, 'MayOpenLimitedIntents') });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside an intent: the choices of a question, and the intent a new #hashtag starts
@@ -1826,11 +1826,12 @@ const connectorTell = {
       try { await writeTo(id, { kind: 'requests', subject, text: [...lines.filter(Boolean), '', at].join('\n'), site }); } catch (e) { console.error('[pms] member ' + id + ' was not told how @' + b.app.handle + ' stands: ' + quiet(e)); }
     }
   } };
+// a site by its entity's id, as Mench names it, with the address it answers at: which site a connection belongs to, and where the people of a space log in
+const siteOf = async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: hostsOf(s)[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: HOME.host } : null; };
 const mcpServer = require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) });
 const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form) => tasks.create(site, me, body, form), finish: (site, me, tag, text) => tasks.settle({ ...me, site: site.id }, { task: tag, state: 'Finished', text }), as: work => inNameOf(HOME.id, HOME.id, work), stand: async id => ((await tasks.states([id])).get(id) || { state: 'Cancelled' }).state,
     whom: async ids => (ids.length ? await mench.entities(q, { id: ids }, 'handle', 'id') : []).map(u => u.handle) }, letsIn: (...a) => appServers.heard(...a), everyone: rights.everyone, pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), reads: { who: me => ai.lookerOf(me), write: (me, x) => ai.lookedUp(HOME, me, x) }, settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), built: built => sets.after('WhenAConnectorIsBuilt', { site: HOME, built }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), saidBase: standIn('PMS_BASE_SAID') || '', repo: process.env.RENDER_GIT_REPO_SLUG || 'askmench/webapp', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
-  // a site by its entity's id, as Mench names it, with the address it answers at: PMS Importer says which site a connection belongs to
-  siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: hostsOf(s)[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: HOME.host } : null; },
+  siteOf,
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js) a mailbox of a
     // company's own Google Workspace: read as threads, an intent an email (apps/3904529.js)
@@ -1861,7 +1862,7 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form
 // the apps that have a server of their own for AI models, and how a member gets in (apps/5707023.servers.js)
 const appServers = require('./apps/5707023.servers')({ q, adapter: mcpServer, write: fn => together(pool, fn), home: () => HOME.id, listOf: () => born.idOf(q, 'AppServers'), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 // Spaces (apps/5734145.js): the spaces a member opens, and everything that is changed about one
-const spacesApp = require('./apps/5734145')({ tell: (id, what) => phone.tell(id, what), pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, bosses, openers: () => rights.who('MayOpenLimitedIntents'), isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
+const spacesApp = require('./apps/5734145')({ tell: (id, what) => phone.tell(id, what), pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, bosses, openers: () => rights.who('MayOpenLimitedIntents'), isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids), login: () => ({ newcomer, account }), siteOf,
   moved: () => { beat.at = 0; }, changed: () => portfolio.forget(), home: HOME.id, log: m => console.log(m) });
 // The connection a site uses (apps/3900164.siteuses.js): a site's own texts, email and files go through a connection an
 // administrator made in Connectors, which the site follows on Mench. See the senders (sendEmail, sendText) and the file
@@ -2441,7 +2442,7 @@ async function widgetsFor(site, me) {
   return { ok: true, widgets: out };
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
-const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
+const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), mates: (me, list) => spacesApp.mates(me, list), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
 const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, pms, pool, portfolio, present,
   privateFields, privateValues, q, quietEntities, slowPool, social, viewless }); Object.assign(api, searchApp);      // Search

@@ -32,23 +32,25 @@
       + (s.source ? '<button type="button" class="pfchip clear" data-pfpclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   const pfFace = (name, pic) => pic ? '<img class="pfface" src="' + esc(pic) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pfface" aria-hidden="true">' + esc((String(name || '?').trim()[0] || '?').toUpperCase()) + '</span>';
+  // somebody who works with them and has no account yet is given one from the first tab, in the window of Projects (apps/5734145.page.teammate.js)
+  const pfMate = () => pf.p.kind === 'TeamUsers' && given('MayAddTeammates') ? '<button type="button" class="btn small" data-pfmate>' + icon('user-plus') + '<span>' + Hx('SayNewTeammate', "New teammate") + '</span></button>' : '';
   function pfPeopleList() {
     const s = pf.p;
     if (!s.rows.length) { const asked = s.q || s.view || s.source, there = asked ? menuChoices(TABS.people).filter(e => partNums[e.key] > 0) : [];      // the tabs where somebody fits it
       return '<div class="empty"><b>' + (asked ? there.length ? Hx('SayNobodyHereFitsThatSearch', "Nobody here fits that search") : Hx('SayNobodyFitsThatSearch', "Nobody fits that search") : Hx('SayNobodyHereYet', "Nobody here yet")) + '</b>'
-        + (there.length ? '<span class="pfthere">' + there.map(e => '<a data-keep class="btn small line" href="' + partUrl('people', e) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</span>' : '') + '</div>'; }
+        + pfMate() + (there.length ? '<span class="pfthere">' + there.map(e => '<a data-keep class="btn small line" href="' + partUrl('people', e) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</span>' : '') + '</div>'; }
     const says = PFP_GENIE();
     const bulk = s.can && (s.bulk.on || s.bulk.off) ? '<span class="pfpbulk">' + '<button type="button" class="btn small" data-pfpbulk="on"' + (s.bulk.on ? '' : ' disabled') + '>' + pic('GenieUserActivated', 'user-check') + '<span>' + Hx('SayTurnGenieOnFor48ly', "Turn {Genie} on for {}", n(s.bulk.on)) + '</span></button>'
       + '<button type="button" class="btn small line" data-pfpbulk="off"' + (s.bulk.off ? '' : ' disabled') + '><span>' + Hx('SayTurnGenieOffFor60v7', "Turn {Genie} off for {}", n(s.bulk.off)) + '</span></button></span>' : '';
     const ties = x => [x.n ? (x.n === 1 ? Tx('Say1Reservation63da', "1 {reservation}") : Tx('SayReservations8a6i', "{} {reservations}", n(x.n))) : '', x.ls ? (x.ls === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(x.ls))) : ''].filter(Boolean).join(' · ');
-    const row = x => { const t = ties(x);
-      return '<li class="pfpl' + (x.g === 'on' || x.g === 'auto' ? ' on' : '') + '"><button type="button" class="pfp" data-pfperson="' + esc(x.h) + '">' + pfFace(x.name, x.pic)
+    const row = x => { const t = ties(x), own = x.own;      // (a teammate whom Mench alone knows: a press leads to their profile)
+      return '<li class="pfpl' + (x.g === 'on' || x.g === 'auto' ? ' on' : '') + '">' + (own ? '<a class="pfp" href="/@' + esc(x.h) + '">' : '<button type="button" class="pfp" data-pfperson="' + esc(x.h) + '">') + (own && x.cover ? '<span class="pfface" aria-hidden="true">' + coverIcon(x.cover, 'user') + '</span>' : pfFace(x.name, x.pic))
         + '<span class="pfm"><b>' + esc(x.name || Tx('SayNoName', "No name")) + '</b><small>' + esc(x.sub || x.where || '') + '</small>'
         + (t || x.tags.length ? '<small class="pfties">' + esc(t) + x.tags.map(g => '<span class="pftag">' + esc(g) + '</span>').join('') + '</small>' : '') + '</span>'
-        + (x.n ? '<span class="pfnum" title="' + Hx('SayReservations', "{Reservations}") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + '</button>'
+        + (x.n ? '<span class="pfnum" title="' + Hx('SayReservations', "{Reservations}") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + (own ? '</a>' : '</button>')
         + (x.g === 'on' || x.g === 'off' ? (s.can ? '<button type="button" class="pfsw" role="switch" aria-checked="' + (x.g === 'on') + '" data-pfpgenie="' + esc(x.h) + '" title="' + esc(says[x.g]) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "{Genie} for {}", x.name || x.h) + ': ' + says[x.g]) + '"><i></i><span>' + Hx('SayGenie', "{Genie}") + '</span></button>' : '<span class="pfgen">' + esc(says[x.g]) + '</span>')
           : x.g === 'auto' ? '<span class="pfgen on" title="' + esc(says.auto) + '">' + icon('check') + Hx('SayGuest', "{Guest}") + '</span>' : '<span class="pfgen"></span>') + '</li>'; };
-    return '<div class="pfbulk"><span>' + Hx('SayPeople4zq0', "{} people", '<b>' + n(s.total) + '</b>') + '</span>' + bulk + '</div><ul class="pfps">' + s.rows.map(row).join('') + '</ul>'
+    return '<div class="pfbulk"><span>' + Hx('SayPeople4zq0', "{} people", '<b>' + n(s.total) + '</b>') + '</span>' + bulk + pfMate() + '</div><ul class="pfps">' + s.rows.map(row).join('') + '</ul>'
       + (s.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfpmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '');
   }
   async function pfPeopleGenie(body, count, on, busy) {
@@ -105,7 +107,8 @@
       if (r && sw.dataset.in) { sw.disabled = false; sw.setAttribute('aria-checked', String(on)); const t = sw.querySelector('span'); if (t) t.textContent = on ? Tx('SayOnGenie2rd9', "On {Genie}") : Tx('SayNotOnGenie31xk', "Not on {Genie}"); } return; }
   });
   document.addEventListener('click', e => {
-    const more = e.target.closest('[data-pfpmore]'), one = e.target.closest('[data-pfperson]');
+    const more = e.target.closest('[data-pfpmore]'), one = e.target.closest('[data-pfperson]'), mate = e.target.closest('[data-pfmate]');
+    if (mate) return void late('newTeammate', { typed: pf.p.rows.length ? '' : pf.p.q, done: () => { if ($('pfplist')) pfPeopleLoad(false); } });
     if (more) { more.disabled = true; return pfPeopleLoad(true); }
     if (one) return pfPersonOpen(one.dataset.pfperson);
   });

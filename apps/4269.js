@@ -141,6 +141,32 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
   function mayJoin(ip) {                                     // 5 new accounts an hour from one address, 120 in all
     return joined.did(ip).length < MAY.joinsHere && joined.did('everyone').length < MAY.joins && joined(ip) && joined('everyone');
   }
+  /* An account: the entity, with a picture drawn from @AnimalIcons and a handle nobody has; each way it signs in (`contacts`: [[field, text]]), one account to an email and one to a phone number;
+     and its place under @ActiveMembers. `by` is whoever makes it for somebody else, in a space they run (apps/5734145.js), and what is written is theirs then. Who signs up has none: @Guest
+     writes the entity, and the links are their own. `run`: nothing is written between what is looked up here and what that allows. Answers { id, handle } */
+  async function account(run, site, { name, handle: asked = '', bio = '', contacts, by = 0 }) {
+    const add = async (creator, type, c) => await mench.write(run, site.id, creator, type, c);
+    // one account to an email, one to a phone number: said by what it is, with what to do
+    for (const [field, text] of contacts) if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
+    if (asked && (await mench.entities(run, { named: asked }, '1')).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", asked));
+    const handle = asked || await freeHandle(run, name);
+    if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
+    const [pick] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: ANIMALS, type: pub.INCLUDE, alone: true, 'u.cover': { match: '^fa' } }, 'u.cover', 'random()', 1);
+    const id = await add(by || GUEST, ENTITY_KIND, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
+    for (const [field, text] of contacts) await add(by || id, pub.INCLUDE, { entity_in: field, entity_out: id, value: text });
+    await add(by || id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
+    return { id, handle };
+  }
+  /* What is typed of somebody who is to be given an account: their name, and an email address, a phone number or both, each in the form a sign-in knows it by. Answers { name, contacts } for `account`,
+     and `has`, whoever has one of the two already, each once: then no account is made */
+  async function newcomer({ name, email, phone } = {}) {
+    const set = await legend(), called = oneLine(name, set.nameMax || 233), typed = [[EMAIL, oneLine(email, 254), siteKey.email], [PHONE, oneLine(phone, 60), siteKey.phone]].filter(([, text]) => text), contacts = [];
+    if (called.length < (set.nameMin || 2)) throw new pub.Say(Sx('SayEnterTheirName', "Enter their name"));
+    for (const [field, text, tidy] of typed) { const plain = tidy(text); if (plain) contacts.push([field, plain]); else throw new pub.Say(field === PHONE ? Sx('SayIsNotAPhoneNumberOutsideCanadaAndTheUnitedSt78m9', "{} is not a phone number. Outside Canada and the United States, begin with + and the number of the country", text) : Sx('SayIsNotAnEmailAddress9g36', "{} is not an email address", text)); }
+    if (!contacts.length) throw new pub.Say(Sx('SayEnterAnEmailAddressOrAPhoneNumberItIsWhatThe30x2', "Enter an email address or a phone number. It is what they log in with"));
+    const has = []; for (const [field, text] of contacts) { const id = Number(await memberBy(q, field, text)); if (id && !has.some(x => x.id === id)) has.push({ id, field, text }); }
+    return { name: called, contacts, has };
+  }
   async function signup(site, body, ip) {
     const say = error => ({ ok: false, error });
     const m = /^(\d+)\.([A-Za-z0-9_-]+)\.(\d+)\.([A-Za-z0-9_-]+)$/.exec(String(body.ticket || ''));
@@ -156,15 +182,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     if (!mayJoin(ip)) return say(Sx('SayTooManyNewAccountsFromHereJustNowTryAgainALi4wxw', "Too many new accounts from here just now. Try again a little later"));
     const { id, handle, invitedBy, no } = await together(pool, async run => {      // nothing is written between the checks below and what they allow
       const add = async (creator, type, c) => await mench.write(run, site.id, creator, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value });
-      // one account to an email, one to a phone number: said by what it is, with what to do
-      if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
-      if (asked && (await mench.entities(run, { named: asked }, '1')).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", asked));
-      const handle = asked || await freeHandle(run, name);
-      if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
-      const [pick] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: ANIMALS, type: pub.INCLUDE, alone: true, 'u.cover': { match: '^fa' } }, 'u.cover', 'random()', 1);
-      const id = await add(GUEST, ENTITY_KIND, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
-      await add(id, pub.INCLUDE, { entity_in: field, entity_out: id, value: text });
-      await add(id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
+      const { id, handle } = await account(run, site, { name, handle: asked, bio, contacts: [[field, text]] });
       if (!(await mench.links(run, { entity_in: site.id, entity_out: id, type: pub.INCLUDE, alone: true }, '1')).length) await add(id, pub.INCLUDE, { entity_in: site.id, entity_out: id });
       // a new Mench: the first member to join a Mench that has no other member and no administrator is given the superpower
       // of Ideation by the site, so it has its administrator. A Mench with members never does this.
@@ -197,5 +215,5 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
     return { ok: true, handle, cookie: [await session.begin(id, site), await session.known(id)] };
   }
-  return { loginStart, loginVerify, signup, leaveEverywhere };
+  return { loginStart, loginVerify, signup, account, newcomer, leaveEverywhere };
 };

@@ -39,7 +39,7 @@ const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 const GSM = /^[\n\r -~£¥èéùìòÇØøÅåÆæßÉÄÖÑÜ§¿äöñüà€]*$/;
 const partsOf = t => { const plain = GSM.test(t), n = [...t].length + (plain ? (t.match(/[\^{}\\[\]~|€]/g) || []).length : 0); return plain ? (n <= 160 ? 1 : Math.ceil(n / 153)) : n <= 70 ? 1 : Math.ceil(n / 67); };
 // What is said to each person alone, by the name it has in the words, and a number as people read one
-const OWN = { their_email: EMAIL, their_phone: PHONE }, NAMES = new RegExp('\\{(' + Object.keys(OWN).join('|') + ')\\}', 'g'), asked = t => String(t || '').search(NAMES) >= 0, spaced = v => v.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '+1 $1 $2 $3');
+const OWN = { their_email: EMAIL, their_phone: PHONE }, NAMES = new RegExp('\\{(' + Object.keys(OWN).join('|') + ')\\}', 'g'), asked = t => String(t || '').search(NAMES) >= 0, { spaced } = require('../sitekey');
 const filled = (t, own) => String(t || '').split('\n').filter(l => [...l.matchAll(NAMES)].every(m => own[m[1]])).join('\n').replace(NAMES, (all, k) => own[k]);
 const cut = (t, most) => t.length <= most ? t : t.slice(0, most).replace(/\s+\S*$/, '') + '…';
 // Whether words give the address of a site itself, with no page of it named

@@ -38,6 +38,9 @@ const phone = s => {
   return d.length < 10 || d.length > 15 ? null : '+' + (d.length === 10 ? '1' + d : d);
 };
 
+// the same as it is read: a North American number in its parts
+const spaced = v => String(v || '').replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '+1 $1 $2 $3');
+
 /* ---------- the site key ---------- */
 //   given      MENCH_SITE_KEY as it is set (base64 or hex), or nothing
 //   mayMake    may this site be given a key of its own for the run? Only one with no member yet (a new Mench) may
@@ -84,4 +87,4 @@ const unlock = (keys, conn, value) => {
 const fileName = (keys, sha) => crypto.createHmac('sha256', keys.index).update('file:' + sha).digest('hex');
 const fileKey = (keys, name) => derive(Buffer.concat([keys.files, Buffer.from(String(name))]), 'file');
 
-module.exports = { email, phone, open, blind, LOCKED, lock, unlock, isLocked, fileName, fileKey };
+module.exports = { email, phone, spaced, open, blind, LOCKED, lock, unlock, isLocked, fileName, fileKey };

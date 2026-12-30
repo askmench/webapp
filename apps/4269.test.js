@@ -1,16 +1,16 @@
 // Tests for apps/4269.js: a sign-in code, what a deploy between asking for it and typing it does, and how often one may be asked for. Run: node apps/4269.test.js
 'use strict';
-const assert = require('assert'), crypto = require('crypto');
+const assert = require('assert'), crypto = require('crypto'), { writes } = require('../tools/standin');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.stack); process.exitCode = 1; } };
 const key = crypto.randomBytes(32), EMAIL = 3288, PHONE = 4783, site = { id: 1, name: 'Mench', handle: 'MENCH' }, known = id => ({ headers: { cookie: 'mench_known=' + id } });
 const MEMBERS = [{ id: 7, field: EMAIL, text: 'ana@example.com' }, { id: 8, field: EMAIL, text: 'ben@example.com' }];
 // one server: every one of them has the site key, and a memory of its own. mail: what it would have emailed
-function server(mail = [], q = async () => []) {
+function server(mail = [], q = async () => [], more = {}) {
   return { mail, ...require('./4269')({ ACTIVE: 1, ADMINS: new Set(), ANIMALS: 2, DEV: false, EMAIL, GUEST: 3, HOME: { id: 1 }, LEGEND: {}, PHONE, UNTIL_BACK: 4, ENTITY_KIND: 5, beat: {}, contactOf: async id => MEMBERS.find(m => m.id === id).text,
-    findMember: async t => MEMBERS.find(m => m.text === String(t).trim().toLowerCase()) || null, freeHandle: async () => 'x', adminsOnMench: async () => [], legend: async () => ({ codeSeconds: 600, words: {} }), memberBy: async () => null, members: async () => [1], oneLine: t => String(t).trim(),
+    findMember: async t => MEMBERS.find(m => m.text === String(t).trim().toLowerCase()) || null, freeHandle: async () => 'x', adminsOnMench: async () => [], legend: async () => ({ codeSeconds: 600, words: {} }), memberBy: async () => null, members: async () => [1], oneLine: (t, most) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, most),
     pool: null, q, quiet: String, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); }, log: () => {},
     session: { begin: async (id, s) => 'mench_session=' + id + ' on ' + s.id, known: async id => 'mench_known=' + id, knows: async (req, id) => !!req && req.headers.cookie === 'mench_known=' + id, everywhere: async () => true },
-    sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, textsVia: async () => null, reach: { textFails: async () => false, never: async () => '', textHeld: async () => false } }) };
+    sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, textsVia: async () => null, reach: { textFails: async () => false, never: async () => '', textHeld: async () => false }, ...more }) };
 }
 const code = s => /\b(\d{6})\b/.exec(s.mail[s.mail.length - 1].text)[1], other = c => String((Number(c) + 1) % 1000000).padStart(6, '0');
 const ask = (s, contact, from = '1.1.1.1', req) => s.loginStart(site, { contact, by: 'email' }, from, req), enter = (s, contact, code, ticket, from = '1.1.1.1', req) => s.loginVerify(site, { contact, code, ticket }, from, req);
@@ -36,6 +36,16 @@ const at = async (work, was = Date.now) => { let more = 0; Date.now = () => was(
     const a = server(), b = server(), r = await ask(a, 'new@example.com'), got = await enter(b, 'new@example.com', code(a), r.ticket); assert.ok(got.ok && got.fresh && got.ticket.startsWith(EMAIL + '.'));
     await at(async later => { const q = await ask(a, 'ana@example.com'); later(601000); assert.ok(!(await enter(server(), 'ana@example.com', code(a), q.ticket)).ok); });
     for (const t of ['', 'x', (Date.now() + 5000) + '.' + 'A'.repeat(43), null]) assert.ok(!(await enter(server(), 'ana@example.com', '123456', t)).ok);
+  });
+  await test('somebody is given an account by whoever runs their space: what is typed is read as a sign-in reads it, and nobody is given a second one', async () => {
+    const at = (has = {}) => { const wrote = [], run = async (sql, args = []) => { const c = writes(sql, args, x => { wrote.push([Number(x.by), Number(x.type), Number(x.entity_in) || 0, Number(x.entity_out) || 0, x.value ?? null]); return 500 + wrote.length; }); return c || (/ORDER BY random/.test(sql) ? [{ cover: 'far fa-deer' }] : []); };
+      return { wrote, run, s: server([], run, { memberBy: async (q, field, text) => has[text] || null, freeHandle: async () => 'MariaLopez' }) }; }, on = at({ 'ben@example.com': 8, '+16045550199': 9 });
+    assert.deepStrictEqual(await on.s.newcomer({ name: ' Maria  Lopez ', email: ' Maria@Example.com', phone: '(604) 555-0123' }), { name: 'Maria Lopez', contacts: [[EMAIL, 'maria@example.com'], [PHONE, '+16045550123']], has: [] });
+    assert.deepStrictEqual((await on.s.newcomer({ name: 'Ben', email: 'BEN@example.com' })).has, [{ id: 8, field: EMAIL, text: 'ben@example.com' }]); assert.deepStrictEqual((await on.s.newcomer({ name: 'Ben', email: 'ben@example.com', phone: '604 555 0199' })).has.map(x => x.id), [8, 9]);
+    for (const [typed, no] of [[{ name: 'M', email: 'm@example.com' }, /Enter their name/], [{ name: 'Maria' }, /Enter an email address or a phone number/], [{ name: 'Maria', email: 'maria' }, /maria is not an email address/], [{ name: 'Maria', email: 'maria@example.com', phone: '555 0123' }, /555 0123 is not a phone number/]]) await assert.rejects(on.s.newcomer(typed), no);
+    const made = await on.s.account(on.run, { id: 1 }, { name: 'Maria Lopez', contacts: [[EMAIL, 'maria@example.com'], [PHONE, '+16045550123']], by: 7 }); assert.strictEqual(made.handle, 'MariaLopez');
+    assert.deepStrictEqual(on.wrote.map(w => w[0]), [7, 7, 7, 7], 'written by whoever made it'); assert.match(on.wrote[0][4], /^@MariaLopez\nfar fa-deer\nMaria Lopez$/); assert.deepStrictEqual(on.wrote.slice(1).map(w => [w[2], w[3], w[4]]), [[EMAIL, made.id, 'maria@example.com'], [PHONE, made.id, '+16045550123'], [1, made.id, null]]);
+    const two = at({ 'ben@example.com': 8 }); await assert.rejects(two.s.account(two.run, { id: 1 }, { name: 'Ben', contacts: [[EMAIL, 'ben@example.com']], by: 7 }), /already registered/); assert.deepStrictEqual(two.wrote, []);
   });
   await test('the answer looks the same for a member, for somebody new and for no address at all', async () => {
     const a = server(), all = []; for (const contact of ['ana@example.com', 'new@example.com', 'no address']) all.push(await ask(a, contact, '9.9.9.9'));

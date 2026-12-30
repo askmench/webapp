@@ -10,7 +10,8 @@
 
        this file                     the tree, the box that finds and adds, a space's line and its menu
        apps/5734145.page.move.js     carrying spaces, choosing several, "Move under", the arrow keys
-       apps/5734145.page.space.js     what a line opens: a space's people and its settings */
+       apps/5734145.page.space.js     what a line opens: a space's people and its settings
+       apps/5734145.page.teammate.js  the window that gives somebody an account and a place in a space */
   const ws = { open: 0, add: 0, away: false, sel: new Set(), last: 0, undo: [], n: 0, busy: 0, drop: 0, line: Promise.resolve(), made: 0, who: new Map(), lit: new Set(), boxes: new Map() };
   // The spaces whose subspaces are folded away, in Spaces and in Tasks alike: kept with the member (@FoldedSpaces, apps/5736774.keeps.js)
   let spacesFolded = null;
@@ -156,7 +157,7 @@
   }
   function spacesSug(input) {
     const box = input.closest('.wsbox'), ul = box.querySelector('.sug'), typed = input.value.trim(), to = spacesBoxOf(input), who = spaceOfBox(input), items = wsBox.items = who ? spaceOffers(typed, who) : spacesOffers(typed, to); if (wsBox.at >= items.length) wsBox.at = 0;
-    ul.innerHTML = items.length ? items.map((o, i) => '<li role="option" data-wsopt="' + i + '" aria-selected="' + (i === wsBox.at) + '"' + (o.k === 'asked' ? ' aria-disabled="true"' : '') + '><span class="wsic">' + (o.k === 'new' ? icon('plus') : coverIcon(o.cover, who ? 'user' : 'building')) + '</span><div><b>' + esc(o.k === 'new' ? Tx('SayAdd8fz4', "Add {}", o.name) : o.name) + '</b>' + (o.about ? '<span>' + esc(o.about) + '</span>' : '') + '</div></li>').join('')
+    ul.innerHTML = items.length ? items.map((o, i) => '<li role="option" data-wsopt="' + i + '" aria-selected="' + (i === wsBox.at) + '"' + (o.k === 'asked' ? ' aria-disabled="true"' : '') + '><span class="wsic">' + (o.k === 'new' ? icon('plus') : o.k === 'mate' ? icon('user-plus') : coverIcon(o.cover, who ? 'user' : 'building')) + '</span><div><b>' + esc(o.k === 'new' || o.k === 'mate' ? Tx('SayAdd8fz4', "Add {}", o.name) : o.name) + '</b>' + (o.about ? '<span>' + esc(o.about) + '</span>' : '') + '</div></li>').join('')
       : typed || who ? '' : '<li class="tip">' + (to ? Hx('SayTypeANameOrToTurnAnEntityIntoASpace9nnm', "Type a name, or @ to turn {an entity} into {a space}.") : Hx('SayTypeANameToFindASpaceOrAddOneOrToTurnAnEntit2op2', "Type a name to find {a space} or add one, or @ to turn {an entity} into {a space}.")) + '</li>';
     ul.hidden = !ul.innerHTML; input.setAttribute('aria-expanded', String(!ul.hidden)); const on = ul.querySelector('[aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' });
   }
@@ -164,6 +165,7 @@
   function spacesPick(input, o) {
     if (!o || o.k === 'asked') return; const to = spacesBoxOf(input), who = spaceOfBox(input); input.value = ''; Object.assign(wsBox, { found: [], for: '', at: 0 }); spacesSugShut(input.closest('.wsbox'));
     if (o.k === 'go') return spacesShow(o.w);
+    if (o.k === 'mate') return void newTeammate({ space: who.handle, typed: o.name });
     wsBox.adding = o.k === 'new' || o.k === 'adopt';
     if (who) spaceAdd(who, o); else if (o.k === 'put') spacesGo([{ w: o.w, to, before: null }]); else if (o.k === 'join') spacesSave(() => ({ do: 'join', space: o.handle }), () => toast(Tx('SayAskedToJoin', "Asked to join"))); else spacesMake(o.name.replace(/^@/, ''), to, o.k === 'adopt' ? o : null);
     input.focus({ preventScroll: true });                      // ready for the next one
