@@ -43,6 +43,7 @@
     if (does === 'toList') return toListOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'aiEdit') return aiEditOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'checkAnswer') return checkAsk(String(c.intent).replace(/^#/, ''));
+    if (does.startsWith('walk:')) return late('focusOpen', String(c.intent).replace(/^#/, ''), '', does.slice(5));
     if (does === 'versions') return versionsOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'aiSources') return late('aiEntitiesOpen', String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'addContext') return late('addContextOpen', String(c.intent).replace(/^#/, ''), entryOf(c.k, does));

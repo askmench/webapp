@@ -47,6 +47,8 @@ const MENUS = Object.assign({
   LeftMenuSeenAs: { it: 'LeftMenuSeenAsWhoItIsFor', visitor: 'LeftMenuSeenAsAVisitor', member: 'LeftMenuSeenAsAMember', space: 'LeftMenuSeenAsASpace', person: 'LeftMenuSeenAsAPerson' },
   LeftMenuViews: { open: 'LeftMenuViewsOpen', slim: 'LeftMenuViewsMinimized', phone: 'LeftMenuViewsOnAPhone' },
   LeftMenuLibrary: { _: 'names tips', all: 'LeftMenuLibraryAll', rest: 'LeftMenuLibraryMoreApps', widgets: 'LeftMenuLibraryWidgets', found: 'LeftMenuLibraryAppsByWhatTheyDo', people: 'LeftMenuLibraryPeopleSpacesAndNotes' },
+  // the apps a tree can be gone through in, a field of a site and of a member (discoveryapps.js): how each shows it is in its own part of the page (FX_LOOKS, apps/44328.page.js)
+  DiscoveryApps: { slide: 'slide', tree: 'tree' },
   Months: { _: 'names values' },
   DaysOfTheWeek: { _: 'names values' },
   DaysInShort: { _: 'names values' }

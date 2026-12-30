@@ -31,7 +31,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const ON = { intent: b => '/' + b + '/{intent}', entity: b => '/' + b + '/@{entity}' };
   // Which apps take one, and where the ones open that have no address of their own. {Followers} and {Followings} are the entries of a profile's menu, by the handles the
   // ledger gives them. Tasks opens a task in its window over the list. Domains asks for nothing: an intent that names it leads to the maker of a site
-  const APP_OPEN = { ...Object.fromEntries(['forms', 'presentation', 'doc', 'json', 'sheet', 'tasks', 'domains'].map(b => [b, ON.intent(b)])), tree: '/{intent}', treemap: 'map:{intent}', up: '/@{entity}?tab={Followings}', community: '/@{entity}?tab={Followers}',
+  const APP_OPEN = { ...Object.fromEntries(['forms', 'presentation', 'slide', 'tree', 'doc', 'json', 'sheet', 'tasks', 'domains'].map(b => [b, ON.intent(b)])), treemap: 'map:{intent}', up: '/@{entity}?tab={Followings}', community: '/@{entity}?tab={Followers}',
     // every view is an app: an intent's page and an entity's page open on what they are given, and the windows that write an intent or an
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
@@ -60,8 +60,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   });
   // Where each live app a reference can name is loaded, by the handle the app has today: { to, app: what it is called, gated }. An app that opens
   // on an intent is loaded with the intent that names it ({intent}), any other at its own page. The page draws this as a second link beside the
-  // reference (page/intents.js): the reference itself leads to the entity, as every other does. Left out: the walk and an intent's own page,
-  // which are where the reader is, and the pages that sign in and out. `gated`: it needs a superpower, said by the handle it was born with (rights.js opens).
+  // reference (page/intents.js): the reference itself leads to the entity, as every other does. Left out: an intent's own page,
+  // which is where the reader is, and the pages that sign in and out. `gated`: it needs a superpower, said by the handle it was born with (rights.js opens).
   const NO_LOAD = new Set(['login', 'logout']);
   async function appsOnIntent() {
     const at = drawn().filter(b => isOpen(b) && !NO_LOAD.has(b)).map(b => [b, /^\/[^:{]+\{intent\}/.test(APP_OPEN[b] || '') ? APP_OPEN[b] : hasPage(b) ? '/' + b : '']).filter(([, to]) => to);
@@ -92,7 +92,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
       'drive listingchannels licenses homefile listingstudio directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport hostreports geniebilling geniescorecard yourstay upsells pmsimporter skill loops',
-    inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree treemap sheet forms presentation' };
+    inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree slide treemap sheet forms presentation' };
   const SCREENS = new Map(Object.entries(DRAWN).flatMap(([how, list]) => list.split(' ').map(b => [b, how])));
   // An app this code draws nothing of has a page all the same where an intent on the ledger says what it shows (saidapp.js), a tab where its entity stands among the tabs of another
   const howOf = b => { const how = SCREENS.get(b) || (sayings().has(b) ? 'page' : undefined); return how === 'page' && overOf(b) ? 'tab' : how; }, drawn = () => [...SCREENS.keys(), ...[...sayings().keys()].filter(b => !SCREENS.has(b))];
@@ -154,7 +154,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
         hidden: r.hidden === true, members: r.groups.includes('requirememberapps'), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {intent} or {entity} in it, or what the page does with them
-        open: !live || paged ? '' : bot ? 'ask:{intent}' : APP_OPEN[r.born] || '' }; })
+        open: !live || paged ? '' : bot ? 'ask:{intent}' : spelled(APP_OPEN[r.born] || '', r.born, () => r.handle) }; })
       .map(a => ({ ...a, inputs: a.open ? ['intent', 'entity'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
     return apps.filter(a => a.status && !connectors.has(a.id));
   }

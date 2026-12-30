@@ -7,7 +7,7 @@
      dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. */
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
-  const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : !!ME && (
+  const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : does.startsWith('walk:') ? !!c.intent && !!c.walk : !!ME && (      // (walk: Slide and Discover, on an intent that a walk starts at)
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out everywhere
 
     does === 'sortFollowers' ? !!c.entity && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may

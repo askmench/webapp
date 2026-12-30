@@ -27,7 +27,7 @@
       + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + (context ? tab : cards(linkRows(l) + more));
     if (context) ready = (was => () => { if (was) was(); late('ctxFill'); })(ready);
     if (loops) ready = (was => () => { if (was) was(); late('loopFill'); })(ready);
-    const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('intent', { intent: p.hashtag, mine: p.mine, page: true, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.view === false ? { bare: 1 } : {}) });      // (its sheet, document and presentation stand under the intent: driveBar)
+    const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('intent', { intent: p.hashtag, mine: p.mine, page: true, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.view === false ? { bare: 1 } : {}), ...(views.focusTag ? { walk: 1 } : {}) });      // (its sheet, document and presentation stand under the intent: driveBar)
     views.backHref = p.previous ? '/' + p.previous : '/';
     // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the intent itself
     const up = p.above || [], upRow = x => x.locked

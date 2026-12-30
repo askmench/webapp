@@ -13,7 +13,7 @@
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['entity', path.slice(1)];
     const [first, ...behind] = path.split('/'), [second] = behind, spelled = '/' + first.toLowerCase();
-    if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of an intent: with none named, the Apps page asks which
+    if (!second) for (const v of ['doc', 'slide', 'discover']) if (spelled === urlOf(v)) { appsOpen = APP_VIEWS[v]; return ['apps', '']; }      // a document is of an intent, and a walk begins at one: with none named, the Apps page asks which
     const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle the ledger gives it
     if (app) {
       const on = behind.filter(Boolean), said = (asks.get('tab') || '').toLowerCase(), its = Object.keys(TAB_OF).filter(v => standsIn(v).includes(app)), goes = view => history.replaceState(null, '', (to => to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : ''))(appOn(view, on)) + location.hash);

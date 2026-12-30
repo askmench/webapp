@@ -1,14 +1,27 @@
-  /* ---------- focus: walking a tree with nothing else on the screen ----------
+  /* ---------- a walk: going through a tree with nothing else on the screen ----------
      Start on an intent that leads somewhere opens this. The whole tree is read once, with its pictures, so every step after
      that is already here: one intent fills the screen, a swipe up (or ↓, or the button) goes on, a swipe down goes back.
      An intent that asks something is answered where it stands. The way through follows the answers: a choice leads to what
      was picked, and what the other intents lead to waits its turn, in the author's order. A member's steps and answers are
      written to the ledger as they go (see apps/44328.js); at the end the reader is back on the page they started from.
-     It is a way of reading, not a page: it has no address of its own. */
-  const fx = { box: null, data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null };
+
+     Several apps show a walk, each in its own way: Discover, below, a step on the page's own ground with its one picture beside it; Slide its photos and videos over the whole screen, with everything else on
+     top of them (apps/44172.page.js). What is read, answered, saved, signed and bought is this one code, so a walk goes on in the other app at the step where it stands. Which one opens is a choice the ledger
+     keeps (discoveryapps.js). Each has an address that opens a tree in it, whatever that choice is: /slide/Hashtag.
+
+     How an app shows a walk is what it hands over (`fx.look`; Discover's own is fxPlain):
+       app     the handle its entity was born with
+       takes   (intent) => the files of an intent that it shows itself, so its words are drawn without them
+       frame   (html, { p, took, cls }) => a slide: what an intent says and asks, with the files taken of it; without an intent, what is said at the end
+       put     (stage, old, html, dir) => lays a slide on the stage and gives it. dir 1: it comes after the one there, -1: before it, 0: it is simply there. fx.moving while it moves
+       ahead   () => fetches what comes next, before it is asked for
+       left    () => the walk is closed, or goes on in another app
+       turns   true where it hears swipes and the wheel itself; key: (event) => true for a key that it answered; foot: () => after the foot was drawn */
+  const fx = { box: null, data: null, look: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null };
   const fxCur = () => fx.path[fx.path.length - 1];
   const fxIntent = tag => fx.data.intents[tag];
   const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', vals: {}, file: '', drawn: '', mode: 'type', agree: false });
+  const fxNow = () => fx.box && fx.box.querySelector('.fxslide:not(.out)');      // the slide in front
   const fxChoice = p => !!p.options && p.options.length > 0;
   const fxTyped = p => ['text', 'number', 'date', 'url'].includes(p.input);
   /* An intent of several forms: "the same intent can be a starting intent ... but it could also collect text, and it could collect a
@@ -111,7 +124,7 @@
       if (p.counts || k === 'counts') for (const x of fxThings(tag)) put(x.name, fxTold(a.vals[x.key]) ? esc(String(a.vals[x.key])) : ''); else if (tag === A.homes) put(name, a.home ? esc(a.home.t) : ''); else if (k === 'pick' || k === 'picks') put(name, fxRows(tag).filter(x => (k === 'pick' ? x.h === a.value : a.picks.includes(x.h))).map(x => esc(x.t)).join(', '));
       else if (k === 'choice' || k === 'several') put(name, a.picks.map(t => esc((fxIntent(t) || {}).title || t) + fxDay(tag, t)).join(', ')); else if (k === 'file') put(name, photos ? n(photos) : ''); else if (k && k !== 'intro' && k !== 'words') put(name, k === 'date' && a.value ? esc(sapDay(a.value) + (a.value.startsWith(new Date().getFullYear()) ? '' : ' ' + a.value.slice(0, 4)) + (a.value.length > 10 ? ', ' + a.value.slice(11) : '')) : esc(a.value.trim()).replace(/\n/g, '<br>')); }
     const where = A.spaces.length + (A.open ? 1 : 0) < 2 || A.homes ? '' : '<label class="fxfield"><span class="fxhow">' + Hx('SayFor', "For") + '</span><select class="field" id="fxspace">' + A.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === A.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + (A.open ? '<option value=""' + (A.space ? '' : ' selected') + '>' + Hx('SayEveryone', "Everyone") + '</option>' : '') + '</select></label>';
-    fxShow('<div class="fxin"><h2 class="fxt">' + Hx('SayReadItOnceMoreThenSendIt8018', "Read it once more, then send it") + '</h2><ul class="fxlines fxsaid">' + (rows.join('') || '<li class="dim">' + Hx('SayNothingIsFilledInYet', "Nothing is filled in yet") + '</li>') + '</ul>' + where + '</div>', 1);
+    fxShow(fx.look.frame('<h2 class="fxt">' + Hx('SayReadItOnceMoreThenSendIt8018', "Read it once more, then send it") + '</h2><ul class="fxlines fxsaid">' + (rows.join('') || '<li class="dim">' + Hx('SayNothingIsFilledInYet', "Nothing is filled in yet") + '</li>') + '</ul>' + where), 1);
   }
   async function fxSend() {
     const A = fxApp(), data = fx.data, next = fx.box.querySelector('[data-fx=next]'), files = Object.keys(A.steps).filter(t => A.steps[t].kind === 'file'); if (next.disabled) return; next.disabled = true; fx.failed = '';
@@ -122,7 +135,7 @@
     if (!r || !r.ok) { fx.failed = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return fxFoot(); }
     for (const t of files) photosGone(fxPhotos(t)); if (A.then) { await fxLeft(); return late(A.then, body, r); }
     Object.assign(fx, { check: false, done: true });
-    fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + Hx('SaySent', "Sent") + '</h2>' + (r.says ? '<p class="dim">' + esc(r.says) + '</p>' : '') + '<p class="acgo">' + (r.hashtag ? '<a class="btn" href="/' + esc(r.hashtag) + '">' + Hx('SayOpenIt', "Open it") + '</a> ' : '') + (A.href ? '<a class="btn line" href="' + esc(A.href) + '">' + esc(A.name) + '</a>' : '') + '</p></div>', 1);
+    fxShow(fx.look.frame('<span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + Hx('SaySent', "Sent") + '</h2>' + (r.says ? '<p class="dim">' + esc(r.says) + '</p>' : '') + '<p class="acgo">' + (r.hashtag ? '<a class="btn" href="/' + esc(r.hashtag) + '">' + Hx('SayOpenIt', "Open it") + '</a> ' : '') + (A.href ? '<a class="btn line" href="' + esc(A.href) + '">' + esc(A.name) + '</a>' : '') + '</p>', { cls: ' fxdone' }), 1);
   }
   document.addEventListener('sapsome', e => { if (!fxApp() || !e.target.closest('.fxsap')) return; const { tag, on } = e.detail, a = fxAns(tag); if (fxStep(tag).kind === 'pick') a.value = on[0] || ''; else a.picks = on; fx.failed = ''; fxFoot(); });
   document.addEventListener('homepicked', e => { if (e.target.dataset.homepick !== 'fx' || !fxApp()) return; const a = fxAns(fxApp().homes); Object.assign(a, { home: e.detail, value: e.detail ? e.detail.h : '' }); fx.failed = ''; fxFoot(); });
@@ -148,17 +161,18 @@
     for (const st of SIG.strokes) { if (!st.length) continue; g.beginPath(); g.moveTo(st[0][0], st[0][1]); if (st.length === 1) g.lineTo(st[0][0] + 0.1, st[0][1]); for (const pt of st.slice(1)) g.lineTo(pt[0], pt[1]); g.stroke(); } };
   function fxSign(p, a) {
     const blank = Tx('SayYourName', "Your name"), draw = a.mode === 'draw';
-    SIG.strokes = sigStrokes(a.drawn); setTimeout(sigPaint, 0);
     return '<div class="fxsign"><p class="fxhow">' + esc(W('AgreementSign')) + ' <span class="fxmust">' + esc(W('Required')) + '</span></p>'
       + '<label class="fxfield"><span class="fxhow">' + Hx('SayYourFullName', "Your full name") + '</span><input id="fxv" type="text" maxlength="120" autocomplete="name" value="' + esc(a.value) + '"></label>'
       + '<div class="fxsigmode" role="group" aria-label="' + esc(W('SignModes')) + '">' + menuChoices('SignModes').map(e => '<button type="button" class="btn small line" data-fx="sig' + e.key + '" aria-pressed="' + (draw === (e.key === 'draw')) + '">' + coverIcon(e.cover, 'pen') + ' ' + esc(e.name) + '</button>').join('') + '</div>'
       + '<div class="fxsigbox write" id="fxsigtb"' + (draw ? ' hidden' : '') + '><span class="agrsig hand" id="fxsigt" data-blank="' + esc(blank) + '">' + esc(a.value.trim() || blank) + '</span></div>'
-      + '<div class="fxsigbox draw" id="fxsigdb"' + (draw ? '' : ' hidden') + '><canvas id="fxsigc" width="' + SIG.w + '" height="' + SIG.h + '" aria-label="' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '"></canvas><span class="fxsighint dim">' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '</span><button type="button" class="btn small line" data-fx="sigclear">' + Hx('SayClear', "Clear") + '</button></div>'
+      + '<div class="fxsigbox draw" id="fxsigdb"' + (draw ? '' : ' hidden') + '><canvas id="fxsigc" width="' + SIG.w + '" height="' + SIG.h + '" aria-label="' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '"></canvas><span class="fxsighint dim"' + (a.drawn ? ' hidden' : '') + '>' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '</span><button type="button" class="btn small line" data-fx="sigclear">' + Hx('SayClear', "Clear") + '</button></div>'
       + '<details class="fxterms"><summary>' + Hx('SayTheTermsOfSigning', "The terms of signing") + '</summary><p>' + Hx('SayBySigningYouAgreeThatTheNameYouWriteOrTheSig6lq0', "By signing you agree that the name you write or the signature you draw here is your electronic signature and stands for your handwritten one; that you have read this {intent} and agree to what it says; that you sign as yourself, with the account you are signed in to; and that your name, your signature and the time you signed are kept on {Mench}, where the author of this {intent} and its {administrators} can read them. They, or you, can take the signature back later, which is recorded too.") + '</p></details>'
       + '<label class="fxagree"><input type="checkbox" id="fxagree"' + (a.agree ? ' checked' : '') + '><span>' + Hx('SayIHaveReadThisAndIAgreeToTheTermsOfSigning3msh', "I have read this and I agree to the terms of signing") + '</span></label></div>';
   }
+  // the strokes of the one in front, as its slide comes there
+  const sigHere = () => { if (!fx.data || fx.done || fx.check || !fxNow().querySelector('#fxsigc')) return; SIG.strokes = sigStrokes(fxAns(fxCur().tag).drawn); sigPaint(); };
   function fxSigDoes(does) {
-    const c = fxCur(), a = fxAns(c.tag), s = fx.box.querySelector('.fxslide:not(.out)'); if (!s || fxIntent(c.tag).input !== 'sign') return;
+    const c = fxCur(), a = fxAns(c.tag), s = fxNow(); if (!s || fxIntent(c.tag).input !== 'sign') return;
     if (does === 'sigclear') { SIG.strokes = []; a.drawn = ''; sigPaint(); }
     else { a.mode = does === 'sigdraw' ? 'draw' : 'type'; s.querySelector('#fxsigtb').hidden = a.mode === 'draw'; s.querySelector('#fxsigdb').hidden = a.mode !== 'draw';
       s.querySelector('[data-fx=sigtype]').setAttribute('aria-pressed', String(a.mode !== 'draw')); s.querySelector('[data-fx=sigdraw]').setAttribute('aria-pressed', String(a.mode === 'draw')); if (a.mode === 'draw') sigPaint(); }
@@ -179,7 +193,7 @@
   const fxCosts = m => !m ? '' : [m.price ? esc(m.currency + ' ' + fxCash(m.price, true)) : m.less ? Hx('SayOff4ybo', "{} off", esc(m.currency + ' ' + fxCash(m.less, true))) : m.off ? Hx('SayOff4ybo', "{} off", m.off + '%') : '', ...(m.per || []).map(esc), m.tax ? Hx('SayAnd6w2e', "and {}", esc(m.tax)) : ''].filter(Boolean).join(' · ');
   const fxTerms = t => !t ? '' : [t.tax ? Hx('SayIsAdded7sof', "{} is added.", esc(t.tax)) : '', t.now ? (t.due ? Hx('SayIsDueAtOnceAllOfItBy5fjb', "{} is due at once, all of it by {}.", esc(t.now), esc(pfDay(t.due))) : Hx('SayIsDueAtOnce1cs5', "{} is due at once.", esc(t.now))) : t.due ? Hx('SayItIsDueBy1lzg', "It is due by {}.", esc(pfDay(t.due))) : '', t.final ? Hx('SayFinalSaleNoRefunds0fzp', "Final sale: no refunds.") : ''].filter(Boolean).join(' ');
   // where whoever has to sign in goes to, and comes back from: into this walk again
-  const fxDoor = () => urlOf('login') + '?next=' + plainly('/' + fx.data.root + '?start');
+  const fxDoor = () => urlOf('login') + '?next=' + plainly(appOn(FX_LOOKS[fx.box.dataset.app].view, fx.data.root));
   // An invoice line by line, where it is said that it went out
   const fxLines = v => { const s = v.sent || v.stands; if (!s || !s.lines) return ''; const row = (name, more, sum, b) => '<li' + (b ? ' class="all"' : '') + '><span>' + name + (more ? ' <small>' + more + '</small>' : '') + '</span><span>' + sum + '</span></li>';
     return '<ul class="fxlines">' + s.lines.map(l => row(esc(l.name), [l.about ? esc(l.about) : '', l.qty > 1 ? l.qty + ' × ' + fxCash(l.unit) : ''].filter(Boolean).join(' · '), fxCash(l.amount))).join('') + (s.discount ? row(Hx('SayDiscount', "Discount"), '', '−' + fxCash(s.discount)) : '')
@@ -196,12 +210,20 @@
   }
   const fxSum = () => { const v = fxSoFar(); return v ? '<p class="fxhow">' + Hx('SayYourInvoiceSoFar', "Your {invoice} so far") + '</p>' + fxLines(v) : ''; };
   const fxSums = () => { const at = fx.box.querySelector('.fxslide:not(.out) [data-fxsum]'); if (at) at.innerHTML = fxSum(); };
+  // The photos and videos of an intent, in the order its words have them. Each stands on a line that says nothing but what is said of it (page/intents.js, rich): a reference to it, or, in an older intent, its
+  // address. One that is named inside a sentence comes after those, and stays named there
+  const fxLine = l => (/^\s*@([A-Za-z0-9]{1,80})(?![A-Za-z0-9])/.exec(l) || ['', ''])[1].toLowerCase(), fxSeen = p => (p.files || []).filter(f => f.kind !== 'audio' && f.kind !== 'document');
+  function fxPics(p) {
+    const files = fxSeen(p), out = [];
+    for (const l of String(p.text || '').split('\n')) { const t = l.trim(), h = fxLine(l), f = h ? files.find(x => String(x.handle || '').toLowerCase() === h) : MEDIA.test(t) && picOurs(t) ? { url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' } : null; if (f && !out.some(x => x.url === f.url)) out.push(f); }
+    return [...out, ...files.filter(f => !out.includes(f))];
+  }
   function fxSlide(p) {
-    // its one picture stands beside what it says and asks: over it on a phone, to its left on a wide screen (web/styles.css). Several stay where its words have them
-    const pics = (p.files || []).filter(f => f.kind !== 'audio' && f.kind !== 'document'), art = pics.length === 1 && pics[0].handle ? pics[0] : null, itsLine = art && new RegExp('^\\s*@' + art.handle + '(?![A-Za-z0-9])', 'i');
-    const body = rich(art ? p.text.split('\n').filter(l => !itsLine.test(l)).join('\n') : p.text, p.known, art ? p.files.filter(f => f !== art) : p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
+    // what the app in front shows of it itself is not drawn among its words
+    const took = p.wait ? [] : fx.look.takes(p), gone = new Set(took.map(f => (f.handle || f.url).toLowerCase())), words = took.length ? p.text.split('\n').filter(l => !gone.has(fxLine(l) || l.trim().toLowerCase())).join('\n') : p.text;
+    const body = rich(words, p.known, (p.files || []).filter(f => !took.includes(f)), true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
     const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + fxDoor() + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this {step}.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
-    if (p.wait) return '<div class="fxin"><h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><p class="fxnote fxwait">' + icon('lock') + '<span>' + esc(fxWaits(p)) + '.<span data-fxpay>' + fxWaitPay() + '</span> <button type="button" class="u" data-fx="paid">' + Hx('SayIHavePaid', "I have paid") + '</button></span></p><div data-fxlines>' + (fx.bill ? fxLines(fx.bill) : '') + '</div></div>';
+    if (p.wait) return fx.look.frame('<h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><p class="fxnote fxwait">' + icon('lock') + '<span>' + esc(fxWaits(p)) + '.<span data-fxpay>' + fxWaitPay() + '</span> <button type="button" class="u" data-fx="paid">' + Hx('SayIHavePaid', "I have paid") + '</button></span></p><div data-fxlines>' + (fx.bill ? fxLines(fx.bill) : '') + '</div>', { p });
     const several = fxMulti(p), mark = several ? '' : must, pk = fxPickKind(p);
     // each thing an intent can ask, drawn the same whether it asks one of them or several
     const longs = Math.max(0, ...(p.options || []).map(o => (o.title || '').length)), close = (p.options || []).length < 9 || p.options.some(o => o.money || (fxStep(p.hashtag).says || {})[o.hashtag]) ? '' : longs < 13 ? ' tight' : longs < 31 ? ' close' : '';      // many short ones stand beside each other: the days of a month, the countries of a continent
@@ -233,7 +255,7 @@
     const hadLine = p.invoice ? '<p class="fxkept fxbilled" data-fxhad="' + esc(p.hashtag) + '"' + (had ? '' : ' hidden') + '>' + (had ? fxHadSays(had) : '') + '</p>' : '';
     const costs = fxCosts(p.money), terms = p.money && fxTerms(p.money.terms);
     const says = '<h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2>' + (costs ? '<p class="fxcosts">' + costs + '</p>' : '') + '<div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + bill + (terms ? '<p class="fxkept">' + terms + '</p>' : '') + hadLine + ask + '<div class="fxsum" data-fxsum>' + fxSum() + '</div>';
-    return art ? '<div class="fxin art"><div class="fxart">' + mediaBlock([{ ...art, handle: '' }]) + '</div><div class="fxbeside">' + says + '</div></div>' : '<div class="fxin">' + says + '</div>';
+    return fx.look.frame(says, { p, took });
   }
   // An invoice this member was sent on an earlier visit, as PayPal says it stands now (POST /api/invoices, asked once when the walk opens)
   const fxHadSays = v => {
@@ -258,8 +280,10 @@
     for (const w of document.querySelectorAll('[data-fxpay]')) w.innerHTML = fxWaitPay();
     for (const w of document.querySelectorAll('[data-fxlines]')) w.innerHTML = fxLines(v);
   }
-  function fxFoot() {
-    const box = fx.box, c = fxCur(), back = box.querySelector('[data-fx=back]'), next = box.querySelector('[data-fx=next]'), say = box.querySelector('.fxsay');
+  function fxFoot() { fxFeet(); if (fx.look.foot) fx.look.foot(); }
+  function fxFeet() {
+    const box = fx.box, c = fxCur(), back = box.querySelector('[data-fx=back]'), next = box.querySelector('[data-fx=next]'), say = box.querySelector('.fxsay'), other = fxOther(), turn = box.querySelector('[data-fx=app]');
+    turn.hidden = !other || fx.done || !!fx.check; if (other && turn.dataset.to !== other.key) { const says = Tx('SayGoOnIn92bs', "Go on in {}", other.name); turn.dataset.to = other.key; turn.innerHTML = coverIcon(other.cover, FX_LOOKS[other.key].or); turn.title = says; turn.setAttribute('aria-label', says); }
     if (fx.done) { back.hidden = true; next.disabled = false; next.textContent = Tx('SayDone', "Done"); say.textContent = fx.failed || ''; say.classList.toggle('bad', !!fx.failed); box.querySelector('.fxbar i').style.width = '100%'; box.querySelector('.fxn').textContent = ''; return; }
     if (fx.check) { back.hidden = false; back.textContent = W('Back'); next.disabled = false; next.textContent = Tx('SaySendIt', "Send it"); say.textContent = fx.failed; say.classList.toggle('bad', !!fx.failed); box.querySelector('.fxbar i').style.width = '100%'; box.querySelector('.fxn').textContent = ''; return; }
     const p = fxIntent(c.tag), held = fxHeld(p), passing = !held && !!p.input && !fxAnswered(p);
@@ -271,19 +295,26 @@
     box.querySelector('.fxbar').setAttribute('aria-valuenow', String(fx.path.length));
     box.querySelector('.fxn').textContent = fx.path.length + ' / ' + Math.max(all, fx.path.length);
   }
-  // put a slide on the stage; dir 1 comes up from below, -1 comes down from above, 0 is simply there
-  function fxShow(html, dir) {
-    const stage = fx.box.querySelector('.fxstage'), old = stage.querySelector('.fxslide:not(.out)'), el = document.createElement('article');
-    el.className = 'fxslide'; el.tabIndex = -1; el.innerHTML = html;
-    const calm = !dir || !old || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    stage.querySelectorAll('.fxslide.out').forEach(x => x.remove());
-    if (calm) { if (old) old.remove(); stage.appendChild(el); }
-    else {
+  // How Discover shows a walk. Its one picture stands beside what an intent says and asks: over it on a phone, to its left on a wide screen (web/styles.css). Several stay where its words have them
+  const fxPlain = {
+    app: 'tree',
+    takes: p => { const pics = fxSeen(p); return pics.length === 1 && pics[0].handle ? pics : []; },
+    frame: (html, { took = [], cls = '' } = {}) => took.length ? '<div class="fxin art"><div class="fxart">' + mediaBlock([{ ...took[0], handle: '' }]) + '</div><div class="fxbeside">' + html + '</div></div>' : '<div class="fxin' + cls + '">' + html + '</div>',
+    put(stage, old, html, dir) {
+      const el = document.createElement('article'), calm = !dir || !old || window.matchMedia('(prefers-reduced-motion: reduce)').matches; el.className = 'fxslide'; el.tabIndex = -1; el.innerHTML = html;
+      stage.querySelectorAll('.fxslide.out').forEach(x => x.remove());
+      if (calm) { if (old) old.remove(); stage.appendChild(el); return el; }
       fx.moving = true; el.classList.add(dir > 0 ? 'below' : 'above'); stage.appendChild(el); old.classList.add('out');
       requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('below', 'above'); old.classList.add(dir > 0 ? 'above' : 'below'); }));
-      setTimeout(() => { old.remove(); fx.moving = false; }, 300);
-    }
-    fxFoot();
+      setTimeout(() => { old.remove(); fx.moving = false; }, 300); return el;
+    },
+    // every picture of every intent, asked for as the walk opens, so no step waits for one
+    ahead() { if (fx.data.had) return; fx.data.had = true; Object.values(fx.data.intents).flatMap(fxSeen).filter(f => f.kind !== 'video').slice(0, 200).forEach(f => { const im = new Image(); im.decoding = 'async'; im.src = f.url; }); },
+    left() {}
+  };
+  function fxShow(html, dir) {
+    const el = fx.look.put(fx.box.querySelector('.fxstage'), fxNow(), html, dir), calm = !fx.moving;
+    sigHere(); fxFoot(); fx.look.ahead();
     const typing = el.querySelector('#fxv, [data-fxk]');
     if (typing && window.matchMedia('(pointer: fine)').matches) setTimeout(() => typing.focus({ preventScroll: true }), calm ? 0 : 310); else el.focus({ preventScroll: true });
   }
@@ -308,7 +339,7 @@
     if (fx.done) return fxLeave();
     if (fx.moving) return;
     if (fx.check) return pressed ? fxSend() : undefined;      // sent by a press on the button, and by no swipe or key
-    const c = fxCur(), p = fxIntent(c.tag), v = fx.box.querySelector('.fxslide:not(.out) #fxv') || fx.box.querySelector('#fxv');
+    const c = fxCur(), p = fxIntent(c.tag), v = fxNow().querySelector('#fxv');
     if (v) fxAns(c.tag).value = v.value;
     fxTake();
     if (fxHeld(p)) return fxFoot();
@@ -323,17 +354,27 @@
   function fxBack() {
     if (fx.check && !fx.moving) { Object.assign(fx, { check: false, failed: '' }); return fxShow(fxSlide(fxIntent(fxCur().tag)), -1); }
     if (fx.moving || !fx.data || fx.done || fx.path.length < 2) return;
-    const v = fx.box.querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value;
+    const v = fxNow().querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value;
     fxTake();
     fx.path.pop(); while (fx.path.length > 1 && fxCur().echo) fx.path.pop();
     fxShow(fxSlide(fxIntent(fxCur().tag)), -1);
   }
+  /* The slide a step on (1) or back (-1) would show, before anybody goes there: { tag, html }, or null where the reader is held, or where what comes is no step (the end). An app that lets a slide follow the
+     finger draws it ahead. It is drawn as if the reader were there, so it is the very slide fxNext and fxBack lay down */
+  function fxPeek(dir) {
+    if (!fx.data || fx.done || fx.check) return null; const was = fx.path, at = was.length - 1; let to = null;
+    try {
+      if (dir < 0) { let i = at - 1; while (i > 0 && was[i].echo) i--; if (i < 0) return null; fx.path = was.slice(0, i + 1); to = fxCur(); }
+      else { if (fxHeld(fxIntent(fxCur().tag))) return null; fx.path = [...was]; to = fxAfter(fxCur()); while (to && fxEcho(to.tag)) { fx.path.push({ ...to, echo: true }); to = fxAfter(fxCur()); } if (!to) return null; fx.path.push(to); }
+      return { tag: to.tag, html: fxSlide(fxIntent(to.tag)) };
+    } finally { fx.path = was; }
+  }
   function fxEnd() {
     fx.done = true;
     const count = fx.path.filter(x => !x.echo).length, signed = fx.data.signed;
-    fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + Hx('SayStartToEnd9o0w', "{}, start to end.", '' + count + (count === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}"))) + '</p>'
+    fxShow(fx.look.frame('<span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + Hx('SayStartToEnd9o0w', "{}, start to end.", '' + count + (count === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}"))) + '</p>'
       + '<p class="fxkept fxbilled" id="fxbill"' + (fx.bill || (fx.had && fx.had.length) ? '' : ' hidden') + '>' + (fx.bill ? fxBillSays(fx.bill) + fxBillLink(fx.bill) : fx.had && fx.had.length ? fx.had.map(fxHadSays).join('<br>') : '') + '</p><div data-fxlines>' + (fx.bill ? fxLines(fx.bill) : '') + '</div>'
-      + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your {steps}…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your {steps} and answers stay with you.", '<a href="' + fxDoor() + '">' + (esc(W('login'))) + '</a>')) + '</p></div>', 1);
+      + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your {steps}…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your {steps} and answers stay with you.", '<a href="' + fxDoor() + '">' + (esc(W('login'))) + '</a>')) + '</p>', { cls: ' fxdone' }), 1);
     if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? Tx('SayNotEverythingWasSaved35do', "Not everything was saved: {}", fx.failed) : Tx('SayYourStepsAndAnswersAreOnMench1gp2', "Your {steps} and answers are on {Mench}.");
       if (k && fx.whole && !fx.failed) k.insertAdjacentHTML('beforeend', ' ' + Hx('SayYourAgreementIsCompleteItIsKeptInAndInYour2otk', "Your {agreement} is complete: it is kept in {} and in your {}.", '<a href="' + urlOf('agreements') + '">' + esc(W('Agreements')) + '</a>', '<a href="' + urlOf('drive') + '?tab=agreements">' + esc(W('Drive')) + '</a>')); if (fx.box && fx.box.open) fxFoot();
       if (k && !fx.failed) get('/api/points').then(r => { if (r && r.reading && k.isConnected) k.insertAdjacentHTML('beforeend', '<br>' + Hx('SayYouHavePointsNowGoingThroughIntentsOthersWro6by4', "You have {} {points} now. Going through {intents} others wrote earns them.", '<b>' + n(r.points) + '</b>')); }).catch(() => {}); });
@@ -341,17 +382,20 @@
   // leaving, at the end or before it: back on the page that was under it, read again so its numbers are current
   function fxLeave(href) {
     if (!fx.box || !fx.box.open) return; if (fxApp()) for (const t of Object.keys(fxApp().steps)) photosGone(fxPhotos(t));
-    fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null;
+    fxShut();
     if (href) { if (history.state && history.state.fx) history.replaceState(null, '', href); else history.pushState(null, '', href); window.scrollTo(0, 0); return render(); }
     if (history.state && history.state.fx) history.back(); else render();
   }
+  const fxShut = () => { if (fx.look) fx.look.left(); fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null; };
   // left, and the page under it is there again: going back shuts every window, so one that is to open next waits for that
   const fxLeft = () => new Promise(done => { const back = !!(history.state && history.state.fx); if (back) addEventListener('popstate', () => setTimeout(done, 0), { once: true }); fxLeave(); setTimeout(done, back ? 2000 : 0); });
+  // whether what stands on the slide in front has no further to scroll that way (an app whose slides scroll inside says what does: data-fxroll)
+  const fxEdge = dir => { const n = fxNow(), s = n && (n.querySelector('[data-fxroll]') || n); return !s || (dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 4 : s.scrollTop <= 2); };
   function fxBox() {
     if (fx.box) return fx.box;
     const d = document.createElement('dialog'); d.className = 'fx'; d.id = 'fx'; d.setAttribute('aria-label', Tx('SayOneAtATime', "One at a time"));
     d.innerHTML = '<header class="fxtop"><button type="button" class="fxx" data-fx="leave" aria-label="' + Hx('SayLeaveAndGoBackToThePage', "Leave and go back to the page") + '" title="' + Hx('SayLeave', "Leave") + '">' + icon('times') + '</button>'
-      + '<div class="fxbar" role="progressbar" aria-label="' + Hx('SayHowFarThrough', "How far through") + '" aria-valuemin="1"><i></i></div><span class="fxn" aria-hidden="true"></span></header>'
+      + '<div class="fxbar" role="progressbar" aria-label="' + Hx('SayHowFarThrough', "How far through") + '" aria-valuemin="1"><i></i></div><span class="fxn" aria-hidden="true"></span><button type="button" class="fxx fxturn" data-fx="app" hidden></button></header>'
       + '<div class="fxstage"></div>'
       + '<footer class="fxfoot"><button type="button" class="btn line" data-fx="back"></button><span class="fxsay" role="status" aria-live="polite"></span><button type="button" class="btn" data-fx="next"></button></footer>';
     document.body.appendChild(d); fx.box = d;
@@ -360,7 +404,7 @@
       const a = e.target.closest('a[href]');
       if (a && !a.closest('.media')) { const href = a.getAttribute('href'); if (href.startsWith('/') && !a.target) { e.preventDefault(); fxLeave(href); } return; }
       const b = e.target.closest('[data-fx]'), pick = e.target.closest('[data-pick]');
-      if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'next') fxNext(true); else if (does === 'back') fxBack(); else if (does === 'paid') fxPaid(true); else if (does === 'file') d.querySelector('#fxup').click(); else if (does === 'sigtype' || does === 'sigdraw' || does === 'sigclear') fxSigDoes(does); return; }
+      if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'next') fxNext(true); else if (does === 'back') fxBack(); else if (does === 'paid') fxPaid(true); else if (does === 'app') fxTurn(b.dataset.to); else if (does === 'file') fxNow().querySelector('#fxup').click(); else if (does === 'sigtype' || does === 'sigdraw' || does === 'sigclear') fxSigDoes(does); return; }
       if (pick && fx.data && !fx.done) fxPick(pick.dataset.pick);
     });
     d.addEventListener('click', e => { const b = e.target.closest('[data-fxmore]'), box = b && b.closest('[data-fxthing]'); if (box) fxMany(box, (Number(box.querySelector('input').value.replace(',', '.')) || 0) + Number(b.dataset.fxmore)); });
@@ -372,7 +416,7 @@
     sigPad(d);
     d.addEventListener('change', async e => {
       if (e.target.id !== 'fxup' || !e.target.files.length || !fx.data) return;
-      const f = e.target.files[0], tag = fxCur().tag, lim = SITE.uploads, out = d.querySelector('#fxfiled'), say = t => { out.hidden = false; out.querySelector('span').textContent = t; };
+      const f = e.target.files[0], tag = fxCur().tag, lim = SITE.uploads, out = fxNow().querySelector('#fxfiled'), say = t => { out.hidden = false; out.querySelector('span').textContent = t; };
       const video = /^video\//.test(f.type);
       if (!lim || !/^(image|video)\//.test(f.type)) return say(Tx('SayThatIsNotAPhotoOrAVideo', "That is not a photo or a video"));
       say('Preparing…'); const blob = video ? f : await smaller(f);
@@ -382,24 +426,23 @@
       fxAns(tag).file = r.handle; if (fx.data && fxCur().tag === tag) { say(Tx('SaySent90d1', "Sent: @{}", r.handle)); fxFoot(); }
     });
     // a swipe: up goes on, down goes back, once the intent itself has no further to scroll that way
-    const edge = dir => { const s = d.querySelector('.fxslide:not(.out)'); return !s || (dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 4 : s.scrollTop <= 2); };
-    d.addEventListener('touchstart', e => { fx.y0 = e.target.closest('.fxfoot, .fxtop, textarea, .fxsigbox') ? null : e.touches[0].clientY; fx.edge0 = [edge(-1), edge(1)]; }, { passive: true });
+    d.addEventListener('touchstart', e => { fx.y0 = fx.look.turns || e.target.closest('.fxfoot, .fxtop, textarea, .fxsigbox') ? null : e.touches[0].clientY; fx.edge0 = [fxEdge(-1), fxEdge(1)]; }, { passive: true });
     d.addEventListener('touchend', e => {
       if (fx.y0 === null || !fx.data) return;
       const dy = fx.y0 - e.changedTouches[0].clientY; fx.y0 = null;
-      if (dy > 70 && fx.edge0[1] && edge(1)) fxNext(); else if (dy < -70 && fx.edge0[0] && edge(-1)) fxBack();
+      if (dy > 70 && fx.edge0[1] && fxEdge(1)) fxNext(); else if (dy < -70 && fx.edge0[0] && fxEdge(-1)) fxBack();
     }, { passive: true });
     d.addEventListener('wheel', e => {
-      if (!fx.data || Math.abs(e.deltaY) < 30 || e.target.closest('textarea, .fxsigbox')) return;
+      if (!fx.data || fx.look.turns || Math.abs(e.deltaY) < 30 || e.target.closest('textarea, .fxsigbox')) return;
       const dir = e.deltaY > 0 ? 1 : -1, now = Date.now();
-      if (!edge(dir) || now - fx.wheelAt < 700) return;
+      if (!fxEdge(dir) || now - fx.wheelAt < 700) return;
       fx.wheelAt = now; if (dir > 0) fxNext(); else fxBack();
     }, { passive: true });
     d.addEventListener('keydown', e => {
       if (!fx.data || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target, typing = /INPUT|TEXTAREA/.test(t.tagName);
       if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); return fxNext(); }      // in a box of several lines Enter is a new line
-      if (typing) return;
+      if (typing || (fx.look.key && fx.look.key(e))) return;
       if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'ArrowRight') { e.preventDefault(); fxNext(); }
       else if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'ArrowLeft') { e.preventDefault(); fxBack(); }
       else if (/^[1-9]$/.test(e.key) && !fx.done) { const p = fxIntent(fxCur().tag); if (fxChoice(p) && p.options[e.key - 1]) { e.preventDefault(); fxPick(p.options[e.key - 1].hashtag); } }
@@ -413,17 +456,44 @@
     fx.box.querySelectorAll('.fxslide:not(.out) [data-pick]').forEach(b => b.setAttribute('aria-pressed', String(a.picks.includes(b.dataset.pick))));
     fx.failed = ''; fxFoot(); fxSums();
   }
-  async function focusOpen(tag, pick) {
-    const d = fxBox();
-    Object.assign(fx, { data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, check: false, whole: false, bill: null, had: null });
+  /* The apps a tree can be gone through in, as they stand under @DiscoveryApps, each by the handle it was born with: the page at its address, the icon that stands in for its own, what the window wears while it is in front, and how it shows a walk.
+     The one a tree opens in: the one that was asked for, else the reader's own choice, else the site's (discoveryapps.js) */
+  const FX_LOOKS = { tree: { view: 'discover', or: 'bars', wears: [], does: () => fxPlain }, slide: { view: 'slide', or: 'film', wears: ['sl', 'ondark'], does: () => late('slideLook') } };
+  const fxApps = () => menuChoices('DiscoveryApps').filter(e => FX_LOOKS[e.key]), fxOther = () => fxApps().find(e => e.key !== fx.box.dataset.app);
+  const fxWhich = asked => [asked, ME && ME.discovers, SITE.discovers, ...fxApps().map(e => e.key), 'tree'].find(k => FX_LOOKS[k]);
+  function fxWear(app) { for (const x of Object.values(FX_LOOKS)) for (const c of x.wears) fx.box.classList.toggle(c, FX_LOOKS[app].wears.includes(c)); fx.box.dataset.app = app; }
+  // on in the other app, at the step where the walk stands
+  async function fxTurn(app) {
+    const data = fx.data, was = fx.box.dataset.app; if (!data || fx.moving || fx.turning || !FX_LOOKS[app] || app === was) return; fx.turning = true;
+    try {
+      const look = await FX_LOOKS[app].does(); if (fx.data !== data || fx.done || fx.check) return;
+      const v = fxNow().querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value; fxTake();
+      fx.look.left(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.look = look; fxWear(app); fxShow(fxSlide(fxIntent(fxCur().tag)), 0);
+      if (history.state && history.state.fx) history.replaceState(history.state, '', appOn(FX_LOOKS[app].view, data.root)); appLoaded(app, { intent: data.root });
+    } catch (e) { /* its code did not come, which was said */ } finally { fx.turning = false; }
+  }
+  // An address that opens a tree in one of them (/slide/Hashtag): the page of the intent, with the walk over it. The page goes by its own address, and is there when the walk is left
+  async function fxPage(app, on) {
+    const tag = onOf(on).intent, draw = await viewAt('intent'), open = !!fx.box && fx.box.open; if (!open) history.replaceState(null, '', '/' + plainly(tag));
+    const html = await draw(tag); if (!open) ready = (was => () => { if (was) was(); focusOpen(route()[1], '', app); })(ready);      // (by the hashtag the intent has now, which its page has put in the address)
+    return html;
+  }
+  views.discover = on => fxPage('tree', on);
+  async function focusOpen(tag, pick, asked) {
+    const d = fxBox(), app = fxWhich(asked), coming = Promise.resolve(FX_LOOKS[app].does()); coming.catch(() => {});
+    if (d.open && fx.look) fx.look.left();
+    Object.assign(fx, { data: null, look: fxPlain, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, check: false, whole: false, bill: null, had: null });
+    fxWear(app); d.querySelector('[data-fx=app]').hidden = true;
     d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p class="dim" role="status">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div></div>';
     d.querySelector('[data-fx=back]').hidden = true; const nx = d.querySelector('[data-fx=next]'); nx.disabled = true; nx.textContent = W('NextStep'); d.querySelector('.fxsay').textContent = ''; d.querySelector('.fxn').textContent = ''; d.querySelector('.fxbar i').style.width = '0';
-    if (!d.open) { d.showModal(); history.pushState({ fx: 1 }, '', location.href); }
-    let data = null; try { data = await get('/api/discover/' + encodeURIComponent(tag)); } catch (e) { /* said below */ }
-    if (!d.open) return;
+    if (!d.open) { d.showModal(); history.pushState({ fx: 1 }, '', appOn(FX_LOOKS[app].view, tag)); }
+    let data; try { data = await get('/api/discover/' + encodeURIComponent(tag)); } catch (e) { /* said below */ }
+    const look = data && await coming.catch(() => null); if (!d.open) return; if (data === null) return fxLeave();      // there is no such intent, or it is not open to this reader: the page under it says so
+    if (data && !look) fxWear('tree'); fx.look = look || fxPlain;      // (an app whose code did not come leaves the walk to Discover)
     if (!data) { d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p role="alert">' + Hx('SayThatTreeDidNotLoadLeaveAndTryAgain5gzi', "That tree did not load. Leave and try again.") + '</p></div></div>'; return; }
     // one intent that leads nowhere and asks nothing is not a tree: there is nothing to walk and nothing to be done with
-    if (Object.keys(data.intents).length < 2 && !['input', 'invoice', 'unsold'].some(k => (data.intents[data.root] || {})[k])) { fxLeave(); return; }
+    if (Object.keys(data.intents).length < 2 && !['input', 'invoice', 'unsold'].some(k => (data.intents[data.root] || {})[k]) && !(asked && fxSeen(data.intents[data.root] || {}).length)) { fxLeave(); return; }      // (its photos alone are something to see, where an app was asked for)
+    if (appPage.toLowerCase() !== fx.look.app) appLoaded(fx.look.app, { intent: data.root });
     fx.data = data; if (data.app) fxReady(data);
     // a member who was sent an invoice here before sees how it stands now: PayPal is asked again, so one paid there says so
     if (data.signed && data.started && Object.values(data.intents).some(p => p.invoice)) post('/api/invoices', { root: data.root }).then(r => {
@@ -442,8 +512,6 @@
       }
       else if (pt.input === 'sign') { const s = sigParse(was.value); Object.assign(fx.ans[t], { value: s.name, drawn: s.drawn, mode: s.drawn ? 'draw' : 'type', agree: !!s.name }); } }      // signed before: the name, the drawing, and the terms agreed to then
     if (pick && data.intents[data.root].next.includes(pick) && fxChoice(data.intents[data.root])) { const a = fxAns(data.root); a.picks = fxPickKind(data.intents[data.root]) === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
-    // every picture of every intent, asked for now, so no step waits for one
-    Object.values(data.intents).flatMap(p => p.files || []).filter(f => f.kind !== 'video').slice(0, 200).forEach(f => { const im = new Image(); im.decoding = 'async'; im.src = f.url; });
     // a member who walked part of it before picks up at the first intent they have not been through
     fx.path = [{ tag: data.root, pending: [] }];
     if (data.started && !pick) {
@@ -459,5 +527,5 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); treeMap({ name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
 
-  holds.push(() => (fx.box && fx.box.open ? 'over' : '')); backs.push(() => { if (fx.box && fx.box.open) { fx.box.close(); fx.data = null; } });      // the page under a walk is out of sight, and the way back closes the walk
-  const walkAgain = () => focusOpen(fx.data.root);
+  holds.push(() => (fx.box && fx.box.open ? 'over' : '')); backs.push(() => { if (fx.box && fx.box.open) fxShut(); });      // the page under a walk is out of sight, and the way back closes the walk
+  const walkAgain = () => focusOpen(fx.data.root, '', fx.box.dataset.app);

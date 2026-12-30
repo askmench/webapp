@@ -104,7 +104,16 @@ The colors are the entities under `@Colors` (`colors.js`): each one's name says 
 
 - **Changing one** changes every page within seconds: the server sends the stylesheet with the colors of now under a new address, and a page that is open takes the new sheet by itself (`designOwn` in `page/shell.js`).
 - **A site wears its own** where a link leads from a color to the site with a value of its own: it holds on that site alone, over the others.
+- **Dark by itself.** What lies over a photo is dark on every page, a light one too: `.ondark` wears the dark ones (Slide, `apps/44172.md`).
 - **What is no color is not worn**: a color given a value that is none, or taken off the list, goes on as the last it had. An email, which knows no stylesheet, has its colors written into it.
+
+## The app a tree opens in
+
+A tree of intents is gone through one at a time, and more than one app shows it: Slide (`apps/44172.md`) and Discover (`apps/44328.md`). They stand under `@DiscoveryApps`, which is a field with one choice, asked of a site in its Website Settings and of a member in their Discovery Design (`discoveryapps.js`).
+
+- **Whose choice it is.** The reader's own, on every site; where they chose none, the site's; where the site chose none, that of Mench's own site; and else the first app of the list. `/site.json` and `GET /api/me` carry the two (`discovers`), so a page that is open follows a choice as it is made.
+- **An address goes before it**: `/slide/Hashtag` opens Slide, and `/discoverytree/Hashtag` Discover, whatever was chosen. So does an entry of an intent's menu.
+- **An app that is closed** (`apps/6287.js`) opens nothing, whoever chose it.
 
 ## Asking first
 

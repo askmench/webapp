@@ -67,6 +67,13 @@ test('a description that a change of the code makes untrue is said anew, once, a
   free.taken = ''; const alone = { domain: 7, changes: [{ handle: 'AIFeatures', to: 'WhatAIDoes' }] }; await registry.write(w.pool, alone); assert.strictEqual(w.wrote.at(-1)[4], '@WhatAIDoes\nfar fa-wand\nAI Features\nIt costs you. You see how much.', 'the handle alone');
   held[0].handle = 'WhatAIDoes'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'and once'); held[0].handle = 'ChosenByHim'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'one that somebody gave another handle since keeps it');
 });
+test('two that a change takes apart are parted once: where one was placed under the other again, it stays', async () => {
+  const w = ledger({ kept: 80, slide: 81, menus: 50 }), of = { links: [{ id: 900 }], chains: [{ id: 900 }], gone: [] }, was = w.pool.query, asks = async (sql, args) => /^SELECT id FROM mench\.links/.test(sql) ? { rows: args[0] === 80 && args[1] === 81 ? of.links : [] } : /c\.voids = ANY/.test(sql) ? { rows: of.gone.filter(x => args[0].includes(x)).map(x => ({ id: x + 1 })) } : /^SELECT id FROM mench\.chains/.test(sql) ? { rows: of.chains } : was(sql, args);
+  w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} }); const apart = [['Kept', 'Slide'], ['Menus', 'Slide'], ['Kept', 'NobodyKnows']];
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, apart }), { entities: 0, links: 1, changes: 0 }); assert.deepStrictEqual(w.wrote.at(-1).slice(-1), [900], 'the link is taken back, and nothing else'); const n = w.wrote.length;
+  Object.assign(of, { links: [], gone: [900] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0);
+  Object.assign(of, { links: [{ id: 950 }], chains: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
+});
 test('a database that is away is waited for; any other trouble takes everything back', async () => {
   const w = ledger({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).entities, 2); assert.strictEqual(said.length, 1);
   const x = ledger({ menus: 50, oldentry: 51 }); x.pool.connect = async () => ({ query: async sql => { if (/mench\.append/.test(sql)) throw new Error('refused'); return x.pool.query(sql, [[]]); }, release() {} });

@@ -112,6 +112,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `iconfor.js` an icon for a thing by the words of its name, where nobody chose a picture and no emoji is called that (`#SuggestAnIconForAName`).
 - `emoji.js` every emoji, an entity under its group: what the emoji list is made of, and Unicode's own list read once a day for new ones.
 - `fonts.js` the header font, the body font and the size of the text.
+- `discoveryapps.js` which app a tree of intents opens in, Slide or Discover, as a member or a site chose.
 - `colors.js` the colors the site is drawn in, each an entity under `@Colors` with how it looks on a light page and on a dark one. How: `#DrawInAColorOfMench`.
 - `ranges.js` the ranges of time a page adds its numbers up over.
 

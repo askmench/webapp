@@ -32,15 +32,15 @@ const bare = s => s.replace(/\/\*[\s\S]*?\*\//g, ''), SHEET = bare(fs.readFileSy
     assert.deepStrictEqual(['#1f6bff, #5B93FF', '#fff', ' #FFC21A ', 'red', '#12', '#fff, blue', '#fff,#000,#111', '', null].map(colors.pairOf), [['#1f6bff', '#5b93ff'], ['#fff'], ['#ffc21a'], null, null, null, null, null, null]);
     assert.deepStrictEqual(['ColorBlue', 'colorink', 'Colors ', 'TheColorBlue'].map(colors.nameOf), ['blue', 'ink', '', '']);
   });
-  await test('the sheet is sent with them, light and dark; what holds on both is said once', () => {
+  await test('the sheet is sent with them, light and dark, and dark by itself for what lies over a photo; what holds on both is said once', () => {
     const css = colors.rules([{ name: 'bg', pair: ['#fff', '#000'] }, { name: 'red', pair: ['#e5383b'] }]);
-    assert.strictEqual(css, ':root{--bg:#fff;--red:#e5383b;}:root[data-theme="dark"]{--bg:#000;}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;}}');
+    assert.strictEqual(css, ':root{--bg:#fff;--red:#e5383b;}:root[data-theme="dark"],.ondark{--bg:#000;}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;}}');
     assert.ok(colors.dress('a/*{{colors}}*/b').includes('--ink:#000000;') && !colors.dress('a/*{{colors}}*/b').includes('{{')); assert.strictEqual(colors.of('blue', true), '#5b93ff'); assert.strictEqual(colors.of('red', true), '#e5383b'); assert.deepStrictEqual([colors.of('mauve'), colors.pairOf('Canvas')], ['CanvasText', null]);
   });
   await test('a site wears its own over them, in the light and in the dark', async () => {
     const all = colors.all(), blue = all.find(c => c.name === 'blue'); blue.id = 7;
     const css = await colors.own(async (sql, [site, ids]) => { assert.ok(site === 5 && ids.includes(7)); return [{ id: 7, value: '#aa0000' }]; }, 5); blue.id = -1;
-    assert.ok(css.startsWith(':root{--blue:#aa0000;}') && css.includes(':root[data-theme="dark"]{--blue:#aa0000;}')); assert.ok(fonts.head(fonts.resolve({ colors: css }, null)).includes('--blue:#aa0000'), 'it is in the page from its first moment');
+    assert.ok(css.startsWith(':root{--blue:#aa0000;}') && css.includes(':root[data-theme="dark"],.ondark{--blue:#aa0000;}')); assert.ok(fonts.head(fonts.resolve({ colors: css }, null)).includes('--blue:#aa0000'), 'it is in the page from its first moment');
     assert.strictEqual(fonts.head(fonts.resolve(null, null)), '');
   });
   console.log(process.exitCode ? 'colors: some tests failed' : 'colors: ' + passed + ' tests passed');

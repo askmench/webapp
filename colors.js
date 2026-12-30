@@ -35,10 +35,10 @@ async function ask(q) {
 /** @param {Mench.Query} q */
 async function look(q) { now = await made('the colors of the site', () => ask(q)); return now.length; }
 
-/** The rules that give these colors, on a light page and on a dark one @param {{ name: string, pair: Pair }[]} of @param {boolean} [over] what a site wears over the others: one alone holds on both */
+/** The rules that give these colors, on a light page and on a dark one, and in a part of any page that is dark by itself (.ondark: what lies over a photo) @param {{ name: string, pair: Pair }[]} of @param {boolean} [over] what a site wears over the others: one alone holds on both */
 function rules(of, over = false) {
   const say = (/** @type {number} */ i) => of.filter(x => x.pair[i] || (over && i)).map(x => '--' + x.name + ':' + (x.pair[i] || x.pair[0]) + ';').join(''), light = say(0), dark = say(1);
-  return (light ? ':root{' + light + '}' : '') + (dark ? ':root[data-theme="dark"]{' + dark + '}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){' + dark + '}}' : '');
+  return (light ? ':root{' + light + '}' : '') + (dark ? ':root[data-theme="dark"],.ondark{' + dark + '}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){' + dark + '}}' : '');
 }
 // (a page drawn before the ledger was read has what its reader's own browser draws with: no page waits for a color, and none fails for one)
 const css = () => rules(now), of = (/** @type {string} */ name, dark = false) => { const c = now.find(x => x.name === name); return c ? (dark && c.pair[1]) || c.pair[0] : name === 'bg' ? 'Canvas' : 'CanvasText'; };

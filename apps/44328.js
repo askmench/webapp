@@ -1,4 +1,4 @@
-// App 44328 on mench.com: Discovery Tree (@DiscoveryTree). Walking a tree of intents, one intent at a time, and what the ledger keeps of it.
+// App 44328 on mench.com: Discover (@DiscoveryTree). Walking a tree of intents, one intent at a time, in Discover or in Slide (apps/44172.md), and what the ledger keeps of it.
 //
 // A member who walks a tree leaves the links the ledger has always kept for it, written by the member:
 //
