@@ -23,23 +23,24 @@ const EVER = `SELECT c.entity_in || ':' || c.entity_out AS k, max(c.id) AS last,
              still says them: what somebody changed on Mench since stands, and once it says the new ones there is nothing to do. `was` ending
              in … is those words and all that follows them. `to`: the handle it goes by from then on, where nobody has it. The old one leads to it. A line
              with that alone gives the new handle to what still goes by the one it was born with, or by `from`
+   named     [[the entity a name comes from, the entity]]: two Mench holds, the second named after the first from now on, as `named` of a new one says. Once: what was undone since stays so
    apart     [[parent, child, type]]: two that a change of the code takes apart, where the one stands under the other still, or is tied to it by a link of that type (ids.js).
              Once: a pair that somebody parted, and placed again since, stays
    A parent or a child is the handle an entity was born with, or an id (one this Mench does not hold is passed over, and said). A handle Mench ever held is not written again, and
    a placement it ever held, even one taken back since, is not made again, so what is changed on Mench stands. Everything
    is looked up before Mench's one writer is locked, and nothing is locked where nothing is missing. */
-/** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was?: string, now?: string, to?: string, from?: string }[], apart?: any[][], again?: boolean, log?: (line: string) => void }} Wanted */
+/** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was?: string, now?: string, to?: string, from?: string }[], named?: any[][], apart?: any[][], again?: boolean, log?: (line: string) => void }} Wanted */
 /** @param {string} text @param {{ was: string, now: string }} c */
 const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
 /** @param {string} text @param {{ was: string, now: string }} c */
 const anew = (text, c) => { if (stands(text, c)) return text; if (!c.was.endsWith('…')) return text.split(c.was).join(c.now); const at = text.indexOf(c.was.slice(0, -1)); return at < 0 ? text : text.slice(0, at) + c.now; };
 /** @param {any} pool @param {Wanted} wanted */
-async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes = [], apart = [], again = false, log = () => {} }) {
-  if (!entities.length && !links.length && !changes.length && !apart.length) return { entities: 0, links: 0, changes: 0 };
+async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes = [], named = [], apart = [], again = false, log = () => {} }) {
+  if (!entities.length && !links.length && !changes.length && !named.length && !apart.length) return { entities: 0, links: 0, changes: 0 };
   const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
   const q = async (sql, args) => (await pool.query(sql, args)).rows, says = v => typeof v === 'string' && v.startsWith('@@') ? v.slice(2).split(' ')[0] : '';
   const heldNow = async run => new Set(entities.length ? (await run(HELD(again), [[...new Set(entities.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
-  const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1], says(x[3])]), ...changes.map(c => c.handle), ...apart.flat()].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length || apart.length ? await mench.entities(q, { id: [...entities.flatMap(u => (u.under || []).map(x => x[0])), ...[...links, ...apart].flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number') }, 'id') : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
+  const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1], says(x[3])]), ...changes.map(c => c.handle), ...named.flat(), ...(named.length ? ['NamedAfter'] : []), ...apart.flat()].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length || named.length || apart.length ? await mench.entities(q, { id: [...entities.flatMap(u => (u.under || []).map(x => x[0])), ...[...links, ...named, ...apart].flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number') }, 'id') : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => new Map(pairs.length ? (await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => [r.k, r]) : []);
   const held = (ever, x, k) => { const r = ever.get(k); return !!r && !(x.since && !r.live && N(r.last) <= x.since); };
   const placed = links.map(([p, c, num, value, own, since]) => ({ p, c, num, value, own: own === '', since: N(since) || 0 })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
@@ -48,14 +49,15 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   const untrue = async run => (changes.length ? await mench.entities(run, { id: changes.map(c => idOf(c.handle)).filter(Boolean) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [])
     .map(u => { const its = changes.filter(c => idOf(c.handle) === N(u.id)), now = its.find(c => c.to); return { ...u, says: /** @type {{ was: string, now: string }[]} */ (its.filter(c => c.was)).reduce(anew, u.name + '\n' + u.bio), to: now && now.to, only: !!now && !now.was && low(u.handle) === low(now.from || now.handle) }; }).filter(u => u.only || u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const holding = async run => { const out = []; for (const [p, c, type = INCLUDE] of apart) { const pair = { type, entity_in: idOf(p), entity_out: idOf(c), alone: true }, now = pair.entity_in && pair.entity_out ? await mench.links(run, pair, 'id') : []; if (now.length && !(await mench.interactions(run, { type: REMOVAL, replaces: (await mench.interactions(run, pair, 'id')).map(x => N(x.id)) }, 'id', '', 1)).length) out.push(...now.map(x => N(x.id))); } return out; };
+  const unnamed = async run => { const out = [], AFTER = idOf('NamedAfter'); for (const [from, u] of named) { const pair = { type: FOLLOW, entity_in: idOf(from), entity_out: idOf(u), value: '@' + AFTER, alone: true }; if (AFTER && pair.entity_in && pair.entity_out && !(await mench.interactions(run, pair, 'id', '', 1)).length) out.push(pair); } return out; };
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
-  if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !held(there, x, idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length && !(await holding(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
+  if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !held(there, x, idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length && !(await unnamed(q)).length && !(await holding(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
   const made = { entities: 0, links: 0, changes: 0 };
   await together(pool, async run => {
     const have = await heldNow(run), author = idOf(by) || creator;
-    const named = v => says(v) ? idOf(says(v)) ? '@' + idOf(says(v)) + v.slice(2 + says(v).length) : null : v;      // '@@Handle': the value names that entity, and says what stands after it
-    const place = async (parent, child, num, value, own = false) => { await mench.write(run, domain, own ? creator : author, INCLUDE, { entity_in: parent, entity_out: child, num: num, value: named(value) }); made.links++; };
+    const worded = v => says(v) ? idOf(says(v)) ? '@' + idOf(says(v)) + v.slice(2 + says(v).length) : null : v;      // '@@Handle': the value names that entity, and says what stands after it
+    const place = async (parent, child, num, value, own = false) => { await mench.write(run, domain, own ? creator : author, INCLUDE, { entity_in: parent, entity_out: child, num: num, value: worded(value) }); made.links++; };
     const later = [];                                        // a parent that is itself written further down the list
     for (const u of entities) {
       if (have.has(low(u.handle))) continue;
@@ -70,6 +72,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
       if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': Mench holds no such entity');
       else if (!held(ever, x, p + ':' + c)) { await place(p, c, x.num, x.value, x.own); ever.set(p + ':' + c, { live: true }); }
     }
+    for (const { entity_in, entity_out, value } of await unnamed(run)) { await mench.write(run, domain, author, FOLLOW, { entity_in, entity_out, value }); made.links++; }
     for (const id of await holding(run)) made.links += await mench.takeBack(run, domain, author, id);
     const old = await untrue(run), asked = old.filter(u => u.to && low(u.to) !== low(u.handle)).map(u => u.to), taken = new Set(asked.length ? [...await mench.entities(run, { named: asked }, 'handle AS h'), ...await mench.intents(run, { named: asked }, 'hashtag AS h')].map(r => low(r.h)) : []);
     for (const u of old) {

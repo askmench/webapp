@@ -16,6 +16,7 @@
      changes   { handle, was, now }: words of an entity's name or description that this change of the code makes untrue, said anew where it still says them;
                { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. An entity or an intent in one is written with one sign, @Handle or #Hashtag, by what it was born with. `by: ''` where it is what an AI
                is told: written by the site itself until the owner has read it. `to`: the handle or the hashtag it goes by from then on, alone where nothing else of an entity changes (`from`: the handle it goes by now, where that is not the one it was born with)
+     named     [the entity a name comes from, the entity]: two Mench holds already, the second named after the first from now on, so that whoever renames the one is shown the other
      apart     [the entity it stands under, the entity]: two that no longer go together, taken apart where the one stands under the other still. A third: the type of the link that is taken back, where it is another (ID.BLOCK)
      merged    [the entity, the one it is from now on]: two that turned out to be one. The first ends, what names it names the other, and its address leads there (merge.js)
                An entity in any of these is named by the handle it was born with, or by its number, where another was born with the same
@@ -41,15 +42,13 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
   /** @type {any[][]} */ links: [],
-  /** @type {any[][]} */ apart: [['Terminology', 7780730]],      // (History is an app, and no word of its own)
-  /** @type {any[][]} */ merged: [
-    [7780730, ID.HISTORY],                                      // @Ledger: the list of everything that happened is what History shows
-    ['WordsTheLedger', 'WordsHistory'],                         // and its texts are in one list under @Words
-  ],
+  /** @type {any[][]} */ named: [[ID.HISTORY, 'InteractionOrders']],      // Orders of History
+  /** @type {any[][]} */ apart: [[7780730, 'InteractionOrders', ID.FOLLOW]],
+  /** @type {any[][]} */ merged: [[7780730, 'TotalInteractions']],      // @Ledger, the word there was for all of them together
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    { handle: 'InteractionOrders', was: 'Orders of the Interactions', now: 'Orders of {History}' },      // (it is named after what @Ledger is now)
+    { intent: 'LayInTheTrayWhatTheCodeNeeds', was: 'are placed by a line under `links` and taken apart by one under `apart`.', now: 'are placed by a line under `links`, named one after the other by one under `named`, and taken apart by one under `apart`.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],

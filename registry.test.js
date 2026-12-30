@@ -75,6 +75,11 @@ test('two that a change takes apart are parted once: where one was placed under 
   Object.assign(of, { links: [{ id: 950 }], interactions: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
   const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.type = ' + BLOCK)), 'a link of another type, where one is named');
 });
+test('an entity Mench holds is named after another once, by a Follow that says so', async () => {
+  const FOLLOW = require('./ids').FOLLOW, w = world({ history: 80, orders: 81, namedafter: 82 }), was = w.pool.query, had = [], asks = async (sql, args) => /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: had.filter(x => args.includes(x[0]) && args.includes(x[1])).map(() => ({ id: 1 })) } : was(sql, args); w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} });
+  const named = [['History', 'Orders'], ['History', 'NobodyKnows']]; assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, named }), { entities: 0, links: 1, changes: 0 });
+  assert.deepStrictEqual(w.wrote, [[7, OWNER, FOLLOW, 80, 81, '@82']]); had.push([80, 81]); const locks = w.locks; assert.strictEqual((await registry.write(w.pool, { domain: 7, named })).links, 0, 'and once, whatever became of it'); assert.strictEqual(w.locks, locks);
+});
 test('two that are one from now on are merged once, each named by its birth or by its number', async () => {
   const w = world({ older: 90, newer: 91 }), live = { 90: 'WhatItWas', 91: 'Newer', 95: 'Fifth' }, asks = async (sql, args) => /^SELECT id, handle FROM mench\.entities/.test(sql) ? args[0].filter(id => live[id]).map(id => ({ id, handle: live[id] })) : (await w.pool.query(sql, args)).rows, done = [];
   const merge = async (from, into) => { done.push([from, into]); delete live[90]; }, pairs = [['Older', 'Newer'], ['NobodyKnows', 'Newer'], ['Newer', 'Newer']];
