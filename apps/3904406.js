@@ -15,7 +15,7 @@
 //   @LoopViewsTrouble   it could not do its work, and the words say why: a run that failed is never read as "nothing new"
 //   @LoopViewsUnderWay  a run while it goes: no words from the moment it begins, then what it has done so far while a
 //                       connection is being updated. When it ends, the view is replaced by one of the others (a new link
-//                       that voids this one), so a run is one view
+//                       that replaces this one), so a run is one view
 //   @LoopViewsCutOff    a run whose server stopped while it ran: written in place of its unfinished view, and the run
 //                       is made again (so that minute has this view and the view of the run that was made again)
 //   @LoopRun, no words  the run looked and found nothing to add or change
@@ -25,9 +25,9 @@
 //
 // This file is the words and the states, with nothing of the server in it: server.js runs the loops.
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 
-// how a run stands, each by the handle its entity was born with; and, for a ledger that does not hold one of them, for the turns of a job and for older runs, the words that said so
+// how a run stands, each by the handle its entity was born with; and, for a Mench that does not hold one of them, for the turns of a job and for older runs, the words that said so
 const { found, trouble, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, trouble, open, cut };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
 // when a loop runs is five cron fields (3904406.cron.js); of one that Mench keeps for itself it is a number, how many seconds lie between two of its runs (6172865.kept.js)
@@ -47,7 +47,7 @@ const N = v => Number(v) || 0, at$ = hs => hs.map(h => '@' + h).join(' ');
 const askedSaid = hs => Sx('SayAsked1kxs', "asked {}", at$(hs)), updating = who => Sx('SayUpdating7w2b', "updating {}", who);
 
 // What one run came to. run: { asked: [handles of the AI apps that were asked],
-//   synced: [{ handle, started, said, sent, told: { state, made, changed, intents, chains, failed, bad: [kinds], error }, lost }],
+//   synced: [{ handle, started, said, sent, told: { state, made, changed, intents, interactions, failed, bad: [kinds], error }, lost }],
 //   scouted: { found: [words], trouble: [words] }, why: what kept the whole run from happening, stopped: a rule of its writer's kept it from every AI }
 // → { value: null or the words, state: 'none' | 'found' | 'trouble' | 'open', found: [...], trouble: [...] }
 function outcome(run) {
@@ -65,9 +65,9 @@ function outcome(run) {
     }
     const t = s.told, bad = (t.bad || []).slice(0, 6);
     // what it wrote: records that are new or changed, messages brought in, changes sent out. What the entity no longer lists ("gone") is
-    // counted on every run and written by none, so it is no change; chains written with none of these counted are said as chains
+    // counted on every run and written by none, so it is no change; interactions written with none of these counted are said as interactions
     const bits = [N(t.made) ? Sx('SayNew704c', "{} new", N(t.made)) : '', N(t.changed) ? Sx('SayChanged1gge', "{} changed", N(t.changed)) : '', !N(t.intents) ? '' : N(t.intents) === 1 ? Sx('Say1Message5257', "1 {message}") : Sx('SayMessages9zej', "{} {messages}", N(t.intents)), sent].filter(Boolean);
-    if (!bits.length && N(t.chains)) bits.push(N(t.chains) === 1 ? Sx('Say1InteractionWritten5ptb', "1 {interaction} written") : Sx('SayInteractionsWritten9m1y', "{} {interactions} written", N(t.chains)));
+    if (!bits.length && N(t.interactions)) bits.push(N(t.interactions) === 1 ? Sx('Say1InteractionWritten5ptb', "1 {interaction} written") : Sx('SayInteractionsWritten9m1y', "{} {interactions} written", N(t.interactions)));
     if (bits.length) found.push('@' + s.handle + ': ' + bits.join(', '));
     if (t.state === 'done' && !N(t.failed) && !bad.length) continue;
     const who = '@' + s.handle, more = (N(t.failed) ? Sx('SayNotWritten9msp', ", {} not written", N(t.failed)) : '') + (bad.length ? Sx('SayNotFinished00if', ", not finished: {}", bad.join(', ')) : '') + (t.error ? ' (' + String(t.error).slice(0, 160) + ')' : '');

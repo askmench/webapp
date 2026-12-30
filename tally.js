@@ -1,7 +1,7 @@
 // @ts-check
 // What an answer took and what that cost, as the lines it ends with. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Pure: no ledger is read here. A price is what the ledger's lists say of one version, for a million tokens, one picture, one second of
+/* Pure: nothing of Mench is read here. A price is what Mench's lists say of one version, for a million tokens, one picture, one second of
    video or one search; `use` is what a service counted. The tokens, the pictures, the video and the searches of one answer each have a
    price of their own, and what they come to is added up, one total for each currency. */
 const N = Number;
@@ -25,7 +25,7 @@ function costOf(p, u) {
   if (u.searches) { if (p.search === undefined) return null; c += u.searches * p.search; }
   return c;
 }
-/** an amount as the ledger writes it: six decimals at the most @param {number} x */
+/** an amount as Mench writes it: six decimals at the most @param {number} x */
 const amount = x => { const s = (Math.round(x * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, ''); return s || '0'; };
 
 /** The lines an answer ends with: what it took (tokens, pictures, seconds of video, searches) and, for each currency its parts are
@@ -39,7 +39,7 @@ function tally(f, text, media) {
   says(f.image, media.filter(x => x.kind === 'image').length); says(f.video, Math.round(sum('video', 'seconds') * 10) / 10); says(f.search, sum('search', 'searches'));
   /** @type {Map<number, number>} */ const sums = new Map();
   const add = (currency, c) => { if (c !== null) sums.set(currency, (sums.get(currency) || 0) + c); };
-  // a service that says what it charged for the answer is taken at its word, in US dollars (@OpenRouter); any other is priced from the ledger's lists
+  // a service that says what it charged for the answer is taken at its word, in US dollars (@OpenRouter); any other is priced from Mench's lists
   if (u && u.cost !== undefined && f.usd) add(N(f.usd.id), u.cost); else if (u && text.price) add(text.price.currency, costOf(text.price, u));
   for (const x of media) if (x.price) add(x.price.currency, costOf(x.price, x.use));
   for (const [currency, c] of sums) { const to = f.costs.find(x => x.currency.id === currency); if (to) out.push('@' + to.handle + ' ' + amount(c)); }

@@ -1,6 +1,6 @@
 // Tests for apps/5711512.js (Google Calendar): which calendars and events are read and how one is shaped, what a look finds changed, and
 // what is sent to Google when an event is added or changed from here. Run: node apps/5711512.test.js. What Mench is: https://mench.com/about
-// (Connecting an account, its events on the ledger and the Calendar page are checked against a database and a stand-in for Google.)
+// (Connecting an account, its events on Mench and the Calendar page are checked against a database and a stand-in for Google.)
 'use strict';
 const assert = require('assert'); require('../skills').stub();
 const calendarOf = require('./5711512'), { PmsError } = require('./43017');

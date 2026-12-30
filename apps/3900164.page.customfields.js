@@ -153,16 +153,16 @@
   const pmsOff = new Map(), pmsLive = new Set();              // by connection: the kinds a member unticked in its preview; the connections with an import under way
   const pmsBox = handle => $('pmsr-' + String(handle).toLowerCase());
   const pmsAgoText = t => ago(t) === 'now' ? Tx('SayJustNow7at0', "just now") : Tx('SayAgo072k', "{} ago", ago(t));
-  // the site PMS Importer is open on, as the ledger names it: what is connected and imported here is placed under its entity
+  // the site PMS Importer is open on, as Mench names it: what is connected and imported here is placed under its entity
   // a report names the site its connection belongs to; with none, the site the page is open on
   const pmsSiteOf = r => (r && r.site) || (pmsSeen && pmsSeen.site) || { handle: SITE.handle, name: SITE.name, cover: '', host: '' };
   const pmsAt = s => s.handle ? '<a class="u" href="/@' + esc(s.handle) + '" data-glance="@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>' : esc(s.name || Tx('SayThisSite8caw', "this {site}"));
   const pmsMany = (count, one, many) => count === 1 ? one('<b>1</b>') : many('<b>' + n(count) + '</b>');
-  // (a connection that holds no property, person, booking or intent, such as a hosting or a code account, is said by the kinds it does hold, as the ledger names them)
+  // (a connection that holds no property, person, booking or intent, such as a hosting or a code account, is said by the kinds it does hold, as Mench names them)
   const pmsHolds = t => { if (!t.properties && !t.people && !t.reservations && !t.intents && t.kinds && t.kinds.length) return t.kinds.map(k => '<b>' + n(k.n) + '</b> ' + esc(k.name)).join(', ');
     return listed([pmsMany(t.properties, b => Hx('SayListing5l8u', "{} {listing}", b), b => Hx('SayListings8f6b', "{} {listings}", b)), pmsMany(t.people, b => Hx('SayPerson6wt2', "{} person", b), b => Hx('SayPeople4zq0', "{} people", b)),
       pmsMany(t.reservations, b => Hx('SayReservation913v', "{} {reservation}", b), b => Hx('SayReservations8a6i', "{} {reservations}", b)), ...(t.intents ? [pmsMany(t.intents, b => Hx('SayIntent9vsm', "{} {intent}", b), b => Hx('SayIntents0htp', "{} {intents}", b))] : [])]); };
-  // What a connection has brought in so far, counted on the ledger: the three totals, then each kind, a press away from reading it.
+  // What a connection has brought in so far, counted on Mench: the three totals, then each kind, a press away from reading it.
   const pmsBrought = c => { const t = c.totals; if (!t || !t.kinds.length) return '';
     return '<div class="pmst"><p>' + Hx('SayOnMenchFromThisConnection31ic', "On {Mench} from this {connection}: {}", '' + pmsHolds(t) + (c.last ? '<span class="dim"> ' + Hx('SayLastImport7emv', "· last import {}", '' + pmsAgo(c.last.at) + (c.last.state === 'done' ? '' : ' ' + (c.last.state === 'stopped' ? Hx('SayStoppedBeforeItsEnd1tdh', "(stopped before its end)") : Hx('SayStoppedOnAnError7g4h', "(stopped on an error)")))) + '</span>' : '')) + '</p><div class="pmschips">'
       + t.kinds.map(k => (k.opens ? '<button type="button" class="pmschip" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '" title="' + Hx('SayReadThem', "Read them") + '">' : '<a class="pmschip" href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">')

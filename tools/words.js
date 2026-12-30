@@ -1,5 +1,5 @@
 // @ts-check
-// Wraps every text the page writes itself in a call that names its entity on the ledger (see ../words.js).
+// Wraps every text the page writes itself in a call that names its entity on Mench (see ../words.js).
 //
 //   node tools/words.js              what would change: how many texts are still written bare, and where
 //   node tools/words.js --write      wrap them in place (the page's parts, and the server's sources)
@@ -9,7 +9,7 @@
 //
 // It reads the source with a parser, acorn, a development package of this project: `npm install` brings it, and ACORN
 // can say where another one is. Nothing the server runs needs it. The page builds its HTML by joining strings, so each
-// joined chain is read as HTML:
+// joined text is read as HTML:
 // what stands between two tags, or in an attribute a reader meets (aria-label, title, placeholder, alt), is shown. A
 // value joined into such a stretch becomes a {} in the text and an argument of the call. A sentence that runs across
 // <b>, <i>, <code>, a link or a span stays one text. A string that is not HTML is wrapped when it is handed to something
@@ -45,9 +45,9 @@ const unescape = raw => raw.replace(/\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a
 const KEYFN = new Set(['Tx', 'Hx', 'Mx', 'Sx', 'W', 'H', 'L', 'D', 'word', 'pic', 'urlOf', '$', 'get', 'post', 'ask', 'fetch', 'go', 'querySelector', 'querySelectorAll', 'closest', 'matches', 'getAttribute', 'hasAttribute', 'removeAttribute', 'setAttribute', 'addEventListener', 'removeEventListener', 'add', 'remove', 'toggle', 'contains',
   'getItem', 'setItem', 'removeItem', 'createElement', 'createElementNS', 'getElementById', 'has', 'set', 'delete', 'startsWith', 'endsWith', 'includes', 'indexOf', 'lastIndexOf', 'split', 'join', 'replace', 'replaceAll', 'match', 'matchAll', 'test', 'padStart', 'padEnd', 'toLocaleString', 'toLocaleDateString', 'toLocaleTimeString',
   'append', 'pushState', 'replaceState', 'observe', 'animate', 'dispatchEvent', 'CustomEvent', 'Event', 'URL', 'RegExp', 'DateTimeFormat', 'NumberFormat', 'icon', 'coverIcon', 'appHead', 'reportPage', 'matchMedia', 'setProperty', 'getPropertyValue', 'slice', 'String', 'Number', 'isVideo', 'Error', 'Set', 'Map', 'act', 'actRow',
-  'relRow', 'card', 'keyAt', 'keyList', 'lgName', 'c', 'focus', 'scrollIntoView', 'execCommand', 'encodeURIComponent', 'decodeURIComponent', 'parse', 'stringify', 'assign', 'from', 'of', 'push', 'some', 'find', 'filter', 'map', 'forEach', 'open', 'close', 'removeChild', 'appendChild', 'insertBefore', 'prepend', 'after', 'before', 'route',
+  'relRow', 'card', 'keyAt', 'keyList', 'hsName', 'c', 'focus', 'scrollIntoView', 'execCommand', 'encodeURIComponent', 'decodeURIComponent', 'parse', 'stringify', 'assign', 'from', 'of', 'push', 'some', 'find', 'filter', 'map', 'forEach', 'open', 'close', 'removeChild', 'appendChild', 'insertBefore', 'prepend', 'after', 'before', 'route',
   'render', 'setTimeout', 'trim', 'digest', 'importKey', 'sign', 'require', 'postMessage', 'log', 'error', 'warn', 'info',
-  'menuNode', 'menuKids', 'menuHolds', 'menuChoices', 'menuPairs', 'menuEntry', 'menuSay', 'menuOpts', 'menuHeads', 'menuCells']);      // (a menu on the ledger by the handle it was born with, and a choice of it by its key: start.js)
+  'menuNode', 'menuKids', 'menuHolds', 'menuChoices', 'menuPairs', 'menuEntry', 'menuSay', 'menuOpts', 'menuHeads', 'menuCells']);      // (a menu on Mench by the handle it was born with, and a choice of it by its key: start.js)
 const KEYTO = /^(authorization|className|href|src|type|id|value|cssText|display|method|htmlFor|rel|target|action|kind|mode|state|view|tab|key|by|dir|what|does|sort|order|transform|cells|height|width|left|top|right|bottom|position|overflow|opacity|visibility|transition|animation|background|color|font|cursor|handle|cover|icon|cls|url|path|verb|scope|accept|autocomplete|inputMode|enterKeyHint|role|lang|charset|encoding|credentials|cache|redirect|referrerPolicy|contentType|responseType|rootMargin|behavior|block|inline|capture|passive|once)$/;
 // what a string is handed to when it is shown as it stands
 const SHOWFN = new Set(['empty', 'toast', 'sure', 'alert', 'confirm', 'prompt', 'note', 'fail']);
@@ -107,7 +107,7 @@ function plan(src, acorn, opt = {}) {
   };
   const keyIn = (p, child) => p ? Object.keys(p).find(k => p[k] === child || (Array.isArray(p[k]) && p[k].includes(child))) : '';
 
-  // where a chain's value goes: into the HTML of a bigger chain, or to a call, an assignment, a property…
+  // where the value of a joined text goes: into the HTML of a bigger text, or to a call, an assignment, a property…
   function sinkOf(top, anc) {
     let cur = top, i = anc.length - 1, p = anc[i], k = keyIn(p, cur), escaped = false;
     for (;;) {
@@ -140,7 +140,7 @@ function plan(src, acorn, opt = {}) {
   }
   const dead = c => /^(compare|case|index|stmt|callee|key|tagged|unary|member|top|ImportDeclaration|ExportNamedDeclaration)$/.test(c.kind) || (c.kind === 'arg' && KEYFN.has(c.fn)) || ((c.kind === 'assign' || c.kind === 'prop') && KEYTO.test(c.to || c.name || '')) || (c.kind === 'html' && !(c.state === 'TEXT' || (c.state.startsWith('VALUE:') && SHOWN_ATTR.has(c.state.slice(6)))));
 
-  function readChain(top, ps, anc) {
+  function readJoined(top, ps, anc) {
     let text = ''; const map = [];
     ps.forEach((p, i) => { if (p.hole) { text += HOLE; map.push([i, -1]); } else for (let k = p.a; k < p.b; k++) { text += src[k]; map.push([i, k]); } });
     const html = isHtml(text), sink = sinkOf(top, anc), off = dead(sink) || later(top.start);
@@ -148,7 +148,7 @@ function plan(src, acorn, opt = {}) {
     const mark = (ti, st) => { const p = ps[map[ti][0]]; if (p.hole) holeState.set(p.node, off ? 'DEAD' : st); };
     if (!hasWords(text.replace(/\u0000/g, ''))) { for (let i = 0; i < text.length; i++) if (text[i] === HOLE) mark(i, html ? 'TAG' : 'PLAIN'); if (!html) return; }
 
-    // ---- a stretch [s, e) of the chain as parts: words, values, and the tags that stay in the words
+    // ---- a stretch [s, e) of the text as parts: words, values, and the tags that stay in the words
     const lit = (s, e) => ({ t: 'lit', s, e }), val = (s, e, more) => ({ t: 'val', s, e, ...more });
     const flat = (s, e) => { const out = []; let i = s; while (i < e) { if (text[i] === HOLE) { out.push(val(i, i + 1, { js: true })); i++; } else { let j = i; while (j < e && text[j] !== HOLE) j++; out.push(lit(i, j)); i = j; } } return out; };
     const textOf = (parts, mode) => parts.map(p => p.t === 'val' ? '{}' : (() => { let out = '', i = p.s; while (i < p.e) { const pi = map[i][0]; let j = i; while (j < p.e && map[j][0] === pi) j++; out += unescape(text.slice(i, j)); i = j; } return mode === 't' ? out : decode(out); })()).join('');
@@ -192,13 +192,13 @@ function plan(src, acorn, opt = {}) {
       if (p0.kind === 'str' && R0 === p0.a) { R0--; left = ''; }                       // the text opens its string: the string's own quote goes with it
       if (pL.kind === 'str' && R1 === pL.b) { R1++; right = ''; }
       const fn = opt.server ? 'Sx' : mode === 't' ? 'Tx' : markup ? 'Mx' : 'Hx', name = braced(mode === 't' ? said : words.oneLine(said));
-      if (opt.server && !anc.some(n => /Function/.test(n.type))) report.early.push([top.start, name]);      // read once, when the file is loaded: it would never follow the ledger
+      if (opt.server && !anc.some(n => /Function/.test(n.type))) report.early.push([top.start, name]);      // read once, when the file is loaded: it would never follow Mench
       const vals = parts.filter(p => p.t === 'val');
       if (call) { R0 = call.start; R1 = call.end; left = right = ''; }      // Sx('', 'Saved ' + n + ' items') becomes Sx('Say…', "Saved {} items", n)
       edits.push({ R0, R1, kind, fn, text: name, at: top.start, sink: sink.kind + (sink.fn ? ':' + sink.fn : '') + (sink.to ? ':' + sink.to : '') + (sink.name ? ':' + sink.name : '') + (sink.state ? ':' + sink.state : ''), build: render => left + fn + "('" + words.handleOf(name) + "', " + JSON.stringify(name) + vals.map(v => ', ' + exprOf(v.s, v.e, render)).join('') + ')' + right });
       report[kind]++;
     }
-    // the source of a value: the pieces of the chain it covers, joined as they were
+    // the source of a value: the pieces of the text it covers, joined as they were
     function exprOf(s, e, render) {
       const segs = []; let i = s;
       while (i < e) {
@@ -206,13 +206,13 @@ function plan(src, acorn, opt = {}) {
         if (p.hole) { const code = render(p.node.start, p.node.end); segs.push({ js: true, code: p.node.type === 'ParenthesizedExpression' || /^[\w$.]+(\([\w$.,' ]*\))?$/.test(code) ? code : '(' + code + ')' }); i++; }      // a name or a plain call needs no brackets around it
         else { let j = i; while (j < e && map[j][0] === pi) j++; segs.push({ code: p.quote + render(map[i][1], map[j - 1][1] + 1) + p.quote }); i = j; }
       }
-      // several values in a row were joined one by one onto a string: keep them strings, unless they open the chain
+      // several values in a row were joined one by one onto a string: keep them strings, unless they open the text
       const lead = segs.length > 1 && segs[0].js && !(map[s][0] === 0) ? "'' + " : '';
       return lead + segs.map(x => x.code).join(' + ');
     }
 
     if (opt.server) {
-      // every value is plain, so a text inside a value is read for where the whole chain goes
+      // every value is plain, so a text inside a value is read for where the whole text goes
       const says = (sink.kind === 'arg' && Object.hasOwn(SAYAT, sink.fn) && SAYAT[sink.fn].includes(sink.idx)) || ((sink.kind === 'prop' || sink.kind === 'var') && SAYTO.test(sink.name)) || (sink.kind === 'assign' && SAYTO.test(sink.to));
       ps.forEach(p => { if (p.hole) holeState.set(p.node, says ? 'PLAIN' : 'DEAD'); });
       const whole = unescape(text.replace(/\u0000/g, '{}')), oneWord = !/\s/.test(whole.trim()) && !/\{\}/.test(whole);
@@ -264,7 +264,7 @@ function plan(src, acorn, opt = {}) {
     const firstLt = text.search(/<[a-zA-Z\/!]/), firstGt = text.indexOf('>');
     if ((firstGt >= 0 && (firstLt < 0 || firstGt < firstLt)) || (firstLt < 0 && firstGt < 0)) {
       state = 'TAG';
-      const m = /^([^"=<>]*)"/.exec(text);                       // the tail of a value begun before this chain: not ours to read
+      const m = /^([^"=<>]*)"/.exec(text);                       // the tail of a value begun before this text: not ours to read
       if (m && !/[a-z-]+=$/.test(m[1])) { for (let k = 0; k < m[0].length; k++) if (text[k] === HOLE) mark(k, 'TAG'); i = m[0].length; }
       const end = text.indexOf('>', i), stop = end < 0 ? text.length : end;
       inTag(i, stop); i = stop;
@@ -357,7 +357,7 @@ function plan(src, acorn, opt = {}) {
     const parent = anc[anc.length - 1];
     const inPlus = parent && parent.type === 'BinaryExpression' && parent.operator === '+';
     const isTop = !inPlus && ((n.type === 'BinaryExpression' && n.operator === '+') || n.type === 'TemplateLiteral' || (n.type === 'Literal' && typeof n.value === 'string'));
-    if (isTop && !(parent && parent.type === 'TaggedTemplateExpression')) { const ps = pieces(n, []); if (ps.some(p => p.lit)) { try { readChain(n, ps, anc); } catch (e) { report.skipped.push([n.start, 'could not be read: ' + e.message, src.slice(n.start, n.start + 60)]); } } }
+    if (isTop && !(parent && parent.type === 'TaggedTemplateExpression')) { const ps = pieces(n, []); if (ps.some(p => p.lit)) { try { readJoined(n, ps, anc); } catch (e) { report.skipped.push([n.start, 'could not be read: ' + e.message, src.slice(n.start, n.start + 60)]); } } }
     anc.push(n);
     for (const key of Object.keys(n)) { if (key === 'start' || key === 'end') continue; const c = n[key]; if (Array.isArray(c)) c.forEach(visit); else if (c && typeof c.type === 'string') visit(c); }
     anc.pop();
@@ -424,7 +424,7 @@ if (require.main === module) {
     if (edits.length || !server) console.log(file + ': ' + edits.length + ' texts written bare' + (server ? '' : ': ' + report.html + ' between tags, ' + report.attr + ' in attributes, ' + report.plain + ' handed to something that shows them') + '; ' + new Set(edits.map(e => e.text)).size + ' different');
     bare += report.skipped.length;
     for (const [at, why, said] of report.skipped) console.log('  left as it is, ' + at$(file, src, at).join(' line ') + ': ' + why + ' — ' + String(said).slice(0, 80));
-    for (const [at, said] of report.early) console.log('  ' + at$(file, src, at).join(' line ') + ' is read once, when the file is loaded, and would never follow the ledger: ' + String(said).slice(0, 80));
+    for (const [at, said] of report.early) console.log('  ' + at$(file, src, at).join(' line ') + ' is read once, when the file is loaded, and would never follow Mench: ' + String(said).slice(0, 80));
     if (server && words.calls(code).length && !/require\('\.\.?\/say'\)/.test(code)) console.log('  ' + file + ' calls Sx and does not require say.js yet');
     if (arg === '--write' && code !== src) {
       if (file === 'the page') { for (const p of page) { const out = words.fix(apply(src, edits, [p.at, p.at + p.src.length])); if (out !== p.src) fs.writeFileSync(path.join(root, p.file), out); } }

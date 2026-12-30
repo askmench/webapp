@@ -1,4 +1,4 @@
-// Tests for the parts of ai.js that need no ledger: how a service is called, how the model that makes a picture or a
+// Tests for the parts of ai.js that need no database: how a service is called, how the model that makes a picture or a
 // video is chosen for a key, and what a refusal is said as. Run: node ai.test.js
 'use strict';
 const assert = require('assert'), http = require('http');
@@ -39,24 +39,24 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     await s.close();
   });
 
-  const GROK = 3423948, LEDGER = ['grok-imagine-image-2.0', 'grok-imagine-image'];
-  await test('the model for a key: the first on the ledger\'s list that the key offers', async () => {
-    assert.strictEqual(await drawModel('t1', GROK, 'image', 'key-a', async () => ['grok-4.7', 'grok-imagine-image'], LEDGER), 'grok-imagine-image');
-    assert.strictEqual(await drawModel('t1', GROK, 'image', 'key-b', async () => ['grok-imagine-image-2.0-20261101', 'grok-imagine-image'], LEDGER), 'grok-imagine-image-2.0', 'a dated release is the model itself');
+  const GROK = 3423948, LISTED = ['grok-imagine-image-2.0', 'grok-imagine-image'];
+  await test('the model for a key: the first on Mench\'s list that the key offers', async () => {
+    assert.strictEqual(await drawModel('t1', GROK, 'image', 'key-a', async () => ['grok-4.7', 'grok-imagine-image'], LISTED), 'grok-imagine-image');
+    assert.strictEqual(await drawModel('t1', GROK, 'image', 'key-b', async () => ['grok-imagine-image-2.0-20261101', 'grok-imagine-image'], LISTED), 'grok-imagine-image-2.0', 'a dated release is the model itself');
   });
-  await test('when the key offers none of the ledger\'s: the best of its own, then the ledger\'s first', async () => {
-    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-a', async () => ['grok-4.7', 'grok-imagine-image-3.0'], LEDGER), 'grok-imagine-image-3.0');
-    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-b', async () => ['grok-4.7'], LEDGER), 'grok-imagine-image-2.0');
-    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-c', async () => ['grok-4.7'], []), '', 'with nothing on the ledger and nothing in the key\'s list there is no model');
+  await test('when the key offers none of Mench\'s: the best of its own, then Mench\'s first', async () => {
+    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-a', async () => ['grok-4.7', 'grok-imagine-image-3.0'], LISTED), 'grok-imagine-image-3.0');
+    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-b', async () => ['grok-4.7'], LISTED), 'grok-imagine-image-2.0');
+    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-c', async () => ['grok-4.7'], []), '', 'with nothing on Mench and nothing in the key\'s list there is no model');
   });
-  await test('a list that did not arrive says nothing about the key: the ledger\'s first model is tried, and the list is asked for again next time', async () => {
+  await test('a list that did not arrive says nothing about the key: Mench\'s first model is tried, and the list is asked for again next time', async () => {
     let asked = 0;
     const gone = async () => { asked++; return null; };
-    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LEDGER), 'grok-imagine-image-2.0');
-    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LEDGER), 'grok-imagine-image-2.0');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LISTED), 'grok-imagine-image-2.0');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LISTED), 'grok-imagine-image-2.0');
     assert.strictEqual(asked, 2, 'a failed list is not remembered');
-    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', async () => { asked++; return ['grok-imagine-image']; }, LEDGER), 'grok-imagine-image');
-    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LEDGER), 'grok-imagine-image', 'a list that arrived is remembered for ten minutes');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', async () => { asked++; return ['grok-imagine-image']; }, LISTED), 'grok-imagine-image');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LISTED), 'grok-imagine-image', 'a list that arrived is remembered for ten minutes');
     assert.strictEqual(asked, 3);
     assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-z', gone, []), '');
   });
@@ -125,7 +125,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   });
 
   await test('a Google picture model is new by its own number: Nano Banana 3 and 2.1 after Nano Banana 2, never the older ones or the same one renamed', async () => {
-    const listed = ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image'], also = new Map([['gemini-3.1-flash-image', 'gemini-nano-banana-2'], ['gemini-3.1-flash-lite-image', 'gemini-nano-banana-2-lite'], ['gemini-3-pro-image', 'gemini-nano-banana-pro']]);      // the other ids are the ledger's (@OtherModelIDs)
+    const listed = ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image'], also = new Map([['gemini-3.1-flash-image', 'gemini-nano-banana-2'], ['gemini-3.1-flash-lite-image', 'gemini-nano-banana-2-lite'], ['gemini-3-pro-image', 'gemini-nano-banana-pro']]);      // the other ids are Mench's (@OtherModelIDs)
     assert.deepStrictEqual(fresh([{ id: 'gemini-nano-banana-3', created: 0 }, { id: 'gemini-nano-banana-2.1', created: 0 }, { id: 'gemini-2.5-flash-image', created: 0 }, { id: 'gemini-3.1-flash-image', created: 0 }, { id: 'gemini-3-pro-image-preview', created: 0 }, { id: 'gemini-nano-banana-2', created: 0 }], listed, also), ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']);
     assert.deepStrictEqual(fresh([{ id: 'gemini-4-flash-image', created: 0 }, { id: 'gemini-2.5-flash-image', created: 0 }], listed, also), ['gemini-4-flash-image'], 'a line that goes by another name brings a new one only above those listed');
     assert.deepStrictEqual(nm.arrange(listed.map(model => ({ model })), [{ model: 'gemini-nano-banana-2.1' }, { model: 'gemini-nano-banana-3' }], also).map(x => x.model), ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image']);

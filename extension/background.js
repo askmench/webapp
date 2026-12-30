@@ -22,7 +22,7 @@ const PENDING_FOR = 180000, PAIR_FOR = 600000, IDLE = 600;
 
 // ---- a newer version on offer ----
 // Installed from the zip, the extension does not update itself: the site says which version it hands out now
-// (/api/ext/version), and the popup says so when that one is newer than this one. With it come the texts the ledger calls
+// (/api/ext/version), and the popup says so when that one is newer than this one. With it come the texts Mench calls
 // something else by now (words.js).
 const LATEST_FOR = 6 * 3600000;
 async function latest(fresh = false) {

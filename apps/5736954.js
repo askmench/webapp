@@ -10,7 +10,7 @@ module.exports = ({ IS_FILE, ownWords, q }) => {
     const apart = Object.values(await born.idsOf(q, ['Words', 'EmojiGroups']).catch(() => ({}))).map(Number), menus = leftmenu.unlisted(await born.idOf(q, leftmenu.KINDS.own).catch(() => 0)), own = a => `${a}.creator = $1 AND ${a}.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.links w JOIN mench.links ww ON ww.entity_out = w.entity_in AND ww.entity_in = ANY('{${apart.join(',')}}'::bigint[]) AND ww.type = ${pub.INCLUDE} AND ww.intent_in IS NULL AND ww.intent_out IS NULL
       WHERE w.entity_out = ${a}.id AND w.type = ${pub.INCLUDE} AND w.intent_in IS NULL AND w.intent_out IS NULL)` + menus.entity(a + '.id') + (noFiles ? ` AND NOT ${IS_FILE().replace(/\bu\.id\b/g, a + '.id')}` : '');
     const [c] = await q(`SELECT (SELECT count(*) FROM mench.entities u WHERE ${own('u')}) AS entities, (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents`, [me.id]);
-    const rows = await q(`SELECT x.*, (SELECT time FROM mench.chains c WHERE c.id = x.id) AS at FROM (
+    const rows = await q(`SELECT x.*, (SELECT time FROM mench.interactions c WHERE c.id = x.id) AS at FROM (
         SELECT u.id, 'entity' AS kind, u.handle AS tag, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, NULL::text AS body FROM mench.entities u WHERE ${own('u')}${only === 'intents' ? ' AND false' : ''}
         UNION ALL SELECT p.id, 'intent', p.hashtag, NULL, NULL, p.body FROM mench.intents p WHERE p.creator = $1${only === 'entities' ? ' AND false' : ''}) x
       WHERE ($2::bigint = 0 OR x.id < $2) ORDER BY x.id DESC LIMIT $3`, [me.id, from, most + 1]);

@@ -92,7 +92,7 @@ test('the cost of an answer is its tokens at the model\'s prices', () => {
   assert.strictEqual(route.costOf({ input: 2, output: 10 }, e), (4100 * 2 + 900 * 10) / 1e6);
   assert.strictEqual(route.costOf(null, e), null);
 });
-test('choosing asks no AI: apps/5705432.js reaches no service and no ledger', () => {
+test('choosing asks no AI: apps/5705432.js reaches no service and no database', () => {
   const src = fs.readFileSync(path.join(__dirname, '5705432.js'), 'utf8');
   assert.ok(!/require\(|fetch\(|\.ask\(|mench\./.test(src.replace(/^\/\/.*$/gm, '').replace(/require\('\.\.\/numbers'\)/g, '')), 'apps/5705432.js reaches outside itself');
 });

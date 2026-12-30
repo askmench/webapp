@@ -19,7 +19,7 @@ const KEY = 'NameANoteFromItsTitle', OWN = ['leave out', 'pass over', 'stop befo
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(OWN.map(k => [k, ''])) } });
 
 let read = { said: '', small: new Set(), little: new Set(), stop: /** @type {RegExp | null} */ (null), opens: /** @type {[RegExp | null, string][]} */ ([]) };
-// the lists as the ledger has them now, made into patterns once for each change of the intent; with no such intent every word counts
+// the lists as Mench has them now, made into patterns once for each change of the intent; with no such intent every word counts
 function lists() {
   const said = skill.has(KEY) ? skill(KEY) : '';
   if (said === read.said) return read;

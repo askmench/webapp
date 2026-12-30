@@ -1,5 +1,5 @@
-// Tests for fonts.js: what the ledger's values are read as, the stylesheet as it is sent, and whose choice a page wears. Run: node fonts.test.js
-// (The page itself, in a browser against a ledger, is checked apart.)
+// Tests for fonts.js: what Mench's values are read as, the stylesheet as it is sent, and whose choice a page wears. Run: node fonts.test.js
+// (The page itself, in a browser against a Mench, is checked apart.)
 'use strict';
 const assert = require('assert');
 const fs = require('fs'), path = require('path');
@@ -9,7 +9,7 @@ const { families, googleHref, cssFamily, scaleOf, scaled, resolve, rules, head, 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-// A ledger: three header fonts, two body fonts (one whose family is no list of names), three sizes, and who sits under what
+// A Mench: three header fonts, two body fonts (one whose family is no list of names), three sizes, and who sits under what
 const OPTIONS = [
   { field: FIELD.head, id: 11, handle: 'DMSerifDisplayHeader', name: 'DM Serif Display Header', google: 'DM+Serif+Display', css: "'DM Serif Display', serif", scale: null, chosen: 2 },
   { field: FIELD.head, id: 12, handle: 'MontserratHeader', name: 'Montserrat Header', google: 'Montserrat:400,700', css: 'font-family: Montserrat, sans-serif !important;', scale: null, chosen: 0 },
@@ -20,7 +20,7 @@ const OPTIONS = [
   { field: FIELD.size, id: 32, handle: 'MediumFont', name: 'Medium Font', google: null, css: null, scale: '1', chosen: 0 },
   { field: FIELD.size, id: 33, handle: 'HugeFont', name: 'Huge Font', google: null, css: null, scale: '4', chosen: 0 }];
 const UNDER = { 500: [12, 11, 31], 600: [21], 700: [22, 33], 800: [] };      // a member under two header fonts, a site, an entity under what cannot be drawn, nobody
-const ledger = () => {
+const world = () => {
   const q = async (sql, params) => {
     if (/AS chosen/.test(sql)) { assert.deepStrictEqual(params.slice(0, 4), [Object.values(FIELD), GOOGLE, [4230, 41011], CSS_FAMILY]); return OPTIONS; }
     if (/l\.entity_out = \$1 AND l\.entity_in = ANY/.test(sql)) { return (UNDER[params[0]] || []).filter(id => params[1].includes(id)).map(id => ({ id })); }
@@ -40,13 +40,13 @@ const ledger = () => {
     assert.deepStrictEqual(families('PT+Serif:400,700'), [{ name: 'PT Serif', spec: '400,700', v2: false }]);
   });
 
-  await test('a value that names no family is asked of nobody: nothing a ledger holds reaches an address unchecked', async () => {
+  await test('a value that names no family is asked of nobody: nothing a Mench holds reaches an address unchecked', async () => {
     for (const v of ['', null, undefined, 'x" onload="alert(1)', 'Pacifico:400;}', 'Roboto&callback=x', '../../etc', 'A'.repeat(700), 'Lato:wght@400;700</style>', 'Lato|<b>', '%E0%A4%A', 'javascript:alert(1)'])
       assert.strictEqual(googleHref(v), '', JSON.stringify(v));
     for (const h of ['DM+Serif+Display', 'Roboto:300,400italic|Bitter', 'Inter:wght@400;500;700']) assert.ok(/^https:\/\/fonts\.googleapis\.com\/css2?\?family=[A-Za-z0-9+:,;@.|&=]+&display=swap$/.test(googleHref(h)), h);
   });
 
-  await test('a CSS family as the ledger writes it is made a list of quoted names, a generic one bare', async () => {
+  await test('a CSS family as Mench writes it is made a list of quoted names, a generic one bare', async () => {
     assert.strictEqual(cssFamily("'DM Serif Display', serif"), '"DM Serif Display", serif');
     assert.strictEqual(cssFamily('font-family: Montserrat, sans-serif !important;'), '"Montserrat", sans-serif');
     assert.strictEqual(cssFamily('"PT Serif", Georgia, Serif'), '"PT Serif", "Georgia", serif');
@@ -82,11 +82,11 @@ const ledger = () => {
     assert.strictEqual(scaled(out), out, 'done twice it is the same');
   });
 
-  await test('the fonts and sizes the ledger offers, each with what it draws; what cannot be drawn is offered as no design', async () => {
-    const { fonts } = ledger(), cat = await fonts.catalog();
+  await test('the fonts and sizes Mench offers, each with what it draws; what cannot be drawn is offered as no design', async () => {
+    const { fonts } = world(), cat = await fonts.catalog();
     assert.deepStrictEqual(cat.head.map(f => [f.handle, f.css, f.href]), [['DMSerifDisplayHeader', '"DM Serif Display", serif', 'https://fonts.googleapis.com/css?family=DM+Serif+Display:400,500,700&display=swap'],
       ['MontserratHeader', '"Montserrat", sans-serif', 'https://fonts.googleapis.com/css?family=Montserrat:400,700,500&display=swap'], ['SystemHeader', '"Georgia", serif', '']]);
-    assert.deepStrictEqual(cat.body.map(f => [f.handle, f.css, f.href]), [['InterBody', '"Inter"', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap']]);      // its CSS family is its Google family where the ledger gives no other
+    assert.deepStrictEqual(cat.body.map(f => [f.handle, f.css, f.href]), [['InterBody', '"Inter"', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap']]);      // its CSS family is its Google family where Mench gives no other
     assert.deepStrictEqual(cat.size.map(s => [s.handle, s.scale]), [['LargeFont', 1.15], ['MediumFont', 1]]);
     assert.deepStrictEqual(cat.left.map(x => x.handle), ['BrokenBody', 'HugeFont']);
     const { options } = await fonts.offered();
@@ -96,7 +96,7 @@ const ledger = () => {
   });
 
   await test('what an entity chose: the first of a field\'s options they sit under, in the field\'s order; nothing where they chose none', async () => {
-    const { fonts } = ledger();
+    const { fonts } = world();
     const m = await fonts.pieces(500);
     assert.deepStrictEqual([m.head.handle, m.body, m.size], ['DMSerifDisplayHeader', null, { handle: 'LargeFont', name: 'Large Font', scale: 1.15 }]);
     assert.deepStrictEqual(await fonts.pieces(600), { head: null, body: { handle: 'InterBody', name: 'Inter Body', css: '"Inter"', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap' }, size: null });
@@ -106,7 +106,7 @@ const ledger = () => {
   });
 
   await test('whose choice a page wears: the member\'s, the site\'s where the member chose none, each of the three by itself', async () => {
-    const { fonts } = ledger(), member = await fonts.pieces(500), site = await fonts.pieces(600);
+    const { fonts } = world(), member = await fonts.pieces(500), site = await fonts.pieces(600);
     const d = resolve(site, member);
     assert.deepStrictEqual([d.head.handle, d.body.handle, d.size.handle], ['DMSerifDisplayHeader', 'InterBody', 'LargeFont']);
     assert.deepStrictEqual(resolve(site, null), site);
@@ -115,7 +115,7 @@ const ledger = () => {
   });
 
   await test('the rules a design comes to, and what goes in the head of a page', async () => {
-    const { fonts } = ledger(), d = resolve(await fonts.pieces(600), await fonts.pieces(500));
+    const { fonts } = world(), d = resolve(await fonts.pieces(600), await fonts.pieces(500));
     assert.strictEqual(rules(d), ':root{--head:"DM Serif Display", serif;--font:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;--fs:1.15;}h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}');
     const h = head(d);
     assert.ok(h.startsWith('<link rel="stylesheet" id="design-head" href="https://fonts.googleapis.com/css?family=DM+Serif+Display:400,500,700&amp;display=swap"><link rel="stylesheet" id="design-body" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&amp;display=swap"><style id="design">:root{'));
@@ -131,7 +131,7 @@ const ledger = () => {
     const app = require('./pageparts').code(), m = /const designRules = (d => \{[\s\S]*?\n {6}\+ [^\n]*\}; ?)\n/.exec(app) || /const designRules = (d => \{[\s\S]*?: ''\); \};)/.exec(app);
     assert.ok(m, 'designRules is in the page');
     const page = eval('(' + m[1].replace(/;\s*$/, '') + ')');
-    const { fonts } = ledger(), a = await fonts.pieces(500), b = await fonts.pieces(600);
+    const { fonts } = world(), a = await fonts.pieces(500), b = await fonts.pieces(600);
     for (const d of [resolve(b, a), resolve(a, null), resolve(null, b), { head: null, body: null, size: { scale: 0.9 } }, { head: null, body: null, size: { scale: 1 } }, { head: null, body: null, size: null }]) assert.strictEqual(page(d), rules(d));
   });
 

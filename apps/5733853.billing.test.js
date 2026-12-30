@@ -38,7 +38,7 @@ test("a stay's income: before taxes, spread over its nights, each in its month",
   assert.strictEqual(B.incomeIn({ in: '2026-11-28', out: '2026-12-03', gross: 500 }, '2026-11'), 300);
 });
 
-test('the rate is what the ledger says, the same for every property, and where it says none nothing is charged', () => {
+test('the rate is what Mench says, the same for every property, and where it says none nothing is charged', () => {
   assert.deepStrictEqual([{ commission: 2.5 }, { commission: 3 }, { commission: null }, undefined].map(r => B.rateOf(r)), [2.5, 3, 0, 0]);
   assert.deepStrictEqual(['2.5%', '2.5 %', '2,5%', ' 3 ', 'none', '', null, '150%'].map(B.percentOf), [2.5, 2.5, 2.5, 3, null, null, null, null]);
 });
@@ -51,7 +51,7 @@ test('a month added up: each property, each currency, its share and its rate', (
   const rates = { commission: 2.5 }, m = B.month(props, stays, '2026-11', { rates, zone });
   assert.deepStrictEqual(m.props.map(p => [p.id, p.rate, Math.round(p.share * 100) / 100, p.income, p.fee]), [[1, 2.5, 1, { CAD: 1300 }, { CAD: 32.5 }], [2, 2.5, 0.5, { USD: 400 }, { USD: 5 }]]);
   assert.deepStrictEqual(m.totals, { CAD: { income: 1300, fee: 32.5, props: 1 }, USD: { income: 400, fee: 5, props: 1 } });
-  assert.deepStrictEqual(B.month(props, stays, '2026-11', { zone }).totals.CAD, { income: 1300, fee: 0, props: 1 }, 'with no rate on the ledger the income is known, and nothing is owed');
+  assert.deepStrictEqual(B.month(props, stays, '2026-11', { zone }).totals.CAD, { income: 1300, fee: 0, props: 1 }, 'with no rate on Mench the income is known, and nothing is owed');
   const dec = B.month(props, stays, '2026-12', { rates, zone });
   assert.deepStrictEqual(dec.totals, { CAD: { income: 200, fee: 5, props: 1 } }, 'the two December nights of the stay over the month end');
 });

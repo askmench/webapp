@@ -79,7 +79,7 @@
     const open = t => !t.done, tasks = r.tasks.slice().sort((a, b) => (open(b) - open(a)) || (open(a) ? String(a.due || '9').localeCompare(String(b.due || '9')) : String(b.due).localeCompare(String(a.due))));
     dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.pic) + '<div><span class="pfkind">' + pic(p.k, PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
       + '<p class="pfbtns">' + pfEditBtn(p.h) + '</p>'
-      // the parts are the ledger's (@PersonSections, menus.js), in the order of its followers; what the person's profile holds stands after the listings
+      // the parts are Mench's (@PersonSections, menus.js), in the order of its followers; what the person's profile holds stands after the listings
       + menuCells('PersonSections', { genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as {a guest}: every {guest} of {a Genie} {listing} is enrolled.") + '</p>'
         : p.g === 'away' ? '<p class="hint">' + Hx('SayOffGenieIsOnForNoListingThisGuestBookedSoItD0p4w', "Off: {Genie} is on for no {listing} this {guest} booked, so it does not write to them.") + '</p>'
         : '<p class="pfgline"><button type="button" class="pfsw" role="switch" aria-checked="' + (p.g === 'on') + '" data-pfpgenie="' + esc(p.h) + '" data-in="1"><i></i><span>' + (p.g === 'on' ? Hx('SayOnGenie2rd9', "On {Genie}") : Hx('SayNotOnGenie31xk', "Not on {Genie}")) + '</span></button>'

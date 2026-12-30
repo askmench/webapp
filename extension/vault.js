@@ -87,7 +87,7 @@ export function clean(e, was) {
   const out = {};
   for (const f of FIELDS) { let v = String((e[f] ?? (was || {})[f]) ?? '').replace(/\u0000/g, '').slice(0, LONGEST[f]); if (f !== 'password' && f !== 'notes') v = v.trim(); if (v) out[f] = v; }
   if (!out.title) out.title = (siteOf(out.url) || {}).host || out.username || '';
-  // since: when it was given the password it has now, which its link on the ledger does not say (it is written anew with every other change)
+  // since: when it was given the password it has now, which its link on Mench does not say (it is written anew with every other change)
   const before = [...((was || e).was || [])], had = was || e; if (out.password) out.since = was && was.password !== out.password ? new Date().toISOString() : had.since || (before[0] || {}).at || (was || e.id ? '' : new Date().toISOString());
   if (!out.since) delete out.since; for (const k of ['ai', 'shared', 'seen']) if (had[k]) out[k] = had[k];      // (which AI signed in with it, since when a project shares it, and which one did before)
   if (was && was.password && was.password !== out.password) before.unshift({ password: was.password, at: new Date().toISOString() });

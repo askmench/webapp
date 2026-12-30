@@ -2,10 +2,10 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* A line is what is priced together: a home a pricing tool holds, or the units of a multi-unit that have one price between them. What a line is measured by is in apps/7930787.pace.js.
-   All of it is read from the ledger as it is asked for: every booking there ever was with the day it was made and the day it was called off, the nights a calendar is closed, the prices the
+   All of it is read from Mench as it is asked for: every booking there ever was with the day it was made and the day it was called off, the nights a calendar is closed, the prices the
    pricing tool holds, what it said of the market, and the goal.
 
-   On the ledger, each an Include link:
+   On Mench, each an Include link:
 
      @PaceGoal -> a listing, or -> a connection         how many of 100 nights are to be booked: of one listing, of every listing the connection brought in. Where nobody says it, the number
                                                         @OccupancyGoal holds
@@ -17,11 +17,11 @@
    Nothing here changes a price: a change is reviewed and sent through the connection (settings and nights, apps/3900164.js), by an administrator.
 
    Who: whoever may change the settings of a listing, as in Arbitrage (settable, portfolio.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
 const together = require('../together'), rules = require('../rules'), often = require('../often'), P = require('./7930787.pace'), MENU = require('./7930787.menus');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID } = require('../ids');
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
+const { INCLUDE, REMOVAL } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '');
 const SAYS = require('../numbers')({ goal: 'OccupancyGoal', aside: 'DaysASuggestionIsSetAside', given: 'DaysAPriceChangeIsGiven', least: 'NightsThatSayAPace', gap: 'NightsAGapHas', shown: 'BookingsShownInPickup', reads: 'MarketReadsAnHour' });
 const READ = { next7: 'PaceMarket7', next30: 'PaceMarket30', next90: 'PaceMarket90', last30: 'PaceMarketLast30', rate: 'PaceMarketRate30', atMinimum: 'PaceNightsAtMinimum30' };
@@ -77,7 +77,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   async function goalsIn(got) { const at = await ids(), of = goalIn(got, at ? at.goal : 0, at ? await goalsOf(at, [...new Set([...got.keepers.values()].flat())]) : new Map()); return list => of(list).goal; }
   // what is linked to these connections as the goal of all they brought in: Map(connection → percent), the newest of each
   async function goalsOf(at, conns) { const out = new Map(); if (conns.length) for (const r of await mench.links(q, { entity_in: at.goal, entity_out: conns, type: INCLUDE, alone: true }, 'entity_out, value', 'id')) { const v = percentOf(r.value); if (v) out.set(N(r.entity_out), v); } return out; }
-  const timesOf = async list => new Map((list.length ? await mench.chains(q, { id: list }, 'id, time') : []).map(r => [N(r.id), new Date(r.time).toISOString().slice(0, 10)]));
+  const timesOf = async list => new Map((list.length ? await mench.interactions(q, { id: list }, 'id, time') : []).map(r => [N(r.id), new Date(r.time).toISOString().slice(0, 10)]));
   // what is suggested of a home now: nothing that was set aside, and no other setting for some days after one was changed, so that it can show (`set`: the day it was)
   const SETS = ['base', 'min', 'max', 'sync'], waits = (l, today) => !!l.set && today - P.dayNo(l.set) < SAYS.given;
   const open = (l, today) => l.does.filter(d => !l.aside.includes(d.rule.id)).map(d => waits(l, today) ? { ...d, does: d.does.filter(x => !SETS.includes(x.key)) } : d).filter(d => d.does.length);
@@ -111,7 +111,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   }
 
   /* ---------- the market, read once a day (a loop that references @PaceReading) and when somebody asks ---------- */
-  const readings = new Map(), tried = new Map(), asks = often(() => SAYS.reads), chain = (run, site, me, c) => mench.write(run, site.id, me.id, c.b ? INCLUDE : VOID, { entity_in: c.a, entity_out: c.b, num: c.n, value: c.v, voids: c.voids });
+  const readings = new Map(), tried = new Map(), asks = often(() => SAYS.reads), interaction = (run, site, me, c) => mench.write(run, site.id, me.id, c.b ? INCLUDE : REMOVAL, { entity_in: c.a, entity_out: c.b, num: c.n, value: c.v, replaces: c.replaces });
   // whether this member can have the market read again: it was not read today, and they connected what prices a home Genie is on for
   const stale = (me, all) => tried.get(me.id) !== all.today && (its => its.length > 0 && !its.some(l => l.readOn >= asDay(all.today)))(all.lines.filter(l => !l.off && !l.inactive && l.price && l.price.mine));
   // What the tools say of the market of every home Genie is on for, written where it is another than the last time: { homes, changed, trouble }
@@ -122,8 +122,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
       tried.set(me.id, all.today);
       const want = new Map(all.lines.filter(l => !l.off && !l.inactive && l.price && l.price.mine).map(l => [l.on.id, l])), { said, trouble } = await pms.marketOf(me, new Set(want.keys())), writes = [], day = asDay(all.today);
       const had = new Map((want.size ? await mench.links(q, { entity_in: Object.values(at.read).filter(Boolean), entity_out: [...want.keys()], type: INCLUDE, alone: true }, 'id, entity_in, entity_out, value', 'id') : []).map(r => [N(r.entity_in) + ' ' + N(r.entity_out), r]));
-      for (const [id, x] of said) for (const [k, v] of Object.entries(x)) { const of = at.read[k], was = of && had.get(of + ' ' + id); if (of && !(was && was.value === String(v))) writes.push({ a: of, b: id, n: day, v: String(v), voids: was ? N(was.id) : null }); }
-      for (let i = 0; i < writes.length; i += 200) await together(pool, async run => { for (const w of writes.slice(i, i + 200)) await chain(run, site, me, w); });
+      for (const [id, x] of said) for (const [k, v] of Object.entries(x)) { const of = at.read[k], was = of && had.get(of + ' ' + id); if (of && !(was && was.value === String(v))) writes.push({ a: of, b: id, n: day, v: String(v), replaces: was ? N(was.id) : null }); }
+      for (let i = 0; i < writes.length; i += 200) await together(pool, async run => { for (const w of writes.slice(i, i + 200)) await interaction(run, site, me, w); });
       if (writes.length) portfolio.look(); log('[pace] member ' + me.id + ' read the market of ' + said.size + ' of ' + want.size + ' homes: ' + writes.length + ' values written' + (trouble.length ? ', ' + trouble.length + ' connections did not answer' : ''));
       return { homes: said.size, changed: writes.length, trouble };
     })().finally(() => readings.delete(me.id));
@@ -149,13 +149,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     const placed = (of, on) => mench.links(q, { entity_in: of, entity_out: on, type: INCLUDE, alone: true }, 'id, entity_out, value', 'id');
     // this rule suggests nothing for this home for so many days, or, with none, does again
     const rest = async (l, r, days) => { const had = (await placed(at.aside, [l.on.id, ...l.of.map(o => o.id)])).filter(x => x.value === '#' + r.id);
-      await together(pool, async run => { for (const x of had) await chain(run, site, me, { voids: N(x.id) }); if (days) await chain(run, site, me, { a: at.aside, b: l.on.id, n: asDay(all.today + days), v: '#' + r.id }); }); portfolio.look(); };
+      await together(pool, async run => { for (const x of had) await interaction(run, site, me, { replaces: N(x.id) }); if (days) await interaction(run, site, me, { a: at.aside, b: l.on.id, n: asDay(all.today + days), v: '#' + r.id }); }); portfolio.look(); };
     if (body.do === 'goal') {
       const typed = String(body.value ?? '').trim(), v = percentOf(typed); if (typed && !v) throw new pub.Say(Sx('SayAGoalIsAPercentageFrom1To10036pn', "A goal is a percentage from 1 to 100"));
       const on = body.listing ? (l => [l.on.id, ...l.of.map(o => o.id)])(find(body.listing)) : all.conns, had = await placed(at.goal, on), to = body.listing ? [on[0]] : on;
-      if (!v ? !had.length : had.length === to.length && had.every(r => r.value === String(v))) return { ok: true, chains: 0 };
-      await together(pool, async run => { for (const r of had) await chain(run, site, me, { voids: N(r.id) }); if (v) for (const id of to) await chain(run, site, me, { a: at.goal, b: id, v: String(v) }); }); portfolio.look();
-      return { ok: true, chains: had.length + (v ? to.length : 0) };
+      if (!v ? !had.length : had.length === to.length && had.every(r => r.value === String(v))) return { ok: true, interactions: 0 };
+      await together(pool, async run => { for (const r of had) await interaction(run, site, me, { replaces: N(r.id) }); if (v) for (const id of to) await interaction(run, site, me, { a: at.goal, b: id, v: String(v) }); }); portfolio.look();
+      return { ok: true, interactions: had.length + (v ? to.length : 0) };
     }
     if (body.do === 'aside' || body.do === 'back') {
       const l = find(body.listing), r = all.rules.find(x => low(x.h) === low(body.rule)); if (!r) throw new pub.Say(Sx('SayThatRuleIsNotThereAnyMore', "That rule is not there any more"));

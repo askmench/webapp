@@ -1,11 +1,11 @@
 // @ts-check
-// Who an email is from. Each site says so itself, on the ledger: the value of the link that places the site under
+// Who an email is from. Each site says so itself, on Mench: the value of the link that places the site under
 // @EmailUs is its address (such as "support@" and its own domain). A message sent on a site's behalf goes out from that address, under
 // the site's name. Amazon SES sends only from addresses it has verified, so when it refuses a site's address the message
-// goes out from the default instead (the home site's own address on the ledger, or EMAIL_FROM), and that site's address
+// goes out from the default instead (the home site's own address on Mench, or EMAIL_FROM), and that site's address
 // is not tried again for an hour. Verify an address in SES and it is used from the next message on: nothing to configure.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const colors = require('./colors');                          // an email knows no stylesheet: its colors are written into it
 const { means } = require('./theirwords');
 
@@ -55,7 +55,7 @@ const stoppable = ({ text, html, link }) => ({ text: text + '\n\n' + Sx('SayStop
   html: html ? html + '<p style="max-width:640px;margin:18px auto 0;font:12px/1.5 Arial,sans-serif"><a href="' + esc(link) + '" style="color:' + colors.of('muted') + '">' + esc(Sx('SayStopTheseEmails', "Stop these emails")) + '</a></p>' : '',
   headers: [{ Name: 'List-Unsubscribe', Value: '<' + link + '>' }, { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' }] });
 
-// The email a loop sends: the answer its agent wrote, and under it the ledger's numbers as Mench read them, drawn as bars. The
+// The email a loop sends: the answer its agent wrote, and under it Mench's numbers as Mench read them, drawn as bars. The
 // chart is a table, so it shows in every mail reader with no picture to load, and the plain text says the same in lines. rows: [{
 // name, now, before, growth }] (growth in percent, or null when there was nothing before). why: the line that says why the reader
 // got it and how to stop it.

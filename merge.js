@@ -3,13 +3,13 @@
 // entity's profile, it confirms, and then it goes ahead and merges all the links and details, so they both become a new
 // single entity."
 //
-// On the ledger a merge is one chain: a link from the entity merged away to the entity it is merged into (an Include, like
-// whatever places one entity with another), that voids the first entity's own version. mench.project (db/schema.sql) reads that shape: the first entity
+// On Mench a merge is one interaction: a link from the entity merged away to the entity it is merged into (an Include, like
+// whatever places one entity with another), that replaces the first entity's own version. mench.project (db/schema.sql) reads that shape: the first entity
 // ends, every entity, intent and link it wrote reads as written by the other, and every link that named it names the other.
-// The chains keep what they said; the caches say who it is now, and a rebuild comes to the same. A handle or an id the
+// The interactions keep what they said; the caches say who it is now, and a rebuild comes to the same. A handle or an id the
 // merged entity had leads to the entity it was merged into (mergedInto here, used by the page and by publish.js).
 //
-// Before that chain, in the same transaction: a link that would name the kept entity twice over is taken back, and so is a
+// Before that interaction, in the same transaction: a link that would name the kept entity twice over is taken back, and so is a
 // link between the two (it would be an entity linked to itself). Views are events and are never taken back. After it, what says
 // something of two entities and names the merged one by its number (listed.js: what stands under @SaysOfTwo) is said of the kept
 // one, where nothing of the kind was said of it already; and the kept entity takes the details chosen in the window: each of
@@ -20,11 +20,11 @@
 // app merged into an entity that is no app makes that entity the app (born.settle). Its files are named by its id;
 // tools/appid.js renames them to the id it has now, and the server says so at its start until it is done. Never merged
 // away: the member doing it, a member who holds the superpower of Ideation, a type of link (every link of that type names
-// it as its type, which a merge does not change), or a site (every chain written on it names it as its domain). Nothing is
+// it as its type, which a merge does not change), or a site (every interaction written on it names it as its domain). Nothing is
 // merged into another member who holds the superpower. Whoever was given the action and is no administrator merges neither a
 // superpower or a key action, nor whoever was given one: what they were given would become somebody else's.
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const together = require('./together');
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
@@ -35,10 +35,10 @@ const { INCLUDE, LISTED_INTENT: LISTED } = require('./ids');
 const MAY = require('./numbers')({ moved: 'LinksMovedByAMerge' });                                          // the most links of the entity merged away moved at once
 const { EMAIL, PHONE } = require('./ids');                            // the fields a member signs in with (unique.js)
 
-// "A chain that merged one entity into another", in SQL: a link from the entity to another entity and nothing else, voiding
-// the entity's own version. `m` is the merging chain, `v` the version it voids. The same shape as mench.project's.
-const SHAPE = (m, v) => `${m}.voids IS NOT NULL AND ${m}.entity_out IS NOT NULL AND ${m}.intent_in IS NULL AND ${m}.intent_out IS NULL AND ${m}.entity_out <> ${m}.entity_in
-  AND ${v}.id = ${m}.voids AND ${v}.entity_in = ${m}.entity_in AND ${v}.entity_out IS NULL AND ${v}.intent_in IS NULL AND ${v}.intent_out IS NULL`;
+// "An interaction that merged one entity into another", in SQL: a link from the entity to another entity and nothing else, replacing
+// the entity's own version. `m` is the merging interaction, `v` the version it replaces. The same shape as mench.project's.
+const SHAPE = (m, v) => `${m}.replaces IS NOT NULL AND ${m}.entity_out IS NOT NULL AND ${m}.intent_in IS NULL AND ${m}.intent_out IS NULL AND ${m}.entity_out <> ${m}.entity_in
+  AND ${v}.id = ${m}.replaces AND ${v}.entity_in = ${m}.entity_in AND ${v}.entity_out IS NULL AND ${v}.intent_in IS NULL AND ${v}.intent_out IS NULL`;
 
 // Where each of these ids was merged into, followed to the entity that is live: Map(id -> id). An id merged into an entity
 // that was itself merged on leads to the last one (five steps at the most).
@@ -47,7 +47,7 @@ async function mergedInto(q, ids) {
   let ask = [...new Set(ids.map(N).filter(Boolean))];
   const from = new Map(ask.map(id => [id, id]));
   for (let step = 0; step < 5 && ask.length; step++) {
-    const rows = await mench.chains(q, { with: { c2: 'voids' }, entity_in: ask, if: SHAPE('c', 'c2') }, 'c.entity_in AS id, c.entity_out AS into');
+    const rows = await mench.interactions(q, { with: { c2: 'replaces' }, entity_in: ask, if: SHAPE('c', 'c2') }, 'c.entity_in AS id, c.entity_out AS into');
     const next = [];
     for (const r of rows) {
       const into = N(r.into);
@@ -82,7 +82,7 @@ function plan(a, b, aLinks, bLinks, events = new Set()) {
     const k = key(l), n = have.get(k) || 0;
     if (n > 0) { twice.push(N(l.id)); have.set(k, n - 1); }
   }
-  return { between, twice, voids: [...between, ...twice] };
+  return { between, twice, replaces: [...between, ...twice] };
 }
 
 // The handles the site's code names: every short word written between quotes in its files. An entity born with one of
@@ -100,7 +100,7 @@ function codeNames(dir = __dirname) {
   return (CODE = set);
 }
 
-module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll, extraNames = async () => [],
+module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extraNames = async () => [],
   uniqueFields = async () => new Set(), lent = async _id => false, superAdmin = async _me => false, powered = async _id => false, after = async _done => {}, log = () => {} }) => {
   const { Say } = pub;
   // who may merge: whoever may take that key action, signed in on the site
@@ -122,16 +122,16 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll, extraNam
   async function keeps(run, me, a, aCount) {
     if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherEntityAndMerg809l', "You are not merged away: open the other {entity} and merge it into you");
     if (await holdsAll(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the {superpower} of {Ideation}, so it is not merged away", a.handle);
-    const [k] = await mench.entities(run, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.chains WHERE type = :a) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = :a) AS site , EXISTS (SELECT 1 FROM mench.chains WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
+    const [k] = await mench.entities(run, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.interactions WHERE type = :a) AS type, EXISTS (SELECT 1 FROM mench.interactions WHERE domain = :a) AS site , EXISTS (SELECT 1 FROM mench.interactions WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
     if (!k) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnMenchSoItIsNotMergedAway1hpp', "@{} is a type of {link} on {Mench}, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is {a site}, so it is not merged away", a.handle);
     if (aCount > MAY.moved) return Sx('SayHasMoreThanLinksTooManyToMergeHere87ax', "@{} has more than {} {links}: too many to merge here", a.handle, MAY.moved);
     return '';
   }
-  // What the site knows the entity merged away as: an app (chains were written through it), an entity its code looks for by name
+  // What the site knows the entity merged away as: an app (interactions were written through it), an entity its code looks for by name
   async function known(a) {
-    const [k] = await mench.entities(q, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.chains WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
+    const [k] = await mench.entities(q, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.interactions WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
     const names = new Set([...codeNames(), ...(await extraNames()).map(x => String(x).toLowerCase())]);
     return { app: !!(k && k.app), code: !!(k && k.born && names.has(String(k.born).toLowerCase())) };
   }
@@ -196,14 +196,14 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll, extraNam
       if (why) throw new Say(why);
       const bLinks = await run(LINKS, [N(b.id)]), p = plan(a.id, b.id, aLinks, bLinks, kinds);
       const [{ intents, made }] = await run(`SELECT (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.entities WHERE creator = $1 AND id <> $1) AS made`, [N(a.id)]);
-      let chains = 0;
-      if (p.voids.length) chains += await mench.takeBack(run, site.id, me.id, p.voids);
+      let interactions = 0;
+      if (p.replaces.length) interactions += await mench.takeBack(run, site.id, me.id, p.replaces);
       // the merge: @a ends, and is @b
-      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: N(a.id), entity_out: N(b.id), value: '@' + a.handle + ' merged into @' + b.handle, voids: N(a.version) });
-      chains++;
+      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: N(a.id), entity_out: N(b.id), value: '@' + a.handle + ' merged into @' + b.handle, replaces: N(a.version) });
+      interactions++;
       const [gone] = await mench.entities(run, { id: N(a.id) }, '1');
-      if (gone) throw new Error('the ledger did not take the merge: its write path is not the merging one');
-      chains += two ? await follow(run, site, me, two, N(a.id), N(b.id)) : 0;
+      if (gone) throw new Error('Mench did not take the merge: its write path is not the merging one');
+      interactions += two ? await follow(run, site, me, two, N(a.id), N(b.id)) : 0;
       // one of each value no two entities may share: an email or phone number both had, now held twice by the kept entity, is kept
       // once, the first written
       let same = 0;
@@ -211,16 +211,16 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll, extraNam
         const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.entity_in, ${KEY('l.value')} ORDER BY l.id) AS k FROM mench.links l
           WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL) x WHERE k > 1`, [N(b.id), unique]);
         for (const t of twice) await mench.takeBack(run, site.id, me.id, N(t.id));
-        same = twice.length; chains += same;
+        same = twice.length; interactions += same;
       }
       // the details the kept entity has from now on
       const pick = f => (keep[f] === 'from' ? a : keep[f] === 'into' ? b : (b[f] ? b : a))[f] || '', next = { handle: pick('handle') || b.handle, name: pick('name'), cover: pick('cover'), bio: pick('bio') };
       if (next.handle !== b.handle || next.name !== (b.name || '') || next.cover !== (b.cover || '') || next.bio !== (b.bio || '')) {
-        await mench.write(run, site.id, me.id, ENTITY, { entity_in: N(b.id), value: valueOf(next), voids: N(b.version) });
-        chains++;
+        await mench.write(run, site.id, me.id, ENTITY, { entity_in: N(b.id), value: valueOf(next), replaces: N(b.version) });
+        interactions++;
       }
-      const out = { ok: true, into: next.handle, moved: aLinks.length - p.voids.length, between: p.between.length, twice: p.twice.length + same, intents: N(intents), made: N(made), chains };
-      return { a, b, next, out, back: p.voids.length + same };
+      const out = { ok: true, into: next.handle, moved: aLinks.length - p.replaces.length, between: p.between.length, twice: p.twice.length + same, intents: N(intents), made: N(made), interactions };
+      return { a, b, next, out, back: p.replaces.length + same };
     }).catch(e => { throw e.code === '23505' ? new Say(Sx('SayThatHandleIsTakenKeepTheOtherOne17ln', "That {handle} is taken. Keep the other one")) : e; });
     await after({ from: N(a.id), into: N(b.id) }).catch(e => log('what follows a merge was not done: ' + (e && e.message)));      // born.settle: the births it answers to, read again
     log('member ' + me.id + ' merged @' + a.handle + ' (' + a.id + ') into @' + next.handle + ' (' + b.id + '): ' + out.moved + ' links moved, ' + back + ' taken back, ' + out.intents + ' intents, ' + out.made + ' entities it made');
@@ -235,7 +235,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll, extraNam
           UNION ALL SELECT l.* FROM f JOIN mench.links l ON l.entity_out = f.id WHERE l.type = ${LISTED} AND l.num = $2)
       SELECT x.*, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_out = x.entity_out AND k.entity_in = x.entity_in AND k.type = x.type AND k.num = $3 AND k.creator = x.creator
         AND k.intent_in IS NOT DISTINCT FROM x.intent_in AND k.intent_out IS NOT DISTINCT FROM x.intent_out) AS had FROM x ORDER BY x.id`, [two, a, b]);
-    for (const l of rows) await (l.had ? mench.takeBack(run, site.id, me.id, l.id) : mench.write(run, site.id, l.creator, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: b, value: l.value, voids: l.id }));
+    for (const l of rows) await (l.had ? mench.takeBack(run, site.id, me.id, l.id) : mench.write(run, site.id, l.creator, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: b, value: l.value, replaces: l.id }));
     return rows.length;
   }
 

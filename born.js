@@ -1,59 +1,62 @@
 // @ts-check
 // Every handle on Mench can change. So the code never finds an entity by the handle it has today: it finds it by its id, or,
-// for an entity the code wrote itself or knows by name, by the handle it was born with, the first line of the chain that
-// created it. That chain never changes, whatever the entity is called later, so renaming any entity breaks nothing.
+// for an entity the code wrote itself or knows by name, by the handle it was born with, the first line of the interaction that
+// created it. That interaction never changes, whatever the entity is called later, so renaming any entity breaks nothing.
 //
 // An entity merged into another (merge.js) is that other one from then on. So:
 //   - a handle the merged entity was born with leads to the entity it was merged into, followed to the one that is live
-//     (idsOf), and the registry, which reads births from the chains, never writes it again;
+//     (idsOf), and the registry, which reads births from the interactions, never writes it again;
 //   - the entity it was merged into answers to the birth the code knows it by (BORN), where its own birth is none the code
 //     looks for: an app merged into a field is that app to every query that asks which entity is which. `settle` reads the
 //     merges once at a start and after each merge, and BORN says it in the SQL with the ids written in, so no query asks
-//     the chains for it row by row.
+//     the interactions for it row by row.
+//
+// So does an entity the code calls by another name than it was born with (CALLED, ids.js): it answers to that name, or whoever it was merged into does.
 'use strict';
 
-const mench = require('./ledger');
-const { ENTITY, INTENT, MENCH } = require('./ids');
+const mench = require('./interactions');
+const { ENTITY, INTENT, MENCH, CALLED } = require('./ids');
 // The handle an entity was born with, in lower case and without its "@", as SQL: `alias` names a row of mench.entities.
-const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
-/** @type {Map<number, string>} a live entity that took in an entity the code knows, and the birth it answers to */
-const heirs = new Map();
+const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.interactions bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
+const called = () => /** @type {[number, string][]} */ (Object.entries(CALLED).map(([name, id]) => [id, name.toLowerCase()]));
+/** @type {Map<number, string>} a live entity that answers to another birth than its own, and that birth: one the code calls so, or one that took in an entity the code knows */
+const heirs = new Map(called());
 const BORN = alias => heirs.size ? `(CASE ${alias}.id ${[...heirs].map(([id, b]) => `WHEN ${Number(id)} THEN '${String(b).replace(/[^a-z0-9_]/g, '')}'`).join(' ')} ELSE ${OWN(alias)} END)` : OWN(alias);
 
 // "The entity `alias` was born with this handle", for finding one: the same question as `BORN(alias) = is`, answered from the
-// index of the names chains were written under (chains_old_name). BORN reads the birth of every entity on the ledger to compare
+// index of the names interactions were written under (interactions_old_name). BORN reads the birth of every entity on Mench to compare
 // it: a start asked that some nine hundred times and took two to three minutes with 80,000 entities.
 // `is` is SQL for one handle in lower case, or, with `many`, for an array of them.
 const LINE = "lower(left(split_part(bc.value, E'\\n', 1), 130))";
 const IS = (alias, is, many = false) => {
-  const own = `${alias}.id = ANY(ARRAY(SELECT bc.id FROM mench.chains bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ${many ? `ANY(ARRAY(SELECT '@' || bh FROM unnest(${is}::text[]) bh))` : `'@' || ${is}`} AND bc.type = ${ENTITY} AND bc.entity_in = bc.id AND bc.voids IS NULL))`;
+  const own = `${alias}.id = ANY(ARRAY(SELECT bc.id FROM mench.interactions bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ${many ? `ANY(ARRAY(SELECT '@' || bh FROM unnest(${is}::text[]) bh))` : `'@' || ${is}`} AND bc.type = ${ENTITY} AND bc.entity_in = bc.id AND bc.replaces IS NULL))`;
   if (!heirs.size) return `(${own})`;
   const said = [...heirs].map(([id, b]) => `(${Number(id)}, '${String(b).replace(/[^a-z0-9_]/g, '')}')`).join(', ');
   return `((${own} AND ${alias}.id NOT IN (${[...heirs.keys()].map(Number).join(', ')})) OR ${alias}.id = ANY(ARRAY(SELECT bx.id FROM (VALUES ${said}) bx(id, born) WHERE bx.born = ${many ? `ANY(${is}::text[])` : is})))`;
 };
 
 // The ids of the entities born with these handles: { handle (lower case): id }. An entity's birth never changes, so an id once
-// found is kept for as long as the server runs, or until a merge (forget); and one the ledger holds no entity by is not
+// found is kept for as long as the server runs, or until a merge (forget); and one Mench holds no entity by is not
 // looked for again for five minutes, or until an entity of that name is written (heard). A birth is found by the index of
-// names (chains_old_name, db/schema.sql); one written under another type than an entity's is found by reading them all, once.
+// names (interactions_old_name, db/schema.sql); one written under another type than an entity's is found by reading them all, once.
 // `OWNER`, a sign no handle can be, is asked for the same way: whoever made this Mench, who is whoever wrote the entity of its home site. What the site says
 // in its owner's name (`by` in tray.js) is written as them
 const OWNER = '*';
-const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose ledgers change under it, has not
+const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose Mench changes under it, has not
 let turn = 0;                                                    // one more with each merge: what was read before it is not kept after it
-const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.chains c LEFT JOIN mench.entities u ON u.id = c.id
-  WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND c.voids IS NULL ORDER BY c.id`;
+const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.interactions c LEFT JOIN mench.entities u ON u.id = c.id
+  WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND c.replaces IS NULL ORDER BY c.id`;
 /**
  * @param {Mench.Query} q
  * @param {string[]} handles with or without their "@"
- * @returns {Promise<Record<string, number>>} the id of each that the ledger holds, by its handle in lower case
+ * @returns {Promise<Record<string, number>>} the id of each that Mench holds, by its handle in lower case
  */
 async function idsOf(q, handles) {
   const want = [...new Set(handles.map(h => String(h).replace(/^@/, '').toLowerCase()))], out = {}, now = Date.now();
   // what this question holds is its own: a merge meanwhile forgets all that was known, and whoever is still being answered is answered whole
   const at = turn, got = new Map(want.filter(h => known.has(h)).map(h => [h, Number(known.get(h))])), learn = (/** @type {string} */ h, /** @type {any} */ id) => { if (at === turn) known.set(h, Number(id)); got.set(h, Number(id)); };
   let missing = want.filter(h => !got.has(h) && !(keep.lacks && now - (absent.get(h) || 0) < AGAIN));
-  for (const [id, b] of heirs) if (missing.includes(b)) learn(b, id);
+  const theirs = [...heirs].filter(([, b]) => missing.includes(b)).map(([id]) => id); if (theirs.length) for (const u of await mench.entities(q, { id: theirs }, 'id')) learn(String(heirs.get(Number(u.id))), u.id);
   if (missing.includes(OWNER)) for (const u of await mench.entities(q, { id: MENCH }, 'creator')) learn(OWNER, u.creator);
   if ((missing = missing.filter(h => h !== OWNER && !got.has(h))).length) {
     const gone = new Map();
@@ -76,7 +79,7 @@ const firsts = new WeakMap();
  */
 async function intentsOf(q, tags) {
   const want = [...new Set(tags.map(t => '#' + String(t).replace(/^#/, '').toLowerCase()))], had = firsts.get(q) || new Map(), missing = want.filter(t => !had.has(t)); firsts.set(q, had);
-  if (missing.length) for (const r of await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.chains bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ANY($1::text[])
+  if (missing.length) for (const r of await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.interactions bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ANY($1::text[])
     AND bc.type = ${INTENT} AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [missing])) had.set(String(r.line), Number(r.id));
   return new Map(want.filter(t => had.has(t)).map(t => [t.slice(1), Number(had.get(t))]));
 }
@@ -84,12 +87,12 @@ async function intentsOf(q, tags) {
 const tagOf = async (q, tag) => { const id = (await intentsOf(q, [tag])).get(String(tag).toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'hashtag') : []; return p ? p.hashtag : ''; };
 /** an entity was written or renamed under this handle, or under any: it may be the one that was looked for @param {string} [handle] */
 const heard = handle => { if (handle) absent.delete(String(handle).replace(/^@/, '').toLowerCase()); else absent.clear(); };
-/** what new chains are about, as pulse.js tells it: [an entity, null, the handle it now has], or [an entity, an entity]. null: it may be any @param {[number, number | null, (string | null)?][] | null} about */
+/** what new interactions are about, as pulse.js tells it: [an entity, null, the handle it now has], or [an entity, an entity]. null: it may be any @param {[number, number | null, (string | null)?][] | null} about */
 const told = about => { if (!about) heard(); else for (const [, , handle] of about) if (handle) heard(handle); };
-/** the handles this server looked for since it started and the ledger holds no entity by (Test Cases says them) */
+/** the handles this server looked for since it started and Mench holds no entity by (Test Cases says them) */
 const lacking = () => [...absent.keys()];
 /** a handle only an administrator gives an entity: every @SuperpowerOf…, since the code reads what stands under one as a
- *  permission, and any the code looks for and the ledger does not hold yet: whoever was born with it first would be it */
+ *  permission, and any the code looks for and Mench does not hold yet: whoever was born with it first would be it */
 const kept = handle => { const h = String(handle).replace(/^@/, '').toLowerCase(); return h.startsWith('superpowerof') || absent.has(h); };
 /** @type {(q: Mench.Query, handle: string) => Promise<number | null>} */
 const idOf = async (q, handle) => (await idsOf(q, [handle]))[String(handle).replace(/^@/, '').toLowerCase()] || null;
@@ -104,16 +107,16 @@ async function typedOf(q, handle) {
   return live ? Number(live.id) : rows.length ? heirOf(q, Number(rows[0].id)) : null;
 }
 
-// "A chain that merged one entity into another" (merge.js, mench.project): a link from the entity to another entity and nothing
-// else, voiding the entity's own version. `m` the merging chain, `v` the version it voids.
-const MERGE = (m, v) => `${m}.voids IS NOT NULL AND ${m}.entity_out IS NOT NULL AND ${m}.intent_in IS NULL AND ${m}.intent_out IS NULL AND ${m}.entity_out <> ${m}.entity_in
-  AND ${v}.id = ${m}.voids AND ${v}.entity_in = ${m}.entity_in AND ${v}.entity_out IS NULL AND ${v}.intent_in IS NULL AND ${v}.intent_out IS NULL`;
+// "An interaction that merged one entity into another" (merge.js, mench.project): a link from the entity to another entity and nothing
+// else, replacing the entity's own version. `m` the merging interaction, `v` the version it replaces.
+const MERGE = (m, v) => `${m}.replaces IS NOT NULL AND ${m}.entity_out IS NOT NULL AND ${m}.intent_in IS NULL AND ${m}.intent_out IS NULL AND ${m}.entity_out <> ${m}.entity_in
+  AND ${v}.id = ${m}.replaces AND ${v}.entity_in = ${m}.entity_in AND ${v}.entity_out IS NULL AND ${v}.intent_in IS NULL AND ${v}.intent_out IS NULL`;
 // The live entity an id is, followed through merges (five at the most): the id itself while it is live, or null
 async function heirOf(q, id) {
   let at = Number(id);
   for (let step = 0; step < 6 && at; step++) {
     if ((await mench.entities(q, { id: at }, '1')).length) return at;
-    const [m] = await mench.chains(q, { with: { c2: 'voids' }, entity_in: at, if: MERGE('c', 'c2') }, 'c.entity_out AS into', 'c.id DESC', 1);
+    const [m] = await mench.interactions(q, { with: { c2: 'replaces' }, entity_in: at, if: MERGE('c', 'c2') }, 'c.entity_out AS into', 'c.id DESC', 1);
     at = m ? Number(m.into) : 0;
   }
   return null;
@@ -131,9 +134,9 @@ async function settle(q, { keys, apps = [] }) {
   const next = new Map();
   // whoever was born with one of those handles and is no entity now (by the index of names, never by going through the merges),
   // and the merge that ended them
-  const rows = want.size ? await q(`WITH b AS MATERIALIZED (SELECT c.id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born FROM mench.chains c
+  const rows = want.size ? await q(`WITH b AS MATERIALIZED (SELECT c.id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born FROM mench.interactions c
       WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.id))
-    SELECT m.entity_in AS gone, b.born FROM b JOIN mench.chains m ON m.entity_in = b.id JOIN mench.chains v ON v.id = m.voids WHERE ${MERGE('m', 'v')} ORDER BY m.id`, [[...want].map(h => '@' + h)]) : [];
+    SELECT m.entity_in AS gone, b.born FROM b JOIN mench.interactions m ON m.entity_in = b.id JOIN mench.interactions v ON v.id = m.replaces WHERE ${MERGE('m', 'v')} ORDER BY m.id`, [[...want].map(h => '@' + h)]) : [];
   for (const r of rows) {
     if (!want.has(r.born)) continue;
     const heir = await heirOf(q, Number(r.gone)); if (!heir) continue;
@@ -141,6 +144,8 @@ async function settle(q, { keys, apps = [] }) {
     if (own && isApp.has(own.born)) continue;                  // an app stays the app it is
     if (!next.has(heir) || (isApp.has(r.born) && !isApp.has(String(next.get(heir))))) next.set(heir, r.born);
   }
+  // and those the code calls by another name, where this Mench has them: each, or whoever it was merged into
+  for (const r of await mench.interactions(q, { id: called().map(([id]) => id), type: ENTITY }, 'c.id, EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.id) AS live')) { const id = r.live ? Number(r.id) : await heirOf(q, Number(r.id)); if (id) next.set(id, String(called().find(([x]) => x === Number(r.id))?.[1])); }
   heirs.clear(); for (const [id, b] of next) heirs.set(id, b);
   forget();
   return new Map(heirs);

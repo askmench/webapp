@@ -13,10 +13,10 @@
 
    Only what this member reads is counted: the conversations about the listings Genie is on for, in the space they chose. */
 const Sx = require('../say');
-const mench = require('../ledger'), N = Number;
+const mench = require('../interactions'), N = Number;
 const NEED = require('../numbers')({ looked: 'AnswersBeforeATopicGoesAlone', right: 'PercentRightForATopicToGoAlone' }), SHOWN = 60;
 
-/* ---------- the rules: pure, no ledger ---------- */
+/* ---------- the rules: pure: no database ---------- */
 const BECAME = { sent: 'good', edited: 'bad', dismissed: 'bad' }, standsAs = x => (x.states[0] || {}).state || '', went = x => x.states.some(s => s.state === 'sent' || s.state === 'edited' || s.state === 'auto');
 /** was an answer right: 'good', 'bad', or '' where nobody can tell @param {any} x a line of lookBack */
 const wasRight = x => (!x.skill ? '' : x.said || BECAME[standsAs(x)] || '');

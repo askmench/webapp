@@ -1,4 +1,4 @@
-// Tests for the PMS import that need no ledger: the one shape every PMS is brought into (apps/3900164.pmsmodel.js), what a record
+// Tests for the PMS import that need no database: the one shape every PMS is brought into (apps/3900164.pmsmodel.js), what a record
 // weighs and how a value is written (apps/3900164.pmsimport.js), and how Guesty's answers are brought into that shape and read whole
 // (apps/43017.js). What the import writes is checked against a database, not here. Run: node apps/3900164.pmsimport.test.js
 'use strict';
@@ -259,7 +259,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
       return null;
     });
     const g = guesty({ fetch: s.fetch, ...c, perMinute: 60000 }), kind = kindOf(g, 'Conversations'), client = g.open({ lane: 'conv', token: 'T' });
-    // the ledger holds three of them
+    // Mench holds three of them
     const known = async (born, id) => { assert.strictEqual(born, 'Conversations'); return id === 'new1' || id === 'none1' ? 'new' : 'same'; };
     const raws = await drain(kind.pull(client, { account: { id: 'acc' }, known })), by = id => raws.find(r => r._id === id);
     assert.deepStrictEqual(raws.map(r => r._id), ['new1', 'old1', 'live1', 'moved1', 'none1']);
@@ -304,23 +304,23 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.strictEqual(shape({ id: 1, mustFinishBefore: '2026-12-12T22:00:00.000Z' }, {}).due, '2026-12-12 22:00');
   });
 
-  await test('what the import reads of the task engine is what it asked the ledger for', () => {
+  await test('what the import reads of the task engine is what it asked Mench for', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '3900164.pmsimport.js'), 'utf8'), asked = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states].map(h => h.toLowerCase());
     assert.deepStrictEqual([...new Set([...src.matchAll(/\bat\.extra\.(\w+)/g)].map(m => m[1]))].filter(k => !asked.includes(k)), []);
   });
 
-  if (process.env.MENCH_TEST_PG) await test('on a ledger: a value that takes the place of another is one chain, and each id stands where its row stood', async () => {
+  if (process.env.MENCH_TEST_PG) await test('on a Mench: a value that takes the place of another is one interaction, and each id stands where its row stood', async () => {
     const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), q = async (sql, args) => (await pool.query(sql, args)).rows;
     try {
       await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       const E = async h => Number((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h]))[0].id), conn = await E('Conn'), name = await E('Name'), tag = await E('Tag'), kind = await E('Kind'), ann = await E('Ann'), L = (a, v) => ({ t: 4230, a, b: ann, v: v ?? null, n: null }), gone = d => ({ t: 44395, d });
-      const first = await addMany(q, conn, conn, [L(kind, 'r1'), L(name, 'Ann'), L(tag, 'x'), L(tag, 'y'), L(tag, 'z')]); assert.strictEqual(first.chains, 5); const [k, n, x, y, z] = first;
+      const first = await addMany(q, conn, conn, [L(kind, 'r1'), L(name, 'Ann'), L(tag, 'x'), L(tag, 'y'), L(tag, 'z')]); assert.strictEqual(first.interactions, 5); const [k, n, x, y, z] = first;
       // the name changes, of three tags one goes, one changes and one stays, and the record's own link is written anew
-      const got = await addMany(q, conn, conn, [L(name, 'Anna'), gone(n), gone(x), gone(y), L(tag, 'w'), gone(k), L(kind, 'r2')]); assert.strictEqual(got.chains, 4); assert.strictEqual(got.length, 7);
-      const live = await q(`SELECT l.id::int AS id, l.entity_in::int AS a, l.value, c.voids::int AS voids FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_out = $1 ORDER BY l.id`, [ann]);
-      assert.deepStrictEqual(live, [{ id: z, a: tag, value: 'z', voids: null }, { id: got[0], a: name, value: 'Anna', voids: n }, { id: got[4], a: tag, value: 'w', voids: x }, { id: got[6], a: kind, value: 'r2', voids: k }]);
+      const got = await addMany(q, conn, conn, [L(name, 'Anna'), gone(n), gone(x), gone(y), L(tag, 'w'), gone(k), L(kind, 'r2')]); assert.strictEqual(got.interactions, 4); assert.strictEqual(got.length, 7);
+      const live = await q(`SELECT l.id::int AS id, l.entity_in::int AS a, l.value, c.replaces::int AS replaces FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE l.entity_out = $1 ORDER BY l.id`, [ann]);
+      assert.deepStrictEqual(live, [{ id: z, a: tag, value: 'z', replaces: null }, { id: got[0], a: name, value: 'Anna', replaces: n }, { id: got[4], a: tag, value: 'w', replaces: x }, { id: got[6], a: kind, value: 'r2', replaces: k }]);
       assert.deepStrictEqual([got[1], got[2], got[5]], [got[0], got[4], got[6]]); assert.deepStrictEqual((await q('SELECT * FROM mench.compare()')).filter(r => Number(r.held) !== Number(r.same)), []);
-      assert.strictEqual((await addMany(q, conn, conn, [])).chains, 0); assert.strictEqual((await addMany(q, conn, conn, [gone(z)])).chains, 1);      // a value that is only taken back is taken back
+      assert.strictEqual((await addMany(q, conn, conn, [])).interactions, 0); assert.strictEqual((await addMany(q, conn, conn, [gone(z)])).interactions, 1);      // a value that is only taken back is taken back
     } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
   });
 

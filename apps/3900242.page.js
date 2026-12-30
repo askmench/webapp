@@ -38,7 +38,7 @@
     if (s.tag && !tags.has(s.tag)) tags.set(s.tag, { name: s.tag, n: 0 });      // the tag chosen stays in its menu when the other filters leave it no listing
     const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name));
     const srcs = [...new Set(all.flatMap(x => x.src))];
-    // what each filter offers, in the order the ledger lists them (@ListingsFilters); one with nothing to choose from is not shown
+    // what each filter offers, in the order Mench lists them (@ListingsFilters); one with nothing to choose from is not shown
     const offers = {
       tag: () => list.length ? [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])] : null,
       genie: () => menuPairs('ListingsGenieStatus', { on: of('genie', x => !!x.genie), off: of('genie', x => !x.genie) }),

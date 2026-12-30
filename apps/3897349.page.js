@@ -1,12 +1,12 @@
   /* ---------- the feed (@feed): For You and Following ----------
-     The two lists are entities the ledger places under @feed: their names, and which opens first, are read from there.
+     The two lists are entities Mench places under @feed: their names, and which opens first, are read from there.
      Each intent is a card like any other, so when it comes on screen its videos play and a member's View Intent is written
      (see "in view" below): a view in the feed counts with the views of the intent's own page and of a walk. */
   const feedRead = { tab: '', seed: 0, at: 0 };
   document.addEventListener('click', e => { const a = e.target.closest('#nav a, #tabbar a'); if (a && a.getAttribute('href') === urlOf('feed')) feedRead.seed = 0; }, true);
   views.feed = async () => {
     const asked = new URLSearchParams(location.search).get('tab') || '';
-    // What a reader was given stays as it is: the page is not drawn again when the ledger moves (it is one of the quiet
+    // What a reader was given stays as it is: the page is not drawn again when Mench moves (it is one of the quiet
     // pages), and if something else draws it again within the hour it asks for the same reading, so the order holds.
     // Only more intents are added, at the end. Pressing Feed in the menu, or loading the page, starts a new reading.
     const keep = feedRead.tab === asked && Date.now() - feedRead.at < 3600000 ? feedRead.seed : 0;

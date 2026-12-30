@@ -1,6 +1,6 @@
-// App 44328 on mench.com: Discover (@DiscoveryTree). Walking a tree of intents, one intent at a time, in Discover or in Slide (apps/44172.md), and what the ledger keeps of it.
+// App 44328 on mench.com: Discover (@DiscoveryTree). Walking a tree of intents, one intent at a time, in Discover or in Slide (apps/44172.md), and what Mench keeps of it.
 //
-// A member who walks a tree leaves the links the ledger has always kept for it, written by the member:
+// A member who walks a tree leaves the links Mench has always kept for it, written by the member:
 //
 //   Start    the member began the tree here        (entity_in = member, intent_in = intent_out = the intent they started at)
 //   Next     the member went through an intent        (entity_in = member, intent_in = the intent, intent_out = where they started)
@@ -8,7 +8,7 @@
 //   Skip     the same shape, for a question they passed without answering
 //   Choose   the member picked an answer           (entity_in = member, intent_in = the question, intent_out = the intent picked)
 //
-// Going back and answering differently voids the old link and writes the new one: nothing is edited. The sheet of an intent
+// Going back and answering differently takes back the old link and writes the new one: nothing is edited. The sheet of an intent
 // reads these same links, which is how an author sees who went through and what each answered.
 //
 // Once or once per start. An intent gone through in one tree counts as gone through in every other tree that leads to it: a
@@ -16,16 +16,16 @@
 // through from, so every new start goes through it again (a cleaning's checklist is done at every cleaning). The links are the
 // same either way; only what is read back as done differs.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
 const often = require('../often');
-const ID = require('../ids'), { INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK, VOID } = ID;
+const ID = require('../ids'), { INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK, REMOVAL } = ID;
 const together = require('../together');
 const Sx = require('../say');
 const together$ = require('../answers'), { unpack, SAID } = together$;      // several answers to one intent, each a link of its own
 
 const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE };
-// What an intent asks of whoever walks through it: each is an entity the intent mentions, as the ledger lists them under @HumanReplies.
+// What an intent asks of whoever walks through it: each is an entity the intent mentions, as Mench lists them under @HumanReplies.
 const ASKS = { [ID.SINGLE]: 'single', [ID.MULTI]: 'multi', [ID.TEXT]: 'text', [ID.DATE]: 'date', [ID.NUMBER]: 'number', [ID.URL]: 'url', [ID.FILE]: 'file' };
 const PAY = [ID.TICKET];     // @Ticket took a payment on the spot on the earlier platform: on sale only in a part that makes an invoice (apps/43758.js)
 // @PayPalInvoice starts the part of a tree an invoice is made from (apps/43758.js): it is gone through like any intent, and the
@@ -140,9 +140,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       if (m.pay && !(await onSale(run, root.id, intent.id))) throw new Say(Sx('SayThisIsNotOnSaleNow', "This is not on sale now"));
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $3 AND l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, LIMITS, TYPE.next]);
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || may(me, 'MayOpenLimitedIntents'));
-      let chains = 0;
-      const add = async (type, c) => { await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: c.entity_out, intent_in: c.intent_in, intent_out: c.intent_out, value: c.value || await noise(type) }); chains++; };
-      const gone = async ids => { for (const id of ids) { await mench.takeBack(run, site.id, me.id, id); chains++; } };
+      let interactions = 0;
+      const add = async (type, c) => { await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: c.entity_out, intent_in: c.intent_in, intent_out: c.intent_out, value: c.value || await noise(type) }); interactions++; };
+      const gone = async ids => { for (const id of ids) { await mench.takeBack(run, site.id, me.id, id); interactions++; } };
 
       // what was answered. An intent asks for whatever forms it references, all together: what it picks among, the file it is
       // sent, and each thing it is answered in writing. One written answer is kept as its words; several, each as a link of its
@@ -200,17 +200,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const stays = were.filter(w => several.rest.some(([list, v]) => N(w.entity_out) === list && w.value === v));
       await gone(were.filter(w => !stays.includes(w)).map(w => w.id));
       for (const [list, v] of several.rest) if (!stays.some(w => N(w.entity_out) === list)) await add(at.type, { intent_in: intent.id, intent_out: root.id, entity_out: list, value: v });
-      // the picks: the ones no longer picked are voided, the new ones written
+      // the picks: the ones no longer picked are taken back, the new ones written
       if (choice) {
         const was = await mench.links(run, { type: TYPE.choose, entity_in: me.id, intent_in: intent.id, intent_out: kids.map(k => k.id) }, 'id, intent_out');
         const keep = new Set(picks.map(k => String(k.id)));
         await gone(was.filter(w => !keep.has(String(w.intent_out))).map(w => w.id));
         for (const k of picks) if (!was.some(w => String(w.intent_out) === String(k.id))) await add(TYPE.choose, { intent_in: intent.id, intent_out: k.id });
       }
-      return { ok: true, chains, intent: intent.hashtag, skipped };
+      return { ok: true, interactions, intent: intent.hashtag, skipped };
     });
   }
 
   return { TYPE, ASKS, marksOf: async ids => marksOf(q, ids, await sign()), mine, step };
 };
-module.exports.clean = clean;                                 // what was written in at a step, as the ledger keeps it, or why it cannot be (saidapp.js asks it too)
+module.exports.clean = clean;                                 // what was written in at a step, as Mench keeps it, or why it cannot be (saidapp.js asks it too)

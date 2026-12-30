@@ -1,4 +1,4 @@
-// Phrases as an intent on the ledger says them, and what the words of other services mean (phrases.js, theirwords.js). Run: node phrases.test.js
+// Phrases as an intent on Mench says them, and what the words of other services mean (phrases.js, theirwords.js). Run: node phrases.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), P = require('./phrases'), skills = require('./skills'), { means, of, KEY } = require('./theirwords');
@@ -40,7 +40,7 @@ test('a word added to the intent is understood from then on, one taken out no lo
 test('a service with a skill to itself: a word stands for the entity its line references, and all of it has to be said', () => {
   const W = of('KnowWhatATestMeans', { which: { channel: 'booked through', built: 'a listing is' }, means: { done: 'a task is finished' } });
   const words = 'booked through @Direct: be, website\nbooked through @Airbnb: ... airbnb* ...\nbooked through @Bookingcom: ... booking* ...\na listing is @SubUnit: mtl child\n\na task is finished: completed, done', refs = { Direct: [5, 'Direct'], Airbnb: [1, 'Airbnb'], Bookingcom: [2, 'Booking.com'], SubUnit: [3, 'Sub-Unit'] };
-  assert.throws(() => { skills.put('KnowWhatATestMeans', words); W.which('channel', 'airbnb2'); }, /not read yet/, 'before the ledger has said which entities they are, nothing is guessed');
+  assert.throws(() => { skills.put('KnowWhatATestMeans', words); W.which('channel', 'airbnb2'); }, /not read yet/, 'before Mench has said which entities they are, nothing is guessed');
   skills.put('KnowWhatATestMeans', words, refs);
   const at = w => (W.which('channel', w) || { name: '' }).name;
   assert.deepStrictEqual(['airbnb2', 'via-Airbnb now', 'bookingCom', 'Booking.com', 'BE', 'be there', 'hopper', '', null].map(at), ['Airbnb', 'Airbnb', 'Booking.com', 'Booking.com', 'Direct', '', '', '', '']);

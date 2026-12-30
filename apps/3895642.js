@@ -1,12 +1,12 @@
 // App 3895642 on mench.com: Who to Follow (@WhoToFollow).
 // The entities a member does not follow yet, best first.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const pub = require('../publish');
 
 const SHOWS = require('../numbers')({ pool: 'PeopleWeighedToFollow', page: 'PeopleToFollowOnAPage', most: 'PeopleToFollowInAll' });
 module.exports = ({ T, ai, followTypes, members, q, social }) => {
-  // Who to follow. The AI apps come first, in the ledger's order, since following one is how a member connects it. After
+  // Who to follow. The AI apps come first, in Mench's order, since following one is how a member connects it. After
   // them, people: active members rated by how many follow them and how much they write, and, for a member, by how close
   // they are to that member: followed by the people the member follows, and written by the authors of the intents the member
   // liked, saved, replied to or walked through. Never the reader, never someone they follow already, and nobody they muted or blocked, or who blocked them.
@@ -43,7 +43,7 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
     // the list in the menu: by lot, the better rated the more likely (Efraimidis and Spirakis: the largest of u^(1/w))
     for (const x of people) x.lot = Math.pow(Math.random(), 1 / (0.08 + x.rate * x.rate));
     people.sort((a, b) => b.lot - a.lot);
-    // The AI apps are pinned at the top, three of them in the ledger's order, until the member follows one: following an
+    // The AI apps are pinned at the top, three of them in Mench's order, until the member follows one: following an
     // AI app is how it is connected with their key, and once they have, the list is for people. (An AI app can always be
     // found by search, and following it asks for its key.)
     const pinned = ![...followed].some(id => botIds.has(id)), top = pinned ? bots.slice(0, 3) : [];

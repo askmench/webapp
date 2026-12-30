@@ -12,7 +12,7 @@
        at the foot   Reset to default, how much was changed, Undo, and Save menu
 
      In a member's own menu, what the site or their space put in it stays: an x is on what they pinned themselves, and on everything for who may
-     take entries out. On a phone it is one column: the menu, with the library in a sheet over it. Every choice of the window is the ledger's
+     take entries out. On a phone it is one column: the menu, with the library in a sheet over it. Every choice of the window is Mench's
      (menus.js: LeftMenuWhose, LeftMenuSeenAs, LeftMenuViews, LeftMenuLibrary). Nothing is written before Save menu.
 
      Reset to default is there only while there is something to reset: what stands in the window is held against the menu underneath (the site's, for a member's own; everyone's, for a site's; the

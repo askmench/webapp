@@ -18,15 +18,15 @@
    Every answer is an intent of the conversation, written by the AI model that gave it, with what it took. Nothing here has a table of its own. */
 'use strict';
 const crypto = require('crypto');
-const mench = require('../ledger');
+const mench = require('../interactions');
 const born = require('../born'), often = require('../often'), phrases = require('../phrases'), spaces = require('../spaces'), zones = require('../zones');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('../skills').reads({                     // what a model is told, as the ledger has it
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const skill = require('../skills').reads({                     // what a model is told, as Mench has it
   AnswerWhoeverWritesOrCalls: { needs: 'company, number', may: 'call, way, texts, by text, agent, about, skills, withheld, facts, today, proved, known, several, other name, stranger, away, name, member, member name, ours', lists: { turns: 'gap?, them, person?, spoken?, words', 'stays?': 'home, in, out', 'space?': 'words, when?' },
     holds: ['"reply"', '"person"', '"danger"', '"by_text"', '"end"', '"language"'], both: true },
   KnowWhatLetsSomebodyIn: { lines: { 'lets somebody in': '' } } });
 const { fit } = require('../conversation');
-const { means } = require('../theirwords');                    // who asks to be written to no more, and what a machine sent, in the words the ledger lists
+const { means } = require('../theirwords');                    // who asks to be written to no more, and what a machine sent, in the words Mench lists
 const T = require('./42935'), W = require('./20382');
 const { PmsError } = require('./43017');
 const { spoken } = require('./3541686'), { REPLY, MENTION } = require('../ids');
@@ -41,7 +41,7 @@ const FEATURE = 'GenieGuestReplies';                           // the AI feature
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 const TONGUE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;             // a language as Twilio takes it: en-US
 
-/* ---------- the rules: pure, no ledger ---------- */
+/* ---------- the rules: pure: no database ---------- */
 /** What the model answered, read: { reply, person (why it is for one of the team, or ''), danger, bytext, end, language }. What is no JSON is the reply itself, unless it is a broken piece of one */
 function readAnswer(raw) {
   const words = String(raw || '').replace(/\r/g, '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), a = words.indexOf('{'), b = words.lastIndexOf('}');
@@ -73,7 +73,7 @@ function letsIn(text) {
   return !!secret.re && secret.re.test(phrases.flat(text));
 }
 
-/* ---------- the ledger ---------- */
+/* ---------- Mench ---------- */
 module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, moved = () => {}, wait = 4000, pace = 1, later, cancel, sleep, tell = async () => 0, homes = () => ({}),
   keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, follow, memberBy, heldBack, hookAt, realPhone, holding }) => {
   const { Say } = pub, engine = pms.engine, answered = often(Infinity, { now });
@@ -92,7 +92,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     if (genie) for (const id of all) { const p = await genie.place({ id: conn.creator }, id).catch(() => null); if (p && (p.listings || []).length) return id; }
     return all[0];
   }
-  // Genie AI's own entity: { id, handle, name, cover }, or null on a ledger that does not hold it
+  // Genie AI's own entity: { id, handle, name, cover }, or null on a Mench that does not hold it
   async function genieIs() { const { genie } = homes(), E = genie ? await genie.entities().catch(() => null) : null, [u] = E && E.app ? await mench.entities(q, { id: E.app }, `id, handle, name, coalesce(cover, '') AS cover`) : []; return u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover } : null; }
   // Whom a member can have answer a number of this space: Genie AI first, then their custom agents. `genie`: it is Genie AI; `told`: how many skills it would be told there
   async function offered(me, space) {
@@ -220,7 +220,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
   }
 
   /* What nobody answered. A person's message waits a few seconds, until they have stopped writing, and then for the model: all of it in the memory of the server it came to. What that
-     server had not answered when it stopped stands on the ledger, and nobody is at it. So with every look for what an update of the site cut off (server.js, answersDue) the conversations
+     server had not answered when it stopped stands on Mench, and nobody is at it. So with every look for what an update of the site cut off (server.js, answersDue) the conversations
      an assistant answers are looked at: where theirs is the last word, nobody has written so much as a note since, and it is not older than a message may be that is still answered by
      itself, it is answered now, by the same steps. Not by a server that just started, since the one before it may still be answering; and each once by one server: what gets no answer
      then is left to a person. How many were answered */
@@ -260,7 +260,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
   /* ---------- a call ----------
      Twilio asks what comes next after everything that happens on a call, and waits some seconds for it. What was said is told by its address (`turn`: which turn it is, `quiet`: how often
      nothing was heard, `held`: how long the caller has waited, `lang`: the language it listens for), so that any server can go on with it; what the call holds is kept in memory, and read from
-     the ledger again where another server took it. */
+     Mench again where another server took it. */
   const onCalls = new Map();                                    // a call → { at, r, l, space, me, answers, turns, ais, saving, thinking: Map(turn → its answer), told: Set(the turns whose answer was said), handed }
   const SILENT = 2, HOLD = 4000, HOLDS = 9000, UNHEARD = 45000;      // it hangs up when this often in a row nothing was heard; how long the first answer to Twilio waits for the model, and each that follows (Twilio gives up after 15 seconds); after how long nobody asks for an answer any more
   const inTime = (work, ms) => Promise.race([work, sleep(ms).then(() => null)]);

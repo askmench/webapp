@@ -25,7 +25,7 @@ const ten = x => {
   // an entity said otherwise, and as it was
   const entityIs = async (handle, to) => { const u = await entity(handle); await say(u, to); return () => say(u, {}); };
   // the links that place entities in a list, by their numbers: { id, num, value, handle }
-  const under = async (list, one = '') => { const r = await get('/api/chains?state=live&up=' + encodeURIComponent(await now(list)) + (one ? '&down=' + encodeURIComponent(one) : '')); return (r.rows || []).filter(l => l.is === 'link' && l.uo && !l.pi && !l.po).map(l => ({ ...l, handle: ((r.entities || {})[l.uo] || [])[0] })).sort((a, b) => Number(a.num) - Number(b.num)); };
+  const under = async (list, one = '') => { const r = await get('/api/interactions?state=live&up=' + encodeURIComponent(await now(list)) + (one ? '&down=' + encodeURIComponent(one) : '')); return (r.rows || []).filter(l => l.is === 'link' && l.uo && !l.pi && !l.po).map(l => ({ ...l, handle: ((r.entities || {})[l.uo] || [])[0] })).sort((a, b) => Number(a.num) - Number(b.num)); };
   // the link that places an entity in a list, said otherwise, and as it was. (One that says something else is a new link: it is found again each time)
   const placeIs = async (list, handle, to) => { const u = await entity(handle), find = async () => (await under(list, u.handle))[0], was = await find(); if (!was) throw new Error('@' + u.handle + ' does not stand under @' + list);
     const set = async v => say(u, { link: { id: String((await find()).id), num: was.num ?? '', value: was.value || '', ...v } }); await set(to); return () => set({}); };

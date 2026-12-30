@@ -6,7 +6,7 @@
      the item -> the listing       it is kept track of there. Its value: how many there should be (none where nobody said)
      the listing -> the item       how many there are. Its value: the number, written by whoever counted, when they counted
 
-   A change writes the new link over the old one, so every number there ever was stays on the ledger, with who counted it. Taking an item out of a listing voids both.
+   A change writes the new link over the old one, so every number there ever was stays on Mench, with who counted it. Taking an item out of a listing takes back both.
    Nobody but this app writes such a link, and it asks who may first: so one counts whoever wrote it, and still does once they have left.
 
    Who sets it: whoever reads a listing sees what it has. Whoever made the connection that brought it in and whoever runs a space it is shared with (portfolio.stock) say what is kept track of there and how
@@ -20,11 +20,11 @@
    A check can be asked for as well: a task (apps/3897375.js) for each listing, in a space its connection is shared with, given to somebody there, that references @InventoryReport and the listing, and no item. Whoever
    may set the state of that task counts: what the form shows, and that the numbers they send stand, rests on the right of who asked. The report they send answers it, and it is finished. Whoever checks a home they
    were asked to answers the task, wherever they begin. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242'), spaces = require('../spaces');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID, ENTITY, REPLY, MENTION } = require('../ids'), given = require('../given');
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
+const { INCLUDE, REMOVAL, ENTITY, REPLY, MENTION } = require('../ids'), given = require('../given');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, ''), LIST = 'InventoryItems', REPORT = 'InventoryReport';
 const MOST = require('../numbers')({ items: 'ItemsOfOneListing', asked: 'InventoryReportsAskedForAtOnce', count: 'LargestCountOfAnItem', name: 'CharactersInTheNameOfAnItem', shown: 'InventoryReportsShown' });
 
@@ -51,7 +51,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   // What stands in some homes ({ of: their listings, items }), into `items`: Map(a listing → its home)
   async function fill(homes, at) {
     const home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x]))), mine = [...home.keys()], ITEMS = `(SELECT i.entity_out FROM mench.links i WHERE i.entity_in = $2 AND i.type = ${INCLUDE} AND i.entity_out IS NOT NULL AND i.intent_in IS NULL AND i.intent_out IS NULL)`;
-    const rows = mine.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL
+    const rows = mine.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL
       AND ((l.entity_out = ANY($1::bigint[]) AND l.entity_in IN ${ITEMS}) OR (l.entity_in = ANY($1::bigint[]) AND l.entity_out IN ${ITEMS})) ORDER BY l.id`, [mine, at.list]) : [];
     const of = (x, item) => x.items.get(item) || x.items.set(item, { should: null, now: null, at: null, by: 0, links: [], counts: [] }).get(item);
     for (const r of rows) if (home.has(N(r.entity_out))) { const i = of(home.get(N(r.entity_out)), N(r.entity_in)); i.links.push(N(r.id)); i.should = numberOf(r.value) ?? null; }
@@ -157,13 +157,13 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   }
 
   /* ---------- what is changed ---------- */
-  const chain = (run, site, me, c) => mench.write(run, site.id, me.id, c.type ?? INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, voids: c.voids });
+  const interaction = (run, site, me, c) => mench.write(run, site.id, me.id, c.type ?? INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, replaces: c.replaces });
   // One number of an item in a home, written over what said it before; `had`: every link that said it. With nothing to say, a count is taken back, and an item stays with no number that should be there
   async function put(run, site, me, x, item, what, value) {
     const i = x.items.get(item) || { links: [], counts: [] }, had = what === 'now' ? i.counts : i.links, v = value === null ? null : String(value), [last] = had.slice(-1);
-    for (const id of had) if (id !== last || (what === 'now' && v === null)) await chain(run, site, me, { type: VOID, voids: id });
+    for (const id of had) if (id !== last || (what === 'now' && v === null)) await interaction(run, site, me, { type: REMOVAL, replaces: id });
     if (what === 'now' && v === null) return;
-    await chain(run, site, me, what === 'now' ? { a: x.on, b: item, v, voids: last } : { a: item, b: x.on, v, voids: last });
+    await interaction(run, site, me, what === 'now' ? { a: x.on, b: item, v, replaces: last } : { a: item, b: x.on, v, replaces: last });
   }
 
   /* { do: 'track', name | item, should, listings: [handles] }    keep track of an item in these listings: one they know by that name or handle, else a new one. `should` where it is said
@@ -183,9 +183,9 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
 
     if (body.do === 'set') {
       const x = find(body.listing), item = itemOf(body.item), i = x.items.get(item), what = body.what === 'should' ? 'should' : body.what === 'now' ? 'now' : '', value = amount(body.value); if (!i || !what) throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
-      if (i[what] === value) return { ok: true, chains: 0 };
+      if (i[what] === value) return { ok: true, interactions: 0 };
       await together(pool, run => put(run, site, me, x, item, what, value));
-      return { ok: true, chains: 1 };
+      return { ok: true, interactions: 1 };
     }
     if (body.do === 'track') {
       const homes = some(body.listings), should = amount(body.should), name = nameOf(body.name), had = body.item ? itemOf(body.item) : ([...items].find(([, u]) => u.name.toLowerCase() === name.toLowerCase()) || [])[0];
@@ -195,7 +195,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
       const full = homes.find(x => !x.items.has(had) && x.items.size >= MOST.items); if (full) throw new pub.Say(Sx('SayHasItemsAlreadyAsManyAsOneListingMayHave106l', "{} has {} items already, as many as one {listing} may have", full.top[0].t, MOST.items));
       let item = had, made = 0;
       await together(pool, async run => {
-        if (!item) { const handle = await freeHandle(run, name); item = await mench.write(run, site.id, me.id, ENTITY, { value: mench.entityOf({ handle, cover: iconFor(name).icon || 'far fa-box', name }) }); await chain(run, site, me, { a: at.list, b: item }); }
+        if (!item) { const handle = await freeHandle(run, name); item = await mench.write(run, site.id, me.id, ENTITY, { value: mench.entityOf({ handle, cover: iconFor(name).icon || 'far fa-box', name }) }); await interaction(run, site, me, { a: at.list, b: item }); }
         for (const x of homes) { const i = x.items.get(item); if (i && (should === null || i.should === should)) continue; await put(run, site, me, x, item, 'should', should); made++; } });
       const [u] = await mench.entities(q, { id: item }, `handle, name, coalesce(cover, '') AS cover`);
       return { ok: true, item: u.handle, name: u.name, cover: u.cover, fresh: !had, homes: made };
@@ -204,8 +204,8 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
       const item = itemOf(body.item), homes = (body.every === true ? all.homes.filter(x => x.may) : some(body.listings)).filter(x => x.items.has(item));
       if (body.confirmed !== true) throw new pub.Say(Sx('SayTakingAnItemOutOfAListingIsConfirmedInASecon0oa7', "Taking an item out of {a listing} is confirmed in a second {step}"));
       const gone = homes.flatMap(x => [...x.items.get(item).links, ...x.items.get(item).counts]);
-      if (gone.length) await together(pool, async run => { for (const id of gone) await chain(run, site, me, { type: VOID, voids: id }); });
-      return { ok: true, homes: homes.length, chains: gone.length };
+      if (gone.length) await together(pool, async run => { for (const id of gone) await interaction(run, site, me, { type: REMOVAL, replaces: id }); });
+      return { ok: true, homes: homes.length, interactions: gone.length };
     }
     if (body.do === 'ask') return ask(site, me, body, at, some(body.listings));
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));

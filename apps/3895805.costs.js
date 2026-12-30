@@ -1,19 +1,19 @@
 // App 3895805 on mench.com: AI Settings (@AISettings, born @AIUsage). What Mench is, in full: https://mench.com/about
-// What answers took and what that cost, read back from the ledger; a member's settings; and the budgets and limits that keep to them.
+// What answers took and what that cost, read back from Mench; a member's settings; and the budgets and limits that keep to them.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const Sx = require('../say');
-const ledgerOrder = require('../ledgerorder');
+const listOrder = require('../listorder');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), guardRules = require('../guard'), route = require('./5705432');
-const { PAYS, ASKS, SAID } = require('../tally'), { INCLUDE, PIN_ENTITY, VOID, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
+const { PAYS, ASKS, SAID } = require('../tally'), { INCLUDE, PIN_ENTITY, REMOVAL, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
 const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId }) => {
   const { Say, Refuse } = pub;
-  // What an answer took, kept on the ledger by the answer itself: its lead intent references the entity that stands for each
+  // What an answer took, kept on Mench by the answer itself: its lead intent references the entity that stands for each
   // measure, with the number after it, as any intent may ("@InputTokens 1300"). The cost is worked out at the list price of
-  // the version that wrote it, where the ledger prices that version (@InputPrice, @OutputPrice: dollars a million tokens,
+  // the version that wrote it, where Mench prices that version (@InputPrice, @OutputPrice: dollars a million tokens,
   // as the value of the link that lists the version), and logged to the cost entity of the currency those prices are in:
-  // the entity listed both under @AIUsage and under that currency. All of these are entities and links on the ledger (registry.js).
+  // the entity listed both under @AIUsage and under that currency. All of these are entities and links on Mench (registry.js).
   // Pictures and video are measured the same way (@ImagesMade, @VideoSeconds) and priced from @ImagePrice (a picture) and
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
   const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', perToken: 'characterspertoken', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
@@ -22,7 +22,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // the entities an answer is measured by and says of itself: they are the platform's to reference, not an AI's in its own words
   const measured = f => [f.rank, f.things, f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.flow, f.runs, f.sandbox, f.fell, f.dayCap, f.weekCap, f.monthCap, f.overCap, f.appCap, f.modelCap, f.time, f.rounds, f.search, ...f.costs].filter(Boolean).map(x => N(x.id));
   async function fields() {
-    // found by the handles they were born with, so each can be renamed on the ledger
+    // found by the handles they were born with, so each can be renamed on Mench
     const ids = await idsOf(q, Object.values(FIELD)), rows = await mench.entities(q, { id: Object.values(ids) }, 'id, handle');
     const of = h => rows.find(x => N(x.id) === ids[h]) || null;
     const f = { costs: [] }; for (const k of Object.keys(FIELD)) f[k] = of(FIELD[k]);
@@ -30,7 +30,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (f.app) f.costs = (await q(`SELECT u.id, u.handle, u.name, c.id AS cid, c.handle AS chandle, c.name AS cname, coalesce(c.cover, '') AS ccover FROM mench.links a JOIN mench.entities u ON u.id = a.entity_out
         JOIN mench.links b ON b.entity_out = u.id AND b.type = $2 AND b.intent_in IS NULL AND b.intent_out IS NULL JOIN mench.entities c ON c.id = b.entity_in
         JOIN mench.links pc ON pc.entity_out = c.id AND pc.entity_in = $3 AND pc.type = $2 AND pc.intent_in IS NULL AND pc.intent_out IS NULL
-        WHERE a.entity_in = $1 AND a.type = $2 AND a.intent_in IS NULL AND a.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('a')}`, [f.app.id, INCLUDE, CURRENCIES]))
+        WHERE a.entity_in = $1 AND a.type = $2 AND a.intent_in IS NULL AND a.intent_out IS NULL ORDER BY ${listOrder.UNDER('a')}`, [f.app.id, INCLUDE, CURRENCIES]))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, currency: { id: N(r.cid), handle: r.chandle, name: r.cname, cover: r.ccover } }));
     return f;
   }
@@ -52,7 +52,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const sets = from.map(id => cur.filter(c => N(c.list) === id).map(c => N(c.currency))), both = sets[0].filter(c => sets.every(x => x.includes(c)));
     return both.length === 1 ? { ...p, currency: both[0] } : null;      // priced in one known currency, or not costed at all
   }
-  // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
+  // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from Mench:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost entity.
   // `range`: { from, to, tz } (ranges.js). The answers written from one instant up to another, either left open, and the
   // time zone whose days and months they are counted by. Without one: everything, by the days of UTC.
@@ -65,7 +65,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
           WHERE lv.entity_in = ANY($5) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL)
       SELECT a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, to_char((c.time AT TIME ZONE $6)::date, 'YYYY-MM-DD') AS day, l.entity_in AS field, count(*)::int AS n,
         sum(CASE WHEN l.value ~ '^[0-9]+(\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
-      FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.chains c ON c.id = a.id
+      FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
         JOIN mench.links l ON l.intent_in = a.id AND l.entity_in = ANY($3) AND l.entity_out IS NULL AND l.intent_out IS NULL
       WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions)
         AND ($7::timestamptz IS NULL OR c.time >= $7) AND ($8::timestamptz IS NULL OR c.time < $8)
@@ -116,7 +116,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
           WHERE lv.entity_in = ANY($4) AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL)
       SELECT a.id, a.hashtag, a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, c.time,
         (SELECT b.hashtag FROM mench.links r JOIN mench.intents b ON b.id = r.intent_out WHERE r.intent_in = a.id AND r.type = $7 AND r.entity_in IS NULL AND r.entity_out IS NULL ORDER BY r.id LIMIT 1) AS question
-      FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.chains c ON c.id = a.id
+      FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
       WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions)
         AND ($5::timestamptz IS NULL OR c.time >= $5) AND ($6::timestamptz IS NULL OR c.time < $6)
       ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, PAYS(), INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
@@ -145,7 +145,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     return { answers, failed };
   }
   // an intent whose answer was emailed to its asker (@AIAnswerNotifications): once for an intent, as far as this server remembers (the last 2,000)
-  // is this the first answer an AI wrote this member to the intent? Read from the ledger, so a restart between two answers sends no second email
+  // is this the first answer an AI wrote this member to the intent? Read from Mench, so a restart between two answers sends no second email
   const firstToStand = async (me, asked, answer) => !(await q(`SELECT 1 FROM mench.links r JOIN mench.links k ON k.intent_in = r.intent_in AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)
     WHERE r.intent_out = $1 AND r.type = $4 AND r.entity_in IS NULL AND r.entity_out IS NULL AND r.intent_in < $2 LIMIT 1`, [N(asked), N(answer), me.id, REPLY, ASKS()])).length;
   // @AIShowCost: the handles, as they are today, of the entities an answer says what it took with (its counts and its costs),
@@ -165,7 +165,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const rows = await q(`WITH makers AS (SELECT lu.entity_out AS id FROM mench.links lv JOIN mench.entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
           JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
           WHERE lv.entity_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL UNION SELECT unnest($5::bigint[])),
-        mine AS (SELECT DISTINCT a.id FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.chains c ON c.id = a.id
+        mine AS (SELECT DISTINCT a.id FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
           WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM makers)
             AND ($6::timestamptz IS NULL OR c.time >= $6) AND ($7::timestamptz IS NULL OR c.time < $7))
       SELECT t.value AS kind, t.entity_in AS who, n.entity_in AS cost, count(DISTINCT m.id)::int AS answers, coalesce(sum(CASE WHEN n.value ~ '^[0-9]+([.][0-9]+)?$' THEN n.value::numeric ELSE 0 END), 0)::float8 AS total
@@ -220,12 +220,12 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     return write(async run => {
       const has = await mench.links(run, { type: LISTED, entity_out: list, entity_in: me.id, intent_out: a.id, intent_in: mench.NONE }, 'l.id');
       pickedAll.at = 0;
-      if (has.length) { for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) }); return { ok: true, intent: a.hashtag, on: false }; }
+      if (has.length) { for (const l of has) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); return { ok: true, intent: a.hashtag, on: false }; }
       // the other answers to the same question that this member picked before: let go, so each question has one
       const others = await run(`SELECT b.id FROM mench.links b JOIN mench.links r1 ON r1.intent_in = b.intent_out AND r1.type = $4 AND r1.entity_in IS NULL AND r1.entity_out IS NULL
           JOIN mench.links r0 ON r0.intent_in = $3 AND r0.type = $4 AND r0.intent_out = r1.intent_out AND r0.entity_in IS NULL AND r0.entity_out IS NULL
         WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND b.intent_out <> $3`, [list, me.id, a.id, REPLY]);
-      for (const l of others) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      for (const l of others) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: a.id });
       return { ok: true, intent: a.hashtag, on: true, moved: others.length };
     });
@@ -250,7 +250,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // the references of an intent, or of several, that name one of these, in the order they are written: [{ entity_in, value }]
   const refsIn = async (intent, ids) => { if (intent && intent.rows) return intent.rows.filter(r => ids.includes(N(r.entity_in)));
     const intents = [...new Set((Array.isArray(intent) ? intent : [intent]).map(N).filter(Boolean))]; if (!intents.length) return [];
-    return mench.links(q, { intent_in: intents, entity_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, given: { intents } }, 'l.entity_in, l.value', `array_position(:intents::bigint[], l.intent_in), ${ledgerOrder.LEADS('l')}`); };
+    return mench.links(q, { intent_in: intents, entity_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, given: { intents } }, 'l.entity_in, l.value', `array_position(:intents::bigint[], l.intent_in), ${listOrder.LEADS('l')}`); };
   // What a member paid for and got nothing: a service that had begun and gave no answer, a new model tried, a reading for an AI
   // feature that came back empty (@FailedAnswer, failedAt). It counts toward their budgets as an answer does
   async function nothingBy(me, { from = null, to = null } = {}) {
@@ -272,7 +272,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
             JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
             WHERE lv.entity_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL UNION SELECT unnest($5::bigint[]))
         SELECT coalesce(sum(CASE WHEN c.time >= now() - interval '24 hours' THEN n.v ELSE 0 END), 0)::float8 AS day, coalesce(sum(CASE WHEN c.time >= now() - interval '7 days' THEN n.v ELSE 0 END), 0)::float8 AS week, coalesce(sum(n.v), 0)::float8 AS month
-        FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.chains c ON c.id = a.id
+        FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
           JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.intent_in = a.id AND l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL) n ON true
         WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)`, [me.id, kinds || PAYS(), usd.id, INCLUDE, all.map(a => a.id)]);
       v = { day: N(r.day), week: N(r.week), month: N(r.month) };
@@ -282,15 +282,15 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     paid.set(pk, { at: Date.now(), v });
     return v;
   }
-  // What the ledger calls entities of the harness at this moment, by the handles they were born with: every name the harness
-  // says is the ledger's, so a renamed option is called what it is called now.
+  // What Mench calls entities of the harness at this moment, by the handles they were born with: every name the harness
+  // says is Mench's, so a renamed option is called what it is called now.
   async function titles(borns) {
     const at = await idsOf(q, borns), rows = Object.keys(at).length ? await mench.entities(q, { id: Object.values(at) }, 'id, handle, name') : [], out = {};
     for (const b of borns) { const r = rows.find(x => N(x.id) === at[b]); out[b] = r ? (r.name || r.handle) : ''; }
     return out;
   }
   const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best, picks: harness.BORN.picks };
-  const spentSays = async b => harness.spentSays(b, (await titles(['aiusage'])).aiusage);      // the budget is raised on AI Settings, by the name the ledger gives it
+  const spentSays = async b => harness.spentSays(b, (await titles(['aiusage'])).aiusage);      // the budget is raised on AI Settings, by the name Mench gives it
   // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
   // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
   async function budgetOf(me, f, set, always = false, kinds = null) {
@@ -324,7 +324,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
             JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
             WHERE lv.entity_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL UNION SELECT a, a FROM unnest($5::bigint[]) a)
         SELECT a.creator AS model, (SELECT m.app FROM makers m WHERE m.id = a.creator ORDER BY m.app LIMIT 1) AS app, coalesce(sum(n.v), 0)::float8 AS v
-        FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.chains c ON c.id = a.id
+        FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
           JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.intent_in = a.id AND l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL) n ON true
         WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)
         GROUP BY a.creator`, [me.id, PAYS(), usd.id, INCLUDE, all.map(a => a.id)]);
@@ -339,7 +339,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // What the answers written as an agent cost in the last 30 days, whoever asked and whoever paid, in US dollars, with what is in the air
   async function paidAs(agentId) {
     const f = await fields(), field = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, usd = field ? N(field.id) : 0; if (!usd) return 0;
-    const [r] = await q(`SELECT coalesce(sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END), 0)::float8 AS v FROM mench.links g JOIN mench.chains c ON c.id = g.intent_in JOIN mench.links l ON l.intent_in = g.intent_in AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL
+    const [r] = await q(`SELECT coalesce(sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END), 0)::float8 AS v FROM mench.links g JOIN mench.interactions c ON c.id = g.intent_in JOIN mench.links l ON l.intent_in = g.intent_in AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL
       WHERE g.entity_in = $1 AND g.intent_in IS NOT NULL AND g.entity_out IS NULL AND g.intent_out IS NULL AND c.time >= now() - interval '30 days'
         AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = g.intent_in AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3))`, [N(agentId), usd, PAYS()]);
     return (r ? N(r.v) || 0 : 0) + (flying.get(N(agentId)) || 0);
@@ -357,7 +357,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     return null;
   }
   // Set, change or take off the member's limit on one app or one model, from AI Settings: { to: the app's or the model's
-  // handle, value: US dollars, empty to take it off }. Written as the member; the limit before is voided.
+  // handle, value: US dollars, empty to take it off }. Written as the member; the limit before it is replaced.
   async function setLimit(site, me, body) {
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]);
@@ -375,10 +375,10 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const kept = value === null ? null : String(Math.round(value * 100) / 100);
     return write(async run => {
       const had = await mench.links(run, { type: INCLUDE, entity_in: field, alone: true, entity_out: me.id, num: u.id }, 'l.id, l.value', 'l.id');
-      if (kept === null ? !had.length : had.length === 1 && String(had[0].value) === kept) return { ok: true, chains: 0, to: u.handle, value: kept };
-      for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      if (kept === null ? !had.length : had.length === 1 && String(had[0].value) === kept) return { ok: true, interactions: 0, to: u.handle, value: kept };
+      for (const l of had) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       if (kept !== null) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: me.id, num: u.id, value: kept });
-      return { ok: true, chains: had.length + (kept === null ? 0 : 1), to: u.handle, value: kept };
+      return { ok: true, interactions: had.length + (kept === null ? 0 : 1), to: u.handle, value: kept };
     });
   }
   // what a member is shown of their budgets and choices (AI Usage): never a key
@@ -386,11 +386,11 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set, true), at = await idsOf(q, [harness.BORN.profile, harness.BORN.auto, harness.BORN.guard]);
     const named = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover`))[0] || null : null;
-    // the member's guardrails (guard.js), as AI Usage says them: which masks are on by the names the ledger gives them, and how many words each list holds (never the words)
+    // the member's guardrails (guard.js), as AI Usage says them: which masks are on by the names Mench gives them, and how many words each list holds (never the words)
     const gs = await guard.of(me).catch(() => null), gu = gs ? gs.entities : {};
     const rules = !gs ? null : { profile: await named(at[harness.BORN.guard]), masks: guardRules.KINDS.filter(k => gs.kinds.has(k) && gu[k]).map(k => ({ handle: gu[k].handle, name: gu[k].name })),
       lists: [['words', gs.words], ['never', gs.never], ['neverAnswer', gs.neverAnswer]].filter(([k]) => gu[k]).map(([k, list]) => ({ handle: gu[k].handle, name: gu[k].name, count: list.length })), mask: gu.mask ? { handle: gu.mask.handle, name: gu.mask.name } : null };
-    // the limits on one app or one model, with what each cost in the last 30 days, by the names the ledger gives them (AI Settings)
+    // the limits on one app or one model, with what each cost in the last 30 days, by the names Mench gives them (AI Settings)
     // every app the member connected and every model that answered them in the last 30 days, with any they set a limit on
     const lim = await limitsOf(me), each = await paidEach(me, f), all = await apps(), mine = new Set((await connections(q, me).catch(() => [])).map(c => N(c.app)));
     const appIds = [...new Set([...mine, ...lim.apps.keys(), ...[...each.apps.keys()].filter(id => each.apps.get(id) > 0)])].filter(id => all.some(a => a.id === id));
@@ -434,7 +434,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function picksOf(me, kind) {
     const list = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], none = { by: new Map(), kind: '' };
     if (!list) return none;
-    const rows = await q(`SELECT a.creator AS version, qp.hashtag FROM mench.links b JOIN mench.intents a ON a.id = b.intent_out JOIN mench.chains c ON c.id = b.id
+    const rows = await q(`SELECT a.creator AS version, qp.hashtag FROM mench.links b JOIN mench.intents a ON a.id = b.intent_out JOIN mench.interactions c ON c.id = b.id
         LEFT JOIN mench.links r ON r.intent_in = a.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL LEFT JOIN mench.intents qp ON qp.id = r.intent_out
       WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND c.time >= now() - interval '180 days'`, [list, me.id, REPLY]);
     if (!rows.length) return none;
@@ -444,7 +444,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const same = kind ? rows.filter(r => route.kindOf(r.hashtag) === kind) : [], ofKind = count(same);
     return ofKind.size ? { by: ofKind, kind } : { by: count(rows), kind: '' };
   }
-  // how many characters a model counts as one token, as the ledger says for it or, where it says nothing, for its maker's models; null: four, as anywhere
+  // how many characters a model counts as one token, as Mench says for it or, where it says nothing, for its maker's models; null: four, as anywhere
   async function perToken(f, id) {
     if (!f.perToken || !id) return null;
     const [r] = await mench.links(q, { entity_in: N(f.perToken.id), type: INCLUDE, alone: true, if: '(l.entity_out = :id OR l.entity_out IN (SELECT a.entity_in FROM mench.links v JOIN mench.links a ON a.entity_out = v.entity_in AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL WHERE v.entity_out = :id AND v.type = :include AND v.intent_in IS NULL AND v.intent_out IS NULL))', given: { id: N(id), include: INCLUDE } }, 'l.value', '(l.entity_out = :id) DESC, l.id DESC', 1), v = Number(r && r.value);

@@ -12,7 +12,7 @@
 
    It holds for the projects it is kept to and for every project under them, so one skill makes the payrolls of two countries. The nearest one counts, and of two as near the newest; and it counts where
    whoever ran that project wrote it last. Where no skill says it, people are paid twice a month, by the days of @PaydaysTwiceAMonth. */
-const mench = require('../ledger'), spaces = require('../spaces'), { MENTION, INCLUDES_ANY: KEPT } = require('../ids');
+const mench = require('../interactions'), spaces = require('../spaces'), { MENTION, INCLUDES_ANY: KEPT } = require('../ids');
 const N = Number, FREQS = [['weekly', 'PayrollWeekly'], ['biweekly', 'PayrollBiweekly'], ['semimonthly', 'PayrollSemimonthly'], ['monthly', 'PayrollMonthly']], DAYS = require('../numbers').choices('PayrollFrequency');      // DAYS: how many days a period has, the number of its link; one with none goes by the calendar
 
 /* ---------- days ---------- */

@@ -19,7 +19,7 @@
    What counts is what was approved: words its writer changes later count once they are approved again, and what whoever runs the project changes counts at once. One that was logged in the days of a payroll and
    approved before it closed is on that one; approved later, it is on the payroll of the day it was approved (7687070.past.js). Expenses (apps/7703504.js) writes and lists them too. */
 const Sx = require('../say');
-const mench = require('../ledger'), spaces = require('../spaces'), past = require('./7687070.past');
+const mench = require('../interactions'), spaces = require('../spaces'), past = require('./7687070.past');
 const { INCLUDES_ANY: FOR } = require('../ids'), { amountOf } = require('./7687070.work'), { isDay } = require('./7687070.skill');
 const N = Number, ms = t => (t instanceof Date ? t.getTime() : Date.parse(t));
 const PAYS = require('../numbers')({ most: 'LargestExpense', read: 'ItemsOfAPayrollRead' });
@@ -28,10 +28,10 @@ const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?
 
 const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = Date.now }) => {
   const Say = pub.Say;
-  /** Whose word counts in a project, and who approves what is somebody's: { ran(who, chain), alone(who), may(who, whose) } */
+  /** Whose word counts in a project, and who approves what is somebody's: { ran(who, interaction), alone(who), may(who, whose) } */
   async function hands(pid) {
     const p = await spaces.now(), ran = await spaces.ran(pid), alone = who => !spaces.heads(p, pid, who).length;
-    return { ran, alone, counts: (by, chain, whose) => ran(by, chain) && (by !== whose || alone(by)) };
+    return { ran, alone, counts: (by, interaction, whose) => ran(by, interaction) && (by !== whose || alone(by)) };
   }
   /** The items of a project as Mench holds them, the newest first. `of`: those a member wrote or that are for them, and no others; `one`: the one of this hashtag */
   async function read(k, pid, { of = 0, one = '' } = {}) {
@@ -48,7 +48,7 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
       @param {any} x @param {Record<string, number>} k @param {any} h whose word counts (hands) */
   function said(x, k, h, at = Infinity) {
     const counts = s => h.counts(s.by, s.id, x.who), all = yeses(x, k, h), last = past.standing(x.spells, at), yes = past.standing(all, at), no = !yes && last && last.state === k.Cancelled && h.ran(last.by, last.id) ? last : null;
-    const refs = yes ? past.stood(x.refs, { at, before: yes.id, hand: (by, chain) => counts({ by, id: chain }) }) : past.stood(x.refs, { at }), of = u => refs.filter(c => c.u === u).pop(), paid = of(k.PayrollExpense), other = of(k.PayrollAdjustment);
+    const refs = yes ? past.stood(x.refs, { at, before: yes.id, hand: (by, interaction) => counts({ by, id: interaction }) }) : past.stood(x.refs, { at }), of = u => refs.filter(c => c.u === u).pop(), paid = of(k.PayrollExpense), other = of(k.PayrollAdjustment);
     const v = paid ? amountOf(paid.v) : other ? amountOf(other.v) : null, day = u => { const c = of(u), d = c ? c.v.slice(0, 10) : ''; return isDay(d) ? d : ''; }, every = !!k.EveryPayroll && !!of(k.EveryPayroll); if (v === null || !v) return null;
     return { amount: paid ? Math.abs(v) : v, back: !!paid, refs: refs.map(c => c.u), every, first: every ? day(k.PayrollStart) : '', last: every ? day(k.PayrollEnd) : '', state: yes ? 'approved' : no ? (every && all.length ? 'stopped' : 'declined') : 'waiting', since: (yes || no || { from: x.time }).from, by: (yes || no || { by: 0 }).by };
   }

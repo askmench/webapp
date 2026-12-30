@@ -16,26 +16,26 @@
      connections   what they connected on Mench, a line each (acts.js)
 
    What their guardrails mask is masked here too, and an intent their guardrails never tell is not given (guard.js).
-   On the ledger: @ContextServed says of the member (listed.js) each entity they turned on: that is its number (the field that switches the
+   On Mench: @ContextServed says of the member (listed.js) each entity they turned on: that is its number (the field that switches the
    connections line stands for that). Its value is the key it is for (the link that key is kept by), nothing for every app; one that names
    @ContextServer itself, with a key, says that this app has settings of its own. A line that waits references @ContextServer with the number of the
    entity it would be about; one that was kept references that entity, and @ContextServer with nothing. The first question an app asks on a day is
    a view of @ContextServer by its member, its number the key: by that the page says that a connection works. No model is asked anything here. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
 const { made } = require('../memory');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { idsOf } = require('../born');
 const { INCLUDE } = require('../ids');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 
-const { VOID, MENTION, SEEN_ENTITY } = require('../ids');
+const { REMOVAL, MENTION, SEEN_ENTITY } = require('../ids');
 const N = Number;
 const BORN = { app: 'ContextServer', gives: 'ContextServed', line: 'AIConnectionsLine' };
 const MOST = require('../numbers')({ ask: 'CharactersAnAppAsksWith', names: 'NamesAnAppAsksWith', line: 'CharactersInALineAnAppAdds', entities: 'EntitiesAnAppIsGiven',
   waits: 'LinesThatWaitForAYes', file: 'CharactersInAContextFile' });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 // the entities and intents some words name, each once: ['@Handle', '#Hashtag']
 const namesIn = text => [...new Set((String(text || '').match(/(?<![A-Za-z0-9_@#\u2060])[@#][A-Za-z0-9_]{1,120}/g) || []))].slice(0, MOST.names);
 // A line an outside app sent, as its member's intent: its words, kept to them, what it would be about, and which key sent it
@@ -46,7 +46,7 @@ const waitsFor = v => (/^\d{1,18}$/.test(String(v || '').trim()) ? N(v) : 0);
 
 /* spaces: the member's projects, as spaces.js tells them ([{ id, handle, name, cover, opens, above }]); keys: the keys and agents of a member
    ([{ id, name, may, via }], apps/3901682.keys.js); context: the one rule (context.js); connections(me): what they connected, a line each;
-   guard(me): { never(text), mask(text) }; brings(me): how to bring Mench into an app outside it, and what they connected (apps/3467947.js); limitsOf(ids): whom each intent is kept to (readers.js); remove: an intent taken off the ledger, as its writer */
+   guard(me): { never(text), mask(text) }; brings(me): how to bring Mench into an app outside it, and what they connected (apps/3467947.js); limitsOf(ids): whom each intent is kept to (readers.js); remove: an intent taken off Mench, as its writer */
 module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null, loose: [] }), context, depth = async _me => 2, connections = async _me => null, guard = async _me => ({ never: null, mask: t => t }), spaces = async _me => [], keys = async _me => [], limitsOf = async ids => new Map(ids.map(id => [N(id), ''])), remove, log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the entities of Context Server', async () => {
@@ -63,7 +63,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
     for (const r of rows) if ((N(r.key) || 0) === (own ? N(key) : 0) && N(r.entity) !== k.app) on.set(N(r.entity), [...(on.get(N(r.entity)) || []), N(r.id)]);
     return { own, on, marks };
   }
-  // the links of one change: those voided, and the entities turned on, for a key or for every app. One work, as the member
+  // the links of one change: those taken back, and the entities turned on, for a key or for every app. One work, as the member
   async function change(site, me, k, gone, made, key) {
     if (gone.length || made.length) await together(pool, async run => {
       for (const id of gone) await mench.takeBack(run, site.id, me.id, id);
@@ -81,7 +81,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
        own   an app's own settings begin as what every app is given (on), or end (off), and it is then given what every app is: { key, on } */
   async function set(site, me, body) {
     onSite(me);
-    const k = await ready(), key = await keyFor(me, body), now = await settings(me, k, key), done = async (chains, what) => { if (chains) log('member ' + me.id + ' set what ' + (key ? 'one app outside Mench is' : 'apps outside Mench are') + ' given: ' + what); return { ok: true, chains }; };
+    const k = await ready(), key = await keyFor(me, body), now = await settings(me, k, key), done = async (interactions, what) => { if (interactions) log('member ' + me.id + ' set what ' + (key ? 'one app outside Mench is' : 'apps outside Mench are') + ' given: ' + what); return { ok: true, interactions }; };
     if (body.do === 'own') {
       if (!key || !!body.on === now.own) return done(0, '');
       return body.on ? done(await change(site, me, k, [], [k.app, ...now.on.keys()], key), 'settings of its own') : done(await change(site, me, k, [...now.marks, ...[...now.on.values()].flat()], [], key), 'as every app');
@@ -143,7 +143,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
     const at = new Map((await context.readEntities(rows.map(r => waitsFor(r.value)).filter(Boolean), N(me.id))).map(u => [u.id, u]));
     return rows.map(r => { const u = at.get(waitsFor(r.value)); return { id: N(r.id), intent: r.hashtag, body: r.body, text: String(r.body).split('\n')[0].replace(/\u2060/g, ''), of: u ? { id: u.id, handle: u.handle, name: u.name } : null }; });
   }
-  // Yes: the line becomes an intent about its entity. No: it is taken off the ledger, asked once more
+  // Yes: the line becomes an intent about its entity. No: it is taken off Mench, asked once more
   async function decide(site, me, body) {
     onSite(me); const k = await ready(), tag = String(body.intent || '').replace(/^#/, '').toLowerCase(), w = (await waiting(me, k)).find(x => x.intent.toLowerCase() === tag);
     if (!w) throw new Say(Sx('SayThatLineNoLongerWaits', "That line no longer waits"));

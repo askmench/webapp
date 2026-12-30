@@ -54,7 +54,7 @@ function page(d) {
   });
   await test('the page is sent with the tree in words, the prices as Mench has them, and what connects in the order the tree names the groups', async () => {
     const ids = { geniefinishesthejob: 5 }, rows = { entities: [...NOW].map(([h], i) => ({ id: 100 + i, handle: h })) }, asked = [];
-    const born = require('../born'), mench = require('../ledger'), was = [born.intentsOf, born.idsOf, mench.intents, mench.entities, mench.links];
+    const born = require('../born'), mench = require('../interactions'), was = [born.intentsOf, born.idsOf, mench.intents, mench.entities, mench.links];
     try {
       born.intentsOf = async () => new Map([['geniefinishesthejob', ids.geniefinishesthejob]]); mench.intents = async () => [{ hashtag: 'Pitch' }];
       const all = { ...make.PARTS, ...make.MARKS }, at = {}; for (const [k, h] of Object.entries(all)) { const i = [...NOW.values()].indexOf(k); at[h.toLowerCase()] = i < 0 ? 0 : 100 + i; } at.geniecommissionrate = 7; at.typicalpropertymanagerfee = 8;

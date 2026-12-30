@@ -142,7 +142,7 @@
     const r = await ask('/api/genieai/tells?space=' + encodeURIComponent(space));
     const now = $('gatells');
     if (!now || !ga.data || ga.data.space !== space) return;
-    // what it tells in every space, each field under who is told: changed on the ledger, by whoever may
+    // what it tells in every space, each field under who is told: changed on Mench, by whoever may
     const always = $('gaalways'), names = new Map(GA_TIERS());
     if (always && r && r.always) always.innerHTML = '<ul class="gatells">' + r.always.map(a => '<li><span><b>' + esc(names.get(a.tier) || '') + '</b><small>' + (a.tier === 'near' ? Hx('SayFromDaysBefore774v', "From {} days before", n(r.near)) + ' · ' : '') + esc(a.fields.join(', ')) + '</small></span>'
       + (r.sets && a.handle ? '<a class="btn ghost small" href="/@' + esc(a.handle) + '">' + Hx('SayChange', "Change") + '</a>' : '') + '</li>').join('') + '</ul>';

@@ -1,6 +1,6 @@
 // App 20382 on mench.com: Whatsapp (@Whatsapp). WhatsApp, the second messaging app Connectors speaks to (apps/3900164.js): Meta's
 // WhatsApp Business Platform, asked through its Cloud API. Like apps/43017.js, this file knows how to ask one service and nothing
-// about the ledger: the three answers are handed in, and apps/3900164.js keeps them on the connection as private values.
+// about Mench: the three answers are handed in, and apps/3900164.js keeps them on the connection as private values.
 //
 //   What it is     a business's own number on WhatsApp. People write to it; the business answers. An account (a
 //                  "WhatsApp Business Account") holds one number or several
@@ -35,7 +35,7 @@
 //   recipient_id, recipient_user_id, errors }] }
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -150,7 +150,7 @@ function told(e) {
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSION, gap = 40, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
 
-  // What a member is asked for, by the handle the field was born with on the ledger.
+  // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'waba', born: 'PMSAccountID' }, { key: 'token', born: 'PMSPersonalToken', secret: true }, { key: 'secret', born: 'PMSAPISecret', secret: true }];
   const looksRight = c => !idOf(String(c.waba || '').trim()) ? Sx('SayThatDoesNotLookLikeAWhatsAppBusinessAccountI2zv9', "That does not look like {a WhatsApp} Business Account ID: it is a number")
     : !/^[A-Za-z0-9_|.-]{40,400}$/.test(String(c.token || '').trim()) ? Sx('SayThatDoesNotLookLikeAMetaAccessToken9bbc', "That does not look like {a Meta} access token")
@@ -238,7 +238,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
   const sends = { PhoneNumbers: true, PMSWhatsApp: true };
   return { born: 'WhatsApp', get who() { return Sx('SayWhatsApp7zy8', "{WhatsApp}"); }, asks, looksRight, issue, keyed: true, lines: 'whatsapp', sends, open, account, kinds,
     get steps() { return [Sx('SayOpenWhatsAppManagerAndCopyTheWhatsAppBusines99rc', "Open {WhatsApp} Manager, and copy the {WhatsApp} Business Account ID"), Sx('SayInTheBusinessSettingsMakeASystemUserWithAPer2mcn', "In the business settings, make a system user with a permanent token allowed whatsapp_business_messaging and whatsapp_business_management. Its {Meta} app has to be subscribed to the account, with the field messages of its {WhatsApp} webhooks on. The app secret is under that app's basic settings.")]; },
-    get where() { return Sx('SayFromMetaTheWhatsAppBusinessAccountIDWhatsApp2j5t', "From {Meta}: the {WhatsApp} Business Account ID ({WhatsApp} Manager), a permanent access token of a system user allowed whatsapp_business_messaging and whatsapp_business_management, and the app secret of the {Meta} app that token belongs to. That app must be subscribed to the account, with the {messages} field switched on under its {WhatsApp} webhooks. Connecting changes nothing at {Meta}. {WhatsApp} gives no history: a chat is written once its number is answered on {Mench}, so give {Phone Numbers} read and write, then switch the number over. Give {WhatsApp Chats} read and write to answer from {Messages} or by its AI assistant."); } };      // read when it is shown, so it follows the ledger
+    get where() { return Sx('SayFromMetaTheWhatsAppBusinessAccountIDWhatsApp2j5t', "From {Meta}: the {WhatsApp} Business Account ID ({WhatsApp} Manager), a permanent access token of a system user allowed whatsapp_business_messaging and whatsapp_business_management, and the app secret of the {Meta} app that token belongs to. That app must be subscribed to the account, with the {messages} field switched on under its {WhatsApp} webhooks. Connecting changes nothing at {Meta}. {WhatsApp} gives no history: a chat is written once its number is answered on {Mench}, so give {Phone Numbers} read and write, then switch the number over. Give {WhatsApp Chats} read and write to answer from {Messages} or by its AI assistant."); } };      // read when it is shown, so it follows Mench
 };
 module.exports.number = number;
 module.exports.taken = taken;

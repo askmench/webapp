@@ -1,6 +1,6 @@
 // App 7930782 on mench.com: Reconciliation. What the words of a bank mean: who paid a deposit, and which column of a spreadsheet is which. What Mench is, in full: https://mench.com/about
 'use strict';
-/* A bank says who paid in words of its own ("AIRBNB PAYMENTS 4977"), and a spreadsheet names its columns. What they mean is said by one skill on the ledger, #KnowWhatABankStatementSays: whoever adds a
+/* A bank says who paid in words of its own ("AIRBNB PAYMENTS 4977"), and a spreadsheet names its columns. What they mean is said by one skill on Mench, #KnowWhatABankStatementSays: whoever adds a
    word there teaches every account connected to Mench (theirwords.js). What brings in transactions reads them here: Google Drive (apps/20144.js), Plaid (apps/7930792.js) and the app itself. */
 const words = require('../theirwords').of('KnowWhatABankStatementSays', { means: { tab: 'the tab of the transactions' }, which: { payer: 'paid by', column: 'the column of' } });
 const { keyBorn } = require('./3900164.pmsmodel'), crypto = require('crypto');

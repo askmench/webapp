@@ -1,10 +1,10 @@
 // Several AI models at one intent: a team (@AITeam), a step of a workflow (workflow.js), a ranking (@AIRanking). What Mench is, in full: https://mench.com/about
 'use strict';
 /* Each is a run: more than one answer, asked in turn or at once, and what comes of them together. One answer is ai.js's, and is asked for here as anybody asks for it
-   (answer). The rules of a ranking, which read no ledger, are rank.js. */
-const mench = require('./ledger');
+   (answer). The rules of a ranking, which reads nothing of Mench, are rank.js. */
+const mench = require('./interactions');
 const Sx = require('./say');
-const ledgerOrder = require('./ledgerorder');
+const listOrder = require('./listorder');
 const { idsOf } = require('./born'), harness = require('./harness'), ranking = require('./rank'), route = require('./apps/5705432');
 const { SAID, ASKS } = require('./tally'), { ALLOWS } = require('./aimakers'), { INCLUDE, PIN_ENTITY, NEXT, REPLY, LISTED_INTENT: LISTED } = require('./ids');
 const HOUR = require('./numbers')({ answers: 'AIAnswersAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], MENTION_KIND = 'mentions', N = Number;
@@ -43,10 +43,10 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
      itself is answered with every part's answer in view: by the AI app the intent names beside @AITeam, or the model the
      rules choose. Nothing is asked of a model to split the work or to choose who does what: the parts are the intents the
      member's intent leads to, and the choosing is the router's. Every answer says what it took and that it is a team's,
-     on its own intent, so the whole run is read back from the ledger like any other. */
+     on its own intent, so the whole run is read back from Mench like any other. */
   // the parts of an intent: the intents it leads to that everybody who reads the answer may read, in its order (to: the intent the answer goes to, where a reply set a workflow off)
   async function teamParts(me, p, to = p) {
-    const rows = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.creator', ledgerOrder.LEADS('l'), 60), may = await readers.tells(await readers.everyone({ id: to.id }), [p.id, ...rows.map(r => r.id)]);
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.creator', listOrder.LEADS('l'), 60), may = await readers.tells(await readers.everyone({ id: to.id }), [p.id, ...rows.map(r => r.id)]);
     if (to !== p && !may.has(N(p.id))) return [];
     const out = [];
     for (const r of rows.filter(x => may.has(N(x.id))).slice(0, ALLOWS.parts)) { const body = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (body !== null && body !== undefined) out.push({ id: N(r.id), hashtag: r.hashtag, body: String(body), creator: N(r.creator) }); }
@@ -135,9 +135,8 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
   const agentsOut = pms ? require('./apps/5707369.a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), standsNow: (...a) => standsNow(...a), marks: () => marks(),
     guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => asked(me.id, HOUR.answers), openBody }) : null;
   /* ---------- a ranking: @AIRanking ----------
-     "Because all these different models are trying to rank the same eight products, one of them would first go and
-     create these eight products on the Mench chain as entities... What we don't want to happen is that they each go and,
-     at the same time, create different entities for the same vacuum."
+     Where several models rank the same eight products, one of them goes first and makes the eight entities on Mench: were each to
+     do it at the same time, one vacuum would come to be several entities.
      An intent that references @AIRanking is answered in order (rank.js says what each intent holds). That reference is the one
      thing that asks for a ranking. "This arbitrary assignment of logic is frowned upon within the Mench protocol because
      everything needs to be defined by either a Mench entity or an intent ... every time that special entity is referenced, the
@@ -171,7 +170,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
   const noNames = async () => new Set([...await settings(), ...(await apps()).filter(a => !a.service).map(a => a.id)]);
   const fine = async ids => { const all = await apps(), own = new Set(all.filter(a => a.service).map(a => a.id)); return new Set([...ids.filter(id => own.has(N(id))), ...(await writersOf(ids, all)).map(w => w.id)]); };
   // The things of a list, each as an entity: found again, or made (things.js), written by the model that listed it. Somebody the intent
-  // references itself may be ranked too. Under the ledger's writer lock, so two lists written at the same moment never make the same thing twice.
+  // references itself may be ranked too. Under the writer lock, so two lists written at the same moment never make the same thing twice.
   async function thingsMade(site, me, by, p, list) {
     const at = await idsOf(q, [harness.BORN.things]), under = at[harness.BORN.things];
     if (!under || !things) return null;
@@ -184,7 +183,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
       const made = out.filter(x => x.made).length; return { things: out, made, found: out.length - made };
     });
   }
-  // The table of a ranking, read from the ledger (rank.js). For an intent: the list among its replies (the newest reply that
+  // The table of a ranking, read from Mench (rank.js). For an intent: the list among its replies (the newest reply that
   // references @RankedThings), the things it lists (the entities it references between @RankedThings and @AIRanking, each
   // with the rest of its line), and every later reply that gives two or more of those things a place: a column each,
   // the newest of each writer, a person's as much as a model's. Only the replies this reader may open. Null where the
@@ -207,7 +206,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
       ORDER BY a.id`, [intentId, REPLY, LIMITS, mine]);
     if (!replies.length) return null;
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id);
-    const refs = await mench.links(q, { intent_in: replies.map(r => r.id), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, type: kinds }, 'l.intent_in, l.entity_in, l.value', `l.intent_in, ${ledgerOrder.LEADS('l')}`);
+    const refs = await mench.links(q, { intent_in: replies.map(r => r.id), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, type: kinds }, 'l.intent_in, l.entity_in, l.value', `l.intent_in, ${listOrder.LEADS('l')}`);
     const of = id => refs.filter(r => N(r.intent_in) === N(id)), lists = replies.filter(r => of(r.id).some(x => N(x.entity_in) === ids.things));
     const L = lists[lists.length - 1];
     if (!L) return null;
@@ -248,7 +247,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
       things: t.things.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, facts: x.facts, ranks: x.ranks, count: x.count, mean: x.mean === null ? null : ranking.meanSays(x.mean), place: x.place })) };
   }
   // who goes first: { r: the one of those asked, why: 'only' | 'named' | 'chosen' | 'best', next: the rest of those asked, best scored first }
-  // (the scores are those All Models adds up from the ledger; of equals, and where nothing is scored, the first asked comes first)
+  // (the scores are those All Models adds up from Mench; of equals, and where nothing is scored, the first asked comes first)
   async function rankLead(me, f, ready, firstNamed, set, shared) {
     if (ready.length === 1) return { r: ready[0], why: 'only', next: [] };
     const cands = await candidates(me, f, new Set(), shared).catch(() => []), scoreOf = r => { const c = cands.find(x => x.app === r.app.id && x.h.model === r.h.model); return c && c.score !== null && c.score !== undefined ? N(c.score) : -1; };

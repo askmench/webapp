@@ -1,5 +1,5 @@
 // fieldlines.js: the fields of an intent. What a value has to be, what the page is told of each line, and one line changed where it stands and nothing besides.
-// With a scratch PostgreSQL database named in MENCH_TEST_PG, a change is made on a real ledger. What Mench is, in full: https://mench.com/about
+// With a scratch PostgreSQL database named in MENCH_TEST_PG, a change is made on a real database. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), make = require('./fieldlines'), { fits, told, without } = make;
 let passed = 0; const waiting = [], test = (name, fn) => waiting.push([name, fn]);
@@ -34,7 +34,7 @@ test('a line taken out leaves no hole', () => {
   assert.strictEqual(without(['A', '', '@1', '', 'B'], 2), 'A\n\nB'); assert.strictEqual(without(['A', '', '@1'], 2), 'A');
 });
 
-if (process.env.MENCH_TEST_PG) test('on a ledger: one line changes, by whoever wrote the intent or runs it, and nothing besides', async () => {
+if (process.env.MENCH_TEST_PG) test('on a Mench: one line changes, by whoever wrote the intent or runs it, and nothing besides', async () => {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), ID = require('./ids'), born = require('./born'), pub = require('./publish'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
@@ -59,16 +59,16 @@ if (process.env.MENCH_TEST_PG) test('on a ledger: one line changes, by whoever w
     const made = await pub.writeOne(q, { site, me: ann, text: 'A seat for the evening\nBring a jacket.\n\n@DueDate 2026-12-31 17:00\n@CanadianDollars\n@Price 1130\n@Required\n@Site https://a.example.com\n@Site https://b.example.com\n@Minutes 90 @Cy\n_@Bo' }), tag = made.hashtag;
     const does = (me, body) => fields.change(site, me, { intent: tag, nth: 0, was: '', ...body }).then(r => r, e => ({ no: e.message })), rows = async () => (await words(made.id)).split('\n'), row = (await of(made.id)), mine = async me => [...await fields.theirs(me, [row], r => r.body, new Set())].length;
     assert.deepStrictEqual([await mine(ann), await mine(bo), await mine(cy), await mine(null), await mine({ ...ann, viaKey: true })], [1, 1, 0, 0, 0], 'its writer, and whom it names as its admin');
-    const day = await does(ann, { field: 'DueDate', was: '2026-12-31 17:00', value: '2027-01-02 09:30' }); assert.deepStrictEqual([day.ok, day.chains, (await rows())[3]], [true, 2, '@DueDate 2027-01-02 09:30'], 'the words, and the one link that says it');
-    assert.strictEqual((await does(ann, { field: 'duedate', was: '2027-01-02 09:30', value: '2027-01-02 09:30' })).chains, 0, 'the same again writes nothing');
+    const day = await does(ann, { field: 'DueDate', was: '2026-12-31 17:00', value: '2027-01-02 09:30' }); assert.deepStrictEqual([day.ok, day.interactions, (await rows())[3]], [true, 2, '@DueDate 2027-01-02 09:30'], 'the words, and the one link that says it');
+    assert.strictEqual((await does(ann, { field: 'duedate', was: '2027-01-02 09:30', value: '2027-01-02 09:30' })).interactions, 0, 'the same again writes nothing');
     const late = await does(ann, { field: 'DueDate', was: '2026-12-31 17:00', value: '2027-03-01' }); assert.ok(late.ok === false && late.stale && late.now.text.includes('2027-01-02 09:30'), 'it says something else by now: it is told how it stands');
     const run = await does(bo, { field: 'Price', was: '1130', value: '1,250' }); assert.deepStrictEqual([run.ok, (await rows())[5], asked[asked.length - 1]], [true, '@Price 1250', [H.Bo, true]], 'whoever runs it changes it, as themselves');
-    assert.strictEqual(N((await q('SELECT creator FROM mench.chains WHERE intent_in = $1 ORDER BY id DESC LIMIT 1', [made.id]))[0].creator), H.Bo);
+    assert.strictEqual(N((await q('SELECT creator FROM mench.interactions WHERE intent_in = $1 ORDER BY id DESC LIMIT 1', [made.id]))[0].creator), H.Bo);
     for (const who of [cy, null]) assert.ok((await does(who, { field: 'Price', was: '1250', value: '1' })).no);
     const two = await does(ann, { field: 'Site', nth: 1, was: 'https://b.example.com', value: 'https://c.example.com' }); assert.ok(two.ok); assert.deepStrictEqual((await rows()).slice(7, 9), ['@Site https://a.example.com', '@Site https://c.example.com'], 'the second of two');
     const cur = await does(ann, { field: 'CanadianDollars', to: 'USDollars' }); assert.ok(cur.ok); assert.strictEqual((await rows())[4], '@USDollars');
     const off = await does(ann, { field: 'Required', gone: true }); assert.deepStrictEqual([off.ok, off.at, (await rows()).includes('@Required')], [true, 6, false]);
-    const on = await does(ann, { field: 'Required', on: off.at }); assert.deepStrictEqual([on.ok, (await rows())[6]], [true, '@Required'], 'back where it stood'); assert.strictEqual((await does(ann, { field: 'Required', on: 1 })).chains, 0, 'on already');
+    const on = await does(ann, { field: 'Required', on: off.at }); assert.deepStrictEqual([on.ok, (await rows())[6]], [true, '@Required'], 'back where it stood'); assert.strictEqual((await does(ann, { field: 'Required', on: 1 })).interactions, 0, 'on already');
     const whole = await words(made.id);
     for (const [body, why] of [[{ field: 'DueDate', was: '2027-01-02 09:30', value: 'tomorrow' }, /is a day/], [{ field: 'Minutes', was: '90 @Cy', value: '80' }, /names more/], [{ field: 'Site', was: 'https://a.example.com', value: 'https://a.example.com/ @Cy' }, /web address/], [{ field: 'Ann', value: 'x' }, /no field/],
       [{ field: 'USDollars', to: 'Required' }, /Nothing was changed/], [{ field: 'USDollars', value: 'x' }, /Nothing was changed/], [{ field: 'DueDate', on: 2 }, /Nothing was changed/]]) assert.ok(why.test((await does(ann, body)).no || ''), JSON.stringify(body));
@@ -85,9 +85,9 @@ if (process.env.MENCH_TEST_PG) test('on a ledger: one line changes, by whoever w
     const post = await pub.writeOne(q, { site, me: ann, text: 'Fifth of all', hashtag: 'Post5' }), old = N((await q('SELECT mench.append(12274, $1, 12273, p_value => $2) AS id', [H.Ann, '#Atlas\nAtlas #Post5 in July, #NotYetThere\nwith @Cy\n@' + H.Price + ' 130\n@' + H.CanadianDollars + '\n@' + H.Required]))[0].id);
     for (const [e, num, v] of [[H.Bo, 9, null], [H.Price, 4, '130'], [H.CanadianDollars, 7, null], [H.Required, 8, null]]) await q('SELECT mench.append(12274, $1, 31835, p_entity_in => $2, p_intent_in => $3, p_num => $4, p_value => $5)', [H.Ann, e, old, num, v]);
     const links = async () => (await q('SELECT entity_in, intent_out, num, value FROM mench.links WHERE intent_in = $1 ORDER BY num', [old])).map(l => [handles.get(String(l.entity_in)) || '#' + l.intent_out, N(l.num), l.value]), atlas = (me, body) => fields.change(site, me, { intent: 'Atlas', nth: 0, was: '', ...body });
-    const cost = await atlas(ann, { field: 'Price', was: '130', value: '140' }); assert.deepStrictEqual([cost.ok, cost.chains, await links()], [true, 2, [['Price', 4, '140'], ['CanadianDollars', 7, null], ['Required', 8, null], ['Bo', 9, null]]], 'only the link of that line, in its place');
+    const cost = await atlas(ann, { field: 'Price', was: '130', value: '140' }); assert.deepStrictEqual([cost.ok, cost.interactions, await links()], [true, 2, [['Price', 4, '140'], ['CanadianDollars', 7, null], ['Required', 8, null], ['Bo', 9, null]]], 'only the link of that line, in its place');
     assert.strictEqual((await of(old)).body, 'Atlas #Post5 in July, #NotYetThere\nwith @Cy\n@' + H.Price + ' 140\n@' + H.CanadianDollars + '\n@' + H.Required, 'its words stay words'); assert.strictEqual((await q("SELECT 1 FROM mench.intents WHERE hashtag = 'NotYetThere'")).length, 0);
-    const none = await atlas(ann, { field: 'Required', gone: true }); assert.deepStrictEqual([none.chains, (await links()).length], [2, 3]); assert.deepStrictEqual([(await atlas(ann, { field: 'CanadianDollars', to: 'USDollars' })).chains, (await links()).map(l => l.slice(0, 2))], [3, [['Price', 4], ['USDollars', 7], ['Bo', 9]]], 'another choice has the place of the one before it');
+    const none = await atlas(ann, { field: 'Required', gone: true }); assert.deepStrictEqual([none.interactions, (await links()).length], [2, 3]); assert.deepStrictEqual([(await atlas(ann, { field: 'CanadianDollars', to: 'USDollars' })).interactions, (await links()).map(l => l.slice(0, 2))], [3, [['Price', 4], ['USDollars', 7], ['Bo', 9]]], 'another choice has the place of the one before it');
     assert.strictEqual((await q('SELECT 1 FROM mench.links WHERE intent_out = $1', [post.id])).length, 0);
     // what an AI model answered, though an administrator may change it in the Editor
     const boss = { id: H.Cy, admin: true }, said = await pub.writeOne(q, { site, me: { id: H.Model }, text: 'Go by train\n@Price 3\n_@Ann' }), answer = [await of(said.id)];

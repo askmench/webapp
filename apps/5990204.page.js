@@ -1,7 +1,7 @@
-  /* Drive: a member's files and the sheets, documents and presentations they opened of an intent, read from the ledger
+  /* Drive: a member's files and the sheets, documents and presentations they opened of an intent, read from Mench
      (apps/5990204.js). An intent opened with one of those apps shows that shortcut under it from then on, for everyone who can
      open the intent; a signed-in member is also offered the ones not opened yet, more quietly, and opening one is what writes it.
-     The apps are named and drawn by their own entities on the ledger. */
+     The apps are named and drawn by their own entities on Mench. */
   const drv = { tab: '', tabs: [] };
   // how an agreement stands for the reader: every one of theirs is in the folder, signed or not
   const drvState = x => x.kind !== 'agreements' || !x.state ? '' : ' · ' + (x.state === 'whole' ? Hx('SaySignedAndComplete', "Signed and complete") : x.state === 'signed' ? Hx('SayYouSignedItTheRestIsStillToGoThrough9cau', "You signed it; the rest is still to go through")
@@ -25,7 +25,7 @@
     const vault = r.tab === 'credentials' ? await get('/api/vault').catch(() => null) : null;
     // Files and folders: the Drive opens on its folders, each with how many it holds, and the newest of everything under
     // them; inside a folder, the way back and that folder's own list in the same rows. The folders are the followers of
-    // @Drive, in their order, each with its own name and picture as the ledger gives them (no folder drawn behind it, no
+    // @Drive, in their order, each with its own name and picture as Mench gives them (no folder drawn behind it, no
     // picture of this code's own)
     const nameOf = t => t.name || t.key, apps = r.tabs.filter(t => !['entities', 'intents', 'files', 'credentials'].includes(t.key)), here = r.tabs.find(t => t.key === r.tab);
     // (the name across the whole box, never cut; under it the folder's icon, then how many it holds)
@@ -54,7 +54,7 @@
     if (!by) { if (say) say.textContent = Tx('SayChooseWhatToOpenItAs299d', "Choose what to open it as."); as.focus(); return; }
     go('/' + by.toLowerCase() + '/' + tag); };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault(); drvOpen(); });
-  /* Adding to Drive: the menu is the folders, the followers of @Drive in their order with the names and pictures the ledger
+  /* Adding to Drive: the menu is the folders, the followers of @Drive in their order with the names and pictures Mench
      gives them, and each starts what makes one of its kind, where that is already made elsewhere on the site:
        an entity          New Entity
        an intent          New Intent
@@ -64,7 +64,7 @@
        an agreement    New Intent with a line that references @AgreementSign, as its form in New Intent writes it
        a sheet, a document, a presentation    New Intent
      and a form, an agreement, a sheet, a document or a presentation opens as that kind as soon as it is published, which is
-     what keeps it in that folder. A folder the ledger adds later starts New Intent. Nothing is written until Publish (or Save). */
+     what keeps it in that folder. A folder Mench adds later starts New Intent. Nothing is written until Publish (or Save). */
   const drvMake = t => {
     const at = '/' + String(t.handle || '').toLowerCase() + '/';
     if (t.key === 'entities') return newEntity(null);

@@ -1,6 +1,6 @@
 // App 42935 on mench.com: Twilio (@twilio).
 // Twilio, the first messaging app Connectors speaks to (apps/3900164.js). Like apps/43017.js, this file knows how to ask one
-// service and nothing about the ledger: the pair is handed in, and apps/3900164.js keeps it as a private value on the connection.
+// service and nothing about Mench: the pair is handed in, and apps/3900164.js keeps it as a private value on the connection.
 //
 //   What it is     a phone service. An account holds phone numbers; a text or a call leaves from one of them and
 //                  arrives at one of them. Nothing here is a listing, a guest or a booking
@@ -38,7 +38,7 @@
 //   followed by every posted name and value, sorted by name; in base64
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -59,7 +59,7 @@ const channel = a => /^whatsapp:/i.test(a) ? Sx('SayWhatsApp7zy8', "{WhatsApp}")
 const hostOf = url => { try { return new URL(String(url)).hostname.toLowerCase().slice(0, 120); } catch (e) { return ''; } };
 const lasted = s => { s = Math.max(0, Math.round(N(s) || 0)); return s >= 3600 ? Sx('SayHMin5qlf', "{} h {} min", Math.floor(s / 3600), Math.floor(s % 3600 / 60)) : s >= 60 ? Sx('SayMinS6f9y', "{} min {} s", Math.floor(s / 60), s % 60) : Sx('SayS4n1c', "{} s", s); };
 const CODE = /^\s*(?:[A-Za-z]{1,3}-)?\d{4,8} is your\b/i;          // a text that opens with a code and says so: "482913 is your sign-in code for Mench"
-// This site's own text with a sign-in code, in the words the ledger has for it today (server.js, loginStart): whoever words it anew hides it as well
+// This site's own text with a sign-in code, in the words Mench has for it today (server.js, loginStart): whoever words it anew hides it as well
 let own = { said: '', re: CODE };
 const isCode = body => {
   const said = Sx('SayIsYourForItExpiresInMinutes8dop', "{} is your {} for {}. It expires in {} minutes.", '\u0001', '\u0001', '\u0001', '\u0001');
@@ -192,7 +192,7 @@ const key = (to, words) => '<Gather numDigits="1" timeout="7" action="' + xml(to
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, mostTexts = 20000, mostCalls = 5000 } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
 
-  // What a member is asked for, by the handle the field was born with on the ledger.
+  // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'sid', born: 'TwilioAccountSID' }, { key: 'token', born: 'TwilioAuthToken', secret: true }];
   const looksRight = c => !/^AC[0-9a-fA-F]{32}$/.test(String(c.sid || '').trim()) ? Sx('SayThatDoesNotLookLikeATwilioAccountSIDItStarts8k2y', "That does not look like {a Twilio} Account SID: it starts with AC and is 34 characters long")
     : !/^[0-9a-zA-Z]{24,64}$/.test(String(c.token || '').trim()) ? Sx('SayThatDoesNotLookLikeATwilioAuthToken0j0n', "That does not look like {a Twilio} Auth Token") : '';
@@ -293,7 +293,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
     return { id: String(a.sid), name: text(a.friendly_name) || String(a.sid), raw: { type: text(a.type) || '' } };
   }
   const sinceOf = ctx => N(ctx && ctx.since) || now() - 86400000;
-  // Every thread with a text or a call since the day the member chose. One the ledger holds as it reads now is not written again.
+  // Every thread with a text or a call since the day the member chose. One Mench holds as it reads now is not written again.
   async function* allThreads(c, ctx) {
     const got = await c.since(sinceOf(ctx));
     let page = [];
@@ -320,7 +320,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
   const pace = { PMSTexts: 1440 };
   return { born: 'twilio', get who() { return Sx('SayTwilio', "{Twilio}"); }, asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll,
     get steps() { return [Sx('SayStayOnTheAccountsFirstPageAtAccountInfo0kbh', "Stay on the account's first page, at Account Info"), Sx('SayCopyTheAccountSIDAndTheAuthTokenConnectingCh4kjw', "Copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}.")]; },
-    get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the {Twilio} Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}. Give {Texts & Calls} read and write to answer from {Messages}, and {Phone Numbers} read and write to switch a number over to {Mench}, which you then do number by number."); } };      // read when it is shown, so it follows the ledger
+    get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the {Twilio} Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}. Give {Texts & Calls} read and write to answer from {Messages}, and {Phone Numbers} read and write to switch a number over to {Mench}, which you then do number by number."); } };      // read when it is shown, so it follows Mench
 };
 module.exports.number = number;
 module.exports.gather = gather;

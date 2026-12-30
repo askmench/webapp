@@ -17,17 +17,17 @@
      ROLE.same('c.value', 'o.value')  as SQL: two values that say the same one of these
      named.marks(value)               whether a value begins with one the site itself writes in a text, named({ … }, { marks: true }): such a line is no words of its writer
 
-   What the ledger's history says is read with `was`, { admin: 'admin' }: the word the same was said by before it had an entity. A chain is never changed, so whoever asks
-   mench.chains what stood there at the time hands it on: named({ … }, { was: { … } }).
+   What Mench's history says is read with `was`, { admin: 'admin' }: the word the same was said by before it had an entity. An interaction is never changed, so whoever asks
+   mench.interactions what stood there at the time hands it on: named({ … }, { was: { … } }).
 
    They stand under @WhatLinksSay, which is one of @ContextEnds: naming one brings no context to an AI model. A new one is laid in tray.js. */
-const born = require('./born'), mench = require('./ledger'), { made } = require('./memory');
+const born = require('./born'), mench = require('./interactions'), { made } = require('./memory');
 const N = Number, low = (/** @type {string} */ h) => String(h).replace(/^@/, '').toLowerCase();
 /** @type {Map<string, string>} */ const asked = new Map();        // every one the code asks for, by the handle it was born with
 /** @type {Set<string>} */ const inTexts = new Set();             // and those of them the site writes in a text by itself
 /** @type {Map<string, { id: number, handle: string, name: string }>} */ let held = new Map();
 const TEST = /\.test\.js$/.test(process.argv[1] || '');
-// in a test, which has no ledger, each has a number of its own, the same each time
+// in a test, which has no database, each has a number of its own, the same each time
 const made$ = (/** @type {string} */ h) => { let n = 7; for (const c of low(h)) n = (n * 31 + c.charCodeAt(0)) % 99999989; return 900000000 + n; };
 const idOf = (/** @type {string} */ h) => (held.get(low(h)) || { id: TEST ? made$(h) : 0 }).id, of$ = (/** @type {string} */ h) => held.get(low(h)) || { handle: h, name: h }, handleOf = (/** @type {string} */ h) => of$(h).handle;
 const lit = (/** @type {string} */ s) => "'" + s.replace(/'/g, "''") + "'";
@@ -36,7 +36,7 @@ const lit = (/** @type {string} */ s) => "'" + s.replace(/'/g, "''") + "'";
     @param {{ was?: Record<string, string>, marks?: boolean }} [more] the word each was said by before; and whether the site writes them in texts @returns {any} */
 function named(which, { was = {}, marks = false } = {}) {
   const keys = Object.keys(which), out = {}; for (const h of Object.values(which)) { asked.set(low(h), h); if (marks) inTexts.add(low(h)); }
-  const some = (/** @type {string[]} */ list) => (list.length ? list : keys), by = (/** @type {string} */ k) => '@' + (idOf(which[k]) || which[k]);      // (one the ledger does not hold is said by its handle, never by a number that is nobody's)
+  const some = (/** @type {string[]} */ list) => (list.length ? list : keys), by = (/** @type {string} */ k) => '@' + (idOf(which[k]) || which[k]);      // (one Mench does not hold is said by its handle, never by a number that is nobody's)
   for (const k of keys) Object.defineProperty(out, k, { enumerable: true, get: () => by(k) });
   const words = (/** @type {string} */ k) => [by(k), ...(was[k] === undefined ? [] : [was[k]])];
   return Object.defineProperties(out, Object.getOwnPropertyDescriptors({
@@ -60,7 +60,7 @@ async function ask(q) {
   const ids = Object.entries(await born.idsOf(q, [...asked.values()])), now = new Map((ids.length ? await mench.entities(q, { id: ids.map(([, id]) => N(id)) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map((/** @type {any} */ u) => [N(u.id), u]));
   return new Map(ids.filter(([, id]) => now.has(N(id))).map(([h, id]) => [h, { id: N(id), handle: now.get(N(id)).handle, name: now.get(N(id)).name }]));
 }
-/** Read them, or take them as they are kept: asked of the database again only once a chain changed one of them. @param {Mench.Query} q */
+/** Read them, or take them as they are kept: asked of the database again only once an interaction changed one of them. @param {Mench.Query} q */
 async function look(q) { const got = await made('what links say by an entity, ' + asked.size + ' of them', () => ask(q)); for (const [h, u] of got) held.set(h, u); return state(); }
 /** @param {any} value */
 const marks = value => { const m = /^@(\d+)(?=\s|$)/.exec(String(value ?? '')); return !!m && [...inTexts].some(h => idOf(h) === N(m[1])); };

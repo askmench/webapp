@@ -1,8 +1,8 @@
 // App 3897349 on mench.com: Feed (@feed).
 // What a member sees first: the intents of the entities they follow and what is followed most, each with why it is there.
 'use strict';
-const mench = require('../ledger');
-const born = require('../born'), entities = require('../entities'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
+const mench = require('../interactions');
+const born = require('../born'), entities = require('../entities'), listOrder = require('../listorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
 const { PIN_ENTITY } = require('../ids');
 const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove' });
 const Sx = require('../say');
@@ -38,8 +38,8 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   const MEANT = `(l.type <> ${social.TYPE.repost} OR l.creator = l.entity_in)`;      // of the pins only a member's own: a repost (social.js)
   let feedPool = { at: 0, rows: null };                         // the intents the feed may show, with their worth: see api.timeline
   const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
-  // What is trending is worked out from the chains of the last hours (@HoursThatMakeATrend: a day), which takes several seconds on a ledger of production's size
-  // (imports write many chains a day). So a reader never waits for it twice: what was found last time is shown at once, and
+  // What is trending is worked out from the interactions of the last hours (@HoursThatMakeATrend: a day), which takes several seconds on a Mench of production's size
+  // (imports write many interactions a day). So a reader never waits for it twice: what was found last time is shown at once, and
   // once that is two minutes old it is worked out again behind the answer, once for a site however many ask at that moment.
   // Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself.
   const trendMemo = new Map(), trendBusy = new Map();
@@ -53,10 +53,10 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     }
     return filterTrend(memo || await trendBusy.get(site.id), hiddenFrom);
   }
-  // What counts, and how much one of each is worth, is a list on the ledger (@WhatMakesAnIntentTrend): the types of link under it, each with a number
+  // What counts, and how much one of each is worth, is a list on Mench (@WhatMakesAnIntentTrend): the types of link under it, each with a number
   async function trendFresh(site) {
     const list = await born.idOf(q, 'WhatMakesAnIntentTrend'), W8 = new Map((await entities.under(q, list)).map(x => [x.id, Number(x.value)]).filter(([, n]) => n > 0)), since = `c.time > now() - interval '${Number(TREND.hours)} hours'`;
-    const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.type, count(*) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id
+    const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.type, count(*) AS n FROM mench.interactions c JOIN mench.links l ON l.id = c.id
         WHERE ${since} AND l.type = ANY($1) AND ${MEANT} AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)${own ? ' AND c.domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
     let rows = await read(true);
     if (new Set(rows.map(r => r.intent)).size < 8) rows = await read(false);
@@ -68,7 +68,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()], out]) : [];
     const intents = ok.map(r => ({ id: Number(r.id), by: Number(r.creator), n: score.get(Number(r.id)) })).sort((a, b) => b.n - a.n || b.id - a.id).slice(0, 400);
     // the hashtags referenced most, by intents anybody can read: what somebody wrote for a few does not show in a number either
-    const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.intent_in) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id JOIN mench.intents p ON p.id = l.intent_out JOIN mench.intents b ON b.id = l.intent_in
+    const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.intent_in) AS n FROM mench.interactions c JOIN mench.links l ON l.id = c.id JOIN mench.intents p ON p.id = l.intent_out JOIN mench.intents b ON b.id = l.intent_in
         WHERE ${since} AND l.entity_out IS NULL AND l.intent_in <> l.intent_out AND ${['p', 'b'].map(x => IS_OPEN(x, '$1') + ' AND ' + TELLS(x, '$2')).join(' AND ')}
         GROUP BY 1, 2 HAVING count(DISTINCT l.intent_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS, out]).catch(e => { console.error('[trending] the hashtags were not read: ' + (e && e.message)); return []; });
     const fresh = { at: Date.now(), intents, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
@@ -116,9 +116,9 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   // A home feed: the intents the site pins, the intents those lead to, and on the home site the intents that mention @start,
   // newest first. That last list goes on in batches: `more` is where the next batch starts, and `before` asks for it.
   async function feed(site, before) {
-    const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as the ledger says a page is (@ItemsPerPage)
+    const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as Mench says a page is (@ItemsPerPage)
     const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $1 AND l.entity_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id DESC LIMIT 10`, [T.pin, site.id, LIMITS]);
-    const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $1 AND l.intent_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.intent_in, ${ledgerOrder.LEADS('l')} LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
+    const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $1 AND l.intent_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.intent_in, ${listOrder.LEADS('l')} LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
     const top = [...pinned, ...led].map(x => x.id);
     const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.intents p
       WHERE p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in IS NOT NULL) AND NOT p.id = ANY($4) AND ${OPEN.replace('$L', '$3')}${paging ? ' AND p.id < $5' : ''}
@@ -127,9 +127,9 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const seen = new Set(), all = (paging ? batch : [...pinned, ...led, ...batch]).filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
     return { intents: await present(all), more };
   }
-  // The feed (@feed): intents from across the ledger, one after another, in the two lists the ledger places under it.
+  // The feed (@feed): intents from across Mench, one after another, in the two lists Mench places under it.
   //
-  // For You is ranked for the reader from what the ledger itself holds; no outside service and no AI is asked.
+  // For You is ranked for the reader from what Mench itself holds; no outside service and no AI is asked.
   //   What may be shown: an open intent that stands on its own, so not an answer to another intent, and not a step inside
   //   its author's own sequence (the intent that starts the sequence stands for it).
   //   Its score: how people responded (likes, saves and replies, and how many of those who saw it did so), how new it is
@@ -144,7 +144,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   // Following is the intents of the entities the member follows, newest first, by the same rule of what may be shown.
   //
   // An intent shown here is a card like any other on the site: when it comes on screen the page writes the member's View
-  // Intent (see social.seen), the same chain an intent's own page and a walk write, so an intent's views add up wherever it was seen.
+  // Intent (see social.seen), the same interaction an intent's own page and a walk write, so an intent's views add up wherever it was seen.
   async function timeline(site, me, arg) {
     const { words, perPage: PER } = await legend(), N = Number;
     const feedEntity = words.feed, listed = feedEntity ? (await under(feedEntity.id)).map(x => x.id) : [];
@@ -199,7 +199,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     // apart from any reader: the first one waits for it, after that the list is read again in the background when it
     // is two minutes old, and readers are given the one there is meanwhile.
     const readPool = async () => ({ at: Date.now(), rows: (await q(`SELECT p.id, p.creator, p.stats, length(p.body) AS len,
-        extract(epoch FROM (SELECT c.time FROM mench.chains c WHERE c.id = p.id)) AS at,
+        extract(epoch FROM (SELECT c.time FROM mench.interactions c WHERE c.id = p.id)) AS at,
         EXISTS (SELECT 1 FROM mench.links m JOIN mench.entities f ON f.id = m.entity_in WHERE m.intent_in = p.id AND m.type = ${T.mention} AND m.entity_out IS NULL AND m.intent_out IS NULL AND f.cover ~ '^https://') AS media,
         EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.type = ${T.mention} AND m.entity_in = ${T.startEntity} AND m.entity_out IS NULL AND m.intent_out IS NULL) AS starts
       FROM mench.intents p WHERE ${ALONE} AND ${TELLS('p', '$3')} ORDER BY p.id DESC LIMIT 30000`, [LIMITS, REPLIES, await leftOut()])).map(r => {

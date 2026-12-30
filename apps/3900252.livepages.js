@@ -14,7 +14,7 @@
 //                sent on to its search, with closed_msg in the address
 //   Vrbo         "guest_rating": 4.6, "guest_rating_count": 4, written escaped inside its page's data, out of 10
 'use strict';
-const Sx = require('../say');                                  // why a page was not read: a text on the ledger
+const Sx = require('../say');                                  // why a page was not read: a text on Mench
 const { means } = require('../theirwords'), N = Number;
 const UA = 'Mozilla/5.0 (compatible; MenchLiveRatings/1.0; +https://mench.com)';
 const READS = require('../numbers')({ most: ['LargestPageOfABookingSiteInMB', 1000000] });                                        // the most of a page that is read

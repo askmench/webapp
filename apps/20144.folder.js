@@ -14,7 +14,7 @@
 //   GET /files/{id}/export?mimeType=                                        a document, a presentation or a spreadsheet of Google's as another kind of file, of 10 MB at the most
 //   GET /files/{id}?alt=media                                               any other file, as it is
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto'), { PmsError } = require('./43017'), readFile = require('./7694820.read');
 const MOST = require('../numbers')({ folders: 'FoldersOfADriveLookedIn', file: ['LargestFileOfAFolderInMB', 1048576], every: ['MinutesBetweenLooksAtAFolder', 60000] });
 const BASE = 'https://www.googleapis.com/drive/v3', SCOPE = 'https://www.googleapis.com/auth/drive.readonly', AT_ONCE = 25, N = Number;

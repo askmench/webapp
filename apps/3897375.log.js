@@ -1,6 +1,6 @@
 // App 3897375 on mench.com: Tasks (@tasks). What happened to a task, from its first word to now.  What Mench is, in full: https://mench.com/about
 'use strict';
-/* Nothing is written to keep this. Every change of a task is a chain, and a chain is never written over, so the whole of it is read from the chains themselves, each with who wrote it and when:
+/* Nothing is written to keep this. Every change of a task is an interaction, and an interaction is never written over, so the whole of it is read from the interactions themselves, each with who wrote it and when:
 
      made, changed   a version of its intent, and the references that came and went with it: whom it was given to and who was taken off it, when it is due and when it may start, what it
                      pays, its space, who reads it, its steps, what it names, its title and its words
@@ -9,8 +9,8 @@
      time            a stretch of time that was written by hand, put right or taken away, and one that ended with no status set, because its member went on with another task
      shelf           put away, and brought back
 
-   A change of an intent is its version and, right behind it, the links that came with it (publish.js). Each chain has a moment of its own, so what follows a version within SOON is of that change. */
-const { INTENT, VOID, INCLUDE, NEXT, LISTED_INTENT: LISTED } = require('../ids'), mench = require('../ledger'), given = require('../given'), { ANSWERS } = require('../readers');
+   A change of an intent is its version and, right behind it, the links that came with it (publish.js). Each interaction has a moment of its own, so what follows a version within SOON is of that change. */
+const { INTENT, REMOVAL, INCLUDE, NEXT, LISTED_INTENT: LISTED } = require('../ids'), mench = require('../interactions'), given = require('../given'), { ANSWERS } = require('../readers');
 const N = Number, SOON = 5000, ms = t => Date.parse(t), near = (a, b) => Math.abs(ms(a) - ms(b)) < SOON;      // thousandths of a second
 const REF = /^\s*[-+!?:;.,|=_~^*]{0,2}[@#]\d+(\s.*)?$/;      // a line of an intent as Mench keeps it (every name by its number) that opens with a reference
 
@@ -19,7 +19,7 @@ const REF = /^\s*[-+!?:;.,|=_~^*]{0,2}[@#]\d+(\s.*)?$/;      // a line of an int
     @param {{ type: any, e: any, p: any, value: any, wType: any, wE: any, wP: any, was: any }[]} rows */
 function turned(rows, means) {
   const came = new Map(), went = new Map(), put = (to, said) => { for (const x of said) to.set(x.slice(0, 3).join(' '), x); };
-  for (const r of rows) { if (N(r.type) !== VOID) put(came, means({ type: N(r.type), e: N(r.e), p: N(r.p), value: r.value })); if (r.wType) put(went, means({ type: N(r.wType), e: N(r.wE), p: N(r.wP), value: r.was })); }
+  for (const r of rows) { if (N(r.type) !== REMOVAL) put(came, means({ type: N(r.type), e: N(r.e), p: N(r.p), value: r.value })); if (r.wType) put(went, means({ type: N(r.wType), e: N(r.wE), p: N(r.wP), value: r.was })); }
   for (const key of [...came.keys()]) if (went.delete(key)) came.delete(key);
   const out = {};
   for (const [list, on] of [[went, false], [came, true]]) for (const [kind, id, value, told] of list.values()) {
@@ -37,18 +37,18 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
   return async function log({ id, k, subs, fields, opens }) {
     const types = (await pub.types(q)).refIds, states = k.stateIds;
     const REFS = a => `${a}.entity_out IS NULL AND ${a}.type = ANY($2::bigint[]) AND num_nonnulls(${a}.entity_in, ${a}.intent_out) = 1`;
-    // a status was a type of its own once: such a chain says it by its type, unless it was written again as one on a list, with the time it had
-    const STATE = `CASE WHEN c.type = ${LISTED} THEN c.entity_out ELSE c.type END AS state`, SET = `((c.type = ${LISTED} AND c.entity_out = ANY($2::bigint[])) OR (c.type = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id AND v.type = ${LISTED})))`;
+    // a status was a type of its own once: such an interaction says it by its type, unless it was written again as one on a list, with the time it had
+    const STATE = `CASE WHEN c.type = ${LISTED} THEN c.entity_out ELSE c.type END AS state`, SET = `((c.type = ${LISTED} AND c.entity_out = ANY($2::bigint[])) OR (c.type = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id AND v.type = ${LISTED})))`;
     const [refs, set, shelf, said, spans] = await Promise.all([
-      q(`SELECT c.id, c.time, c.creator, c.type, c.entity_in AS e, c.intent_out AS p, c.value, v.type AS "wType", v.entity_in AS "wE", v.intent_out AS "wP", v.value AS was FROM mench.chains c LEFT JOIN mench.chains v ON v.id = c.voids
+      q(`SELECT c.id, c.time, c.creator, c.type, c.entity_in AS e, c.intent_out AS p, c.value, v.type AS "wType", v.entity_in AS "wE", v.intent_out AS "wP", v.value AS was FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces
           WHERE c.intent_in = $1 AND ((c.type = ${INTENT} AND num_nonnulls(c.entity_in, c.entity_out, c.intent_out) = 0) OR (${REFS('c')}))
-        UNION ALL SELECT c.id, c.time, c.creator, c.type, NULL, NULL, NULL, v.type, v.entity_in, v.intent_out, v.value FROM mench.chains v JOIN mench.chains c ON c.voids = v.id AND c.type = ${VOID} WHERE v.intent_in = $1 AND ${REFS('v')} ORDER BY 1`, [id, types]),
-      q(`SELECT c.id, c.time, c.creator, c.intent_in AS p, ${STATE} FROM mench.chains c WHERE c.intent_out = $1 AND ${SET}
-        UNION ALL SELECT c.id, c.time, c.creator, c.intent_in, ${STATE} FROM mench.chains c WHERE c.intent_out = ANY($3::bigint[]) AND c.intent_in = c.intent_out AND ${SET} ORDER BY 1`, [id, states, subs]),
-      k.archive ? q(`SELECT c.id, c.time, c.creator, true AS on FROM mench.chains c WHERE c.type = ${LISTED} AND c.entity_out = $2 AND c.intent_out = $1
-        UNION ALL SELECT c.id, c.time, c.creator, false FROM mench.chains v JOIN mench.chains c ON c.voids = v.id AND c.type = ${VOID} WHERE v.type = ${LISTED} AND v.entity_out = $2 AND v.intent_out = $1`, [id, k.archive]) : [],
-      mench.links(q, { intent_out: id, type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE, intent_in: mench.SOME }, 'l.id, l.creator, l.intent_in AS p, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time'),
-      k.time ? q(`SELECT c.id, c.time, c.creator, c.entity_in AS s, x.id AS gone, x.time AS "goneAt", x.creator AS "goneBy" FROM mench.chains c LEFT JOIN mench.chains x ON x.voids = c.id AND x.type = ${VOID} WHERE c.intent_in = $1 AND c.type = ${LISTED} AND c.entity_out = $2 ORDER BY 1`, [id, k.time.link]) : []]);
+        UNION ALL SELECT c.id, c.time, c.creator, c.type, NULL, NULL, NULL, v.type, v.entity_in, v.intent_out, v.value FROM mench.interactions v JOIN mench.interactions c ON c.replaces = v.id AND c.type = ${REMOVAL} WHERE v.intent_in = $1 AND ${REFS('v')} ORDER BY 1`, [id, types]),
+      q(`SELECT c.id, c.time, c.creator, c.intent_in AS p, ${STATE} FROM mench.interactions c WHERE c.intent_out = $1 AND ${SET}
+        UNION ALL SELECT c.id, c.time, c.creator, c.intent_in, ${STATE} FROM mench.interactions c WHERE c.intent_out = ANY($3::bigint[]) AND c.intent_in = c.intent_out AND ${SET} ORDER BY 1`, [id, states, subs]),
+      k.archive ? q(`SELECT c.id, c.time, c.creator, true AS on FROM mench.interactions c WHERE c.type = ${LISTED} AND c.entity_out = $2 AND c.intent_out = $1
+        UNION ALL SELECT c.id, c.time, c.creator, false FROM mench.interactions v JOIN mench.interactions c ON c.replaces = v.id AND c.type = ${REMOVAL} WHERE v.type = ${LISTED} AND v.entity_out = $2 AND v.intent_out = $1`, [id, k.archive]) : [],
+      mench.links(q, { intent_out: id, type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE, intent_in: mench.SOME }, 'l.id, l.creator, l.intent_in AS p, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time'),
+      k.time ? q(`SELECT c.id, c.time, c.creator, c.entity_in AS s, x.id AS gone, x.time AS "goneAt", x.creator AS "goneBy" FROM mench.interactions c LEFT JOIN mench.interactions x ON x.replaces = c.id AND x.type = ${REMOVAL} WHERE c.intent_in = $1 AND c.type = ${LISTED} AND c.entity_out = $2 ORDER BY 1`, [id, k.time.link]) : []]);
     const held = spaceIds(), named = [...new Set(refs.flatMap(r => [N(r.e), N(r.wE)]).filter(Boolean))], folk = new Set(named.length ? (await mench.links(q, { type: INCLUDE, entity_in: await members(), entity_out: named, alone: true }, 'entity_out')).map(r => N(r.entity_out)) : []);
     const means = ({ type, e, p, value }) => p ? (type === NEXT ? [['step', p]] : []) : !e || e === k.todo ? [] : fields.has(e) ? [['field', e, value || '', true]] : given.TYPES().includes(type) && folk.has(e) ? [['given', e]]
       : [...(held.has(e) ? [['space', e]] : []), ...(limits.includes(type) ? [['reads', e]] : []), ...(held.has(e) || limits.includes(type) ? [] : [[value ? 'field' : 'names', e, value || '']])];
@@ -63,7 +63,7 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
     const stood = set.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: String(r.p) === String(id) ? 'state' : 'step', state: k.stateOf.get(N(r.state)), p: String(r.p) }));
     out.push(...stood, ...shelf.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: 'shelf', on: r.on })), ...said.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: 'update', p: String(r.p) })));
     // the stretches of time: one that the clock wrote began when it was written, and ended with a status that was set, which then says how long it was
-    const cut = spans.length ? await mench.chains(q, { with: { 'c2?': 'voids' }, type: INCLUDE, entity_in: [k.time.from, k.time.to], entity_out: spans.map(r => r.s), alone: true }, 'c.id, c.time, c.creator, c.entity_in AS f, c.entity_out AS s, c.value, c2.value AS was', 'c.id') : [];
+    const cut = spans.length ? await mench.interactions(q, { with: { 'c2?': 'replaces' }, type: INCLUDE, entity_in: [k.time.from, k.time.to], entity_out: spans.map(r => r.s), alone: true }, 'c.id, c.time, c.creator, c.entity_in AS f, c.entity_out AS s, c.value, c2.value AS was', 'c.id') : [];
     for (const s of spans) {
       const whose = N(s.creator), span = { start: '', end: '' }, own = cut.filter(c => N(c.s) === N(s.s)), first = own.find(c => N(c.f) === k.time.from), clock = !!first && near(first.value, first.time); let had = null;
       for (const c of own) {
@@ -79,7 +79,7 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
     const lists = c => Object.values(c.did || {}).flat(), who = [...new Set(out.flatMap(c => [c.by, c.whose, ...Object.entries(c.did || {}).flatMap(([kind, list]) => (kind === 'step' ? [] : list.map(x => x.id)))]).filter(Boolean))];
     const face = new Map((await mench.entities(q, { id: who }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }])), nobody = { handle: '', name: '' };
     const open = await opens([...new Set(out.flatMap(c => [...(c.p && c.p !== String(id) ? [c.p] : []), ...((c.did || {}).step || []).map(x => String(x.id))]))]);
-    return out.sort((a, b) => b.id - a.id).map(({ id: chain, by, whose, p, ...c }) => {
+    return out.sort((a, b) => b.id - a.id).map(({ id: interaction, by, whose, p, ...c }) => {
       if ((c.what === 'step' || c.what === 'update') && !open.has(p)) return null;
       if (c.did) { for (const [kind, list] of Object.entries(c.did)) c.did[kind] = list.map(({ id: x, ...how }) => { const u = kind === 'step' ? open.get(String(x)) : face.get(x); return u ? { ...u, ...how, ...(kind === 'field' && fields.get(x) ? { unit: fields.get(x) } : {}) } : null; }).filter(Boolean); if (!lists(c).length) delete c.did; }
       if (c.what === 'step') c.step = open.get(p); if (c.what === 'update') c.tag = open.get(p).hashtag; if (whose && whose !== by) c.whose = face.get(whose) || nobody;

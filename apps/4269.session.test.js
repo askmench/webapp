@@ -4,13 +4,13 @@ const assert = require('assert'), crypto = require('crypto');
 const Module = require('module'), load = Module._load; Module._load = function (name, ...rest) { return /^\.\.\/together$/.test(name) ? async (pool, work) => work(pool.run) : load.call(this, name, ...rest); };
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.stack); process.exitCode = 1; } };
 const key = crypto.randomBytes(32), sign = async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), HOME = { id: 2738 }, CAMP = { id: 555 }, DAY = 86400000;
-// a ledger of links alone: what is written says when, on which site and what it takes the place of
+// a Mench of links alone: what is written says when, on which site and what it takes the place of
 function world({ field = 900, now = 1800000000000 } = {}) {
-  const w = { now, links: [], chains: 0 };
+  const w = { now, links: [], interactions: 0 };
   const q = async (sql, args) => {
     if (/entity_in = c\.id|BORN|split_part/.test(sql)) return [['signedouteverywhere', field], ['logincookieexpirydays', 901]].filter(([h, id]) => id && args[0].includes('@' + h) ).map(([born, id]) => ({ born, id, live: true }));
     if (/SELECT value FROM/.test(sql)) return [{ value: '377' }];
-    if (/mench\.append/.test(sql)) { const [domain, , , entity_in, entity_out, voids] = args; w.links = w.links.filter(l => l.id !== voids); w.links.push({ id: ++w.chains, domain, entity_in, entity_out, time: new Date(w.now) }); return []; }
+    if (/mench\.append/.test(sql)) { const [domain, , , entity_in, entity_out, replaces] = args; w.links = w.links.filter(l => l.id !== replaces); w.links.push({ id: ++w.interactions, domain, entity_in, entity_out, time: new Date(w.now) }); return []; }
     if (/FROM mench\.links l JOIN/.test(sql)) return w.links.filter(l => l.entity_in === args[0] && l.entity_out === args[1]).sort((a, b) => b.id - a.id);
     if (/FROM mench\.entities/.test(sql)) return [7, 8].includes(Number(args[0])) ? [{ id: args[0], handle: 'M' + args[0], name: 'Member ' + args[0], cover: null }] : [];
     return [];
@@ -45,6 +45,6 @@ function world({ field = 900, now = 1800000000000 } = {}) {
     const w = world(), b = await w.browser(7, HOME); assert.deepStrictEqual([await w.s.knows(b, 7), await w.s.knows(b, 8), await w.s.knows(undefined, 7), await w.s.knows({ headers: {} }, 7)], [true, false, false, false]);
     const only = { headers: { cookie: b.headers.cookie.replace(/mench_session=[^;]*; /, '') } }; assert.strictEqual(await w.s.knows(only, 7), true); assert.strictEqual(await w.s.who(only, HOME), null); assert.strictEqual(await w.s.knows({ headers: { cookie: only.headers.cookie.replace('mench_known=7', 'mench_known=8') } }, 8), false);
   });
-  await test('a ledger that does not hold the entity yet ends no session, and says so', async () => { const w = world({ field: 0 }), b = await w.browser(7, HOME); assert.strictEqual(await w.s.everywhere(HOME, { id: 7 }), false); assert.ok(await w.s.who(b, HOME)); });
+  await test('a Mench that does not hold the entity yet ends no session, and says so', async () => { const w = world({ field: 0 }), b = await w.browser(7, HOME); assert.strictEqual(await w.s.everywhere(HOME, { id: 7 }), false); assert.ok(await w.s.who(b, HOME)); });
   console.log('sessions: ' + passed + ' tests passed');
 })();

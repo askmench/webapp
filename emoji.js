@@ -1,5 +1,5 @@
 // @ts-check
-// Emoji: each one is an entity on the ledger, under one of the groups Unicode sorts them into. What Mench is, in full: https://mench.com/about
+// Emoji: each one is an entity on Mench, under one of the groups Unicode sorts them into. What Mench is, in full: https://mench.com/about
 'use strict';
 /* An emoji's entity wears it as its picture, goes by the name Unicode gives it, and holds in its description the words it is found by. It stands
    under its group (@EmojiGroups, menus.js) in Unicode's own order, and the link that places it says which edition of Unicode's list it came
@@ -7,11 +7,11 @@
 
      json()              every emoji a page chooses from, read from memory: [{ g: the group's key, e: [[emoji, name, words, edition] …] } …]
      groups()            the ids of the groups
-     look({ site, … })   Unicode's list of today is read, and every emoji the ledger never held is written under its group: by a loop that
-                         references @NewEmojis, once a day (apps/3904406.run.js), and by the server at its start on a ledger that holds none. One taken
+     look({ site, … })   Unicode's list of today is read, and every emoji Mench never held is written under its group: by a loop that
+                         references @NewEmojis, once a day (apps/3904406.run.js), and by the server at its start on a Mench that holds none. One taken
                          out of its group since stays out */
-const mench = require('./ledger');
-const born = require('./born'), pub = require('./publish'), registry = require('./registry'), { UNDER } = require('./ledgerorder'), { MENUS } = require('./menus'), { made } = require('./memory');
+const mench = require('./interactions');
+const born = require('./born'), pub = require('./publish'), registry = require('./registry'), { UNDER } = require('./listorder'), { MENUS } = require('./menus'), { made } = require('./memory');
 const { INTENT, ENTITY } = require('./ids');
 // Which emoji there are is Unicode's to say, and by which words one is found is in its CLDR, what things are called in every language. Each
 // address holds the newest edition
@@ -61,10 +61,10 @@ module.exports = ({ q, pool, fetch = globalThis.fetch }) => {
    * @returns {Promise<{ emoji: string, name: string }[]>} the ones that were written */
   async function look({ site, by = '', creator = 0, log = () => {} }) {
     const all = parse(await read(LIST)), of = await groups(), rows = await held(of), have = new Map(rows.map(r => [bare(r.cover), Number(r.num) || 0]));
-    if (all.length < 1000 || of.length < 9) throw new Error('the list holds ' + all.length + ' emoji, and the ledger ' + of.length + ' groups');
+    if (all.length < 1000 || of.length < 9) throw new Error('the list holds ' + all.length + ' emoji, and Mench ' + of.length + ' groups');
     const names = all.filter(e => !have.has(bare(e.emoji))).map(e => '@' + handleOf(e.name).toLowerCase()); if (!names.length) return [];
-    // (a handle the ledger ever held is not written again: whoever took an emoji away wanted it gone)
-    const was = new Set((await mench.chains(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:names)`, given: { names } }, `DISTINCT lower(split_part(value, E'\\n', 1)) AS h`)).map(r => r.h));
+    // (a handle Mench ever held is not written again: whoever took an emoji away wanted it gone)
+    const was = new Set((await mench.interactions(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:names)`, given: { names } }, `DISTINCT lower(split_part(value, E'\\n', 1)) AS h`)).map(r => r.h));
     if (names.every(h => was.has(h))) return [];
     const words = new Map(), added = [];
     for (const url of WORDS) for (const [c, x] of Object.entries(/** @type {any} */ (Object.values(JSON.parse(await read(url)))[0]).annotations)) words.set(bare(c), /** @type {any} */ (x).default || []);

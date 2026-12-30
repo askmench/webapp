@@ -27,36 +27,36 @@
     btn.disabled = true;
     const body = { handle: u.handle, name: u.name, cover: u.cover, bio: u.bio, profile: changed };
     try {
-      let chains = 0;
+      let interactions = 0;
       if (changed) {
         let r = await post('/api/manage/entity/' + encodeURIComponent(u.id), body);
-        if (!r.ok && r.ask) {                                 // answers were given up: named, and asked once more before they are taken off the ledger
+        if (!r.ok && r.ask) {                                 // answers were given up: named, and asked once more before they are taken off Mench
           if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
           r = await post('/api/manage/entity/' + encodeURIComponent(u.id), { ...body, profile: { ...changed, sure: true } });
         }
         if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
-        chains += r.chains || 0;
+        interactions += r.interactions || 0;
       }
       for (const l of limits) {                               // each limit on one app or one model, as its box says (empty: none)
         const r = await post('/api/ai/limit', l);
         if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
-        chains += r.chains || 0; const box = f.querySelector('[data-ailimit="' + CSS.escape(l.to) + '"]'); if (box) box.dataset.was = l.value;
+        interactions += r.interactions || 0; const box = f.querySelector('[data-ailimit="' + CSS.escape(l.to) + '"]'); if (box) box.dataset.was = l.value;
       }
       for (const x of feats) {                                // each AI feature turned on or off, or given to another model (apps/3895805.js)
         const r = await post('/api/ai/feature', x); if (ME && r.autos) ME.autos = r.autos;      // (which of them the New window asks: page/composer.js)
         if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
-        chains += r.chains || 0;
+        interactions += r.interactions || 0;
       }
-      toast(chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
+      toast(interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
       const y = window.scrollY; await render(); window.scrollTo(0, y);      // read again, so every figure above stands as now saved
     } catch (err) { btn.disabled = false; if (said) said.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); }
   });
-  // AI Usage: what the member's own keys spent on AI answers, read back from the ledger (@InputTokens, @OutputTokens,
+  // AI Usage: what the member's own keys spent on AI answers, read back from Mench (@InputTokens, @OutputTokens,
   // @AICost): the totals, then each app opening onto its versions, then each month.
   views.usage = async () => {
     document.title = W('AIUsage') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    // Over what time: the choices are the ledger's (@TimeRange), in its order, and the one it marks is where the page
+    // Over what time: the choices are Mench's (@TimeRange), in its order, and the one it marks is where the page
     // opens. The address says which is on (?range=, or two dates for a custom one), so a range can be kept, sent and come
     // back to. A day is the member's own day: the server is told their time zone.
     const here = urlOf('usage'), at = new URLSearchParams(location.search), DAY = /^\d{4}-\d{2}-\d{2}$/, tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } })();
@@ -75,18 +75,18 @@
     // AI Settings: "Merge the AI Settings app idea I told you before with the AI usage app idea that we currently have, and call
     // it AI Settings ... so that we get all the settings, the budget, and the budget restrictions all in one place, so it can be
     // easily controlled." So every field of the member's AI Harness and AI Guardrails is answered here, on the page, as the
-    // editor answers it (dpField): in the ledger's order, under the ledger's names, and Apply Changes writes only what changed
+    // editor answers it (dpField): in Mench's order, under Mench's names, and Apply Changes writes only what changed
     // (dpRead), as the editor does. Above the fields, where each budget stands. The profiles are read as the member's own editor
     // reads them; where they cannot be, the summary below is shown with its Edit buttons, as before.
     // The harness: where the member's budgets stand over the last 24 hours and the last 30 days, and what they chose for @Auto,
-    // for a fallback and for a budget that is spent. Every name here is the ledger's: the profile @AIHarness, its fields and the
+    // for a fallback and for a budget that is spent. Every name here is Mench's: the profile @AIHarness, its fields and the
     // options the member is placed under. It is changed in the editor, which opens on it.
     const B = r.budget && r.budget.ok && r.budget.profile ? r.budget : null, edits = entryOf('entity', 'editEntity');
     const cap = (k, h) => { const c = B.caps[k], s = B.spent[k], at = c ? Math.round(s / c * 100) : 0;
       return '<div class="ubud"><span class="ubn" data-glance="@' + esc((word(h) || {}).handle || h) + '">' + pic(h, 'gauge-high') + '<b>' + esc(W(h)) + '</b></span><span class="ubv">' + cash(s) + (c ? ' / ' + cash(c) : '') + '</span>'
         + (c ? '<span class="ubar' + (s >= c ? ' over' : s >= c * 0.8 ? ' near' : '') + '" role="img" aria-label="' + at + '%"><i style="width:' + Math.min(100, at) + '%"></i></span>' : '<small class="dim">' + Hx('SayNoLimit', "No limit") + '</small>') + '</div>'; };
     /* The limits on one app and one model: every app the member connected and every model that answered them in the last
-       30 days, what each cost in those 30 days, and a box for the most it may. Named as the ledger names the two types of
+       30 days, what each cost in those 30 days, and a box for the most it may. Named as Mench names the two types of
        link that keep them (@AIAppBudget, @AIModelBudget). Apply Changes saves a box changed with the rest. Empty: no
        limit. */
     const L = B && B.limits ? B.limits : null;
@@ -107,7 +107,7 @@
       + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly')
       + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : B.policy === 'picks' ? 'RouteMyPicks' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop')
         + (B.answer ? val('AIBudgetAnswer', cash(B.answer)) : '') + (B.loopEvery ? val('AILoopEvery', n(B.loopEvery)) : '') + '</p>'
-      // the member's guardrails (guard.js): which masks are on and how many words each list holds, by the ledger's names. The words themselves are in the editor, and nowhere else.
+      // the member's guardrails (guard.js): which masks are on and how many words each list holds, by Mench's names. The words themselves are in the editor, and nowhere else.
       + (G && G.profile ? '<h2 class="sec ugh"><span data-glance="@' + esc(G.profile.handle) + '">' + coverIcon(G.profile.cover, 'shield') + ' ' + esc(G.profile.name) + '</span>'
           + '<button type="button" class="btn small line" data-uharness="' + esc(G.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
         + '<p class="uopts">' + (G.mask ? '<span class="ubo"><span data-glance="@' + esc(G.mask.handle) + '">' + esc(G.mask.name) + '</span> ' + (G.masks.length ? G.masks.map(m => '<b data-glance="@' + esc(m.handle) + '">' + icon('check') + esc(m.name) + '</b>').join(' ') : '<small class="dim">' + Hx('SayNothing', "Nothing") + '</small>') + '</span>' : '')
@@ -120,7 +120,7 @@
       + (p.about ? '<p class="aisay dim">' + esc(p.about) + '</p>' : '') + (top || '') + '<div class="dps">' + p.fields.map(dpField).join('') + '</div></section>';
     const told = ME ? '<p class="utold"><a class="u" href="' + ctxAt('@' + ME.handle) + '">' + pic('Context', 'list-ul') + ' ' + Hx('SayWhatGoesWithEveryQuestionOfYours', "What goes with every question of yours") + '</a></p>' : '';
     const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInAnIntentAndTheRulesAboveChooseWhi40o6', "Reference {}@{}{} in {an intent} and the rules above choose which of your connected {models} answers. Choosing spends no tokens, and the answer says which {model} was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
-    /* AI Features (apps/3895805.js). The list, each feature and what it says are the ledger's (@AIFeatures and the entities under
+    /* AI Features (apps/3895805.js). The list, each feature and what it says are Mench's (@AIFeatures and the entities under
        it). A tick is the feature on, and none is until its member ticks it; beside it, who does it: @Auto, which chooses the
        lowest cost of their models that is good enough (the percent of the best beside its name), their Default AI, an AI app they connected, or one of its models. Under
        it, what it did for them in the last 30 days and what that cost, and before it is on what one use is taken to cost.
@@ -164,11 +164,11 @@
       + (x.answers > x.priced ? '<small title="' + Hx('SayAnswersByVersionsMenchHasNoPriceFor28oa', "Answers by {versions} {Mench} has no price for") + '">' + Hx('SayUnpriced6ib2', "+{} unpriced", (n(x.answers - x.priced))) + '</small>' : '');
     const media = t.images > 0 || t.seconds > 0;      // the columns for pictures and video show once an answer has made one
     const cells = x => menuCells('AIUsageColumns', { answers: '<td>' + n(x.answers) + '</td>', input: '<td>' + n(x.input) + (x.cached ? '<small title="' + esc(W('CachedInputTokens')) + '">' + Hx('SayCached1njm', "{} cached", num(x.cached)) + '</small>' : '') + '</td>', output: '<td>' + n(x.output) + '</td>', images: media ? '<td>' + n(x.images || 0) + '</td>' : '', seconds: media ? '<td>' + secs(x.seconds || 0) + '</td>' : '', cost: '<td>' + money(x) + '</td>' });
-    // the columns are the ledger's (@AIUsageColumns, menus.js); the cost says its currency where there is only one
+    // the columns are Mench's (@AIUsageColumns, menus.js); the cost says its currency where there is only one
     const head = first => '<thead><tr><th scope="col">' + first + '</th>' + menuChoices('AIUsageColumns').filter(e => media || (e.key !== 'images' && e.key !== 'seconds')).map(e => '<th scope="col">' + esc(e.key === 'cost' && r.currencies.length === 1 ? r.currencies[0].name : e.name) + '</th>').join('') + '</tr></thead>';
     const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
     /* Traces: how each model did over the stretch of time, each answer in it with what it says of itself, and the apps
-       that were asked and did not answer. Every figure is read back from the ledger: a count or a reason on an answer's
+       that were asked and did not answer. Every figure is read back from Mench: a count or a reason on an answer's
        own lines, an intent on the list @FailedAnswer, an answer on the list @BestAnswer. The star picks an answer as the best
        its question was given: one for each question. */
     const TR = r.traces || { answers: [], failed: [] }, ST = r.standing || { picked: [], failed: [] }, SP = r.split || { billed: [], askers: [] };
@@ -200,7 +200,7 @@
         + (why(a).length ? '<details class="utd"><summary>' + why(a).map(([k]) => '<span>' + esc(k) + '</span>').join('') + '</summary>' + why(a).map(([k, v]) => '<p class="utw1"><b>' + esc(k) + '</b> ' + esc(v) + '</p>').join('') + '</details>' : '') + '</li>').join('') + '</ul>';
     const TROUBLE = Object.fromEntries(['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'error', 'restart', 'again'].map(k => [k, esc(menuSay('AIAnswerTroubles', k))]));
     TROUBLE.againloop = TROUBLE.again;      // the same, for an answer a loop asked for (ai.js, CUT)
-    const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget' };      // stopped by a rule of the member's own: named as the ledger names the rule
+    const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget' };      // stopped by a rule of the member's own: named as Mench names the rule
     const lost = !TR.failed.length ? '' : '<h2 class="sec"><span>' + esc(W('FailedAnswer')) + '</span><small class="dim">' + n(TR.failed.length) + '</small></h2><ul class="utr">'
       + TR.failed.map(x => '<li><div class="utr1"><a class="utq" href="/' + esc(x.question) + '">#' + esc(x.question) + '</a><span class="utm">' + esc(x.model) + (x.app ? (x.model ? ' · ' : '') + '<a href="/@' + esc(x.app) + '" data-glance="@' + esc(x.app) + '">' + esc(x.appName) + '</a>' : '') + '</span><time class="dim">' + esc(when(x.at)) + '</time></div><div class="utr2"><span class="ufail">' + (RULE[x.why] ? esc(W(RULE[x.why])) : TROUBLE[x.why] || TROUBLE.error) + '</span>' + (x.took ? '<span>' + Hx('SayInOut2jj3', "{} in, {} out", num(x.took.input), num(x.took.output)) + '</span>' + (x.took.cost ? '<span>' + cash(x.took.cost) + '</span>' : '') : '') + '</div></li>').join('') + '</ul>';
     // a stretch of up to three months is laid out by its days, a longer one (and everything) by its months

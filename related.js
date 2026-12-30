@@ -13,8 +13,8 @@
      plan(u, to)              what would change if it were called `to`: { texts, root, groups, others }, each line with a key of its own
      write(run, …)            the entities and links whose keys were ticked, in the transaction of the rename itself
      intents(site, me, …)       the intents that were, each saved as an edit of it once the rename is written */
-const mench = require('./ledger');
-const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder'), { FOLLOW } = require('./ids'), { for$ } = require('./listed');
+const mench = require('./interactions');
+const born = require('./born'), terms = require('./terms'), order = require('./listorder'), { FOLLOW } = require('./ids'), { for$ } = require('./listed');
 const { ENTITY, INCLUDE, APPS, FORM_SETTINGS: FIELDS, NEXT } = require('./ids');
 const MAY = require('./numbers')({ related: 'TextsFoundByARename', around: 'CharactersAroundAnOldName' });
 const N = Number;
@@ -29,7 +29,7 @@ const KEPT = '\\b(?:19|20)\\d\\d: ?"[^"\\n]*"|\\{[^{}\\n]*\\}+|`[^`\\n]*`|"[A-Za
  * @param {string} was @param {string} now @param {{ term?: boolean, short?: boolean, shown?: string[], keys?: string[] }} [as] `term`: a word for a kind of thing, said in any
  *   form ("a space", "spaces"). Any other name (Genie AI, Drive) is said as it is written, so only that is looked for, and what the texts of the
  *   site call it (`keys`: Mench for MENCH, Genie for Genie AI). `short`: the texts also say the last word of it alone (AI Models, "a model").
- *   `shown`: the tags that name nothing on the ledger, said for any of their kind ("#intent finds one intent"), which are a word like another
+ *   `shown`: the tags that name nothing on Mench, said for any of their kind ("#intent finds one intent"), which are a word like another
  */
 function wordsOf(was, now, { term = true, short = false, shown = [], keys = [] } = {}) {
   const pairs = /** @type {[string, string][]} */ (term ? terms.swaps(was, now) : was.trim() !== now.trim() ? [[was.trim(), now.trim()]] : []), a = lastOf(was), b = lastOf(now);
@@ -81,7 +81,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   const COLS = `u.id, u.version, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`;
   // what the platform wrote: born on its own site, last written there, or named after another. A photo, a video or a sound is somebody's
   // own, and the texts of the site say their terms by reference
-  const OURS = async () => `(EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version AND c.domain = ${N(home)})
+  const OURS = async () => `(EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version AND c.domain = ${N(home)})
     OR EXISTS (SELECT 1 FROM mench.links f WHERE f.entity_out = u.id AND ${for$('f', FOLLOW, await mark())})) AND NOT ${file()} AND u.handle !~ '^Say[A-Z0-9]'`;
   // the AI models, makers and versions: under the picture of its maker, what each is said to be is the platform's own words
   const models = async () => { const ai = N(await born.idOf(q, 'AIApps').catch(() => 0)); if (!ai) return new Set();
@@ -180,36 +180,36 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   const offered = (/** @type {Set<string>} */ keys, /** @type {any} */ planned) => planned.groups.flatMap(g => g.rows).filter(r => keys.has(r.key));
   /**
    * The ticked names, descriptions and words on links, in the transaction that renames the entity. A name ticked among those that did not follow it follows
-   * it from now on. Everything is worked out again from what the ledger says now, so nothing somebody changed meanwhile is written over.
+   * it from now on. Everything is worked out again from what Mench says now, so nothing somebody changed meanwhile is written over.
    * @param {(sql: string, args?: any[]) => Promise<any[]>} run @param {{ id: number }} site @param {{ id: number }} me @param {any} u the entity as it was
-   * @param {{ name: string, handle: string }} to @param {Set<string>} keys @param {any} planned what plan() said just before the ledger was locked
+   * @param {{ name: string, handle: string }} to @param {Set<string>} keys @param {any} planned what plan() said just before Mench was locked
    */
   async function write(run, site, me, u, to, keys, planned) {
-    const w = wordsOf(u.name || '', to.name, { ...asOf(await birthOf(planned.top)), shown: planned.shown }); if (!w) return { chains: 0, names: 0, texts: 0 };
+    const w = wordsOf(u.name || '', to.name, { ...asOf(await birthOf(planned.top)), shown: planned.shown }); if (!w) return { interactions: 0, names: 0, texts: 0 };
     const rows = offered(keys, planned), of = (/** @type {string} */ kind) => rows.filter(r => r.key[0] === kind).map(r => N(r.key.slice(1))), names = new Map(rows.filter(r => r.key[0] === 'n').map(r => [N(r.key.slice(1)), r])), about = new Set(of('a'));
-    const out = { chains: 0, names: 0, texts: 0 }, ids = [...new Set([...names.keys(), ...about])], after = await mark();
+    const out = { interactions: 0, names: 0, texts: 0 }, ids = [...new Set([...names.keys(), ...about])], after = await mark();
     for (const r of ids.length ? await mench.entities(run, { id: ids }, COLS, 'u.id') : []) {
       const id = N(r.id), n = names.get(id), name = n ? said(r.name, w).now : r.name || '', bio = about.has(id) ? said(r.bio, w).now : r.bio, handle = n && id !== N(u.id) ? n.to.handle : r.handle;
       if (name === (r.name || '') && bio === r.bio && handle === r.handle) continue;
-      await mench.write(run, site.id, me.id, ENTITY, { entity_in: r.id, value: '@' + handle + '\n' + r.cover + '\n' + name + (bio ? '\n' + bio : ''), voids: r.version });
-      out.chains++; if (n) out.names++; if (bio !== r.bio) out.texts++;
-      if (n && !n.sure && after) { await mench.write(run, site.id, me.id, FOLLOW, { entity_in: planned.top, entity_out: r.id, value: '@' + after }); out.chains++; }
+      await mench.write(run, site.id, me.id, ENTITY, { entity_in: r.id, value: '@' + handle + '\n' + r.cover + '\n' + name + (bio ? '\n' + bio : ''), replaces: r.version });
+      out.interactions++; if (n) out.names++; if (bio !== r.bio) out.texts++;
+      if (n && !n.sure && after) { await mench.write(run, site.id, me.id, FOLLOW, { entity_in: planned.top, entity_out: r.id, value: '@' + after }); out.interactions++; }
     }
     const links = of('l');
     for (const l of links.length ? await mench.links(run, { id: links, type: INCLUDE, alone: true }, 'id, type, entity_in, entity_out, num, value', 'id') : []) {
       const t = said(l.value, w); if (!t.spots.length) continue;
-      await mench.write(run, site.id, me.id, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, num: l.num, value: t.now, voids: l.id }); out.chains++; out.texts++;
+      await mench.write(run, site.id, me.id, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, num: l.num, value: t.now, replaces: l.id }); out.interactions++; out.texts++;
     }
     return out;
   }
   /** The ticked intents, each saved as an edit of it: an intent a skill's code needs a word of is refused there as anywhere, and said @param {any} pool @param {any} site @param {any} me @param {string} was @param {{ name: string }} to @param {Set<string>} keys @param {any} planned */
   async function intents(pool, site, me, was, to, keys, planned) {
-    const w = wordsOf(was, to.name, { ...asOf(await birthOf(planned.top)), shown: planned.shown }), out = { chains: 0, intents: 0, left: /** @type {string[]} */ ([]) }, ids = offered(keys, planned).filter(r => r.key[0] === 'p').map(r => N(r.key.slice(1)));
+    const w = wordsOf(was, to.name, { ...asOf(await birthOf(planned.top)), shown: planned.shown }), out = { interactions: 0, intents: 0, left: /** @type {string[]} */ ([]) }, ids = offered(keys, planned).filter(r => r.key[0] === 'p').map(r => N(r.key.slice(1)));
     if (!w || !ids.length) return out;
     for (const p of await mench.intents(q, { id: ids }, 'id, hashtag, body', 'id')) {
       const t = said(p.body, w); if (!t.spots.length) continue; const tag = tagged(p.hashtag, w);
       try { const free = tag === p.hashtag || !(await q(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) AND id <> $2 UNION ALL SELECT 1 FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ${APPS} AND l.type = ${INCLUDE} AND lower(u.handle) = lower($1)`, [tag, p.id])).length;
-        const r = await pub.publish(pool, q, { site, me, text: t.now, edit: N(p.id), hashtag: free ? tag : p.hashtag, language: 'en', trusted: true }); out.chains += r.chains || 0; out.intents++; }
+        const r = await pub.publish(pool, q, { site, me, text: t.now, edit: N(p.id), hashtag: free ? tag : p.hashtag, language: 'en', trusted: true }); out.interactions += r.interactions || 0; out.intents++; }
       catch (e) { out.left.push('#' + p.hashtag); log('#' + p.hashtag + ' was not written in the new words: ' + String(e && e.message).slice(0, 200)); }
     }
     return out;

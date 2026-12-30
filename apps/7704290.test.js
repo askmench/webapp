@@ -75,13 +75,13 @@ t('its scope: every property where it names none, the ones it names, and the uni
   assert.ok(appliesTo(scopeOf([], LISTINGS), 3) && appliesTo(scopeOf([9], LISTINGS), 3) && !appliesTo(scopeOf([1], LISTINGS), 3) && !appliesTo(null, 3));
 });
 
-/* ---------- the ledger, as a small stand-in ---------- */
+/* ---------- Mench, as a small stand-in ---------- */
 class Say extends Error {}
 const ME = { id: 1 }, HELPER = { id: 99 };
 const SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, MENCH = 2738, YES = 901, NO = 902;
 // intents: id → { hashtag, body, creator }, links: [intent, type, entity, value] and [intent, NEXT, intent]
 // `said`: what was said of an intent somebody else wrote, [intent, yes or no, by, the version it was said to]
-function ledger({ loop = false, core = false, said = [] } = {}) {
+function world({ loop = false, core = false, said = [] } = {}) {
   const intents = new Map(), links = [], leads = [], made = [], answers = said.map(([intent, yes, by, version = intent, space = SPACE], i) => ({ id: 2000 + i, type: LISTED_INTENT, intent_in: intent, entity_in: space, entity_out: yes ? YES : NO, num: version, creator: by }));
   const add = (id, hashtag, creator, body, refs = [], next = []) => { intents.set(id, { id, version: id, hashtag, body, creator, time: '2026-12-16T09:00:00Z' }); for (const [type, entity, value = null] of refs) links.push({ intent_in: id, type, entity_in: entity, value }); for (const to of next) leads.push({ intent_in: id, intent_out: to }); };
   // written by who runs the space, for every property, and one for a property; the first leads to the second
@@ -104,7 +104,7 @@ function ledger({ loop = false, core = false, said = [] } = {}) {
   const entities = new Map([[LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
   if (core) entities.set(MENCH, { handle: 'MENCH', name: 'MENCH' });
   const q = async (sql, args) => {
-    const chains = writes(sql, args, c => { const id = 3000 + made.length; made.push(c); if (c.voids) answers.splice(answers.findIndex(a => a.id === c.voids), 1); if (c.type === LISTED_INTENT) answers.push({ id, ...c, creator: c.by }); return id; }); if (chains) return chains;
+    const interactions = writes(sql, args, c => { const id = 3000 + made.length; made.push(c); if (c.replaces) answers.splice(answers.findIndex(a => a.id === c.replaces), 1); if (c.type === LISTED_INTENT) answers.push({ id, ...c, creator: c.by }); return id; }); if (interactions) return interactions;
     if (/^(BEGIN|COMMIT|SELECT pg_advisory)/.test(sql)) return []; if (sql.includes('l.type = ' + LISTED_INTENT)) return answers.filter(fits(sql, args));
     if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
     if (/FROM mench\.intents p\s+WHERE p\.body IS NOT NULL AND p\.id IN/.test(sql)) return [...intents.values()].filter(p => links.some(l => l.intent_in === p.id && args[0].includes(l.entity_in) && l.type === args[1] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
@@ -118,7 +118,7 @@ function ledger({ loop = false, core = false, said = [] } = {}) {
   return { q, intents, made, answers };
 }
 function app({ loop = false, core = false, said = [], runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
-  const { q, made, answers, intents } = ledger({ loop, core, said }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
+  const { q, made, answers, intents } = world({ loop, core, said }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   require('../spaces').stub([{ id: SPACE, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
   const spacesApp = { among: async ids => new Set(ids.filter(id => [SPACE, OTHER, MENCH].includes(id))), mine: async m => [{ id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [1], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }

@@ -1,5 +1,5 @@
 // @ts-check
-// Skills: every instruction the core engine works by is a skill, an intent on the ledger that references @Skill. The code holds
+// Skills: every instruction the core engine works by is a skill, an intent on Mench that references @Skill. The code holds
 // none of their words. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A skill of the core engine is a skill like any other (apps/7704290.js):
@@ -21,17 +21,17 @@
 
    What the code says of a skill is only what it has to hold for the code to work (`reads`, beside the code that reads it):
    the values it fills in, and the names it looks for in the reply. A change that loses one of them is refused where it is
-   made (refusal, handed to publish.js), and should one reach the ledger some other way the newest version that does hold
+   made (refusal, handed to publish.js), and should one reach Mench some other way the newest version that does hold
    them is read in its place, and said in the log and in Test Cases.
 
    Kept in memory (`held`), all of them read in one question at a start, and again every five minutes in the background
    (EVERY); one changed on this site is read again at once. Nobody waits for a reading but the first.
 
    A skill a new part of the code needs is written once by the server from tray.js, in the name given there: the site's own
-   until its owner has read it. The tray is emptied once the ledger holds it: see that file. */
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const tray = require('./tray');                                // the ones the ledger is still to be given
+   until its owner has read it. The tray is emptied once Mench holds it: see that file. */
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const tray = require('./tray');                                // the ones Mench is still to be given
 const terms = require('./terms');                              // the words a text takes from entities: { space }
 const born = require('./born');
 const Mench = require('./engine/mench');                        // the grammar: which words of a text are references
@@ -125,9 +125,9 @@ const clean = v => String(v ?? '').replace(/[\u200b\u2060]/g, '');      // a sig
 class Missing extends Error {}
 const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
 const keep = (key, words, more) => { held.set(key, made(words, more)); };
-// The skill of that name. One the ledger does not hold yet (the first minute of a server that needs a new one) is read from tray.js
+// The skill of that name. One Mench does not hold yet (the first minute of a server that needs a new one) is read from tray.js
 const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key, title: terms.plain(n.title) }); return held.get(k); };
-const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: the ledger does not hold it, or it was not read yet'); return h; };
+const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: Mench does not hold it, or it was not read yet'); return h; };
 const linesOf = h => h.said || (h.said = sayings(h.words));
 
 /**
@@ -135,7 +135,7 @@ const linesOf = h => h.said || (h.said = sayings(h.words));
  *   const skill = require('./skills').reads({ ReviewAnAnswer: { needs: 'answer, by' } });
  *   skill('ReviewAnAnswer', { answer: 'ThatAnswer', by: 'Claude' })
  * A list a skill may leave out is declared with a ? after its name, as a value of a list is. One the site does without where somebody removes it
- * from the ledger, such as an action of an AI model, is `spared`.
+ * from Mench, such as an action of an AI model, is `spared`.
  * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], spared?: boolean, both?: boolean }>} specs
  */
 function reads(specs) {
@@ -164,22 +164,22 @@ say.action = (key, takes, values) => { const names = new Set(takes.map(t => t.re
 say.about = (id, values) => { const h = abouts.get(N(id)); return h ? render(h.whole.nodes, values) : ''; };
 /** ...and the names of the values it says, so that what takes a reading is read only where it is told @param {number} id */
 say.asks = id => { const h = abouts.get(N(id)); return h ? h.whole.names : new Set(); };
-/** the entities its lines stand for: [{ kind, words, id, name, born }], each as the ledger calls it now; none while the ledger does not hold the skill yet @param {string} key */
+/** the entities its lines stand for: [{ kind, words, id, name, born }], each as Mench calls it now; none while Mench does not hold the skill yet @param {string} key */
 say.entities = key => { const h = of(key); return h.refs ? h.entities || (h.entities = entitiesOf(h.words).map(l => ({ kind: l.kind, words: l.words, ...(h.refs.get(l.handle.toLowerCase()) || {}) })).filter(l => l.id)) : []; };
 /** the skill as it was last read: another one from the moment it is read anew @param {string} key */
 say.held = key => { const h = of(key); return h.refs || h; };
 /** is it here to be read? @param {string} key */
 say.has = key => { const k = String(key).toLowerCase(); return !!(held.get(k) || waiting(k)); };
 
-/* ---------- the ledger ---------- */
+/* ---------- Mench ---------- */
 // What a skill says, from its lines: what follows the first empty line after its title. Its title and when it applies are for
-// whoever reads the intent, and a line that begins with a reference (`wires`) is the ledger's.
+// whoever reads the intent, and a line that begins with a reference (`wires`) is Mench's.
 function saysOf(lines, wires) {
   const own = lines.filter(l => !wires(l)), at = own.findIndex(l => l.trim()), gap = own.findIndex((l, i) => i > at && !l.trim());
   return at < 0 || gap < 0 ? '' : own.slice(gap + 1).join('\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
 }
-const WIRE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?![A-Za-z0-9])/;      // as the ledger keeps a line that begins with a reference: by id
-// ...from its words as the ledger keeps them. `named` puts the names back in the references inside a line
+const WIRE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?![A-Za-z0-9])/;      // as Mench keeps a line that begins with a reference: by id
+// ...from its words as Mench keeps them. `named` puts the names back in the references inside a line
 const told = (body, named = /** @param {string} t */ t => t) => clean(named(saysOf(String(body || '').replace(/\r/g, '').split('\n'), l => WIRE.test(l))));
 const ids = new Map();                                       // a skill's id, by the hashtag it was born with: found once, it never changes
 const state = { at: 0, busy: null, timer: null, troubles: new Map(), all: new Set(), ask: null, of: [] };
@@ -191,7 +191,7 @@ const state = { at: 0, busy: null, timer: null, troubles: new Map(), all: new Se
 async function read({ q, pub, by = async () => [], log = () => {} }) {
   const want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set((await by()).map(N));
   if (!state.of.length) { const at = await born.idsOf(q, OF); state.of = OF.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean); if (state.of.length < OF.length) state.of = []; }
-  if (lost.length) for (const r of await mench.chains(q, { type: [INTENT, ENTITY], voids: mench.NONE, if: `lower(left(split_part(c.value, E'\n', 1), 130)) = ANY(:x) AND c.type = ${INTENT} AND c.intent_in = c.id`, given: { x: lost.map(k => '#' + k) } }, `lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.creator`, 'c.id')) {
+  if (lost.length) for (const r of await mench.interactions(q, { type: [INTENT, ENTITY], replaces: mench.NONE, if: `lower(left(split_part(c.value, E'\n', 1), 130)) = ANY(:x) AND c.type = ${INTENT} AND c.intent_in = c.id`, given: { x: lost.map(k => '#' + k) } }, `lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.creator`, 'c.id')) {
     // only what one of those wrote (`by`: the site itself, and whoever may change any intent) is an instruction of the site's: an intent of that name by anybody else is theirs
     if (!ids.has(r.born) && mine.has(N(r.creator))) ids.set(r.born, N(r.id));
   }
@@ -206,7 +206,7 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
     let words = row ? told(row.body, t => pub.named(t, names)) : '', bad = row ? wrong(spec, words) : Sx('SayItWasRemoved9pfe', "it was removed"), version = row ? N(row.version) : 0;
     if (bad) {                                               // the newest version that holds what the code needs, read in its place
       troubles.set(key, bad); words = '';
-      for (const v of await mench.chains(q, { intent_in: id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value', 'id DESC', 40)) {
+      for (const v of await mench.interactions(q, { intent_in: id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value', 'id DESC', 40)) {
         const body = String(v.value).split('\n').slice(1).join('\n'), t = told(body, x => pub.named(x, names)); if (wrong(spec, t)) continue;
         const nm = await pub.lookup(q, [body], []); words = told(body, x => pub.named(x, nm)); version = N(v.id); break;
       }
@@ -227,7 +227,7 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
   abouts.clear(); for (const [id, h] of found) abouts.set(id, h);
   for (const [k, why] of troubles) if (state.troubles.get(k) !== why) log('#' + declared.get(k).key + ' is read as it was before its last change: ' + why);
   state.troubles = troubles; state.at = Date.now(); state.all = new Set([...ids.values(), ...others.map(r => N(r.id))]);
-  if (said.length) log('read again, and said as the ledger has them now: ' + said.map(k => '#' + k).join(', '));
+  if (said.length) log('read again, and said as Mench has them now: ' + said.map(k => '#' + k).join(', '));
   return { of: want.length, held: want.filter(k => held.has(k)).length, more: others.length, missing: want.filter(lacks).map(k => declared.get(k).key), changed: said };
 }
 // One reading at a time: whoever asks while one is under way is handed that one
@@ -262,10 +262,10 @@ function refusal(id, parsed) {
 const lacks = (/** @type {string} */ k) => !held.has(k) && !(declared.get(k).spared && ids.has(k));      // (one that was taken away is not missing)
 const health = () => ({ at: state.at, of: declared.size, held: held.size, missing: [...declared].filter(([k]) => lacks(k)).map(([, s]) => s.key), troubles: [...state.troubles].map(([k, why]) => ({ skill: declared.get(k).key, why })) });
 
-/* ---------- writing the ones the ledger does not hold yet ---------- */
+/* ---------- writing the ones Mench does not hold yet ---------- */
 /**
- * Writes the skills of tray.js that this ledger never held, once, as `by` (the site itself where it names nobody, or somebody this ledger does not hold): each as it is there, referencing @Skill,
- * @MENCH and the entities it is about; then the ones that lead to them, so that all of them are one tree. One the ledger
+ * Writes the skills of tray.js that this Mench never held, once, as `by` (the site itself where it names nobody, or somebody this Mench does not hold): each as it is there, referencing @Skill,
+ * @MENCH and the entities it is about; then the ones that lead to them, so that all of them are one tree. One Mench
  * holds, or once held, is never written again and never changed.
  * `of`: what each of them references besides its own. The intents of the tray, which are no skills (About's), are written the same way with none
  * @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, admin?: boolean, all?: any[], of?: string[], log?: (line: string) => void }} at
@@ -280,11 +280,11 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   const refsOf = n => [...of, ...(n.refs || []), ...[...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1])], tagsOf = n => [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])];
   const held = (n, seen = new Set()) => !seen.has(n) && (seen.add(n), refsOf(n).some(unmade) || tagsOf(n).some(k => all.some(x => x.key === k && held(x, seen))));
   const waits = [...new Set(all.flatMap(refsOf).filter(unmade))], ready = all.filter(n => !held(n));
-  if (waits.length) log((all.length - ready.length) + ' not written until the ledger holds ' + waits.map(h => '@' + h).join(', '));
+  if (waits.length) log((all.length - ready.length) + ' not written until Mench holds ' + waits.map(h => '@' + h).join(', '));
   all = ready;
   if (!all.length) return { written: [], led: 0 };
   const today = new Map((await mench.entities(q, { id: handles.map(h => at[h.toLowerCase()]).filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
-  const had = new Set((await mench.chains(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:x) AND type = ${INTENT}`, given: { x: all.map(n => '#' + n.key.toLowerCase()) } }, `DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born`)).map(r => r.born));
+  const had = new Set((await mench.interactions(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:x) AND type = ${INTENT}`, given: { x: all.map(n => '#' + n.key.toLowerCase()) } }, `DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born`)).map(r => r.born));
   const tags = [...new Set(all.flatMap(tagsOf))], beside = tags.filter(k => !all.some(x => x.key === k)), there = new Set((tags.length ? await mench.intents(q, { named: tags.map(k => k.toLowerCase()) }, 'hashtag') : []).map(r => r.hashtag.toLowerCase())), written = [];
   // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so, but in an address
   // (mench.com/@handle, or a mailbox: help@mench.com), which is no reference and has to stay one that can be copied. @@Name is a reference to an entity (or @@6683, by the number the code knows it by), and ##Name to an intent that is there
@@ -293,7 +293,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   const depth = (n, seen = new Set()) => { const to = tagsOf(n); if (!to.length || seen.has(n)) return 0; seen.add(n); const at$ = 1 + Math.max(0, ...to.map(k => { const x = all.find(y => y.key === k); return x ? depth(x, seen) : 0; })); seen.delete(n); return at$; };      // what leads to others, or names them, is written after them, since what it leads to has to be there
   for (const n of all.filter(x => !had.has(x.key.toLowerCase())).sort((a, b) => depth(a) - depth(b))) {
     const refs = [...new Set([...of, ...(n.refs || [])])], missing = [...new Set(refsOf(n))].filter(h => !nameOf(h));      // (those its words name too: a line that stands for nobody is read as saying nothing)
-    if (missing.length) log('#' + n.key + ' does not reference ' + missing.map(h => '@' + h).join(', ') + ': the ledger holds no such entity');
+    if (missing.length) log('#' + n.key + ' does not reference ' + missing.map(h => '@' + h).join(', ') + ': Mench holds no such entity');
     const text = [inert(n.title), ...(of.length ? [inert(n.when), ''] : []), inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => !beside.includes(k) || there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
     try { const r = await pub.publish(pool, q, { site, me: writer(n), text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); there.add(n.key.toLowerCase()); }
     catch (e) { log('#' + n.key + ' was not written: ' + String(e && e.message).slice(0, 200)); }
@@ -301,7 +301,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   // one written later than the one that gathers its like is led to by that one too, last
   let led = 0;
   for (const n of all.filter(x => x.after && written.includes(x.key))) {
-    const [first] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :x AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { x: '#' + String(n.after).toLowerCase() } }, 'p.id, p.body'), [up] = first ? [first] : await mench.intents(q, { named: n.after }, 'p.id, p.body');      // by the hashtag it was born with, or the one it goes by today
+    const [first] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :x AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { x: '#' + String(n.after).toLowerCase() } }, 'p.id, p.body'), [up] = first ? [first] : await mench.intents(q, { named: n.after }, 'p.id, p.body');      // by the hashtag it was born with, or the one it goes by today
     if (!up) continue;
     await pub.publish(pool, q, { site, me, text: String(up.body).replace(/\s+$/, '') + '\n#' + n.key, edit: N(up.id), language: 'en', trusted: true }).then(() => { led++; }, e => log('#' + n.key + ' is not led to by #' + n.after + ': ' + String(e && e.message).slice(0, 160)));
   }
@@ -328,8 +328,8 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
 }
 
 /* ---------- a test ---------- */
-// For a test, which has no ledger: each skill a file reads, standing in as the bare list of what it has to hold. The words
-// a model is told are on the ledger, so no test looks for them; a test finds the values where the skill puts them. What other
+// For a test, which has no database: each skill a file reads, standing in as the bare list of what it has to hold. The words
+// a model is told are on Mench, so no test looks for them; a test finds the values where the skill puts them. What other
 // words mean (theirwords.js) stands in as it was on the day it was written (theirwords.test.json): what a file does hangs on it.
 const stays = new Set();
 function stub() {

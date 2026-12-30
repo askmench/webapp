@@ -10,9 +10,9 @@
    own key, on the models they choose (their Default AI unless they say another); within their budget and their guardrails
    (ai.js, aside); and what each took is written on the intent that came of it.
 
-   On the ledger, and nowhere else:
-     @AIEdit          an entry of an intent's dropdown (11047), and the list of what can be asked: the entities placed under it, in the
-                      ledger's order. What a model is told for each is the skill that references it (skills.js, about); one with
+   On Mench, and nowhere else:
+     @AIEdit          an entry of an intent's dropdown (11047), and the list of what can be asked: the entities placed under it, in
+                      Mench's order. What a model is told for each is the skill that references it (skills.js, about); one with
                       no skill is left out. One that says {{replies}} is told what was replied to the intent
      more to ask      a skill, an intent that references @Skill, that references @AIEdit as well: offered to whoever wrote it, and, where
                       it names a space whose administrator wrote it, to everyone who opens that space. Its first line is what it is
@@ -24,7 +24,7 @@
                       it, and the intent it answers. Published through the window's own door (/api/intents)
 
    What a model sends back is information: nothing it says is carried out, and it makes no link the intent did not make. */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const often = require('./often');
 const { made } = require('./memory');
 const Sx = require('./say');
@@ -45,7 +45,7 @@ const MOST = require('./numbers')({ hour: 'AIEditsAnHour', say: 'CharactersAsked
   models: 'ModelsForOneEdit', inside: 'IntentsEditedAtOnce', words: 'CharactersEditedAtOnce', replies: 'RepliesReadForAnEdit',
   reply: 'CharactersOfAReplyInAnEdit', said: 'CharactersOfAllRepliesInAnEdit', own: 'SkillsOfferedForAnEdit' });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 /** The intents inside an intent, as a model is shown them: each under the line INTENT and its number. @param {string[]} texts */
 const numbered = texts => texts.map((t, i) => 'INTENT ' + (i + 1) + '\n' + t).join('\n\n');
 /** ...and what it sent back, taken apart again: Map(number → its words). One it left out stays as it is. @param {string} raw */
@@ -173,7 +173,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
       if (!r.ok) failed.push({ intent: String(n && n.intent || ''), error: r.error }); else if (!r.same) saved.push(r.hashtag);
     }
     if (!saved.length && failed.length) throw new Say(failed[0].error);
-    return { ok: true, saved, failed, chains: saved.length };
+    return { ok: true, saved, failed, interactions: saved.length };
   }
   const DO = { open, inside, offer, make, save };
   async function act(site, me, body) {

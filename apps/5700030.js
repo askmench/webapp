@@ -1,11 +1,11 @@
 // App 5700030 on mench.com: Render (@Render).
 // Render, the first DevOps app Connectors speaks to (apps/3900164.js). Like apps/43017.js, this file knows how to ask one service
-// and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
+// and nothing about Mench: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
 //
 //   What it is     hosting. An account runs services: web services, static sites, private services, background workers
 //                  and cron jobs. Nothing here is a listing, a guest or a booking
 //   What is read   the account's services, each with what it is, where it runs and what it is built from. That is all
-//                  that is brought onto the ledger. A service's deploys and its logs change by the minute, so they are
+//                  that is brought onto Mench. A service's deploys and its logs change by the minute, so they are
 //                  read from Render when they are asked for and never written
 //   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection and an AI
 //                  app; the model is told what the connection holds and what may be done through it (`acts`, below),
@@ -13,7 +13,7 @@
 //                  rollback, a cancelled deploy, a suspension. A change is carried out only once its member has read
 //                  it and approved it, signed in on the site
 //   What is never  read: the value of an environment variable. Render sends each beside its name; the value is dropped
-//                  in this file, the moment it arrives, and goes no further: not to the ledger, not to the log and not
+//                  in this file, the moment it arrives, and goes no further: not to Mench, not to the log and not
 //                  to a model. Nor is anything here that makes, deletes or resizes a service or a database: those cost
 //                  money or cannot be undone, and are done at Render
 //   The key        an API key made in the Render Dashboard, sent with every request. It opens every workspace its
@@ -50,7 +50,7 @@
 //                                                      { hasMore, logs: [{ id, timestamp, message, labels: [{ name, value }] }] }
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -104,7 +104,7 @@ const DONE = new Set(['live', 'deactivated', 'build_failed', 'update_failed', 'c
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each key (lanes.js)
 
-  // What a member is asked for, by the handle the field was born with on the ledger.
+  // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];
   const looksRight = c => /^rnd_[A-Za-z0-9_-]{16,200}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeARenderAPIKeyItStartsWith7wl5', "That does not look like {a Render} API key: it starts with rnd_");
   // The key is what Render takes on every request: nothing is exchanged for it, and it does not run out until it is revoked there.

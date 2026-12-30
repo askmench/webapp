@@ -1,7 +1,7 @@
 // App 7816010 on mench.com: Arbitrage (@DirectRentals when it was born): which of the listings are rented from a landlord, on what terms, and
 // what each month leaves once the landlord is paid. What Mench is, in full: https://mench.com/about
 'use strict';
-/* On the ledger, each a link to the listing written as the member who says it:
+/* On Mench, each a link to the listing written as the member who says it:
 
      @DirectRental          the listing is rented from its landlord
      @DirectRentalRent      the rent of a month          @DirectRentalHydro      what hydro costs a month
@@ -20,10 +20,10 @@
    What a month comes to: the homeowner's payout (Owner Revenue, as the PMS works it out) of every confirmed stay whose check-in
    is in that month, whole, less the rent and the hydro of a month. What is not set is zero. The rent and the hydro are what
    they are today, for each of the months shown. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID } = require('../ids');
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
+const { INCLUDE, REMOVAL } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const MARK = 'DirectRental', FIELDS = { rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord' };
 const SHOWS = require('../numbers')({ months: 'MonthsOfRentShown' });
@@ -45,7 +45,7 @@ function earned(months, stays, { rent = 0, hydro = 0, cur = '', from = '0' } = {
 const amountOf = v => { const t = String(v ?? '').replace(/[\s,$]/g, ''); return !t ? null : /^\d{1,9}(\.\d{1,2})?$/.test(t) && N(t) <= MOST.amount ? N(t) : undefined; };
 
 module.exports = ({ q, pool, pub, portfolio, born }) => {
-  // the entities of this app: { mark, rent, hydro, deposit, landlord }, or null before the ledger holds them
+  // the entities of this app: { mark, rent, hydro, deposit, landlord }, or null before Mench holds them
   async function ids() { const at = await born.idsOf(q, [MARK, ...Object.values(FIELDS)]), out = { mark: N(at[low(MARK)]) || 0 }; for (const [k, h] of Object.entries(FIELDS)) out[k] = N(at[low(h)]) || 0; return Object.values(out).every(Boolean) ? out : null; }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // what this member may read here: { got, homes }, each home the listings that are one ({ of }, by name) and the ones it is known by ({ top }), the links on any of them ({ links: { mark: [link],
@@ -79,13 +79,13 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   // The number beside the tab: the listings this member looks after that are rented from a landlord. null while their listings are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, { mark: at.mark }, { wait: 3000 }); return all ? rented(all.homes) : null; }
 
-  const chain = (run, site, me, c) => mench.write(run, site.id, me.id, c.voids ? VOID : INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, voids: c.voids });
-  // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are rented from a landlord, each by any of its listings. One taken off keeps its terms on the ledger: chosen again, they are there again
+  const interaction = (run, site, me, c) => mench.write(run, site.id, me.id, c.replaces ? REMOVAL : INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, replaces: c.replaces });
+  // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are rented from a landlord, each by any of its listings. One taken off keeps its terms on Mench: chosen again, they are there again
   // { do: 'set', listing, what: 'rent' | 'hydro' | 'deposit' | 'landlord', value }: one of the terms of one of them; an empty value takes it back
   // { do: 'terms', listing, rent, hydro, deposit, landlord }: what a form says of one of them (forms.js). It is rented from a landlord from then on, and each term that was given is set
   async function terms(site, me, body) {
     const said = Object.keys(FIELDS).filter(what => String(body[what] ?? '').trim()); if (said.some(what => what !== 'landlord' && amountOf(body[what]) === undefined)) throw new pub.Say(Sx('SayWriteAnAmountSuchAs3200Or3200506fcu', "Write an amount, such as 3200 or 3,200.50"));
-    let { chains } = await act(site, me, { do: 'choose', on: [body.listing] }); for (const what of said) chains += (await act(site, me, { do: 'set', listing: body.listing, what, value: body[what] })).chains; return { ok: true, chains };
+    let { interactions } = await act(site, me, { do: 'choose', on: [body.listing] }); for (const what of said) interactions += (await act(site, me, { do: 'set', listing: body.listing, what, value: body[what] })).interactions; return { ok: true, interactions };
   }
   async function act(site, me, body = {}) {
     signedIn(me); if (body.do === 'terms') return terms(site, me, body);
@@ -99,16 +99,16 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
       if (amount === undefined) throw new pub.Say(Sx('SayWriteAnAmountSuchAs3200Or3200506fcu', "Write an amount, such as 3200 or 3,200.50"));
       if (text.length > MOST.landlord) throw new pub.Say(Sx('SayThatIsLongerThanCharacters44e6', "That is longer than {} characters", MOST.landlord));
       const value = what === 'landlord' ? text || null : amount === null ? null : String(amount), had = x.links[what] || [];
-      if (value === null ? !had.length : had.length === 1 && x.said[what] === value) return { ok: true, chains: 0 };
-      await together(pool, async run => { for (const id of had) await chain(run, site, me, { voids: id }); if (value !== null) await chain(run, site, me, { a: at[what], b: x.on, v: value }); });
-      return { ok: true, chains: had.length + (value === null ? 0 : 1) };
+      if (value === null ? !had.length : had.length === 1 && x.said[what] === value) return { ok: true, interactions: 0 };
+      await together(pool, async run => { for (const id of had) await interaction(run, site, me, { replaces: id }); if (value !== null) await interaction(run, site, me, { a: at[what], b: x.on, v: value }); });
+      return { ok: true, interactions: had.length + (value === null ? 0 : 1) };
     }
     if (body.do !== 'choose') throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
     const some = list => [...new Set((Array.isArray(list) ? list : []).slice(0, 1000).map(find))], on = some(body.on).filter(x => toMark(x).length), off = some(body.off).filter(x => x.on);
     if (off.length && body.confirmed !== true) throw new pub.Say(Sx('SayTakingAListingOffIsConfirmedInASecondStep', "Taking {a listing} off is confirmed in a second step"));
     const gone = off.flatMap(x => x.links.mark);
-    if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await chain(run, site, me, { voids: id }); for (const x of on) for (const l of toMark(x)) await chain(run, site, me, { a: at.mark, b: l.id }); });
-    return { ok: true, chains: on.reduce((k, x) => k + toMark(x).length, 0) + gone.length, on: on.length, off: off.length };
+    if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await interaction(run, site, me, { replaces: id }); for (const x of on) for (const l of toMark(x)) await interaction(run, site, me, { a: at.mark, b: l.id }); });
+    return { ok: true, interactions: on.reduce((k, x) => k + toMark(x).length, 0) + gone.length, on: on.length, off: off.length };
   }
   return { page, count, act };
 };

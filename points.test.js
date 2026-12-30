@@ -1,5 +1,5 @@
 'use strict';
-// What discovering is worth (points.js), against a stand-in for the ledger.
+// What discovering is worth (points.js), against a stand-in for Mench.
 const assert = require('assert'), of = require('./points');
 let asked = 0, values = { 11: '1', 12: '1' };
 const INTENTS = { 100: 1, 101: 1, 102: 2, 103: 3 }, WENT = [[2, 100], [2, 100], [2, 101], [3, 100], [1, 100], [1, 102], [2, 102]];      // [who, which intent]: @2 came back to an intent once, and @1 went through their own
@@ -17,9 +17,9 @@ const idsOf = async () => ({ points: 10, pointsdiscovering: 11, pointsdiscovered
   assert.deepStrictEqual(await p.of(3), { points: 1, reading: 1, written: 0 });
   // a writer's intents are counted once in ten minutes; what a member discovered themselves, every time
   const was = asked; await p.of(1); assert.strictEqual(asked - was, 1);
-  // how many each side earns is the ledger's to say, and everybody's points follow
+  // how many each side earns is Mench's to say, and everybody's points follow
   values = { 11: '2', 12: '0.5' }; assert.deepStrictEqual(await p.of(1), { points: 4, reading: 2, written: 2 });
   values = { 11: 'many', 12: '-3' }; assert.deepStrictEqual(await p.of(1), { points: 0, reading: 0, written: 0 }, 'a value that is no number above zero is worth nothing');
-  assert.strictEqual(await make({ idsOf: async () => ({}) }).of(1), null, 'a ledger without @Points has none');
+  assert.strictEqual(await make({ idsOf: async () => ({}) }).of(1), null, 'a Mench without @Points has none');
   console.log('points: 7 checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

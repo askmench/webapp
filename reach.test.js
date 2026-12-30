@@ -3,13 +3,13 @@
 const assert = require('assert'), { fits, writes } = require('./tools/standin'), crypto = require('crypto');
 const sitekey = require('./sitekey'), mail = require('./mail');
 require('./skills').stub();
-const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, VOID = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('./ids');
+const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, REMOVAL = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('./ids');
 const KINDS = [{ key: 'messages', id: 21, name: 'Messages', about: 'Someone <wrote> to you' }, { key: 'loops', id: 22, name: 'Loops', about: '' }, { key: 'alerts', id: 23, name: 'Alerts', about: '' }];
-// a ledger of links alone, as this file asks it: a chain with `voids` takes the link it names away
+// a Mench of links alone, as this file asks it: an interaction with `replaces` takes the link it names away
 function make({ members = {} } = {}) {
   const L = { links: [], n: 100, log: [] };
   const run = async (sql, a = []) => {
-    const wrote = writes(sql, a, c => { if (c.type === VOID) L.links = L.links.filter(l => l.id !== c.voids); else L.links.push({ id: ++L.n, creator: c.by, entity_in: null, entity_out: null, intent_in: null, num: null, value: null, ...c }); return L.n; }); if (wrote) return wrote;
+    const wrote = writes(sql, a, c => { if (c.type === REMOVAL) L.links = L.links.filter(l => l.id !== c.replaces); else L.links.push({ id: ++L.n, creator: c.by, entity_in: null, entity_out: null, intent_in: null, num: null, value: null, ...c }); return L.n; }); if (wrote) return wrote;
     if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(x => x.entity_in === a[0])) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
     if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.(entities|intents)/.test(sql)) return [];
@@ -45,7 +45,7 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     await reach.choose(5, 'loops', true); assert.strictEqual(await on(reach, 5), 'loops'); assert.strictEqual(await reach.held(5, 'messages'), 'kind');
     await reach.choose(5, 'all', true); assert.strictEqual(await on(reach, 5), 'messages loops alerts');
   });
-  await test('what is not a choice changes nothing, and a link cannot fill the ledger', async () => {
+  await test('what is not a choice changes nothing, and a link cannot fill Mench', async () => {
     const { L, reach } = make(); for (const w of ['', 'signin', '../x', 'n', 'nx1', 'EmailsYouGet']) await reach.choose(5, w, false); assert.strictEqual(L.links.length, 0);
     for (let i = 0; i < 90; i++) await reach.choose(5, 'loops', i % 2 === 1); assert.ok(L.n - 100 <= 40, 'it can be turned as often as somebody likes');
   });

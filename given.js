@@ -4,7 +4,7 @@
 
    An intent says three things of its people, and each has one way to be said:
 
-     who wrote it   nothing is written for that: the intent's first chain says it, and its writer may always do everything with it
+     who wrote it   nothing is written for that: the intent's first interaction says it, and its writer may always do everything with it
      who runs it    _@Name  (Admin Entity): may change it as its writer may. Its writer is never named so
      who does it    +@Name  (Entity Include): sets its status, goes through its steps, tracks time on it, steps off it, and
                     reads it whatever its limits. Does not rewrite it.
@@ -16,7 +16,7 @@
 
    What Mench is, in full: https://mench.com/about */
 const { GRANT: RUNS, ENTITY_INCLUDE: WORK } = require('./ids');      // Admin Entity, and Entity Include
-const MARK = '+@', now = { mark: MARK };                       // how it is written: as the ledger says it of Entity Include today (read by Tasks: apps/3897375.js)
+const MARK = '+@', now = { mark: MARK };                       // how it is written: as Mench says it of Entity Include today (read by Tasks: apps/3897375.js)
 
 /** The kinds of link that give a task to the member they name. */
 const TYPES = () => [RUNS, WORK];

@@ -2,19 +2,19 @@
 // Terms: the words the site's texts take from entities, so that renaming one entity changes every text that says it.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* A text of the site never types what an entity is called. It says so in braces, and the ledger says the word:
+/* A text of the site never types what an entity is called. It says so in braces, and Mench says the word:
 
      {space}  {spaces}       one or several, as a word among others: "Nobody else is in this {space}"
      {Spaces}  {AI models}   the same with the capitals the text writes: where a sentence begins, in a title
      {a space}  {an app}     with its article, since a new word may need the other one ("an intent", "an idea")
      {model}                 the last word of a name of several (AI Models), where a text says it short
-     {AI Settings}  {Stripe}  what one app, page, service or company is called: said as the ledger writes it, letter for letter
+     {AI Settings}  {Stripe}  what one app, page, service or company is called: said as Mench writes it, letter for letter
      {[Publish]}             what a button says, which is a text of its own (words.js), where another text speaks of it
      {@Skill}                the handle an entity goes by today, with its @
 
-   What stands in the braces is how the text reads while the ledger says the same, and wherever it cannot be read. One entity is
+   What stands in the braces is how the text reads while Mench says the same, and wherever it cannot be read. One entity is
    behind every form of a term: @Spaces says one, several, small and capital. So whoever renames it there changes them all, and
-   nothing is written on the ledger but that one name. `node tools/words.js --write` puts the braces.
+   nothing is written on Mench but that one name. `node tools/words.js --write` puts the braces.
 
      say(key, nameOf, handleOf)   what a key says today. The two give the name and the handle of an entity, by the one it was born with
      fill(text, now)              a text with its keys said: `now` holds those that differ from how the text is written
@@ -29,7 +29,7 @@
 const LAST = /** @param {string} born */ born => ({ born, last: true });
 /** @type {Record<string, string | { born: string, last: boolean }>} */
 const TERMS = {
-  intent: 'Post', entity: 'users', space: 'Workspaces', subspace: 'SubTeam', link: LAST('links'), interaction: 'ideachains',
+  intent: 'Post', entity: 'users', space: 'Workspaces', subspace: 'SubTeam', link: LAST('links'), interaction: 'interactions',
   handle: LAST('userhandle'), hashtag: LAST('posthashtag'), member: 'Members', administrator: 'Administrators', superpower: 'Superpowers',
   app: 'apps', view: 'AppViews', connector: 'PMSImporter', connection: 'PMSConnections', 'AI model': 'AIApps', model: LAST('AIApps'), 'AI agent': 'AIAgents', agent: LAST('AIAgents'),
   version: 'NoteVersions', task: 'tasks', loop: 'Loops', skill: LAST('Skill'), form: 'Forms', agreement: 'Agreements', document: 'doc', sheet: 'sheet', presentation: 'presentation',
@@ -58,7 +58,7 @@ const OFTEN = new Set(['link', 'app', 'view', 'model', 'agent', 'version', 'task
 const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'at the source', 'at their source', 'Payment Intent', 'legal entity', 'legal entities', 'Guest Review', 'Apps & Credentials', 'Security credential', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
   'travel agent', 'Cleaning Task Template', 'Cleaning Task Group', 'protocol version', 'PostgreSQL version', 'invite link', 'SKILL.md', 'Google Workspace', 'custom connector', 'custom MCP server', 'booking site', 'web site', 'static site', 'in step', 'step by step', 'step off', 'steps off', 'to the point', 'point of'];
 const APART = PHRASES.map(p => new RegExp('(?<![A-Za-z0-9])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?(?![A-Za-z0-9])', /[A-Z]/.test(p) ? 'g' : 'gi'));
-// the same phrases as a handle or a hashtag runs them together: KeepTheLedgerTheSourceOfTruth
+// the same phrases as a handle or a hashtag runs them together: KeepMenchTheSourceOfTruth
 const APART_TAG = new RegExp('(?:' + PHRASES.map(p => p.split(/[^A-Za-z0-9]+/).map(w => w[0].toUpperCase() + w.slice(1)).join('')).join('|') + ')s?(?![a-z])', 'g');
 /** where a text holds such a phrase: [from, to] @param {string} text @returns {[number, number][]} */
 const apart = text => APART.flatMap(re => [...text.matchAll(re)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length])));

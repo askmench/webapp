@@ -1,9 +1,9 @@
 // App 27238 on mench.com: Login As (@LoginAs).
 // An administrator signs in as another member, to see the site as they do, and comes back.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
-const ledgerOrder = require('../ledgerorder');
+const listOrder = require('../listorder');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
@@ -17,8 +17,8 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   // going to be logged in as that particular entity." Only whoever may take the key action @MayLogInAs (rights.js), signed in on the site
   // itself (never through an API key, a loop or the API's gateway), and only as a member: someone who can sign in themselves,
   // with an address or a number of their own. Never as another member who holds the superpower: that would let one
-  // of them act as another, the owner of the ledger included. The session made is the other member's own, as signing in
-  // makes it; who took it over, and when, is told to the server's log, and nothing of it is written on the ledger.
+  // of them act as another, the owner of Mench included. The session made is the other member's own, as signing in
+  // makes it; who took it over, and when, is told to the server's log, and nothing of it is written on Mench.
   const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0); };
   async function loginAsMay(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
@@ -34,7 +34,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
     const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.entities u JOIN mench.links c ON c.entity_out = u.id AND c.entity_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL`;
     const all = await q(members, [[EMAIL, PHONE]]), may = []; for (const u of all) if (Number(u.id) !== me.id && !held.has(Number(u.id)) && !ADMINS.has(Number(u.id)) && !(await powers(me, Number(u.id)))) may.push(u);
     const fit = words ? may.filter(u => (u.handle + ' ' + (u.name || '')).toLowerCase().includes(words)) : may;
-    fit.sort((a, b) => ledgerOrder.names(String(a.name || a.handle), String(b.name || b.handle)));
+    fit.sort((a, b) => listOrder.names(String(a.name || a.handle), String(b.name || b.handle)));
     return { ok: true, total: may.length, found: fit.length, rows: fit.slice(0, 40).map(u => ({ handle: u.handle, name: u.name || '', cover: u.cover || '' })) };
   }
   async function loginAs(site, me, body) {
@@ -76,7 +76,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
     const what = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
     if (!what || !pool) return;
     await together(pool, run => mench.write(run, site.id, by, SEEN, { entity_in: as, entity_out: by, value: '@' + what + ' ' + said }))
-      .catch(e => console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)));
+      .catch(e => console.error('[loginas] the takeover was not written on Mench: ' + quiet(e)));
   }
   async function loginAsBack(site, req, me) {
     const back = await backOf(site, req, me);

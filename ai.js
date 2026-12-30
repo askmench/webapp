@@ -1,6 +1,6 @@
-// AI apps: a member's own connection to an AI, and the answers it gives on the ledger.
+// AI apps: a member's own connection to an AI, and the answers it gives on Mench.
 //
-// The AI apps are the entities the ledger lists under @AIApps. A member connects one with an API key of their own: a connection is an entity
+// The AI apps are the entities Mench lists under @AIApps. A member connects one with an API key of their own: a connection is an entity
 // that stands under the app, and what it holds of its key lies locked (apps/3900164.aimodels.js, sitekey.js). Following an app is a thing apart.
 //
 // When a member publishes an intent that references an AI app they are connected to (or one exact model of it, by the entity
@@ -17,14 +17,14 @@
 // names the member who asked with an "Admin Entity" link, so they can read what was answered for them. The key is used
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const often = require('./often');
 const together = require('./together');
 const { made } = require('./memory');
 const { firstId } = require('./listed');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
-// where nobody says who reads what (a test with no ledger): an answer is everybody's, and no intent is told
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
+// where nobody says who reads what (a test with no database): an answer is everybody's, and no intent is told
 const OPEN_TO_ALL = { everyone: async () => ({ open: true }), tells: async () => new Set(), limitsOf: async () => new Map(), due: async () => [] };
 const spaces = require('./spaces');                      // who opens a space, and which spaces are above one
 const { BORN, idsOf } = require('./born');                      // entities this file knows by name are found by the handles they were born with
@@ -35,7 +35,7 @@ const misses = require('./misses'), handover = require('./handover');      // wh
 const retirement = require('./apps/3895802.retired');      // the models their makers shut down, and who answers in their place
 const standard = require('./answer'), { AI_LINKS } = standard;                      // what an answer is made of: the one standard for every model
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when an intent asks for a review or a consensus
-// What a model is told stands in no file: each instruction is a skill on the ledger, read from memory by the hashtag it was
+// What a model is told stands in no file: each instruction is a skill on Mench, read from memory by the hashtag it was
 // born with (skills.js). What is said here is what each has to hold: the values this file fills in, and the names it reads
 // the reply by.
 const skill = require('./skills').reads({
@@ -53,7 +53,7 @@ const skill = require('./skills').reads({
 const route = require('./apps/5705432'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies'), { ASKING } = replying, { RANK_RULE } = require('./severalais'), commands = require('./commands'), talks = require('./conversation');      // the harness: @Auto's rules, and the entities a member's choices are kept under
 
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering, by the handles they were born with
-const ID = require('./ids'), { AI_APPS, DATA_SINGLE: SINGLE, TOP_MODELS: ALL, INCLUDE, ENTITY, VOID, GRANT, REPLY, NEXT, LISTED_INTENT: LISTED } = ID;
+const ID = require('./ids'), { AI_APPS, DATA_SINGLE: SINGLE, TOP_MODELS: ALL, INCLUDE, ENTITY, REMOVAL, GRANT, REPLY, NEXT, LISTED_INTENT: LISTED } = ID;
 const EVERY = 'allmodels', MENTION_KIND = 'mentions', N = Number;
 const PLACED = [INCLUDE, ID.PIN_ENTITY];
 // How each AI maker is asked, and what comes back (aimakers.js)
@@ -64,7 +64,7 @@ const { MEDIA, MB, SECONDS, ALLOWS, has, GENERIC, LATEST, EACH, plusUsed, wait, 
      `again`      it is asked once more by the server that follows (cutRuns, askAgain, in the module below);
      `againloop`  the same, for an answer a loop's run asked for: it is asked again as that loop asks it (server.js, answersDue);
      `restart`    it is not asked again.
-   These two rules need no ledger, so they stand here, where a test reads them (ai.again.test.js). */
+   These two rules need no database, so they stand here, where a test reads them (ai.again.test.js). */
 const CUT = { again: 'again', loop: 'againloop', over: 'restart' };      // one not taken up soon (ALLOWS.again) is not asked again: its writer has moved on
 const STOPPED = 'stopped', WAITS = 'waits';      // what stands at a loop for a model it left out because that has stopped answering (misses.js), and at an intent that asks so many that its writer says yes to the price first
 // Which of the three one answer under way gets. a: { me, intent, once, plain } as answer() keeps it; rerun: the intents of the
@@ -77,7 +77,7 @@ const STOPPED = 'stopped', WAITS = 'waits';      // what stands at a loop for a 
 //   that follows makes the whole run again, and that run asks; and one whose run told its agent what cannot be told a
 //   second time (me.loopOnce) is left.
 const cutModel = m => String(m || '').replace(/\s+/g, '');      // a model as its intent names it: without a space (failedAt)
-// The answers still on their way, of those asked: one that the ledger intents as not given since it was asked is over, though this server
+// The answers still on their way, of those asked: one that Mench intents as not given since it was asked is over, though this server
 // may be busy yet with what follows (another app in its place). A page that read the intent of it reads no more of it, so it is told so at once.
 // `asked`: { app, model, since }; `rows`: the intents, { app, value, time }. The two clocks may differ by a quarter of a second
 const stillComing = (asked, rows) => asked.filter(x => !rows.some(r => N(r.app) === x.app && harness.stopRead(r.value).model === cutModel(x.model) && new Date(r.time) >= x.since - 250));
@@ -108,7 +108,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // Custom Agents with Agent Notebooks (apps/7694826.js): an entity its member made answers as an agent, with a model, a context and a notebook of its own
   const agentRules = require('./apps/7694826');
   const agents = agentRules({ q, idsOf, madeFrom: (id, of) => madeFrom(id, of), numbersOf: ids => numbersOf(ids), write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
-    readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), ENTITY, VOID, Say, Refuse,
+    readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), ENTITY, REMOVAL, Say, Refuse,
     paidAs: id => paidAs(id), context, log: line => log('[agents] ' + line),
     connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service })) : []) });
   // Who answers as an agent for this member: an AI model they connected; where they have none, one shared with a space the agent is shared with
@@ -121,8 +121,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return { app, model: of && N(of.app) === id ? String(of.model || '') : '', how: 'shared', handle: app.handle, name: app.name };
   }
   const featuresOf = require('./apps/3895805');
-  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, share) => autoPick(me, share, { ask: false }), did: (me, ids) => didBy(me, ids), VOID, Say, Refuse });
-  // the line that limits an intent to one member (;@Handle, as a private intent is written), or '' on a ledger that has no such
+  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, share) => autoPick(me, share, { ask: false }), did: (me, ids) => didBy(me, ids), REMOVAL, Say, Refuse });
+  // the line that limits an intent to one member (;@Handle, as a private intent is written), or '' on a Mench that has no such
   // type of link: what an AI made of a member's draft is never kept where others could read it
   const forAlone = async me => { const mark = (await marks()).mark(ID.INCLUDES_ANY); return mark ? mark + me.handle : ''; };
   // what a new connection says of the member's default AI: { name (Default AI's own), now: { handle, name }, mine (this app is it), first (it became so by being the first) }
@@ -151,19 +151,19 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function didBy(me, ids) {
     const f = await fields(), usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, out = new Map(); if (!ids.length) return out;
     for (const r of await q(`SELECT k.entity_in AS feature, count(*)::int AS times, max(c.time) AS last, coalesce(sum(n.v), 0)::float8 AS cost
-        FROM mench.links k JOIN mench.links a ON a.intent_in = k.intent_in AND a.entity_in = $1 AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value = ANY($2) JOIN mench.chains c ON c.id = k.intent_in
+        FROM mench.links k JOIN mench.links a ON a.intent_in = k.intent_in AND a.entity_in = $1 AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value = ANY($2) JOIN mench.interactions c ON c.id = k.intent_in
           LEFT JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.intent_in = k.intent_in AND l.entity_in = $4 AND l.entity_out IS NULL AND l.intent_out IS NULL) n ON true
         WHERE k.entity_in = ANY($3::bigint[]) AND k.intent_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND c.time >= now() - interval '30 days' GROUP BY 1`, [me.id, PAYS(), ids, usd ? usd.id : 0])) out.set(N(r.feature), { times: N(r.times), cost: Math.round(N(r.cost) * 1e6) / 1e6, last: r.last });
     return out;
   }
   const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop, STOPPED, WAITS, 'trial', 'lent']);      // what held an answer back that is no trouble: its member's own limit or rule, a restart after which it is asked again, a loop that leaves out what has stopped answering; and what is no answer: a trial, what another's key paid
   /* What came of the answers asked for in the last hours, by everybody (Test Cases, apps/3904955.journeys.js): `came`, how many seconds
-     after its intent each arrived (null where the intent is older than that: a loop's, or a reply further down), and `missed`, each with what stopped it as the ledger has it (credit, busy, key, error ...). What a
+     after its intent each arrived (null where the intent is older than that: a loop's, or a reply further down), and `missed`, each with what stopped it as Mench has it (credit, busy, key, error ...). What a
      member's own limit or rule held back is neither: it did what they asked of it. */
   async function lately(hours = 24) {
-    const [from] = await mench.chains(q, { if: 'time > now() - make_interval(hours => :hours)', given: { hours } }, 'id', 'time', 1); if (!from) return { came: [], missed: [] };
+    const [from] = await mench.interactions(q, { if: 'time > now() - make_interval(hours => :hours)', given: { hours } }, 'id', 'time', 1); if (!from) return { came: [], missed: [] };
     const came = await q(`SELECT DISTINCT ON (k.intent_in) CASE WHEN r.intent_out >= $1 THEN extract(epoch FROM a.time - n.time)::float8 END AS after FROM mench.links k JOIN mench.links r ON r.intent_in = k.intent_in AND r.type = $3 AND r.intent_out IS NOT NULL
-      JOIN mench.chains a ON a.id = k.intent_in JOIN mench.chains n ON n.id = r.intent_out WHERE k.id >= $1 AND k.value = ANY($2) AND k.entity_out IS NULL AND k.intent_out IS NULL`, [from.id, PAYS(), REPLY]);
+      JOIN mench.interactions a ON a.id = k.intent_in JOIN mench.interactions n ON n.id = r.intent_out WHERE k.id >= $1 AND k.value = ANY($2) AND k.entity_out IS NULL AND k.intent_out IS NULL`, [from.id, PAYS(), REPLY]);
     const list = (await idsOf(q, [harness.BORN.failed]).catch(() => ({})))[harness.BORN.failed];
     const missed = list ? await mench.links(q, { with: { c: 'id' }, 'c.time': { over: new Date(Date.now() - hours * 3600000) }, if: `(l.type = ${LISTED} AND l.entity_out = :list OR l.type = ${INCLUDE} AND l.entity_in = :list AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL)`, given: { list } }, 'l.value') : [];
     return { came: came.map(r => (r.after === null ? null : N(r.after))), missed: missed.map(r => ({ kind: harness.stopRead(r.value).why })).filter(m => !RULES.has(m.kind)) };
@@ -187,7 +187,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const withdrawn = async (app, key, model, got) => { if (!got || got.how !== 'status 404' || !app.service.models) return null;
     const list = await app.service.models(key).catch(() => null), all = (list && !list.error && list.models) || []; if (!all.length || has(all, model)) return null;
     const plain = String(model).replace(/:[a-z]+$/i, ''); return { instead: plain !== model && all.includes(plain) ? plain : '' }; };
-  // What one use of a version cost in US dollars: as its service said, or at the ledger's prices. Null where it has no price there
+  // What one use of a version cost in US dollars: as its service said, or at Mench's prices. Null where it has no price there
   const costNow = async (f, id, u, app = 0) => { if (!u || !f || !f.usd) return null; if (u.cost !== undefined) return u.cost;
     const p = await priceOf(f, id), s = u.searches ? await priceOf(f, app) : null, c = p && p.currency === N(f.usd.id) ? costOf(p, { ...u, searches: 0 }) : null; return c === null ? null : c + (s && s.search ? s.search * u.searches : 0); };
   const last = handover.map('answers', new Map());      // member:app → how the latest answer went, for the member's own eyes. In memory alone, and handed to the next server (handover.js)
@@ -201,7 +201,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const turnOf = me => harness.turn(() => asked(me.id, HOUR.answers));
   const manySays = () => Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later");
 
-  /* What the ledger says of each AI maker, in the fields of the profile every AI app takes (@AIAppProfile): app id → { address, own, where, inline, total, formats }
+  /* What Mench says of each AI maker, in the fields of the profile every AI app takes (@AIAppProfile): app id → { address, own, where, inline, total, formats }
        address   where it is spoken to (@AIEndpoint), or own: each member gives the address of their own (@AIEndpointOwn)
        where     the page where a key of it is made (@AIKeyPage)
        inline    the largest picture it is sent, and total, the most all the pictures and videos of one question may come to, in bytes. What nothing is said of is the usual (numbers.js)
@@ -227,7 +227,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     }
     return by;
   });
-  // The code sandbox: the apps placed under @CodeSandbox on the ledger whose service here knows how to ask for its maker's
+  // The code sandbox: the apps placed under @CodeSandbox on Mench whose service here knows how to ask for its maker's
   // sandbox.
   const sandboxOf = () => made('the code sandboxes', async () => {
     const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox], by = new Set();
@@ -237,17 +237,17 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // The list of AI commands (harness.js): the entity @AIApps holds that was born @AICommands. The entities under it are what an
   // intent references beside its AI apps to change how they answer. Found by its birth.
   const commandsId = async () => N((await idsOf(q, [harness.BORN.commands]))[harness.BORN.commands]) || 0;
-  // The AI apps as the ledger lists them, in its order, with whether this code can speak to each. After them, the AI
+  // The AI apps as Mench lists them, in its order, with whether this code can speak to each. After them, the AI
   // commands in their own order (`command`): a command is no app, and what each does is known by the handle it was born
   // with, as it was while they stood among the apps. The list of commands itself is neither, and is left out. An entity
-  // the ledger places under both is said once, as the list of apps has it.
+  // Mench places under both is said once, as the list of apps has it.
   // `beside`: a command that only says something beside an AI app (how heavy the intent is, what the model must be able
   // to do, how it is to answer, that a loop's answer is emailed). It is no AI app, so wherever AI apps are listed to be
   // connected, followed or asked (All Agents, Connectors, who to follow, the Agent Card) it is no entry of the list, and a
   // message or a ranking that names it alone names no AI app. A command this code knows nothing of is one: an entity placed
   // under @AICommands whose skill says what the model is told (commands.js). In an intent with no AI beside it, the writer's
   // Default AI answers.
-  // `of`: the list of which one holds at a time, that the ledger places the command under (@AIAnswerLength): of two of them
+  // `of`: the list of which one holds at a time, that Mench places the command under (@AIAnswerLength): of two of them
   // in an intent, the one written last
   async function listsOfOne(ids) {
     const by = new Map(ids.map(id => [id, 0])), effort = (await idsOf(q, ['aireasoningeffort'])).aireasoningeffort || 0;
@@ -259,14 +259,14 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const apps = async () => (await made('the AI apps', appsRead)).map(a => ({ ...a }));
   async function appsRead() {
     const says = await makers(), given = (u, s) => s.address ? compatible(u.name || u.handle, s.address) : s.own ? ownAddress(u.name || u.handle) : null;
-    const serves = u => { const s = says.get(N(u.id)) || {}, { address, own, ...takes } = s, svc = SERVICES[N(u.id)] || SERVICES[u.born] || given(u, s); return svc ? { ...svc, ...takes } : null; };      // how it is asked, and what the ledger says it takes
+    const serves = u => { const s = says.get(N(u.id)) || {}, { address, own, ...takes } = s, svc = SERVICES[N(u.id)] || SERVICES[u.born] || given(u, s); return svc ? { ...svc, ...takes } : null; };      // how it is asked, and what Mench says it takes
     const list = await commandsId(), seen = new Set();
-    const rows = (await mench.links(q, { with: { u: 'entity_out' }, type: INCLUDE, entity_in: [AI_APPS, list].filter(Boolean), 'u.id': { not: list }, alone: true, given: { list } }, `u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.entity_in = :list) AS command`, `(l.entity_in = :list), ${ledgerOrder.UNDER('l')}`))
+    const rows = (await mench.links(q, { with: { u: 'entity_out' }, type: INCLUDE, entity_in: [AI_APPS, list].filter(Boolean), 'u.id': { not: list }, alone: true, given: { list } }, `u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.entity_in = :list) AS command`, `(l.entity_in = :list), ${listOrder.UNDER('l')}`))
       .filter(u => !seen.has(N(u.id)) && seen.add(N(u.id))), one = await listsOfOne(rows.filter(u => u.command).map(u => N(u.id)));
     const starts = new Set([harness.BORN.batch, harness.BORN.team, harness.BORN.flow, harness.BORN.sandbox, harness.BORN.rank, harness.BORN.auto, EVERY, 'defaultai', ...Object.keys(MAKES)]);      // what does something by itself, or has a flag of its own
     return rows.map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || arenaRules.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!(harness.ASKS[u.born] || arenaRules.ASKS[u.born]) || u.born === harness.BORN.emails || (u.command === true && !starts.has(u.born) && N(u.id) !== ALL && !SERVICES[N(u.id)] && !SERVICES[u.born]) || undefined, of: (u.command === true && one.get(N(u.id))) || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, dflt: u.born === 'defaultai' || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: serves(u) }));
   }
-  // The versions of an app, as the ledger lists them: the entities under its list of versions (the entity under the app whose
+  // The versions of an app, as Mench lists them: the entities under its list of versions (the entity under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
   // the link that lists it, or, for a version written as a model first answered, its name.
   //   listedOn   every one an app's list holds ('chat': its versions; 'image', 'video'), the ones their makers shut down among them: what those wrote is still an AI's
@@ -284,7 +284,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function everListed(ids) {
     const out = new Map(ids.map(id => [N(id), { own: [], via: [] }])); if (!ids.length) return out;
     for (const r of await q(`SELECT DISTINCT lv.entity_in AS app, c.entity_in AS list, c.entity_out AS id, EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = c.entity_in AND l.entity_out = c.entity_out AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS listed
-        FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out JOIN mench.chains c ON c.entity_in = v.id AND c.type = $2 AND c.entity_out IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL
+        FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out JOIN mench.interactions c ON c.entity_in = v.id AND c.type = $2 AND c.entity_out IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL
         WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${LISTS('v')}`, [ids, INCLUDE])) out.get(N(r.app)).own.push(N(r.id));
     for (const r of await mench.links(q, { entity_out: ids, type: ID.FOLLOW, alone: true }, 'entity_out AS app, entity_in AS id')) out.get(N(r.app)).via.push(N(r.id));
     return out;
@@ -292,15 +292,15 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function versionsRead(app) {
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
       JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
-      WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, ${ledgerOrder.UNDER('lu')}`, [app.id, INCLUDE]))
+      WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE]))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model && !GENERIC(v.model));
   }
-  // The models an app makes pictures or video with, as the ledger lists them: the entities under its list of image or video
+  // The models an app makes pictures or video with, as Mench lists them: the entities under its list of image or video
   // models (@GrokImageModels, @GeminiAIVideoModels...), best first, each with its model id as the value of the link that lists it.
   async function mediaRead(app, kind) {
     return (await q(`SELECT u.id, u.handle, u.name, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
       JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
-      WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${ledgerOrder.UNDER('lu')}`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
+      WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, model: String(u.model || '') })).filter(v => v.model);
   }
   /* Who hears a reply to this intent, for the window of a reply, which says it before anything is written (page/composer.js).
@@ -326,8 +326,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     for (const v of wrote) if (v.kind === 'chat' && v.listed && !others.some(o => o.id === v.id) && on(v.app)) others.push(v);
     return { by: w && on(w.app) && who ? small(who) : null, not: w && !on(w.app) && who ? small(who) : undefined, others: (await face(others.slice(0, 12).map(o => o.id))).map(small), none: await handleOf(harness.BORN.followUpsOff), off: !(await harnessOf(me)).followUps || undefined, intents: Math.min(talks.MOST.intents, over.filter(r => r.how !== 'holds').length + 1) };
   }
-  // What the ledger says of the writers of intents that are replied to (replies.js): every list of an AI app that holds, or
-  // ever held, one of them. Read from the chains, which keep a place that was taken back since: a version its app has
+  // What Mench says of the writers of intents that are replied to (replies.js): every list of an AI app that holds, or
+  // ever held, one of them. Read from the interactions, which keep a place that was taken back since: a version its app has
   // taken off its list still wrote its intents, and a reply to one of them is still a reply to that app. `listed`: on that
   // list today. `model`: the value of its newest place there, or its name, as the lists themselves have it.
   async function writersOf(ids, all) {
@@ -335,7 +335,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     if (!ids.length || !of.length) return [];
     const rows = (await q(`SELECT DISTINCT ON (c.entity_out, c.entity_in) c.entity_out AS id, u.handle, u.name, lv.entity_in AS app, ${BORN('v')} AS list, coalesce(nullif(c.value, ''), u.name) AS model,
         EXISTS (SELECT 1 FROM mench.links lu WHERE lu.entity_in = c.entity_in AND lu.entity_out = c.entity_out AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL) AS listed
-      FROM mench.chains c JOIN mench.entities u ON u.id = c.entity_out JOIN mench.entities v ON v.id = c.entity_in
+      FROM mench.interactions c JOIN mench.entities u ON u.id = c.entity_out JOIN mench.entities v ON v.id = c.entity_in
       JOIN mench.links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
       WHERE c.type = $3 AND c.entity_out = ANY($1::bigint[]) AND lv.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL
         AND ${LISTS('v')}
@@ -346,7 +346,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return Promise.all(rows.map(async r => { if (!off.has(r.id)) return r; const to = (await inUse(all.find(a => a.id === r.app), r.kind)).find(v => v.id === off.get(r.id)); return to ? { ...r, model: to.model, was: r.model, listed: true, as: to.id } : { ...r, listed: false }; }));
   }
   /* The models an intent names (rows of { id, name: its model id, app }) as they are asked today: one its maker shut down as the one that took
-     its place, and where the ledger names none as the one its app answers with */
+     its place, and where Mench names none as the one its app answers with */
   async function asNow(named, all) {
     const off = await retired.off(); if (!named.some(v => off.has(N(v.id)))) return named;
     return Promise.all(named.map(async v => { if (!off.has(N(v.id))) return v; const to = (await versions(all.find(a => a.id === N(v.app)))).find(x => x.id === off.get(N(v.id))); return { ...v, name: to ? to.model : LATEST, gone: true, by: to ? to.name : '' }; }));
@@ -569,7 +569,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // published (`held`), never left with nothing.
     const unasked = [], again = new Map(), answered = new Set();
     {
-      // (should the ledger not be read here, the reply is asked as it was before this: whoever `named` has is asked)
+      // (should Mench not be read here, the reply is asked as it was before this: whoever `named` has is asked)
       const wrote = replied.length ? replying.plans(replied, await writersOf(replied, all).catch(e => { log('[ai] who wrote the intents #' + p.hashtag + ' replies to could not be read: ' + String(e && e.message || e).slice(0, 160)); return []; })) : [];
       const reached = new Set(), missed = [];
       for (const w of wrote) {
@@ -809,7 +809,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // what answers took and cost, and the budgets and limits their member set (AI Settings)
   const { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, paid, flying, paidBy,
     titles, POLICY, spentSays, budgetOf, eachPaid, limitsOf, paidEach, paidAs, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf, perToken } = require('./apps/3895805.costs')({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId });
-  // What each model's answers took, by its last ones on the ledger, whoever asked (apps/5705432.js, took): read again as the prices are, behind whoever asks
+  // What each model's answers took, by its last ones on Mench, whoever asked (apps/5705432.js, took): read again as the prices are, behind whoever asks
   const lately$ = { at: 0, by: new Map(), now: null };
   async function tookLately(f) {
     if (Date.now() - lately$.at > 300000 && !lately$.now && f.input && f.output) lately$.now = q(`SELECT i.creator AS model, max(l.value) FILTER (WHERE l.entity_in = $1) AS input, max(l.value) FILTER (WHERE l.entity_in = $2) AS output
@@ -826,7 +826,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     listed.set(id, { at: Date.now(), p: out });
     return out;
   }
-  // Every model a member's keys can answer with: for each AI app they connected, the versions the ledger lists that the
+  // Every model a member's keys can answer with: for each AI app they connected, the versions Mench lists that the
   // key can use, each with its price and score. An app that refused a moment ago (its credit, its key) is left out
   // until that clears; `skip`: apps left out besides.
   // `shared`: the connections shared with a space the intent names (sharedFor): each stands in place of the member's own for its app
@@ -843,7 +843,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       const l = last.get(me.id + ':' + app.id);
       if (l && !l.ok && l.trouble && Date.now() - l.at < 600000) continue;
       const can = await offered(me, app, c.key, ask), vs = (await versions(app)).filter(v => !can || has(can, v.model));
-      // a key whose models the ledger does not list answers with the one its member chose; a service the ledger does not mirror offers that one beside the versions that have answered
+      // a key whose models Mench does not list answers with the one its member chose; a service Mench does not mirror offers that one beside the versions that have answered
       if (c.model && !vs.some(v => v.model === c.model) && (!vs.length || app.service.open)) vs.push({ id: 0, handle: '', name: c.model, model: c.model });
       for (const v of vs) if (c.shared || !past(lim.models, each ? each.models : null, N(v.id)))
         out.push({ id: app.id + ':' + v.model, app: app.id, the: app, stopped: !c.shared && !!misses.among(stops, app.id, v.model), h: { key: c.key, model: v.model, conn: c.id, ...(c.shared ? { shared: c.shared } : {}) }, name: v.name || v.model, price: v.id ? await listPrice(f, v.id) : null,
@@ -864,7 +864,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   function shapeOf(me, text, { tree = null, files = [], thread = 0, through = false, extra = 0, asks = {} }) {
     const videos = files.filter(x => x.kind === 'video').length, chars = String(text).length + (tree ? tree.text.length : 0);
     const w = route.weigh({ text, chars, files: files.length, videos, tree: tree ? tree.intents : 0, thread, acts: through, deep: !!asks.deep, quick: !!asks.quick });
-    if ((w.why === 'deep' || w.why === 'quick') && asks.names && asks.names[w.why]) w.by = asks.names[w.why];      // the command, by the name the ledger gives it today
+    if ((w.why === 'deep' || w.why === 'quick') && asks.names && asks.names[w.why]) w.by = asks.names[w.why];      // the command, by the name Mench gives it today
     return { w, need: route.needs(asks, { videos }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.intents : 0 };
   }
   // What an intent that references @AIReview or @AIConsensus is told before its own words (apps/7694832.js): '' where it asks for
@@ -925,9 +925,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return line && line.text && !(never && never(line.text)) ? line : null;
   }
 
-  // The kinds an answer is made in (answer.js, things.js), as the ledger lists them: { ideas, entities }
+  // The kinds an answer is made in (answer.js, things.js), as Mench lists them: { ideas, entities }
   const kindsNow = async () => ({ ideas: await standard.kindsOf(q), entities: things ? (await things.kinds()).filter(k => !k.hand) : [] });
-  // The protocol, as the AI is told it: live from the ledger's own names for each kind of link, of intent and of entity.
+  // The protocol, as the AI is told it: live from Mench's own names for each kind of link, of intent and of entity.
   function rules(app, model, me, m, kinds, seconds = 0) {     // seconds: how long the intent asks a video to be (@VideoLength)
     const kind = id => { const x = m.of(id); return x ? x.name + (x.about ? ': ' + x.about : '') : ''; };
     const link = id => m.mark(id) + 'name   ' + kind(id);
@@ -960,7 +960,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // Nothing is both written and noted: an answer noted here is asked again, so one that came back while its intent was being
   // written would be answered twice. From the moment a server begins to intent, no answer writes an intent (writeOne); an intent
   // being written at that moment is let through first, a second and a half at the most; and an answer whose own intent is on
-  // the ledger (air.written) stands, whatever of its bookkeeping the stop cuts.
+  // Mench (air.written) stands, whatever of its bookkeeping the stop cuts.
   const halt = { at: 0, writing: 0 };
   const cutShort = async ({ loops = [] } = {}) => {      // loops: the intents of the loops whose run this stop cut off (server.js)
     halt.at = Date.now();
@@ -981,7 +981,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     if (!via.fell && !via.tried && !via.flow && !via.team && !via.teamSaid && !via.again) { const set = await harnessOf(me, p.id).catch(() => null); if (set && set.delay > 0) await new Promise(r => setTimeout(r, Math.min(30, set.delay) * 1000)); }
     air.read = await reading.take();      // its turn to read what it is told: given back in answerNow before its model is asked, or here where it ends sooner
     try { return await answerNow(site, me, p, app, h, opts, air); }
-    // an answer that could not be prepared or written (the ledger was busy, say) is noted at its intent as one its maker
+    // an answer that could not be prepared or written (Mench was busy, say) is noted at its intent as one its maker
     // did not give is, so its writer sees which of those asked is missing; what the member is told otherwise is its own intent
     catch (e) { if (!(e instanceof Say)) await failedAt(site, me, p.id, app.id, h.model, 'error'); throw e; }
     finally { air.read(); underWay.delete(mine); for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
@@ -1059,7 +1059,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const by = new Map((came$.length ? await writersOf([...new Set(came$.map(a => N(a.creator)))], all) : []).map(w => [w.id, w])), kindOf = async (appId, model) => { const a = all.find(x => x.id === N(appId)); if (a && model && model !== '-') for (const kind of ['image', 'video']) if ((await listedOn(a, kind)).some(v => cutModel(v.model) === model)) return kind; return 'chat'; };
     const came = (a, appId, kind) => a.stands || (by.has(N(a.creator)) ? by.get(N(a.creator)).app === appId && by.get(N(a.creator)).kind === kind : N(a.creator) === appId);
     // the answers that broke off and wait for its reader's word, at the intent they answer and on their own page
-    const half = await bornAs('halfanswer'), broke = half ? await q(`SELECT a.id, a.hashtag, x.at, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT c.time FROM mench.chains c WHERE c.id = a.id) AS time FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.links r WHERE r.intent_out = ANY($1::bigint[]) AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL) x
+    const half = await bornAs('halfanswer'), broke = half ? await q(`SELECT a.id, a.hashtag, x.at, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT c.time FROM mench.interactions c WHERE c.id = a.id) AS time FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.links r WHERE r.intent_out = ANY($1::bigint[]) AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL) x
       JOIN mench.intents a ON a.id = x.id JOIN mench.entities u ON u.id = a.creator WHERE a.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links h WHERE h.intent_in = a.id AND h.entity_in = $3 AND h.entity_out IS NULL AND h.intent_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $4 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)) ORDER BY a.id LIMIT 60`, [want, REPLY, half.id, me.id, ASKS()]) : [];
     for (const id of want) {
@@ -1082,7 +1082,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
      kind needs: the answers on their way or at a maker's batch service, those that wait for the member's word, those that did not come and those that came lately */
   async function workOf(me, { failed = 7 * 86400000, done = 86400000 } = {}) {
     const out = { now: [], waits: [], failed: [], done: [] }, didNot = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], half = await bornAs('halfanswer'), all = await apps();
-    const since = async ms => N(((await mench.chains(q, { time: { over: new Date(Date.now() - ms) } }, 'id', 'time', 1))[0] || {}).id || 0), day = await since(done);
+    const since = async ms => N(((await mench.interactions(q, { time: { over: new Date(Date.now() - ms) } }, 'id', 'time', 1))[0] || {}).id || 0), day = await since(done);
     const missed = didNot ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: didNot, entity_in: me.id, intent_in: mench.NONE, intent_out: mench.SOME, 'c.time': { over: new Date(Date.now() - failed) }, by: '1' }, 'l.intent_out AS intent, max(l.id) AS id', '2 DESC', 40) : [];
     const broke = half ? await q(`SELECT DISTINCT r.intent_out AS intent FROM mench.links h JOIN mench.links r ON r.intent_in = h.intent_in AND r.type = $2 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
       WHERE h.entity_in = $1 AND h.entity_out IS NULL AND h.intent_out IS NULL AND h.intent_in IS NOT NULL LIMIT 200`, [half.id, REPLY]) : [];      // (of whoever they are for: `standingOn` asks whose each is)
@@ -1095,7 +1095,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       for (const x of s.halves || []) out.waits.push({ kind: 'half', intent, answer: x.id, name: x.name, at: x.at });
     }
     for (const r of await batchRuns()) if (r.member === me.id) { const a = all.find(x => x.id === r.app); out.now.push({ kind: 'batch', intent: r.intent, name: a ? await titleOf(a, r.model).catch(() => a.name) : '', at: r.since }); }
-    if (day) for (const r of await q(`SELECT DISTINCT ON (a.id) a.id, a.hashtag, r.intent_out AS intent, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.entities u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
+    if (day) for (const r of await q(`SELECT DISTINCT ON (a.id) a.id, a.hashtag, r.intent_out AS intent, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.entities u ON u.id = a.creator JOIN mench.interactions c ON c.id = a.id
         JOIN mench.links r ON r.intent_in = a.id AND r.type = $4 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
       WHERE k.id >= $3 AND k.entity_in = $1 AND k.value = ANY($2) AND k.entity_out IS NULL AND k.intent_out IS NULL AND a.id >= $3 AND NOT EXISTS (SELECT 1 FROM mench.links h WHERE h.intent_in = a.id AND h.entity_in = ANY($5::bigint[]) AND h.entity_out IS NULL AND h.intent_out IS NULL) ORDER BY a.id DESC, r.id LIMIT 60`, [me.id, ASKS(), day, REPLY, [half && half.id, ...Object.values(await idsOf(q, [jobs$.BORN.job, harness.BORN.flow]))].filter(Boolean)]))      // (one that broke off waits; the plan, the steps and the end of a job are said by the job)
       out.done.push({ kind: 'answer', intent: N(r.intent), answer: N(r.id), name: r.name, at: new Date(r.time).getTime() });
@@ -1120,7 +1120,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     }
     const f = await fields(), usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, [w] = await writersOf([N(p.creator)], await apps()), of = id => (id ? N((took.find(t => N(t.entity_in) === N(id)) || {}).value || 0) : 0);
     const took = await mench.links(q, { intent_in: p.id, entity_in: [f.input, f.output, usd].filter(Boolean).map(x => N(x.id)), entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in, value');
-    await write(async run => { for (const x of all.reverse()) { for (const l of await mench.links(run, { if: '(intent_in = :x OR intent_out = :x)', given: { x: x.id } }, 'id')) await add(run, site, me.id, VOID, { voids: l.id }); await add(run, site, me.id, VOID, { voids: x.version }); } });
+    await write(async run => { for (const x of all.reverse()) { for (const l of await mench.links(run, { if: '(intent_in = :x OR intent_out = :x)', given: { x: x.id } }, 'id')) await add(run, site, me.id, REMOVAL, { replaces: l.id }); await add(run, site, me.id, REMOVAL, { replaces: x.version }); } });
     if (asked && w) await failedAt(site, me, asked, w.app, w.was || w.model, 'short', { used: { input: of(f.input && f.input.id), output: of(f.output && f.output.id) }, cost: usd ? of(usd.id) : null });
     return { ok: true, to: asked ? ((await mench.intents(q, { id: asked }, 'hashtag'))[0] || {}).hashtag : undefined };
   }
@@ -1151,7 +1151,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const rows = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator' }, intent_out: N(id), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :review AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { review: review.id } }, `p.id, p.hashtag, p.body, p.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'p.id DESC', 6); if (!rows.length) return [];
     const wrote = new Set((await writersOf(rows.map(r => N(r.creator)), all)).map(w => w.id)), out = [];
     for (const r of rows.filter(x => wrote.has(N(x.creator)))) { const words = await readAs(r, me).catch(() => null); if (words === null) continue;
-      const ideas = await mench.links(q, { with: { p: 'intent_out' }, intent_in: r.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, 'p.creator': r.creator }, 'p.id, p.hashtag, p.body, p.creator', ledgerOrder.LEADS('l'), 40), wrong = [];      // what it wrote itself: an intent of somebody's it leads to is what it draws on
+      const ideas = await mench.links(q, { with: { p: 'intent_out' }, intent_in: r.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, 'p.creator': r.creator }, 'p.id, p.hashtag, p.body, p.creator', listOrder.LEADS('l'), 40), wrong = [];      // what it wrote itself: an intent of somebody's it leads to is what it draws on
       for (const i of ideas) { const t = await readAs(i, me).catch(() => null), says = t === null ? '' : arenaRules.quoteOf(t); if (t !== null) wrong.push({ says, title: String(t).split('\n')[0].slice(0, 200), hashtag: i.hashtag }); }
       out.push({ hashtag: r.hashtag, title: String(words).split('\n')[0].slice(0, 200), by: { handle: r.handle, name: r.name }, wrong }); }
     return out;
@@ -1195,7 +1195,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return files.filter(f => wrote.has(by.get(f.handle.toLowerCase())));
   }
   // the conversation an intent is in, by the links alone: the ids from the intent up to its first intent (the last of them)
-  const chainUp = async intentId => [N(intentId), ...(await talk.up(intentId, talks.MOST.up)).map(r => r.id)];
+  const pathUp = async intentId => [N(intentId), ...(await talk.up(intentId, talks.MOST.up)).map(r => r.id)];
   const readAs = async (row, me) => { const body = row ? await openBody({ id: row.id, body: row.body, creator: row.creator }, me) : null; return body === null || body === undefined ? null : pub.named(String(body), await pub.lookup(q, [body], [])).trim(); };
   // An intent an AI wrote of others for its member alone (an agent's notebook) numbers each closed intent it holds something of, on the line that says what it is
   // (`of`): it is told where every one of them may be, whoever may read the intent itself. One written before that led to them
@@ -1237,14 +1237,14 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     if (arenaSaid && !via.got) { const word = never(arenaSaid); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     if (role && !via.got) { const word = never(role); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     // a run of a loop whose writer turned its notebook on: this app is told what it wrote down on the last one, where no agent's notebook is told (apps/7694826.js)
-    const ledger = me.viaLoop && me.loopTag && String(p.hashtag).toLowerCase() === String(me.loopTag).toLowerCase() && !(notebook && notebook.on) && !via.rank && !via.flow && !via.team && !via.teamSaid ? await agents.loopBook(me, p.id, app.id, { among: via.together ? via.together.size : 0, standsFor: [...(via.tried || [])][0] }).catch(() => null) : null;
-    const book = ledger && ledger.on ? { ...ledger, text: never(ledger.text) ? '' : ledger.text } : null;
-    const told = await toldFor(me, p, say(p.body), g, { said: [heard.text, arenaSaid].filter(Boolean).join('\n'), agent, also: [...talk.ids, ...tree.ids], over: talk.ids, pays: payer });      // the entities it references, and what the ledger holds of each (context.js)
+    const noted = me.viaLoop && me.loopTag && String(p.hashtag).toLowerCase() === String(me.loopTag).toLowerCase() && !(notebook && notebook.on) && !via.rank && !via.flow && !via.team && !via.teamSaid ? await agents.loopBook(me, p.id, app.id, { among: via.together ? via.together.size : 0, standsFor: [...(via.tried || [])][0] }).catch(() => null) : null;
+    const book = noted && noted.on ? { ...noted, text: never(noted.text) ? '' : noted.text } : null;
+    const told = await toldFor(me, p, say(p.body), g, { said: [heard.text, arenaSaid].filter(Boolean).join('\n'), agent, also: [...talk.ids, ...tree.ids], over: talk.ids, pays: payer });      // the entities it references, and what Mench holds of each (context.js)
     spoken.beside.push(...told.ids, ...(notebook ? notebook.from : []));
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
     const question = skill('ShowANoteWithWhatItReferences', { role, review: arenaSaid, intent: p.hashtag, by: via.check ? via.check.by : '', member: me.handle, words: say(via.check ? talks.own(p.body, { quiet: await quietOfAnswers(), says: SAYS }) : p.body).slice(0, 8000), thread: heard.say(seenAgain.said), tree: tree.text, together: via.teamSaid || '',
-      loop: [me.loopTold, book ? agentRules.loopText(book) : ''].filter(Boolean).join('\n\n'),      // a loop's run: the ledger's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
+      loop: [me.loopTold, book ? agentRules.loopText(book) : ''].filter(Boolean).join('\n\n'),      // a loop's run: Mench's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
       files: shown.said.map(x => '- ' + x).join('\n'), 'tree shows': tree.files.length > 0, entities: told.text, connections: told.line ? told.line.text : '' });
     // The apps its writer connected, when the intent names one (acts.js): the model may read through the connection at once,
     // in rounds, and propose what would change something, which its member approves on the answer. Only for an intent a person
@@ -1253,7 +1253,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const by = await modelEntity(site, app, h.model, h.key);
     // the web, at their own key's cost: whatever its maker lets it look up, or no more than the pages the question names (`opens`)
     const web = !!(app.service && app.service.web && !via.batch), opens = !!(app.service && app.service.opens && !via.batch && /https?:\/\//.test(question));
-    // its maker's own sandbox, where the intent references @CodeSandbox and the ledger places the app under it: any member's, at
+    // its maker's own sandbox, where the intent references @CodeSandbox and Mench places the app under it: any member's, at
     // their own key's cost
     const code = !!(via.code && app.service && app.service.code && !via.batch && (await sandboxOf()).has(app.id));
     let through = null;
@@ -1348,7 +1348,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // where an app was asked and did not answer, the intent stands on the list @FailedAnswer for the member: its number the app,
     // its value the model and the kind of trouble. Never the service's own words
     const failed = async kind => failedAt(site, me, p.id, app.id, h.model, kind, got.used ? { used: got.used, cost: await costNow(f, by.id, got.used, app.id).catch(() => null) } : null, payer);
-    const called = () => titleOf(app, h.model);      // what this version is called on the ledger
+    const called = () => titleOf(app, h.model);      // what this version is called on Mench
     if (got.error) {
       const gone = await withdrawn(app, h.key, h.model, got);
       if (gone) got.error = gone.instead ? Sx('SayNoLongerOffersItOffersChooseItOrAnotherModel24w3', "{} no longer offers {}. It offers {}: choose it, or another {model}, for this {connection}", app.service.who, h.model, gone.instead) : Sx('SayNoLongerOffersChooseAnotherModelForThisConne83gz', "{} no longer offers {}. Choose another {model} for this {connection}", app.service.who, h.model);
@@ -1403,7 +1403,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       // (things the intent references already are the set: what the model wrote says what the intent tells of each, and nothing is made)
       if (rk.given) { const all = ranking.factsFor(readBack, rk.given), things = all.filter(t => t.ranked !== false); rankList = { things, made: 0, found: things.length, left: all.filter(t => t.ranked === false) }; }      // (an entity the intent references beside its things, the shop that sells them say, is left out of the set)
       if (things.length > 1) {
-        try { rankList = await thingsMade(site, me, by, p, things); } catch (e) { rankList = null; if (e instanceof Say) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: e.message }); log('[ai] the things #' + p.hashtag + ' asks to rank were not put on the ledger: ' + String(e && e.message || e).slice(0, 160)); }
+        try { rankList = await thingsMade(site, me, by, p, things); } catch (e) { rankList = null; if (e instanceof Say) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: e.message }); log('[ai] the things #' + p.hashtag + ' asks to rank were not put on Mench: ' + String(e && e.message || e).slice(0, 160)); }
         if (rankList && rankList.things.length < 2) rankList = null;
       }
       if (rankList) {
@@ -1457,10 +1457,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       }
     };
     // The pictures and video it asked for: made with the member's own key by the service's own models (the first on the
-    // app's list of image or video models on the ledger that the key can use), kept like a member's file, and written on
-    // the ledger as an entity of its own by this version. Each is referenced on a line of its own in the intent it belongs to,
+    // app's list of image or video models on Mench that the key can use), kept like a member's file, and written on
+    // Mench as an entity of its own by this version. Each is referenced on a line of its own in the intent it belongs to,
     // its caption the rest of the line, so it shows to everyone who can read that intent. What each is taken to cost is
-    // added to the answer's: the model that made it is priced on the ledger (@ImagePrice a picture, @VideoPrice a
+    // added to the answer's: the model that made it is priced on Mench (@ImagePrice a picture, @VideoPrice a
     // second, or by the token for a picture model priced that way, from the tokens the service reported).
     // what the text costs a million tokens: the version's prices, and for an answer that came through a batch the share of them its maker charges for one
     const listed = await priceOf(f, by.id), cut = via.batch && via.got ? via.batch : 1;
@@ -1520,7 +1520,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const proposes = through && through.proposed() ? await through.lines().catch(() => []) : [];
     // What the harness decided for this answer, said on it as an intent says anything: a reference with its reason after it.
     // @Auto with why this model was chosen; @AIFallback with what it stands in for; a budget that is spent, or one this
-    // answer took past four fifths. Each is a mention with a value on the ledger, like the counts above them.
+    // answer took past four fifths. Each is a mention with a value on Mench, like the counts above them.
     const said = [];
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
@@ -1565,7 +1565,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     for (const n of webpages.cited(plan.title + '\n' + leadText)) standsOn.add(n);
     const unsaid = pages.map((x, i) => i + 1).filter(n => !standsOn.has(n)).slice(0, webpages.MOST.end).map(n => '⟦' + n + '⟧').join('\n');      // cited in none of the words that are kept: named after them
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], [leadText, unsaid].filter(Boolean).join('\n\n'), standard.linesOf(plan.kind, things$.list), tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
-    air.written = true;      // the answer stands on the ledger: a server that stops from here on does not note it as cut off (cutShort)
+    air.written = true;      // the answer stands on Mench: a server that stops from here on does not note it as cut off (cutShort)
     // what it was told is noted at each of those intents and entities, with the characters told and what they cost at this model's input price
     // where that is in US dollars (apps/7723776.js, toldAt). An answer stands whether or not this is written
     // What it read through a connection is part of it: kept for the member who asked (acts.js), unless they chose that nothing is
@@ -1590,8 +1590,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
 
   // @AllPhotoAgents and @AllVideoAgents. The intent itself says what to make: its words, without the lines that only reference
   // entities or intents. Each connected app that makes pictures (or video) makes one with the member's own key, by the first model on
-  // the app's list of image (or video) models on the ledger that the key can use, as an answer's own pictures are made. Each
-  // writes one reply, by the entity that stands for that model (by the app itself when the ledger does not list the model): the
+  // the app's list of image (or video) models on Mench that the key can use, as an answer's own pictures are made. Each
+  // writes one reply, by the entity that stands for that model (by the app itself when Mench does not list the model): the
   // words it was made from as its title, the picture or video on a line of its own, the member who asked, the limits of the intent
   // that asked, and what it took.
   // `agent`: @AllPhotoAgents or @AllVideoAgents, which the intent references. Where the intent is a reply, what it answers goes with
@@ -1660,7 +1660,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // #hashtag the model writes becomes a link. { text, hashtag, by: { handle, name } }
   // (`model`: the version to ask, where the caller has one, else the one the app answers with; `may`: the count this use is
   // taken from, where it is not one of the member's questions of the hour; `title` may be made from what came back)
-  // (`more`: further lines of references the caller knows are sound, each an entity of the ledger with what the intent says of it:
+  // (`more`: further lines of references the caller knows are sound, each an entity of Mench with what the intent says of it:
   // what a reading of Genie AI's was asked, the skill it went by, the intent it goes on from. Made by the caller, never by the model)
   async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null, words = false }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -1705,7 +1705,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     paid.delete(me.id);
     log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
     const c = got && got.used ? costOf(price, got.used) : null, usd = f.usd && c !== null && price && N(price.currency) === N(f.usd.id);
-    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || await titleOf(app, model).catch(() => '') || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where the ledger prices the model in them)
+    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || await titleOf(app, model).catch(() => '') || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where Mench prices the model in them)
   }
 
   /* Something written down from what the web says now, for a member who asked for it, by a model of theirs that looks things up, or, where nothing has to be (`web`), by the same one without: how an
@@ -1744,7 +1744,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const made = await aside(site, me, { ...opts, app: d.app.handle, model: d.h.model, refs: [fu.handle, ...(opts.refs || [])] });
     return { ...made, app: { handle: d.app.handle, name: d.app.name }, model: d.h.model };
   }
-  // who would do a feature for a member, read from the ledger alone: { name } or null where nobody would
+  // who would do a feature for a member, read from Mench alone: { name } or null where nobody would
   // (`own`: who would answer a question of the member's own: where they chose nobody, the AI app they connected first, unless they turned the feature off)
   const featureBy = async (me, born, own = false) => {
     if (!me || !me.id) return null;
@@ -1800,7 +1800,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   /* ---------- @Batch: the batches in flight, and what is done when one comes back ----------
      A batch in flight is its intent on the list @BatchRun (listed.js). The server looks at each once a minute
      (server.js, batchesDue): it asks the maker, with the member's own key, whether the batch has come back, which costs
-     no tokens. When it has, the link is voided under the ledger's writer lock, so two servers never answer one batch
+     no tokens. When it has, the link is taken back under the writer lock, so two servers never answer one batch
      twice, and the answer is written as any answer is, at the batch's price. One that failed, or did not come back
      within 26 hours, is let go and its member told on the app. */
   async function batchRuns() {
@@ -1812,7 +1812,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // one batch looked at: 'answered', 'dropped', or '' while it is still away
   async function batchLook(site, me, run) {
     const app = (await apps()).find(a => a.id === run.app), k = me.id + ':' + run.app, who = (app && app.service && app.service.who) || (app ? app.name : Sx('SayItsMaker9rr0', "its maker"));
-    const take = () => write(async wr => { const [still] = await mench.links(wr, { id: run.link }, 'id'); if (!still) return false; await add(wr, site, me.id, VOID, { voids: run.link }); return true; });
+    const take = () => write(async wr => { const [still] = await mench.links(wr, { id: run.link }, 'id'); if (!still) return false; await add(wr, site, me.id, REMOVAL, { replaces: run.link }); return true; });
     const drop = async why => { if (await take()) { last.set(k, { ok: false, at: Date.now(), error: harness.lostSays(who, why) });
       try { const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (list) await mench.write(q, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: run.intent, num: run.app, value: harness.stopSays(run.model, 'batch') }); } catch (e) { /* the member is told either way */ }
       log('[ai] the batch of member ' + me.id + ' at ' + who + ' was let go (' + why + ')'); } return 'dropped'; };
@@ -1833,7 +1833,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // which of these intents are answers an AI wrote for this member (apps/7723776.js, apps/7694844.js)
   async function answeredFor(me, ids) { return new Set(ids.length ? (await mench.links(q, { intent_in: ids, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS() }, 'DISTINCT l.intent_in')).map(r => N(r.intent_in)) : []); }
-  return { notebooks: agents, lately, tagDraft, previewDraft, agents, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, chainUp,
+  return { notebooks: agents, lately, tagDraft, previewDraft, agents, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
     // a member's guardrails, for what an app outside Mench is given (apps/7694841.js): what is never told, and what is masked
     guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
     depthOf: async me => (await harnessOf(me)).depth,        // how far what an intent of theirs references is followed (@ContextDepth; context.js)

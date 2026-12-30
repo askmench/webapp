@@ -1,9 +1,8 @@
-// A ranking: several models rank the same things, and the ledger holds every order.
+// A ranking: several models rank the same things, and Mench holds every order.
 //
-// "Because all these different models are trying to rank the same eight products, one of them would first go and create
-// these eight products on the Mench chain as entities, because that's what they are... then each model would simply output
-// the ranks of those entities, with a number next to them... What we don't want to happen is that they each go and, at
-// the same time, create different entities for the same vacuum."
+// Where they rank the same eight products, one model goes first and makes the eight entities on Mench, because that is what they are. Each
+// model then gives the ranks of those entities, with a number next to them: were each to make its own at the same time, one vacuum would
+// come to be several entities.
 //
 // So a ranking is three kinds of intent under the intent that asked, each written in the Mench protocol and nothing else:
 //
@@ -17,7 +16,7 @@
 //   the sum-up    the model that listed answers the intent itself with every order in view. The places by average are
 //                 worked out here, by arithmetic, and written under it.
 //
-// Nothing in this file reads the ledger or asks a service: it is handed what a model wrote, or what the ledger holds,
+// Nothing in this file reads Mench or asks a service: it is handed what a model wrote, or what Mench holds,
 // and hands back what it means. ai.js does the reading and the writing.
 'use strict';
 const N = Number;
@@ -25,7 +24,7 @@ const MOST = Object.assign(require('./numbers')({ things: 'ThingsInARanking', na
   handleWords: 'WordsInAHandleFromAName', handle: 'CharactersInAHandleFromAName' }), { place: 999 });
 
 // What asks for a ranking is a reference to @AIRanking in the intent, and nothing else (ai.js). No word of the intent asks
-// for one: what an intent asks of an AI is said by an entity it references, which the ledger names and anyone can see, never
+// for one: what an intent asks of an AI is said by an entity it references, which Mench names and anyone can see, never
 // by a word this code picked.
 
 // One line of plain words: nothing an intent would read as a reference, no line breaks, no more than `most` characters.
@@ -64,7 +63,7 @@ function thingsOf(raw) {
 }
 
 // The order a model gave: [{ handle, n }] with n from 1, for the handles that are on the list, each once, in its order.
-// `handles`: the things' handles as the ledger has them. A name the list does not hold is passed over; so is a
+// `handles`: the things' handles as Mench has them. A name the list does not hold is passed over; so is a
 // second mention of one. A model may write a handle with its @, or the thing's own name: `names` (handle → name).
 function ranksOf(raw, handles, names = {}) {
   const j = typeof raw === 'string' ? read(raw) : raw, given = j && Array.isArray(j.ranks) ? j.ranks : [];
@@ -81,7 +80,7 @@ function ranksOf(raw, handles, names = {}) {
 }
 
 // What a model says of things that were chosen already. `given`: [{ id, handle, name }], the entities an intent references
-// that are things on the ledger: its writer chose them before publishing (ai.js: readDraft), so they are the set, every
+// that are things on Mench: its writer chose them before publishing (ai.js: readDraft), so they are the set, every
 // one of them and no other. The model that goes first is asked for an entry for each, with its handle; it may name one
 // by its name instead, or by a shorter or longer form of that name. Each given thing is handed back in its own order
 // with the facts of the entry that is plainly its own: the same handle; else the same name, whatever its spacing and

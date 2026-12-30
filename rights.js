@@ -1,5 +1,5 @@
 // @ts-check
-// Rights: who may take a key action of the site, as the ledger says it. What Mench is, in full: https://mench.com/about
+// Rights: who may take a key action of the site, as Mench says it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* What only some members may do is a key action: an entity under @KeyActions, such as @MayMergeEntities. Whoever an administrator placed under one may
    take it, and whoever holds the superpower of Ideation (an administrator) may take every one of them. A link that anybody else wrote gives nothing, so
@@ -16,7 +16,7 @@
      everyone(action)   may whoever signs up take it?
      can(id, action)    may(...) of a member by their number, where there is no session: a loop's writer
      asks(me, action)   may(...) where the server does something in a member's name and knows them by their number alone, or an administrator's own
-                        key asks: `me` with no `admin` said is asked of the ledger
+                        key asks: `me` with no `admin` said is asked of Mench
      canOpen(id, app)   opens(...) of a member by their number
      mayAll(me)         may they take every one: an administrator. Asked only where a key action would let somebody take more than they were given
                         (who stands under a superpower or an action, a loop somebody else wrote, signing in as who was given one), and nowhere else
@@ -25,9 +25,9 @@
      kept(run, id)      or the list of either, or @PrivateValues, the list of what is shown to nobody else: who stands there is an administrator's to say
      actions()          the key actions, in their order, each with what stands under it
      list()             the superpowers and the key actions, each with who has it: the app Superpowers (apps/10957.js) */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const Sx = require('./say');
-const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./ledgerorder');
+const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./listorder');
 const { INCLUDE, FOLLOW, HUMANS } = require('./ids');
 const N = Number, LENT = 'maykeeppasswords', IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';

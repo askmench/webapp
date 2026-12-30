@@ -11,7 +11,7 @@ This repository is the code of mench.com and of every Mench of its own that is m
 | start working on the code | [AGENTS.md](AGENTS.md): the rules, where things are, how to test and push, what never to do |
 | know what an app does | https://mench.com/documents/SeeWhatEachAppDoes, an intent for each app |
 | know how an app does it | [apps/README.md](apps/README.md), the index of the apps: each has a page of its own, `apps/<id>.md`, beside its code |
-| know how entities, intents and links are kept | [docs/ledger.md](docs/ledger.md) |
+| know how entities, intents and links are kept | [docs/interactions.md](docs/interactions.md) |
 | know what an AI model is asked, told and allowed | [docs/ai.md](docs/ai.md) |
 | know what every page of a site shares | [docs/site.md](docs/site.md) |
 | build on Mench from outside | https://mench.com/api.md |
@@ -23,12 +23,12 @@ npm install
 DATABASE_URL=postgres://... npm start
 ```
 
-The live site runs on two settings, `DATABASE_URL` and `MENCH_SITE_KEY`. Everything else that could be a setting is on the ledger: who administers a site, its name, picture, background and address, and the accounts its email, texts and files go through ([docs/site.md](docs/site.md), [apps/3900164.md](apps/3900164.md)).
+The live site runs on two settings, `DATABASE_URL` and `MENCH_SITE_KEY`. Everything else that could be a setting is on Mench: who administers a site, its name, picture, background and address, and the accounts its email, texts and files go through ([docs/site.md](docs/site.md), [apps/3900164.md](apps/3900164.md)).
 
 | Variable | What it is for |
 |---|---|
 | `DATABASE_URL` | The PostgreSQL database that holds the `mench` schema. Without it the server starts and serves the app, with no data. |
-| `MENCH_SITE_KEY` | The site key: 32 random bytes, in base64 (`openssl rand -base64 32`) or in hex (64 characters, with or without `0x`). It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the files of limited intents. Keep a copy somewhere safe and never change it: a new key signs everyone out, stops every API key and locks those files. With no key at all on a ledger that has members the start waits; on a new ledger with `MENCH_DEV=1` it runs on a key for that run only. |
+| `MENCH_SITE_KEY` | The site key: 32 random bytes, in base64 (`openssl rand -base64 32`) or in hex (64 characters, with or without `0x`). It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the files of limited intents. Keep a copy somewhere safe and never change it: a new key signs everyone out, stops every API key and locks those files. With no key at all on a Mench that has members the start waits; on a new Mench with `MENCH_DEV=1` it runs on a key for that run only. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
 
 A Mench of your own begins from a file of the basic entities and intents: [apps/5705313.md](apps/5705313.md).
@@ -40,7 +40,7 @@ createdb mench_scratch
 MENCH_TEST_PG=postgres:///mench_scratch node db/schema.test.js
 ```
 
-It empties that database first, writes a small ledger on it, and tries what must be refused. `npm test` with the same setting runs every test that writes on a ledger.
+It empties that database first, writes a small Mench on it, and tries what must be refused. `npm test` with the same setting runs every test that writes on a Mench.
 
 ## Licence
 

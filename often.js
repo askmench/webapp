@@ -16,7 +16,7 @@ const nameOf = most => { const at = /([\w.-]+\.js):\d+/.exec(String(new Error().
 handover.keeps('this hour', {
   give: () => Object.fromEntries([...all].map(([name, x]) => [name, [...x.times.keys()].map(who => [who, x.did(who)]).filter(([, t]) => /** @type {number[]} */ (t).length)]).filter(([, list]) => list.length)),
   take: was => { for (const [name, list] of Object.entries(was)) { const x = all.get(name); if (x) for (const [who, times] of list) x.times.set(who, [...times, ...x.did(who)]); } } });
-/** @param {number | (() => number)} [most] how many: a number, or what gives it (a number of the ledger is read each time, numbers.js) @param {{ span?: number, now?: () => number }} [how] */
+/** @param {number | (() => number)} [most] how many: a number, or what gives it (a number of Mench is read each time, numbers.js) @param {{ span?: number, now?: () => number }} [how] */
 module.exports = (most = Infinity, { span = 3600000, now = Date.now } = {}) => {
   /** @type {Map<string | number, number[]>} */ const times = new Map();
   /** @param {string | number} who */

@@ -1,8 +1,8 @@
-// The shapes of the ledger, for the type notes (JSDoc) in the server's sources.
+// The shapes of Mench, for the type notes (JSDoc) in the server's sources.
 //
 // Nothing here runs: no file requires this one, and there is no build step. An editor reads it, and so does
 // `npm run types`, which checks every source that begins with `// @ts-check`. A note in a source names a shape as
-// Mench.Entity, Mench.Chain, Mench.Query and so on:
+// Mench.Entity, Mench.Interaction, Mench.Query and so on:
 //
 //     /** @param {Mench.Query} q  @param {string} handle  @returns {Promise<number | null>} */
 //
@@ -12,15 +12,15 @@ declare namespace Mench {
   /** An id as the code may hold it: a number, or the string `pg` answers for a bigint. */
   type Id = number | string;
 
-  /** A row of mench.chains: the ledger itself. Append-only; every other table is a cache of it. */
-  interface Chain {
+  /** A row of mench.interactions: one thing that happened on Mench. Append-only; every other table is a cache of it. */
+  interface Interaction {
     id: Id;
     time: Date;
-    /** The site the chain was written on: an entity. */
+    /** The site the interaction was written on: an entity. */
     domain: Id;
     /** Who wrote it: a member, an AI model, or the site itself. */
     creator: Id;
-    /** What kind of chain it is: an entity (the type of a link, or the kinds "entity" and "intent" themselves). */
+    /** What kind of interaction it is: an entity (the type of a link, or the kinds "entity" and "intent" themselves). */
     type: Id;
     entity_in: Id | null;
     entity_out: Id | null;
@@ -28,18 +28,18 @@ declare namespace Mench {
     intent_out: Id | null;
     /** A place in an order, or a number the type gives a meaning to. */
     num: Id | null;
-    /** The chain this one replaces or cancels. Nothing is ever updated or deleted. */
-    voids: Id | null;
+    /** The interaction this one takes the place of, or takes away. Nothing is ever updated or deleted. */
+    replaces: Id | null;
     /** The only content column. An entity's is "@handle\ncover\nname\nbio"; an intent's is "#hashtag\nbody". */
     value: string | null;
-    /** The app the chain was written through: an entity under @apps, or 0. Never a permission. */
+    /** The app the interaction was written through: an entity under @apps, or 0. Never a permission. */
     app: Id;
   }
 
-  /** A row of mench.entities: an entity as it stands now. Its id is the chain that created it and never changes. */
+  /** A row of mench.entities: an entity as it stands now. Its id is the interaction that created it and never changes. */
   interface Entity {
     id: Id;
-    /** The chain that holds its current version. */
+    /** The interaction that holds its current version. */
     version: Id;
     creator: Id;
     /** Can change at any time. Code finds an entity by its id, or by the handle it was born with (born.js). */
@@ -62,7 +62,7 @@ declare namespace Mench {
     stats: Record<string, any>;
   }
 
-  /** A row of mench.links: a live link (its id is its chain's). A link taken back is no longer here. */
+  /** A row of mench.links: a live link (its id is its interaction's). A link taken back is no longer here. */
   interface Link {
     id: Id;
     type: Id;
@@ -81,12 +81,12 @@ declare namespace Mench {
   /** The member a request is made by, once signed in. */
   interface Member {
     id: number;
-    /** An active human who holds the superpower of Ideation, read from the ledger. */
+    /** An active human who holds the superpower of Ideation, read from Mench. */
     admin?: boolean;
     [more: string]: any;
   }
 
-  /** The site a request is for: one for each domain, itself an entity on the ledger. */
+  /** The site a request is for: one for each domain, itself an entity on Mench. */
   interface Site {
     id: number;
     handle: string;

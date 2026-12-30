@@ -3,21 +3,21 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), born = require('../born'), { fits } = require('../tools/standin');
 let n = 0; const all = [], test = (name, fn) => all.push([name, fn]);
-const LEDGER = { stats: 1, nodes: 2, links: 3, voided: 4, chains: 5, entities: 6, intents: 7 }, TOTAL = 20, ARCHIVED = 21, INCLUDE = 30, FOLLOW = 31, MENTION = 32;
+const LEGEND = { stats: 1, nodes: 2, links: 3, removal: 4, interactions: 5, entities: 6, intents: 7 }, TOTAL = 20, ARCHIVED = 21, INCLUDE = 30, FOLLOW = 31, MENTION = 32;
 const E = (id, handle, name, bio = '', cover = 'far fa-' + handle.toLowerCase()) => ({ id, handle, name, cover, bio }), HELD = [E(1, 'stats', 'Stats'), E(2, 'Nodes', 'Nodes', 'What it is made of.'), E(3, 'Links', 'Links'), E(5, 'Interactions', 'Interactions'), E(6, 'Entities', 'Entities'), E(7, 'Intents', 'Intents'),
   E(20, 'TotalInteractions', 'Total Interactions', 'All there ever was.\nMore of it.'), E(21, 'ArchivedInteractions', 'Archived', 'What no longer stands.'), E(40, 'Follows', 'Follows', '', 'fas fa-circle appender_40'), E(41, 'Mentions', 'Mentions'), E(42, 'Views', 'Views')];
 // 37 interactions: 3 entities, 4 intents and 10 links that stand, and 20 that are archived
-const HELD_NOW = { chains: 37, entities: 3, intents: 4, links: { 30: 6, 31: 3, 32: 1 } };
+const HELD_NOW = { interactions: 37, entities: 3, intents: 4, links: { 30: 6, 31: 3, 32: 1 } };
 /** @param {any} [o] */
 function mench({ named = true, now = { ...HELD_NOW } } = {}) {
   const lists = { 1: [TOTAL, 2, 3, ARCHIVED, 99], 2: [6, 7], 3: [40, 41, 42] }, asked = [], at = { last: 100, now };
   const word = id => { const w = HELD.find(x => x.id === id) || E(id, 'T' + id, 'T' + id); return { id: w.id, handle: w.handle, name: w.name, cover: w.cover, about: w.bio.split('\n')[0] }; };
   // (what is counted is asked in one question, from the one that was counted last)
-  const q = async (sql, args) => { if (/json_object_agg/.test(sql)) { asked.push(args[0]); return [{ upto: at.last, since: args[0] ? at.last - args[0] : at.now.chains, entities: at.now.entities, intents: at.now.intents, links: at.now.links }]; }
-    if (/FROM mench\.chains/.test(sql)) return [{ id: at.last, time: '2026-12-29T06:20:00Z' }]; if (/FROM mench\.entities/.test(sql)) return HELD.filter(fits(sql, args)); return []; };
+  const q = async (sql, args) => { if (/json_object_agg/.test(sql)) { asked.push(args[0]); return [{ upto: at.last, since: args[0] ? at.last - args[0] : at.now.interactions, entities: at.now.entities, intents: at.now.intents, links: at.now.links }]; }
+    if (/FROM mench\.interactions/.test(sql)) return [{ id: at.last, time: '2026-12-29T06:20:00Z' }]; if (/FROM mench\.entities/.test(sql)) return HELD.filter(fits(sql, args)); return []; };
   const kind = (key, id, types) => ({ key, id, types: types.map(t => ({ id: t })) });
-  born.idsOf = async () => named ? { activerecords: TOTAL, inactiverecords: ARCHIVED } : {};
-  const app = require('./33292')({ LEDGER, q, quiet: e => e.message, legend: async () => ({ statsEvery: 5 }), typesNow: async () => ({ kinds: [kind('follows', 40, [INCLUDE, FOLLOW]), kind('mentions', 41, [MENTION]), kind('views', 42, [])] }), asWord: u => word(u.id), under: async id => (lists[id] || []).map(word) });
+  born.idsOf = async () => named ? { totalinteractions: TOTAL, archivedinteractions: ARCHIVED } : {};
+  const app = require('./33292')({ LEGEND, q, quiet: e => e.message, legend: async () => ({ statsEvery: 5 }), typesNow: async () => ({ kinds: [kind('follows', 40, [INCLUDE, FOLLOW]), kind('mentions', 41, [MENTION]), kind('views', 42, [])] }), asWord: u => word(u.id), under: async id => (lists[id] || []).map(word) });
   return { app, asked, at };
 }
 

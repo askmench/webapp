@@ -3,10 +3,10 @@ const M = require('./mench.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : (fail++, console.log('FAIL', name, extra)); };
 
-// a ledger of a few names: each entity and intent by its number and by its name
+// a Mench of a few names: each entity and intent by its number and by its name
 const entities = new Map(), intents = new Map(), low = s => String(s).toLowerCase(), find = (all, key, name) => [...all.values()].find(x => low(x[key]) === low(name));
 ['ada', 'you', 'CampCrew', 'MinSelection', 'start', 'LongText', 'Instagram.dusty_lantern'].forEach((handle, i) => entities.set(i + 1, { id: i + 1, handle }));
-['JoinCamp', 'YourName', 'RoleSound'].forEach((hashtag, i) => intents.set(i + 51, { id: i + 51, hashtag })); intents.set(60, { id: 60, hashtag: 'Gone', voided_by: 61 });
+['JoinCamp', 'YourName', 'RoleSound'].forEach((hashtag, i) => intents.set(i + 51, { id: i + 51, hashtag })); intents.set(60, { id: 60, hashtag: 'Gone', replaced_by: 61 });
 const L = { entities, intents, entity: n => find(entities, 'handle', n), intent: n => find(intents, 'hashtag', n) };
 const read = t => M.read(L, t), g = t => read(t).refs.map(r => r.prefix + r.sign + r.name).join(' ');
 

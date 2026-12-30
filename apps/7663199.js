@@ -8,7 +8,7 @@
 // protocol), so I can use that context on MENCH across different models moving forward."
 //
 // What a service exports is read in the member's own browser (apps/7663199.browser.js) and sent here a few conversations at a time.
-// On the ledger, and nowhere else:
+// On Mench, and nowhere else:
 //   @MyData        the app
 //   @DataImports   the list of imports. An import is an entity its member makes, placed here; the value of that link is the
 //                  AI model it came from, by its number, and a fingerprint of the file, so the same file given again is the same import
@@ -18,31 +18,31 @@
 //                  order. The mark is @ImportedConversation, a fingerprint that says which conversation of the service it is (the
 //                  service's own id is not written), and the second it began at the service. Each message is an intent:
 //                  what the member said written by the member, what the service answered written in the name of its AI
-//                  app. The intent itself does not reference the AI app: it asks nothing of it, and nothing on the ledger
+//                  app. The intent itself does not reference the AI app: it asks nothing of it, and nothing on Mench
 //                  that looks for what a member asked an agent takes it for that
 //   a document     of a project: the same, its parts written by the member; one the member means AIs to draw on also names
 //                  the member
 //   memory         what a service remembered of its member, a thing an intent, and what the member told it to do, each naming what
 //                  it is about, the member or a space of theirs: it goes with every question of theirs that asks for that (context.js).
 //                  Only the lines the member said yes to, one by one, each with the day the service last changed it
-// Every one of those intents is limited to its member (;@ naming themselves): nobody else opens it on any site of the
-// ledger. Nothing is encrypted on the ledger, so whoever runs its database can read it, as with every intent; and the
-// ledger never deletes, so taking an import back voids its intents and leaves the chains that wrote them.
+// Every one of those intents is limited to its member (;@ naming themselves): nobody else opens it on any site of
+// Mench. Nothing is encrypted on Mench, so whoever runs its database can read it, as with every intent; and
+// Mench never deletes, so taking an import back removes its intents and leaves the interactions that wrote them.
 //
-// No AI is asked anything here. An intent that is brought in is written by the ledger's own writer (publish.js, writeOne)
+// No AI is asked anything here. An intent that is brought in is written by Mench's own writer (publish.js, writeOne)
 // and never handed to ai.wake: an import costs its member nothing.
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
 const together = require('../together');
 const { made } = require('../memory');
 const { ANSWERS } = require('../readers');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const crypto = require('crypto');
 const { idsOf } = require('../born');
 const sitekey = require('../sitekey'), theirs = require('../theirwords');
 
-const { INCLUDE, VOID, ENTITY, NEXT, INCLUDES_ANY: ANY } = require('../ids');
+const { INCLUDE, REMOVAL, ENTITY, NEXT, INCLUDES_ANY: ANY } = require('../ids');
 const N = Number, WJ = '⁠';
 const BORN = { app: 'MyData', imports: 'DataImports', files: 'DataFiles' };
 // The services My Data knows, each by the handle its AI app was born with. `reads`: what of its file is brought in.
@@ -60,7 +60,7 @@ const named = require('../named'), MARK = named({ c: 'ImportedConversation', d: 
 const BLIND = col => `split_part(${col}, ' ', 2)`, LETTER = col => `(CASE split_part(${col}, ' ', 1) ${MARK.keys().map(k => `WHEN '${MARK[k]}' THEN '${k}'`).join(' ')} END)`;      // as SQL: the fingerprint of a mark, and its letter
 // How much: the intents one intent leads to, the conversations of one request, the characters of one message, a day's intents
 // for a member, for an account in its first days and for an administrator, a member's imports, and the intents one step of
-// taking an import back voids.
+// taking an import back removes.
 const MOST = require('../numbers')({ turns: 'MessagesOfAnImportedConversation', items: 'ConversationsSentAtOnce', piece: 'CharactersInAnImportedMessage',
   intent: 'CharactersInAnImportedIntent', title: 'CharactersInAnImportedTitle', ids: 'ConversationsComparedAtOnce', imports: 'ImportsListed',
   step: 'IntentsTakenBackInOneGo', body: 'CharactersInOneRequestOfAnImport', held: 'CharactersOfWhatMenchHoldsOfYou' });
@@ -110,20 +110,20 @@ const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(
 const DAY$ = require('../numbers')({ member: 'IntentsImportedADay', fresh: 'IntentsImportedADayByANewAccount', admin: 'IntentsImportedADayByAnAdministrator' });
 module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {}, spaces = async _me => [] }) => {      // spaces: the ones a member is in (spaces.js)
   const { Say } = pub;
-  async function write(work) {                               // one change, under the ledger's writer lock
+  async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
   }
   // Of these intents, the ones the member may read. An AI model writes for many: what it answered somebody else in private, under
   // an intent of this member's or named by its number, is not theirs to take along
   const open = async (rows, me) => { const { bodies } = await reads(rows, me); return rows.filter(r => typeof bodies.get(String(r.id)) === 'string'); };
-  const known = () => made('the entities of My Data', async () => {                                   // the app and its two lists, as the ledger has them
+  const known = () => made('the entities of My Data', async () => {                                   // the app and its two lists, as Mench has them
     const at = await idsOf(q, Object.values(BORN)), of = h => N(at[h.toLowerCase()]) || 0, v = { app: of(BORN.app), imports: of(BORN.imports), files: of(BORN.files) };
     return v;
   });
   const ready = async () => { const k = await known(); if (!k.imports) throw new Say(Sx('SayMyDataIsNotSetUpOnThisMenchYet775n', "{My Data} is not set up on this {Mench} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
 
-  // The services, as this ledger has them: each with its AI app, and whether this member has connected it. Connected first.
+  // The services, as this Mench has them: each with its AI app, and whether this member has connected it. Connected first.
   async function providers(me) {
     const apps = await ai.apps().catch(() => []), mine = new Set((me ? await ai.mine(me).catch(() => []) : []).map(a => N(a.id)));
     return PROVIDERS.map((p, i) => { const a = p.born ? apps.find(x => x.born === p.born) : null;
@@ -135,7 +135,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   // A member's imports, newest first: [{ id, handle, name, provider, at, files: [{ url, bytes }] }]
   async function importsOf(me, run = q) {
     const k = await known(); if (!k.imports || !me) return [];
-    return (await mench.links(run, { with: { u: 'entity_out' }, entity_in: k.imports, type: INCLUDE, alone: true, 'u.creator': me.id, given: { x: k.files || 0, include: INCLUDE } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = u.id) AS at, (SELECT json_agg(json_build_array(f.value, f.num) ORDER BY f.id) FROM mench.links f WHERE f.entity_in = :x AND f.entity_out = u.id AND f.type = :include AND f.intent_in IS NULL AND f.intent_out IS NULL) AS files`, 'u.id DESC', MOST.imports))
+    return (await mench.links(run, { with: { u: 'entity_out' }, entity_in: k.imports, type: INCLUDE, alone: true, 'u.creator': me.id, given: { x: k.files || 0, include: INCLUDE } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = u.id) AS at, (SELECT json_agg(json_build_array(f.value, f.num) ORDER BY f.id) FROM mench.links f WHERE f.entity_in = :x AND f.entity_out = u.id AND f.type = :include AND f.intent_in IS NULL AND f.intent_out IS NULL) AS files`, 'u.id DESC', MOST.imports))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, provider: cameFrom(r.value), at: r.at, files: (r.files || []).filter(f => f[0]).map(f => ({ url: String(f[0]), bytes: N(f[1]) || 0 })) }));
   }
   // what each import holds, read from the intents that reference it: import id → { chat: { roots, intents }, doc, memory, instructions }
@@ -147,13 +147,13 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
 
   /* ---------- how much a member may bring in a day ---------- */
-  const spent = new Map();                                   // member → { at, n }: read from the ledger once a minute, added to as this server writes
+  const spent = new Map();                                   // member → { at, n }: read from Mench once a minute, added to as this server writes
   const capOf = async me => (may(me, 'MayGoPastLimits') ? DAY$.admin : await fresh(me).catch(() => false) ? DAY$.fresh : DAY$.member);
   async function spentToday(me) {
     const had = spent.get(me.id);
     if (had && Date.now() - had.at < 60000) return had.n;
-    const [cut] = await mench.chains(q, { if: `time > now() - interval '24 hours'` }, 'id', 'time, id', 1);
-    const [r] = cut ? await mench.chains(q, { creator: me.id, id: { from: cut.id }, type: ANY, entity_in: me.id, intent_in: mench.SOME }, 'count(*)::int AS n') : [{ n: 0 }];
+    const [cut] = await mench.interactions(q, { if: `time > now() - interval '24 hours'` }, 'id', 'time, id', 1);
+    const [r] = cut ? await mench.interactions(q, { creator: me.id, id: { from: cut.id }, type: ANY, entity_in: me.id, intent_in: mench.SOME }, 'count(*)::int AS n') : [{ n: 0 }];
     if (spent.size > 5000) spent.clear();
     spent.set(me.id, { at: Date.now(), n: r.n });
     return r.n;
@@ -237,7 +237,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   async function rootOf(run, me, mine, kind, blind) {
     const [r] = mine.length ? await run(`SELECT l.intent_in AS intent, l.entity_in AS imp, l.value FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = ANY($1::bigint[]) AND ${MARKED('l', KINDS[kind], '$2')} AND l.creator = $3 AND p.creator = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1`, [mine, [blind], me.id]) : [];
     if (!r) return null;
-    const leads = (await mench.links(run, { intent_in: r.intent, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_out', ledgerOrder.LEADS(''))).map(x => N(x.intent_out));
+    const leads = (await mench.links(run, { intent_in: r.intent, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_out', listOrder.LEADS(''))).map(x => N(x.intent_out));
     return { intent: N(r.intent), imp: N(r.imp), mark: String(r.value), leads };
   }
   // The lists that hold what a service remembered or was told, oldest first: one that is full goes on in the next. { lists, next: the mark of the one that is not there yet }
@@ -246,7 +246,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
   const firstOf = text => outer(String(text || '').split('\n')[0]).trim().toLowerCase();      // what tells one line from another: its own words, without what this file adds under them
   const linesOf = async (run, lists) => { const ids = lists.flatMap(l => l.leads); return new Set(ids.length ? (await mench.intents(run, { id: ids, body: mench.SOME }, 'body')).map(r => firstOf(wordsOf(r.body))) : []); };
-  // Which of these conversations are on the ledger already, and how far: { id: how many of its messages }. One not there is left out. `lines`: the lines that are, in short
+  // Which of these conversations are on Mench already, and how far: { id: how many of its messages }. One not there is left out. `lines`: the lines that are, in short
   async function have(site, me, body) {
     mayUse(me);
     const p = await provider(me, body && body.provider); if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service {My Data} knows"));
@@ -260,9 +260,9 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
 
   /* ---------- writing what was brought in ---------- */
-  // One piece of one conversation, document or list, in one change of the ledger: the intents of its messages, then the
-  // intent that leads to them, written the first time and led on from there after. A piece that does not begin where the
-  // ledger stands is not written: the page is told where it stands and sends from there, which is how an import that
+  // One piece of one conversation, document or list, in one change of Mench: the intents of its messages, then the
+  // intent that leads to them, written the first time and led on from there after. A piece that does not begin where
+  // Mench stands is not written: the page is told where it stands and sends from there, which is how an import that
   // was interrupted goes on, and how a conversation that has grown is topped up.
   async function one(site, me, c, it) {
     const kind = KINDS[it.kind] ? it.kind : 'chat', id = String(it.id || '').slice(0, 300), list = (Array.isArray(it.messages) ? it.messages : []).slice(0, MOST.turns);
@@ -286,12 +286,12 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       if (leads.length + todo.length > MOST.turns) throw new Say(Sx('SayAnIntentLeadsToIntentsAtTheMost2c1i', "{An intent} leads to {} {intents} at the most", MOST.turns));
       const first = root || !todo.length ? 0 : 1;            // a conversation that is not here yet is an intent too: the one that leads to its messages
       if (todo.length + first > c.left) throw new Say(Sx('SayThatIsAllYouCanBringInTodayIntentsADayTheRes09p4', "That is all you can bring in today: {} {intents} a day. The rest can be brought in tomorrow, from where it stopped", c.cap));
-      let chains = 0; const made = [];
+      let interactions = 0; const made = [];
       for (const m of todo) {
         const text = messageText(me.id, m.t + (m.day ? '\n\n' + Sx('SayAsHadItOn2n79', "As {} had it on {}", c.name, m.day) : ''), { refs: listKind ? [about] : [], named: m.r === 'a' && c.app ? c.app.name : Sx('SayCode', "Code") });
         const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, as: m.r === 'a' ? c.app.id : undefined, text, language: 'en' });
         if (!res.limited) throw new Error('An intent brought in with My Data was not limited to its member');      // never written in the open: the whole change is taken back
-        made.push(res.id); chains += res.chains;
+        made.push(res.id); interactions += res.interactions;
       }
       if (!root && !made.length) return { id, have: 0, wrote: 0 };
       if (root && !made.length) return { id, have: leads.length, wrote: 0 };
@@ -302,7 +302,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: root ? root.intent : undefined, language: 'en',
         text: rootText({ me: me.id, imp: root ? root.imp : c.imp.id, mark, title, extra, leads: all, said }) });
       if (!res.limited) throw new Error('An intent brought in with My Data was not limited to its member');
-      return { id, intent: res.hashtag, have: all.length, wrote: made.length, intents: made.length + first, chains: chains + res.chains };
+      return { id, intent: res.hashtag, have: all.length, wrote: made.length, intents: made.length + first, interactions: interactions + res.interactions };
     });
   }
   // the line a conversation says of itself, in words: where it came from, when it began, how long it is
@@ -312,7 +312,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       : kind === 'doc' ? Sx('SayADocumentBroughtInFromWithMyData5e49', "A document brought in from {} with {My Data}.", c.name) : Sx('SayBroughtInFromWithMyData92ys', "Brought in from {} with {My Data}.", c.name);
     return [lead + ' ' + (kind === 'chat' ? Sx('SayMessages3r64', "{} {messages}.", n) : kind === 'doc' ? Sx('SayParts1jhz', "{} parts.", n) : Sx('SayLines2pkh', "{} lines.", n)) + (model ? ' ' + Sx('SayModel4fm9', "{Model}: {}.", model) : ''), ...(more ? [more] : [])].join('\n\n');
   }
-  // What a request brings: a few pieces, each written in a change of its own. One that the ledger refuses says why and
+  // What a request brings: a few pieces, each written in a change of its own. One that Mench refuses says why and
   // the rest are still written. { ok, items: [{ id, intent, have, wrote, intents, error }], left }: wrote is how many of the
   // pieces sent were written, intents how many intents that made (one more where the conversation itself is new).
   async function bring(site, me, body) {
@@ -321,13 +321,13 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const imp = await importOf(me, body && body.import); if (!imp) throw new Say(Sx('SayThatImportIsNotYours', "That import is not yours"));
     const p = await provider(me, imp.provider), K = await keys(), cap = await capOf(me);
     const c = { imp, K, cap, app: p && p.app ? p.app : null, name: p && p.app ? p.app.name : Sx('SayAnotherAIService7m2j', "another AI service"), left: await leftToday(me), about: new Set((await abouts(me)).map(a => N(a.id))) };
-    const out = []; let chains = 0, intents = 0;
+    const out = []; let interactions = 0, intents = 0;
     for (const it of (Array.isArray(body.items) ? body.items : []).slice(0, MOST.items)) {
       if (!it || typeof it !== 'object') continue;
-      try { const r = await one(site, me, c, it); out.push(r); chains += r.chains || 0; intents += r.intents || 0; c.left -= r.intents || 0; took(me, r.intents || 0); }
+      try { const r = await one(site, me, c, it); out.push(r); interactions += r.interactions || 0; intents += r.intents || 0; c.left -= r.intents || 0; took(me, r.intents || 0); }
       catch (e) { if (!(e instanceof Say)) throw e; out.push({ id: String(it.id || '').slice(0, 300), error: e.message, full: c.left <= 0 || undefined }); }
     }
-    if (chains) { moved(); log('[mydata] member ' + me.id + ' brought in ' + intents + ' intents in ' + chains + ' chains from ' + imp.provider); }
+    if (interactions) { moved(); log('[mydata] member ' + me.id + ' brought in ' + intents + ' intents in ' + interactions + ' interactions from ' + imp.provider); }
     return { ok: true, items: out, left: Math.max(0, c.left) };
   }
 
@@ -337,9 +337,9 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const k = await ready(), imp = await importOf(me, id);
     if (!imp || !k.files) throw new Say(Sx('SayThatImportIsNotYours', "That import is not yours"));
     return write(async run => {
-      if ((await mench.links(run, { entity_in: k.files, entity_out: imp.id, type: INCLUDE, alone: true, value: kept.url }, '1', '', 1)).length) return { ok: true, chains: 0, bytes: kept.bytes };
+      if ((await mench.links(run, { entity_in: k.files, entity_out: imp.id, type: INCLUDE, alone: true, value: kept.url }, '1', '', 1)).length) return { ok: true, interactions: 0, bytes: kept.bytes };
       await mench.write(run, N(site.id), me.id, INCLUDE, { entity_in: k.files, entity_out: imp.id, num: kept.bytes, value: kept.url });
-      return { ok: true, chains: 1, bytes: kept.bytes };
+      return { ok: true, interactions: 1, bytes: kept.bytes };
     });
   }
   // May this member open the sealed file of this name? Only the one whose import it is the file of.
@@ -354,9 +354,9 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
 
   /* ---------- taking an import back ---------- */
-  // A step of it: the intents the import wrote are voided, the messages of a conversation and then the intent that held them,
+  // A step of it: the intents the import wrote are removed, the messages of a conversation and then the intent that held them,
   // a hundred or so at a time, and when none is left the import itself is taken off its lists. Asked once more first.
-  // Only an intent this member brought in is voided: one they wrote, or one written in an AI app's name that their own link limits to them.
+  // Only an intent this member brought in is removed: one they wrote, or one written in an AI app's name that their own link limits to them.
   async function remove(site, me, body) {
     mayUse(me);
     const imp = await importOf(me, body && body.import); if (!imp) throw new Say(Sx('SayThatImportIsNotYours', "That import is not yours"));
@@ -365,15 +365,15 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const apps = (await ai.apps().catch(() => [])).map(a => N(a.id));
     const r = await write(async run => {
       const roots = await mench.links(run, { with: { p: 'intent_in' }, entity_in: imp.id, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: me.id, 'p.creator': me.id }, 'DISTINCT l.intent_in AS intent', '1 DESC', 40);
-      let chains = 0, intents = 0;
+      let interactions = 0, intents = 0;
       const drop = async intent => {
         const links = await mench.links(run, { if: '(intent_in = :intent OR intent_out = :intent)', given: { intent } }, 'id', 'id'), [p] = await mench.intents(run, { id: intent }, 'version');
-        for (const id of [...links.map(x => x.id), ...(p ? [p.version] : [])]) { await mench.takeBack(run, N(site.id), me.id, id); chains++; }
+        for (const id of [...links.map(x => x.id), ...(p ? [p.version] : [])]) { await mench.takeBack(run, N(site.id), me.id, id); interactions++; }
         intents++;
       };
       for (const root of roots) {
         if (intents >= MOST.step) break;
-        const led = await mench.links(run, { with: { p: 'intent_out' }, intent_in: root.intent, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, if: '(p.creator = :me OR (p.creator = ANY(:apps::bigint[]) AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.type = :any AND m.entity_in = :me AND m.creator = :me AND m.entity_out IS NULL AND m.intent_out IS NULL)))', given: { me: me.id, apps, any: ANY } }, 'l.intent_out AS intent', ledgerOrder.BACK('l'), MOST.step - intents);
+        const led = await mench.links(run, { with: { p: 'intent_out' }, intent_in: root.intent, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, if: '(p.creator = :me OR (p.creator = ANY(:apps::bigint[]) AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.type = :any AND m.entity_in = :me AND m.creator = :me AND m.entity_out IS NULL AND m.intent_out IS NULL)))', given: { me: me.id, apps, any: ANY } }, 'l.intent_out AS intent', listOrder.BACK('l'), MOST.step - intents);
         for (const x of led) await drop(N(x.intent));
         if (intents >= MOST.step) break;
         const [more] = await mench.links(run, { with: { p: 'intent_out' }, intent_in: root.intent, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, if: '(p.creator = :me OR (p.creator = ANY(:apps::bigint[]) AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.type = :any AND m.entity_in = :me AND m.creator = :me AND m.entity_out IS NULL AND m.intent_out IS NULL)))', given: { me: me.id, apps, any: ANY } }, 'count(*)::int AS n');
@@ -382,12 +382,12 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       const left = await count(run);
       if (!left) {                                           // nothing of it is left: the import comes off its lists, its file can no longer be opened, and the entity that stood for it goes (as an entity its maker removes does, manage.js)
         const own = await mench.links(run, { if: '(entity_out = :imp OR entity_in = :imp)', given: { imp: imp.id } }, 'id', 'id'), [u] = await mench.entities(run, { id: imp.id, creator: me.id }, 'version');
-        for (const id of [...own.map(l => l.id), ...(u ? [u.version] : [])]) { await mench.takeBack(run, N(site.id), me.id, id); chains++; }
+        for (const id of [...own.map(l => l.id), ...(u ? [u.version] : [])]) { await mench.takeBack(run, N(site.id), me.id, id); interactions++; }
       }
-      return { chains, intents, left };
+      return { interactions, intents, left };
     });
     moved(); spent.delete(me.id);
-    log('[mydata] member ' + me.id + ' took back ' + r.intents + ' intents of import ' + imp.id + ' in ' + r.chains + ' chains' + (r.left ? ', ' + r.left + ' conversations left' : ': the import is gone'));
+    log('[mydata] member ' + me.id + ' took back ' + r.intents + ' intents of import ' + imp.id + ' in ' + r.interactions + ' interactions' + (r.left ? ', ' + r.left + ' conversations left' : ': the import is gone'));
     return { ok: true, intents: r.intents, left: r.left, done: !r.left };
   }
 
@@ -402,7 +402,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     for (const a of apps.filter(x => x.service)) for (const v of await ai.listedOn(a).catch(() => [])) ids.add(N(v.id));
     const all = [...ids], mine = await mineIds(me), nameOf = new Map();
     if (!all.length) return { ok: true, rows: [], more: null };
-    const roots = await mench.intents(q, { creator: me.id, body: mench.SOME, if: `(:from::bigint = 0 OR p.id < :from) AND (${BROUGHT('p', ':x')} OR (EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY(:all::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY(:reply::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY(:all::bigint[]))))`, given: { from, x: mine.length ? mine : [0], all, reply: REPLY } }, `p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at, (SELECT i.value FROM mench.links i WHERE i.intent_in = p.id AND i.entity_in = ANY(:x::bigint[]) AND i.entity_out IS NULL AND i.intent_out IS NULL AND left(i.value, 2) = 'c:' ORDER BY i.id LIMIT 1) AS mark`, 'p.id DESC', most + 1);
+    const roots = await mench.intents(q, { creator: me.id, body: mench.SOME, if: `(:from::bigint = 0 OR p.id < :from) AND (${BROUGHT('p', ':x')} OR (EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY(:all::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY(:reply::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY(:all::bigint[]))))`, given: { from, x: mine.length ? mine : [0], all, reply: REPLY } }, `p.id, p.hashtag, p.body, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at, (SELECT i.value FROM mench.links i WHERE i.intent_in = p.id AND i.entity_in = ANY(:x::bigint[]) AND i.entity_out IS NULL AND i.intent_out IS NULL AND left(i.value, 2) = 'c:' ORDER BY i.id LIMIT 1) AS mark`, 'p.id DESC', most + 1);
     const page = roots.slice(0, most), rows = [];
     const who = async id => { if (!nameOf.has(id)) { const [u] = await mench.entities(q, { id }, `coalesce(nullif(name, ''), handle) AS name`); nameOf.set(id, u ? u.name : ''); } return nameOf.get(id); };
     const said = async (bodies, own) => { const names = await pub.lookup(q, bodies.map(b => b || ''), []); return bodies.map(b => heldWords(pub.named(String(b || ''), names), own)); };
@@ -411,7 +411,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       const messages = []; let by = '', title = '';
       const began = r.mark ? (markRead(r.mark) || { at: 0 }).at : 0;
       if (r.mark) {                                          // brought in: the intents it leads to, in their order, each as it came, under the time it began at its service
-        for (const x of await open(await mench.links(q, { with: { p: 'intent_out' }, intent_in: r.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.body, p.creator, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at', ledgerOrder.LEADS('l'), MOST.turns), me)) {
+        for (const x of await open(await mench.links(q, { with: { p: 'intent_out' }, intent_in: r.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.body, p.creator, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at', listOrder.LEADS('l'), MOST.turns), me)) {
           const ai$ = ids.has(N(x.creator)); if (!ai$ && N(x.creator) !== me.id) continue;
           const t = wordsOf(x.body); if (!t) continue;
           if (ai$ && !by) by = await who(N(x.creator));
@@ -420,11 +420,11 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
         title = oneLine(wordsOf(r.body).split('\n')[0]);
       } else {                                               // held here: the member's intent, every answer and reply under it, and the ideas an answer leads to
         const under = await q(`WITH RECURSIVE t AS (SELECT $1::bigint AS id, 0 AS depth UNION ALL SELECT l.intent_in, t.depth + 1 FROM t JOIN mench.links l ON l.intent_out = t.id AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.intent_in IS NOT NULL WHERE t.depth < 40)
-            SELECT b.id, b.body, b.creator, (SELECT time FROM mench.chains c WHERE c.id = b.id) AS at FROM mench.intents b WHERE b.id IN (SELECT id FROM t) AND b.body IS NOT NULL ORDER BY b.id LIMIT 400`, [r.id, REPLY]);
+            SELECT b.id, b.body, b.creator, (SELECT time FROM mench.interactions c WHERE c.id = b.id) AS at FROM mench.intents b WHERE b.id IN (SELECT id FROM t) AND b.body IS NOT NULL ORDER BY b.id LIMIT 400`, [r.id, REPLY]);
         const kept = await open(under.filter(x => ids.has(N(x.creator)) || N(x.creator) === me.id), me);      // what somebody else wrote under it is theirs, and is left out
         const ideas = new Map();
         const led = kept.length ? await open(await q(`SELECT l.intent_in AS up, b.id, b.body, b.creator FROM mench.links l JOIN mench.intents b ON b.id = l.intent_out JOIN mench.intents a ON a.id = l.intent_in AND a.creator = b.creator
-            WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND b.body IS NOT NULL ORDER BY l.intent_in, ${ledgerOrder.LEADS('l')}`, [kept.filter(x => ids.has(N(x.creator))).map(x => x.id), NEXT]), me) : [];
+            WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND b.body IS NOT NULL ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [kept.filter(x => ids.has(N(x.creator))).map(x => x.id), NEXT]), me) : [];
         const more = await said(led.map(x => x.body), false);
         led.forEach((x, i) => { if (more[i]) { if (!ideas.has(String(x.up))) ideas.set(String(x.up), []); ideas.get(String(x.up)).push(more[i]); } });
         const mineWords = await said(kept.filter(x => N(x.creator) === me.id).map(x => x.body), true), theirs = await said(kept.filter(x => N(x.creator) !== me.id).map(x => x.body), false);
@@ -453,7 +453,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     if (!p) throw new Say(Sx('SayThatIsNotAConversationYouBroughtIn', "That is not {a conversation} you brought in"));
     const m = markRead(p.value) || { kind: 'c', at: 0 }, imp = list.find(x => x.id === N(p.imp)), prov = imp ? await provider(me, imp.provider) : null;
     const apps = await ai.apps().catch(() => []), isAi = new Set(apps.map(a => N(a.id))), names = new Map(apps.map(a => [N(a.id), a.name]));
-    const rows = await open(await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: '(p.creator = :me OR p.creator = ANY(:x::bigint[]))', given: { me: me.id, x: [...isAi] } }, 'p.id, p.hashtag, p.body, p.creator', ledgerOrder.LEADS('l'), MOST.turns), me);
+    const rows = await open(await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: '(p.creator = :me OR p.creator = ANY(:x::bigint[]))', given: { me: me.id, x: [...isAi] } }, 'p.id, p.hashtag, p.body, p.creator', listOrder.LEADS('l'), MOST.turns), me);
     const head = wordsOf(p.body).split('\n'), mine = await ai.mine(me).catch(() => []);
     return { ok: true, intent: p.hashtag, kind: m.kind === 'd' ? 'doc' : 'chat', title: head[0] || '', about: head.slice(1).join('\n').trim(), at: m.at || 0,
       provider: prov ? { key: prov.key, name: prov.app ? prov.app.name : '', handle: prov.app ? prov.app.handle : '', cover: prov.app ? prov.app.cover : '' } : null,

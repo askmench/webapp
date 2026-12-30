@@ -15,7 +15,7 @@
   const tdOwes = x => (x.owes ? tdChip(Tx('SayStillToPay6f1g', "Still to pay: {}", pfMoney(x.owes, x.cur)), 'bad') : '');
   const tdArrival = x => tdRow(x, x.at && esc(tdHour(x.at)), tdFacts(x), (x.given ? '' : tdChip(Tx('SayNoUnitYet', "No unit yet"), 'bad')) + tdOwes(x) + (x.turn ? tdChip(Tx('SaySomebodyLeavesHereFirst', "Somebody leaves here first")) + tdClean(x.clean) : ''));
   const tdDeparture = x => tdRow(x, x.at && esc(tdHour(x.at)), tdFacts(x), tdClean(x.clean) + (x.next ? tdChip(typeof x.next === 'string' ? Tx('SayNextGuestAt5xyv', "Next {guest} at {}", tdHour(x.next)) : Tx('SayNextGuestTheSameDay', "Next {guest} the same day")) : ''));
-  const tdFixes = r => (APP_VIEWS[r.fixIn] ? urlOf(r.fixIn) : '');      // Fix, where this site has it: an app whose page is said on the ledger
+  const tdFixes = r => (APP_VIEWS[r.fixIn] ? urlOf(r.fixIn) : '');      // Fix, where this site has it: an app whose page is said on Mench
   // what needs somebody: a line for each kind there is something of, which leads to where it is settled
   function tdNeeds(r) {
     const to = { guests: urlOf('messages'), cleans: urlOf('taskmapper'), units: urlOf('unassign'), fix: tdFixes(r), more: urlOf('upsells') }, some = menuChoices('TodayNeeds').filter(e => r.needs[e.key] > 0), part = k => (k === 'owed' ? 'money' : k);

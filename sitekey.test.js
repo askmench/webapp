@@ -31,7 +31,7 @@ const b64 = b => b.toString('base64');
     const root = crypto.randomBytes(32), hex = root.toString('hex');
     for (const given of ['0x' + hex.toUpperCase(), '\\x' + hex, hex, ' 0x' + hex + '\n']) assert.ok((await sitekey.open({ given })).root.equals(root), given.slice(0, 6));
   });
-  await test('a ledger that has members is never given a new key: a missing key there is a lost one', async () => {
+  await test('a Mench that has members is never given a new key: a missing key there is a lost one', async () => {
     await assert.rejects(sitekey.open({ mayMake: async () => false }), /site key is missing[\s\S]*A new key is not made/);
     await assert.rejects(sitekey.open({ mayMake: async () => false, temporary: true }), /A new key is not made/, 'not even for one run');
   });

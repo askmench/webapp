@@ -1,13 +1,13 @@
 // App 5707369 on mench.com: A2A Agent (@A2AAgent). A2A agents, the second AI tool app Connectors speaks to (apps/3900164.js).
-// Like apps/5707023.js, this file knows how to ask one kind of service and nothing about the ledger: the address and the token
+// Like apps/5707023.js, this file knows how to ask one kind of service and nothing about Mench: the address and the token
 // are handed in, and apps/3900164.js keeps both as private values on the connection.
 //
 //   What it is     an agent that speaks the Agent2Agent (A2A) protocol: it says who it is and what it can do in an
 //                  Agent Card, takes a message, and answers with a message or with a task it goes on working at. A
 //                  member connects any such agent by its address, with a token where the agent asks for one. Each
 //                  connection is one agent
-//   What is read   the agent's card: what it is called, and the skills it says it has. Each skill is brought onto the
-//                  ledger as an entity under the connection (@PMSAgentSkills). What the agent answers is read when it is
+//   What is read   the agent's card: what it is called, and the skills it says it has. Each skill is brought onto
+//                  Mench as an entity under the connection (@PMSAgentSkills). What the agent answers is read when it is
 //                  asked, and published as an intent (apps/5707369.a2aout.js). It is never kept here
 //   What it is for being asked. A member writes an intent that names the connection, signed in on the site; the intent's
 //                  words are sent to the agent, and its answer is published under the intent in the connection's name
@@ -42,7 +42,7 @@
 //   for the agent to call back.
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 const outbound = require('../outbound');
@@ -132,7 +132,7 @@ function cardOf(j, cardUrl) {
   return { ok: true, name: oneLine(j.name, MOST.name), about: oneLine(j.description, MOST.about), version: oneLine(j.version, 40), by: oneLine(plainObject(j.provider) ? j.provider.organization : '', MOST.name),
     face: { url, speaks: /^1\./.test(pick.version) ? '1.0' : '0.3', tenant: pick.tenant }, key: keyOf(j), skills };
 }
-// One skill as the ledger keeps it (apps/3900164.pmsmodel.js): what it is called, what its agent says of it, and its tags.
+// One skill as Mench keeps it (apps/3900164.pmsmodel.js): what it is called, what its agent says of it, and its tags.
 const skill = s => ({ id: s.id, at: { id: s.id }, name: s.name, fields: { Title: s.name, About: s.about || undefined, Tags: s.tags.join(', ') || undefined }, options: {}, links: {} });
 
 /* ---------- what an agent answers, in the shape this code uses ---------- */
@@ -186,7 +186,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   // What is known of one agent with one token, for every way of asking it that is open at once: its card, kept ten minutes.
   const knownOf = ring => { let k = opened.get(ring); if (!k) { if (opened.size > 2000) opened.clear(); k = { card: null, at: 0, reading: null }; opened.set(ring, k); } return k; };
 
-  // What a member is asked for, by the handle the field was born with on the ledger: the address, and a token where the agent asks for one.
+  // What a member is asked for, by the handle the field was born with on Mench: the address, and a token where the agent asks for one.
   const asks = [{ key: 'address', born: 'PMSDomain' }, { key: 'token', born: 'PMSPersonalToken', secret: true, optional: true, most: MOST.token }];
   const looksRight = c => !addressOf(c.address) ? Sx('SayThatDoesNotLookLikeTheAddressOfAnAgentItStar4r66', "That does not look like the address of {an agent}: it starts with https:// and names a public host, with no sign-in and no question mark inside it")
     : tokenOf(c.token) === null ? Sx('SayThatAccessTokenHoldsSomethingATokenCannotPas7bue', "That access token holds something a token cannot: paste it again, without spaces") : '';

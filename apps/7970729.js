@@ -27,7 +27,7 @@ const needsOf = ({ arrivals = [], departures = [], staying = [], guests = 0, fix
   owed: [...arrivals, ...staying].filter(x => x.owes).length, more });
 const sum = (/** @type {Record<string, any>} */ needs) => NEEDS.reduce((n, k) => n + (N(needs[k]) || 0), 0);
 
-/* `portfolio`: the reservations of a day (dayBook); `cleanings`: Task Mapper (7691979.js); `inbox`: Messages (3541686.js); `genie`: Genie AI, how many answers it has ready; `fixes`: { app, open }: Fix, an app whose page is said on the ledger, by the handle it was born with, and what is open in it for a member (saidapp.js);
+/* `portfolio`: the reservations of a day (dayBook); `cleanings`: Task Mapper (7691979.js); `inbox`: Messages (3541686.js); `genie`: Genie AI, how many answers it has ready; `fixes`: { app, open }: Fix, an app whose page is said on Mench, by the handle it was born with, and what is open in it for a member (saidapp.js);
    `payouts`: what is late in Reconciliation, and of which channels the guests pay the host themselves (7930782.js, late, direct); `stays`: when guests come and go, by what they said on
    the page of their stay and by what was agreed with them (7966811.js, arrivals; 7970737.js, hours), and `asks`: how many things they asked for beside it that wait for a member (7970737.js, count) */
 /** @param {any} at */

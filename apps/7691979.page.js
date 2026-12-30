@@ -8,7 +8,7 @@
   const TM_OK = ['linked', 'byhand', 'done'], TM_LOOK = ['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen'];
   const tmTone = s => TM_OK.includes(s) ? 'ok' : TM_LOOK.includes(s) ? 'warn' : 'info';
   // how a checkout stands: a few words, and the sentence behind them where the pointer rests: the entries of @CheckoutStates
-  // on the ledger, each one's name and the first line of its description (menus.js)
+  // on Mench, each one's name and the first line of its description (menus.js)
   const tmWord = s => menuSay('CheckoutStates', s) || s;
   const tmWhy = (s, r) => { const e = menuEntry('CheckoutStates', s); return e ? menuFill(e.about || '', [r.syncDays]) : ''; };
   const tmDay = d => d === pfToday() ? Tx('SayToday', "Today") : d === pfShift(pfToday(), 1) ? Tx('SayTomorrow', "Tomorrow") : pfDay(d);

@@ -5,7 +5,7 @@
    again, would be forgotten each time. So a server that starts asks the one that still answers, at the address of the site and before anybody is answered by itself
    (server.js, takeOver). The question is signed with the site key, so nobody else is given anything. Nothing of it is written down: it goes from one memory to the next.
 
-   What is worth keeping for longer than that is no business of this file: it goes on the ledger.
+   What is worth keeping for longer than that is no business of this file: it goes on Mench.
 
      handover.keeps('name', { give: () => …, take: was => { … } })      what a module gives, as JSON holds it, and what it does with what the one before it gave
      handover.map('name', map)                                       the same of a Map: what this server does not know itself is taken over */

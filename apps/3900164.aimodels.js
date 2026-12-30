@@ -1,11 +1,11 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What Mench is, in full: https://mench.com/about
 // A member's connections to AI models: made with a key of theirs, tried, shared with a space, ended; which model each answers with, and what a key can use.
 'use strict';
-const mench = require('../ledger'), sitekey = require('../sitekey');
+const mench = require('../interactions'), sitekey = require('../sitekey');
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), spaces = require('../spaces'), misses = require('../misses'), together = require('../together'), outbound = require('../outbound');
-const { amount, SAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, VOID, GRANT, LISTED_INTENT: LISTED } = require('../ids');
+const { amount, SAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, REMOVAL, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 const skill = require('../skills').reads({
   TryWhetherAModelAnswers: { both: true }
@@ -27,7 +27,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   // The latest version for this key: the first on the app's list the key can use. Without a list, or when the service
   // would not say what the key can use, the first on the list, then the model chosen when the key was connected.
   async function latest(me, app, h) {
-    if (app.service && app.service.open && h.model) return h.model;      // a service whose list the ledger does not mirror (@OpenRouter, an address): the model its member chose
+    if (app.service && app.service.open && h.model) return h.model;      // a service whose list Mench does not mirror (@OpenRouter, an address): the model its member chose
     const vs = await versions(app), can = await offered(me, app, h.key);
     const v = can ? vs.find(x => has(can, x.model)) : vs[0];
     return v ? v.model : GENERIC(h.model) && vs[0] ? vs[0].model : h.model;      // a shortcut the member once chose is routed to the app's first version
@@ -38,14 +38,14 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
      One for each AI app a member connects. Following the app is a thing apart: unfollowing it leaves the connection be. */
   const follows = (run, me, appId) => mench.links(run, { type: FOLLOW, entity_in: appId, entity_out: me.id, alone: true }, 'id, value', 'id');
   const at = async () => idsOf(q, ['PMSConnections', 'AIAPIKey']);
-  const add = async (run, site, by, type, c) => await mench.write(run, N(site.id), by, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, voids: c.voids });
+  const add = async (run, site, by, type, c) => await mench.write(run, N(site.id), by, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, replaces: c.replaces });
   const shut = async (conn, key) => sitekey.lock(await keys(), conn, key), opened = async (conn, value) => sitekey.unlock(await keys(), conn, value);      // the key itself: null where the site key does not open it
   const live = (run, inId, outId) => mench.links(run, { entity_in: inId, entity_out: outId, type: INCLUDE, alone: true }, 'id', 'id');
   // the member's connections, one for each AI app they connected (the newest, should there be two): { id, handle, name, cover, app, key, model, since }
   async function connections(run, me) {
     const a = await at(), all = (await apps()).filter(x => x.service);
     if (!me || !a.pmsconnections || !a.aiapikey || !all.length) return [];
-    const rows = await run(`SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, p.entity_in AS app, p.value AS model, k.value AS key, k.id AS keyed, (SELECT bc.time FROM mench.chains bc WHERE bc.id = c.id) AS since
+    const rows = await run(`SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, p.entity_in AS app, p.value AS model, k.value AS key, k.id AS keyed, (SELECT bc.time FROM mench.interactions bc WHERE bc.id = c.id) AS since
       FROM mench.links l JOIN mench.entities c ON c.id = l.entity_out AND c.creator = $3
         JOIN mench.links p ON p.entity_out = c.id AND p.entity_in = ANY($4::bigint[]) AND p.type = $2 AND p.intent_in IS NULL AND p.intent_out IS NULL
         JOIN mench.links k ON k.entity_out = c.id AND k.entity_in = $5 AND k.type = $2 AND k.intent_in IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') <> ''
@@ -106,7 +106,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     return write(async run => {
       const has = await mench.links(run, { entity_in: h.conn, entity_out: w.id, type: INCLUDE, creator: me.id, alone: true }, 'id');
       if (on && !has.length) await add(run, site, me.id, INCLUDE, { entity_in: h.conn, entity_out: N(w.id) });
-      if (!on) for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      if (!on) for (const l of has) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       log('[ai] member ' + me.id + (on ? ' shares' : ' no longer shares') + ' their connection to @' + app.handle + ' with the space @' + w.handle);
       return { ok: true, on, space: w.handle };
     });
@@ -125,7 +125,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     return mark + me.handle + ' ' + (other ? SAID.shared : SAID.asked) + (other ? '\n' + mark + other.handle + ' ' + SAID.paid : ''); };
   const payerOf = (me, h) => (h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner.id : me.id);
 
-  // When each AI app last answered this member, from the answers on the ledger: app id → time. Kept a minute.
+  // When each AI app last answered this member, from the answers on Mench: app id → time. Kept a minute.
   const usedMemo = new Map();
   async function usedAt(me) {
     const had = usedMemo.get(me.id); if (had && Date.now() - had.at < 60000) return had.v;
@@ -133,7 +133,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const rows = all.length ? await q(`WITH versions AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.links lv JOIN mench.entities x ON x.id = lv.entity_out AND ${BORN('x')} LIKE '%versions'
           JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
           WHERE lv.entity_in = ANY($4) AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL)
-      SELECT (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, max(c.time) AS at FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.chains c ON c.id = a.id
+      SELECT (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, max(c.time) AS at FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
       WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions) GROUP BY 1`, [me.id, ASKS(), INCLUDE, all.map(a => a.id)]) : [];
     for (const r of rows) if (r.app) v.set(N(r.app), r.at);
     if (usedMemo.size > 5000) usedMemo.clear();
@@ -159,7 +159,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     if (stopMemo.size > 5000) stopMemo.clear();
     stopMemo.set(me.id, { at: Date.now(), v }); return v;
   }
-  // How the last answer of an app went wrong, as the ledger has it: { ok, at, error, told: which kind of trouble, whose entity says what to do }, or null. used: when it last answered
+  // How the last answer of an app went wrong, as Mench has it: { ok, at, error, told: which kind of trouble, whose entity says what to do }, or null. used: when it last answered
   function wentWrong({ stopped, late }, app, model, used) {
     const stop = misses.among(stopped, app.id, model), x = stop || late.get(app.id); if (!x || (!stop && used && new Date(used).getTime() > x.at)) return null;
     return { ok: false, at: x.at, told: x.why, ...(['credit', 'busy', 'key'].includes(x.why) ? { trouble: x.why } : {}), error: stop ? Sx('SayDidNotAnswerTheLastTimesItWasAsked0z1m', "{} did not answer the last {} times it was asked", app.service.who, stop.times) : Sx('SayDidNotAnswerTheLastTimeItWasAsked5we4', "{} did not answer the last time it was asked", app.service.who) };
@@ -180,7 +180,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       // the connection as its member sees it: its entity, since when, when the app last answered them. Never its key
       out.connection = { handle: c.handle, name: c.name, cover: c.cover, since: c.since, used: used || undefined };      // when the app last answered them: their one connection to it
     } }
-    const k = me.id + ':' + app.id, how = out.connected && !last.has(k) ? wentWrong(await missedOf(me), app, out.model, out.connection.used) : null; if (how) last.set(k, how);      // what this server has not seen itself, as the ledger has it
+    const k = me.id + ':' + app.id, how = out.connected && !last.has(k) ? wentWrong(await missedOf(me), app, out.model, out.connection.used) : null; if (how) last.set(k, how);      // what this server has not seen itself, as Mench has it
     const l = last.get(k); if (l) out.last = l;
     if (l && !l.ok && l.trouble && out.connected) again(me, app, out.model).catch(() => {});
     return out;
@@ -191,7 +191,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   // models arrives without credit: one short question on the member's own key, a few tokens, asked only while the refusal
   // stands. What comes back as another refusal replaces the words shown, so they always say what is wrong now.
   // (what it took is written down like any use of their key: at the app, since no intent asked. A model tried for the first time has no
-  // price on the ledger yet, so it is counted at the dearest of its maker's until it has one)
+  // price on Mench yet, so it is counted at the dearest of its maker's until it has one)
   const tryIt = async (site, me, app, key, model) => { const s = skill.both('TryWhetherAModelAnswers', {}), got = await app.service.ask(key, model, s.system, [{ text: s.text }], { most: ALLOWS.small });
     if (got && got.used) try { const f = await fields(), all = await versions(app), own = all.find(v => v.model === model), costs = (await Promise.all((own ? [own] : all).map(v => costNow(f, v.id, got.used)))).filter(c => c !== null);
       await failedAt(site || home(), me, 0, app.id, model, 'trial', { used: got.used, cost: costs.length ? Math.max(...costs) : null }); } catch (e) { log('[ai] what trying a model of @' + app.handle + ' took was not noted: ' + String(e && e.message).slice(0, 120)); }
@@ -221,7 +221,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   const about = app => Sx('SayAKeyConnectedToMenchByItsMemberWhoNamedItThe75ay', "A {} key connected to {Mench} by its {member}, who named it. Their {intents} that reference @{} are answered with it. Its key is kept locked.", app.name, app.handle);
   // the model it answers with: the value of its link under its app, written again when it changes
   async function modelLink(run, site, by, appId, connId, model) {
-    for (const r of await live(run, appId, connId)) await add(run, site, by, VOID, { voids: N(r.id) });
+    for (const r of await live(run, appId, connId)) await add(run, site, by, REMOVAL, { replaces: N(r.id) });
     await add(run, site, by, INCLUDE, { entity_in: appId, entity_out: connId, value: model });
   }
   // the entity of a connection, with its places: under Connections, its app and its site, and its key under @AIAPIKey
@@ -266,8 +266,8 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const firstEver = !had && !(await connections(q, me)).length;      // their first AI app: they are told what it can do by itself, none of which is on until they turn it on (apps/3895805.js)
     const made = await write(async run => {
       if (!had) return makeConnection(run, site, me.id, a, app, name, key, model);
-      // a new key for the same connection: the old key's link is voided, nothing is edited
-      for (const r of await live(run, a.aiapikey, had.id)) await add(run, site, me.id, VOID, { voids: N(r.id) });
+      // a new key for the same connection: the old key's link is taken back, nothing is edited
+      for (const r of await live(run, a.aiapikey, had.id)) await add(run, site, me.id, REMOVAL, { replaces: N(r.id) });
       await add(run, site, me.id, INCLUDE, { entity_in: a.aiapikey, entity_out: had.id, value: await shut(had.id, key) });
       if (model !== had.model) await modelLink(run, site, me.id, app.id, had.id, model);
       return { id: had.id, handle: had.handle };
@@ -302,13 +302,13 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     if (model !== h.model) await write(run => modelLink(run, site, me.id, app.id, h.conn, model));
     return { ok: true, app: app.handle, connected: true, connection: h.handle, model };
   }
-  // Remove the connection: its places on the lists and its key are voided, as for every connection. The entity stays, with
+  // Remove the connection: its places on the lists and its key are taken back, as for every connection. The entity stays, with
   // what it was; the member's follow of the app is not touched.
   async function disconnect(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(body.app), a = await at(), h = await held(q, me, app.id);
     if (!h) return { ok: true, app: app.handle, connected: false };
-    await write(async run => { for (const from of [a.pmsconnections, app.id, a.aiapikey]) for (const r of await live(run, from, h.conn)) await add(run, site, me.id, VOID, { voids: N(r.id) }); });
+    await write(async run => { for (const from of [a.pmsconnections, app.id, a.aiapikey]) for (const r of await live(run, from, h.conn)) await add(run, site, me.id, REMOVAL, { replaces: N(r.id) }); });
     last.delete(me.id + ':' + app.id); usedMemo.delete(me.id); stopMemo.delete(me.id);
     log('[ai] member ' + me.id + ' removed their connection to @' + app.handle + ', @' + h.handle);
     return { ok: true, app: app.handle, connected: false, connection: h.handle };
@@ -349,7 +349,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       const ids = [...new Set([...had.flatMap(idsOn), id])].slice(0, 12);
       for (const l of had.slice(1)) await mench.takeBack(run, site.id, app.id, l.id);      // one follow between the two, never several
       const [{ n }] = had.length ? [{ n: null }] : await mench.links(run, { entity_in: entityId, type: [FOLLOW, INCLUDE], entity_out: mench.SOME, alone: true }, 'coalesce(max(num), 0) + 1 AS n');
-      await mench.write(run, site.id, app.id, FOLLOW, { entity_in: entityId, entity_out: app.id, num: n, value: ids.join('\n'), voids: had.length ? had[0].id : null });
+      await mench.write(run, site.id, app.id, FOLLOW, { entity_in: entityId, entity_out: app.id, num: n, value: ids.join('\n'), replaces: had.length ? had[0].id : null });
       log('[ai] @' + app.handle + ' follows entity ' + entityId + ' as ' + ids.join(', '));
       return 1;
     });
@@ -367,7 +367,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   }
   // The models a route made an entity for that their maker's own app lists too: two entities, one model. The route's own entity is
   // taken off the route's list, as `me`, and the route follows the maker's entity instead, under the id it knew the model by.
-  // The entity taken off stays on the ledger with the answers it wrote; nothing lists it any more. Returns what was done.
+  // The entity taken off stays on Mench with the answers it wrote; nothing lists it any more. Returns what was done.
   // A model wears the icon of its AI app. The app's own picture or icon where it has one; else that of the company the app
   // is placed under (an entity under one of the kinds @OrganizationTypes lists); else the robot every model had.
   const PLAIN = new Set(['', 'far fa-robot', 'far fa-circle', 'far fa-at', 'far fa-image', 'far fa-film']);      // what a model was given when nobody chose: the robot, a circle, the earlier platform's @, a picture, a film
@@ -378,7 +378,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const theirs = firm ? String(firm.cover || '').trim() : '';
     return theirs && !PLAIN.has(theirs) ? theirs : 'far fa-robot';
   }
-  // The models already on the ledger, set right: every entity on an app's lists (its versions, its picture models, its video
+  // The models already on Mench, set right: every entity on an app's lists (its versions, its picture models, its video
   // models) whose icon is a plain one, or one its app wore before, is written again with the app's icon, as `me`. An icon
   // a person chose for one model is neither: it stays. So the icon follows its app when the app's changes, and nothing is
   // written when all is as it should be. A maker's lists are read before a route's, and an entity is written once.
@@ -387,7 +387,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const all = await apps(), out = [], seen = new Set();
     for (const app of [...all.filter(a => !(a.service && a.service.open)), ...all.filter(a => a.service && a.service.open)]) {
       const to = await iconOf(app); if (PLAIN.has(to)) continue;                       // the app has no icon of its own to hand on
-      const was = new Set((await mench.chains(q, { type: ENTITY, entity_out: mench.NONE, alone: true, if: '(id = :app OR entity_in = :app)', given: { app: app.id } }, 'value'))
+      const was = new Set((await mench.interactions(q, { type: ENTITY, entity_out: mench.NONE, alone: true, if: '(id = :app OR entity_in = :app)', given: { app: app.id } }, 'value'))
         .map(c => String(String(c.value || '').split('\n')[1] || '').trim()));          // every icon the app has worn
       const rows = await q(`SELECT DISTINCT u.id, u.handle FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
           JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
@@ -400,7 +400,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
           const [u] = await mench.entities(run, { id: r.id }, 'id, version, handle, name, cover, bio'); if (!u) continue;
           const from = String(u.cover || '').trim();
           if (from === to || !(PLAIN.has(from) || was.has(from))) continue;
-          await mench.write(run, site.id, me.id, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + to + '\n' + (u.name || '') + '\n' + (u.bio || ''), voids: u.version });
+          await mench.write(run, site.id, me.id, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + to + '\n' + (u.name || '') + '\n' + (u.bio || ''), replaces: u.version });
           done.push({ app: app.handle, handle: u.handle, from, to });
         }
         return done;
@@ -425,11 +425,11 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     files.unshift(...over.intents.flatMap(n => n.files).filter(f => !files.some(x => x.handle === f.handle)));
     return { them, tree, over, files };
   }
-  // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
+  // What a model is called on Mench: by this app's own list, or by its maker's where this app is a route to it
   const titleOf = async (app, model) => { const v = [...await listedOn(app).catch(() => []), ...await listedOn(app, 'image').catch(() => []), ...await listedOn(app, 'video').catch(() => [])].find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
   // The entity that stands for one exact model: found by its name in the app's list of versions, or by its handle, or
-  // written under that list the first time that model answers (the list itself is written under the app when the
-  // ledger has none).
+  // written under that list the first time that model answers (the list itself is written under the app when
+  // Mench has none).
   // `key`: the member's key, for a service that lists its models' names and prices itself (@OpenRouter): a version is then
   // written under the name its service gives it, with its model id on the link that lists it and its prices under
   // @InputPrice, @OutputPrice, @CachedInputPrice and @CacheWritePrice, read from that list, which costs no tokens.

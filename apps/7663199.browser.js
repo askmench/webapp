@@ -269,7 +269,7 @@
     const id = String(c.id || c.uuid || c.conversation_id || '');
     return { provider: 'other', id: id || nameOf(out.slice(0, 4).map(m => m.r + m.t.slice(0, 400)).join('\n')), title: oneLine(c.title || c.name), at: when(c.created_at || c.create_time || c.timestamp) || (out[0] ? out[0].at : 0), updated: when(c.updated_at || c.update_time) || 0, model: String(c.model || ''), messages: out, extra: {} };
   }
-  // What a line of Takeout's activity begins with, as the ledger lists it (theirwords.js) and the page hands it over: `of` names Gemini, `asked` begins a prompt, `other` a line about a setting or a rating
+  // What a line of Takeout's activity begins with, as Mench lists it (theirwords.js) and the page hands it over: `of` names Gemini, `asked` begins a prompt, `other` a line about a setting or a rating
   let SAYS = { of: [], asked: [], other: [] };
   const says = words => { SAYS = { ...SAYS, ...words }; }, begins = (t, list) => list.find(w => (t.toLowerCase() + ' ').startsWith(w + ' ')) || '';
   // One record of Takeout's Gemini Apps activity: a prompt, and the answer as a page of HTML. Null for a record that is neither.

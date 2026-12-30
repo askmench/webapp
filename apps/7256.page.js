@@ -1,8 +1,8 @@
   /* ---------- search: results while typing, under the search box and on Explore ---------- */
   let xs = 0, xt = 0;
   /* The guide to searching: what the box understands, each line an example to press. It shows while the box is empty,
-     and from the ? beside the box at any time. The marks that narrow a search are the ledger's own restrictors, under
-     the names the ledger gives them; the examples use this site and a sequence on it. */
+     and from the ? beside the box at any time. The marks that narrow a search are Mench's own restrictors, under
+     the names Mench gives them; the examples use this site and a sequence on it. */
   // The guide is drawn at once and never waits for the server (Search has nothing to load, so it opens instantly). The names
   // beside its marks and the intent its examples use are kept in this browser from the last visit, read again in the
   // background once a visit (a light answer: nothing is counted for it), and the guide on screen is drawn again only if they
@@ -24,13 +24,13 @@
   }
   function searchGuide() {
     guideFresh();
-    const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, intent = guideNames.intent, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
+    const site = SITE.handle || 'MENCH', other = ((LEGEND.lists || {}).ai || {}).handle || site, intent = guideNames.intent, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
     const say = Tx('SaySocialNetwork8y3i', "social network");
     return '<section class="sguide" aria-label="' + esc(W('SearchGuide')) + '"><h2>' + icon('search') + '<span>' + esc(W('SearchGuide')) + '</span></h2>'
       + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndEntitiesCom2hb9', "Type what you are looking for. People and {entities} come first, then {intents}. Press an example to try it.") + '</p>'
       + (eg => menuChoices('SearchGuide').map(p => '<div><h3>' + menuFill(esc(p.name), [esc(SITE.name)]) + '</h3>' + (p.about ? '<p class="say">' + esc(p.about) + '</p>' : '') + '<ul>'
-          + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul></div>').join(''))({      // the guide is the ledger's (@SearchGuide, menus.js); the examples are made of this site's own names
+          + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul></div>').join(''))({      // the guide is Mench's (@SearchGuide, menus.js); the examples are made of this site's own names
         every: [say], quotes: ['"' + say + '"'], minus: [say.replace(/ (?=\S+$)/, ' -')], at: ['@' + site.toLowerCase()], hash: ['#' + (intent || Tx('SayProtocol7fhn', "protocol")).toLowerCase()],
         all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: [Tx('SayProtocol7fhn', "protocol") + ' ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
         ...(intent ? { intent: [':#' + intent, ':#'], intents: [Tx('SayHow9g0q', "how") + ' ;#' + intent, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })

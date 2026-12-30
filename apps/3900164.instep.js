@@ -7,19 +7,19 @@
      the call    the app says that something changed (hook, 3900164.js), and it is read within seconds
      the look    once a minute an app that can say what changed since a moment (its adapter's `looks`) is asked it, in a few small requests. What no call told of is
                  read then, each record on its own, in the line the calls are read in: what a lost call was about is here a minute later, not at the next whole reading
-     the proof   once a day every record of such a kind is read whole and compared with what the ledger holds. What differs is put right, and how many did is kept on
+     the proof   once a day every record of such a kind is read whole and compared with what Mench holds. What differs is put right, and how many did is kept on
                  the connection, by the kind (@PMSProofs): each is one that both had missed
 
    An app that gives no times for a kind has it read whole on the clock (sync, 3900164.js), as one with no looks has; so has one that could not be looked at for
    a while. A proof waits until the server has run for some time: every push restarts it, and a reading cut short begins again. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { INCLUDE } = require('../ids');
 const { PmsError } = /** @type {any} */ (require('./43017'));
 const LOOKS = require('../numbers')({ every: ['SecondsBetweenLooksForChanges', 1000], back: ['MinutesALookGoesBack', 60000], many: 'ChangesReadInOneLook', unseen: ['MinutesWithoutALook', 60000],
   proof: ['HoursBetweenProofs', 3600000], calm: ['MinutesBeforeAProof', 60000] });
 const N = Number, WEEK = 7 * 86400000, LOOK = 'a look at what changed';
 
-/** `write`: a change of the ledger in one go, `add`: one chain of it. `engine`: the import. `kinds(at, conn)`: what a connection reads. `client(conn, me, at)`: its app, ready to be
+/** `write`: a change of Mench in one go, `add`: one interaction of it. `engine`: the import. `kinds(at, conn)`: what a connection reads. `client(conn, me, at)`: its app, ready to be
     asked. `read(connId, born, id, hint, event, more)`: one record read on its own, in the line the calls are read in; `soon(connId, item, wait)`: the same after a wait; `waits(connId,
     born, id)`: is it in that line. `ours(e)`: words meant for a member. `fared(conn, e)`: told how an asking went, `e` what went wrong. `faster`: 1 but in a check, where an hour passes in seconds
     @param {{ q: Mench.Query, fared?: (conn: any, e: any) => void, write: (f: (run: Mench.Query) => Promise<any>) => Promise<any>, add: (...a: any[]) => Promise<any>, engine: any, kinds: (at: any, conn: any) => Promise<any[]>, client: (conn: any, me: any, at: any) => Promise<any>,
@@ -46,7 +46,7 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
   /** Is it to be looked for, and the first look since the start has not come back yet? Until it has, the clock leaves the kind alone @param {any} connId @param {any} adapter @param {string} born */
   const awaits = (connId, adapter, born) => !!(adapter && adapter.looks && adapter.looks[born]) && !standOf(connId).kinds.has(born) && now() - began < LOOKS.unseen / faster;
   /** Where the first look after a start begins: at the last thing the connection wrote, a week back at the most @param {any} id @param {number} t */
-  const lastWrote = async (id, t) => { const [c] = await mench.chains(q, { creator: id }, 'time', 'id DESC', 1), at = c ? new Date(c.time).getTime() : 0; return Math.min(t, Math.max(at || t - 3600000, t - WEEK)); };
+  const lastWrote = async (id, t) => { const [c] = await mench.interactions(q, { creator: id }, 'time', 'id DESC', 1), at = c ? new Date(c.time).getTime() : 0; return Math.min(t, Math.max(at || t - 3600000, t - WEEK)); };
 
   /** A call told of a record, and it had changed: the looks that follow have to list it (`waits`: since when), or they are not to be relied on @type {Map<string, { met: number, missed: number, waits: Map<string, number> }>} */
   const calls = new Map();
@@ -100,13 +100,13 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
 
   /* ---------- the proof ---------- */
   /** connection → when each kind was last read whole and compared, what that came to, and when that reading began (`from`: what changed since is still to be compared; 0 where it is not said). Asked of
-      the ledger once, and kept up from then on @type {Map<number, Map<string, { at: number, from: number, read: number, put: number, link: number }>>} */
+      Mench once, and kept up from then on @type {Map<number, Map<string, { at: number, from: number, read: number, put: number, link: number }>>} */
   const proven = new Map(), /** @type {Map<string, number>} */ tried = new Map();
   /** @param {any} at @param {any} connId */
   async function provenOf(at, connId) {
     const key = N(connId), had = proven.get(key); if (had) return had;
     const E = at.pmsproofs ? await engine.ids() : null, names = E ? new Map([...E.kind].map(([k, id]) => [N(id), k])) : new Map(), out = new Map();
-    if (E) for (const l of await mench.links(q, { entity_in: at.pmsproofs, entity_out: key, type: INCLUDE, alone: true, num: mench.SOME }, 'l.id, l.num, l.value, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at', 'l.id')) {
+    if (E) for (const l of await mench.links(q, { entity_in: at.pmsproofs, entity_out: key, type: INCLUDE, alone: true, num: mench.SOME }, 'l.id, l.num, l.value, (SELECT bc.time FROM mench.interactions bc WHERE bc.id = l.id) AS at', 'l.id')) {
       const born = names.get(N(l.num)), m = /^(\d+)\D+(\d+)(?:\D+([\d-]{10}T[\d:.]+Z))?/.exec(String(l.value || '')); if (born) out.set(born, { at: new Date(l.at).getTime(), from: m && m[3] ? new Date(m[3]).getTime() : 0, read: m ? N(m[1]) : 0, put: m ? N(m[2]) : 0, link: N(l.id) }); }
     if (proven.size > 2000) proven.clear();
     proven.set(key, out); return out;
@@ -126,7 +126,7 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
     if (!at.pmsproofs || !looksAt(conn.id, conn.pms.adapter, row.born)) return;
     const kindId = (await engine.ids()).kind.get(row.born); if (!kindId) return;
     const had = await provenOf(at, conn.id), was = had.get(row.born), read = row.read - (row.past || 0), put = row.made + row.changed + row.matched;
-    const id = await write(run => add(run, { id: conn.site }, conn.id, INCLUDE, { entity_in: at.pmsproofs, entity_out: conn.id, num: kindId, value: read + ' read, ' + put + ' put right, ' + new Date(from).toISOString(), voids: was && was.link }));
+    const id = await write(run => add(run, { id: conn.site }, conn.id, INCLUDE, { entity_in: at.pmsproofs, entity_out: conn.id, num: kindId, value: read + ' read, ' + put + ' put right, ' + new Date(from).toISOString(), replaces: was && was.link }));
     had.set(row.born, { at: now(), from, read, put, link: N(id) });
     log('[pms] proven: ' + read + ' ' + row.born + ' of connection ' + conn.id + ' were read whole and compared, ' + (put ? put + ' differed and were put right' : 'and none differed'));
   }

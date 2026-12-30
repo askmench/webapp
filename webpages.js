@@ -3,13 +3,13 @@
 'use strict';
 /* Every page Mench knows stands under @WebPages, and the first line of its description is its address. A person brings one on with Mench for
    Chrome (apps/7722704.js). An AI model that looks something up leaves the pages it cites: each is an entity from then on, written in the same
-   change as the intent that cites it, and the intent references it there (ai.js). So what an answer stands on is a link on the ledger like any
+   change as the intent that cites it, and the intent references it there (ai.js). So what an answer stands on is a link on Mench like any
    other: whoever asks sees which answers a page was used in, and whoever references the page brings those answers with it (context.js).
 
    What an AI model looked up for a closed intent would say what was asked. So the link that places such a page under @WebPages says @LookedUpByAnAIModel, and
    it is seen as a photo is: by whoever may read an intent that names it. A page a person brings on is open, as it always was.
 
-   What needs no ledger:
+   What needs no database:
      canonical    an address as it is kept: no fragment, no tracking, the host in small letters
      handleWords  a handle for a page: the first words of its title, or its host
      marked       a model's words with a mark in place of each citation, and the pages cited. A maker cites in its own way: a link in its words
@@ -19,7 +19,7 @@
      stands       what an answer stands on that cites nothing in its words: the pages it was shown whose site it names, or those it opened
      placed       those marks said as what they stand for, each page once in a line
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const { INCLUDE, ENTITY } = require('./ids');
 const N = Number, SAYS = require('./named')({ looked: 'LookedUpByAnAIModel' }), OPEN = (/** @type {string} */ col) => `(${col} IS NULL OR NOT ${SAYS.is(col)})`;      // a page only a model looked up, and one a person brought on
 const MOST = require('./numbers')({ address: 'CharactersInTheAddressOfAWebPage', name: 'CharactersInTheNameOfAWebPage', about: 'CharactersAboutAWebPage', pages: 'WebPagesCitedInAnAnswer',
@@ -132,7 +132,7 @@ const cited = words => [...new Set([...String(words || '').matchAll(MARK)].map(m
 const placed = (words, say = () => '') => String(words || '').split('\n').map(line => { const had = new Set();
   return line.replace(MARK, (/** @type {string} */ all, n, at) => { if (had.has(n)) return ''; had.add(n); const s = say(N(n)); return s ? (at ? ' ' : '') + s + (/[\p{L}\p{N}]/u.test(line[at + all.length] || '') ? ' ' : '') : ''; }).replace(/⟦\d*⟧?/g, ''); }).join('\n');      // (a mark that was cut in two says nothing)
 
-/* ---------- on the ledger ---------- */
+/* ---------- on Mench ---------- */
 /** q: a read; born: born.js; freeHandle(run, wanted): a handle nobody has yet (server.js)
     @param {{ q: Mench.Query, born: any, freeHandle?: any }} d */
 module.exports = ({ q, born, freeHandle }) => {

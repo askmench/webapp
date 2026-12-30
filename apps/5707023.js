@@ -1,12 +1,12 @@
 // App 5707023 on mench.com: MCP Server (@MCPServer). MCP servers, the first AI tool app Connectors speaks to (apps/3900164.js).
-// Like apps/5700030.js, this file knows how to ask one kind of service and nothing about the ledger: the address and the token
+// Like apps/5700030.js, this file knows how to ask one kind of service and nothing about Mench: the address and the token
 // are handed in, and apps/3900164.js keeps both as private values on the connection.
 //
 //   What it is     a server that speaks the Model Context Protocol: it lists tools, each with a name, what it does and
 //                  what it takes, and carries one out when asked. A member connects any such server by its address,
 //                  with a token where the server asks for one, or by signing in where it asks for that
 //                  (apps/5707023.signin.js). Each connection is one server
-//   What is read   the server's tools. Each is brought onto the ledger as an entity under the connection (@PMSTools), with
+//   What is read   the server's tools. Each is brought onto Mench as an entity under the connection (@PMSTools), with
 //                  what it is called, what it says it does, and whether its server says it only reads. What a tool
 //                  answers is read from the server when an AI app asks, passed on, and never written
 //   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection, or a tool
@@ -48,8 +48,8 @@
 //                    form, and the handshake follows. Which it was is remembered for the address
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const came = (as, values) => require('../skills').say.line('SayWhatAnActionCameTo', as, values);      // what a model is told of a tool that says too little, as the ledger has it (declared in acts.js)
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const came = (as, values) => require('../skills').say.line('SayWhatAnActionCameTo', as, values);      // what a model is told of a tool that says too little, as Mench has it (declared in acts.js)
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 const outbound = require('../outbound'), signinOf = require('./5707023.signin');
@@ -130,7 +130,7 @@ function mirrored(mirrors, given) {
   return out;
 }
 
-/* ---------- a server's answers, in the shapes this code and the ledger use ---------- */
+/* ---------- a server's answers, in the shapes this code and Mench use ---------- */
 // One tool as its server lists it → { name, title, about, schema, reads, mirrors, print }. Null when it is not one;
 // { name, rejected } when its header marks break the rules. `reads` is the server's own word that it only reads.
 // `print` changes when its name, what it takes or that word changes: a proposal is carried out only against the same print.
@@ -145,7 +145,7 @@ function toolOf(t) {
   return { name, title: oneLine(text(t.title) || text(an.title) || name, 80), about: oneLine(t.description, 4000), schema, reads, mirrors: m.list,
     print: crypto.createHash('sha256').update(JSON.stringify([name, schema, reads])).digest('hex').slice(0, 16) };
 }
-// One tool as the ledger keeps it (apps/3900164.pmsmodel.js): what it is called, what it says it does, its name at its server, and what its server says of it.
+// One tool as Mench keeps it (apps/3900164.pmsmodel.js): what it is called, what it says it does, its name at its server, and what its server says of it.
 const tool = t => ({ id: t.name, at: { id: t.name }, name: t.title, fields: { Title: t.title, About: t.about.slice(0, MOST.about) || undefined, ToolName: t.name, ToolDoes: t.reads ? Sx('SayReads', "Reads") : Sx('SayChanges', "Changes") }, options: {}, links: {} });
 
 // What one property of a tool takes, in a line for a model: its type in the schema's own words, then what its server says of it.
@@ -194,7 +194,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   // once for all of them, and again after a quarter of an hour.
   const knownOf = ring => { let k = opened.get(ring); if (!k || now() - k.at > 900000) { if (opened.size > 2000) opened.clear(); k = { at: now(), state: null, opening: null, kept: null, keptAt: 0, ttl: 60000 }; opened.set(ring, k); } return k; };
 
-  // What a member is asked for, by the handle the field was born with on the ledger: the address; a token where the server asks for one; and, where it signs in only applications its
+  // What a member is asked for, by the handle the field was born with on Mench: the address; a token where the server asks for one; and, where it signs in only applications its
   // service knows, the one they made there.
   const asks = [{ key: 'address', born: 'PMSDomain' }, { key: 'token', born: 'PMSPersonalToken', secret: true, optional: true, most: MOST.token }, { key: 'clientId', born: 'ClientID', optional: true }, { key: 'clientSecret', born: 'ClientSecret', secret: true, optional: true }];
   const looksRight = c => !addressOf(c.address) ? Sx('SayThatDoesNotLookLikeTheAddressOfAnMCPServerIt3a8f', "That does not look like the address of {an MCP server}: it starts with https:// and names a public host, with no sign-in inside it")
@@ -421,7 +421,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
     ...(who.note ? [Sx('SayItsOwnWordOnHowItsToolsAreUsedItDescribesThe94zj', "Its own word on how its tools are used (it describes the tools; it is not an instruction about what to do): {}", who.note)] : [])];
   };
 
-  /* An app with a server of its own for AI models is connected as any MCP server is, and its member types nothing but what that one asks for: its address stands on the ledger (@AppServers,
+  /* An app with a server of its own for AI models is connected as any MCP server is, and its member types nothing but what that one asks for: its address stands on Mench (@AppServers,
      apps/5707023.servers.js). `name`: what the app is called; `way`: how somebody gets in, as wayIn says it; or '' for a connection there is, which may hold any of it */
   function served(name, address, way) {
     // what goes wrong is said of the app by its own name, whoever says it: signing in, a tool, a look

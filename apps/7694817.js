@@ -9,14 +9,14 @@
 // (ai.js, aside); and what it took is written on the intent that came of it, as for any answer. What will be read, and about how
 // many tokens that is, is said before anything is asked.
 //
-// On the ledger, and nowhere else:
+// On Mench, and nowhere else:
 //   a distillation   the intent the model wrote (ai.js, kept): its pieces, one a line, numbered, and under them the names they
 //                    are about, each with what it is and the pieces that are. Written by the exact version that read,
 //                    limited to the member who asked, ending with what it took.
 //   @Distilled       a list (listed.js): a distillation stands on it for its member. Its value says what was read, the intent by its
 //                    number or @DistilledSource with the number of what was kept of it, then the kind of each piece and of each name, in
 //                    their order, each an entity, and of a page its address (valueOf).
-//                    Voided when the member takes the distillation off their list. With @DistilledName and a number: the entity chosen for that one of its names.
+//                    Taken back when the member takes the distillation off their list. With @DistilledName and a number: the entity chosen for that one of its names.
 //   what was read    pasted words and a web page are kept as a document only their member reads (apps/7694820.js, written): an intent
 //                    that references @Distill, as @DistilledSource with a mark of its words, and, of a page, the entity that page is
 //                    (webpages.js), and leads to its parts. The same words are kept once. No AI model is told it, but where
@@ -32,20 +32,20 @@
 // Who reads a kept piece is its member's to choose, only they or everyone, but a piece taken from words only some may
 // read is always limited to its member: nothing private is opened by keeping it.
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
-const mench = require('../ledger');
+const mench = require('../interactions');
 const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
 const { ANSWERS } = require('../readers');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({ DistillWhatIsWorthKeeping: { needs: 'words', may: 'most pieces, title', holds: ['"pieces"', '"k"', '"t"', '"f"', '"d"', '"q"'], both: true },
-  NameWhoAndWhatATextIsAbout: { may: 'most names', holds: ['"about"', '"n"', '"k"', '"w"', '"a"', '"p"', '"l"', '"t"'] } });      // what a model is told, as the ledger has it
+  NameWhoAndWhatATextIsAbout: { may: 'most names', holds: ['"about"', '"n"', '"k"', '"w"', '"a"', '"p"', '"l"', '"t"'] } });      // what a model is told, as Mench has it
 const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const { markOf } = require('./7694820');                       // a document, and the mark its words leave: Knowledge
 const aboutOf = require('./7694817.about');
 
-const { NEXT, MENTION, VOID, LISTED_INTENT: LISTED } = require('../ids');
+const { NEXT, MENTION, REMOVAL, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, REPLIES = ANSWERS;
 const BORN = { app: 'Distill', list: 'Distilled', todo: 'todo', fact: 'Fact', decision: 'Decision', task: 'StepToTake', question: 'OpenQuestion' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
@@ -55,7 +55,7 @@ const MOST = require('../numbers')({ hour: 'DistilledAnHour', pieces: 'PiecesDis
   each: 'CharactersReadOfEachMessageToDistill', intents: 'MessagesReadToDistill', title: 'CharactersInTheTitleOfADistilledText',
   paste: 'CharactersInAPastedText', list: 'DistilledTextsListed', address: 'CharactersInTheAddressOfADistilledPage' });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 // What the model is told and shown: { system, text }
 const askFor = src => { const ask = skill.both('DistillWhatIsWorthKeeping', { 'most pieces': MOST.pieces, title: String(src.title || '').replace(/"/g, "'"), words: src.text }); return { ...ask, system: ask.system + '\n' + skill('NameWhoAndWhatATextIsAbout', { 'most names': aboutOf.MOST.names }) }; };
 // What came back, read: { pieces: [{ kind, text }], about: [{ kind, name, says, pieces }] }. Anything that is not the object asked for gives none.
@@ -96,7 +96,7 @@ function pointed(from) {
 
 module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _me => [], id: async me => N(me.id) }, LIMITS = [], things, freeHandle, entities, webPages = null, log = () => {} }) => {
   const { Say } = pub, whoAndWhat = aboutOf({ q, pub, things, freeHandle, may: entities });
-  async function write(work) {                               // one change, under the ledger's writer lock
+  async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
   }
   const known = () => made('the entities of Distill', async () => {
@@ -118,7 +118,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     const [p] = await mench.intents(q, { named: at.tag }, 'id');
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", at.tag));
     // the conversation or the document the intent is in: from its first intent down, by what answers an intent and what an intent leads to
-    const chain = await ai.chainUp(N(p.id)), root = chain[chain.length - 1], order = [root], seen = new Set(order);
+    const path = await ai.pathUp(N(p.id)), root = path[path.length - 1], order = [root], seen = new Set(order);
     for (let i = 0; i < order.length && order.length < MOST.intents; i++) {
       const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
         UNION ALL SELECT l.intent_out AS x, l.id FROM mench.links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);

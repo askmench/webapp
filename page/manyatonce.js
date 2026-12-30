@@ -1,13 +1,13 @@
   /* ---------- many at once: select rows, then do one thing to all of them ----------
      An administrator can turn a list into a list to pick from. Each row or card that carries a dropdown can be picked; a bar
-     at the foot of the window says how many are, and offers what can be done to them all. Those are the ledger's own
+     at the foot of the window says how many are, and offers what can be done to them all. Those are Mench's own
      lists of mass actions (@EntityMassUpdates for entities, @IntentMassUpdates for intents) and the removals of the dropdowns, each under
      its own name. Every one picked is changed by the same rules as one at a time; what could not be changed is named. */
   const sel = { on: false, kind: '', items: new Map() };       // items: key → { ref, link }
   const PICKABLE = '#main .row, #main article.intent';
   const pickOf = el => { const b = el.querySelector(':scope > .dd [data-dd], :scope > div > .dd [data-dd]'); if (!b) return null;
     const c = JSON.parse(b.dataset.dd), kind = c.intent ? 'intents' : c.entity ? 'entities' : ''; return kind ? { kind, key: kind + ':' + (kind === 'intents' ? c.intent : c.entity).toLowerCase(), ref: kind === 'intents' ? c.intent : c.entity, link: c.link && (c.between || c.view) ? c.link : '' } : null; };
-  const bulkOf = () => { const b = (LEDGER.menus || {}).bulk || {}, items = [...sel.items.values()];
+  const bulkOf = () => { const b = (LEGEND.menus || {}).bulk || {}, items = [...sel.items.values()];
     return [...(b[sel.kind] || []), ...(items.length && items.every(x => x.link) ? (b.links || []) : [])]; };
   function selBar() {
     let bar = $('selbar');
@@ -39,11 +39,11 @@
     e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
     if (!p) return;
     if (sel.kind && sel.kind !== p.kind) return toast(sel.kind === 'entities' ? Tx('SayPickEntitiesOnlyOrPressDoneAndStartAgain46b9', "Pick {entities} only, or press {[Done]} and start again") : Tx('SayPickIntentsOnlyOrPressDoneAndStartAgain81ql', "Pick {intents} only, or press {[Done]} and start again"));
-    if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEDGER.menus || {}).many || 200)) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go")); sel.items.set(p.key, p); }
+    if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEGEND.menus || {}).many || 200)) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go")); sel.items.set(p.key, p); }
     if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
     selBar();
   }, true);
-  // what a change asks for: the entries of @MassEditorAsks on the ledger (menus.js), each with what stands in its box
+  // what a change asks for: the entries of @MassEditorAsks on Mench (menus.js), each with what stands in its box
   const askOf = k => { const e = menuEntry('MassEditorAsks', k) || { name: k, about: '' }; return [e.name, k === 'cover' ? Tx('SayAnEmojiAnIconSuchAsFarFaUserOrTheHttpsAddres3cml', "An emoji, an icon such as far fa-user, or the https address of an image") : e.about || '']; };
   document.addEventListener('change', e => {
     if (e.target.id !== 'selact' || !e.target.value) return;
@@ -71,8 +71,8 @@
   // Adding to the entities above or under a profile (whoever may place entities): "@handle" links an entity that exists, a name makes a new one first.
   const adder = u => !u.adds || !given('MayPlaceEntities') ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
     + '<input class="field" name="who" list="addsug" placeholder="' + esc(Tx('SayHandleAName56ey', "{}: @{handle}   {}: a name", W('LinkEntity'), W('NewEntity'))) + '" aria-label="' + esc(Tx('SayOr2fex', "{}, or {}", W('LinkEntity'), W('NewEntity'))) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
-    + '<select class="field" name="type" aria-label="' + esc(W('chainentitytype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === LEDGER.ids.INCLUDE ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
-    + '<input class="field" name="value" placeholder="' + esc(W('chainvalue')) + '" aria-label="' + esc(W('chainvalue')) + '" maxlength="4000" autocomplete="off">'
+    + '<select class="field" name="type" aria-label="' + esc(W('interactiontype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === LEGEND.ids.INCLUDE ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
+    + '<input class="field" name="value" placeholder="' + esc(W('interactionvalue')) + '" aria-label="' + esc(W('interactionvalue')) + '" maxlength="4000" autocomplete="off">'
     + '<button class="btn" type="submit">' + pic('EntityAdd', 'plus') + esc(W('EntityAdd')) + '</button>'
     + '<button class="btn line" type="button" data-newentity data-of="' + u.adds.of + '" data-side="' + u.adds.side + '">' + pic('NewEntity', 'user') + esc(W('NewEntity')) + '</button><p class="err" role="alert" hidden></p></form>';
   let addTimer = 0;

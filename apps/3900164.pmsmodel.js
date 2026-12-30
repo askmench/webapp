@@ -1,7 +1,7 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). The one shape every PMS is brought into. An adapter
 // (apps/43017.js) turns what its PMS answers into records of this shape; apps/3900164.pmsimport.js writes them.
-// Nothing here is a table: every kind, profile, field and choice below is an entity on the ledger, found by the handle it was
-// born with. What each is called, how it looks and what it says of itself are the ledger's; here is how the code reads them.
+// Nothing here is a table: every kind, profile, field and choice below is an entity on Mench, found by the handle it was
+// born with. What each is called, how it looks and what it says of itself are Mench's; here is how the code reads them.
 //
 //   a kind       what a record is (@Listings, @Guests, @Reservations): a dynamic entity, so whatever is placed under it
 //                takes on its profiles (profiles.js)
@@ -10,15 +10,15 @@
 //                places the object under the field, a private value. A field is one entity whatever kind uses it: a listing's
 //                city and a guest's city are the same @PMSCity
 //   a choice     a field whose answers are entities (a status, a channel, a tag, an amenity): the object is placed under
-//                the option. Options a PMS brings that the ledger does not hold yet are written as they are met
+//                the option. Options a PMS brings that Mench does not hold yet are written as they are met
 //   an object    an entity with a random handle and its kind's name, cover and description: what it is called, who it is
-//                and every detail are private values, so a list of the ledger says that a guest exists and nothing about them
+//                and every detail are private values, so a list of Mench says that a guest exists and nothing about them
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const ID = require('../ids'), born = require('../born'), { made } = require('../memory'), { UNDER } = require('../ledgerorder');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const ID = require('../ids'), born = require('../born'), { made } = require('../memory'), { UNDER } = require('../listorder');
 
 const TYPE = { text: ID.DATA_TEXT, url: ID.DATA_URL, decimal: ID.DATA_DECIMAL, time: ID.DATA_TIME, date: ID.DATA_DATE, phone: ID.DATA_PHONE, email: ID.DATA_EMAIL, one: ID.DATA_SINGLE, many: ID.DATA_MULTI };
-// How an option of a choice is written that an account brings and the ledger does not hold yet: the word its handle begins with, and what it says of itself
+// How an option of a choice is written that an account brings and Mench does not hold yet: the word its handle begins with, and what it says of itself
 const NEW = {
   ListingType: ['ListingType', () => Sx('SayAWayAListingIsBuilt486n', "A way {a listing} is built.")],
   PropertyType: ['PropertyType', () => Sx('SayAKindOfPropertyAListingCanBe6nld', "A kind of property {a listing} can be.")],
@@ -29,7 +29,7 @@ const NEW = {
   Amenities: ['Amenity', () => Sx('SaySomethingAListingOffersItsGuests0446', "Something {a listing} offers its {guests}.")],
   Channels: ['Channel', () => Sx('SayAWayReservationsReachAPMS465w', "A way {reservations} reach {a PMS}.")] };
 
-// What each kind is on the ledger. `as`: an object (an opaque entity), an option (a named entity under a choice), a field
+// What each kind is on Mench. `as`: an object (an opaque entity), an option (a named entity under a choice), a field
 // (a named entity that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
 // the kind of the other one; `over` turns it around (a complex holds its listings). `title` and `sub`: the fields an
 // object is called by where its owner reads it.
@@ -89,7 +89,7 @@ const KINDS = {
   // says the app's own id of it in)
   Conversations: { as: 'intent', one: () => Sx('SayConversation', "{Conversation}"), group: 'intents', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
   GuestReviews: { as: 'intent', one: () => Sx('SayGuestReview5m1k', "{Guest Review}"), group: 'intents', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
-  // an email thread of a connected mailbox: each email an intent of its own, in the name of whoever sent it, found on the ledger
+  // an email thread of a connected mailbox: each email an intent of its own, in the name of whoever sent it, found on Mench
   // by their address; what the mailbox sent is the connection's own, and names whom it was sent to
   PMSEmails: { as: 'intent', one: () => Sx('SayEmail', "Email"), group: 'intents', thread: true, profiles: ['PMSEmailProfile'], rel: {} },
   // messaging apps. A number of the account is an object like any other: what it is and where it answers are private values on
@@ -100,7 +100,7 @@ const KINDS = {
   PhoneNumbers: { as: 'object', one: () => Sx('SayPhoneNumber4hia', "{Phone Number}"), profiles: ['PMSPhoneNumberProfile'], title: ['Nickname', 'VerifiedName', 'Phone'], sub: ['Phone', 'NumberType'],
     about: () => Sx('SayAPhoneNumberOfAMessagingAccountTheNumberItse62o2', "A phone number of a messaging account. The number itself and where what it receives goes are shown to the {members} of the {connection} that brought it in.") },
   // DevOps apps and coding apps. A service and a repository are objects like any other: what each is called and where it stands
-  // are private values on it. Nothing of what a repository holds is written on the ledger: its code is read from its service when
+  // are private values on it. Nothing of what a repository holds is written on Mench: its code is read from its service when
   // an AI app is asked about it, through the connection (acts.js)
   PMSServices: { as: 'object', one: () => Sx('SayService', "{Service}"), profiles: ['PMSServiceProfile'], title: ['Title'], sub: ['ServiceType', 'Region'],
     about: () => Sx('SayAServiceOfAHostingAccountWhatItIsCalledAndWh5y0d', "A service of a hosting account. What it is called and where it runs are shown to the {members} of the {connection} that brought it in.") },
@@ -110,7 +110,7 @@ const KINDS = {
   PMSFolders: { as: 'object', one: () => Sx('SayFolder', "Folder"), profiles: ['PMSFolderProfile'], title: ['Title'], sub: [],
     about: () => Sx('SayAFolderOfAConnectedAccountWhatItIsCalledIsSh60gj', "A folder of a connected account. What it is called is shown to the {members} of the {connection} that brought it in.") },
   // AI tool apps. A tool of an MCP server is an object like any other: what it is called and what it does are private values
-  // on it. What a tool answers is never written on the ledger: it is read from the server when an AI app is asked, through
+  // on it. What a tool answers is never written on Mench: it is read from the server when an AI app is asked, through
   // the connection (acts.js, apps/5707023.js)
   PMSTools: { as: 'object', one: () => Sx('SayTool', "{Tool}"), profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
     about: () => Sx('SayAToolOfAConnectedMCPServerWhatItIsCalledAndW112v', "A tool of a connected {MCP server}. What it is called and what it does are shown to the {members} of the {connection} that brought it in.") },
@@ -130,7 +130,7 @@ const KINDS = {
   PMSTexts: { as: 'intent', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'intents', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'intent', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'intents', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
-  // a saved reply is a skill: it references the ledger's own skill entity, so Genie knows it for one and it names the listings it
+  // a saved reply is a skill: it references Mench's own skill entity, so Genie knows it for one and it names the listings it
   // is kept for, where the PMS says which
   SavedReplies: { as: 'intent', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'intents', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
@@ -146,20 +146,20 @@ const THINGS = { AppCompanies: () => Sx('SayCompany', "Company"), AppBoards: () 
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', ...Object.keys(THINGS), 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSFolders', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents', 'PMSTransactions'];
-// what a task is on the ledger, by the handles the task engine's entities were born with
+// what a task is on Mench, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: Object.values(require('./3897375.menus').TaskStatus).slice(1) };
 // what the import itself keeps on a connection, by the handles they were born with
 const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompanyOf PMSChangePrices PMSPriceChanges PMSChanges PMSConversationDone PMSHowFarBack PMSWebhook PMSOccupancy ' +
   'PMSLines PMSAssistant PMSSendMessage PMSCall PMSNewThread PMSActions PMSCallsWaiting').split(' ');
 
-/* Which fields a profile asks, in which order, and the type of data each takes, are the ledger's to say: read here (look), and again when a chain changes one of them. A field is
+/* Which fields a profile asks, in which order, and the type of data each takes, are Mench's to say: read here (look), and again when an interaction changes one of them. A field is
    what stands under a profile and under a type of data; one under Single or Multiple Choice is a choice. Its key is the handle it was born with, without PMS. A field taken out of a profile
    is written no more; it is still known, by every profile it ever stood in, so that what was written of it stays as private as it was (server.js, privateFields) */
 const fieldOf = new Map(), choiceOf = new Map(), profileOf = new Map(), byBirth = new Map(), PROFILES = [...new Set(Object.values(KINDS).flatMap(k => k.profiles || []))];
 const keyOf = handle => handle.replace(/^PMS(?=[A-Z])/, ''), isChoice = type => type === 'one' || type === 'many';
 // { profiles: { a profile: [its fields] }, types: { every field: its type } }, all by the handles they were born with
 function take({ profiles, types }) {
-  const lacks = PROFILES.filter(p => !(profiles[p] || []).length); if (lacks.length) throw new Error('the ledger lists no fields under @' + lacks.join(', @'));
+  const lacks = PROFILES.filter(p => !(profiles[p] || []).length); if (lacks.length) throw new Error('Mench lists no fields under @' + lacks.join(', @'));
   fieldOf.clear(); choiceOf.clear(); profileOf.clear(); byBirth.clear();
   for (const [handle, type] of Object.entries(types)) { const key = keyOf(handle); if (isChoice(type)) choiceOf.set(key, { key, handle, many: type === 'many', prefix: (NEW[key] || [key])[0], about: (NEW[key] || [])[1] || (() => '') }); else fieldOf.set(key, { key, handle, type }); }
   for (const h of Object.keys(types)) byBirth.set(h.toLowerCase(), keyOf(h));
@@ -168,18 +168,18 @@ function take({ profiles, types }) {
 /** @param {Mench.Query} q */
 async function ask(q) {
   const at = await born.idsOf(q, PROFILES), named = new Map(PROFILES.filter(p => at[p.toLowerCase()]).map(p => [Number(at[p.toLowerCase()]), p])), typed = new Map(Object.entries(TYPE).map(([k, id]) => [Number(id), k])), profiles = {}, types = {};
-  // (an entity is born by the chain whose number it has: its first line is the handle it was born with, as it was written)
-  const OF = (from, now) => `SELECT l.entity_in AS at, l.entity_out AS id, substr(split_part(b.value, E'\n', 1), 2) AS born, t.entity_in AS type, ${now} AS now FROM ${from} l JOIN mench.chains b ON b.id = l.entity_out
+  // (an entity is born by the interaction whose number it has: its first line is the handle it was born with, as it was written)
+  const OF = (from, now) => `SELECT l.entity_in AS at, l.entity_out AS id, substr(split_part(b.value, E'\n', 1), 2) AS born, t.entity_in AS type, ${now} AS now FROM ${from} l JOIN mench.interactions b ON b.id = l.entity_out
     JOIN mench.links t ON t.entity_out = l.entity_out AND t.entity_in = ANY($2::bigint[]) AND t.type = ${ID.INCLUDE} AND t.intent_in IS NULL AND t.intent_out IS NULL WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${ID.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL`;
   const args = [[...named.keys()], [...typed.keys()]];
   for (const r of await q(OF('mench.links', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); if (!types[r.born]) types[r.born] = typed.get(Number(r.type)); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
-  for (const r of await q(OF('mench.chains', false) + ' ORDER BY l.id', args)) if (!types[r.born]) types[r.born] = typed.get(Number(r.type));
+  for (const r of await q(OF('mench.interactions', false) + ' ORDER BY l.id', args)) if (!types[r.born]) types[r.born] = typed.get(Number(r.type));
   return { profiles, types };
 }
 /** the key of the field born with this handle, in any case */
 const keyBorn = born => byBirth.get(String(born || '').toLowerCase());
 const look = async q => take(await made('the fields of what a connection brings in', () => ask(q)));
-if (/\.test\.js$/.test(process.argv[1] || '')) take(require('./3900164.pmsmodel.test.json'));      // a test has no ledger: the lists as they were on the day this was written
+if (/\.test\.js$/.test(process.argv[1] || '')) take(require('./3900164.pmsmodel.test.json'));      // a test has no database: the lists as they were on the day this was written
 // every field and choice a kind's profiles list, in order, once
 const keysOf = kind => { const k = KINDS[kind], seen = new Set(), out = []; for (const p of (k && k.profiles) || []) for (const key of (profileOf.get(p) || { fields: [] }).fields) if (!seen.has(key)) { seen.add(key); out.push(key); } return out; };
 // the fields of a kind's records that a part of it holds, and writes itself (PMSLicenses and PMSBlocks on Listings)

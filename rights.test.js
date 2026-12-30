@@ -1,5 +1,5 @@
 // rights.js: who may take a key action of the site. What Mench is, in full: https://mench.com/about
-// With a scratch PostgreSQL database named in MENCH_TEST_PG, who has one is asked of a real ledger.
+// With a scratch PostgreSQL database named in MENCH_TEST_PG, who has one is asked of a real database.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const make = require('./rights'), { may, needs, opens } = make;
@@ -20,10 +20,10 @@ t('every action the code asks for is said in apps/10957.md, and it says no other
   const asked = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/'(May[A-Z][A-Za-z]+)'/g)].map(m => m[1])));
   const said = new Set([...fs.readFileSync(path.join(__dirname, 'apps', '10957.md'), 'utf8').matchAll(/`(May[A-Z][A-Za-z]+)`/g)].map(m => m[1]));
   assert.deepStrictEqual([...asked].sort(), [...said].sort());
-  const laid = require('./tray').entities.map(e => e.handle).filter(h => /^May[A-Z]/.test(h)); for (const h of laid) assert.ok(asked.has(h), '@' + h + ' is laid for the ledger and asked for nowhere');
+  const laid = require('./tray').entities.map(e => e.handle).filter(h => /^May[A-Z]/.test(h)); for (const h of laid) assert.ok(asked.has(h), '@' + h + ' is laid for Mench and asked for nowhere');
 });
 
-// the files that know who administers the site: where it is read from the ledger and said of a session, and where somebody who does is kept from what is done to others
+// the files that know who administers the site: where it is read from Mench and said of a session, and where somebody who does is kept from what is done to others
 const KNOW = ['rights.js', 'spaces.js', 'server.js', 'page/start.js', 'apps/4269.js', 'apps/4269.session.js', 'apps/3901682.keys.js', 'apps/27238.js', 'apps/27238.link.js', 'apps/7663199.erase.js'];
 // and those that ask `mayAll`, for what would let somebody take more than they were given: each is said in apps/10957.md, "What stays an administrator's"
 const THEIRS = ['rights.js', 'page/start.js', 'apps/10957.page.js', 'manage.js', 'social.js', 'merge.js', 'profiles.js', 'publish.js', 'fieldlines.js', 'mcp.js', 'apps/3901682.keys.js', 'apps/27238.js', 'apps/27238.link.js', 'apps/7663199.erase.js', 'apps/6287.js', 'apps/7694817.about.js'];
@@ -34,18 +34,18 @@ t('no file asks whether somebody administers the site: it asks for a key action,
 });
 
 (async () => {
-  if (process.env.MENCH_TEST_PG) await onALedger(process.env.MENCH_TEST_PG);
-  console.log('rights: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a real ledger)'));
+  if (process.env.MENCH_TEST_PG) await onADatabase(process.env.MENCH_TEST_PG);
+  console.log('rights: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a real database)'));
 })().catch(e => { console.error(e); process.exitCode = 1; });
 
 // On a scratch database: db/schema.sql, a superpower, two actions, an app, and four members.
-async function onALedger(url) {
+async function onADatabase(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows;
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE');
     for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
     const N = Number, ENTITY = 12274, INCLUDE = 4230, { HUMANS } = require('./ids');
-    const add = async (by, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_value => $5, p_voids => $6, p_num => $7) AS id`, [by, type, o.ui ?? null, o.uo ?? null, o.v ?? null, o.voids ?? null, o.num ?? null]))[0].id);
+    const add = async (by, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_value => $5, p_replaces => $6, p_num => $7) AS id`, [by, type, o.ui ?? null, o.uo ?? null, o.v ?? null, o.replaces ?? null, o.num ?? null]))[0].id);
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h }), under = (by, up, one, num) => add(by, INCLUDE, { ui: up, uo: one, num });
     const [powers, list, apps, hidden] = [await entity('Superpowers'), await entity('KeyActions'), await entity('apps'), await entity('PrivateValues')], ideation = await entity('SuperpowerOfIdeation'), history = await entity('history');
     const [read, merge] = [await entity('MayReadHistory'), await entity('MayMergeEntities')], [boss, ana, bo, cy] = [await entity('boss'), await entity('ana'), await entity('bo'), await entity('cy')];
@@ -68,9 +68,9 @@ async function onALedger(url) {
     assert.deepStrictEqual([await rights.everyone('MayMergeEntities'), await rights.everyone('MayReadHistory'), await rights.can(cy, 'MayMergeEntities'), await rights.can(cy, 'MayReadHistory')], [true, false, true, false]);
     assert.deepStrictEqual([await rights.of(ana), await rights.given(ana), await rights.given(cy)], [{ powers: ['mayreadhistory', 'maymergeentities'], opens: ['history'] }, { powers: ['mayreadhistory'], opens: ['history'] }, {}], 'and it sets nobody apart');
     assert.deepStrictEqual([await rights.who('MayMergeEntities'), (await rights.list()).actions[1].people.map(p => [p.all, p.link === String(every)])], [[boss], [[true, true]]]);
-    await add(boss, 44395, { voids: every }); assert.deepStrictEqual([await rights.everyone('MayMergeEntities'), await rights.of(cy)], [false, {}]);
+    await add(boss, 44395, { replaces: every }); assert.deepStrictEqual([await rights.everyone('MayMergeEntities'), await rights.of(cy)], [false, {}]);
     admins.clear(); assert.deepStrictEqual(await rights.given(ana), {}, 'what an administrator gave ends with their being one'); admins.add(boss);
-    await add(boss, 44395, { voids: gave }); assert.deepStrictEqual(await rights.given(ana), {}, 'taken back');
+    await add(boss, 44395, { replaces: gave }); assert.deepStrictEqual(await rights.given(ana), {}, 'taken back');
     n += 2;
   } finally { await pool.end(); }
 }

@@ -1,7 +1,7 @@
 // App 44403 on mench.com: New (@New, born @NewIdea). What Mench is, in full: https://mench.com/about
 // A draft before it is published: the things and the hashtag an AI model of its writer reads in it, and what an answer to it would be made of, counted (sendpreview.js).
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const Sx = require('../say');
 const often = require('../often'), { BORN, idsOf } = require('../born'), harness = require('../harness'), guardRules = require('../guard'), ranking = require('../rank'), replying = require('../replies'), { ASKING } = replying;
 const commands = require('../commands'), talks = require('../conversation'), givenTo = require('../given'), route = require('./5705432'), { sized } = require('../severalais'), { has, LATEST, EACH, ALLOWS } = require('../aimakers');
@@ -22,7 +22,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
      could be referenced directly."
      So when a new intent is named (the first press of Publish), one AI app its writer connected reads the draft and what
      it shows, on the writer's own key, and names the particular things in it: products, companies, people, places.
-     Each is looked up on the ledger: a thing under @RankedThings of the same name, an entity of that handle or name, an
+     Each is looked up on Mench: a thing under @RankedThings of the same name, an entity of that handle or name, an
      intent of that hashtag. The writer is shown what was found and what is not on Mench yet, and chooses; what they
      choose is referenced in the intent as it is published, and a thing not there yet is made an entity first (thingsMade,
      as a ranking makes its things: so the ranking that follows finds the very same entities, and every model is handed
@@ -72,7 +72,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
       if (fu && alone) await kept(site, me, { app, h, model, got, title: out.length ? Sx('SayNamedInADraft5oyv', "Named in {a draft}: {}", out.slice(0, 4).map(t => t.name).join(', ')) : Sx('SayNothingToReferenceWasNamedInADraft', "Nothing to reference was named in {a draft}"),
         body: out.map(t => t.name + (t.found ? ' (' + t.found.handle + ')' : '')).join('\n'), refs: [fu.handle], limits: [alone] });
     } catch (e) { log('[ai] what reading a draft of member ' + me.id + ' took was not kept: ' + String(e && e.message || e).slice(0, 160)); }
-    log('[ai] @' + by.handle + ' read a draft of member ' + me.id + ': ' + out.length + ' things named, ' + out.filter(t => t.found).length + ' on the ledger' + (files.length ? ', ' + files.length + ' files shown' : '') + (got.used ? '; ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
+    log('[ai] @' + by.handle + ' read a draft of member ' + me.id + ': ' + out.length + ' things named, ' + out.filter(t => t.found).length + ' on Mench' + (files.length ? ', ' + files.length + ' files shown' : '') + (got.used ? '; ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
     // `rank`: @AIRanking, by its name today. Where the draft references it every thing it names is one to rank, and each is
     // ticked: the reference says so, as it does once the intent is published, and the model that reads is not asked what the intent
     // is for
@@ -112,7 +112,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     }
     return { ok: true, hashtag: await pub.freeTag(q, found.hashtag), intent: found.intent, by: { handle: made.by.handle, name: await titleOf(d.app, d.h.model).catch(() => made.by.name) }, kept: made.hashtag };
   }
-  // What the writer chose of the last reading: each is an entity to reference. One on the ledger already is handed back as
+  // What the writer chose of the last reading: each is an entity to reference. One on Mench already is handed back as
   // it is; one that is not is made, by the model that read the draft, under @RankedThings, found again by its name where
   // somebody made it meanwhile. Only what that reading named can be asked for. { handles, made }
   async function draftThings(site, me, { names }) {
@@ -125,7 +125,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     if (!done) throw new Say(Sx('SayThingsCannotBePutOnThisMenchYet92yv', "Things cannot be put on this {Mench} yet"));
     const made = new Map(done.things.map(t => [ranking.key(t.name), t.handle]));
     const handles = chosen.map(t => t.found ? t.found.handle : made.get(ranking.key(t.name))).filter(Boolean);
-    if (done.made) log('[ai] @' + last.by.handle + ' put ' + done.made + ' things a draft of member ' + me.id + ' names on the ledger: ' + done.things.filter(t => t.made).map(t => '@' + t.handle).join(', '));
+    if (done.made) log('[ai] @' + last.by.handle + ' put ' + done.made + ' things a draft of member ' + me.id + ' names on Mench: ' + done.things.filter(t => t.made).map(t => '@' + t.handle).join(', '));
     return { ok: true, handles: [...new Set(handles)], made: done.made };
   }
 
@@ -162,7 +162,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
 
   /* ---------- What an intent would be answered with (sendpreview.js) ----------
      Before an intent that asks an AI is published its writer sees who would answer, what each would be told and what that is
-     taken to cost. What follows reads the ledger as publishing the draft would have it answered, and stops there: no model is asked, no token is spent, and nothing is
+     taken to cost. What follows reads Mench as publishing the draft would have it answered, and stops there: no model is asked, no token is spent, and nothing is
      written, not even what the page shows of an app (`last`). A draft has no links yet, so what it references is read
      from its words (pub.parse), as publishing reads them.
        who answers    as wakeApps chooses for an intent a person writes signed in on the site: the AI apps and versions it
@@ -302,7 +302,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
         else { const same = ready.find(x => x.app.id === r.pick.app && x.h.model === r.pick.h.model); if (same) same.how = 'auto'; else ready.push({ app: r.pick.the, h: r.pick.h, how: 'auto' }); }
       }
     } else ready = [];
-    // each model that would be asked: its list price on the ledger, and what its member's limits say of it
+    // each model that would be asked: its list price on Mench, and what its member's limits say of it
     const list = [];
     for (const r of ready.slice(0, 60)) {
       const v = (await versions(r.app)).find(x => x.model === r.h.model) || await twinOf(r.app, r.h.model).catch(() => null), price = v ? await listPrice(f, v.id) : null, title = await titleOf(r.app, r.h.model).catch(() => r.h.model);

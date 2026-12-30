@@ -4,12 +4,12 @@
 const assert = require('assert'), { fits, writes } = require('./tools/standin');
 class Say extends Error {} class Refuse extends Error {}
 const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7 };
-// a stand-in ledger: links that are written and taken back, and never changed
+// a stand-in Mench: links that are written and taken back, and never changed
 function world(fields = FIELD) {
   const links = []; let id = 100;
   const run = async (sql, args) => {
     if (/^BEGIN|^COMMIT|^ROLLBACK|advisory/.test(sql)) return { rows: [] };
-    const wrote = writes(sql, args, c => { if (c.voids) links.find(l => l.id === c.voids).gone = true; else links.push({ id: ++id, ...c }); return id; }); if (wrote) return { rows: wrote };
+    const wrote = writes(sql, args, c => { if (c.replaces) links.find(l => l.id === c.replaces).gone = true; else links.push({ id: ++id, ...c }); return id; }); if (wrote) return { rows: wrote };
     return { rows: links.filter(l => !l.gone && fits(sql, args)(l)).map(l => ({ ...l })) };
   };
   const at = require('./keeps')({ q: async (sql, args) => (await run(sql, args)).rows, pool: { connect: async () => ({ query: run, release() {} }) }, idsOf: async (q, handles) => Object.fromEntries(handles.map(h => [h.toLowerCase(), fields[h.toLowerCase()]]).filter(x => x[1])),
@@ -42,7 +42,7 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     await w.at.keep(SITE, ME, 'emoji', Array.from({ length: 40 }, (x, i) => String.fromCodePoint(0x1F600 + i))); assert.strictEqual((await w.at.of(ME)).emoji.length, 24);
   });
   await test('the same again writes nothing, and what is given up leaves no link', async () => {
-    const w = world(); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).chains, 1); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).chains, 0);
+    const w = world(); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).interactions, 1); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).interactions, 0);
     assert.strictEqual((await w.at.of(ME)).blind, true); assert.strictEqual((await w.at.of(OTHER)).blind, undefined, 'each for themselves');
     await w.at.keep(SITE, ME, 'blind', false); assert.deepStrictEqual([(await w.at.of(ME)).blind, w.live().length], [undefined, 0]);
   });
@@ -59,8 +59,8 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     assert.ok(!('phone' in await w.at.of(ME)));
     for (const who of [null, { id: 5, viaKey: 1 }, { id: 5, viaLoop: 1 }]) await assert.rejects(w.at.phone(who), Refuse);
   });
-  await test('a ledger without their entities keeps nothing and breaks nothing, and nothing else can be kept', async () => {
-    const w = world({}); assert.strictEqual((await w.at.keep(SITE, ME, 'emoji', ['🎉'])).chains, 0); assert.deepStrictEqual(await w.at.of(ME), {});
+  await test('a Mench without their entities keeps nothing and breaks nothing, and nothing else can be kept', async () => {
+    const w = world({}); assert.strictEqual((await w.at.keep(SITE, ME, 'emoji', ['🎉'])).interactions, 0); assert.deepStrictEqual(await w.at.of(ME), {});
     await assert.rejects(world().at.keep(SITE, ME, 'constructor', 1), Say);
   });
   await test('no page keeps in one browser what a member would miss in another', () => {

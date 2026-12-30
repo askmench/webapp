@@ -20,7 +20,7 @@
                     extended: the same guest checks in again at the same listing on the day they check out. Its task, while still
                     open, is Cancelled, and the people it is given to are told why in a comment on it
      left           what a person has to look at, in Task Mapper: the task of a reservation that was cancelled or moved once its guest
-                    could be in, since the room may have been slept in (when that was, the ledger says: the link its PMS wrote), and that of one moved to a listing with no template, as one is
+                    could be in, since the room may have been slept in (when that was, Mench says: the link its PMS wrote), and that of one moved to a listing with no template, as one is
                     parked until it has a room
      another room   a reservation at another listing than its task: the listing it is at has a template, a space and cleaners of its own, so
                     it gets a task of its own there
@@ -41,11 +41,11 @@
    are and were at, and nobody else's.
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { onLists } = require('../listed');
 const Sx = require('../say');
 const zones = require('../zones');
-const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'intent?, listing, day, start?, to?', retimed: 'intent?, listing, day, start?, why?', cancelled: 'intent?, listing, day, why?', adopted: 'intent?, listing, day', already: 'intent?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
+const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'intent?, listing, day, start?, to?', retimed: 'intent?, listing, day, start?, why?', cancelled: 'intent?, listing, day, why?', adopted: 'intent?, listing, day', already: 'intent?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as Mench has it
 const N = Number;
 const { MENTION, INCLUDE, INTENT } = require('../ids');
 const ADMIN_MARK = '_@';
@@ -195,7 +195,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         (SELECT r.entity_in FROM mench.links r WHERE r.intent_in = p.id AND ${at('r')} AND ${are('Listings')} ORDER BY r.id LIMIT 1) AS listing,
         (SELECT left(ltrim(w.value), 10) FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = ${id('StartAfter')} AND ${at('w')} ORDER BY w.id DESC LIMIT 1) AS day, s.entity_out AS state, s.app
       FROM t JOIN mench.intents p ON p.id = t.id AND p.creator = $1 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = ${id('todo')} AND ${at('w')})
-        LEFT JOIN LATERAL (SELECT l.entity_out, c.app FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_in = p.id AND l.intent_out = p.id AND ${onLists('l', '$3::bigint[]')} ORDER BY l.id DESC LIMIT 1) s ON true
+        LEFT JOIN LATERAL (SELECT l.entity_out, c.app FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE l.intent_in = p.id AND l.intent_out = p.id AND ${onLists('l', '$3::bigint[]')} ORDER BY l.id DESC LIMIT 1) s ON true
       ORDER BY p.id DESC`, [me.id, from || bookings.map(N), [...states.keys()], ...(rooms ? [rooms] : [])]);
     return rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, bookings: (r.bookings || []).map(N), listing: N(r.listing) || 0, day: r.day || '', state: states.get(N(r.state)) || 'Pending', open: !['Finished', 'Cancelled'].includes(states.get(N(r.state))), ours: !!id('Loops') && N(r.app) === id('Loops') }))
       .filter(t => t.bookings.length);
@@ -205,17 +205,17 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   // window an intent is changed in. A title this sync wrote, now or long ago, is its own to change
   async function byHand(tag) {
     const [p] = await mench.intents(q, { named: tag }, 'id'), hands = Object.values(await idsOf(q, ['tasks', 'IdeaEditor'])).map(N).filter(Boolean);
-    const had = p ? await mench.chains(q, { type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: '(c.id = :p OR c.intent_in = :p)', given: { p: p.id } }, `c.app, split_part(c.value, E'\n', 2) AS title`, 'c.id DESC', 100) : [];
+    const had = p ? await mench.interactions(q, { type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: '(c.id = :p OR c.intent_in = :p)', given: { p: p.id } }, `c.app, split_part(c.value, E'\n', 2) AS title`, 'c.id DESC', 100) : [];
     const first = had.findIndex((c, i) => !had[i + 1] || had[i + 1].title !== c.title);      // the oldest of the versions that carry it
     return first >= 0 && hands.includes(N(had[first].app));
   }
 
   // whether the guest of a reservation could be in before it was cancelled or, `elsewhere`, moved to another listing: whichever came first, as its PMS
-  // wrote it here (the link to its status, the link to its listing), on the clock where the home stands. Where the ledger does not say when, it is asked of now
+  // wrote it here (the link to its status, the link to its listing), on the clock where the home stands. Where Mench does not say when, it is asked of now
   async function sleptIn(b, elsewhere, zone, nowAt) {
     if (!begun(b, nowAt)) return false;
     const E = await idsOf(q, ['PMSReservationStatus', 'Listings']), lists = [b.taken === false && E.pmsreservationstatus, elsewhere && E.listings].map(N).filter(Boolean), bare = l => `${l}.type = ${INCLUDE} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
-    const said = await q(`SELECT max(c.time) AS at FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.links o ON o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')} WHERE l.entity_out = $1 AND ${bare('l')} GROUP BY o.entity_in`, [b.id, lists]);
+    const said = await q(`SELECT max(c.time) AS at FROM mench.links l JOIN mench.interactions c ON c.id = l.id JOIN mench.links o ON o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')} WHERE l.entity_out = $1 AND ${bare('l')} GROUP BY o.entity_in`, [b.id, lists]);
     return !said.length || begun(b, here(zone, Math.min(...said.map(r => new Date(r.at).getTime()))).at);
   }
 

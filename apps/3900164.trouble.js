@@ -4,10 +4,10 @@
    space it serves, are asked to repair it by a task, once it has been wrong for so many minutes (@MinutesUntilTroubleIsTold): nobody is asked for what was over by then. An app that is slow or away
    repairs itself, so nobody is asked before it has been away for so many hours (@HoursUntilAnAppAwayIsTold). The task is finished by itself once the connection works.
 
-     on the ledger    @PMSTrouble leads to a connection somebody was asked about: the link names what repairs it, and says since when and what its app answered. Written by the site, and taken
+     on Mench    @PMSTrouble leads to a connection somebody was asked about: the link names what repairs it, and says since when and what its app answered. Written by the site, and taken
                       back once it works again, so that a new server knows of it too */
-const mench = require('../ledger');
-const { INCLUDE, VOID, MENTION } = require('../ids');
+const mench = require('../interactions');
+const { INCLUDE, REMOVAL, MENTION } = require('../ids');
 const Sx = require('../say');
 const N = Number, TELLS = require('../numbers')({ key: ['MinutesUntilTroubleIsTold', 60000], wait: ['HoursUntilAnAppAwayIsTold', 3600000] });
 const REPAIR = require('../named')({ key: 'RepairedByANewKey', signin: 'RepairedByASignIn', wait: 'RepairsItself' });
@@ -23,7 +23,7 @@ module.exports = ({ write, q, home, ask = async () => {}, settle = async () => {
     bad.set(conn.id, { since: had ? had.since : now(), how, says: String(e.message || '').slice(0, 240), told: had && had.how === how ? had.told : false }); well.delete(conn.id);
   }
   const right = conn => { bad.delete(conn.id); if (well.size > 20000) well.clear(); well.add(conn.id); };
-  /** the ones somebody was asked about, as the ledger has them */
+  /** the ones somebody was asked about, as Mench has them */
   async function read(at) {
     const out = new Map(); if (!at.pmstrouble) return out;
     for (const l of await mench.links(q, { entity_in: at.pmstrouble, entity_out: mench.SOME, type: INCLUDE, creator: home(), alone: true }, 'l.id, l.entity_out, l.value', 'l.id')) { const [since, ...says] = REPAIR.rest(l.value).split(' '); out.set(N(l.entity_out), { link: N(l.id), how: REPAIR.of(l.value) || 'wait', since: Date.parse(since) || now(), says: says.join(' ') }); }
@@ -35,10 +35,10 @@ module.exports = ({ write, q, home, ask = async () => {}, settle = async () => {
     const had = await read(at), site = home(); let n = 0;
     for (const conn of conns) {
       const b = bad.get(conn.id), x = had.get(conn.id);
-      if (!b && x) { if (well.has(conn.id)) { await write(run => mench.write(run, site, site, VOID, { voids: x.link })); await settle(conn).catch(e => log('[pms] the task of connection ' + conn.id + ' was not finished: ' + String(e && e.message).slice(0, 160))); log('[pms] connection ' + conn.id + ' works again'); n++; } else bad.set(conn.id, { ...x, told: true }); continue; }
+      if (!b && x) { if (well.has(conn.id)) { await write(run => mench.write(run, site, site, REMOVAL, { replaces: x.link })); await settle(conn).catch(e => log('[pms] the task of connection ' + conn.id + ' was not finished: ' + String(e && e.message).slice(0, 160))); log('[pms] connection ' + conn.id + ' works again'); n++; } else bad.set(conn.id, { ...x, told: true }); continue; }
       if (!b || b.told || now() - b.since < (b.how === 'wait' ? TELLS.wait : TELLS.key)) continue;
       b.told = true; if (x && x.how === b.how) continue;
-      await write(run => mench.write(run, site, site, INCLUDE, { entity_in: at.pmstrouble, entity_out: conn.id, value: REPAIR.say(b.how, new Date(b.since).toISOString(), b.says), ...(x ? { voids: x.link } : {}) }));
+      await write(run => mench.write(run, site, site, INCLUDE, { entity_in: at.pmstrouble, entity_out: conn.id, value: REPAIR.say(b.how, new Date(b.since).toISOString(), b.says), ...(x ? { replaces: x.link } : {}) }));
       await ask(conn, b).catch(e => log('[pms] nobody was asked to repair connection ' + conn.id + ': ' + String(e && e.message).slice(0, 160))); n++;
       log('[pms] connection ' + conn.id + ' has not worked since ' + new Date(b.since).toISOString() + ': ' + b.says);
     }

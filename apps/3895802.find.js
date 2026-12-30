@@ -1,19 +1,19 @@
 // App 3895802 on mench.com: All Models (@AllModels). What Mench is, in full: https://mench.com/about
-// The models a member's keys can use, looked for at each maker: a new one is written on the ledger in its place, and one that is gone is marked so.
+// The models a member's keys can use, looked for at each maker: a new one is written on Mench in its place, and one that is gone is marked so.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const Sx = require('../say');
-const ledgerOrder = require('../ledgerorder');
-const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('../aimakers'), { INCLUDE, ENTITY, VOID } = require('../ids');
+const listOrder = require('../listorder');
+const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('../aimakers'), { INCLUDE, ENTITY, REMOVAL } = require('../ids');
 const N = Number;
 module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf, twinAmong, PLAIN, tryIt, held, last }) => {
   /* ---------- New Models ----------
      "We need to update the new models from all the AI companies on a daily basis: every day check the new model releases
      and use my AI tokens to add any new model that may have become available." Each AI app the member has connected is
      asked, with the member's own key, which models that key can use: the list each service keeps (it costs no tokens). A
-     model the app's lists on the ledger do not hold yet is written as an entity of its own under the list it belongs on (its
+     model the app's lists on Mench do not hold yet is written as an entity of its own under the list it belongs on (its
      versions, or its picture or video models), by the member, so it can be referenced at once.
-       new          newer than the newest model the ledger already lists for that app: by when the service says it came out,
+       new          newer than the newest model Mench already lists for that app: by when the service says it came out,
                     or, where it says nothing of that (Google), by the number in its name, from the half step below the
                     newest up. A dated snapshot of a model, a "-latest" name and a preview of a model also offered plainly
                     are left out. More than twelve at once for one list is taken for a fault, and none of them is written
@@ -28,7 +28,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
                     dates alone. A picture or video model goes last on its list
        its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
   const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
-  // `also`: the ids the ledger says a model goes by besides the one it is listed under (@OtherModelIDs): model id → the other. An id is read as the line it belongs to
+  // `also`: the ids Mench says a model goes by besides the one it is listed under (@OtherModelIDs): model id → the other. An id is read as the line it belongs to
   // an early model without the word that says so, and what follows it ("gemini-4-pro-preview-09" is the preview of gemini-4-pro): aimakers.js, NAMED
   const plainly = id => { const w = String(id).split('-'), at = w.findIndex((x, i) => i > 0 && NAMED.means('early', x)); return at > 0 ? w.slice(0, at).join('-') : String(id); };
   const canon = (id, also) => (also && also.get(plainly(snapOf(id)))) || String(id);
@@ -50,20 +50,20 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
     }
     return out;
   }
-  // (a line that goes by another name today, as "gemini-#-flash-image" is Nano Banana now, brings a new one only above those of it the ledger lists)
+  // (a line that goes by another name today, as "gemini-#-flash-image" is Nano Banana now, brings a new one only above those of it Mench lists)
   function newOnes(offered, listed, also = new Map()) {
     const passed = id => { const old = [...also.keys()].filter(k => lineOf(k) === lineOf(id)); return old.length > 0 && !old.every(k => cmpVer(verOf(id), verOf(k)) > 0); };
     const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m), canon(m, also).toLowerCase()])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
-    const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
+    const onMench = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
     const fresh = offered.filter(m => {
       const id = String(m.id).toLowerCase(), base = snapOf(id), preview = plainly(id);
-      if (onLedger(m) || GENERIC(id) || passed(id)) return false;                        // a shortcut, not a model; or one of a line its maker went on from
+      if (onMench(m) || GENERIC(id) || passed(id)) return false;                        // a shortcut, not a model; or one of a line its maker went on from
       if (base !== id && plain.has(base)) return false;                                 // a snapshot of a model offered under its own name
       if (preview !== id && (plain.has(preview) || known.has(preview))) return false;   // a preview of one offered or listed plainly
       return true;
     });
     if (offered.some(m => m.created > 0)) {
-      const newest = Math.max(0, ...offered.filter(onLedger).map(m => m.created || 0));
+      const newest = Math.max(0, ...offered.filter(onMench).map(m => m.created || 0));
       return fresh.filter(m => m.created > 0 && (newest ? m.created > newest : Date.now() / 1000 - m.created < 30 * 86400));
     }
     const top = Math.max(0, ...listed.map(m => genOf(m, also)));
@@ -85,7 +85,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
     const [l] = await mench.links(q, { with: { u: 'entity_out' }, entity_in: app.id, type: INCLUDE, alone: true, if: `${BORN('u')} LIKE :x`, given: { x: kind === 'chat' ? '%versions' : kind === 'image' ? '%imagemodels' : '%videomodels' } }, 'u.id, u.handle', 'l.id', 1);
     return l ? { id: N(l.id), handle: l.handle } : null;
   }
-  // Written under the ledger's writer lock, as the member: a list of versions (or of picture or video models) in its new order.
+  // Written under the writer lock, as the member: a list of versions (or of picture or video models) in its new order.
   // fresh: new models ({ id, created, name }), each written as an entity under it; again: handles of versions on it to place once
   // more as a new one is placed; and a version whose name says it does not belong (#TellWhatAModelIsForByItsName) is taken off a list of versions.
   // { made: [{ handle, name, model, kind, place, list, first, lead }], gone: [{ handle, model }], moved: [{ handle, model, place }] }
@@ -94,7 +94,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
     const routeApps = kind === 'chat' && fresh.length ? (await apps()).filter(a => a.service && a.service.open && a.id !== app.id).map(a => a.id) : [];      // the services that are routes to other makers' models
     const routePrices = routeApps.length ? (f => [f.inPrice, f.outPrice, f.cachedPrice, f.writePrice].filter(Boolean).map(x => N(x.id)))(await fields()) : [];
     return write(async run => {
-      const rows = (await mench.links(run, { with: { u: 'entity_out' }, entity_in: list.id, type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.num, l.value, u.handle, u.name', ledgerOrder.UNDER('l')))
+      const rows = (await mench.links(run, { with: { u: 'entity_out' }, entity_in: list.id, type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.num, l.value, u.handle, u.name', listOrder.UNDER('l')))
         .map(r => ({ ...r, model: String(r.value || r.name || '') }));
       const mute = kind === 'chat' && app.service && typeof app.service.mute === 'function' ? app.service.mute : () => false;
       const gone = rows.filter(r => r.model && mute(r.model)), stay = rows.filter(r => !gone.includes(r));
@@ -116,7 +116,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
         const twin = twinAmong(routes.filter(r => !made.some(x => x.id === r.id) && !rows.some(x => N(x.entity_out) === r.id)), m.id);
         if (twin) {
           const cover = icon, bio = Sx('SayMadeByReferenceInAnIntentAndThisVersionAnswe3f97', "{}, made by {} ({}). Reference @{} in {an intent} and this {version} answers it, with your own key for @{}.", name, maker, m.id, twin.handle, app.handle);
-          await mench.write(run, site.id, me.id, ENTITY, { entity_in: twin.id, value: '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio, voids: twin.version });
+          await mench.write(run, site.id, me.id, ENTITY, { entity_in: twin.id, value: '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio, replaces: twin.version });
           await mench.takeBack(run, site.id, me.id, twin.link);
           // the prices the route listed were the route's own (nothing, for a free one): the maker's version is priced as any new model is
           if (routePrices.length) for (const l of await mench.links(run, { entity_in: routePrices, entity_out: twin.id, type: INCLUDE, alone: true }, 'id'))
@@ -140,7 +140,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
         const place = i + 1;
         x.place = place;
         if (x.entity_out === undefined) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list.id, entity_out: x.id, num: place, value: x.model });
-        else if (N(x.num) !== place) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list.id, entity_out: x.entity_out, num: place, value: x.value, voids: x.id });      // moved a place
+        else if (N(x.num) !== place) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list.id, entity_out: x.entity_out, num: place, value: x.value, replaces: x.id });      // moved a place
       }
       const lead = order[0] ? { handle: order[0].handle, name: order[0].name || order[0].handle, model: order[0].model } : null;
       return { made: made.map(x => ({ handle: x.handle, name: x.name, model: x.model, kind, place: x.place, list: list.handle, first: x.place === 1, lead })),
@@ -203,7 +203,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
 
 
 
-  // How the ledger writes each kind of link, read from its own type tree: the mark ("+#"), the name, the line about it.
+  // How Mench writes each kind of link, read from its own type tree: the mark ("+#"), the name, the line about it.
   async function marks() {
     const t = await pub.types(q), of = id => t.byId.get(id) || null;
     return { of, mark: id => { const x = of(id); return x && x.sign ? (x.prefix || '') + x.sign : ''; } };

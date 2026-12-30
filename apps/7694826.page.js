@@ -4,7 +4,7 @@
      it to rewrite, says which connections it may use, what it may spend and which spaces may ask it, and removes it (asked once
      more). One that somebody else shares with a space of the member's is theirs to ask: its model and its notebook are for them
      alone, the rest is its maker's. Its name and what it is for are changed in the entity editor, as any entity's are. The names of
-     the app and of the notebooks are the ledger's. */
+     the app and of the notebooks are Mench's. */
   const ag = { data: null, open: '' };                                   // open: the agent whose connections are being chosen
   function agCard(a, d) {
     const nb = a.notebook, notes = d.notebooks ? d.notebooks.name : W('AgentNotebooks'), own = !a.maker;
@@ -74,7 +74,7 @@
     { const ed = e.target.closest('[data-agedit]'); if (ed) { e.preventDefault(); return act('editEntity', { k: 'entity', entity: ed.dataset.agedit }); } }      // its name, its picture and what it is for: the entity editor, as for any entity
     const save = e.target.closest('[data-agusesave]'), off = e.target.closest('[data-agspaceoff]');
     if (ag.data && save) { const box = save.closest('[data-aguses]'); save.disabled = true;
-      const r = await agSend({ do: 'uses', agent: box.dataset.aguses, only: box.querySelector('[data-agonly]').checked, connections: [...box.querySelectorAll('[data-aguse]:checked')].map(x => x.dataset.aguse) }); if (r) { ag.open = ''; toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); } return agAgain(); }
+      const r = await agSend({ do: 'uses', agent: box.dataset.aguses, only: box.querySelector('[data-agonly]').checked, connections: [...box.querySelectorAll('[data-aguse]:checked')].map(x => x.dataset.aguse) }); if (r) { ag.open = ''; toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); } return agAgain(); }
     if (ag.data && off) { if (!(await sure(Tx('SayShareItNoMoreWithThatSpaceItsMembersCanThenN9x6j', "Share it no more with that {space}? Its {members} can then no longer ask it."), Tx('SayRemove', "Remove")))) return;
       off.disabled = true; await agSend({ do: 'space', agent: off.dataset.agof, space: off.dataset.agspaceoff, on: false }); return agAgain(); }
     const nb = e.target.closest('[data-agnb]'), notes = e.target.closest('[data-agnotes]'), rm = e.target.closest('[data-agremove]'), add = e.target.closest('[data-agadd]');
@@ -102,7 +102,7 @@
   });
   document.addEventListener('submit', async e => {
     const lim = e.target.matches && e.target.matches('form[data-aglimit]') ? e.target : null;
-    if (lim) { e.preventDefault(); const r = await agSend({ do: 'limit', agent: lim.dataset.aglimit, value: lim.elements.value.value }); if (r) toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); return agAgain(); }
+    if (lim) { e.preventDefault(); const r = await agSend({ do: 'limit', agent: lim.dataset.aglimit, value: lim.elements.value.value }); if (r) toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); return agAgain(); }
     const make = e.target.matches && e.target.matches('form[data-agnew]') ? e.target : null, save = e.target.matches && e.target.matches('form[data-agnsave]') ? e.target : null;
     if (!make && !save) return;
     e.preventDefault();
@@ -111,6 +111,6 @@
     const r = await post('/api/customagents', make ? { do: 'new', name: f.elements.name.value, about: f.elements.about.value, to: f.elements.to ? f.elements.to.value : '' } : { do: 'intents', agent: f.dataset.agnsave, text: f.elements.text.value }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
     if (save) { const d = $('agndlg'); if (d && d.open) d.close(); }
-    toast(make ? Tx('SayIsMadeReferenceItInAnIntentAndItAnswers9yux', "@{} is made: reference it in {an intent} and it answers", r.agent) : r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
+    toast(make ? Tx('SayIsMadeReferenceItInAnIntentAndItAnswers9yux', "@{} is made: reference it in {an intent} and it answers", r.agent) : r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
     return agAgain();
   });

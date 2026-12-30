@@ -31,9 +31,9 @@
    has (still), unless the program says it is public.
 
    What Mench is, in full: https://mench.com/about */
-const mench = require('./ledger'); const { may } = require('./rights');
+const mench = require('./interactions'); const { may } = require('./rights');
 const given = require('./given');
-const ledgerOrder = require('./ledgerorder');
+const listOrder = require('./listorder');
 const spaces = require('./spaces');
 
 const { INCLUDES_ANY: NAMED, EXCLUDES_ANY, EXCLUDES_ALL, REPLY, WARNING, SINGLE, MULTI, NEXT } = require('./ids');
@@ -44,11 +44,11 @@ const said = v => (v ? ' ' + String(v).replace(/\s+/g, ' ').trim().slice(0, 400)
 /* The lines a reply starts with, from the links of the intent it answers.
      rows     [{ type, value, entity_in, handle, name, hashtag }]: its limits, and whom its work is given to
      limits   the types that limit who reads an intent
-     mark     a type's id → the mark that writes it, as the ledger has it
+     mark     a type's id → the mark that writes it, as Mench has it
      me       { id, handle }: who writes the reply
      writer   { handle, name } of the intent, only where its limits leave them out
    Each { line, name, id: the entity it names, type: how }. Nothing for an intent with no limit. Where one of its limits cannot be written again (its mark is gone
-   from the ledger, or what it named is), the others alone could open the reply to more people than the intent: then it is kept
+   from Mench, or what it named is), the others alone could open the reply to more people than the intent: then it is kept
    to the two who speak. */
 function linesOf(rows, { limits, mark, me, writer = null }) {
   if (!rows.some(r => limits.includes(N(r.type)))) return [];
@@ -71,7 +71,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   /** The lines a reply of this member's to this intent starts with. @param intent { id, creator } an intent they may read */
   async function of(intent, me, run = q) {
     const mark = markOf(await pub.types(run));
-    const rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: intent.id, type: [...LIMITS, ...given.TYPES()], entity_out: mench.NONE, if: 'num_nonnulls(l.entity_in, l.intent_out) = 1' }, 'l.type, l.value, l.entity_in, u.handle, u.name, p.hashtag', ledgerOrder.LEADS('l'));
+    const rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: intent.id, type: [...LIMITS, ...given.TYPES()], entity_out: mench.NONE, if: 'num_nonnulls(l.entity_in, l.intent_out) = 1' }, 'l.type, l.value, l.entity_in, u.handle, u.name, p.hashtag', listOrder.LEADS('l'));
     if (!rows.some(r => LIMITS.includes(N(r.type)))) return [];
     let writer = null;
     if (N(intent.creator) !== N(me.id)) {
@@ -96,12 +96,12 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   async function still(id, text, run = q) {
     const parsed = await pub.parse(run, String(text || '')); if (pub.isLimited(parsed)) return [];
     const limit = r => LIMITS.includes(N(r.type)), { ids } = spaces.held(), gone = r => (parsed.gone || []).some(g => N(g.as.id) === N(r.type) && g.id === N(g.sign === '@' ? r.entity_in : r.intent_out)), says = r => (parsed.refs || []).some(x => x.node && N(x.node.id) === N(r.entity_in));
-    const t = await pub.types(run), rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: id, entity_out: mench.NONE, if: '(l.type = ANY(:limits::bigint[]) OR l.entity_in = ANY(:x::bigint[])) AND num_nonnulls(l.entity_in, l.intent_out) = 1', given: { limits: LIMITS, x: [ids.onlythisteam, ids.onlywhorunstheteam, ids.onlyitspeople].map(N).filter(Boolean) } }, 'l.type, l.value, l.entity_in, l.intent_out, u.handle, p.hashtag', ledgerOrder.LEADS('l'));
+    const t = await pub.types(run), rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: id, entity_out: mench.NONE, if: '(l.type = ANY(:limits::bigint[]) OR l.entity_in = ANY(:x::bigint[])) AND num_nonnulls(l.entity_in, l.intent_out) = 1', given: { limits: LIMITS, x: [ids.onlythisteam, ids.onlywhorunstheteam, ids.onlyitspeople].map(N).filter(Boolean) } }, 'l.type, l.value, l.entity_in, l.intent_out, u.handle, p.hashtag', listOrder.LEADS('l'));
     return !rows.some(limit) ? [] : rows.filter(r => !gone(r) && (limit(r) || !says(r))).map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag || r.entity_in || r.intent_out) + said(r.value));
   }
   /** The intents a deletion opened: their words name a reader who is gone, and the link that kept them closed was taken back with that reader. A deletion leaves such a link standing
       (manage.js), so there is none since. Every limit ever written is looked through, so it is asked once a night (copies.js). Their hashtags, the newest first */
-  const opened = async (run = q) => (await mench.chains(run, { with: { p: 'intent_in' }, type: LIMITS, if: `((c.entity_in IS NOT NULL AND c.entity_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.entity_in) AND p.body ~ ('@' || c.entity_in || '(?![0-9])')) OR (c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.intents o WHERE o.id = c.intent_out) AND p.body ~ ('#' || c.intent_out || '(?![0-9])'))) AND ${OPEN.replace('$L', ':limits')}`, given: { limits: LIMITS } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 500)).map(r => r.hashtag);
+  const opened = async (run = q) => (await mench.interactions(run, { with: { p: 'intent_in' }, type: LIMITS, if: `((c.entity_in IS NOT NULL AND c.entity_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.entity_in) AND p.body ~ ('@' || c.entity_in || '(?![0-9])')) OR (c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.intents o WHERE o.id = c.intent_out) AND p.body ~ ('#' || c.intent_out || '(?![0-9])'))) AND ${OPEN.replace('$L', ':limits')}`, given: { limits: LIMITS } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 500)).map(r => r.hashtag);
   /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
       (but that it goes no further than its space, where the intent it answers does not), where it answers no intent, and where
       the intents it answers are open. An intent they may not open tells them nothing here. */

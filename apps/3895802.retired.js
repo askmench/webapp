@@ -1,23 +1,23 @@
 // @ts-check
 // App 3895802 on mench.com, All Models: the AI models their makers shut down, and who answers in their place. What Mench is, in full: https://mench.com/about
 'use strict';
-/* The ledger says it of each model in two links, as it says the day one came out (@ReleasedOn), each with one value:
+/* Mench says it of each model in two links, as it says the day one came out (@ReleasedOn), each with one value:
      @RetiredOn       the day its maker shut the model down, or says it will: 2026-12-11
      @ReplacedBy      the model that takes its place, by the number of its entity: @3895835
    Until that day the model answers as ever, and All Models says until when. From that day on it is asked nothing: an intent or a loop that
-   references it, and a member who chose it in their AI Settings, are answered by the model that took its place, and where the ledger names none
+   references it, and a member who chose it in their AI Settings, are answered by the model that took its place, and where Mench names none
    by the one its app answers with. It keeps its place on its app's list of versions: what it wrote is still an AI's, and it is never taken for
    a new model.
      @OtherModelIDs   another id its maker lists the model by ("gemini-3.1-flash-image" is gemini-nano-banana-2 as well), so that no model is
                       written twice, and a new one is known as newer
    The days are written by the loop that looks for new models, as whoever's loop it is (ends), and by hand. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const born = require('../born'), { made } = require('../memory');
 const { INCLUDE } = require('../ids');
 const N = Number, FIELDS = ['RetiredOn', 'ReplacedBy', 'OtherModelIDs'], NAMED = /^\s*@([A-Za-z0-9_]+)/;
 /** the day it is where the makers are, who say theirs in Pacific time @param {Date} [now] */
 const today = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-/** a day as the ledger keeps one, or '' @param {any} v */
+/** a day as Mench keeps one, or '' @param {any} v */
 const dayOf = v => (/^\s*(\d{4}-\d{2}-\d{2})/.exec(String(v ?? '')) || ['', ''])[1];
 
 /** @typedef {{ day: string, next: number, also: string }} Known  its last day, the entity of the model that takes its place, its other id */
@@ -35,7 +35,7 @@ function over(of, day) {
 
 /** @param {{ q: Mench.Query, write?: (work: (run: Mench.Query) => Promise<any>) => Promise<any> }} at */
 module.exports = ({ q, write = async () => {} }) => {
-  /** every model of which the ledger says one of the three, by its entity @returns {Promise<Map<number, Known>>} */
+  /** every model of which Mench says one of the three, by its entity @returns {Promise<Map<number, Known>>} */
   const all = () => made('the AI models that are retired', async () => {
     const at = await born.idsOf(q, FIELDS), [days, after, other] = FIELDS.map(h => N(at[h.toLowerCase()]) || 0), of = new Map(), fields = [days, after, other].filter(Boolean);
     const rows = fields.length ? await mench.links(q, { entity_in: fields, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_in, entity_out, value', 'id') : [];
@@ -52,7 +52,7 @@ module.exports = ({ q, write = async () => {} }) => {
   const off = async () => over(await all(), today());
   /** the other id each of these goes by: the id its app lists it under → the other @param {{ id: number, model: string }[]} rows @returns {Promise<Map<string, string>>} */
   const also = async rows => { const of = await all(); return new Map(rows.map(v => [String(v.model).toLowerCase(), (of.get(v.id) || { also: '' }).also]).filter(x => x[1]).map(x => [x[0], x[1]])); };
-  /** What a maker's own list says of the end of the models its app lists, written where the ledger does not say so yet: the day the list gives of one
+  /** What a maker's own list says of the end of the models its app lists, written where Mench does not say so yet: the day the list gives of one
    * (`last`), or today for one it has no more (`still`) and that the maker does not know by its id (`gone`). A list that says the day of each
    * (`days`) ends none without one @param {{ id: number }} site @param {{ id: number }} me @param {{ id: number, handle: string, name: string, model: string }[]} rows
    * @param {{ offered: { id: string, last?: string }[], days?: boolean, still: (id: string) => boolean, gone: (id: string) => Promise<boolean> }} list */
@@ -65,7 +65,7 @@ module.exports = ({ q, write = async () => {} }) => {
     }
     if (out.length) await write(async run => { for (const e of out) {
       const [old] = await mench.links(run, { entity_in: field, entity_out: e.id, type: INCLUDE, alone: true }, 'id', 'id + 0 DESC', 1);
-      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: e.id, value: e.day, voids: old ? old.id : null });
+      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: e.id, value: e.day, replaces: old ? old.id : null });
     } });
     return out;
   }

@@ -6,7 +6,7 @@
 //                            and gets the one task there is, to ask the guest.
 //   a rating with words      is read by an AI app its member connected, on their own key, eight at a time (ai.converse:
 //                            their budgets, their guardrails and their rests hold). Mench pays for none of it.
-// What a reading comes to, on the ledger:
+// What a reading comes to, on Mench:
 //   a reason                 the rating stands on the list @RatingReason (listed.js), put there for a pattern (an entity under
 //                            @RatingPatterns) and written by the member: 1 praised, -1 lacking, and why as a private value.
 //                            A rating is read once it has one, so a run that stops goes on from where it was.
@@ -19,10 +19,10 @@
 //                            the tokens and cost, as every AI answer says its own. So a budget counts it.
 // Nothing a guest wrote is logged.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { onList, wasPut } = require('../listed');
 const Sx = require('../say');
-const { VOID, MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids');
+const { REMOVAL, MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const RT = require('./3900252.ratings');
 const born = require('../born');
 
@@ -147,7 +147,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
   }
   // Carried over. When Guest Reviews was first given to read, the import wrote every review that was still one intent as a thread,
   // and took the old intent back with every link to it (apps/3900164.pmsimport.js, thread): the reasons a reading had mapped it to,
-  // and the replies of the tasks suggested from it. Nothing of it was lost from the chain, but nothing pointed at the reviews any
+  // and the replies of the tasks suggested from it. Nothing of it was lost from the interaction, but nothing pointed at the reviews any
   // more. For each review written anew, found by the fingerprint of its record (the same on the old intent and the new one), the
   // reasons are written again on the new intent, by whoever wrote them, with their pattern, feeling and why; and each suggested
   // task that answered the old intent is edited to answer the new one, as making it a task edits it.
@@ -157,7 +157,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     if (!kind || !reason) return out;
     // the review intents taken back, by the fingerprint they carried, and the live one that carries it now
     const pairs = await q(`SELECT DISTINCT ON (o.intent_in) o.intent_in AS old, n.intent_in AS new
-      FROM mench.chains o JOIN mench.links n ON n.entity_in = o.entity_in AND n.type = o.type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
+      FROM mench.interactions o JOIN mench.links n ON n.entity_in = o.entity_in AND n.type = o.type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
       JOIN mench.intents np ON np.id = n.intent_in AND np.body IS NOT NULL
       WHERE o.entity_in = $1 AND o.type = $2 AND o.intent_in IS NOT NULL AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.value IS NOT NULL AND o.intent_in <> n.intent_in
         AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = o.id)
@@ -167,9 +167,9 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     if (!pairs.length) return out;
     const to = new Map(pairs.map(x => [N(x.old), N(x.new)])), olds = [...to.keys()];
     // the reasons written on the old intents and taken back with them
-    const reasons = await mench.chains(q, { intent_in: olds, entity_in: mench.SOME, intent_out: mench.NONE, if: wasPut('c', ':list::bigint[]') + ' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.chains v WHERE v.type = :void AND v.voids = c.id)', given: { list: [reason], void: VOID } }, 'c.id, c.domain, c.creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
+    const reasons = await mench.interactions(q, { intent_in: olds, entity_in: mench.SOME, intent_out: mench.NONE, if: wasPut('c', ':list::bigint[]') + ' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.interactions v WHERE v.type = :removal AND v.replaces = c.id)', given: { list: [reason], removal: REMOVAL } }, 'c.id, c.domain, c.creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
     // the suggested tasks that answered them: still there, and answering nothing live
-    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.domain, p.creator, p.body FROM mench.chains c JOIN mench.intents p ON p.id = c.intent_in AND p.body IS NOT NULL
+    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.domain, p.creator, p.body FROM mench.interactions c JOIN mench.intents p ON p.id = c.intent_in AND p.body IS NOT NULL
       WHERE c.type = $1 AND c.intent_out = ANY($2::bigint[]) AND c.intent_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
         AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = c.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)
         AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = c.intent_in AND a.type = $1 AND a.intent_out IS NOT NULL)

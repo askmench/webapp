@@ -1,5 +1,5 @@
 // The context of an intent (context.js). Run: node context.test.js
-// With a scratch PostgreSQL database named in MENCH_TEST_PG (e.g. "postgres:///mench_scratch") the rule is asked of a real ledger; it is emptied.
+// With a scratch PostgreSQL database named in MENCH_TEST_PG (e.g. "postgres:///mench_scratch") the rule is asked of a real database; it is emptied.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -8,7 +8,7 @@ const C = require('./context'), S = require('./skills'), spaces = require('./spa
 require('./ai');                                               // its skill says what an AI cannot see of an intent
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-// how an entity is told, in words that hold what #ShowWhatAnEntityHolds has to (the ledger has its own)
+// how an entity is told, in words that hold what #ShowWhatAnEntityHolds has to (Mench has its own)
 const SAYS = `@{{entity}}{{if name}} ({{name}}){{end}}{{if asks}}, who asks{{end}}{{if about}}: {{about}}{{end}}
 {{if above}}
 Stands under: {{above}}
@@ -38,8 +38,8 @@ Intents {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents co
   await test('no text a model is told is typed here, and nothing is written but what an answer was told', () => {
     const own = fs.readFileSync(path.join(__dirname, 'context.js'), 'utf8'); assert.strictEqual((own.match(/mench\.(?:write|writeAll|takeBack|append)\(/g) || []).length, 1); assert.ok(!/UPDATE |DELETE /.test(own));
   });
-  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
-  if (!process.exitCode) console.log('context: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a ledger)'));
+  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real database\n', e); process.exitCode = 1; });
+  if (!process.exitCode) console.log('context: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a Mench)'));
 })();
 
 async function whole(url) {

@@ -19,7 +19,7 @@ async function whole(url) {
     const manage = require('./manage')({ pool, q, pub, limits: LIMITS, under: async () => [], legend: async () => ({}), freeHandle: async () => 'x' });
     const readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED: () => 'false', realPeople: async () => ({ human: new Set() }) });
     const write = (text, who = me, edit) => pub.publish(pool, q, { site, me: who, text, edit }), open = async id => (await q(`SELECT ${OPEN.replace('$L', '$2')} AS open FROM mench.intents p WHERE p.id = $1`, [id, LIMITS]))[0].open, words = async id => (await q(`SELECT body FROM mench.intents WHERE id = $1`, [id]))[0].body;
-    const same = async () => assert.deepStrictEqual((await q('SELECT * FROM mench.compare()')).filter(r => N(r.held) !== N(r.same)), [], 'the caches are what the chains say');
+    const same = async () => assert.deepStrictEqual((await q('SELECT * FROM mench.compare()')).filter(r => N(r.held) !== N(r.same)), [], 'the caches are what the interactions say');
 
     /* ---- a message to somebody, and the work of a space: who it was for is deleted ---- */
     const message = (await write('A word between us\n;@Bob')).id, work = (await write('What to clean\n;@Team\n;@Bob')).id, said = (await write('Thanks to @Bob')).id;
@@ -52,8 +52,8 @@ async function whole(url) {
     await manage.removeIntent(site, me, then, { confirm: '#' + (await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [then]))[0].hashtag }); assert.strictEqual((await q(`SELECT 1 FROM mench.links WHERE intent_in = $1`, [then])).length, 0); await same();
     /* ---- what a deletion opened before it left such a link standing is found ---- */
     const cat = await entity('Cat'), letter = await write('To the cat\n;@Cat'), plain = await write('About @Cat, for everybody'); assert.deepStrictEqual(await readers.opened(), []);
-    for (const l of await q(`SELECT id FROM mench.links WHERE entity_in = $1`, [cat])) await q(`SELECT mench.append(12274, $1, ${ID.VOID}, p_voids => $2)`, [boss, l.id]); assert.deepStrictEqual(await readers.opened(), [], 'whoever it was for is there still, so somebody meant it');
-    await q(`SELECT mench.append(12274, $1, ${ID.VOID}, p_voids => $2)`, [boss, cat]); assert.deepStrictEqual([await open(letter.id), await open(plain.id)], [true, true]); assert.deepStrictEqual(await readers.opened(), [letter.hashtag]);
+    for (const l of await q(`SELECT id FROM mench.links WHERE entity_in = $1`, [cat])) await q(`SELECT mench.append(12274, $1, ${ID.REMOVAL}, p_replaces => $2)`, [boss, l.id]); assert.deepStrictEqual(await readers.opened(), [], 'whoever it was for is there still, so somebody meant it');
+    await q(`SELECT mench.append(12274, $1, ${ID.REMOVAL}, p_replaces => $2)`, [boss, cat]); assert.deepStrictEqual([await open(letter.id), await open(plain.id)], [true, true]); assert.deepStrictEqual(await readers.opened(), [letter.hashtag]);
     console.log('manage.removal: all passed');
   } finally { pub.editWith({ within: null }); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

@@ -5,7 +5,7 @@
 const assert = require('assert'); let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } };
 class Say extends Error {} const IDS = {}; let next = 100;
 
-// A member's calendar as the ledger holds it: `rows` are the events of the days asked for; `ev` is one event at Google
+// A member's calendar as Mench holds it: `rows` are the events of the days asked for; `ev` is one event at Google
 function made({ rows = [], own = true, perm = 'write', ev = { status: 'confirmed' }, fields = {}, title = 'Dinner' } = {}) {
   const did = [], client = { zone: async () => 'America/Vancouver', calendars: async () => [{ id: 'me@x.co', name: 'Me', role: 'owner', primary: true }, { id: 'boss@x.co', name: 'Boss', role: 'reader' }], event: async id => { if (!ev) throw Object.assign(new Error('404'), { kind: 'missing' }); return { cal: 'me@x.co', ev: { id: 'a', ...ev } }; },
     shape: () => ({ title, text: 'Bring wine', fields: { EventStarts: '2026-12-24 18:00', EventEnds: '2026-12-24 20:00', EventPlace: 'Home', EventGuests: 'Ann <ann@x.co>', ...fields } }), bodyOf: g => ({ ...g }), add: async (cal, body, tell) => (did.push(['add', cal, body, tell]), { cal, ev: { id: 'new' } }),

@@ -1,7 +1,7 @@
   /* ---------- the number beside each entry of the left menu (menucount.js) ----------
      The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew and draws each number at
      the entry's right edge (on the icon's corner when the menu is folded; in a phone's bar only what is new). It asks as a page is drawn, at once
-     after whatever it writes (post, page/start.js), and as soon as the ledger moved, which it hears within five seconds (sync, page/current.js): the
+     after whatever it writes (post, page/start.js), and as soon as Mench moved, which it hears within five seconds (sync, page/current.js): the
      server counts again only what may have changed, and says when to ask once more. So no number waits for the page to be loaded again. Every number is the same gray. A 0 is not shown, beside an entry
      or a tab: a number is there where there is something. A number that could not be read shows nothing. A large number is
      shortened, whole where the pointer rests. `kinds` says what each is: 'new' what waits, 'total' how many there are, 'share' a share of a hundred, in

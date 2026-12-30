@@ -1,5 +1,5 @@
 // spaces.js: who is in a space, and what that opens. Run: node spaces.test.js
-// With a scratch PostgreSQL database named in MENCH_TEST_PG (e.g. "postgres:///mench_spaces") the rule is asked of a real ledger too.
+// With a scratch PostgreSQL database named in MENCH_TEST_PG (e.g. "postgres:///mench_spaces") the rule is asked of a real database too.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const spaces = require('./spaces');
@@ -26,7 +26,7 @@ test('no intent names a visitor, so nothing is asked for one', () => { for (cons
 
 (async () => {
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);
-  console.log('who is in a space: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a ledger)'));
+  console.log('who is in a space: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a Mench)'));
 })().catch(e => { console.error(e); process.exit(1); });
 
 // A company of five levels with a closed space in it, a space beside it, and a space that is also a site.
@@ -68,7 +68,7 @@ async function whole(url) {
     is(await how('gil'), ['hr hrpay', '', ''], 'who is in the closed space opens it and what is under it');
     is(await how('cy'), ['night', '', ''], 'who is only in the deepest space opens no more');
     is((await how('boss'))[1].split(' ').length, 12, 'a site administrator runs every space');
-    given = [P.kim]; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [12, true], 'and so does whoever was given that (rights.js), as soon as the ledger says so');
+    given = [P.kim]; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [12, true], 'and so does whoever was given that (rights.js), as soon as Mench says so');
     given = []; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [0, false], 'and no longer than it does');
 
     // an intent kept to a space, reader by reader, as SQL answers it and as the numbers of New count it
@@ -106,7 +106,7 @@ async function whole(url) {
     is([await but(['canada'], ID.EXCLUDES_ALL, [T.cleaning, T.usa]), await but(['canada'], ID.EXCLUDES_ALL, [T.usa])], ['ana bo cy', 'ana bo cy'], 'only whoever is in all of them: fay and maya');
     is(await but(['canada'], ID.EXCLUDES_ALL, [T.usa, T.other]), 'ana bo cy fay', 'fay is in one of the two, maya in both');
     is(await but([], ID.EXCLUDES_ANY, [T.night]), '', 'an intent that only says who must not read it opens to nobody by that');
-    // before the ledger holds the list of those kinds, the list it is born with stands: a payroll is never an ordinary intent
+    // before Mench holds the list of those kinds, the list it is born with stands: a payroll is never an ordinary intent
     { const p = await kept(ANY, [T.ops], [L.payroll]), born = { ...L, onlywhorunstheteam: 0 };
       spaces.use({ q, idsOf: async () => born, admins, members: async () => [L.active], domains: L.domains, pulse: async () => 'gap' }); await spaces.now(); is(await opens(p), 'maya', 'nor in the gap before the list is written');
       spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat) }); await spaces.now(); }
@@ -126,7 +126,7 @@ async function whole(url) {
       n++; assert.ok(told > ids.length * 2 && far > ids.length && far <= told, told + ' told, ' + far + ' where there are too many to ask');
       const alone = await rules().tells({ who: [P.kim] }, ids); is([...alone].every(x => x === 900 || sees.get(x).includes('kim')), true, 'an answer for one member alone is told what that member reads'); is((await rules().everyone({ by: P.maya, limits: ANY + ':' + T.canada + ':' })).who.map(i => names.get(i)).sort().join(' '), 'ana bo cy fay maya', 'an intent still being written has the readers it will have'); }
 
-    // moved, let in, taken out, opened again: what a member opens follows from where they stand now, and the ledger is asked again when it moved
+    // moved, let in, taken out, opened again: what a member opens follows from where they stand now, and Mench is asked again when it moved
     await drop(tree.canada); beat++; await spaces.now();
     is([await opens(await kept(ANY, [T.canada])), said(spaces.everyone(spaces.held(), T.ops).keys())], ['bo cy fay maya', 'ana di fay gil hana maya'], 'taken out from under the company, Canada is read by its own people and those under it (maya runs a space there), and no more by ana');
     await put(spaces.IN, T.usa, P.eve, 'member', P.maya); beat++; await spaces.now();
@@ -139,6 +139,6 @@ async function whole(url) {
     await put(spaces.IN, T.usa, P.di, 'admin', P.maya); beat++; await spaces.now();
     is([spaces.held().byId.get(T.usa).people.has(P.maya), said(spaces.held().byId.get(T.usa).people.keys()), await opens(await kept(ANY, [T.usa]))], [false, 'di eve fay', 'di eve fay'], 'with an administrator of its own, she is out, and who she let in stays');
     await drop(down);
-    await put(spaces.IN, T.night, T.ops, '@' + L.subteam); beat++; is([spaces.level(await spaces.now(), T.night)].every(x => x >= 1 && x <= 6), true, 'a ring on the ledger ends nowhere');
+    await put(spaces.IN, T.night, T.ops, '@' + L.subteam); beat++; is([spaces.level(await spaces.now(), T.night)].every(x => x >= 1 && x <= 6), true, 'a ring on Mench ends nowhere');
   } finally { spaces.use({}); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

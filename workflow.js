@@ -5,7 +5,7 @@
    schedule, by every reply of its writer to it (on the site, or through the API, which is how something outside Mench calls it) and by the button on its page. One with a step that
    does more than ask is not run by being published: whoever writes it is still writing.
 
-   What a step does is what it references, of the entities that stand under @WorkflowSteps. One taken off that list on the ledger is done by no workflow any more:
+   What a step does is what it references, of the entities that stand under @WorkflowSteps. One taken off that list on Mench is done by no workflow any more:
      none of them     an AI model answers it, in a reply to the intent that set the run off, with what the steps before it came to in view: the one the step names, the one the
                       workflow names beside @AIWorkflow, or the one the rules choose for it (severalais.js, flowStep)
      @MakeATask       a task that says what the step says, for whoever the step is given to. "@DueDate 2" is two days after the run
@@ -19,14 +19,14 @@
    Whose word it is. A step does something by itself only where its writer's hand is the last on it and on the workflow: what somebody else wrote there waits for a yes. So does a value
    that a PMS keeps. What an AI model wrote is placed as words: no sign in it gives a task to anybody, opens it, or sends it further.
 
-   On the ledger a run is what its intents stand on a list for (listed.js), for the member:
+   On Mench a run is what its intents stand on a list for (listed.js), for the member:
      the run        the workflow stands, by the intent that set it off, on the list of how the run stands: under way, waits, done, or ended. The value is why. It is known by the number
                     of its first link, which each later one carries as its own. Who wrote the first is who set it off: @Loops, @API, or the member; only the last reads through a connection
      a step done    the step stands on the list @WorkflowRun with the run's number, and with what came of it: the answer, the task, the message; or, as the value, the entity and the
                     field that were changed; or nothing, which is a yes
    So nothing is lost when a server stops: the next one reads where a run stands and goes on (`due`). One server at a time does (claims.js). */
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const Mench = require('./engine/mench.js'), harness = require('./harness'), entities = require('./entities'), zones = require('./zones'), spaces = require('./spaces'), memory = require('./memory');
 const { inert } = /** @type {any} */ (require('./apps/7663199')), { FORM_SETTINGS, MENTION, REPLY, LISTED_INTENT: LISTED } = require('./ids'), { isRef } = require('./listed');
 const N = Number, MOST = require('./numbers')({ words: 'CharactersOfAStepToldToTheNext', named: 'ValuesAStepChanges', runs: 'RunsOfAWorkflowShown' });
@@ -35,7 +35,7 @@ const BORN = { flow: 'aiworkflow', run: 'workflowrun', waits: 'atworkstateswaits
 const DOES = /** @type {Record<string, string>} */ ({ makeatask: 'task', sendamessage: 'message', changeavalue: 'value', waitforayes: 'yes' });      // what a step can do, by the handle its entity was born with
 
 /* ---------- pure ---------- */
-/** What a step does, from its words as the ledger keeps them: { does, waits, named: whom the line that says it names, [{ id, mark }], lines: its other lines }
+/** What a step does, from its words as Mench keeps them: { does, waits, named: whom the line that says it names, [{ id, mark }], lines: its other lines }
     @param {any} body @param {Map<number, string>} kinds an entity's number → 'task' | 'message' | 'value' | 'yes' */
 function readStep(body, kinds) {
   const out = { does: 'ask', waits: false, named: /** @type {{ id: number, mark: string }[]} */ ([]), lines: /** @type {string[]} */ ([]) }, says = (/** @type {any} */ s) => !!s.ref && s.sign === '@' && !s.prefix && kinds.has(N(s.name));
@@ -84,7 +84,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
       @param {any} me @param {number} id */
   async function read(me, id) {
     const t = await at(); if (!t.run || !me || !me.id) return null;
-    const [l] = await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1), [first] = l ? await mench.chains(q, { id }, 'creator, time, domain') : []; if (!l || !first) return null;
+    const [l] = await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1), [first] = l ? await mench.interactions(q, { id }, 'creator, time, domain') : []; if (!l || !first) return null;
     const open = async (/** @type {number} */ x) => { const [p] = await mench.intents(q, { id: x, body: mench.SOME }, 'id, hashtag, body, creator'), body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, creator: N(p.creator), body: String(body), title: titleIn(await named(body)).slice(0, 200) }; };
     const w = await open(N(l.intent_out)), input = N(l.intent_in) === N(l.intent_out) ? w : await open(N(l.intent_in)); if (!w || !input) return null;
     const steps = await stepsAs(me, w, input), came = steps.length ? await mench.links(q, { type: LISTED, entity_out: t.run, entity_in: me.id, num: N(id), intent_in: steps.map(s => s.id) }, 'id, intent_in, intent_out, value', 'id') : [];
@@ -95,7 +95,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   }
   /** How it stands from now on, in place of how it stood: 0 where somebody else said so meanwhile @param {any} site @param {any} me @param {any} r @param {string} state */
   const stands = async (site, me, r, state, why = '') => { const t = await at(); return write(async (/** @type {any} */ run) => { const [now] = await mench.links(run, { ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: r.id } }, 'l.id', 'l.id DESC', 1); if (N((now || {}).id || 0) !== r.link) return 0;
-    return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: t[state], intent_in: r.input.id, intent_out: r.w.id, num: r.id, value: String(why).slice(0, 400) || null, voids: r.link }); }); };
+    return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: t[state], intent_in: r.input.id, intent_out: r.w.id, num: r.id, value: String(why).slice(0, 400) || null, replaces: r.link }); }); };
   /** What came of a step: a link for each @param {any} site @param {any} me @param {any} r @param {any} s @param {any[]} rows */
   const noted = async (site, me, r, s, rows) => { const t = await at(); return write((/** @type {any} */ run) => mench.writeAll(run, site.id, me.id, rows.map(c => ({ type: LISTED, entity_in: me.id, entity_out: t.run, intent_in: s.id, num: r.id, ...c })))); };
   const told = (/** @type {any} */ me, /** @type {any} */ r, /** @type {string} */ title, body = '') => { if (tell && Date.now() - ((going.get(r.id) || {}).looked || 0) > 5000) Promise.resolve(tell(me, { title, body, to: '/' + r.input.hashtag, tag: 'flow' + r.id })).catch(() => {}); };

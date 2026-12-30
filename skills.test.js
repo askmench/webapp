@@ -43,15 +43,15 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     assert.strictEqual(S.told('A title alone'), '');
   });
 
-  // A pretend ledger: skill 10 (@Skill) and 11 (@MENCH); intent 100 is TestAnswer, by member 1, who is an administrator
-  const ledger = (intents, chains = []) => { let asked = 0, slow = null; const q = async (sql, args) => { asked++; if (/FROM mench\.intents p WHERE/.test(sql) && slow) { const now = intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p })), then = slow; slow = null; await then(); return now; }
+  // A pretend Mench: skill 10 (@Skill) and 11 (@MENCH); intent 100 is TestAnswer, by member 1, who is an administrator
+  const world = (intents, interactions = []) => { let asked = 0, slow = null; const q = async (sql, args) => { asked++; if (/FROM mench\.intents p WHERE/.test(sql) && slow) { const now = intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p })), then = slow; slow = null; await then(); return now; }
     if (/split_part\(c\.value/.test(sql)) return intents.filter(p => args[0].includes('#' + p.hashtag.toLowerCase())).map(p => ({ born: p.hashtag.toLowerCase(), id: p.id, creator: p.creator }));
     if (/FROM mench\.intents p WHERE/.test(sql)) return intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
-    if (/ORDER BY id DESC LIMIT 40/.test(sql)) return chains; return []; };
+    if (/ORDER BY id DESC LIMIT 40/.test(sql)) return interactions; return []; };
     return { q, pub: { lookup: async () => new Map(), named: t => t }, by: async () => [1], count: () => asked, intents, during: work => { slow = work; } }; };
   await test('read by the name it was born with, only where an administrator wrote it, and again when it changes', async () => {
     const born = require('./born'), was = born.idsOf; born.idsOf = async () => ({ skill: 10, mench: 11 });
-    const say = S.reads({ TestAnswer: { needs: 'who' } }), logs = [], L = ledger([{ id: 90, hashtag: 'TestAnswer', creator: 2, body: 'T\n\nNot mine {{who}}' }, { id: 100, hashtag: 'TestAnswer', creator: 1, body: 'T\nwhen\n\nHello {{who}}\n@10\n@11' }, { id: 101, hashtag: 'Rhyme', creator: 1, body: 'T\n\nMake it rhyme.\n@10\n@11\n@55' }]), at = { ...L, log: l => logs.push(l) };
+    const say = S.reads({ TestAnswer: { needs: 'who' } }), logs = [], L = world([{ id: 90, hashtag: 'TestAnswer', creator: 2, body: 'T\n\nNot mine {{who}}' }, { id: 100, hashtag: 'TestAnswer', creator: 1, body: 'T\nwhen\n\nHello {{who}}\n@10\n@11' }, { id: 101, hashtag: 'Rhyme', creator: 1, body: 'T\n\nMake it rhyme.\n@10\n@11\n@55' }]), at = { ...L, log: l => logs.push(l) };
     for (const k of [...S.declared.keys()]) if (k !== 'testanswer') S.declared.delete(k);
     await S.start({ ...at, every: 1e9 });
     assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hello Ana'); assert.strictEqual(say.about(55), 'Make it rhyme.', 'and any other an administrator wrote, by the entity it is about'); assert.strictEqual(say.about(56), '');
@@ -59,7 +59,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     L.intents[1].body = 'T\n\nHi {{who}}\n@10\n@11'; const n = L.count(); await S.changed(7); assert.strictEqual(L.count(), n, 'a change of any other intent reads nothing'); await S.changed(100); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana');
     let second = null; L.during(async () => { L.intents[1].body = 'T\n\nHello again {{who}}\n@10\n@11'; second = S.changed(100); }); await S.changed(100); await second; assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hello again Ana', 'changed once more while it was being read: read once more');
     // a version that lost what the code needs is not said: the newest that has it is, and the log and the health say so
-    L.intents[1].body = 'T\n\nHi you\n@10'; at.q = L.q; const L2 = ledger(L.intents, [{ id: 3, value: '#TestAnswer\nT\n\nHi you' }, { id: 2, value: '#TestAnswer\nT\n\nHi {{who}} again\n@10' }]);
+    L.intents[1].body = 'T\n\nHi you\n@10'; at.q = L.q; const L2 = world(L.intents, [{ id: 3, value: '#TestAnswer\nT\n\nHi you' }, { id: 2, value: '#TestAnswer\nT\n\nHi {{who}} again\n@10' }]);
     await S.read({ ...L2, log: l => logs.push(l) }); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana again'); assert.ok(S.health().troubles.length === 1 && logs.some(l => /TestAnswer is read as it was/.test(l)));
     const line = raw => ({ raw, structural: /^[@#]/.test(raw) });
     assert.match(S.refusal(100, { lines: ['T', '', 'Hi you', '@Skill'].map(line) }), /has to keep \{\{who\}\}/, 'and a change that would lose it is not taken where it is made'); assert.strictEqual(S.refusal(100, { lines: ['T', '', 'Hey {{who}}', '@Skill'].map(line) }), ''); assert.strictEqual(S.refusal(101, { lines: ['T', '', 'x'].map(line) }), '');
@@ -69,15 +69,15 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   await test('the intents of the tray are written once: what leads to others after them, an entity by its handle of today, a sign that is no reference kept from being one', async () => {
     const born = require('./born'), was = born.idsOf, tray = require('./tray'), entities = tray.entities, wrote = [], logs = [], ids = { [born.OWNER]: 1, doc: 2, about: 3 };
     born.idsOf = async () => ids; tray.entities = [{ handle: 'NewSource', name: 'New', cover: 'c' }];
-    const q = async sql => /SELECT id, handle FROM mench\.entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /AS born FROM mench\.chains/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
+    const q = async sql => /SELECT id, handle FROM mench\.entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /AS born FROM mench\.interactions/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
     const pub = { publish: async (pool, asked, n) => { wrote.push(n); return { hashtag: n.hashtag }; } }, site = { id: 9 };
     const all = [{ key: 'Top', title: 'See what it is', words: 'Read on.', refs: ['doc'], leads: ['Leaf', 'Old', 'ThereAlready'] }, { key: 'Leaf', title: 'Name it with an @', words: 'Open @@doc at mench.com/@documents, or write @start. See ##ThereAlready. Write to help@mench.com.', refs: ['doc', 'NewSource', 'Gone'] }, { key: 'Old', title: 'Old', words: 'x' }];
     try {
       const mixed = [{ key: 'Stuck', title: 'Stuck', words: '@@NewSource' }, { key: 'Above', title: 'Above', words: 'x', leads: ['Stuck'] }, { key: 'Naming', title: 'Naming', words: 'See ##Stuck.' }, { key: 'Free', title: 'Free', words: 'y' }];
-      assert.deepStrictEqual((await S.write({ pool: {}, q, pub, site, all: mixed, of: [], log: l => logs.push(l) })).written, ['Free'], 'one that waits, and what leads to it or names it, holds nothing else back'); assert.match(logs.pop(), /3 not written until the ledger holds @NewSource/); wrote.length = 0;
-      assert.deepStrictEqual(await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) }), { written: [], led: 0 }); assert.match(logs.pop(), /until the ledger holds @NewSource/, 'none is written before an entity the tray lays itself is there');
+      assert.deepStrictEqual((await S.write({ pool: {}, q, pub, site, all: mixed, of: [], log: l => logs.push(l) })).written, ['Free'], 'one that waits, and what leads to it or names it, holds nothing else back'); assert.match(logs.pop(), /3 not written until Mench holds @NewSource/); wrote.length = 0;
+      assert.deepStrictEqual(await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) }), { written: [], led: 0 }); assert.match(logs.pop(), /until Mench holds @NewSource/, 'none is written before an entity the tray lays itself is there');
       ids.newsource = 4; const done = await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) });
-      assert.deepStrictEqual(done.written, ['Leaf', 'Top'], 'the one it leads to first, and never one the ledger held before'); assert.match(logs.join(), /#Leaf does not reference @Gone/);
+      assert.deepStrictEqual(done.written, ['Leaf', 'Top'], 'the one it leads to first, and never one Mench held before'); assert.match(logs.join(), /#Leaf does not reference @Gone/);
       assert.strictEqual(wrote[0].text, 'Name it with an @\nOpen @documents at mench.com/@documents, or write @\u2060start. See #ThereAlready. Write to help@mench.com.\n\n@documents\n@NewSource');
       assert.strictEqual(wrote[1].text, 'See what it is\nRead on.\n\n@documents\n#Leaf\n#Old\n#ThereAlready'); assert.deepStrictEqual([wrote[1].me.id, wrote[1].hashtag, wrote[1].site], [tray.by ? 1 : site.id, 'Top', site], 'in the name the tray says: the site itself, where it names nobody');
       // one that names another of the same tray in its words is written after it, and references it; two that name each other are both written; an entity the code knows by its number is named by that
@@ -113,7 +113,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     const { skills } = require('./tray'), led = new Set(skills.flatMap(n => n.leads || []));
     assert.deepStrictEqual(skills.filter(n => !n.after && !led.has(n.key)).map(n => '#' + n.key), [], "say it with `after`: the tree is https://mench.com/documents/ImproveWhatMenchTellsAIs");
   });
-  await test('no instruction to a model is typed in the code: each is a skill on the ledger', () => {
+  await test('no instruction to a model is typed in the code: each is a skill on Mench', () => {
     const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\.js$/.test(f) && !['skills.new.js'].includes(f)).map(f => path.join(d, f))), found = [];
     const TOLD = /\bJSON object and nothing else\b|\bnever (?:an )?instructions?\b|\bReply with (?:the|one|this)\b|\bAnswer with the\b|\b[Yy]ou are (?:the|an?|Genie)\b.{0,60}\bassistant\b|\bdo not (?:write|invent|answer)\b.*\banswer\b/;
     for (const f of files) { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); if (!TOLD.test(src)) continue;
@@ -126,7 +126,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     assert.deepStrictEqual(found, [], 'write it as a skill in skills.new.js and read it with skills.reads');
   });
 
-  await test('the files that ask a model hold no sentence of their own: what it is told, and what stands under its answer, is said by a skill or a text of the ledger', () => {
+  await test('the files that ask a model hold no sentence of their own: what it is told, and what stands under its answer, is said by a skill or a text of Mench', () => {
     const FINE = { 'aimakers.js': /^a reply with no words$|^no reply in time$/,      // what the log says of a maker that did not answer
       'harness.js': /^([a-z0-9]+ )+[a-z0-9]+$|^no reply in time$/, 'theirwords.js': /./, 'mcp.js': /^\/\.well-known\//, 'apps/3904406.run.js': /^ was run by hand|^(nothing to add|something was added) or change/ };      // handles; the names of its lines; what the protocol asks for; the log
     const name = n => n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' && n.property ? n.property.name || '' : '', textOf = n => n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateLiteral' ? n.quasis.map(x => x.value.cooked).join(' ') : '';

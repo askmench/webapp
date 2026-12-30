@@ -1,6 +1,6 @@
 // App 43017 on mench.com: Guesty (@Guesty).
 // Guesty, the first PMS the PMS Importer speaks to (apps/3900164.js). This file knows how to ask Guesty, and how not to ask too
-// often. It never touches the ledger and keeps nothing: the pair, and the token Guesty gives for it, are handed in and
+// often. It never touches Mench and keeps nothing: the pair, and the token Guesty gives for it, are handed in and
 // handed back, and apps/3900164.js keeps them on the connection as private values.
 //
 //   The pair     a client ID and a client secret, made in Guesty under Integrations. There is one scope, and it reads and
@@ -15,7 +15,7 @@
 'use strict';
 const lanes = require('../lanes'), handover = require('../handover');
 const crypto = require('crypto');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { AIRBNB, BOOKING, VRBO } = require('../ids'), M = require('./3900164.pmsmodel');
 // What Guesty calls a thing, and what that is on Mench: the skill #KnowWhatGuestyMeans, a line for each (theirwords.js). A word that begins to be
 // said otherwise is added there. No list of Guesty's words is typed here: only the names of its lines
@@ -48,7 +48,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, note = () => {} } = {}) => {
   const laneFor = lanes({ gap: Math.ceil(60000 / perMinute), atOnce, sleep, now });      // one for each account (lanes.js)
 
-  // What a member is asked for, by the handles the fields were born with on the ledger.
+  // What a member is asked for, by the handles the fields were born with on Mench.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
   const looksRight = c => !/^[A-Za-z0-9]{8,80}$/.test(String(c.clientId || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientID87gm', "That does not look like {a Guesty} client ID")
     : !/^[A-Za-z0-9_\-.~+/=]{20,300}$/.test(String(c.clientSecret || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientSecret9t1a', "That does not look like {a Guesty} client secret") : '';
@@ -196,7 +196,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const words = v => list(v).flat().filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
   const picture = p => typeof p === 'string' ? p : p && typeof p === 'object' ? first(p.large, p.regular, p.original, p.thumbnail) : undefined;
   const val = v => v && typeof v === 'object' && !Array.isArray(v) ? first(v.children, v.status, v.type, v.date, v.value, v.title, v.name) : v;      // a column of the task list comes wrapped, as the first previews of real accounts showed: { children }, { status }, { type }, { date }. What it wraps is the value
-  // the booking site or the way a booking came, by the name the ledger knows it by; one it has no line for, by Guesty's own word
+  // the booking site or the way a booking came, by the name Mench knows it by; one it has no line for, by Guesty's own word
   const channel = s => (G.which('channel', s) || { name: String(s || '').trim().slice(0, 60) }).name;
   const title = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, m => m.toUpperCase()).slice(0, 60);
   const statusOf = s => (G.which('status', s) || { name: title(s) }).name;      // (the option it stands for is found by every name it was ever called: apps/3900164.pmsimport.js)
@@ -429,8 +429,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const d = (r && typeof r.data === 'object' && r.data) || (r && typeof r === 'object' ? r : {}) || {};
       return { id: first(d._id, d.id), at: d.createdAt || '', way };
     },
-    // The record of that one message, as the import reads a conversation: it is added to the thread the ledger holds, in
-    // the name of the member who sent it. `to`: whom it went to, as an entity on the ledger.
+    // The record of that one message, as the import reads a conversation: it is added to the thread Mench holds, in
+    // the name of the member who sent it. `to`: whom it went to, as an entity on Mench.
     said(id, sent, { text: words, who, entity, to }) {
       const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
       rec.title = '';
@@ -447,7 +447,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     return out;
   }
   // Every conversation with its messages. Guesty gives those one conversation at a time, so they are asked for only where something may be
-  // missing: the ledger does not hold the conversation, or Guesty says it changed since all of them were last read whole and compared
+  // missing: Mench does not hold the conversation, or Guesty says it changed since all of them were last read whole and compared
   // (`ctx.proven`; two weeks back where nothing says when), and it was not asked for since that change. (To ask for each that is unread
   // there took thirteen thousand requests, most of a day.) Where its list names no times: those still in play (convLive), once in twenty
   // hours. (A message that is sent now comes by itself: Guesty calls.) When each was asked for is handed to the next server, and it goes on
@@ -876,7 +876,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
   };
 
-  // [the kind, as the entity that stands for it was born on the ledger; how it is counted, read whole, and shaped]. In the order a preview reads them.
+  // [the kind, as the entity that stands for it was born on Mench; how it is counted, read whole, and shaped]. In the order a preview reads them.
   const kinds = [
     { born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf },
     { born: 'Listings', read: async c => {
@@ -938,7 +938,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields',
     Reservations: id => 'https://app.guesty.com/reservations/' + encodeURIComponent(id) + '/summary' };
-  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, get steps() { return [Sx('SayOpenIntegrationsThenDeveloperToolsThenOAuthA5uto', "Open Integrations, then Developer tools, then OAuth applications"), Sx('SayPressNewApplicationNameItMenchAndSaveItGuest3ufq', "Press New application, name it {Mench} and save it. {Guesty} then shows two codes, the client secret only this once.")]; }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, looks, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, get steps() { return [Sx('SayOpenIntegrationsThenDeveloperToolsThenOAuthA5uto', "Open Integrations, then Developer tools, then OAuth applications"), Sx('SayPressNewApplicationNameItMenchAndSaveItGuest3ufq', "Press New application, name it {Mench} and save it. {Guesty} then shows two codes, the client secret only this once.")]; }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, looks, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows Mench
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

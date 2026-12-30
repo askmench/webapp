@@ -1,10 +1,10 @@
   /* ---------- staying current ----------
-     Every five seconds an open page asks the server for the ledger's pulse. When the pulse has moved, the page reads its
+     Every five seconds an open page asks the server for Mench's pulse. When the pulse has moved, the page reads its
      content again, and if the server now answers differently it shows the new reading in place. The reader keeps their
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'homefile', 'listingstudio', 'geniescorecard', 'gueststay', 'upsells', 'directrentals', 'mapping', 'listingeditor', 'listingtags', 'inventory', 'expenses', 'upcoming', 'reconciliation', 'hostreports', 'today', 'taskmapper', 'customfields', 'duplicatecontacts', 'pms', 'skills', 'loops']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'backgroundview', 'history', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'homefile', 'listingstudio', 'geniescorecard', 'gueststay', 'upsells', 'directrentals', 'mapping', 'listingeditor', 'listingtags', 'inventory', 'expenses', 'upcoming', 'reconciliation', 'hostreports', 'today', 'taskmapper', 'customfields', 'duplicatecontacts', 'pms', 'skills', 'loops']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = window.MENCH_PULSE || '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
@@ -30,11 +30,11 @@
     try {
       const p = await ask('/api/pulse');
       if (!p) return;
-      const did = (p.n || 0) !== nums.mark; if ((pulseSeen && p.v !== pulseSeen) || did) menuNums();      // the ledger moved, or its member did something on another device (page/menucount.js)
-      // What things are called and the menus and lists made of them (LEDGER) carry a mark; the pulse repeats the mark of the
+      const did = (p.n || 0) !== nums.mark; if ((pulseSeen && p.v !== pulseSeen) || did) menuNums();      // Mench moved, or its member did something on another device (page/menucount.js)
+      // What things are called and the menus and lists made of them (LEGEND) carry a mark; the pulse repeats the mark of the
       // server's reading. They are read again only when the two differ: an intent, a reply or a view moves the pulse and leaves
       // the mark as it is, so a page asks for its menus again when one of them changed and at no other time.
-      const named = !!p.l && p.l !== LEDGER.mark;
+      const named = !!p.l && p.l !== LEGEND.mark;
       if (!pulseSeen) { pulseSeen = p.v; if (!named) return; stale = true; }
       else if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; if (!pressed) for (const f of overs) f(); }
       else if (named || (did && route()[0] === 'messages')) stale = true;      // (what they read or marked as done on another device, the list of Messages says here too)
@@ -43,7 +43,7 @@
       const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), named || p.l === undefined ? ask('/api/legend?menus=1') : null]);      // (a server that says no mark is asked as before)
       if (mine !== turn) return;
       let frame = false, renamed = false;
-      if (legend && JSON.stringify(legend) !== JSON.stringify(LEDGER)) { LEDGER = legend; saidIn(); frame = renamed = true; }      // something the page names was renamed on the ledger
+      if (legend && JSON.stringify(legend) !== JSON.stringify(LEGEND)) { LEGEND = legend; saidIn(); frame = renamed = true; }      // something the page names was renamed on Mench
       if (site && JSON.stringify(site) !== siteSeen) {         // the site was renamed, or its logo or background changed
         siteSeen = JSON.stringify(site);
         const was = SITE.background;

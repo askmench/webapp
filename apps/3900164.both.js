@@ -1,13 +1,13 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). A field changed on both sides: on Mench, and in the connected app before the change made here was sent.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* Neither is written over the other by itself. Nothing is sent, the ledger takes what the app holds, and whoever changed it here is asked which of the two stands: a
+/* Neither is written over the other by itself. Nothing is sent, Mench takes what the app holds, and whoever changed it here is asked which of the two stands: a
    task of theirs, with the two values as its choices. The change waits meanwhile and says so (apps/3900164.changes.js): `both` is what the app holds in each field, `t` its task.
 
    What they choose is read after every choice a member makes (stepOn, server.js), as the choice on a request for a connector is. Mine: the change goes out, over what the
    app holds. The app's: that field is taken out of the change, and whatever else was changed with it still goes out. */
-const mench = require('../ledger');
-const ledgerOrder = require('../ledgerorder'), zones = require('../zones');
+const mench = require('../interactions');
+const listOrder = require('../listorder'), zones = require('../zones');
 const { say } = require('./3900164.pmsimport');
 const { NEXT, CHOOSE } = require('../ids');
 const Sx = require('../say');
@@ -44,7 +44,7 @@ module.exports = ({ q, write, changes, engine, entitiesSaid, task, send, moved, 
     const tag = String(intent || '').replace(/^#/, '').toLowerCase(); if (!me || me.viaKey || !at.pmschanges || !tag) return null;
     const ch = (await changes.open(q, at, { by: me.id, states: ['asks'] })).find(c => String(c.t || '').toLowerCase() === tag);
     const [p] = ch ? await mench.intents(q, { named: tag }, 'id') : [];
-    const options = p ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', ledgerOrder.LEADS('l')) : [];
+    const options = p ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', listOrder.LEADS('l')) : [];
     const [pick] = options.length ? await mench.links(q, { type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1) : [];
     if (!pick) return null;
     const mine = String(options[0].id) === String(pick.intent_out), left = chosen(ch, mine), own = { id: site.id }, conn = await conns(at, ch.c), more = Object.keys(left.set).length > 0;      // (by its place: the first of the two is their own)

@@ -1,7 +1,7 @@
 // App 3900242 on mench.com: Listings (@Listings), and its tab Mappings (@Mapping when it was born): what ties listings to one another.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* On the ledger each is an Include link from one listing to the other, as every link between two entities is. Its value says what ties them: an entity of the
+/* On Mench each is an Include link from one listing to the other, as every link between two entities is. Its value says what ties them: an entity of the
    list @ListingLinks, by its number (@123), which no rename changes. So one type of link holds every kind, and one more kind is one more entity on that list.
 
      @MirrorPricing    the second gets the prices of the first. Written by the connection that reads the pricing tool, and changed there alone
@@ -14,10 +14,10 @@
 
    Tied are the listings whose settings the member may change, whether Genie is on for them or not (settable in portfolio.js); a price and a calendar are shown of those it is on for. A multi-unit stands for its units: tied to another listing it brings
    them all, and tied by itself, which is a link to the first of them, it says that its units belong together. One that is tied to nothing is no home, only its units are. */
-const mench = require('../ledger');
-const together = require('../together'), { titles } = require('../ledgerorder');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID } = require('../ids');
+const mench = require('../interactions');
+const together = require('../together'), { titles } = require('../listorder');
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
+const { INCLUDE, REMOVAL } = require('../ids');
 const TIES = require('../numbers')({ most: 'ListingsTiedAtOnce' });
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const READ = { price: 'MirrorPricing', calendar: 'CalendarSync' }, MINE = { unit: 'SameRentalUnit' };      // what a connection says, and what a member does: by what the page calls each, as its menu does (apps/3900242.menus.js)
@@ -115,7 +115,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     for (const [a, ...rest] of [...falls.values()].map(s => [...s])) for (const b of rest) tie(a, b);
     for (const [a, ...rest] of homes) for (const b of rest) tie(a.id, b.id);
     if (gone.length || links.length) await together(pool, async run => { await mench.takeBack(run, site.id, me.id, gone); await mench.writeAll(run, site.id, me.id, links.map(l => ({ type: INCLUDE, entity_in: l.a, entity_out: l.b, value: '@' + says }))); });
-    return { ok: true, chains: gone.length + links.length };
+    return { ok: true, interactions: gone.length + links.length };
   }
   return { page, count, act };
 };

@@ -1,6 +1,6 @@
 // Tests for apps/3904529.js: how an email is read (who wrote it, to whom, its own words without the mail it quotes), how a thread
 // is shaped for the importer, and how Google is asked (sign-in address, tokens, renewal, new mail). Run: node apps/3904529.test.js
-// (Connecting a mailbox, its threads on the ledger and its new mail are checked against a database and a stand-in: e2e-l.)
+// (Connecting a mailbox, its threads on Mench and its new mail are checked against a database and a stand-in: e2e-l.)
 'use strict';
 const assert = require('assert');
 const gmailOf = require('./3904529');
@@ -125,7 +125,7 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
     // new mail: the threads since a second, each with the stamp the list gives it
     assert.deepStrictEqual(await g.poll.changed(c, 1765000000), [{ id: 't1', stamp: '10' }, { id: 't2', stamp: '20' }, { id: 't3', stamp: '30' }]);
     assert.strictEqual(g.poll.every, 60000);
-    // a preview counts and reads a few; an import reads each thread that the ledger does not hold as the list describes it
+    // a preview counts and reads a few; an import reads each thread that Mench does not hold as the list describes it
     const k = g.kinds[0], ctx = { account: { id: 'office@stays.test' }, since: 1765000000000, known: async (born, id, stamp) => (id === 't2' && stamp === '20' ? 'same' : 'new') };
     const pre = await k.read(c, ctx);
     assert.strictEqual(pre.total, 3); assert.strictEqual(pre.exact, true); assert.strictEqual(pre.sample.length, 2);

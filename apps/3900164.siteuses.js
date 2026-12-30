@@ -1,5 +1,5 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). The connection a site uses. A site's own texts, its
-// own email, its files and the GIFs of its intents each go through a connection made in Connectors, and the ledger says which:
+// own email, its files and the GIFs of its intents each go through a connection made in Connectors, and Mench says which:
 //
 //   a site uses a connection by following it     a Follow link from the site's own entity to the connection (entity_in the
 //                                                connection, entity_out the site), written by whoever may choose it: the same
@@ -9,18 +9,18 @@
 //   a site that follows none                     uses the one the home site follows: one press on mench.com serves every site
 //   what the link says (its value)               for Twilio, the number the site's texts go out from; blank, the account's
 //                                                first number that can text. Nothing for the others
-//   taking it back                               voids the follow, as unfollowing does; the site then uses the home site's,
+//   taking it back                               takes back the follow, as unfollowing does; the site then uses the home site's,
 //                                                and where there is none, what the server was set up with
 //
 // Only a follow written by whoever may choose what a site uses counts (@MayChooseSiteConnections, rights.js), at a connection one of them made that still
 // stands in Connectors (pms.ofApp): a connection that was removed serves nobody. This file reads and writes those links and nothing else; what
 // is sent through a connection is server.js's to say (the senders) and media.js's (the files).
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
 const Sx = require('../say');
 const { made } = require('../memory'), { may, refused } = require('../rights');
-const { FOLLOW, VOID } = require('../ids');
+const { FOLLOW, REMOVAL } = require('../ids');
 const N = Number;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;

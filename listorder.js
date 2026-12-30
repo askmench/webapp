@@ -1,10 +1,10 @@
 // @ts-check
 'use strict';
 const { REPLY } = require('./ids');
-// The order of a list on the ledger, written once for every reader.
+// The order of a list on Mench, written once for every reader.
 //
 // Every query that reads a list orders it with one of the two below, and nothing else orders by a link's number by hand
-// (ledgerorder.test.js reads every file to hold that): so the left menu, the Tasks menu and Drive stand in the order of the
+// (listorder.test.js reads every file to hold that): so the left menu, the Tasks menu and Drive stand in the order of the
 // followers of the entity they are drawn from.
 
 // What stands under an entity (its followers): first the ones numbered by hand, 1, 2, 3 ... (Sort followers writes those),

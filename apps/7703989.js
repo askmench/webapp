@@ -8,9 +8,9 @@
    ... If it's detecting anything, it's going to create a new task, and that new task should be assigned to the administrator
    of that project to deal with that unassigned."
 
-   On the ledger:
+   On Mench:
      @Unassigned      the list: each booking parked on a multi-unit is placed under it (an include link, written as whoever
-                      runs the check), and taken off (the link voided) once it is given a unit, cancelled, or over
+                      runs the check), and taken off (the link taken back) once it is given a unit, cancelled, or over
      a loop that references @Unassigned runs the check every time it runs (server.js, loopRun); its writer's
                       reservations are the ones looked through
      a task           one for each booking parked, given to the administrators of the space whose connection brought it
@@ -19,19 +19,19 @@
                       or its stay ends while parked
 
    The check, every run:
-     1. the writer's bookings, as the ledger holds them (Guesty tells Mench of a change within seconds, and every booking is
+     1. the writer's bookings, as Mench holds them (Guesty tells Mench of a change within seconds, and every booking is
         read whole every two hours): those still to come or under way that name a multi-unit and none of its units
      2. each of those, and each already on the list, is read again from Guesty now (pms.reread), so what the list says is
         what Guesty says at this moment, not what was last heard
      3. the list is set to what that shows, and the tasks follow */
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
 const Sx = require('../say');
 const { refused } = require('../rights');
 
 const N = Number;
-const { INCLUDE, VOID, MENTION, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, REMOVAL, MENTION, LISTED_INTENT: LISTED } = require('../ids');
 const READS = require('../numbers')({ most: 'ReservationsReadAgainAtOnce' });                                     // bookings read again from their PMS in one run, at the most
 // words that came from a PMS (a guest's name, a listing's), made inert: a sign before a name keeps a zero-width space after
 // it, so no word of theirs becomes a reference in a task

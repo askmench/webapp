@@ -7,7 +7,7 @@
      never told         how somebody is reached (an email, a phone), a door code, or any field a connection brought in besides the few named here
      nothing changes    there is no action here that writes
 
-   What each is for, and what it is given, is a skill of its own on the ledger, as it is of every other action (`is`: the hashtag it was born with). */
+   What each is for, and what it is given, is a skill of its own on Mench, as it is of every other action (`is`: the hashtag it was born with). */
 const Sx = require('./say');
 const warns = require('./warns');
 const { PmsError } = require('./apps/43017');

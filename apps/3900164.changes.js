@@ -1,4 +1,4 @@
-// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What a member changed of something a connection keeps, as it stands on the ledger until the connected app has it, and after.
+// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What a member changed of something a connection keeps, as it stands on Mench until the connected app has it, and after.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Every value that is changed is a link of its own, written by whoever changed it, from a list to the thing. So whoever may read it, a search or an AI model too, reads what is to become what. The value
@@ -17,7 +17,7 @@
 
    In the code a change is one object: { c: the connection, obj: the thing, by, state: 'waiting' | 'refused' | 'asks' | 'taken', s: sent and not read back, k: its part, set: { field: value }, from, both, e, t: the
    task, words }. A field goes by the word the model has for it, any other by @ and its number, a list by the word of its kind and what comes and goes, "+@123 -@456". */
-const mench = require('../ledger'), named = require('../named');
+const mench = require('../interactions'), named = require('../named');
 const { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, STATE = named({ waiting: 'ChangeWaits', sent: 'ChangeWasSent', refused: 'ChangeNotTaken', asks: 'ChangeAsksWhichStands', taken: 'ChangeTaken' }), LIST = named({ comes: 'ChangeAdds', goes: 'ChangeTakesOff' });
 const LISTS = ['PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange'], OPEN = ['waiting', 'refused', 'asks'];
@@ -79,7 +79,7 @@ module.exports = ({ engine }) => {
     return changesIn(await engine.ids(), at, [...rows, ...tasks].sort((a, b) => N(a.id) - N(b.id))).filter(ch => states.includes(ch.state) && (!conn || ch.c === N(conn)) && (!by || ch.by === N(by)));
   }
   /* Changes as they are from now on, each in the place of what stood of it: list = [{ now: a change, or nothing where there is none left to send, was: the changes it takes in }]. `still`: one that somebody changed
-     anew meanwhile is left alone, since the newer one holds what it held. Gives how many chains were written */
+     anew meanwhile is left alone, since the newer one holds what it held. Gives how many interactions were written */
   async function put(run, own, by, at, list, { still = false } = {}) {
     const linked = x => (x.was || []).flatMap(o => o.links), ids = [...new Set(list.flatMap(linked))], live = new Set((ids.length ? await mench.links(run, { id: ids }, 'l.id') : []).map(r => N(r.id)));
     const some = still ? list.filter(x => !linked(x).length || linked(x).some(id => live.has(id))) : list, gone = some.flatMap(linked).filter(id => live.has(id)), E = await engine.ids();

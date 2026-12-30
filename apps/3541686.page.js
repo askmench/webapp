@@ -237,7 +237,7 @@
   }
   // the column of the conversation drawn anew: where it was being read, it stays (a view that shows it at its end does that after this)
   function talkInto(right, html) { const y = right.scrollTop; right.innerHTML = msgSide.shown = html; if (y) right.scrollTop = y; }
-  // Messages read again as the ledger moves: the list keeps its place and what it has grown to, and the conversation beside
+  // Messages read again as Mench moves: the list keeps its place and what it has grown to, and the conversation beside
   // it is drawn again only where it now reads differently
   function msgPatch() {
     const cols = document.querySelector('#main .mcols'); if (!ME || !cols || !cols.querySelector('.mside .inlist')) return false;

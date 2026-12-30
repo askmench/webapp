@@ -16,14 +16,14 @@
 // a minute.
 //
 // What is handed to the agent in the end is not made here: it is a Mench API key (server.js, keyMake), written as the
-// member who allowed it, so every connection is a link on the ledger the member can see and end.
+// member who allowed it, so every connection is a link on Mench the member can see and end.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto'), dns = require('dns').promises, net = require('net'), https = require('https');
 
 class Refuse extends Error { constructor(code, say, status = 400) { super(say); this.code = code; this.say = say; this.status = status; } }
 
-const SCOPES = ['read', 'write'];                           // what a connection may do: the first two entries of the ledger's @APIScopes
+const SCOPES = ['read', 'write'];                           // what a connection may do: the first two entries of Mench's @APIScopes
 const MCP = '/mcp';
 const PATHS = { authorize: '/oauth/authorize', token: '/oauth/token', register: '/oauth/register', revoke: '/oauth/revoke',
   resource: '/.well-known/oauth-protected-resource', server: '/.well-known/oauth-authorization-server' };
@@ -33,7 +33,7 @@ const b64u = b => Buffer.from(b).toString('base64url'), sha = t => crypto.create
 const now = () => Math.floor(Date.now() / 1000);
 
 /* ---------- what the site says about itself ---------- */
-// `where` is the address the site was asked at (https://mench.com): every site on the ledger answers for itself.
+// `where` is the address the site was asked at (https://mench.com): every site on Mench answers for itself.
 const resourceOf = where => where + MCP;
 const serverMeta = where => ({
   issuer: where, authorization_endpoint: where + PATHS.authorize, token_endpoint: where + PATHS.token, registration_endpoint: where + PATHS.register, revocation_endpoint: where + PATHS.revoke,

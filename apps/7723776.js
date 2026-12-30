@@ -2,7 +2,7 @@
 'use strict';
 /* The context of any entity and of any intent, as an AI model is told it, and Optimize Context.
 
-   What brings which context, how far it goes and who may be told it is said in one place (context.js), and the ledger holds all of it.
+   What brings which context, how far it goes and who may be told it is said in one place (context.js), and Mench holds all of it.
    Nothing is kept here and nothing is chosen here: this shows what that one rule gives.
 
      an entity   what an intent that references it brings, in the very words a model is told; each intent of it, with the entities it references, who
@@ -18,13 +18,13 @@
    own key, on the model they choose; within their budget and guardrails (ai.aside); one question an intent; and what it took is written on
    the draft that came of it, an intent by that model limited to the member, referencing @OptimizeContext and the intent it rewrote. Only an intent
    the member wrote. The lines of it that begin with a reference are never sent and never changed. A new version is written only when the
-   member presses Save after reading it (pub.publish, edit): the one before stays on the ledger, voided. */
-const mench = require('../ledger');
+   member presses Save after reading it (pub.publish, edit): the one before stays on Mench, archived. */
+const mench = require('../interactions');
 const often = require('../often');
 const { made } = require('../memory');
 const { SAYS: ACTS } = require('../acts');                      // how what a model read through a connection references @PMSActions
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('../skills').reads({ RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const skill = require('../skills').reads({ RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as Mench has it
 const { idsOf, typedOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 
@@ -35,16 +35,16 @@ const MOST = require('../numbers')({ hour: 'ContextsRewrittenAnHour', text: 'Cha
   asText: 'CharactersOfAnEntityAsText', ask: 'CharactersInAQuestionToContext', read: 'CharactersReadToRewrite', say: 'CharactersAskedOfARewrite',
   out: 'CharactersInARewrittenIntent' });      // characters; `hour`: the intents a member has rewritten in an hour
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 const tokensOf = chars => Math.ceil(N(chars || 0) / 4);
 const cut = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t; };
-// a line of the ledger's: one that begins with a reference (a limit, a kind, a field and its value, an intent it leads to)
-const LEDGER_LINE = /^[ \t]*[-+!?:;.,|=_~^*]{0,2}[@#][A-Za-z0-9_]+(?![A-Za-z0-9_])/;
+// a line of Mench's: one that begins with a reference (a limit, a kind, a field and its value, an intent it leads to)
+const REF_LINE = /^[ \t]*[-+!?:;.,|=_~^*]{0,2}[@#][A-Za-z0-9_]+(?![A-Za-z0-9_])/;
 // An intent's words in two parts: what may be rewritten (its prose), and the lines that begin with a reference, kept as they are
 function split(text) {
-  const prose = [], ledger = [];
-  for (const line of String(text || '').replace(/\r\n?/g, '\n').split('\n')) (LEDGER_LINE.test(line) ? ledger : prose).push(line);
-  return { prose: prose.join('\n').replace(/\n{3,}/g, '\n\n').trim(), ledger: ledger.map(l => l.trimEnd()) };
+  const prose = [], refs = [];
+  for (const line of String(text || '').replace(/\r\n?/g, '\n').split('\n')) (REF_LINE.test(line) ? refs : prose).push(line);
+  return { prose: prose.join('\n').replace(/\n{3,}/g, '\n\n').trim(), refs: refs.map(l => l.trimEnd()) };
 }
 // the references a text makes, as their own words in lower case: '@handle' and '#hashtag'
 const refsOf = text => new Set((String(text || '').match(/(?<![A-Za-z0-9_@#\u2060])[@#][A-Za-z0-9_]+/g) || []).map(s => s.toLowerCase()));
@@ -56,7 +56,7 @@ function versionOf(raw, had) {
   let s = whole(raw).replace(/^\s*```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').trim();
   s = s.replace(/^BEGIN\s*\n/, '').replace(/\nEND\s*$/, '').trim();
   const qm = /^(["“])([\s\S]*)(["”])$/.exec(s); if (qm && !/["“”]/.test(qm[2])) s = qm[2].trim();
-  s = s.slice(0, MOST.out).split('\n').map(l => LEDGER_LINE.test(l) ? inert(l) : l).join('\n');      // a line of its own that begins with a reference would be the ledger's: never the model's
+  s = s.slice(0, MOST.out).split('\n').map(l => REF_LINE.test(l) ? inert(l) : l).join('\n');      // a line of its own that begins with a reference would be Mench's: never the model's
   return s.replace(/(?<![A-Za-z0-9_@#\u2060])([@#])([A-Za-z0-9_]+)/g, (m, sign, name) => had.has((sign + name).toLowerCase()) ? m : sign + WJ + name).trim();
 }
 
@@ -71,7 +71,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   const pressed = often(() => MOST.hour);                                 // the intents a member had rewritten this hour
   const entityOf = async (id, reader = 0) => { const [u] = await context.readEntities([N(id)], reader); return u ? { ...u, about: String(u.bio).split('\n')[0].slice(0, 400) } : null; };
   const shown = rows => rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '' }));
-  const titleOf = text => oneLine(String(text || '').split('\n').find(l => l.trim() && !LEDGER_LINE.test(l)) || String(text || '').split('\n')[0] || '', MOST.title).replace(/[@#]/g, '') || '-';
+  const titleOf = text => oneLine(String(text || '').split('\n').find(l => l.trim() && !REF_LINE.test(l)) || String(text || '').split('\n')[0] || '', MOST.title).replace(/[@#]/g, '') || '-';
   const EVERYONE = { open: true }, ALONE = me => ({ who: [N(me.id)], limits: '', stop: 0, far: false });      // the two readings a page shows: an answer everyone reads, and one its member alone reads
 
   // ---------- the page ----------
@@ -166,7 +166,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     const u = await find(typed), got = u ? await context.entity(u, { them: EVERYONE, room: MOST.asText, alone: (await context.parts([u.id])).has(u.id) }) : null; if (!got || !got.text) return null;      // (a part of the site, an AI model or a command, is told as what it is: the intents that name one ask it something)
     return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), got.text.replace(/\u2060/g, ''), Sx('SayEachEntityNamedHereHasATextOfItsOwnAtHandleM3nh7', "Each {entity} named here has a text of its own at {}/@Handle.md, and each {intent} at {}/Hashtag.md.", where, where)].filter(Boolean).join('\n\n') + '\n' };
   }
-  // what can be asked, as the ledger lists it today: the entities under @OptimizeContext that this code knows what to tell a model for
+  // what can be asked, as Mench lists it today: the entities under @OptimizeContext that this code knows what to tell a model for
   const optionsOf = async k => (await under(k.optimize)).filter(u => skill.about(u.id)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.about || u.bio || '').split('\n')[0] }));
 
   // ---------- what is added to it ----------
@@ -181,7 +181,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   }
 
   // ---------- what a member does ----------
-  // An intent of the member's own, as they read it: { row, text, prose, ledger }
+  // An intent of the member's own, as they read it: { row, text, prose, Mench }
   async function ownIntent(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
     const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await mench.intents(q, { named: t, body: mench.SOME }, 'id, hashtag, body, creator, version') : [];
@@ -211,7 +211,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
       title: Sx('Say53jh', "{}, {}: {}", au.name, asked, titleOf(src.text)), refs: [au.handle], more: ['#' + src.row.hashtag], reshape: raw => { version = versionOf(raw, had); return version; } });
     const now = refsOf(version), dropped = [...had].filter(r => !now.has(r));
     log('member ' + me.id + ' had #' + src.row.hashtag + ' rewritten (' + (opt ? '@' + opt.handle : 'in their own words') + ') as #' + made.hashtag);
-    return { ok: true, intent: src.row.hashtag, version: N(src.row.version), before: src.prose, after: version, kept: src.ledger, dropped, cut: Math.max(0, src.prose.length - MOST.read),
+    return { ok: true, intent: src.row.hashtag, version: N(src.row.version), before: src.prose, after: version, kept: src.refs, dropped, cut: Math.max(0, src.prose.length - MOST.read),
       draft: made.hashtag, by: made.by, chars: { before: src.prose.length, after: version.length } };
   }
   // A new version written: the words the member read and kept, then the lines of the intent that begin with a reference, as
@@ -223,12 +223,12 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     const words = String(body.text ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim();
     if (words.length < 2) throw new Say(Sx('SayTheNewVersionHasNoWords', "The new {version} has no words"));
     if (words.length > MOST.out + 2000) throw new Say(Sx('SayTheNewVersionIsTooLong', "The new {version} is too long"));
-    if (words.split('\n').some(l => LEDGER_LINE.test(l))) throw new Say(Sx('SayALineOfTheNewVersionBeginsWithAReferenceTheL0pfp', "A line of the new {version} begins with a reference. The lines that begin with one are the {intent}'s own and are kept as they are: start that line with a word"));
-    if (words === src.prose) return { ok: true, intent: src.row.hashtag, chains: 0, same: true };
-    const text = words + (src.ledger.length ? '\n' + src.ledger.join('\n') : '');
+    if (words.split('\n').some(l => REF_LINE.test(l))) throw new Say(Sx('SayALineOfTheNewVersionBeginsWithAReferenceTheL0pfp', "A line of the new {version} begins with a reference. The lines that begin with one are the {intent}'s own and are kept as they are: start that line with a word"));
+    if (words === src.prose) return { ok: true, intent: src.row.hashtag, interactions: 0, same: true };
+    const text = words + (src.refs.length ? '\n' + src.refs.join('\n') : '');
     const r = await pub.publish(pool, q, { site, me, text, edit: N(src.row.id) });
     log('member ' + me.id + ' kept a new version of #' + src.row.hashtag + ' from Optimize Context');
-    return { ok: true, intent: src.row.hashtag, chains: r && r.chains || 0 };
+    return { ok: true, intent: src.row.hashtag, interactions: r && r.interactions || 0 };
   }
   async function act(site, me, body) {
     onSite(me); body = body && typeof body === 'object' ? body : {};
@@ -237,8 +237,8 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     if (body.do === 'dropread') return dropRead(site, me, body);
     throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
   }
-  // Context as an entry of an entity's own menu, or of an intent's (id 0): its id, or 0 where the ledger lists none or the entity is a part of the site itself
+  // Context as an entry of an entity's own menu, or of an intent's (id 0): its id, or 0 where Mench lists none or the entity is a part of the site itself
   const tabOf = async id => { const k = await known(); return k.app && !(id && (await context.parts([id])).has(id)) ? k.app : 0; };
   return { page, act, answered, asText, find, tabOf, abouts, aboutId, split, MOST };
 };
-Object.assign(module.exports, { BORN, MOST, LEDGER_LINE, split, refsOf, versionOf, askFor, tokensOf });
+Object.assign(module.exports, { BORN, MOST, REF_LINE, split, refsOf, versionOf, askFor, tokensOf });

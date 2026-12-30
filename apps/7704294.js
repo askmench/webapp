@@ -38,17 +38,17 @@
                         no such link nothing is sent by itself: every reading waits for a person
        done             never set here. Only a person says a conversation is done (apps/3541686.js) */
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
 const often = require('../often'), together = require('../together');
-const ledgerOrder = require('../ledgerorder');
+const listOrder = require('../listorder');
 const { made } = require('../memory');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({
   AnswerAGuestFromOneSkill: { needs: 'facts, asked, skills', may: 'space, a placeholder', lists: { turns: 'gap?, guest?, who?, time?, words', 'wants?': 'number, name, says?, skill?' }, holds: ['"intent"', '"skill"', '"confidence"', '"reply"', '"person"'], both: true },
   TellGenieAboutAStay: { needs: 'property, facts of the property, stay, facts of the stay, no booking, far off', may: 'over, today', lists: { 'wrote?': 'when?, words' } },
   ShowGenieASkill: { needs: 'name, when, how', may: 'for this property' }
-});                                                            // what a model is told, as the ledger has it
+});                                                            // what a model is told, as Mench has it
 const crypto = require('crypto');
 const lang = require('../lang');                               // which language a text is in, told with no service asked
 const { inert, REF_LINE, appliesTo } = require('./7704290'), { spoken } = require('./3541686');
@@ -57,7 +57,7 @@ const { INCLUDE, LISTED_INTENT: LISTED, NEXT } = require('../ids');      // what
 const Wants = require('./7704294.wants');                      // what guests want, which skill answers each, and the facts
 
 const N = Number;
-const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells', good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', cost: 'AICostUSD' }, LATER = ['tells', 'good', 'bad', 'cost'];      // (LATER: the app works on a ledger that does not hold these yet)
+const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells', good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', cost: 'AICostUSD' }, LATER = ['tells', 'good', 'bad', 'cost'];      // (LATER: the app works on a Mench that does not hold these yet)
 const { MENTION, INCLUDES_ANY: ONLY } = require('../ids');
 // what a link of Genie AI's says, each an entity (named.js): how a reading stands, where one belongs, and who is told a custom field and of what it is one
 const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', edited: 'GenieAnswerChanged', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation', page: 'GenieGuestPage' });
@@ -71,7 +71,7 @@ const { genie: told } = require('../portfolio'), TIERS = told.TIERS;      // who
 const TELLS = named(told.AT), OF = named({ Listings: 'Listings', Reservations: 'Reservations' });
 const AGAIN = require('../numbers')({ times: 'TimesGenieLooksAgain', wait: ['SecondsBeforeGenieLooksAgain', 1000] });                      // a message that came while the listings were still being read is looked at again
 
-/* ---------- the rules: pure, no ledger ---------- */
+/* ---------- the rules: pure: no database ---------- */
 const one = (v, most) => String(v ?? '').replace(/[​⁠]/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
 // The skills as they are told, numbered: those written for this property first, then the rest. Each is told whole while there
 // is room (`room`, in characters), and by its name and its start after that: first the ones written for this property, then
@@ -150,7 +150,7 @@ const sends = (r, auto) => { if (!auto || !r.skill || !r.reply || r.person) retu
   return r.confidence >= Math.max(SURE.least, Math.min(auto.on ? N(auto.sure) || SURE.usual : Infinity, topic ? topic.sure : Infinity)); };
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
-/* ---------- the ledger ---------- */
+/* ---------- Mench ---------- */
 module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS = [], wants = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
   wants = wants || Wants({ q, pub, born, skills, limits: LIMITS, byWhom, log, tells: () => portfolio.genieTells() });
@@ -236,7 +236,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function readingsOf(ids) {
     const U = await entities(), out = new Map();
     if (!ids.length || !U.ready) return out;
-    for (const p of await mench.intents(q, { with: { u: 'creator' }, id: ids, body: mench.SOME }, `p.id, p.hashtag, p.body, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`))
+    for (const p of await mench.intents(q, { with: { u: 'creator' }, id: ids, body: mench.SOME }, `p.id, p.hashtag, p.body, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`))
       out.set(N(p.id), { tag: p.hashtag, time: p.time, by: { handle: p.handle, name: p.name }, asked: '', intent: '', skill: '', confidence: 0, reply: replyOf(p.body), where: '' });
     const fields = new Map([[U.asked, 'asked'], [U.intent, 'intent'], [U.skill, 'skill'], [U.sure, 'confidence'], [U.app, 'where']]);
     for (const l of await mench.links(q, { intent_in: [...out.keys()], entity_in: [...fields.keys()], type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'intent_in, entity_in, value', 'id')) {
@@ -276,7 +276,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     // (the switch is the link: switched off there is none, whoever switched it on)
     const is = w ? { entity_out: U.auto, entity_in: p.id, intent_in: N(w.id) } : { entity_in: U.auto, entity_out: p.id };
     await together(pool, async run => { const had = (await mench.links(run, w ? { type: LISTED, ...is, intent_out: mench.NONE } : { type: INCLUDE, ...is, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = on ? had.pop() : undefined;
-      await mench.takeBack(run, site.id, me.id, had); if (on) await mench.write(run, site.id, me.id, w ? LISTED : INCLUDE, { ...is, value: String(sure), voids: last }); });
+      await mench.takeBack(run, site.id, me.id, had); if (on) await mench.write(run, site.id, me.id, w ? LISTED : INCLUDE, { ...is, value: String(sure), replaces: last }); });
     log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + (w ? ' about #' + w.tag : '') + ' for space ' + p.id);
     return { ok: true, auto: await autoOf(p) };
   }
@@ -327,10 +327,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
     const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
-    // what it tells of itself, in every space: the fields the ledger lists, under the entity that says who is told
+    // what it tells of itself, in every space: the fields Mench lists, under the entity that says who is told
     const list = await portfolio.genieTells(), at = await born.idsOf(q, Object.values(told.AT)), names = new Map((await mench.entities(q, { id: Object.values(at) }, 'id, handle')).map(r => [N(r.id), r.handle]));
     const always = told.TIERS.map(tier => ({ tier, handle: names.get(N(at[told.AT[tier].toLowerCase()])) || '', fields: list.filter(x => x.tier === tier).map(x => x.name) }));
-    return { ok: true, can: !!p.runs, ready: !!(await entities()).tells, always, near: told.near, sets: may(me, 'MayPlaceEntities'), fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
+    return { ok: true, can: !!p.runs, ready: !!(await entities()).tells, always, near: told.near, sets: may(me, 'MayPlaceEntities'), fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || listOrder.names(a.name, b.name)) };
   }
   // POST { do: 'tell', space, field: its entity's handle, tier: anyone | confirmed | near | off, confirmed }
   async function setTell(site, me, body = {}) {
@@ -344,7 +344,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose {a custom field} of this {space}'s {connections}"));
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
     await together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: U.tells, alone: true, entity_out: p.id, num: f.id }, 'l.id', 'l.id')).map(r => N(r.id)), last = tier === 'off' ? undefined : had.pop();
-      await mench.takeBack(run, site.id, me.id, had); if (tier !== 'off') await mench.write(run, site.id, me.id, INCLUDE, { entity_in: U.tells, entity_out: p.id, num: f.id, value: TELLS.say(tier, OF[f.of]), voids: last }); });
+      await mench.takeBack(run, site.id, me.id, had); if (tier !== 'off') await mench.write(run, site.id, me.id, INCLUDE, { entity_in: U.tells, entity_out: p.id, num: f.id, value: TELLS.say(tier, OF[f.of]), replaces: last }); });
     toldKept.delete(p.id);
     log('[genie] member ' + me.id + ' has @' + f.handle + ' told to ' + (tier === 'off' ? 'nobody' : tier) + ' in space ' + p.id);
     return { ok: true, field: f.handle, tier };

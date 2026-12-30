@@ -1,5 +1,5 @@
-  /* AI Edit (aiedit.js): from an intent's dropdown, for a member who connected an AI model. The window asks what to do (one of the
-     ledger's options, words of the member's own, or both), which of their models write, up to three side by side, and whether the
+  /* AI Edit (aiedit.js): from an intent's dropdown, for a member who connected an AI model. The window asks what to do (one of
+     Mench's options, words of the member's own, or both), which of their models write, up to three side by side, and whether the
      intents inside the intent are written again with it. Nothing is asked of a model until they press.
      What came back stands beside the intent, part by part (page/changes.js): each changed part is chosen by a press on the words that
      are better, the intent's own or one model's, and what did not change is only shown. From there the member goes on ("now shorter"),

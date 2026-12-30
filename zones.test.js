@@ -24,14 +24,14 @@ test('a name nobody knows is no zone', () => {
   assert.strictEqual(zones.dayIn('Nowhere/Land', at('2026-12-25T23:00:00Z')), '2026-12-25', 'and is read as UTC, not as a mistake');
 });
 test('a space goes by its own word, else by that of the one above it, else by the site\'s; a home by its own, else by a space\'s', async () => {
-  // the ledger: @SpaceTimeZone (50) under @PlatformDefault with the site's, and over the two spaces that say one, one of them a name nobody knows
+  // Mench: @SpaceTimeZone (50) under @PlatformDefault with the site's, and over the two spaces that say one, one of them a name nobody knows
   const row = (list, id, handle, value) => ({ list, id, handle, name: handle, cover: '', bio: '', value, born: handle.toLowerCase() });
   const q = async (sql, args) => /AS born, c\.id/.test(sql) ? [{ born: 'spacetimezone', id: 50, live: true }] : /l\.entity_in AS list/.test(sql) ? [row(6404, 11064, 'PerPage', '20'), row(6404, 50, 'SpaceTimeZone', VAN), row(50, 2, 'USA', LA), row(50, 5, 'Camp', 'Black Rock')].filter(r => args[0].includes(r.list)) : /FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? [{ id: 50, handle: 'SpaceTimeZone', name: '', cover: '', bio: '' }] : [];
   memory.use(null); spaces.stub([{ id: 1, handle: 'Company' }, { id: 2, handle: 'USA', up: 1 }, { id: 3, handle: 'CleanLA', up: 2 }, { id: 4, handle: 'Canada', up: 1 }, { id: 5, handle: 'Camp' }]);
   const z = await zones.now(q); assert.deepStrictEqual([1, 2, 3, 4, 5, 99].map(id => [z.of(id), z.from(id)]), [[VAN, 0], [LA, 2], [LA, 2], [VAN, 0], [VAN, 0], [VAN, 0]]);
   assert.deepStrictEqual([z.site, z.own(2), z.own(3)], [VAN, LA, '']);
   assert.deepStrictEqual([z.home('America/Cancun', [3]), z.home('', [1, 3]), z.home(undefined, [4]), z.home('Nowhere/Land', [3]), z.home('')], ['America/Cancun', LA, VAN, LA, VAN]);
-  assert.strictEqual((await zones.now(async () => [])).site, 'UTC', 'a ledger that says nothing: the world\'s own clock'); spaces.stub();
+  assert.strictEqual((await zones.now(async () => [])).site, 'UTC', 'a Mench that says nothing: the world\'s own clock'); spaces.stub();
   zones.stub({ site: LA, own: { 7: VAN }, up: { 8: 7 } }); assert.deepStrictEqual([(await zones.now(null)).of(8), (await zones.now(null)).of(9)], [VAN, LA]); zones.stub();
 });
 test('today is asked in one word: the site\'s, or that of a space', async () => {

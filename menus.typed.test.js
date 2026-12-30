@@ -1,5 +1,4 @@
-// No list of choices is typed in the page (menus.js). and on the 22nd, 1:07 am: "Nothing should be hard-coded in the code,
-// and everything should be visible on-chain."
+// No list of choices is typed in the page (menus.js): nothing is hard-coded, and everything can be seen on Mench.
 //
 // The page is read with a parser, as the one program its parts make, and this fails where a list a person chooses or reads
 // from is written out in it: a list of [key, "Name"] pairs, a table of { key: "Name" }, or two and more <option>, <th>,
@@ -13,7 +12,7 @@ const SAY = new Set(['Tx', 'Hx', 'Mx']);
 // a name: a text with no value put into it (one with a value in it is a sentence about something)
 const name = n => n && n.type === 'CallExpression' && n.callee.type === 'Identifier' && SAY.has(n.callee.name) && n.arguments.length === 2 && n.arguments[1].type === 'Literal' ? String(n.arguments[1].value) : null;
 const flat = n => n.type === 'BinaryExpression' && n.operator === '+' ? [...flat(n.left), ...flat(n.right)] : n.type === 'ParenthesizedExpression' ? flat(n.expression) : [n];
-// what a chain of strings says, in order: the text of a string, and { name } for a name; what is chosen between is read whole
+// what an interaction of strings says, in order: the text of a string, and { name } for a name; what is chosen between is read whole
 const said = n => flat(n).flatMap(o => o.type === 'Literal' ? [String(o.value)] : name(o) !== null ? [{ name: name(o) }] : o.type === 'ConditionalExpression' ? [...said(o.consequent), ...said(o.alternate)] : o.type === 'LogicalExpression' ? said(o.right) : ['\u0001']);
 const ROW = { option: /<option[^>]*>$/, 'column of a table': /<th[^>]*>$/, 'line of a list of facts': /<dt[^>]*>$/, tab: /role="tab"[^>]*>(<[^>]*>)*$/ };
 
@@ -46,6 +45,6 @@ test('the check sees a list written out, in each of the shapes one is written in
 });
 test('no list a person chooses or reads from is typed in the page', () => {
   const found = typed(pageparts.code()).map(x => ({ ...x, ...pageparts.where(x.line) }));
-  assert.deepStrictEqual(found.map(x => x.file + ':' + x.line + ' ' + x.what + ': ' + x.names.join(', ')), [], 'declare it as a menu, so it is a list of entities on the ledger (https://mench.com/MakeAMenuAListOfEntities)');
+  assert.deepStrictEqual(found.map(x => x.file + ':' + x.line + ' ' + x.what + ': ' + x.names.join(', ')), [], 'declare it as a menu, so it is a list of entities on Mench (https://mench.com/MakeAMenuAListOfEntities)');
 });
 console.log('menus.typed: ' + passed + ' tests passed');

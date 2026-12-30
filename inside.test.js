@@ -7,9 +7,9 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 const tree = (page, only, other) => ({ notesinside: { kids: [['page', page], ['only', only], ['else', other]].map(([key, c]) => ({ key, kids: [{ key: c }] })) } });
 
 (async () => {
-  await test('the rule is the ledger\'s: each place holds the choice that counts there', () => {
+  await test('the rule is Mench\'s: each place holds the choice that counts there', () => {
     assert.deepStrictEqual(inside.ruleOf(tree('closed', 'closed', 'open')), { page: 'closed', only: 'closed', else: 'open' });
-    assert.deepStrictEqual(inside.ruleOf({}), { page: 'open', only: 'open', else: 'closed' }, 'where the ledger does not say');
+    assert.deepStrictEqual(inside.ruleOf({}), { page: 'open', only: 'open', else: 'closed' }, 'where Mench does not say');
     assert.deepStrictEqual(inside.ruleOf({ notesinside: { kids: [{ key: 'page', kids: [] }, { key: 'somewhere', kids: [{ key: 'open' }] }] } }), { page: 'open', only: 'open', else: 'closed' });
   });
   await test('open where it is read, a line each where it is passed by, and a walk one step at a time', () => {
@@ -20,7 +20,7 @@ const tree = (page, only, other) => ({ notesinside: { kids: [['page', page], ['o
     assert.strictEqual(inside.howOf('else', { said: 'open', starts: true }, rule), 'open', 'an intent\'s writer has the last word, for a walk too');
   });
 
-  // a ledger of made-up rows: intent 1 leads on to 2 … 9, intent 2 to 3 and back to 1; 9 is kept from this reader; 3 is by somebody else; 4 is a title alone
+  // a Mench of made-up rows: intent 1 leads on to 2 … 9, intent 2 to 3 and back to 1; 9 is kept from this reader; 3 is by somebody else; 4 is a title alone
   const by = id => (id === 3 ? 200 : 100), leads = { 1: [2, 3, 4, 5, 6, 7, 8, 9], 2: [3, 1] };
   const make = (me, rule = tree('open', 'open', 'closed'), said = {}) => { const asked = [];
     const it = inside({ pub: { TITLE_PLAIN: () => 'the_title', lookup: async () => ({ un: new Map([[200, { handle: 'Ana', name: 'Ana' }]]) }), named: t => t }, legend: async () => ({ tree: rule }), idsOf: async () => ({ notesopen: 11, notesclosed: 12 }), T: { next: 4228, mention: 31835, startEntity: 4235 }, LIMITS: [], OPEN: 'true', CARD: 'p.*', TITLE: x => x, reader: () => me,

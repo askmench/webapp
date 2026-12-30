@@ -4,7 +4,7 @@
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 const make = require('./7704294');
 const { catalogue, factsText, askFor, readAnswer, settled, replyOf, sends, STANDS, WHERE, TELLS, OF, MOST, SURE, FRESH } = make, { treeOf, answering } = require('./7704294.wants');
-// what a model is told is on the ledger: here each skill stands in as the bare list of what it holds, and the one a catalogue is made of as a form of its size
+// what a model is told is on Mench: here each skill stands in as the bare list of what it holds, and the one a catalogue is made of as a form of its size
 const S = require('../skills'); S.stub(); S.put('ShowGenieASkill', '{{name}}{{if for this property}} (for this property){{end}}\n{{if when}}\nWhen: {{when}}\n{{end}}\n{{how}}');
 let passed = 0; const waiting = [];
 const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; }));
@@ -106,10 +106,10 @@ t('the words of a reading: what follows its title, without the lines that only r
   assert.strictEqual(replyOf('Genie AI: wants a late checkout\nHi Ana,\n\nuntil 1 pm it is free.\n@GenieGuestReplies\n_@Shervin @AskedWithOwnKey\n;@GuestyCanada\n@GenieAI thread:500\n@InputTokens 1200'), 'Hi Ana,\n\nuntil 1 pm it is free.');
 });
 
-/* ---------- the ledger, as a small stand-in ---------- */
+/* ---------- Mench, as a small stand-in ---------- */
 class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18, GenieDraftWasGood: 19, GenieDraftWasNotGood: 20, AICostUSD: 21 };
-const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, VOID = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
+const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, REMOVAL = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [], held: [] };
   const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
@@ -122,7 +122,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     items: [{ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { type: 'act', kind: 'log', said: 'A line of the log' }, { type: 'msg', tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
   const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
-    const wrote = writes(sql, args, c => { const old = links.findIndex(l => l.id === c.voids); if (old >= 0) links.splice(old, 1); if (c.type !== VOID) links.push({ id: ++next, creator: c.by, ...c }); return ++next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
+    const wrote = writes(sql, args, c => { const old = links.findIndex(l => l.id === c.replaces); if (old >= 0) links.splice(old, 1); if (c.type !== REMOVAL) links.push({ id: ++next, creator: c.by, ...c }); return ++next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
     if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
     if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [u] : []; }
     if (/SELECT id FROM mench\.entities u WHERE u\.handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
@@ -360,7 +360,7 @@ t('whoever runs the space says who is told each custom field of its connections;
   const other = world({ runs: false });
   await refused(other.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only whoever runs Superhost Management decides what Genie AI tells a guest/);
   const { always, ...rest } = await other.a.tells(SITE, ME, { space: 'Superhost' }); assert.deepStrictEqual(rest, { ok: true, can: false, ready: true, near: 3, sets: false, fields: [] });
-  assert.deepStrictEqual(always.map(x => [x.tier, x.fields]), [['anyone', ['Title']], ['confirmed', []], ['near', ['Key Code']]], 'and what is told in every space, as the ledger lists it');
+  assert.deepStrictEqual(always.map(x => [x.tier, x.fields]), [['anyone', ['Title']], ['confirmed', []], ['near', ['Key Code']]], 'and what is told in every space, as Mench lists it');
   const none = world(); none.noFields = true; assert.deepStrictEqual((await none.a.tells(SITE, ME, { space: 'Superhost' })).fields, [], 'a member the list is not open to');
 });
 t('only whoever runs the space switches sending by itself, with how sure, and turning it on is confirmed', async () => {

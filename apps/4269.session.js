@@ -3,7 +3,7 @@
 // A sign-in, kept: the cookie that says who somebody is on one site, and signing out of that site on every device.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const crypto = require('crypto');
 const together = require('../together'), born = require('../born'), pub = require('../publish');
 const { made } = require('../memory');
@@ -11,7 +11,7 @@ const { made } = require('../memory');
                    holds it is signed in until its time is over, or until they sign out everywhere.
    mench_known     who signed in from this browser before, signed too. It opens nothing. It only says that somebody who asks for a code is no
                    stranger to the account, so that what strangers ask for it does not count against them (apps/4269.js).
-   Signing out everywhere is one link of the ledger, from @SignedOutEverywhere to the member, written by them on that site: every session begun
+   Signing out everywhere is one link of Mench, from @SignedOutEverywhere to the member, written by them on that site: every session begun
    on it before that link was written is over. The other sites of Mench go on as they are. */
 const DAY = 86400000, KEPT = '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=';
 const gone = (/** @type {string} */ name) => name + '=' + KEPT + '0; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
@@ -21,8 +21,8 @@ const cookiesOf = (/** @type {any} */ req) => String((req && req.headers && req.
 
 /** @param {{ admins: Set<number>, kept: Mench.Query, pool: any, q: Mench.Query, sign: (text: string) => Promise<string>, given?: (id: number) => Promise<any>, letIn?: (id: number, begun: { since: number }) => Promise<boolean>, now?: () => number }} at */
 module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn = async () => true, now = Date.now }) => {
-  // How long a sign-in lasts is the ledger's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
-  // cookie for 400 days at the most, and without a number on the ledger it is 30.
+  // How long a sign-in lasts is Mench's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
+  // cookie for 400 days at the most, and without a number on Mench it is 30.
   const days = () => made('how long a sign-in lasts', async () => {
     const id = await born.idOf(q, 'LoginCookieExpiryDays');
     const [r] = id ? await mench.links(q, { entity_out: id, entity_in: mench.SOME, alone: true, value: { match: '^[0-9]{1,4}$' } }, 'value', 'id DESC', 1) : [];
@@ -63,7 +63,7 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
   async function everywhere(site, me) {
     const field = await born.idOf(q, 'SignedOutEverywhere'); if (!field) return false;
     await together(pool, async run => { const was = await last(run, me.id, site.id);
-      await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: field, entity_out: me.id, voids: was && was.id }); });
+      await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: field, entity_out: me.id, replaces: was && was.id }); });
     return true;
   }
   return { begin, known, knows, who, over, everywhere, out: [gone('mench_session'), gone('mench_back')] };

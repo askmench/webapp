@@ -1,10 +1,10 @@
 // App 5736771 on mench.com: Intent (@Intent, born @Post).
 // Everything the page of an intent shows: its words, the intents inside it, where it leads next, and each kind of link it has.
 'use strict';
-const mench = require('../ledger'); const { may } = require('../rights');
-const conversation = require('../conversation'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const mench = require('../interactions'); const { may } = require('../rights');
+const conversation = require('../conversation'), leftmenu = require('../leftmenu'), listOrder = require('../listorder'), pub = require('../publish');
 
-module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
+module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named, present, q, quiet,
   opens, readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
@@ -28,18 +28,18 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
     const [card] = quick ? [null] : await present([p], { embeds: tab === INSIDE_LINES ? 'lines' : tab === INSIDE_ALL ? 'all' : 'page' });
     if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the intent alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
-    const nexts = quick ? [] : await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: T.next, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`, ledgerOrder.LEADS('l'));
+    const nexts = quick ? [] : await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: T.next, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`, listOrder.LEADS('l'));
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, all]);
     const storyMark = await story.mark().catch(() => 0), marks = (await mench.links(q, { intent_in: p.id, type: T.mention, entity_in: [T.single, T.multi, T.text, T.required, T.startEntity, INVOICE, storyMark || 0] }, 'entity_in')).map(x => Number(x.entity_in));
     const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
     const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || all), shown = await present(open);
-    // The intent's own menu, as the ledger lays it out (@IntentMenu): its entries, in its order, under their own names.
+    // The intent's own menu, as Mench lays it out (@IntentMenu): its entries, in its order, under their own names.
     //   @Replies "Replies"      the intents that link to this one (its author, and whoever may read private values)
     //   @References "References"   the intents this one links to, in the order its author gave them
     //   @Mentions              the entities it references, with what each reference says
     //   @Views                 what people did on it (its author, and whoever may read private values)
     //   @Context               what an AI model is told when an intent leads to it, and what a question in it brings
-    // An entry with nothing in it is not offered; the one that opens first is the ledger's to say (@IntentLoadingOrder).
+    // An entry with nothing in it is not offered; the one that opens first is Mench's to say (@IntentLoadingOrder).
     const typeTree = await typesNow();
     const every = Number(p.creator) === mine || may(me, 'MayReadPrivateValues'), set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
     const shut = !p.open && !p.granted && Number(p.creator) !== mine && !opens();      // a limited intent whose words this request does not open (an administrator's key): what its links say is kept back
@@ -52,32 +52,32 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     const CTX = every ? '' : ` AND (l.intent_out IS NULL OR l.intent_out = l.intent_in OR EXISTS (SELECT 1 FROM mench.intents x WHERE x.id = l.intent_out AND (${OPEN.replace('p.id', 'x.id').replace('$L', '$3')} OR x.creator = ${Number(mine)} OR ${GRANTED('x', mine)})))`;
     const KNOWN = {
       // `some`: the types of this entry that everyone who can open the intent may read. The rest is its author's, and for whoever may read private values.
-      [LEDGER.replies]: { shape: 'replies', some: social.PUBLIC_REPLIES, types: () => listed(LEDGER.replies), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND ${MAY}${QUIET}`, at: 'l.id' },
-      [LEDGER.references]: { open: true, shape: 'references', types: () => listed(LEDGER.references), from: `mench.links l JOIN mench.intents b ON b.id = l.intent_out WHERE l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [LEGEND.replies]: { shape: 'replies', some: social.PUBLIC_REPLIES, types: () => listed(LEGEND.replies), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND ${MAY}${QUIET}`, at: 'l.id' },
+      [LEGEND.references]: { open: true, shape: 'references', types: () => listed(LEGEND.references), from: `mench.links l JOIN mench.intents b ON b.id = l.intent_out WHERE l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.entities u ON u.id = coalesce(l.entity_in, l.creator) WHERE l.intent_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' } };
     // its Context, which the page asks for when it is opened (apps/7723776.js)
     const ctx = quick || shut ? 0 : await context.tabOf(0); if (ctx) KNOWN[ctx] = { open: true, shape: 'context', types: () => [] };
-    // Every entry is open to whoever can open the intent, with the types the ledger hides (@HiddenTransaction) left out; its
+    // Every entry is open to whoever can open the intent, with the types Mench hides (@HiddenLinks) left out; its
     // author and whoever may read private values read all of it.
     // a copy of each entry for this request: the list itself is shared by every request, and two pages read at once must
     // not write their own intent, types or arguments onto the same entry (a page could then be given another's list)
-    const menu = (await under(LEDGER.intentMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
+    const menu = (await under(LEGEND.intentMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
     const counts = {};
     for (const e of menu) {
       const k = KNOWN[e.id];
       e.types = await k.types();
       e.hidden = e.types.filter(t => HIDE.has(t));
-      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === LEDGER.references && marks.includes(T.startEntity)));      // (the steps of a walk are met one at a time: inside.js)
+      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === LEGEND.references && marks.includes(T.startEntity)));      // (the steps of a walk are met one at a time: inside.js)
       e.args = [p.id, e.types, LIMITS]; counts[e.id] = e.id === ctx ? null : await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
     }
     const tabs = menu.filter(e => counts[e.id] === null || counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));
     if (quick) return { tabs };
-    // an entry is asked for by the handle it has on the ledger today; the names older addresses used still lead to the entry they became
-    const OLD = { refs: LEDGER.references, by: LEDGER.replies, activity: K.views }, asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
+    // an entry is asked for by the handle it has on Mench today; the names older addresses used still lead to the entry they became
+    const OLD = { refs: LEGEND.references, by: LEGEND.replies, activity: K.views }, asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
     const paging = /^(o?\d{1,18})$/.test(before || '');
-    const order = (await under(LEDGER.intentOrder)).map(x => x.id), first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
+    const order = (await under(LEGEND.intentOrder)).map(x => x.id), first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
     const now = tabs.find(isAsked) || first;
     const list = { tab: now ? now.key : '', first: first ? first.key : '', shape: '', rows: [], intents: [], more: null, only: null, types: [] };
     if (now && now.id === ctx) list.shape = 'context'; else if (now) {
@@ -89,17 +89,17 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
       list.only = pick;
       const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
       const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND l.id < ${before}` : '');
-      const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.LEADS('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
+      const ORDER = k.byNum ? `ORDER BY ${listOrder.LEADS('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
       const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
       // a value on a link is the member's own (what they answered, a name they gave): read by its author and whoever may read private values
-      const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
+      const TIME = `(SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
       if (k.shape === 'replies') {                           // the intents that answer this one, as the intents they are, newest first
         list.intents = (await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: counts[now.id] === 1 ? 'only' : 'else' })).map(c => ({ ...c, pinned: false, only: counts[now.id] === 1 || undefined }));
       } else if (k.shape === 'references') {
         // an intent this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
         const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${all ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
         const names = await lookup(rows.filter(r => r.may).map(r => r.title)), bare = await leftmenu.viewless(q, 'intent', rows.map(r => r.intent));
-        list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, view: bare.has(Number(r.intent)) ? false : undefined, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.intent }));      // stored: how the ledger keeps the reference
+        list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, view: bare.has(Number(r.intent)) ? false : undefined, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.intent }));      // stored: how Mench keeps the reference
       } else if (k.shape === 'mentions') {
         list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args))
           .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', hidden: shut && !!r.value || undefined, value: plain(r.value), stored: '@' + r.uid }));
@@ -123,7 +123,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     const flow = await ai.flow.card(site, me, p.id).catch(() => null) || undefined;      // a workflow (workflow.js): its steps, and for its writer its latest runs
     const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // an intent that asks for a signature: whether this reader signed, and for who manages it how many did (apps/7660434.js)
     const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under an intent: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
-    const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger
+    const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from Mench
     const agreed = await agree.of(me, p.id, { ranking, mine: !!mine && Number(p.creator) === mine }).catch(e => { console.error('[agree] the answers to an intent were not laid side by side: ' + quiet(e)); return null; }) || undefined;      // what several models answered, side by side (agree.js)
     const told = storyMark && marks.includes(storyMark) ? await story.of(me, p.id).catch(e => { console.error('[story] what articles say was not laid side by side: ' + quiet(e)); return undefined; }) : undefined;      // a story: what several articles say, side by side (apps/7722704.story.js)
     // who follows this hashtag, and whether this reader does (follow a #topic as a person)

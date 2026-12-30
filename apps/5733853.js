@@ -9,7 +9,7 @@
 //                      for it, one an administrator made (@BillingAccount). No other is ever charged through: an account
 //                      may be connected to read what guests paid (Reconciliation), and that money is another business's.
 //                      Without one, Billing shows what is owed and asks for Stripe to be connected; cards wait
-//   a card             is entered on Stripe's own page and kept there. The ledger holds the order the cards are tried in
+//   a card             is entered on Stripe's own page and kept there. Mench holds the order the cards are tried in
 //                      (@BillingCards: the default first, then the backups) and the id of the company's customer
 //                      (@StripeCustomer): each says so of the company (listed.js), its number the Stripe connection, and both are
 //                      private values
@@ -31,10 +31,10 @@
 //                      what was invoiced since is charged by itself. One whose cards were all refused is tried again some days
 //                      later (@DaysUntilChargedAgain), a few times
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
-const { INCLUDE, VOID, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
-const ledgerOrder = require('../ledgerorder');
+const { INCLUDE, REMOVAL, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
+const listOrder = require('../listorder');
 const Sx = require('../say');
 const B = require('./5733853.billing'), drawn = require('./5733853.pdf');
 const MAY = require('../numbers')({ details: 'CharactersOfBillingDetails', again: 'DaysUntilChargedAgain' });
@@ -45,11 +45,11 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   const { Say } = pub, N = Number;
   const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'BillingPaymentCard', 'BillingPaymentAtStripe', 'BillingPaymentSaid', 'GenieCommissionRate'], FACTS = { BillingPaymentCard: 'card', BillingPaymentAtStripe: 'pi', BillingPaymentSaid: 'said' };
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
-  const add = async (run, site, by, type, slots) => await mench.write(run, site, by, type, { entity_in: slots.entity_in || null, entity_out: slots.entity_out || null, intent_in: slots.intent_in || null, num: slots.num, value: slots.value, voids: slots.voids || null });
+  const add = async (run, site, by, type, slots) => await mench.write(run, site, by, type, { entity_in: slots.entity_in || null, entity_out: slots.entity_out || null, intent_in: slots.intent_in || null, num: slots.num, value: slots.value, replaces: slots.replaces || null });
   const write = async work => { const out = await together(pool, work);
   moved(); return out; };
 
-  // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property (null where it says none, and then nothing is owed); and the switch, by the number of its link under @GenieBilling
+  // the settings on Mench: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property (null where it says none, and then nothing is owed); and the switch, by the number of its link under @GenieBilling
   async function settings(K) {
     const [on] = K.GenieBilling ? await mench.links(q, { with: { c: 'id' }, entity_in: K.GenieBilling, type: INCLUDE, entity_out: K.GenieAutoCharge, alone: true }, 'l.num, c.time', 'l.id DESC', 1) : [];
     // (the newest link that places it with a value: under Talk To Genie, as the registry wrote it; the site's entity is not
@@ -70,7 +70,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   const saidOf = (what, company, sc) => mench.links(lastOf, { type: INCLUDE, entity_in: what, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id');
   const customerOf = async (K, company, sc) => { const r = await saidOf(K.StripeCustomer, company, sc); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
   const orderOf = async (K, company, sc) => { const r = await saidOf(K.BillingCards, company, sc); return r ? { link: N(r.id), list: String(r.value || '').split('\n').filter(Boolean) } : { link: 0, list: [] }; };
-  const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await add(run, site, me.id, INCLUDE, { entity_in: K.BillingCards, entity_out: company, num: sc, value: list.join('\n'), voids: had.link || null }); });
+  const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await add(run, site, me.id, INCLUDE, { entity_in: K.BillingCards, entity_out: company, num: sc, value: list.join('\n'), replaces: had.link || null }); });
 
   const COMPANY = `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`, cleanOf = h => String(h || '').replace(/^[@#]/, '');
   // The companies a member reads, each by its entity: those of the connections they read
@@ -83,7 +83,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // The invoices of a company, newest first, each with what was paid: [{ intent, tag, month, currency, amount, state, paid, card, said, tries, last }]
   async function invoicesOf(K, company) {
     if (!K.GenieInvoice) return [];
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
     // every try, in its order, with what stands right after it
     const tries = new Map(), of = new Map([[K.BillingPayment, 'state'], ...Object.entries(FACTS).map(([h, k]) => [K[h], k])]);
     for (const l of rows.length ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: [...of.keys()].filter(Boolean), intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
@@ -125,7 +125,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     const owing = new Set(book.months.flatMap(m => m.props.filter(x => sumOf(x.fee) >= 0.005).map(x => x.id)));
     out.props = book.props.filter(p => p.on || owing.has(p.id))      // one on for a few minutes and off again, owing nothing in any of the three months, is not listed
       .map(p => { const r = row(p.id); return { h: p.h, title: p.title, kind: p.kind, rate: B.rateOf(set.rates), via: p.via, multi: p.multi || undefined, on: p.on, since: p.intervals.length ? new Date(p.intervals[p.intervals.length - 1][0]).toISOString() : '', share: r ? Math.round(r.share * 1000) / 1000 : 0, income: r ? r.income : {}, fee: r ? r.fee : {} }; })
-      .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || ledgerOrder.titles(a.title, b.title));
+      .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || listOrder.titles(a.title, b.title));
     // its cards, as Stripe holds them, in the order they are tried
     const cus = st && st.client ? await customerOf(K, co.id, sc) : null;
     if (cus && cus.id) try {
@@ -135,7 +135,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     } catch (e) { out.cardsWhy = e && e.message ? String(e.message).slice(0, 200) : Sx('SayStripeCouldNotBeAskedForTheCards', "{Stripe} could not be asked for the cards"); }
     return out;
   }
-  // for whoever may manage the billing: every company whose invoices are on the ledger, with what is unpaid
+  // for whoever may manage the billing: every company whose invoices are on Mench, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
     const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
@@ -219,7 +219,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     if (!body.company && (!may(me, 'MayManageBilling') || me.viaKey)) throw new pub.Say(refused());
     const K = await ids(), of = body.company ? (await asMember(me, body.company, false)).co.id : K.GenieBilling, had = await said(K.BillingDetails, of);
     const text = String(body.text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('\n'); if (text.length > MAY.details) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", MAY.details));
-    if (text !== (had ? had.value : '')) await write(run => text ? add(run, site.id, me.id, INCLUDE, { entity_in: K.BillingDetails, entity_out: of, value: text, voids: had && N(had.id) }) : mench.takeBack(run, site.id, me.id, [N(had.id)]));
+    if (text !== (had ? had.value : '')) await write(run => text ? add(run, site.id, me.id, INCLUDE, { entity_in: K.BillingDetails, entity_out: of, value: text, replaces: had && N(had.id) }) : mench.takeBack(run, site.id, me.id, [N(had.id)]));
     return { ok: true };
   }
   async function asMember(me, handle, charges = true) {      // `charges`: what is asked for needs Stripe
@@ -310,7 +310,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     if (body.auto !== undefined) {
       if (body.auto === true && body.confirmed !== true) throw new Say(Sx('SayTurningAutomaticChargingOnHasToBeConfirmed', "Turning automatic charging on has to be confirmed"));
       await write(async run => {
-        for (const l of await mench.links(run, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, type: INCLUDE, alone: true }, 'id')) await add(run, site.id, me.id, VOID, { voids: N(l.id) });
+        for (const l of await mench.links(run, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, type: INCLUDE, alone: true }, 'id')) await add(run, site.id, me.id, REMOVAL, { replaces: N(l.id) });
         await add(run, site.id, me.id, INCLUDE, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, num: body.auto === true ? 1 : 0 });
       });
       log('[billing] automatic charging was turned ' + (body.auto === true ? 'on' : 'off') + ' by member ' + me.id);
@@ -335,7 +335,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     try {
       const last = await lastMonth(), K = await ids(), gid = doneFor === last || !K.GenieInvoice ? 0 : N(await born.idOf(q, 'GenieActivated').catch(() => 0));
       if (gid) {
-        const who = (await mench.chains(q, { entity_in: gid, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT creator')).map(r => N(r.creator)); let waiting = false;
+        const who = (await mench.interactions(q, { entity_in: gid, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT creator')).map(r => N(r.creator)); let waiting = false;
         for (const id of who) if ((await makeFor(site, { id }, last).catch(e => { log('[billing] invoices were not made as member ' + id + ': ' + String(e && e.message).slice(0, 160)); return { waiting: true }; })).waiting) waiting = true;
         if (!waiting) doneFor = last;
       }
@@ -355,7 +355,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
       }
     }
   }
-  // the menu's number: the invoices of the companies this member reads that are still to be paid, read from the ledger alone
+  // the menu's number: the invoices of the companies this member reads that are still to be paid, read from Mench alone
   async function unpaid(me) {
     if (!me) return 0;
     const K = await ids(), cos = [...new Set((await pms.readable(me).catch(() => [])).map(c => N(c.company)).filter(Boolean))];

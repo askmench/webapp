@@ -20,10 +20,10 @@
    the devices to tell, are told to their member alone, where they are asked for; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
    member has looked at needs no such link: a message is seen when a View Intent of it is written (page/inview.js), and the number
    beside Messages is counted by that. */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const together = require('./together');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID } = require('./ids'), phone$ = /** @type {any} */ (require('./apps/3541686.phone'));
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const { INCLUDE, REMOVAL } = require('./ids'), phone$ = /** @type {any} */ (require('./apps/3541686.phone'));
 const N = Number, WIDE = ['tasks', 'messages'], FOLDS = ['menu', ...WIDE.flatMap(k => [k + '.wide', k + '.slim']), 'messages.spaces', 'messages.people'];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
 const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(e) && !/[\s<>&"']/.test(e);
@@ -81,13 +81,13 @@ module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
   async function keep(site, me, what, given) {
     const k = Object.hasOwn(KEEPS, what) ? KEEPS[what] : null, id = k ? (await fields()).get(what) : 0;
     if (!k) throw new Say(Sx('SayUnknownAction', "Unknown action"));
-    if (!id) return { ok: true, chains: 0 };                  // a ledger that does not hold its entity yet: nothing is kept
+    if (!id) return { ok: true, interactions: 0 };                  // a Mench that does not hold its entity yet: nothing is kept
     return together(pool, async run => {
       const rows = await had(run, [id], me.id), last = rows[rows.length - 1], value = k.write(given, String((last || {}).value || ''), tidy);
       const stands = value === null ? !rows.length : rows.length === 1 && String(last.value || '') === value;
       if (!stands) await mench.takeBack(run, site.id, me.id, rows.map(l => l.id));
       if (!stands && value !== null) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: id, entity_out: me.id, value: value || null });
-      return { ok: true, chains: stands ? 0 : rows.length + (value === null ? 0 : 1) };
+      return { ok: true, interactions: stands ? 0 : rows.length + (value === null ? 0 : 1) };
     }).catch(e => { throw e instanceof RangeError ? new Say(e.message) : e; });
   }
   return { of, phone, value, keep };

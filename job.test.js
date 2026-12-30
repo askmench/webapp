@@ -1,10 +1,10 @@
 'use strict';
 const { SAID } = require('./tally');      // what stands beside whoever asked
-// A job (job.js): what it may cost and how it stands, and, on a real ledger, its plan, its steps one after the other, a stop, a word on the way, the limit and a server that stops
+// A job (job.js): what it may cost and how it stands, and, on a real database, its plan, its steps one after the other, a stop, a word on the way, the limit and a server that stops
 const test = require('node:test'), assert = require('node:assert');
 const J = require('./job');
 
-if (process.env.MENCH_TEST_PG) test('on a real ledger: nothing before a yes, then each step once, and the end once', () => whole(process.env.MENCH_TEST_PG));
+if (process.env.MENCH_TEST_PG) test('on a real database: nothing before a yes, then each step once, and the end once', () => whole(process.env.MENCH_TEST_PG));
 
 test('what a link says of a job: the most it may cost, and why it waits', () => {
   assert.deepStrictEqual(['3', '0.5 you stopped it', '', null, 'none'].map(J.valueOf), [{ limit: 3, why: '' }, { limit: 0.5, why: 'you stopped it' }, { limit: 0, why: '' }, { limit: 0, why: '' }, { limit: 0, why: '' }]);

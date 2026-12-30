@@ -9,9 +9,9 @@ test('no question to the database runs without a limit (18 to 22 December 2026: 
   const pools = [...server.matchAll(/new Pool\(\{([^}]*)\}\)/g)].map(m => m[1]); assert.ok(pools.length >= 5);
   for (const p of pools) { const m = /statement_timeout: (\w+)/.exec(p); assert.ok(m, 'this pool has no limit: ' + p.trim()); const ms = Number(m[1]) || Number((new RegExp('\\b' + m[1] + ' = (\\d+)').exec(server) || [])[1]); assert.ok(ms > 0 && ms <= 300000, 'five minutes at the most: ' + p.trim()); }
   // whoever needs longer says so where it is needed, and nobody else
-  const freed = files.filter(f => /statement_timeout = 0/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'))).map(f => f.replace(/\\/g, '/')).sort(); assert.deepStrictEqual(freed, ['apps/5705313.js', 'db/keep.js', 'db/measure.js'], 'reading the whole ledger, a fork, an index');
+  const freed = files.filter(f => /statement_timeout = 0/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'))).map(f => f.replace(/\\/g, '/')).sort(); assert.deepStrictEqual(freed, ['apps/5705313.js', 'db/keep.js', 'db/measure.js'], 'reading all of Mench, a fork, an index');
 });
-test('the newest link between two entities is found among the few there are, never by walking the ledger back from its end', () => {
+test('the newest link between two entities is found among the few there are, never by walking Mench back from its end', () => {
   const P = /`(SELECT(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?FROM mench\.links(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?ORDER BY (?:\w+\.)?id(?: \+ 0)?) DESC LIMIT 1`/g, wrong = [];
   for (const f of files) for (const m of fs.readFileSync(path.join(__dirname, f), 'utf8').matchAll(P)) {
     let flat = m[1], was = ''; while (was !== flat) { was = flat; flat = flat.replace(/\((?!\$\d)(?:[^()]|\$\{[^}]*\})*\)/g, '~'); }      // what the outer question asks

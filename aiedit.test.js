@@ -1,13 +1,13 @@
 // AI Edit (aiedit.js): what a model is told, what comes back made safe, whose instructions can be asked for, and what is done with a
-// member's press. No database and no model: the ledger and the AI are stood in for. Run: node aiedit.test.js
+// member's press. No database and no model: Mench and the AI are stood in for. Run: node aiedit.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const skills = require('./skills'), spaces = require('./spaces');
-require('./born').idsOf = async () => ({ aiedit: 100, skill: 200 });      // the entities it reads, on a ledger that is stood in for
+require('./born').idsOf = async () => ({ aiedit: 100, skill: 200 });      // the entities it reads, on a Mench that is stood in for
 spaces.of = async me => ({ opens: new Set(me.id === 7 ? [40] : []) }); spaces.ran = async () => who => who === 9; spaces.held = () => ({ byId: new Map([[40, { name: 'Crew' }]]) });
 const A = require('./aiedit'), V = require('./versions');
-skills.stub();                                               // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
+skills.stub();                                               // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 skills.put(101, 'Shorten it.'); skills.put(102, 'Fold these in: {{replies}}');
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } })());

@@ -5,12 +5,12 @@
    Each case has one task, however often it fails: a line of it references @TestCases, and says which case by the handle it goes by. The task is finished by itself once
    the case has passed for as long as all has to be well (@MinutesBeforeAllIsWell), and set to Pending again when the case fails anew. One that somebody cancelled is left
    as it is. When more fail at once than are told one by one (@FailuresThatAreToldAgain) that is one trouble, and one task. */
-const mench = require('../ledger'), { MENTION } = require('../ids'), N = Number;
+const mench = require('../interactions'), { MENTION } = require('../ids'), N = Number;
 const Sx = require('../say');
 const TELLS = require('../numbers')({ well: ['MinutesBeforeAllIsWell', 60000], many: 'FailuresThatAreToldAgain' });
 const inert = (/** @type {any} */ v) => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');      // what a case found is words: nothing in it is a reference
 
-/** app(): @TestCases as the ledger has it, { id, handle }. who(): the handles of whoever may run them. tasks: the app Tasks (3897375.js)
+/** app(): @TestCases as Mench has it, { id, handle }. who(): the handles of whoever may run them. tasks: the app Tasks (3897375.js)
     @param {{ q: Mench.Query, app: () => Promise<any>, who: () => Promise<string[]>, tasks: any, log?: (line: string) => void, now?: () => number }} x */
 module.exports = ({ q, app, who, tasks, log = () => {}, now = Date.now }) => {
   const well = /** @type {Map<string, number>} */ (new Map());      // a case that has a task open → since when it has not failed

@@ -8,7 +8,7 @@
 //
 // There is one table of what can be done here, and it is not in this file: every tool is an endpoint of the API
 // (apps/3901682.js), carried out the same way as a request to /api/v1, as the member the key belongs to. A tool's title and
-// description are the name and the description the ledger gives that endpoint's entity, so renaming one there renames the
+// description are the name and the description Mench gives that endpoint's entity, so renaming one there renames the
 // tool. This file says only what each tool is called, and speaks the protocol.
 //
 // Two forms of the protocol are answered at the same address. From its revision of 2026-07-28 a request stands alone:
@@ -16,8 +16,8 @@
 // `initialize`. Which one a request is in is read from the request itself, so nothing is remembered between requests
 // and no session is ever given out.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('./skills').reads({ UseMenchFromAnotherApp: { needs: 'site, member, address', may: 'ai models' } });      // what an agent is told as it connects, as the ledger has it
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const skill = require('./skills').reads({ UseMenchFromAnotherApp: { needs: 'site, member, address', may: 'ai models' } });      // what an agent is told as it connects, as Mench has it
 const apiv1 = require('./apps/3901682'), { mayAll } = require('./rights');
 
 const MODERN = ['2026-07-28'], LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], SUPPORTED = [...MODERN, ...LEGACY];
@@ -25,7 +25,7 @@ const META = { version: 'io.modelcontextprotocol/protocolVersion', client: 'io.m
 const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, header: -32020, version: -32022 };
 
 // the endpoint, by the handle its entity was born with → what the tool is called. An endpoint not named here is not a tool.
-const TOOLS = { APIMe: 'whoami', APILedger: 'mench_numbers', APITypes: 'list_marks', APISearch: 'search', APIFeed: 'read_feed', APIReadPost: 'read_intent', APIPostSource: 'read_intent_source',
+const TOOLS = { APIMe: 'whoami', APINumbers: 'mench_numbers', APITypes: 'list_marks', APISearch: 'search', APIFeed: 'read_feed', APIReadPost: 'read_intent', APIPostSource: 'read_intent_source',
   APIPostTree: 'read_sequence', APIPostList: 'read_intent_list', APIReadUser: 'read_entity', APIUserList: 'read_entity_list', APIWritePost: 'publish_intent', APIReply: 'reply_to_intent', APIEditPost: 'edit_intent',
   APIRemovePost: 'remove_intent', APILike: 'like_intent', APISave: 'save_intent', APIFollow: 'follow_entity', APICreateUser: 'create_entity', APIEditUser: 'edit_entity', APIRemoveUser: 'remove_entity',
   APILink: 'place_entity', APIUnlink: 'unlink_entities', APIContext: 'get_context', APIRemember: 'remember', APISignIn: 'ask_to_sign_in',
@@ -39,7 +39,7 @@ const removes = e => e.method === 'DELETE' || toggles(e);
 // administrator's key made as Administrator (a connection an agent signed in for never is).
 const allowed = (e, me) => e.needs === 'none' || e.needs === 'read' || (e.needs === 'write' && me.scope !== 'read') || (e.needs === 'admin' && mayAll(me));
 
-// One tool, as the protocol lists it. `named` gives what the ledger calls the endpoint's entity today.
+// One tool, as the protocol lists it. `named` gives what Mench calls the endpoint's entity today.
 function toolOf(e, named) {
   const u = named(e.key), props = {}, required = [];
   for (const p of e.params) { props[p.name] = { type: 'string', description: p.about() }; if (p.required) required.push(p.name); }
@@ -49,7 +49,7 @@ function toolOf(e, named) {
     inputSchema: { type: 'object', properties: props, ...(required.length ? { required } : {}), additionalProperties: false },
     annotations: { title: u.name, readOnlyHint: !write, destructiveHint: write && removes(e), idempotentHint: !write || toggles(e) || e.method === 'PATCH', openWorldHint: write && !QUIET.has(e.key) } };
 }
-// The tools a key may use, in the order the ledger lists the endpoints.
+// The tools a key may use, in the order Mench lists the endpoints.
 const toolsFor = (named, me) => apiv1.ordered(apiv1.ENDPOINTS.filter(e => TOOLS[e.key] && allowed(e, me)), named, e => e.key).map(e => toolOf(e, named));
 
 // What a call asks for, sorted into what the endpoint takes: the parts of its address, what follows the ?, and its body.

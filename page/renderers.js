@@ -8,9 +8,9 @@
   const num = x => COMPACT[1].format(x || 0), shortNum = x => COMPACT[x >= 1e4 && x < 1e6 ? 0 : 1].format(x || 0);
   // a sum in US dollars, as the reader's own language writes one: short, $217K, and to the dollar
   const [shortUSD, wholeUSD] = [{ notation: 'compact', maximumSignificantDigits: 3, currencyDisplay: 'narrowSymbol' }, { minimumFractionDigits: 0, maximumFractionDigits: 0 }].map(how => { let f; try { f = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', ...how }); } catch (e) { f = { format: v => '$' + num(v) }; } return x => f.format(x || 0); });      // (an older browser knows no short sign)
-  // Is this entity an organisation? The ledger says (LEDGER.orgs: the entities placed under a kind of @OrganizationTypes), by handle.
+  // Is this entity an organisation? Mench says (LEGEND.orgs: the entities placed under a kind of @OrganizationTypes), by handle.
   let orgsOf = null, orgSet = new Set();
-  const isOrg = u => { if (orgsOf !== LEDGER.orgs) { orgsOf = LEDGER.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.entity || '').toLowerCase(); return !!h && orgSet.has(h); };
+  const isOrg = u => { if (orgsOf !== LEGEND.orgs) { orgsOf = LEGEND.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.entity || '').toLowerCase(); return !!h && orgSet.has(h); };
   // The picture of a person, an entity or a site: an image, an icon, an emoji, or failing those a first letter. An
   // organisation's is square, everyone else's round: the one view serves both, and the shape says which it is.
   const avatar = (u, size = '') => {
@@ -26,8 +26,8 @@
   /* Whoever keeps a picture learns from its address that the intent was opened, by whom it was asked for, and whatever words were put
      in the address: an AI model that a web page took over could send out what it was told that way. So a line that is the address
      of a picture or a video loads by itself only where Mench keeps the file, or a connector made for pictures lends it
-     (LEDGER.pics, from the server). Any other waits for a press, and says whose it is. */
-  const picOurs = u => { try { const { hostname: h } = new URL(u); return h === location.hostname || (LEDGER.pics || []).some(p => p.includes('/') ? u.startsWith(p) : h === p || h.endsWith('.' + p)); } catch (e) { return false; } };
+     (LEGEND.pics, from the server). Any other waits for a press, and says whose it is. */
+  const picOurs = u => { try { const { hostname: h } = new URL(u); return h === location.hostname || (LEGEND.pics || []).some(p => p.includes('/') ? u.startsWith(p) : h === p || h.endsWith('.' + p)); } catch (e) { return false; } };
   const picHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   const picWaits = u => '<p class="picwait"><button type="button" class="btn small line" data-picwait="' + esc(u) + '" title="' + esc(u.slice(0, 300)) + '">' + icon(isVideo(u) ? 'film' : 'image') + ' '
     + (isVideo(u) ? Hx('SayShowTheVideoFrom6oxd', "Show the video from {}", esc(picHost(u))) : Hx('SayShowThePictureFrom9fo6', "Show the picture from {}", esc(picHost(u)))) + '</button></p>';
@@ -36,7 +36,7 @@
     e.preventDefault(); e.stopPropagation();
     const u = b.dataset.picwait; b.closest('.picwait').outerHTML = mediaBlock([{ url: u, kind: isVideo(u) ? 'video' : 'photo', handle: '', says: '', out: true }]);
   }, true);
-  // The photos and videos of an intent, where the intent references them: each is an entity on the ledger (older intents hold a
+  // The photos and videos of an intent, where the intent references them: each is an entity on Mench (older intents hold a
   // file's address on a line instead). Referenced one after another, they stand together like this; with words between
   // them, each stands where it is referenced. One is shown whole. Two, three or four stand beside each other, cropped to
   // fit: two side by side, three as one tall and two stacked, four as two rows. More than four show the first four, the

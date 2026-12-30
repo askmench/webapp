@@ -11,7 +11,7 @@ assert.deepStrictEqual([loop.says({ turns: 2 }), loop.says({ turns: 2.1 }), loop
 assert.deepStrictEqual(warns.of('NothingOfOurs').says({ past: 9 }), []); assert.strictEqual(warns.of('NothingOfOurs').first('late', 'past'), null);
 
 (async () => {
-  // as the ledger says them: one rule changed, one that says something nobody knows, and one by somebody whose rules do not hold
+  // as Mench says them: one rule changed, one that says something nobody knows, and one by somebody whose rules do not hold
   const ids = {}; [warns.KIND, ...warns.ABOUT, ...Object.values(MENUS.AttentionMeasures), ...Object.values(MENUS.AttentionSays)].filter(h => h !== 'server').forEach((h, i) => { ids[h] = 100 + i; });
   const lines = [[1, 'tasks', null], [1, 'DaysPastDue', '>= 3'], [1, 'IsLate', null], [2, 'Licenses', null], [2, 'DaysUntilALicenseExpires', 'soon'], [2, 'EndsSoon', null]];
   const q = async (sql, args) => (/AS born/.test(sql) || /lower\(/.test(sql) && args.some(a => Array.isArray(a) && a.some(x => String(x).toLowerCase() === 'attentionrules')) ? Object.entries(ids).map(([h, id]) => ({ id, born: h.toLowerCase() }))

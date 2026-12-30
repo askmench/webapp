@@ -1,4 +1,4 @@
-// Who an email is from: the address a site keeps on the ledger, and what happens when Amazon SES has not verified it.
+// Who an email is from: the address a site keeps on Mench, and what happens when Amazon SES has not verified it.
 // Every address here is made up. Run with: node mail.test.js
 'use strict';
 const assert = require('assert');
@@ -7,7 +7,7 @@ const mail = require('./mail');
 let n = 0;
 const test = async (name, f) => { await f(); n++; };
 const HOME = 1, CAMP = 2;
-// what the ledger lists under @EmailUs: each site, with the value of the link that places it there
+// what Mench lists under @EmailUs: each site, with the value of the link that places it there
 const listed = [{ id: HOME, value: 'support@home.example' }, { id: CAMP, value: 'Support@Camp.example' }, { id: 3, value: 'Call us instead' }, { id: 4, value: 'a@b.example\r\nBcc: x@y.example' }];
 // a stand-in for SES: it sends only from the addresses it has verified, and says which one it refused
 const ses = (verified, sent) => async from => {
@@ -28,7 +28,7 @@ const ses = (verified, sent) => async from => {
     assert.strictEqual(mail.sender({ id: 3, name: 'X' }, listed, HOME, '').address, 'support@home.example');
     assert.strictEqual(mail.sender({ id: 4, name: 'X' }, listed, HOME, '').address, 'support@home.example');
   });
-  await test('with nothing on the ledger the default is the one the environment gives', () => {
+  await test('with nothing on Mench the default is the one the environment gives', () => {
     assert.strictEqual(mail.sender({ id: CAMP, name: 'Camp' }, [], HOME, 'set@env.example').address, 'set@env.example');
   });
   await test('a name is written in plain letters only, without what would break the line', () => {

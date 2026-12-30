@@ -1,10 +1,10 @@
-// Custom Agents with Agent Notebooks (apps/7694826.js): the rules that need no ledger. With a scratch PostgreSQL database named in
-// MENCH_TEST_PG: what an agent may use and spend, who may ask it, and the notebook of a loop, on a real ledger.
+// Custom Agents with Agent Notebooks (apps/7694826.js): the rules that need no database. With a scratch PostgreSQL database named in
+// MENCH_TEST_PG: what an agent may use and spend, who may ask it, and the notebook of a loop, on a real database.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert');
 const A = require('./7694826');
-require('../skills').stub();                                   // what a model is told is on the ledger; here each skill is the bare list of what it holds
+require('../skills').stub();                                   // what a model is told is on Mench; here each skill is the bare list of what it holds
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
@@ -30,11 +30,11 @@ test('a notebook as it is kept, and a name as it is taken', () => {
   assert.ok(A.nameOf('x'.repeat(200)).length === A.MOST.name);
 });
 
-// On a real ledger. The AI models, the words of an intent and the member's connections are stood in for
+// On a real database. The AI models, the words of an intent and the member's connections are stood in for
 async function whole(url) {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), spaces = require('../spaces'), born = require('../born'), N = Number;
   const pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, U = {}; class Say extends Error {} class Refuse extends Error {}
-  const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [site.id, by, type, c.entity_in || null, c.entity_out || null, c.num || null, c.value ?? null, c.voids || null]))[0].id);
+  const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_replaces => $8) AS id`, [site.id, by, type, c.entity_in || null, c.entity_out || null, c.num || null, c.value ?? null, c.replaces || null]))[0].id);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
     for (const h of ['Shervin', 'Bob', 'Cy', 'MENCH', 'CustomAgents', 'AgentModel', 'AgentNotebooks', 'AgentConnections', 'AIAgentBudget', 'PMSConnections', 'Workspaces', 'SubTeam', 'Active', 'Crew', 'Night', 'Mail', 'Books', 'ChatGPT', 'Claude']) U[h] = N((await q(`SELECT mench.append(12274, $2, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h, U.Shervin || 12274]))[0].id);      // each made by Shervin, the teams among them too
@@ -52,8 +52,8 @@ async function whole(url) {
     assert.strictEqual((await does(sh, { do: 'new', name: 'Reviewer', about: 'Reads contracts.' })).agent, 'Reviewer');
     // the connections it may use
     assert.strictEqual(await m.usesOf(await agent(sh)), null, 'whichever its member may, until its maker chooses');
-    assert.strictEqual((await does(sh, { do: 'uses', only: true, connections: ['Mail', 'Nobodys'] })).chains, 2); assert.deepStrictEqual([...await m.usesOf(await agent(sh))], [U.Mail], 'the one chosen, and none its maker does not have');
-    assert.strictEqual((await does(sh, { do: 'uses', only: true, connections: ['Mail'] })).chains, 0, 'said twice, nothing is written');
+    assert.strictEqual((await does(sh, { do: 'uses', only: true, connections: ['Mail', 'Nobodys'] })).interactions, 2); assert.deepStrictEqual([...await m.usesOf(await agent(sh))], [U.Mail], 'the one chosen, and none its maker does not have');
+    assert.strictEqual((await does(sh, { do: 'uses', only: true, connections: ['Mail'] })).interactions, 0, 'said twice, nothing is written');
     await does(sh, { do: 'uses', only: true, connections: [] }); assert.strictEqual((await m.usesOf(await agent(sh))).size, 0, 'none at all');
     await does(sh, { do: 'uses', only: false }); assert.strictEqual(await m.usesOf(await agent(sh)), null);
     // what it may spend
@@ -68,7 +68,7 @@ async function whole(url) {
     await does(sh, { do: 'space', space: 'Crew', on: false }); assert.ok(!(await agent(bob)), 'shared no more');
     // the notebook of a loop: one where it asks one AI, whoever answers; one each where it asks several
     const loop = await keep(sh.id, 'What is new?'), apps = ['ChatGPT', 'Claude'].map(h => ({ id: U[h], handle: h })), run = async (h, said, o) => { const b = await m.loopBook(sh, loop.id, U[h], o); if (b.on) await m.loopKeep(site, sh, loop, U[h], said, { app: { handle: h } }, { was: b.text, among: o.among }); return b; };
-    assert.deepStrictEqual(await run('ChatGPT', 'one', { among: 1 }), { on: false, text: '' }); await m.loopAct(site, sh, loop, { on: true }, apps); assert.strictEqual((await m.loopAct(site, sh, loop, { on: true }, apps)).chains, 0);
+    assert.deepStrictEqual(await run('ChatGPT', 'one', { among: 1 }), { on: false, text: '' }); await m.loopAct(site, sh, loop, { on: true }, apps); assert.strictEqual((await m.loopAct(site, sh, loop, { on: true }, apps)).interactions, 0);
     assert.strictEqual((await run('ChatGPT', 'one', { among: 1 })).text, ''); assert.strictEqual((await run('Claude', 'two', { among: 1 })).text, 'one', 'another that answers goes on from what the last one wrote'); assert.strictEqual((await run('ChatGPT', 'three', { among: 1 })).text, 'two');
     assert.deepStrictEqual((await m.loopBooks(sh, [loop.id])).get(loop.id).books.map(b => [b.app, b.text]), [[U.ChatGPT, 'three']], 'one notebook');
     assert.strictEqual((await run('Claude', 'four', { among: 2 })).text, ''); assert.strictEqual((await run('ChatGPT', 'five', { among: 2 })).text, 'three'); assert.strictEqual((await run('Claude', 'four', { among: 2 })).text, 'four', 'of several, each its own');
@@ -79,4 +79,4 @@ async function whole(url) {
     passed++;
   } finally { spaces.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
-(process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => { if (!process.exitCode) console.log('customagents: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a ledger)')); }).catch(e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
+(process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => { if (!process.exitCode) console.log('customagents: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a Mench)')); }).catch(e => { console.error('FAILED: on a real database\n', e); process.exitCode = 1; });

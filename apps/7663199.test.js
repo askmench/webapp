@@ -1,4 +1,4 @@
-// Tests for apps/7663199.js: what a member brings in from another AI service, as the ledger's own grammar reads it. Run: node apps/7663199.test.js
+// Tests for apps/7663199.js: what a member brings in from another AI service, as Mench's own grammar reads it. Run: node apps/7663199.test.js
 // The words here are made up. What matters most is checked against the engine itself: that nothing in a message from
 // outside is read as a reference, and that the line which limits an intent to its member always is.
 'use strict';
@@ -67,16 +67,16 @@ test('a mark says the kind, which conversation, and when it began', () => {
   assert.strictEqual(M.markRead('chatgpt 99'), null); assert.strictEqual(M.markRead(''), null);
 });
 test('the words of an intent that was written here: an answer without the lines that account for it, a question without the agent it names', () => {
-  assert.strictEqual(M.heldWords('What is a ledger?\n@Claude\n;@Shervin', true), 'What is a ledger?');
-  assert.strictEqual(M.heldWords('@Claude what is a ledger?\nmore\n@Claude and this too', true), 'what is a ledger?\nmore\nand this too', 'a line that opens with the agent keeps its words');
-  assert.strictEqual(M.heldWords('A ledger keeps every change\nIt adds, never edits. @Shervin built one.\n+#Asked\n#Idea\n@Shervin @AskedWithOwnKey\n@InputTokens 1300', false), 'A ledger keeps every change\nIt adds, never edits. @Shervin built one.');
+  assert.strictEqual(M.heldWords('What is a Mench?\n@Claude\n;@Shervin', true), 'What is a Mench?');
+  assert.strictEqual(M.heldWords('@Claude what is a Mench?\nmore\n@Claude and this too', true), 'what is a Mench?\nmore\nand this too', 'a line that opens with the agent keeps its words');
+  assert.strictEqual(M.heldWords('A Mench keeps every change\nIt adds, never edits. @Shervin built one.\n+#Asked\n#Idea\n@Shervin @AskedWithOwnKey\n@InputTokens 1300', false), 'A Mench keeps every change\nIt adds, never edits. @Shervin built one.');
 });
 test('nothing here asks an AI', () => {
   const src = fs.readFileSync(path.join(__dirname, '7663199.js'), 'utf8');
-  assert.ok(!/\bwake\s*\(|\.answer\s*\(|\.converse\s*\(|pub\.publish\s*\(/.test(src.replace(/\/\/[^\n]*/g, '')), 'an intent that is brought in is written by the ledger\'s writer alone, and handed to no AI');
+  assert.ok(!/\bwake\s*\(|\.answer\s*\(|\.converse\s*\(|pub\.publish\s*\(/.test(src.replace(/\/\/[^\n]*/g, '')), 'an intent that is brought in is written by Mench\'s writer alone, and handed to no AI');
 });
 
-// what an export brings, written on a ledger (a scratch database named in MENCH_TEST_PG): the lines, whom they are about, and the files
+// what an export brings, written on a Mench (a scratch database named in MENCH_TEST_PG): the lines, whom they are about, and the files
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, ids = require('../ids'), born = require('../born'), db = f => fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8');
   try {
@@ -103,6 +103,6 @@ async function whole(url) {
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 (async () => {
-  if (process.env.MENCH_TEST_PG) try { await whole(process.env.MENCH_TEST_PG); passed++; } catch (e) { console.error('FAILED: on a real ledger\n  ' + (e && e.stack || e)); process.exitCode = 1; }
-  console.log(process.exitCode ? 'mydata: some tests failed' : 'mydata: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a ledger)'));
+  if (process.env.MENCH_TEST_PG) try { await whole(process.env.MENCH_TEST_PG); passed++; } catch (e) { console.error('FAILED: on a real database\n  ' + (e && e.stack || e)); process.exitCode = 1; }
+  console.log(process.exitCode ? 'mydata: some tests failed' : 'mydata: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a Mench)'));
 })();

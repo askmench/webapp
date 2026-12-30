@@ -2,8 +2,8 @@
 //
 // A loop that references @CodeCheck does this at each run, as its writer, with what its writer connected:
 //   what      it takes the next parts of the code, in turn, and asks an AI model about each, with the writer's own key, to move
-//             onto the ledger what the code holds itself and to make the code smaller. The model is told Mench's rules as the
-//             ledger has them (#BuildMenchByTheseRules) and the skill #CheckAPartOfTheCode
+//             onto Mench what the code holds itself and to make the code smaller. The model is told Mench's rules as
+//             Mench has them (#BuildMenchByTheseRules) and the skill #CheckAPartOfTheCode
 //   changes   it answers with passages to find and what takes their place. Each part's are a commit of their own on a new branch,
 //             with one pull request: nothing reaches the branch the site runs until its writer merges it, and GitHub tests it first
 //   the log   each part is written up by the model as a reply to the loop, with what the question took. The view of the run says
@@ -14,7 +14,7 @@
 // names the repository, or the GitHub connection where that reaches one repository, with Read and write. It may name an AI model;
 // else the writer's default one answers.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const vm = require('vm');
 const { INTENT, ENTITY } = require('../ids');
 const { ANSWERS } = require('../readers');
@@ -95,9 +95,9 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     if (!d) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it"));
     return d;
   }
-  // Mench's rules as the ledger has them now, as text: found by the hashtag they were born with
+  // Mench's rules as Mench has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
-    const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
+    const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
     const read = r ? await documents.read(site, r.hashtag, me).catch(() => null) : null;
     return read ? documents.markdown(read, 'https://' + site.host).slice(0, 30000) : '';
   }

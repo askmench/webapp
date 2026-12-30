@@ -13,7 +13,7 @@
 // and may change the intent (its author, whoever may change any, a task's admins: the Intent Editor's rule, asked again by
 // publishing). A limited intent is listed only for a reader who may open it.
 'use strict';
-const mench = require('./ledger'); const { may } = require('./rights');
+const mench = require('./interactions'); const { may } = require('./rights');
 const Sx = require('./say');
 const Mench = require('./engine/mench.js');
 
@@ -23,8 +23,8 @@ const MAY = require('./numbers')({ listed: 'ValuesListedAtOnce', saved: 'ValuesS
 const clean = v => String(v ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, MAY.value);
 
 // The lines of an intent's words that give this entity a value, in order: the k-th is the one a change names. A reference to it
-// anywhere else (inside a sentence) gives no value and is counted as `inline`. `typed(sign, prefix)` says whether the
-// ledger has a type for a reference written that way; one it has none for is words. `names`: its line names another entity
+// anywhere else (inside a sentence) gives no value and is counted as `inline`. `typed(sign, prefix)` says whether
+// Mench has a type for a reference written that way; one it has none for is words. `names`: its line names another entity
 // or intent after it, which a new value would take away, so it is not changed here.
 function valueLines(text, handle, typed) {
   const want = String(handle).toLowerCase(), lines = [];
@@ -141,7 +141,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     }
     if (!byIntent.size) throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
     if (byIntent.size > MAY.saved) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", MAY.saved));
-    const out = { ok: true, done: 0, values: 0, same: 0, chains: 0, skipped: [] };
+    const out = { ok: true, done: 0, values: 0, same: 0, interactions: 0, skipped: [] };
     const skip = (tag, why) => out.skipped.push({ intent: tag, why });
     const differ = Sx('SayItsTextAndItsLinksDifferOpenItInTheEditor6wo1', "Its text and its {links} differ. Open it in the {Editor}");
     const mine = x => x.sign === '@' && String(x.name).toLowerCase() === u.handle.toLowerCase();
@@ -159,13 +159,13 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
         if (!pv.editing || pv.language || (pv.problems.length && (!was || was.problems.join('\n') !== pv.problems.join('\n')))
           || pv.removes.length !== r.changed || fresh.length !== r.changed || !pv.removes.every(mine) || !fresh.every(mine)) { skip(tag, differ); continue; }
         const w = await pub.publish(pool, q, { site, me, text: r.text, edit: String(s.id) });
-        out.done++; out.values += r.changed; out.chains += w.chains || 0;
+        out.done++; out.values += r.changed; out.interactions += w.interactions || 0;
       } catch (e) {
         if (!(e instanceof Say)) throw e;
         skip(tag, e.message);
       }
     }
-    log('member ' + me.id + ' changed ' + out.values + ' values of @' + u.handle + ' in ' + out.done + ' intents (' + out.chains + ' chains), ' + out.skipped.length + ' left as they were');
+    log('member ' + me.id + ' changed ' + out.values + ' values of @' + u.handle + ' in ' + out.done + ' intents (' + out.interactions + ' interactions), ' + out.skipped.length + ' left as they were');
     return out;
   }
 

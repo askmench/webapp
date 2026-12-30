@@ -1,9 +1,9 @@
 // The versions of an intent: what of it may be written again, a new version saved, and the ones before read and brought back.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* An intent has one address, and every change of it is a version: a chain of its own that takes the place of the one before and names
+/* An intent has one address, and every change of it is a version: an interaction of its own that takes the place of the one before and names
    it. So whoever reads the intent (a person, an AI model, a search, a loop) reads its newest version, and nothing has to point from
-   an old one to a new one. The ones before stay on the ledger. Their writer reads them here, sees what each changed, and brings
+   an old one to a new one. The ones before stay on Mench. Their writer reads them here, sees what each changed, and brings
    one back, which is a new version again.
 
    What is written again is the intent's words. A line that begins with a reference wires the intent (who reads it, what it is, an intent
@@ -15,17 +15,17 @@
    A reference inside a sentence is shown as it is. The ones the intent makes stay references; any other a model writes is plain
    text, so no model makes a link its writer did not.
 
-   On the ledger, besides the version itself: that its writer chose what it came from, as an answer is chosen anywhere: a link of the type
+   On Mench, besides the version itself: that its writer chose what it came from, as an answer is chosen anywhere: a link of the type
    Choose from them, at the intent, to the intent with those words (what an AI model wrote for them, or what somebody offered them), its number
-   the chain of that version. */
-const mench = require('./ledger');
+   the interaction of that version. */
+const mench = require('./interactions');
 const Sx = require('./say');
 
 const { INTENT, CHOOSE: CHOSE } = require('./ids');
 const N = Number, WJ = '\u2060';
 const MOST = require('./numbers')({ list: 'VersionsListed', from: 'RepliesAVersionIsMadeFrom', text: 'CharactersInANewVersion' });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 const LINE = /^[ \t]*[-+!?:;.,|=_~^*]{0,2}[@#][A-Za-z0-9_]+(?![A-Za-z0-9_])/;                     // a line that begins with a reference
 const PLAIN = /^[ \t]*@[A-Za-z0-9_]+(?=[ \t])/;                                                  // ...to an entity, without a mark, and with something after it
 const REF = /(?<![A-Za-z0-9_@#\u2060])([-+!?:;.,|=_~^*]{0,2})([@#])([A-Za-z0-9_]+)/g;             // a reference anywhere, with the mark before it
@@ -101,7 +101,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
     const n = await intentOf(me, intent); unlessChanged(n, version);
     const words = tidy(text).replace(/[ \t]+$/gm, '').trim();
     if (words.length < 2) throw new Say(Sx('SayTheNewVersionHasNoWords', "The new {version} has no words"));
-    if (words === n.words.trim()) return { ok: true, hashtag: n.row.hashtag, same: true, chains: 0 };
+    if (words === n.words.trim()) return { ok: true, hashtag: n.row.hashtag, same: true, interactions: 0 };
     return put(site, me, n, join(n.head, words, n.tail), from);
   }
   // a change of its words never opens an intent: who reads it stays said, where the new words left it out
@@ -110,7 +110,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
     const [now] = await mench.intents(q, { id: n.row.id }, 'version');
     await came(site, me, n, now && N(now.version), from).catch(e => log('where a version of #' + n.row.hashtag + ' came from was not written: ' + String(e && e.message).slice(0, 160)));
     log('member ' + me.id + ' saved a new version of #' + n.row.hashtag);
-    return { ok: true, hashtag: done.hashtag || n.row.hashtag, chains: done.chains || 1, id: N(n.row.id) };
+    return { ok: true, hashtag: done.hashtag || n.row.hashtag, interactions: done.interactions || 1, id: N(n.row.id) };
   }
   // where a version came from: the intents that hold what a model wrote for this member, or what somebody offered on this intent
   async function came(site, me, n, version, from) {
@@ -123,7 +123,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   /** Every version of an intent, the newest first, for whoever may change it: [{ id, n, at, by, app, text, from: [{ hashtag, by }] }] */
   async function list(me, tag) {
     const n = await intentOf(me, tag); if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeAnIntentReadsItsEarlierV3bfa', "Only whoever may change {an intent} reads its earlier {versions}"));
-    const rows = await mench.chains(q, { with: { 'u?': 'creator', 'u2?': 'app' }, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, `c.id, c.time, c.value, c.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(u2.name, ''), u2.handle) AS app, count(*) OVER () AS all_of`, 'c.id DESC', MOST.list);
+    const rows = await mench.interactions(q, { with: { 'u?': 'creator', 'u2?': 'app' }, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, `c.id, c.time, c.value, c.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(u2.name, ''), u2.handle) AS app, count(*) OVER () AS all_of`, 'c.id DESC', MOST.list);
     const bodies = rows.map(r => String(r.value).split('\n').slice(1).join('\n')), names = await pub.lookup(q, bodies, []);
     const from = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: CHOSE, intent_in: n.row.id, num: { over: 0 } }, `l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id');
     const all = N(rows[0] && rows[0].all_of) || 0;
@@ -134,10 +134,10 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   /** An earlier version is the intent's words again: a new version, read by whoever reads the intent now. What it said of its readers then is not brought back */
   async function back(site, me, { intent, to, version }) {
     const n = await intentOf(me, intent); unlessChanged(n, version);
-    const [r] = /^\d{1,18}$/.test(String(to || '')) ? await mench.chains(q, { id: to, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value') : [];
+    const [r] = /^\d{1,18}$/.test(String(to || '')) ? await mench.interactions(q, { id: to, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value') : [];
     if (!r || N(r.id) === N(n.row.version)) throw new Say(Sx('SayThatIsNotAnEarlierVersionOf6adp', "That is not an earlier {version} of #{}", n.row.hashtag));
     const body = String(r.value).split('\n').slice(1).join('\n'), was = await openly(String(pub.named(body, await pub.lookup(q, [body], []))));
-    return was === (await openly(n.text)) ? { ok: true, hashtag: n.row.hashtag, same: true, chains: 0 } : put(site, me, n, was, []);
+    return was === (await openly(n.text)) ? { ok: true, hashtag: n.row.hashtag, same: true, interactions: 0 } : put(site, me, n, was, []);
   }
   // a text without what it says of who reads it: a line of that alone is left out, and inside a sentence it is plain text
   async function openly(text) {

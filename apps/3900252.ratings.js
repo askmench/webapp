@@ -12,13 +12,13 @@
 // suggested rating improvement tasks which should follow and be led by the rating itself... If that rating was negative
 // and imperfect, there should be at least one task... the ultimate goal here is to get a 10 out of 10."
 //
-// This file is what needs no ledger: the windows and the score filter, the patterns a rating is mapped to, what an AI is
+// This file is what needs no database: the windows and the score filter, the patterns a rating is mapped to, what an AI is
 // asked about a batch of ratings, and how its answer is checked. portfolio.js reads the ratings; apps/3900252.ratingsread.js writes
 // what was found.
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const warns = require('../warns');                            // what the rules on the ledger call late, or say asks for a task
-const skill = require('../skills').reads({ LearnFromAGuestRating: { needs: 'patterns, the stay as a whole, no reason given', may: 'most reasons, why length, most tasks, title length, what length', lists: { ratings: 'n, score, site?, place?, categories?, words' }, holds: ['"ratings"', '"n"', '"reasons"', '"pattern"', '"feel"', '"why"', '"tasks"', '"title"', '"what"'], both: true } });      // what a model is told, as the ledger has it
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const warns = require('../warns');                            // what the rules on Mench call late, or say asks for a task
+const skill = require('../skills').reads({ LearnFromAGuestRating: { needs: 'patterns, the stay as a whole, no reason given', may: 'most reasons, why length, most tasks, title length, what length', lists: { ratings: 'n, score, site?, place?, categories?, words' }, holds: ['"ratings"', '"n"', '"reasons"', '"pattern"', '"feel"', '"why"', '"tasks"', '"title"', '"what"'], both: true } });      // what a model is told, as Mench has it
 
 const N = v => Number(v) || 0;
 const one = (s, max) => String(s == null ? '' : s).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);      // one line of plain words: nothing in it references anything
@@ -50,7 +50,7 @@ function scoreFits(value, s) {
 }
 
 /* ---------- the patterns ----------
-   What a rating is mapped to: the entities the ledger places under @RatingPatterns, each offered to the AI by its name and what it says
+   What a rating is mapped to: the entities Mench places under @RatingPatterns, each offered to the AI by its name and what it says
    of itself. Two of them need no cause: no reason given, and the stay as a whole. */
 const NO_REASON = 'noreason', OVERALL = 'overall';
 // the key a pattern goes by when an AI is asked: what it was born as, without "Pattern"
@@ -58,7 +58,7 @@ const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, 
 
 /* ---------- reading ----------
    A rating with words is read by an AI app its member connected, on that member's own key, several at a time. A rating
-   with no words needs no AI: where a rule on the ledger asks for a task (warns.js: below 10), it is mapped to "No reason given" with the one task
+   with no words needs no AI: where a rule on Mench asks for a task (warns.js: below 10), it is mapped to "No reason given" with the one task
    there is, to ask the guest, and else there is nothing to do. */
 const MOST = require('../numbers')({ batch: 'ReviewsReadAtOnce', reasons: 'ReasonsInAReview', tasks: 'TasksFromAReview', title: 'CharactersInTheTitleOfSuchATask',
   what: 'CharactersInWhatToDo', why: 'CharactersInAReason', words: 'CharactersReadOfAReview' });

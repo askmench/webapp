@@ -2,18 +2,18 @@
 // Of the 138 cases there were, 97 ask whether an address answers, and none did what a person does.
 //
 //   tried        signing in, joining, publishing, and a task given and finished are done for real, by the code that does them for
-//                everybody, inside one change to the ledger that is always taken back (trial). Nobody ever sees it, nothing of it
+//                everybody, inside one change to Mench that is always taken back (trial). Nobody ever sees it, nothing of it
 //                stays, and nothing is sent: the email with the code is handed to the test instead. Whoever joins is made up on the spot
 //   measured     asking an AI costs its member money, and a guest's message is written by a guest. Neither is made up: what really
 //                came of the last day is counted, and how long it took
 //
 // Each says one figure beside its words (`figure`): what the head of Test Cases shows of it.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const crypto = require('crypto');
 const { REPLY } = require('../ids');
 const Sx = require('../say');
-const { WHEN } = require('../ledgerorder');
+const { WHEN } = require('../listorder');
 
 const N = Number, DAY = 86400;
 const clip = (s, most = 600) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1) + '…' : t; };
@@ -21,9 +21,9 @@ const pass = (says, figure = '') => ({ ok: true, says: clip(says), figure }), fa
 const secs = ms => ms < 1000 ? Sx('SayMs502x', "{} ms", Math.round(ms)) : ms < 90000 ? Sx('SayS4n1c', "{} s", ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)) : ms < 5400000 ? Sx('SayMin1ukc', "{} min", Math.round(ms / 60000)) : Sx('SayH37at', "{} h", Math.round(ms / 360000) / 10);
 const middle = list => { const a = [...list].sort((x, y) => x - y); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; };
 
-/* One change to the ledger that is always taken back. `work` is given a { pool, q } of its own: whatever is written and read through
+/* One change to Mench that is always taken back. `work` is given a { pool, q } of its own: whatever is written and read through
    them is one connection's, inside one change, so code that begins and ends changes of its own does so inside this one. It holds
-   the ledger's one writer while it lasts, so it is short: no question of it may take four seconds, and after six it is ended. */
+   Mench's one writer while it lasts, so it is short: no question of it may take four seconds, and after six it is ended. */
 async function trial(pool, work, { most = 6000 } = {}) {
   const client = await pool.connect(); let line = Promise.resolve(), gone = false;
   const ask = (sql, args) => { const next = line.then(() => { if (gone) throw new Error('the trial is over'); return client.query(sql, args); }); line = next.then(() => {}, () => {}); return next; };
@@ -69,7 +69,7 @@ async function newcomer(x) {
       const after = await theirs(); if (after && !after.done) throw new Error(Sx('SayItWasStillOpenInTheirTasksOnceItWasFinished31u9', "it was still open in their {tasks} once it was finished"));
       took('done'); out.who = me.id;
     });
-    if (out.who && (await mench.chains(x.q, { creator: out.who }, '1', '', 1)).length) { out.at = 'joined'; delete out.joined; throw new Error(Sx('SayWhatWasTriedWasNotTakenBackItIsOnMench5n68', "what was tried was not taken back: it is on {Mench}")); }
+    if (out.who && (await mench.interactions(x.q, { creator: out.who }, '1', '', 1)).length) { out.at = 'joined'; delete out.joined; throw new Error(Sx('SayWhatWasTriedWasNotTakenBackItIsOnMench5n68', "what was tried was not taken back: it is on {Mench}")); }
   } catch (e) { out.stopped = clip(e && e.message ? e.message : e, 300); }
   return out;
 }
@@ -104,13 +104,13 @@ const RUN = {
     const times = a.came.filter(t => t !== null), said = Sx('SayOfTheAnswersAskedForInTheLastDayCame5rlc', "{} of the {} answers asked for in the last day came", a.came.length, all) + (times.length ? ', ' + Sx('SayHalfOfThemWithin24dr', "half of them within {}", secs(middle(times) * 1000)) : '') + (why ? '. ' + Sx('SayNotAnswered57x1', "Not answered: {}", why) : '');
     return a.missed.length >= 3 && a.missed.length > a.came.length ? fail(said, figure) : pass(said, figure);
   },
-  // How long after a guest wrote was their message here: the time their booking system gives it, against the time it was written on the ledger
+  // How long after a guest wrote was their message here: the time their booking system gives it, against the time it was written on Mench
   async TestGuestMessages(x) {
     const k = await x.guests(), now = x.now() / 1000; if (!k.at || !k.list) return pass(Sx('SayNoConnectionBringsInMessages', "No {connection} brings in {messages}"));
     const rows = await x.q(`SELECT extract(epoch FROM c.time)::float8 AS came, l.sent::float8 AS sent FROM (
         SELECT intent_in, split_part(value, '.', 1)::bigint AS sent FROM mench.links WHERE entity_in = $1 AND intent_in IS NOT NULL AND value ~ '^[0-9]{10}[.]' AND split_part(value, '.', 1)::bigint > $3
         UNION ALL SELECT r.intent_in, r.num FROM mench.links r WHERE r.type = ${REPLY} AND ${WHEN('r')} AND r.num > $3) l
-      JOIN mench.intents p ON p.id = l.intent_in JOIN mench.chains c ON c.id = p.id WHERE EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_out = p.creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, Math.floor(now - DAY)]);
+      JOIN mench.intents p ON p.id = l.intent_in JOIN mench.interactions c ON c.id = p.id WHERE EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_out = p.creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, Math.floor(now - DAY)]);
     if (!rows.length) return pass(Sx('SayNoGuestWroteInTheLastDay', "No {guest} wrote in the last day"));
     const waits = rows.map(r => Math.max(0, N(r.came) - N(r.sent))), half = secs(middle(waits) * 1000), late = rows.filter(r => N(r.came) - N(r.sent) > 600), just = rows.filter(r => now - N(r.sent) < 21600), slow = just.filter(r => N(r.came) - N(r.sent) > 600);
     const said = Sx('SayMessagesFromGuestsInTheLastDayHalfWereHereWi33rl', "{} {messages} from {guests} in the last day: half were here within {}, and {} took more than ten minutes", rows.length, half, late.length);

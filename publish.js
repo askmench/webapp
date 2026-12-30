@@ -1,14 +1,14 @@
-// Writing intents. A member types names (@handle, #hashtag). The ledger stores ids (@1, #107766), so a handle or a
+// Writing intents. A member types names (@handle, #hashtag). Mench stores ids (@1, #107766), so a handle or a
 // hashtag can change without breaking a reference; names are put back whenever an intent is shown.
 // The grammar is the engine's. What each prefix means (":@" opens an intent only to people under that entity,
-// "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
+// "+#" is a public reply, and so on) is not written here: it is read from Mench's own type tree.
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const together = require('./together');
-const { INCLUDE, INTENT, ENTITY, VOID, LINKS, APPS, LANGUAGES, FOLLOWS, VIEWS, MENTIONS, IDEAS, MULTI, SINGLE } = require('./ids');
+const { INCLUDE, INTENT, ENTITY, REMOVAL, LINKS, APPS, LANGUAGES, FOLLOWS, VIEWS, MENTIONS, IDEAS, MULTI, SINGLE } = require('./ids');
 const { made } = require('./memory'), { may, mayAll } = require('./rights');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 const Mench = require('./engine/mench.js');
 const { mergedInto } = require('./merge'), { whoHad } = require('./refnames');
 const lang = require('./lang.js');
@@ -20,10 +20,10 @@ const KIND = { follows: FOLLOWS, views: VIEWS, mentions: MENTIONS, ideas: IDEAS 
 class Say extends Error {}                                  // something to tell the member, not a fault: answered as 400, or as the `status` it carries
 class Refuse extends Say {}                                 // what is not theirs to do: answered as 403 (server.js)
 // A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
-// hashtag (an AI's answer does) knows to, whatever words the ledger gives the refusal today.
+// hashtag (an AI's answer does) knows to, whatever words Mench gives the refusal today.
 const taken = say => Object.assign(new Say(say), { taken: true });
 
-/* ---------- names: the ledger stores references as ids, these put the names back ---------- */
+/* ---------- names: Mench stores references as ids, these put the names back ---------- */
 const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/g;
 async function lookup(q, texts, entityIds = []) {
   const pids = new Set(), uids = new Set(entityIds.map(Number));
@@ -39,11 +39,11 @@ async function lookup(q, texts, entityIds = []) {
     const asked = sign => ask.filter(x => x[0] === sign).map(x => x[1]), into = await mergedInto(q, asked('@')).catch(() => new Map());
     const now = into.size ? await mench.entities(q, { id: [...new Set(into.values())] }, 'id, handle, name, cover') : [];
     for (const [id, to] of into) { const u = now.find(x => Number(x.id) === to); if (u) un.set(id, u); }
-    // one removed since: the last name it had, from the last chain that wrote it. Kept five minutes, as is that it never had one
+    // one removed since: the last name it had, from the last interaction that wrote it. Kept five minutes, as is that it never had one
     if (gone.size > 20000) gone.clear();
     for (const [sign, slot, type, others] of [['@', 'entity_in', ENTITY, 'c.entity_out IS NULL AND c.intent_in IS NULL'], ['#', 'intent_in', INTENT, 'c.entity_in IS NULL AND c.intent_out IS NULL']]) {
       const ids = asked(sign).filter(id => !(sign === '@' && un.has(id))); if (!ids.length) continue;
-      const last = new Map((await q(`SELECT DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name FROM mench.chains c WHERE c.${slot} = ANY($1::bigint[]) AND c.type = ${type} AND ${others} AND c.value IS NOT NULL ORDER BY c.${slot}, c.id DESC`, [ids]).catch(() => [])).map(r => [Number(r.id), r.name]));
+      const last = new Map((await q(`SELECT DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name FROM mench.interactions c WHERE c.${slot} = ANY($1::bigint[]) AND c.type = ${type} AND ${others} AND c.value IS NOT NULL ORDER BY c.${slot}, c.id DESC`, [ids]).catch(() => [])).map(r => [Number(r.id), r.name]));
       for (const id of ids) gone.set(sign + id, { until: Date.now() + 300000, name: last.get(id) || '' });
     }
   }
@@ -75,13 +75,13 @@ const TITLE = col => {
 };
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
-// The tree is read from the ledger and kept in the server's memory (memory.js), which reads it again when a type changes
+// The tree is read from Mench and kept in the server's memory (memory.js), which reads it again when a type changes
 const types = q => made('the types of link', () => readTypes(q));
 async function readTypes(q) {
-  // Everything a kind or a type is called comes from its entity on the ledger: name, cover, the first line of its bio.
-  // The order is the ledger's as well: the number on the link that lists it, and among equal numbers the newest link first.
-  const heads = await mench.entities(q, { id: Object.values(KIND), given: { links: LINKS, include: INCLUDE } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio, (SELECT row_number FROM (SELECT l.entity_out, row_number() OVER (ORDER BY ${ledgerOrder.UNDER('l')}) FROM mench.links l WHERE l.entity_in = :links AND l.type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL) o WHERE o.entity_out = u.id LIMIT 1) AS place`);
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(KIND), type: INCLUDE, alone: true }, `l.entity_in AS kind, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`, ledgerOrder.UNDER('l'));
+  // Everything a kind or a type is called comes from its entity on Mench: name, cover, the first line of its bio.
+  // The order is Mench's as well: the number on the link that lists it, and among equal numbers the newest link first.
+  const heads = await mench.entities(q, { id: Object.values(KIND), given: { links: LINKS, include: INCLUDE } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio, (SELECT row_number FROM (SELECT l.entity_out, row_number() OVER (ORDER BY ${listOrder.UNDER('l')}) FROM mench.links l WHERE l.entity_in = :links AND l.type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL) o WHERE o.entity_out = u.id LIMIT 1) AS place`);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(KIND), type: INCLUDE, alone: true }, `l.entity_in AS kind, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`, listOrder.UNDER('l'));
   const kinds = Object.entries(KIND).map(([key, id]) => { const h = heads.find(x => Number(x.id) === id) || {};
     return { key, id, handle: h.handle || key, name: h.name || key, cover: h.cover || '', about: String(h.bio || '').split('\n')[0], place: Number(h.place || 99), types: [] }; })
     .sort((x, y) => x.place - y.place);
@@ -95,7 +95,7 @@ async function readTypes(q) {
   }
   // A sign a type wore before is read as it was, where no other type wears it today: an intent written with it, and a line this code writes, go on meaning what they meant
   const worn = [...byId.values()].filter(t => t.sign && place(t));
-  for (const r of worn.length ? await mench.chains(q, { entity_in: worn.map(t => t.id), type: ENTITY }, `c.entity_in AS id, split_part(c.value, E'\\n', 2) AS cover`, 'c.id DESC') : []) {
+  for (const r of worn.length ? await mench.interactions(q, { entity_in: worn.map(t => t.id), type: ENTITY }, `c.entity_in AS id, split_part(c.value, E'\\n', 2) AS cover`, 'c.id DESC') : []) {
     const m = SIGN.exec(r.cover), t = byId.get(Number(r.id)); if (m && t && m[2] === t.sign && !place(t).has(prefixOf(m))) place(t).set(prefixOf(m), t);
   }
   return { at: Date.now(), kinds, byId, ref, refIds: [...new Set([...ref['@'].values(), ...ref['#'].values()].map(t => t.id))] };
@@ -117,12 +117,12 @@ async function parse(q, text) {
   const held = new Set([...us.map(u => '@' + u.handle.toLowerCase()), ...ps.map(p => '#' + p.hashtag.toLowerCase())]), had = await whoHad(q, ['@', '#'].flatMap(s => [...names[s]].map(n => s + n)).filter(n => !held.has(n)));
   if (had.size) { const of = s => [...had].filter(([n]) => n[0] === s).map(x => x[1]), [u2, p2] = await read([], of('@'), [], of('#')); us.push(...u2); ps.push(...p2); }
   const tn = await lookup(q, ps.map(p => p.title));
-  const entities = new Map(us.map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', voided_by: null }]));
-  const intents = new Map(ps.map(p => [Number(p.id), { id: Number(p.id), hashtag: p.hashtag, creator: Number(p.creator), title: named(p.title || '', tn), voided_by: null }]));
+  const entities = new Map(us.map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', replaced_by: null }]));
+  const intents = new Map(ps.map(p => [Number(p.id), { id: Number(p.id), hashtag: p.hashtag, creator: Number(p.creator), title: named(p.title || '', tn), replaced_by: null }]));
   const byHandle = new Map([...entities.values()].map(u => [u.handle.toLowerCase(), u])), byTag = new Map([...intents.values()].map(p => [p.hashtag.toLowerCase(), p]));
   for (const [n, id] of had) { const [by, node] = n[0] === '@' ? [byHandle, entities.get(id)] : [byTag, intents.get(id)]; if (node) by.set(n.slice(1), node); }
   const parsed = Mench.read({ entities, intents, entity: n => byHandle.get(String(n).replace(/^@/, '').toLowerCase()), intent: n => byTag.get(String(n).replace(/^#/, '').toLowerCase()) }, text);
-  parsed.refs = parsed.refs.filter(s => {                    // a prefix means something only when this ledger has a type for it
+  parsed.refs = parsed.refs.filter(s => {                    // a prefix means something only when this Mench has a type for it
     s.as = t.ref[s.sign].get(s.prefix);
     if (!s.as) { s.ref = false; s.text = s.prefix + s.sign + s.name; }
     return !!s.as;
@@ -168,12 +168,12 @@ async function freeTag(q, base) {                           // the hashtag itsel
 const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '');
 
 /* ---------- the language an intent is written in ---------- */
-// The ledger lists the languages under @Languages, each an entity, with its two-letter code as the value of the link that
+// Mench lists the languages under @Languages, each an entity, with its two-letter code as the value of the link that
 // lists it. English is the default and is never written on an intent. An intent in any other language references that
-// language: where its author did not, the reference is added as its last line before the intent is written, so the
-// ledger holds it like any other reference. An author who references a language (English included) has said which it
+// language: where its author did not, the reference is added as its last line before the intent is written, so
+// Mench holds it like any other reference. An author who references a language (English included) has said which it
 // is, and nothing is added.
-const DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // the ledger's list keeps the older codes for these four
+const DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // Mench's list keeps the older codes for these four
 const languages = q => made('the languages', () => readLanguages(q));
 async function readLanguages(q) {
   const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: LANGUAGES, type: INCLUDE, alone: true }, `u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code`);
@@ -192,7 +192,7 @@ async function spoken(q, text, parsed, code) {
 /* ---------- an intent's reference links: the ones it has, and the one a reference asks for ---------- */
 const num = x => x === null || x === undefined ? null : Number(x);
 async function linksOf(run, intent, t) {
-  return (await mench.links(run, { intent_in: intent, type: t.refIds, entity_out: mench.NONE, if: 'num_nonnulls(entity_in, intent_out) = 1' }, 'id, type, entity_in, intent_out, num, value', ledgerOrder.LEADS('')))
+  return (await mench.links(run, { intent_in: intent, type: t.refIds, entity_out: mench.NONE, if: 'num_nonnulls(entity_in, intent_out) = 1' }, 'id, type, entity_in, intent_out, num, value', listOrder.LEADS('')))
     .map(l => ({ id: Number(l.id), type: Number(l.type), entity_in: num(l.entity_in), intent_out: num(l.intent_out), num: num(l.num), value: l.value }));
 }
 // What a line says after the reference it opens with, every other name in it by its number, as the text itself is kept: no rename changes what the link says
@@ -281,20 +281,20 @@ const guardWith = g => { guarded = g; };
 let editRules = { editors: null, guard: null, check: null, words: null, changed: null, own: null, within: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
 
-/* ---------- publishing: one intent chain, one link chain for every reference ---------- */
+/* ---------- publishing: an interaction for the intent, and one for every reference ---------- */
 // One intent, written inside a transaction already open (run is its connection, the writer lock already taken), so a
-// poll and its options go onto the ledger together or not at all. Names are read through the same
+// poll and its options go onto Mench together or not at all. Names are read through the same
 // connection, so an intent written a moment before in this transaction is found when the next one references it.
 // `as` (given by an import alone, never by a request): the entity a new intent is written in the name of, when that is not its
 // writer: a message a guest sent, brought in by a connection. The intent is theirs: it reads as their intent. Every link of it
-// is the writer's own chain, which is how the ledger still says who brought it in. An edit never changes whose an intent is.
+// is the writer's own interaction, which is how Mench still says who brought it in. An edit never changes whose an intent is.
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, only, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > MOST.text) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", many(MOST.text)));
   const t = await types(run);
-  const add = async (c, by) => await mench.write(run, site.id, by || me.id, c.type, { entity_in: c.entity_in, intent_in: c.intent_in, intent_out: c.intent_out, num: c.num, value: c.value, voids: c.voids });
-  // A poll: each option becomes an intent of its own, and the question references @Poll, the ledger's own @SingleChoice or
+  const add = async (c, by) => await mench.write(run, site.id, by || me.id, c.type, { entity_in: c.entity_in, intent_in: c.intent_in, intent_out: c.intent_out, num: c.num, value: c.value, replaces: c.replaces });
+  // A poll: each option becomes an intent of its own, and the question references @Poll, Mench's own @SingleChoice or
   // @MultipleChoice, and each option on a line of its own, so it leads on to them in their order. A vote is a Choose
   // link, as an answer in a walk is.
   // The answers of a choice: "Remove the poll functionality ... still have the poll functionality, but in the form of
@@ -372,16 +372,16 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       r.node = made.get(key);
     }
     const plainBody = Mench.canonical(parsed, s => s.node.id);                        // every name replaced by its id
-    const chain = await add({ type: INTENT, intent_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + plainBody }, current ? 0 : author);
-    const intent = current ? Number(current.id) : chain;
+    const interaction = await add({ type: INTENT, intent_in: current ? Number(current.id) : null, replaces: current ? Number(current.version) : null, value: '#' + tag + '\n' + plainBody }, current ? 0 : author);
+    const intent = current ? Number(current.id) : interaction;
 
-    // links: keep the ones that still stand, add the new ones, void the ones that left: a link whose words have not changed is kept as it is.
+    // links: keep the ones that still stand, add the new ones, take back the ones that left: a link whose words have not changed is kept as it is.
     const kept = new Set(held.map(l => l.id));
     if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
     if (!trusted && editRules.words) { const why = await editRules.words(run, { me, text, parsed }); if (why) throw new Say(why); }
     if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent, parsed)).filter(theirs), ...(only ? before.filter(l => !theirs(l)) : held)] });
     let n = 0, written = 1 + made.size;
-    // a line whose value changed is one chain: its new link says which it takes the place of. (stays: the links some line still says word for word)
+    // a line whose value changed is one interaction: its new link says which it takes the place of. (stays: the links some line still says word for word)
     const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent, parsed)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }
     const turned = w => before.find(l => !kept.has(l.id) && !stays$.has(l.id) && l.type === w.type && l.entity_in === w.entity_in && l.intent_out === w.intent_out);
     // What an edit adds: the entities and intents the intent did not reference before. Whatever a new intent sets off for what it
@@ -390,24 +390,24 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const had = current ? { entities: new Set(before.filter(l => l.entity_in).map(l => l.entity_in)), intents: new Set(before.filter(l => l.intent_out).map(l => l.intent_out)) } : null;
     const added = { entities: [], intents: [] };
     for (const r of parsed.refs) {
-      const want = { ...wantOf(r, intent, parsed), num: ++n }; if (r.sign === '#' && r.value) want.num = ledgerOrder.sent(r.value);      // (a reply that says when it was sent has that moment for its number, and not its place in the text)
+      const want = { ...wantOf(r, intent, parsed), num: ++n }; if (r.sign === '#' && r.value) want.num = listOrder.sent(r.value);      // (a reply that says when it was sent has that moment for its number, and not its place in the text)
       if (!theirs(want)) continue;
       if (want.intent_out === intent) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(w);
-      if (same) { kept.add(same.id); if (same.num !== want.num && !only) { await write({ ...want, voids: same.id }); written++; } }
+      if (same) { kept.add(same.id); if (same.num !== want.num && !only) { await write({ ...want, replaces: same.id }); written++; } }
       else {
         if (guarded && me.viaKey && want.entity_in && await guarded(want.entity_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
         const old = turned(want); if (old) kept.add(old.id); if (only) want.num = (old || before.find(l => theirs(l) && !kept.has(l.id) && !stays$.has(l.id)) || want).num;      // (the line stays where it stood, and so does its link)
-        await write(old ? { ...want, voids: old.id } : want); written++;
+        await write(old ? { ...want, replaces: old.id } : want); written++;
         if (had && want.entity_in && !had.entities.has(Number(want.entity_in)) && !added.entities.includes(Number(want.entity_in))) added.entities.push(Number(want.entity_in));
         if (had && want.intent_out && !had.intents.has(Number(want.intent_out)) && !added.intents.includes(Number(want.intent_out))) added.intents.push(Number(want.intent_out));
       }
     }
-    for (const l of before) if (!kept.has(l.id) && theirs(l)) { await add({ type: VOID, voids: l.id }); written++; }
+    for (const l of before) if (!kept.has(l.id) && theirs(l)) { await add({ type: REMOVAL, replaces: l.id }); written++; }
     const holderOf = await mench.intents(run, { named: tag, id: { not: intent } }, '1', '', 1);
     if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
-    return { id: intent, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
+    return { id: intent, hashtag: tag, interactions: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
   }
 }
 // An intent, written in one transaction.
@@ -447,4 +447,4 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, MOST, INTENT, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

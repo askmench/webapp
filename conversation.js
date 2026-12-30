@@ -11,7 +11,7 @@
      up      the intents above an intent, by the links alone. A reply stands under the intent it answers (readers.js, ANSWERS). An
              idea of an answer answers nothing itself: it stands in the answer that leads to it, so a reply to an idea goes
              on from the whole answer. The same holds for the steps of a reply its writer wrote as several intents. Every message of a
-             thread answers the first one and says when it was sent (ledgerorder.js, WHEN): above it stands the one sent before it
+             thread answers the first one and says when it was sent (listorder.js, WHEN): above it stands the one sent before it
      read    those intents, oldest first, as one member may read them, each in its own words (own), with everything it leads to,
              to the last intent (context.js, down), and the pictures and videos it shows. An intent that not everybody who reads the
              answer may read is named and not told (readers.js, tells)
@@ -19,10 +19,10 @@
              shortened, and past that only counted
 
    Read by what an answer is made from and by what is shown of it before (ai.js), and by the page of an intent, which shows the
-   conversation above it. What a model is told of it is a skill on the ledger, #ShowAConversationFromItsFirstIntent.
+   conversation above it. What a model is told of it is a skill on Mench, #ShowAConversationFromItsFirstIntent.
    What Mench is, in full: https://mench.com/about */
-const mench = require('./ledger');
-const { ANSWERS } = require('./readers'), { BEFORE } = require('./ledgerorder'), named = require('./named');
+const mench = require('./interactions');
+const { ANSWERS } = require('./readers'), { BEFORE } = require('./listorder'), named = require('./named');
 
 const { NEXT } = require('./ids');
 const N = Number;
@@ -54,7 +54,7 @@ const UP = `WITH RECURSIVE up(id, how, d, seen) AS (
 /** @param {Mench.Query} q @param {number} id @param {number} [most] */
 const up = async (q, id, most = MOST.up) => (N(id) ? await q(UP, [N(id), ANSWERS, most]) : []).map(r => ({ id: N(r.id), how: String(r.how) }));
 
-/* An intent's own words: its text as the ledger keeps it (references by id), without the lines that say nothing of what it
+/* An intent's own words: its text as Mench keeps it (references by id), without the lines that say nothing of what it
    says. Those are a line that is one reference to an intent (what it answers, what it leads to, the loop it was written in), a
    line that is one limit, and a line about an entity of `quiet` (what an answer took, was told and was asked for) or with a
    value of `says` (who asked, whose key paid). One of `alone` says nothing with nothing after it (an AI model it asked), or with a mark of the site's own. A line with a
@@ -96,7 +96,7 @@ function fit(intents, most = MOST) {
   return { intents: out, left, short, whole: !left && !short, chars: out.reduce((a, n) => a + size(n), 0) };
 }
 
-/* The part that reads the ledger, handed what it needs (ai.js):
+/* The part that reads Mench, handed what it needs (ai.js):
      q, pub, readers     a read, the names, and which intents everybody who reads the answer may read (readers.js)
      bodies, files       the words of intents as one member may read them, and the pictures and videos they show
      down                these intents with everything they lead to (context.js)
@@ -113,9 +113,9 @@ const conversation = ({ q, pub, readers, bodies, files = async () => new Map(), 
     const links = await up(q, id), rows = from ? [{ id: N(id), how: 'answers' }, ...links] : links, depth = rows.length;
     if (!from && depth) also = (await mench.links(q, { intent_in: N(id), type: ANSWERS, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_out AS id', 'l.id', 6)).map(r => r.id);
     // an intent that holds the one under it stands for both: { id, idea }, nearest first
-    const chain = [];
-    rows.forEach((r, i) => { if (r.how === 'holds' && i > 0) { const under = chain[chain.length - 1]; chain[chain.length - 1] = { id: r.id, idea: under.idea || under.id }; } else chain.push({ id: r.id, idea: 0 }); });
-    const kept = chain.length > MOST.intents ? [...chain.slice(0, MOST.intents - 1), chain[chain.length - 1]] : chain, extra = [...new Set(also.map(N))].filter(x => x && !kept.some(c => c.id === x || c.idea === x)).slice(0, 4).map(x => ({ id: x, idea: 0, beside: true }));
+    const above = [];
+    rows.forEach((r, i) => { if (r.how === 'holds' && i > 0) { const under = above[above.length - 1]; above[above.length - 1] = { id: r.id, idea: under.idea || under.id }; } else above.push({ id: r.id, idea: 0 }); });
+    const kept = above.length > MOST.intents ? [...above.slice(0, MOST.intents - 1), above[above.length - 1]] : above, extra = [...new Set(also.map(N))].filter(x => x && !kept.some(c => c.id === x || c.idea === x)).slice(0, 4).map(x => ({ id: x, idea: 0, beside: true }));
     const all = [...extra.reverse(), ...kept]; if (!all.length) return { intents: [], ids: [], depth: 0, passed: 0 };
     const d = await down(all.flatMap(c => [c.id, c.idea]).filter(Boolean), them, { not: from ? [] : [N(id)] }), may = [...d.rows.values()].filter(r => d.may.has(N(r.id))), open = await bodies(may, me), read = new Map();
     for (const r of may) { const b = open.get(String(r.id)) ?? open.get(N(r.id)); if (b !== null && b !== undefined) read.set(N(r.id), String(b)); }
@@ -134,7 +134,7 @@ const conversation = ({ q, pub, readers, bodies, files = async () => new Map(), 
         pics.push(f); shown++; if (f.kind === 'video') films++; }
       intents.push({ id: c.id, hashtag: r.hashtag, by: r.handle, creator: N(r.creator), answers: next ? tag(next.idea || next.id) : '', idea: c.idea ? tag(c.idea) : '', hidden, words: hidden ? '' : words(c.id, MOST.intent), ideas, files: pics });
     }
-    return { intents: intents.reverse(), ids: [...new Set([...intents.filter(n => !n.hidden).map(n => n.id), ...told])], depth, passed: chain.length - kept.length };
+    return { intents: intents.reverse(), ids: [...new Set([...intents.filter(n => !n.hidden).map(n => n.id), ...told])], depth, passed: above.length - kept.length };
   }
   return { up: (id, most) => up(q, id, most), read };
 };

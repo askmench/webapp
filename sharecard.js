@@ -9,12 +9,12 @@
 
    An intent and an entity have a text of their own beside their page (/Hashtag.md, /@Handle.md): the head says where, for a program.
 
-   All of it is read from the ledger as a visitor reads it: an intent with a limit, one that is not there and a photo of a
+   All of it is read from Mench as a visitor reads it: an intent with a limit, one that is not there and a photo of a
    limited intent are the same to whoever asks here, the site's own name and nothing more. The picture of an intent is its first
    photo; of an entity, its own; of anything else, the site's: what stands behind its home page, or its logo. */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const Sx = require('./say');
-const colors = require('./colors');                          // the colors of the site, as the ledger says them
+const colors = require('./colors');                          // the colors of the site, as Mench says them
 
 const isUrl = v => /^https:\/\/\S+$/.test(v || '');
 const flat = (v, most) => { const t = String(v || '').replace(/\u200b/g, '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };

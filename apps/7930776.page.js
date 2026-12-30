@@ -22,7 +22,7 @@
     const find = Hx('SaySearchTheReservations', "Search the {reservations}");
     return appHead('Upcoming') + '<div class="pf up">' + upTop() + '<div class="pfbarq upbar"><div class="pcfind"><div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-upfind autocomplete="off" aria-label="' + find + '" placeholder="' + find + '"></div></div><div class="fline" data-upbar>' + upBar() + '</div></div><div data-uplist>' + upList() + '</div></div>';
   };
-  // the four amounts, in the ledger's order: their headings, and a line of them
+  // the four amounts, in Mench's order: their headings, and a line of them
   const upHeads = () => menuChoices('UpcomingAmounts').map(e => '<th scope="col" class="num up-' + e.key + '"' + (e.about ? ' title="' + esc(e.about) + '"' : '') + '>' + esc(e.name) + '</th>').join('');
   const upCells = put => menuCells('UpcomingAmounts', Object.fromEntries(menuPairs('UpcomingAmounts').map(([k, name]) => [k, '<td class="num up-' + k + '" data-l="' + name + '">' + put(k) + '</td>'])));
   const upSums = (first, rows) => '<table class="upt"><thead><tr><th scope="col">' + first + '</th><th scope="col" class="num upn">' + esc(W('Reservations')) + '</th>' + upHeads() + '</tr></thead><tbody>' + rows + '</tbody></table>';

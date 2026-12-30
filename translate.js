@@ -1,6 +1,6 @@
 // An intent in another language, by an AI model its reader connected. What Mench is, in full: https://mench.com/about
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const Sx = require('./say');
 const { idsOf } = require('./born'), harness = require('./harness'), guardRules = require('./guard'), { askWhole, planOf } = require('./aimakers'), { AI_LINKS } = require('./answer');
 const { tally, SAID } = require('./tally'), { REPLY, GRANT } = require('./ids'), HOUR = require('./numbers')({ answers: 'AIAnswersAnHour' }), N = Number;

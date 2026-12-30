@@ -1,11 +1,11 @@
 // App 6290 on mench.com: PayPal (@Paypal).
-// PayPal, the second payment app Connectors speaks to (apps/3900164.js). Like apps/20326.js, this file knows how to ask one service and nothing about the ledger: the pair is
+// PayPal, the second payment app Connectors speaks to (apps/3900164.js). Like apps/20326.js, this file knows how to ask one service and nothing about Mench: the pair is
 // handed in, and apps/3900164.js keeps it as private values on the connection.
 //
 //   What it is     a REST app made in the PayPal Developer Dashboard, for the business account it belongs to: its
 //                  Client ID and Secret, from the Live tab (or the Sandbox tab, for testing: which of the two a pair
 //                  belongs to is found out by asking, and said in the connection's name)
-//   What is read   onto the ledger: the account itself (whose it is, where PayPal says), as Stripe's is, and how the
+//   What is read   onto Mench: the account itself (whose it is, where PayPal says), as Stripe's is, and how the
 //                  invoices Mench sent through it stand (apps/43758.js). Other transactions and disputes are not brought in
 //   The pair       is exchanged for an access token that lasts some hours (PayPal says how long). apps/3900164.js keeps the token
 //                  until then and asks for another; a token PayPal no longer takes is asked for again at once
@@ -31,7 +31,7 @@
 //                                                      It is sent again for three days until it is answered with a 200
 //   live: https://api-m.paypal.com        sandbox: https://api-m.sandbox.paypal.com
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto'), zlib = require('zlib');
 const { PmsError } = require('./43017');
 

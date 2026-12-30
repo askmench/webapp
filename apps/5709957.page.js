@@ -40,7 +40,7 @@
   // live, a dash where the listing is not on that channel; beside it the listing's rating there out of 10, with how many ratings
   // made it. Each line says how many of its channels are live and how many need attention, and the first line adds every listing
   // up.
-  // Which come first is the ledger's list @ChannelsFirst; `own` is a channel that is the listing's own website, as the server says.
+  // Which come first is Mench's list @ChannelsFirst; `own` is a channel that is the listing's own website, as the server says.
   const chOrder = r => [...r.channels].sort((a, b) => (chOf(a.name).first || 99) - (chOf(b.name).first || 99) || b.listings - a.listings || a.name.localeCompare(b.name)).map(c => c.name);
   const chName = c => chOf(c).own ? Tx('SayOwnWebsite', "Own website") : c;
   // The live rating: what the channel's own page shows, out of its own scale, as a share of a perfect rating ("normalize to
@@ -106,7 +106,7 @@
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + pfPill('data-chsel="channel"', esc(menuSay('ChannelsFilters', 'channel')), [['', Hx('SayAllChannels', "All {channels}")], ...r.channels.map(c => [c.name, esc(c.name), c.listings])], s.channel)
       + pfPill('data-chsel="state"', esc(menuSay('ChannelsFilters', 'state')), menuPairs('ChannelsShow', { '': r.rows.length, live: by(x => x.channels.some(c => c.state === 'live')), off: by(x => x.channels.some(c => c.state === 'off')), attention: by(x => x.channels.some(c => c.state === 'attention')), soon: by(x => x.channels.some(c => c.quiet)), quiet: by(x => x.channels.some(c => c.quiet === r.quietDays)), missing: by(x => x.missing.length > 0), na: by(x => Object.values(x.cell || {}).some(v => v.na)), none: by(x => !x.channels.length) }, { soon: [r.soonDays], quiet: [r.quietDays] }), s.state)
-      + pfPill('data-chsel="sort"', esc(W('ChannelsOrder')), menuChoices('ChannelsOrder').map(e => [e.key, esc(e.name)]), s.sort)      // the orders are the ledger's (@ChannelsOrder, menus.js)
+      + pfPill('data-chsel="sort"', esc(W('ChannelsOrder')), menuChoices('ChannelsOrder').map(e => [e.key, esc(e.name)]), s.sort)      // the orders are Mench's (@ChannelsOrder, menus.js)
       + (s.channel || s.state ? '<button type="button" class="pfchip clear" data-chclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   function chDraw() {

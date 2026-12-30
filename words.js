@@ -1,8 +1,8 @@
-// What the site says in its own words, as entities on the ledger.
+// What the site says in its own words, as entities on Mench.
 //
 // The rule: the site invents no names. A text the page writes itself (a label, a heading, a sentence, a message) is
-// therefore also an entity on the ledger, born with that text as its name, written by the site and listed under @Words. The
-// page shows the name the ledger gives that entity today: rename it there and the page follows.
+// therefore also an entity on Mench, born with that text as its name, written by the site and listed under @Words. The
+// page shows the name Mench gives that entity today: rename it there and the page follows.
 //
 // In the source such a text is written through one of a few small functions, always in the same shape:
 //
@@ -18,11 +18,11 @@
 // text is the same entity wherever it is written. Nobody writes these calls by hand: write the text plainly and run
 // `node tools/words.js --write`, which wraps every text it finds and puts the braces. This file is the part that needs no
 // parser: it finds the calls, says which entities they ask for, and checks that each handle matches its text. The server reads it
-// at its start (registry.js writes the entities that are missing) and whenever the ledger moves (the names that were changed).
+// at its start (registry.js writes the entities that are missing) and whenever Mench moves (the names that were changed).
 'use strict';
 const terms = require('./terms');
 
-const NAME_MAX = 233;                                        // a name on the ledger is this long at most; a longer text keeps its whole self in the description
+const NAME_MAX = 233;                                        // a name on Mench is this long at most; a longer text keeps its whole self in the description
 const oneLine = t => String(t).replace(/[ \t\r\n\f]+/g, ' ').trim();
 // four characters that tell one text from another with the same words in it (FNV-1a over the text): a digit first, so a
 // marked handle is never the plain handle of another text, which holds letters alone
@@ -72,7 +72,7 @@ function parts(src, from = '') {
   return at => { const view = last(views, at); return view ? 'the page ' + view : last(heads, at) || from || 'the page'; };
 }
 
-// What the ledger is asked to hold for these sources: @Words, a list under it for each part of the site, and under each
+// What Mench is asked to hold for these sources: @Words, a list under it for each part of the site, and under each
 // list its texts in the order they are written. `sources` is [{ file, src }]; a text written in several parts is listed
 // under the first. Each entry is in the shape registry.write() takes.
 const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', under: [['Interface']],
@@ -120,14 +120,14 @@ function want(sources) {
 }
 
 // What a text's entity says today, when that is no longer what the source says: null while it is unchanged. `entity` is its
-// row on the ledger ({ name, bio }); a long text lives in the description, its name being only its beginning.
+// row on Mench ({ name, bio }); a long text lives in the description, its name being only its beginning.
 const kept = (born, entity) => oneLine((born.length > NAME_MAX && entity.bio) || entity.name || '');
 function saidNow(word, entity) {
   const born = oneLine(word.text), now = kept(born, entity);
   return now && terms.plain(now) !== terms.plain(born) ? now : null;
 }
-// ...and whether the ledger holds the same words with their terms said another way: with no braces, as before a term had an entity, or with
-// others than the code has now. Such a text is written there anew (server.js), so that what a reader of the ledger sees is what the site goes by.
+// ...and whether Mench holds the same words with their terms said another way: with no braces, as before a term had an entity, or with
+// others than the code has now. Such a text is written there anew (server.js), so that what a reader of Mench sees is what the site goes by.
 const bare = (word, entity) => { const born = oneLine(word.text), now = kept(born, entity); return now !== born && terms.plain(now) === terms.plain(born); };
 
 module.exports = { EXTENSION, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, bare, ROOT };

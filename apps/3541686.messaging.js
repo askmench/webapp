@@ -31,9 +31,9 @@
 //                     calls, or its chats, what lets anything be sent, by a person or by the assistant. A kind at none
 //                     is not written however it arrives. Giving a number back is always allowed
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const often = require('../often');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const T = require('./42935');
 const W = require('./20382');
@@ -82,7 +82,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   const driverOf = conn => (conn && conn.pms && conn.pms.adapter && conn.pms.adapter.lines) || (answersOf(conn) ? 'pms' : '');
   const wiredOf = conn => (conn && conn.pms && conn.pms.adapter && conn.pms.adapter.lines) || '';      // a phone or chat service alone: what has numbers to switch over and calls Mench
   const threadKind = (driver, conn) => driver === 'twilio' ? 'PMSTexts' : driver === 'whatsapp' ? 'PMSWhatsApp' : driver === 'pms' ? answersOf(conn).born : '';
-  // What a connection's member said it may do with a kind, and what that kind is called on the ledger.
+  // What a connection's member said it may do with a kind, and what that kind is called on Mench.
   const reads = p => p === 'read' || p === 'write';
   const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await mench.entities(q, { id }, 'name, handle') : []; return (u && (u.name || u.handle)) || born; };
   const maySend = async (connId, born) => { if ((await pms.permOf(connId, born)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotSendInConnector9ytj', "This {connection} reads and does not send. In {Connectors}, give it {Read and write} for {} first", await called(born))); };
@@ -475,7 +475,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const sid = String(P.MessageSid || P.SmsSid || '');
       later(() => { reach.textSaid(connId, T.phoneOf(their), String(P.Body || '')).catch(e => log('[text] a STOP or a START was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
       if (sid && our && their) later(() => { writeTwilio(connId, our, their, { texts: [{ sid, direction: 'inbound', from: their, to: our, body: String(P.Body || ''), num_media: N(P.NumMedia) || 0, status: 'received', date_sent: new Date(now()).toUTCString() }] })
-        .then(res => { if (!res || !res.chains) return; s.written++; inbox.forget(); moved(); if (res.intents && assistant.texts(lineOf(st, our), 'twilio')) assistant.soon({ connId, driver, our, their, id: our + '|' + their }); }, e => log('[msg] a text for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
+        .then(res => { if (!res || !res.interactions) return; s.written++; inbox.forget(); moved(); if (res.intents && assistant.texts(lineOf(st, our), 'twilio')) assistant.soon({ connId, driver, our, their, id: our + '|' + their }); }, e => log('[msg] a text for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
       return TWIML('');
     }
     // whoever picks up hears first what it is, and presses a key to take it (asked on their side of the call, while the caller still hears it ring)
@@ -492,7 +492,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     // dial: how the passing on came out. (whoever picked up and pressed no key was connected to nobody: Twilio says so beside the status)
     const how = String(P.DialCallStatus || ''), took = P.DialBridged === undefined ? how === 'completed' || how === 'answered' : P.DialBridged === 'true', secs = N(P.DialCallDuration) || 0, again = !!(query && query.again);
     const wrote = !sid || !our || !their || (again && !took) ? Promise.resolve() : new Promise(done => later(() => writeTwilio(connId, our, their, { calls: [{ sid, direction: 'inbound', from: their, to: our, status: 'completed', start_time: new Date(now() - secs * 1000).toUTCString(), duration: secs, way: 'in', legs: [{ status: took ? 'completed' : how === 'completed' ? 'no-answer' : how || 'no-answer', duration: took ? Math.max(1, secs) : 0 }] }] })
-      .then(res => { if (res && res.chains) { s.written++; inbox.forget(); moved(); } }, e => log('[msg] a call for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))).then(done), 0));
+      .then(res => { if (res && res.interactions) { s.written++; inbox.forget(); moved(); } }, e => log('[msg] a call for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))).then(done), 0));
     if (took || over) return TWIML(T.hangup());
     if (again) return TWIML(T.say(Sx('SayNobodyCouldTakeTheCallSomebodyWasToldAndWill6xz7', "Nobody could take the call. Somebody was told, and will call you back. If anybody is in danger, hang up and call 911 now.")) + T.hangup());
     // nobody took it: the assistant does, once the missed call stands in the conversation it goes on in
@@ -506,7 +506,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (!l.wa) continue;                                    // a number that is not answered on Mench: what Meta says of it is not for here
       for (const c of part.chats) {
         const raw = { ...c, our, msgs: c.msgs.map(m => ({ ...m, side: m.type === 'reaction' ? 'note' : 'in' })) }, res = await writeChat(connId, raw);      // (a reaction is something that happened: nobody waits for an answer to it)
-        if (!res || !res.intents) continue;                     // on the ledger already: Meta calls again when it is not answered in time
+        if (!res || !res.intents) continue;                     // on Mench already: Meta calls again when it is not answered in time
         s.written++; inbox.forget(); moved();
         const last = c.msgs[c.msgs.length - 1];
         if (assistant.texts(l, 'whatsapp') && last && last.type !== 'reaction') assistant.soon({ connId, driver: 'whatsapp', our, their: c.their, id: c.id, name: c.name, from: part.number, chat: { id: c.id, our, their: c.their, wa: c.wa, name: c.name } });

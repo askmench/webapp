@@ -133,7 +133,7 @@ const OUR = '+16045550100', THEM = '+16475550111';
     const lists = s.calls.filter(x => x.path.endsWith('/Messages.json'));
     assert.strictEqual(lists.length, 2); assert.strictEqual(lists[0].query['DateSent>'], '2026-12-08'); assert.strictEqual(lists[0].query.PageSize, '1000');
     assert.strictEqual(s.calls.find(x => x.path.endsWith('/Calls.json')).query['StartTime>'], '2026-12-08');
-    // a preview counts threads and weighs a few; an import pulls them, and one the ledger holds as it reads is not written again
+    // a preview counts threads and weighs a few; an import pulls them, and one Mench holds as it reads is not written again
     const read = await t.kinds[1].read(client, { since });
     assert.strictEqual(read.total, 1); assert.strictEqual(read.exact, true);
     const pages = []; for await (const p of t.kinds[1].pull(client, { since, known: async (born, id, stamp) => born === 'PMSTexts' && stamp === 'SM3:received:0' ? 'same' : 'new' })) pages.push(p);

@@ -1,4 +1,4 @@
-// Listing Studio (apps/7970733.js): what is counted of a listing, how the rules on the ledger weigh it on each channel, and what is to be changed first. What Mench is, in full: https://mench.com/about
+// Listing Studio (apps/7970733.js): what is counted of a listing, how the rules on Mench weigh it on each channel, and what is to be changed first. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), make = require('./7970733'), MENU = require('./7970733.menus'); let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };

@@ -1,6 +1,6 @@
 // The number beside each entry of the left menu, and beside each tab of an app that has tabs (page/start.js, TABS).
 //
-// What an app's number counts is said on the ledger, under @MenuNumbers. Each thing the site can count is an entity, born Count and a name, in one of two
+// What an app's number counts is said on Mench, under @MenuNumbers. Each thing the site can count is an entity, born Count and a name, in one of two
 // lists, and the apps that show its number stand under it:
 //
 //   @NumbersThatWait      what waits for the member: the only numbers in a phone's bottom bar
@@ -11,25 +11,25 @@
 // them gives it another number, and whoever moves one to the other list says that it waits. How each is counted is the code's: one reader for each
 // (`menuCount` in server.js), under the handle it was born with. A reader marked `share` gives a share of a hundred, which is shown in percent, and one marked `dollars` a sum in US dollars.
 // Every number is drawn the same quiet gray, and none is a number shown as 0: an entry with nothing new reads 0, as an empty list does. Only an entry whose
-// number could not be read shows nothing. An app whose page is said on the ledger (saidapp.js) and that stands under none of them counts what it lists. An app
+// number could not be read shows nothing. An app whose page is said on Mench (saidapp.js) and that stands under none of them counts what it lists. An app
 // with a page that stands nowhere is named by Test Cases (@TestMenuNumbers): an app added to the menu has its main count worked out.
 //
-// The page asks for the entries it drew in one request, at once after whatever it writes and as soon as the ledger moves (page/menucount.js). A number
+// The page asks for the entries it drew in one request, at once after whatever it writes and as soon as Mench moves (page/menucount.js). A number
 // is counted for one member, and stands until something may have changed it (due, below).
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const mench = require('./ledger'), born = require('./born'), { made } = require('./memory'), { INCLUDE } = require('./ids');
+const mench = require('./interactions'), born = require('./born'), { made } = require('./memory'), { INCLUDE } = require('./ids');
 const Sx = require('./say');
 const KEPT = require('./numbers')({ number: ['SecondsAMenuNumberIsKept', 1000] });
 
 const LISTS = { NumbersThatWait: 'new', NumbersOfHowMany: 'total', AppsWithoutANumber: '' }, N = Number, low = h => String(h).toLowerCase();
-// what a test has, which has no ledger, and a copy to develop on that is older than the lists: what they held on the day each line was written
+// what a test has, which has no database, and a copy to develop on that is older than the lists: what they held on the day each line was written
 const held = () => said(Object.entries(require('./menucount.test.json')).flatMap(([list, of]) => (LISTS[list] ? Object.entries(of).map(([count, x]) => ({ kind: LISTS[list], born: low(count), handle: count, name: x.name, apps: low(x.apps).split(' ') })) : [{ kind: '', apps: low(of).split(' ') }])));
 /** What is said of the numbers, made of the lines of the lists: { counts: what can be counted, by the handle it was born with, of: an app → what its number counts, none: the apps without one, v: a mark that changes with any of it } */
 const said = lines => { const counts = new Map(lines.filter(x => x.kind).map(x => [x.born, x])), of = new Map([...counts.values()].flatMap(c => c.apps.map(a => [a, c]))), none = new Set(lines.filter(x => !x.kind).flatMap(x => x.apps));
   return { counts, of, none, v: require('crypto').createHash('sha256').update(JSON.stringify([...of].map(([a, c]) => [a, c.kind, c.born, c.name]))).digest('hex').slice(0, 8) }; };
 let lists = /\.test\.js$/.test(process.argv[1] || '') ? held() : said([]);
-/** read from the ledger, and again once a chain changed any of it. What stands in two places counts where it was placed last: an app under two numbers, a number in both lists */
+/** read from Mench, and again once an interaction changed any of it. What stands in two places counts where it was placed last: an app under two numbers, a number in both lists */
 async function look(q) {
   return lists = await made('what the numbers of the left menu count', async () => {
     const ids = await born.idsOf(q, Object.keys(LISTS)), kinds = new Map(Object.entries(LISTS).filter(([h]) => ids[low(h)]).map(([h, kind]) => [N(ids[low(h)]), kind])), none = [...kinds.keys()].filter(id => !kinds.get(id));
@@ -50,10 +50,10 @@ const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60
 
 /* readers: { [the handle a count was born with]: async (site, me, { day }) => number | null }, given by the server, which knows where each number lives; one with
    `share` gives a share of a hundred, one with `dollars` a sum in US dollars, and one with `seen` changes when a message is seen. `pin` reads the one of the pin ctx.of names ("@handle", "hashtag"), and
-   `said` { keys, count } the apps whose page is said on the ledger (saidapp.js): how many each lists. pulse: what the ledger's pulse is now (pulse.js).
+   `said` { keys, count } the apps whose page is said on Mench (saidapp.js): how many each lists. pulse: what Mench's pulse is now (pulse.js).
    Gives { read, lacks, mark, wrote, saw, touched, watched }: what a member's page asks (read), what Test Cases asks (lacks), when they last did something or
    something was done about them (mark, which an open page hears with the pulse), and what the server tells: that they wrote something here (wrote), that they saw
-   something not everyone may read (saw: a message), and whom new chains are by or about (touched), of those it has numbers of (watched). */
+   something not everyone may read (saw: a message), and whom new interactions are by or about (touched), of those it has numbers of (watched). */
 module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = READY } = {}) => {
   const how = new Map(Object.entries(readers).map(([h, f]) => [low(h), f])), listed = () => (readers.said ? readers.said.keys() : []);
   const members = new Map();                                 // a member → { used, wrote, saw, touched, nums: Map(site|day|what is counted → { v, from, took, run }) }

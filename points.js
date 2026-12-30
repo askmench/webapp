@@ -10,7 +10,7 @@
    is the value of its link under @Points: change it there and everybody's points follow. They are a count and no money: they
    cannot be sent, sold or spent. A tree is walked by a member signed in on the site alone (POST /api/step): an API key, an
    agent and a loop earn nobody anything. */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const { made } = require('./memory');
 const { START, WENT, INCLUDE } = require('./ids');
 const GONE = [START, WENT];                                 // the links at an intent gone through: Start at the first of a walk, Continue at every other

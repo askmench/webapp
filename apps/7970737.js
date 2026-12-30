@@ -16,9 +16,9 @@
 
    What a guest sees of it is a part of the page of their stay (apps/7966811.js), which hands on who they are. Genie AI is told what of it is possible for the guest it answers (lines). Nothing here changes a reservation at its PMS:
    whoever says yes does that in the window of the reservation. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together'), named = require('../named'), spaces = require('../spaces');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert } = require('./7704290'), MENU = require('./7970737.menus'), { siteOf } = require('../bookings');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), HOUR = /^([01]\d|2[0-3]):[03]0$/, own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_'));
@@ -170,7 +170,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, write, direct = async () => ne
      asked, confirmed }. A yes takes what the card holds, and a no lets it go */
   async function act(site, me, body = {}) {
     person(me); const { p } = await spaceOf(me, body.space); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesThat1m80', "Only whoever runs {} decides that", p.name));
-    const say = (what, on, more) => together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: what, entity_out: p.id, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = on ? had.pop() : undefined; await mench.takeBack(run, site.id, me.id, had); if (on) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: what, entity_out: p.id, ...more, voids: last }); });
+    const say = (what, on, more) => together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: what, entity_out: p.id, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = on ? had.pop() : undefined; await mench.takeBack(run, site.id, me.id, had); if (on) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: what, entity_out: p.id, ...more, replaces: last }); });
     if (body.do === 'offer' && OFFER.keys().includes(body.key) && OFFER.id(body.key)) {
       const on = body.on === true, key = body.key; if (!on) await say(OFFER.id(key), false);
       else if (HOURS.has(key)) { const cents = Math.round(N(body.price) * 100), at = String(body.at || ''); if (!HOUR.test(at)) throw new Say(Sx('SayChooseATimeFromTheList', "Choose a time from the list")); if (!(cents >= 0 && cents <= 1e6) || String(body.price ?? '').trim() === '' || (cents && cents < 100)) throw new Say(Sx('SaySayWhatItCosts0OrBetween1And100003y04', "Say what it costs: 0, or between 1 and 10,000")); await say(OFFER.id(key), true, { num: cents, value: at }); }

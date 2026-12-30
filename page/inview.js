@@ -1,6 +1,6 @@
   /* ---------- in view: an intent counts as seen, and its videos play ----------
      An intent is seen when at least half of it (or half the screen, for a tall one) is on screen. At that moment, together,
-     its videos start, muted, and a member's View Intent is written to the ledger (the server keeps it to one per half hour
+     its videos start, muted, and a member's View Intent is written to Mench (the server keeps it to one per half hour
      per intent). Leaving the screen pauses them; a video the reader paused stays paused. Asked for less motion, the videos
      wait for a press, and the view is still written. A message from someone else counts the same way, while the page is in
      front: that view is the read receipt its sender sees. The reader's own messages write none. */
@@ -49,7 +49,7 @@
   }
   // The bar at the very top while a page is read: when the reader goes somewhere, a page or a tab of one. It shows after a
   // tenth of a second, so a page that comes at once shows none, and fills and fades when the page is drawn. A page drawn
-  // again as the ledger moves shows none.
+  // again as Mench moves shows none.
   let barAt = 0;
   function pageBar(on) {
     let b = document.getElementById('pagebar');
@@ -68,8 +68,8 @@
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
     if ((ME && ME.loginAs) || $('asbar')) late('asBar').catch(() => {});      // signed in as someone else through Login As: the bar that says so (apps/27238.page.js)
-    // Every page is an app, and arriving at one is a view of it: written to the ledger once per arrival, with the entity
-    // or the intent the page opened on. Drawing the same page again (the ledger moved, a tab of it was chosen) is not
+    // Every page is an app, and arriving at one is a view of it: written to Mench once per arrival, with the entity
+    // or the intent the page opened on. Drawing the same page again (Mench moved, a tab of it was chosen) is not
     // another arrival. The app is set before anything is asked, so every answer below is asked as it.
     appPage = appOf(name);
     const on = STAYS.has(name) && /\D/.test(arg || '') ? '' : String(arg || '').split(/[?#]/)[0];

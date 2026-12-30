@@ -8,7 +8,7 @@
      or doubt                         it is by a reference to it, alone on a line. The line after may be the entity it speaks of
      The rest is plain text           the title, the few words that say why, and a text the reader asked to be written, whole
 
-   An answer as it stands on the ledger:
+   An answer as it stands on Mench:
 
      Bet on Google                                       the title
      Its own chips decide a race for computing power.    why, in a few words, and what was asked to be written
@@ -24,10 +24,10 @@
      @Anthropic
 
    A person may write an intent of a kind too: the reference decides, and never a word. Which kinds there are, what each is called and what a
-   model is told of it are the ledger's: one more is an entity placed in the list.
+   model is told of it are Mench's: one more is an entity placed in the list.
 
    This file reads what a model wrote (planOf), also where its JSON is broken or was cut off (read), says the lines an intent of it ends its words
-   with (linesOf), and reads them back from the ledger (partsOf). It asks no model and writes nothing: ai.js does. The entity behind a name is
+   with (linesOf), and reads them back from Mench (partsOf). It asks no model and writes nothing: ai.js does. The entity behind a name is
    things.js. What a model is told is the skill #AnswerInEntitiesAndIntents. */
 const { made } = require('./memory'), entities = require('./entities');
 const { plain, key } = require('./rank'), { MENTION, NEXT, REPLY, WARNING } = require('./ids');
@@ -39,7 +39,7 @@ const MOST = require('./numbers')({ ideas: 'IdeasInAnAnswer', entities: 'Entitie
   text: 'CharactersInAnIdea', plain: 'CharactersInAPlainAnswer', name: 'CharactersInANameInAnAnswer', says: 'CharactersSaidOfAnEntityInAnAnswer',
   is: 'CharactersOnWhatAnEntityIs', prompt: 'CharactersInTheWordsForAPicture', caption: 'CharactersInACaption', notebook: 'CharactersInANotebook' });
 
-/* ---------- the kinds, as the ledger lists them ---------- */
+/* ---------- the kinds, as Mench lists them ---------- */
 /** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, cover: string, about: string, ranked: boolean }[]>} */
 const kindsOf = q => made('the kinds of intent', async () => {
   const top = (await entities.named(q, [LIST]))[LIST.toLowerCase()];
@@ -165,11 +165,11 @@ const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...plan.entitie
 // the ideas that stand on their own, and those under each: { top: [place], under: Map(place → [place]) }
 function treeOf(ideas) { const under = new Map(), top = []; ideas.forEach((x, i) => { if (x.under < 0) top.push(i); else under.set(x.under, [...(under.get(x.under) || []), i]); }); return { top, under }; }
 
-/* ---------- what an intent on the ledger says of itself ---------- */
+/* ---------- what an intent on Mench says of itself ---------- */
 // the lines after the words of an intent: its kind, then what it names. `named`: [{ handle, name, says }], a name without a handle being no entity
 const linesOf = (kind, named) => [kind ? '@' + kind.handle : '', ...named.map(x => (x.handle ? '@' + x.handle + (x.says ? ' ' + x.says : '') : '- ' + x.name + (x.says ? ': ' + x.says : '')))].filter(Boolean).join('\n');
 const REF = /^@(\d+)(?:[ \t]+(\S.*))?$/, NAME = /^- (.{1,120}?)(?:: (\S.*))?$/;
-/* From its words as the ledger keeps them (references by id): { kind, about, named: [{ id, name, says }], bare }, or null where it is of no kind. Its
+/* From its words as Mench keeps them (references by id): { kind, about, named: [{ id, name, says }], bare }, or null where it is of no kind. Its
    kind is the reference to one that stands alone on a line, the first of them; right after it, line by line, what it names. One entity with nothing
    said of it is what an intent is about. `bare`: it says nothing more than its title, its kind, that entity, who asked and who reads it. `kinds`: the ids of the kinds; `quiet`, `says`: the entities, and the values, of the lines an answer ends with (who
    asked, what it took) */
@@ -185,7 +185,7 @@ function partsOf(words, kinds, { quiet = new Set(), says = new Set() } = {}) {
   return { kind: N(REF.exec(lines[at])[1]), about, named, bare: (!!about || !named.length) && !lines.slice(1, at).some(l => l && !own(l)) && !lines.slice(at + 1 + named.length).some(l => l && !own(l)) };
 }
 
-// the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
+// the kinds of link an AI may write in its answer, by their ids on Mench: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [MENTION, NEXT, REPLY, WARNING];
 module.exports = { LIST, AI_LINKS, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, soFar, planOf, wordsOf, treeOf, linesOf, partsOf };

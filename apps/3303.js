@@ -1,12 +1,12 @@
 // App 3303 on mench.com: Github (@Github).
 // GitHub, the first coding app Connectors speaks to (apps/3900164.js). Like apps/43017.js, this file knows how to ask one service
-// and nothing about the ledger: the client and the tokens are handed in, and apps/3900164.js keeps them on the connection as
+// and nothing about Mench: the client and the tokens are handed in, and apps/3900164.js keeps them on the connection as
 // private values.
 //
 //   What it is     where code is kept. An account reaches repositories; a repository holds branches, commits and
 //                  pull requests. Nothing here is a listing, a guest or a booking
 //   What is read   the repositories the sign-in reaches, each with what it says it is, who can see it and the branch
-//                  it opens on. That is all that is brought onto the ledger. What a repository holds (its code) is
+//                  it opens on. That is all that is brought onto Mench. What a repository holds (its code) is
 //                  read from GitHub when an AI app is asked about it. What was read for an answer is kept for the
 //                  member who asked alone (acts.js), unless they chose that nothing is
 //   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection and an AI
@@ -15,8 +15,8 @@
 //                  change something: a commit, a pull request, a merge. A change is made only once its member has
 //                  read it, old lines beside new, and approved it, signed in on the site
 //   A commit       is proposed as changes to files, not as whole files: where a passage is found in a file as it
-//                  stands, and what takes its place. So a proposal is small, reads as a difference, and is kept on the
-//                  ledger as it was proposed. It is made only while GitHub still holds each file as the proposal found
+//                  stands, and what takes its place. So a proposal is small, reads as a difference, and is kept on
+//                  Mench as it was proposed. It is made only while GitHub still holds each file as the proposal found
 //                  it: a file that changed since is not written over, and the member is told to ask again
 //   What is not    done from here: anything under .github/workflows (what runs there holds the repository's secrets),
 //                  a forced push, and deleting a branch or a repository. Those are done at GitHub
@@ -57,7 +57,7 @@
 //   GET  /search/code?q=<words>+repo:<o>/<r>           { total_count, items: [{ path, text_matches: [{ fragment }] }] }
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017'), { means } = require('../theirwords');
 
@@ -101,7 +101,7 @@ const goes = (was, now, most = 60) => { const cut = (s, mark) => { const all = S
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, tokenUrl = TOKEN, gap = 60, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each connection (lanes.js)
-  // What a member is asked for, by the handle the field was born with on the ledger.
+  // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
   const looksRight = c => !/^[A-Za-z0-9._-]{12,80}$/.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeTheClientIDOfAGitHubAppli4g4p', "That does not look like the client ID of {a GitHub} application")
     : !/^[\x21-\x7e]{20,200}$/.test(String(c.clientSecret || '').trim()) ? Sx('SayThatDoesNotLookLikeTheClientSecretOfAGitHubA5cvj', "That does not look like the client secret of {a GitHub} application") : '';
@@ -329,8 +329,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         if (p.draft === true) throw new PmsError(Sx('SayPullRequestOfIsADraftItIsMarkedReadyAtGitHub0xh4', "Pull request {} of {} is {a draft}: it is marked ready at {GitHub} first", '#' + n, r.full_name), { kind: 'asked' });
         return { on: r.full_name, with: { full: r.full_name, number: n, method, sha: String((p.head && p.head.sha) || '') }, says: Sx('SayMergePullRequestOfInto8nah', "Merge pull request {} of {} into {}: {}", '#' + n, r.full_name, (p.base && String(p.base.ref)) || '', String(p.title || '').slice(0, 160)) }; },
       run: async (client, w) => { const m = await client.call('PUT', client.rp(w.full) + '/pulls/' + w.number + '/merge', { merge_method: w.method, ...(w.sha ? { sha: w.sha } : {}) }); return { said: m && m.merged ? Sx('SayGitHubMergedPullRequestOf9k8b', "{GitHub} merged pull request {} of {}", '#' + w.number, w.full) : Sx('SayGitHubDidNotMergePullRequestOf152t', "{GitHub} did not merge pull request {} of {}", '#' + w.number, w.full) }; } }], 'lines');
-  // The documents of one repository, for Knowledge (apps/7694820.step.js), which keeps them in step. `t`: { full, branch }, as the
-  // ledger holds them. One request says where its branch stands, one more what every file is, and one each file its words
+  // The documents of one repository, for Knowledge (apps/7694820.step.js), which keeps them in step. `t`: { full, branch }, as
+  // Mench holds them. One request says where its branch stands, one more what every file is, and one each file its words
   const documents = { kind: 'PMSRepositories', at: (client, t) => client.head(t.full, t.branch), read: (client, t, f) => client.blob(t.full, f.sha),
     list: async (client, t, at) => { const got = await client.tree(t.full, at); return { cut: got.cut, files: [...got.files].filter(([p, f]) => isDocument(p) && f.size > 0 && f.size <= MOST.file).map(([path, f]) => ({ path, mark: f.sha.slice(0, 16), sha: f.sha, size: f.size })) }; } };
   // What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.

@@ -10,7 +10,7 @@
   // what can be glanced at: a reference in a text (its link says which), and anything that names its subject in data-glance
   const glName = a => a.dataset.glance ? (a.dataset.glance[0] === '@' ? '/' + a.dataset.glance : '/' + a.dataset.glance.slice(1)) : a.getAttribute('href');
   const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"], [data-glance]'); if (!a || a.closest('.glance, .peek, #nav')) return null; return /^\/@?[A-Za-z0-9_]+$/.test(glName(a)) ? a : null; };
-  // every link group an entity or an intent has with anything in it, by the ledger's own names, each leading to that list
+  // every link group an entity or an intent has with anything in it, by Mench's own names, each leading to that list
   const glGroups = (groups, hrefOf) => !groups || !groups.length ? '' : '<div class="glgroups">' + groups.map(g => '<a href="' + hrefOf(g.key) + '"><b>' + n(g.count) + '</b> ' + esc(g.name) + '</a>').join('') + '</div>';
   function glHtml(r) {
     if (!r) return '<p class="dim">' + Hx('SayThisIsNoLongerOnMench5aj9', "This is no longer on {Mench}.") + '</p>';

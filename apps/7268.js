@@ -1,5 +1,5 @@
 // App 7268 on mench.com: Duplicate Entities (@DuplicateEntities, born @SourceDuplicates), a hidden app.
-// The entities that share a name, most of a name first. It reads the whole ledger, so it answers whoever may merge entities
+// The entities that share a name, most of a name first. It reads all of Mench, so it answers whoever may merge entities
 // (the key action @MayMergeEntities, rights.js), asked on the site: nobody else is told a row, and an API key is not enough.
 'use strict';
 const Sx = require('../say');

@@ -1,4 +1,4 @@
-// a2a.js: this site as an agent other agents call. The protocol's JSON-RPC binding, against a pretend ledger.
+// a2a.js: this site as an agent other agents call. The protocol's JSON-RPC binding, against a pretend Mench.
 'use strict';
 const { SAID } = require('./tally');      // what stands beside whoever asked
 const { LISTED_INTENT: LISTED } = require('./ids');
@@ -10,7 +10,7 @@ const test = (name, fn) => waits.push((async () => { try { await fn(); passed++;
 const throws = (work, code, like) => { try { work(); } catch (e) { assert.ok(e instanceof Fail, String(e && e.stack)); assert.strictEqual(e.code, code, e.message); if (like) assert.ok(like.test(e.message), e.message); return e; } assert.fail('it should have failed'); };
 const M = (text, more = {}) => ({ messageId: 'm-' + Math.random().toString(36).slice(2), role: 'ROLE_USER', parts: [{ text }], ...more });
 
-// A pretend ledger: intents, the answers to them, what stands on the three lists, and a clock.
+// A pretend Mench: intents, the answers to them, what stands on the three lists, and a clock.
 function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { id: 2, handle: 'Auto', name: 'Auto', about: 'One model answers, chosen by fixed rules.', auto: true }, { id: 3, handle: 'AIWorkflow', name: 'AI Workflow', about: 'Steps in order.', flow: true }, { id: 4, handle: 'AllModels', name: 'All Models', about: 'Every model.', every: true }], asks = text => (/@claude\b/i.test(text) ? ['Claude'] : /@auto\b/i.test(text) ? ['Claude'] : /@allmodels\b/i.test(text) ? ['Claude', 'ChatGPT'] : /@aiworkflow\b|\+#Flow/i.test(text) ? ['AIWorkflow'] : []) } = {}) {
   let clock = 1765400000000, nextId = 5000;
   const intents = new Map(), links = [], published = [], logs = [];
@@ -35,7 +35,7 @@ function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answ
   };
   const intent = (creator, body, more = {}) => { const id = ++nextId; intents.set(id, { id, creator, hashtag: 'P' + id, body, time: new Date(clock), ...more }); return intents.get(id); };
   // what the site's own way of publishing answers with: the new intent and who was asked
-  const publish = me => async text => { if (/REFUSED/.test(text)) return { status: 400, data: { ok: false, error: 'That is a lot of intents in one hour. Try again a little later' } }; const p = intent(me.id, text); published.push(p); return { status: 200, data: { ok: true, id: p.id, hashtag: p.hashtag, chains: 3, asks: asks(text), ...(/@batch\b/i.test(text) ? { batched: ['Claude'] } : {}), ...(/HELDBACK/.test(text) ? { stopped: { field: 'AINeverSend', word: 'heldback' } } : {}) } }; };
+  const publish = me => async text => { if (/REFUSED/.test(text)) return { status: 400, data: { ok: false, error: 'That is a lot of intents in one hour. Try again a little later' } }; const p = intent(me.id, text); published.push(p); return { status: 200, data: { ok: true, id: p.id, hashtag: p.hashtag, interactions: 3, asks: asks(text), ...(/@batch\b/i.test(text) ? { batched: ['Claude'] } : {}), ...(/HELDBACK/.test(text) ? { stopped: { field: 'AINeverSend', word: 'heldback' } } : {}) } }; };
   const answer = (to, me, body, by = 'ClaudeFable52', byName = 'Claude Fable 5.2') => intent(77, body, { answers: to, askedBy: me.id, by, byName });
   const A = a2a({ q, pub, idsOf, log: l => logs.push(l), now: () => clock, sleep: async ms => { clock += ms; for (const fn of A.onTick || []) await fn(); } });
   const ctx = me => ({ me, site: { id: 2738, name: 'Mench' }, where: 'https://mench.com', apps, publish: publish(me), replyMark: async () => '+#' });
@@ -44,7 +44,7 @@ function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answ
 }
 const me = { id: 1, handle: 'Shervin', scope: 'write' }, other = { id: 2, handle: 'Cora', scope: 'write' }, reader = { id: 1, handle: 'Shervin', scope: 'read' };
 
-test('the card is made from the ledger\'s AI apps, and says where the agent is asked, in which version, and with what', () => {
+test('the card is made from Mench\'s AI apps, and says where the agent is asked, in which version, and with what', () => {
   const c = card({ name: 'Mench', where: 'https://mench.com', page: '/api', version: '2.4.0', apps: [{ handle: 'Claude', name: 'Claude', about: 'Answers  as\nClaude.' }, { handle: 'Auto', name: 'Auto', about: '', auto: true }, { handle: 'AllPhotoAgents', name: 'All Photo Agents', about: 'Pictures.', makes: 'image' }] });
   for (const k of ['name', 'description', 'supportedInterfaces', 'version', 'capabilities', 'defaultInputModes', 'defaultOutputModes', 'skills']) assert.ok(c[k] !== undefined, k + ' is required by the protocol');
   assert.deepStrictEqual(c.supportedInterfaces, [{ url: 'https://mench.com/a2a', protocolBinding: 'JSONRPC', protocolVersion: '1.0' }]);
@@ -64,7 +64,7 @@ test('an AI command on the card is a command, never a model; one that only says 
   const c = card({ name: 'Mench', where: 'https://mench.com', page: '/api', version: '2.4.0', apps });
   assert.deepStrictEqual(c.skills.map(s => [s.id, s.tags[1]]), [['Claude', 'model'], ['Auto', 'router'], ['AIRanking', 'ranking'], ['Batch', 'batch'], ['DeepThinking', 'command']]);
   assert.deepStrictEqual(c.skills.map(s => s.examples[0].split(' What')[0]), ['@Claude', '@Auto', '@AIRanking', '@Batch', '@Auto @DeepThinking']);
-  // on a ledger with no @Auto the command is shown by itself: there is nobody to show it beside
+  // on a Mench with no @Auto the command is shown by itself: there is nobody to show it beside
   assert.strictEqual(card({ name: 'M', where: 'https://m.test', page: '/api', apps: apps.filter(a => !a.auto) }).skills.find(s => s.id === 'DeepThinking').examples[0].split(' What')[0], '@DeepThinking');
 });
 
@@ -157,7 +157,7 @@ test('a message that names no AI app is answered by @Auto; one that answers an i
   assert.strictEqual(w.links.filter(l => l.type === LISTED && l.entity_out === w.T.task)[1].value.split('\n')[2], 'w', 'and its record says it runs a workflow');
   const none = world({ apps: [{ id: 1, handle: 'Claude', name: 'Claude', about: '' }] });
   r = await none.call(me, 'SendMessage', { message: M('Just an intent.') });
-  assert.strictEqual(none.published[0].body, 'Just an intent.', 'on a ledger with no @Auto nothing is added');
+  assert.strictEqual(none.published[0].body, 'Just an intent.', 'on a Mench with no @Auto nothing is added');
   assert.deepStrictEqual([r.body.result.task.status.state, /nobody could be asked/.test(r.body.result.task.status.message.parts[0].text)], ['TASK_STATE_REJECTED', true]);
 });
 test('a message that names only a command that says something beside an AI app names nobody: @Auto answers it; @AIRanking alone asks as it always did', async () => {
@@ -271,7 +271,7 @@ test('what the agent does not do is said with the protocol\'s own errors; a vers
 test('how a task ended is said in words: held back by a rule, failed, a workflow that ran, every model', async () => {
   const w = world();
   let t = (await w.call(me, 'SendMessage', { message: M('HELDBACK words'), configuration: { returnImmediately: true } })).body.result.task;
-  // (the pretend ledger asks @Claude for @Auto; an intent a rule held back is asked of nobody)
+  // (the pretend Mench asks @Claude for @Auto; an intent a rule held back is asked of nobody)
   const held = world({ asks: () => [] });
   t = (await held.call(me, 'SendMessage', { message: M('HELDBACK words') })).body.result.task;
   assert.deepStrictEqual([t.status.state, /a rule its member set held it back/.test(t.status.message.parts[0].text)], ['TASK_STATE_REJECTED', true]);

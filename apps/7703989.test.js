@@ -18,7 +18,7 @@ function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}
     if (/SELECT id, handle FROM mench.entities u WHERE u\.id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
     return [];
   };
-  const client = { query: async (sql, args) => { return { rows: writes(sql, args, c => appended.push({ type: c.type, a: c.voids || c.entity_in, b: c.entity_out })) || [] }; }, release: () => {} };
+  const client = { query: async (sql, args) => { return { rows: writes(sql, args, c => appended.push({ type: c.type, a: c.replaces || c.entity_in, b: c.entity_out })) || [] }; }, release: () => {} };
   const pool = { connect: async () => client };
   const portfolio = { parked: async (me, o) => ({ rows: parked, also: new Map(also.map(x => [x.id, x]).concat((o.also || []).filter(id => !also.some(x => x.id === id)).map(id => [id, { id, state: 'gone' }]))) }), keepersOf: async () => [10] };
   const spacesApp = { mine: async () => [{ id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', up: above ? 501 : 0, members: roles, connections: [{ id: 10, kin: [] }] }, ...(above ? [{ id: 501, handle: 'Superhost', name: 'Superhost', up: 0, members: above, connections: [] }] : [])] };
@@ -59,7 +59,7 @@ t('one whose task was finished but is parked again is asked for again', async ()
 });
 t('given a unit since: taken off the list, and its task finished, saying where it went', async () => {
   const w = world({ also: [B(101, 'assigned')], listed: [[101, 7001]], tasksHad: { 101: 'Task9' } }), r = await w.a.check(SITE, ME);
-  assert.deepStrictEqual(w.appended, [{ type: 44395, a: 7001, b: undefined }], 'the link that placed it is voided');
+  assert.deepStrictEqual(w.appended, [{ type: 44395, a: 7001, b: undefined }], 'the link that placed it is removed');
   assert.match(w.said[0].text, /^Assigned: it is on VASUIT R201-12EX now/);
   assert.deepStrictEqual(w.set, [{ task: 'Task9', state: 'Finished' }]);
   assert.strictEqual(r.taken[0].state, 'assigned');

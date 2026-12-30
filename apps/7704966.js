@@ -17,16 +17,16 @@
 // each group the entity kept is the one with the most activity, unless one may not be merged away.
 //
 // What it writes, as whoever pressed Merge, and only then:
-//   - a merge of each entity left on "Merge" into the entity kept (merge.js: one chain each, by its rules and its refusals);
+//   - a merge of each entity left on "Merge" into the entity kept (merge.js: one interaction each, by its rules and its refusals);
 //   - for each entity marked "Not a duplicate", a Block of @UniquePerEntity by that entity (unique.js: set apart), so the two
 //     are not offered again.
 // An entity left for "Later" is not written about: the page leaves its group out for the rest of the sitting, says how many
 // it left out, and shows them again when asked.
-// What is asked is checked against the groups as the ledger holds them at that moment: an entity that is no longer in the
+// What is asked is checked against the groups as Mench holds them at that moment: an entity that is no longer in the
 // group it was shown in is passed over, and counted.
 //
 // When no two entities share a value the page says so, and the app can be retired.
-const mench = require('../ledger');
+const mench = require('../interactions');
 const Sx = require('../say');
 const { KEY, LIVE, EMAIL, PHONE } = require('../unique'), rights = require('../rights');
 
@@ -48,7 +48,7 @@ const choose = entities => {
   return can.length ? N(can[0].id) : 0;
 };
 
-// What a press of Merge asks, checked against the groups as the ledger holds them now. `asked` is a list of
+// What a press of Merge asks, checked against the groups as Mench holds them now. `asked` is a list of
 // { keep, merge: [ids], apart: [ids] }: every entity named must be in one group today, the kept entity's (with nobody merged,
 // the group of the first entity set apart). An entity is named once; whoever is not where it was shown is left out and counted.
 function plan(groups, asked) {

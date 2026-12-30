@@ -16,9 +16,9 @@
      make    a story of them, or one more article in a story of theirs
 
    An article is a page inside a website (webpages.js), an outlet the website it stands under, and its day the value of that link. */
-const mench = require('../ledger');
-const together = require('../together'), standard = require('../answer'), { LEADS } = require('../ledgerorder'), { inert, oneLine } = require('./7663199');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('../interactions');
+const together = require('../together'), standard = require('../answer'), { LEADS } = require('../listorder'), { inert, oneLine } = require('./7663199');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 
 const { MENTION, INCLUDE, NEXT, REPLY } = require('../ids'), N = Number, BORN = 'ArticlesSideBySide';
 const MOST = require('../numbers')({ ideas: 'IdeasOfAStory', days: 'DaysBetweenArticlesOfAStory', names: 'NamesTwoArticlesShare', share: ['PercentOfNamesTwoArticlesShare', 0.01], title: 'CharactersInTheTitleOfAKeptPage' });

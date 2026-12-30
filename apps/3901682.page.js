@@ -29,7 +29,7 @@
   });
 
   /* The API: a member's own keys, and every endpoint the API answers at. Every word here is the name or the description of
-     an entity on the ledger: the endpoints, what a key may do, the use cases and the page's own sentences (apps/3901682.js
+     an entity on Mench: the endpoints, what a key may do, the use cases and the page's own sentences (apps/3901682.js
      says what each is born as). {} in a sentence is where a value goes. */
   views.api = async () => {
     document.title = W('API') + ' | ' + SITE.name;
@@ -37,7 +37,7 @@
     if (!d || !d.endpoints) return appHead('API') + empty(W('API'), '');
     const say = (k, ...f) => { let i = 0; return esc(d.words[k] || k).replace(/\{\}/g, () => f[i++] ?? ''); };
     const code = s => '<code>' + esc(s) + '</code>', named = u => '<span data-glance="@' + esc(u.handle) + '">' + esc(u.name) + '</span>';
-    // the examples are on the ledger (apps/3901682.js): an address in one opens, and so does a request anybody may send
+    // the examples are on Mench (apps/3901682.js): an address in one opens, and so does a request anybody may send
     const live = (t, on = true) => { const x = esc(t); return !on || t.includes('/{') ? x : x.replace(/https?:\/\/[^\s&<]+(?:&amp;[^\s&<]+)*/g, u => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'); };
     const sec = (u, extra = '') => '<h2 class="sec"><span>' + (u.handle ? '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + esc(u.name) + '</a>' : esc(u.name)) + '</span>' + extra + '</h2>';
     const day = t => { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
@@ -54,8 +54,8 @@
         + '<label class="fl" for="apk_n"><span>' + say('APISayKeyName') + '</span><input class="field" id="apk_n" name="name" maxlength="60" placeholder="' + say('APISayKeyNameHint') + '" autocomplete="off" required></label>'
         + '<fieldset class="apks"><legend>' + say('APISayKeyMay') + '</legend>' + d.scopes.filter(s => s.key !== 'admin' || (mine && mine.admin)).map((s, i) => '<label><input type="radio" name="may" value="' + esc(s.key) + '"' + (i === 0 ? ' checked' : '') + '><span><b>' + named(s) + '</b><small>' + esc(s.about) + '</small></span></label>').join('') + '</fieldset>'
         + '<p class="err" role="alert" hidden></p><p class="apkgo"><button class="btn">' + say('APISayCreate') + '</button><small class="dim">' + say('APISayMost', esc((mine && mine.most) || 10)) + '</small></p></form>';
-    // how it works, in the ledger's own sentences
-    const first = d.endpoints.find(e => e.key === 'APILedger') || d.endpoints[0], asMe = d.endpoints.find(e => e.key === 'APIMe');
+    // how it works, in Mench's own sentences
+    const first = d.endpoints.find(e => e.key === 'APINumbers') || d.endpoints[0], asMe = d.endpoints.find(e => e.key === 'APIMe');
     const how = '<ul class="aph">' + [say('APISayBase', code(d.base)), say('APISaySend', code(Hx('SayAuthorizationBearer9yc2', "Authorization: Bearer") + ' <key>')), say('APISayOpen', esc(d.limits.open), esc(d.limits.key)), say('APISayAs'),
       say('APISayTwice', code('?confirm=')), say('APISayPages', code('next')), say('APISayErrors', code('error'))].map(x => '<li>' + x + '</li>').join('') + '</ul>'
       + '<pre class="apc">' + live(first.curl) + (asMe ? '\n' + esc(asMe.curl) : '') + '</pre>';

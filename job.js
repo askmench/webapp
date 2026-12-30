@@ -5,7 +5,7 @@
    skill, #PlanTheStepsBeforeDoingAny). It references @AIJob and replies to an intent of its member, and by that it is known as a plan. Nothing more is spent until they press Start,
    with the most the whole may cost.
 
-   On the ledger a job is what is there already, and one link:
+   On Mench a job is what is there already, and one link:
      the plan         the answer, and the steps are the intents it leads to, in their order: whoever changes those changes the job
      a step           is done once an answer stands under it, written for this member. That answer says of itself which step it is, and what it took
      the last answer  replies to the question, as the plan does, and to the plan: by that it is known as what came of the job, and not as one more plan
@@ -15,12 +15,12 @@
    So a server that stops in the middle loses nothing but the step it was on, and leaves the job as it stands: under way. The next one reads where the job stands and goes on (`due`), and one server at a time runs a job (claims.js).
 
    A step is told the conversation it stands in (the question, the plan), what came of the steps before it and what its member said since. It may look things up, read through the
-   connections the question names, and propose changes there, which wait for a yes like any. Before each step what the job has cost is added up from the ledger: where the next one may
+   connections the question names, and propose changes there, which wait for a yes like any. Before each step what the job has cost is added up from Mench: where the next one may
    go past the limit, the job waits for a word. Once every step is done, the model that planned it answers the question from all of them. */
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const harness = require('./harness');
-const ledgerOrder = require('./ledgerorder');
+const listOrder = require('./listorder');
 const { NEXT, REPLY, LISTED_INTENT: LISTED } = require('./ids');
 const N = Number, MOST = require('./numbers')({ steps: 'StepsOfAJob', dollars: 'DollarsAJobStopsAt', days: ['DaysAPlanWaits', 86400000], words: 'CharactersOfAStepToldToTheNext' });
 const skill = require('./skills').reads({
@@ -60,7 +60,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
       WHERE p.id = $1 AND p.body IS NOT NULL AND ${PLAN('p', t, me)} ORDER BY r.id LIMIT 1`, [N(id)]);
     if (!p || !(await answeredFor(me, [N(p.id)])).has(N(p.id))) return null;
     const [w] = await writersOf([N(p.creator)], await apps()); if (!w) return null;
-    const led = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, 'p.body': mench.SOME, if: ONE('l'), given: { step: t.step } }, 'p.id, p.hashtag, p.body, p.creator, p.version, EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :step AND k.entity_out IS NULL AND k.intent_out IS NULL) AS step', ledgerOrder.LEADS('l'));
+    const led = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, 'p.body': mench.SOME, if: ONE('l'), given: { step: t.step } }, 'p.id, p.hashtag, p.body, p.creator, p.version, EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :step AND k.entity_out IS NULL AND k.intent_out IS NULL) AS step', listOrder.LEADS('l'));
     const steps = (led.some(s => s.step) ? led.filter(s => s.step) : led).slice(0, MOST.steps); if (!steps.length) return null;      // (what a plan holds besides its steps, a question say, is not one)
     const [run] = await q(STANDS(t, me, '$1'), [p.id]), is = run ? N(run.entity_out) : 0, state = !run ? 'plan' : is === t.now ? 'now' : is === t.done ? 'done' : is === t.waits ? 'waits' : 'closed';
     // the newest answer under each step and the one that came of them all, what each took, and what did not come since it began
@@ -87,7 +87,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   async function stands(site, me, j, state, limit, why = '') {
     const t = await at(), to = t[state]; if (!to) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     return write(async run => { const [now] = await mench.links(run, { type: LISTED, entity_out: states(t), intent_out: j.id, entity_in: me.id, intent_in: mench.NONE }, 'id', 'id + 0 DESC', 1); if (N((now || {}).id || 0) !== j.link) return 0;      // it changed meanwhile: whoever changed it holds
-      return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: to, intent_out: j.id, num: Math.floor((j.began || Date.now()) / 60000), value: String(limit) + (why ? ' ' + why : ''), voids: j.link || null }); });
+      return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: to, intent_out: j.id, num: Math.floor((j.began || Date.now()) / 60000), value: String(limit) + (why ? ' ' + why : ''), replaces: j.link || null }); });
   }
   const told = (/** @type {any} */ me, /** @type {any} */ j, /** @type {string} */ title, body = '') => { if (tell && Date.now() - ((going.get(j.id) || {}).looked || 0) > 5000) Promise.resolve(tell(me, { title, body, to: '/' + j.tag, tag: 'job' + j.id })).catch(() => {}); };
 
@@ -103,7 +103,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** Does the steps that are left, one after the other, until the job is done, stopped or waits for a word @param {any} site @param {any} me @param {number} id */
   async function go(site, me, id) {
     const claim = 'job:' + id; if (going.has(N(id)) || (claims && !(await claims.take(claim).catch(() => false)))) return;
-    const here = { me: me.id, asked: 0, step: 0, stop: false, looked: 0 }, tried = new Set(); let ended = ''; going.set(N(id), here);      // tried: nothing is asked twice in one go, whatever the ledger says of it
+    const here = { me: me.id, asked: 0, step: 0, stop: false, looked: 0 }, tried = new Set(); let ended = ''; going.set(N(id), here);      // tried: nothing is asked twice in one go, whatever Mench says of it
     try {
       for (;;) {
         const j = halted() ? null : await read(me, id); if (!j || j.state !== 'now') return; here.asked = j.asked;

@@ -6,7 +6,7 @@
      confirmed reservation a bar from its check-in to its check-out. Green: staying now. Blue: still to come. Gray: checked
      out. Hatched: nights with no reservation of its own that its PMS has blocked, a linked listing's among them. It opens
      three days back, so a stay begun lately shows where it began. The rows are narrowed on the page by where each listing
-     stands with its PMS (active, listed) and by its tags; what a member chose is kept for them on the ledger (keeps.js). */
+     stands with its PMS (active, listed) and by its tags; what a member chose is kept for them on Mench (keeps.js). */
   const mc = { from: '', days: 30, shut: new Set(), last: null, seq: 0, f: null };
   const mcFrom = () => mc.from || pfShift(pfToday(), -3), mcQuery = () => 'from=' + encodeURIComponent(mcFrom()) + '&days=' + mc.days;
   const mcKey = () => '<p class="mckey" aria-label="' + Hx('SayWhatTheColorsSay', "What the colors say") + '"><span class="pfbar2 now"><span>' + Hx('SayStayingNow', "Staying now") + '</span></span><span class="pfbar2 ahead"><span>' + Hx('SayStillToCome', "Still to come") + '</span></span><span class="pfbar2 past"><span>' + Hx('SayCheckedOut', "Checked out") + '</span></span><span class="pfbar2 blk"><span>' + Hx('SayBlocked', "Blocked") + '</span></span></p>';

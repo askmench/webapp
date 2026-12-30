@@ -1,6 +1,6 @@
   /* Model Arena (apps/7694832.js): the intents several models answered for a member, each opened side by side: the answer,
      its tokens, its cost and its seconds, and the star that picks the best (@BestAnswer, as on AI Usage). The names can be
-     hidden until the best is picked: that is the member's own choice, kept for them on the ledger (keeps.js). A review or
+     hidden until the best is picked: that is the member's own choice, kept for them on Mench (keeps.js). A review or
      a consensus is asked by an intent the member publishes: the buttons only open the writing window with the reference in
      place. */
   const ma = { data: null, one: null, get blind() { return !!(ME && ME.kept && ME.kept.blind); } };
@@ -35,7 +35,7 @@
     const r = await get('/api/modelarena').catch(e => ({ ok: false, error: e.message }));
     if (!r || !r.ok) return appHead('ModelArena') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     ma.data = r;
-    if (ma.one) { const again = await get('/api/modelarena?intent=' + encodeURIComponent(ma.one.question)).catch(() => null); ma.one = again && again.ok && again.one ? again.one : null; }      // (drawn again when the ledger moves: a pick or a new answer shows)
+    if (ma.one) { const again = await get('/api/modelarena?intent=' + encodeURIComponent(ma.one.question)).catch(() => null); ma.one = again && again.ok && again.one ? again.one : null; }      // (drawn again when Mench moves: a pick or a new answer shows)
     return maHtml(r);
   };
   const maAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };

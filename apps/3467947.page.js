@@ -1,9 +1,9 @@
   /* ---------- All AI Agents: an agent asks to be let in ----------
      An agent a member is connecting sends them to this site, and this is what they are asked: who is asking, by its own
-     entity where the ledger knows where it sends people back to, and by the name it gives itself otherwise; where they will
+     entity where Mench knows where it sends people back to, and by the name it gives itself otherwise; where they will
      be sent once they answer; and what it may do, which nothing chooses for them. Their answer goes to the server, which
      says where to go next. It is never drawn inside another page. */
-  // how to connect: the intent that says it, whole, with where it is on the ledger
+  // how to connect: the intent that says it, whole, with where it is on Mench
   const agentSteps = p => !p ? '' : '<details class="aghow"><summary>' + icon('list-check') + '<span>' + esc(p.title) + '</span>' + icon('chevron-down') + '</summary><div class="text">' + rich(p.text, p.known, p.files, 'home').html + '</div>'
     + '<p class="agsrc"><a class="tag" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a> <a class="at" href="/@' + esc(p.author.handle) + '">@' + esc(p.author.handle) + '</a></p></details>';
   /* The connections of AI agents, as rows of a list of connections (apps/3900164.page.js). Each row says whether it is live and
@@ -100,7 +100,7 @@
     try { await navigator.clipboard.writeText(copy.dataset.agcopy); toast(copy.dataset.said); }
     catch (err) { const c = copy.parentNode.querySelector('code'), sel = window.getSelection(); if (c && sel) { const range = document.createRange(); range.selectNodeContents(c); sel.removeAllRanges(); sel.addRange(range); } }      // copying is blocked here: the address is selected instead
   });
-  // PMS Importer: the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's own connections, and for each
+  // PMS Importer: the PMSs Mench lists under @PMSApps, as a shelf like the apps', the member's own connections, and for each
   // what it has brought in, a preview of what it holds, and the import of what is left ticked there. A connection's credentials
   // are typed into a window and sent once, and the server keeps them as private values: nothing here keeps them, and nothing the
   // server answers holds one.

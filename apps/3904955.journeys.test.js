@@ -25,7 +25,7 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
     signIn: ({ sendEmail, DEV }) => { assert.strictEqual(DEV, false, 'no code is printed'); return { loginStart: async (s, { contact }) => { if (!x.mute) sendEmail(contact, 'Your code', 'It is 123456, good for 10 minutes'); return { ok: true, ticket: 'slip' }; }, signup: async () => (x.shut ? { ok: false, error: 'closed' } : { ok: true, handle: 'TrialMember', cookie: 'c' }),
       loginVerify: async (s, { contact, code, ticket }) => (code !== '123456' && !x.careless ? { ok: false } : x.forgets && ticket ? { ok: false } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }; },
     get: async (path, o) => { assert.deepStrictEqual([path, o.cookie], ['/api/me', 'mench_session=1']); return { status: 200, data: { entity: x.nobody ? null : { id: 1, handle: 'Shervin' } } }; },
-    pub: { publish: async (p, q, w) => { assert.ok(w.text.includes('@TestCases') && w.me.id === 9); if (x.silent) throw new Error('the ledger is busy'); return { id: 12 }; } },
+    pub: { publish: async (p, q, w) => { assert.ok(w.text.includes('@TestCases') && w.me.id === 9); if (x.silent) throw new Error('Mench is busy'); return { id: 12 }; } },
     desk: () => ({ create: async (s, by, b) => { assert.deepStrictEqual([by.id, b.people], [1, ['TrialMember']]); return { hashtag: 'ATask' }; }, setState: async (s, who) => { assert.strictEqual(who.id, 9); return x.stuck ? { ok: false, error: 'not yours' } : (x.did = true, { ok: true, state: 'Finished' }); },
       list: async (s, who) => { assert.strictEqual(who.id, 9); return { tasks: x.unseen ? [] : [{ hashtag: 'ATask', done: !!x.did && !x.lingers }] }; } }), ...over }; return x; };
   const me = { id: 1, handle: 'Shervin' };
@@ -41,10 +41,10 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
   await test('what stops them fails the case it stopped, says why, and the ones after it say they were not reached', async () => {
     const say = async over => { const m = { me }, x = site(over); return Object.fromEntries(await Promise.all(['TestJoin', 'TestPublish', 'TestTaskDone'].map(async c => [c, await RUN[c](x, m)]))); };
     const a = await say({ shut: true }); assert.ok(!a.TestJoin.ok && /closed/.test(a.TestJoin.says) && !a.TestPublish.ok && /Not reached/.test(a.TestPublish.says));
-    const b = await say({ silent: true }); assert.ok(b.TestJoin.ok && /the ledger is busy/.test(b.TestPublish.says) && /Not reached/.test(b.TestTaskDone.says));
+    const b = await say({ silent: true }); assert.ok(b.TestJoin.ok && /Mench is busy/.test(b.TestPublish.says) && /Not reached/.test(b.TestTaskDone.says));
     const c = await say({ refs: 0 }); assert.ok(/without its reference/.test(c.TestPublish.says)); const d = await say({ stuck: true }); assert.ok(d.TestPublish.ok && /not yours/.test(d.TestTaskDone.says));
     assert.ok(/not in the tasks/.test((await say({ unseen: true })).TestTaskDone.says)); assert.ok(/still open in their tasks/.test((await say({ lingers: true })).TestTaskDone.says), 'as finished tasks stayed in My tasks due until 22 December');
-    const left = await newcomer(Object.assign(site(), { left: [{}] })); assert.ok(/not taken back/.test(left.stopped), 'a trial that stays on the ledger is the worst of all');
+    const left = await newcomer(Object.assign(site(), { left: [{}] })); assert.ok(/not taken back/.test(left.stopped), 'a trial that stays on Mench is the worst of all');
   });
   await test('an AI that is asked: counted from what came, and failing when most did not', async () => {
     const say = (came, missed) => RUN.TestAIAnswers({ answered: async () => ({ came, missed: missed.map(kind => ({ kind })) }) });

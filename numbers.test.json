@@ -303,7 +303,7 @@
  "MinutesATaskIsGiven": 15,
  "HoursABatchIsWaitedFor": 26,
  "MillisecondsATaskSettles": 2500,
- "QuietSecondsOfAChainOfAgents": 120,
+ "QuietSecondsBetweenAgents": 120,
  "CharactersInTheMessageOfAnAgent": 20000,
  "CharactersGivenToAnAgent": 12000,
  "IdeasGivenToAnAgent": 12,

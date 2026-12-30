@@ -1,7 +1,7 @@
 // App 3901319 on mench.com: First Steps (@FirstSteps).
-// What a new member can do first, each ticked once the ledger says it is done.
+// What a new member can do first, each ticked once Mench says it is done.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 
 module.exports = ({ ai, api, q, social, trending }) => {
   // First steps: what a new member has done so far, and what to offer for the rest.

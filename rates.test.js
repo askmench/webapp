@@ -1,14 +1,14 @@
-// What each currency is worth in US dollars (rates.js): read from a source, kept on the ledger, a new one in the place of the one before. On a stand-in ledger. Run: node rates.test.js
+// What each currency is worth in US dollars (rates.js): read from a source, kept on Mench, a new one in the place of the one before. On a stand-in Mench. Run: node rates.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), { writes } = require('./tools/standin'), rates = require('./rates'), born = require('./born'), entities = require('./entities'), { CURRENCIES } = require('./ids');
 const LIST = 900, MONEY = [{ id: 1, handle: 'USDollars', name: 'US Dollars', cover: '', value: 'USD' }, { id: 2, handle: 'CanadianDollars', name: 'Canadian Dollars', cover: '', value: ' cad ' }, { id: 3, handle: 'Euro', name: 'Euro', cover: '', value: 'EUR' }, { id: 4, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: '' }];
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-// a ledger that holds the rates in `had`, and a source that says what `says` holds: so many of a currency for one US dollar
+// a Mench that holds the rates in `had`, and a source that says what `says` holds: so many of a currency for one US dollar
 function world({ had = [], says = { CAD: 1.4354, EUR: 0.93534 }, day = '2026-12-28', status = 200 } = {}) {
   const links = had.map(([entity_out, value], i) => ({ id: 50 + i, entity_out, value })), asked = [], w = { links, asked, clock: 1e6, turns: 0, says, day, status }; let id = 100;
   const q = async sql => (/FROM mench\.links/.test(sql) ? links.filter(l => !l.gone).map(l => ({ ...l })) : []);
-  const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.voids) links.find(l => l.id === c.voids).gone = true; links.push({ id: ++id, by: c.by, site: c.site, entity_out: c.entity_out, value: c.value, voids: c.voids }); return id; }) || [] });
+  const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.replaces) links.find(l => l.id === c.replaces).gone = true; links.push({ id: ++id, by: c.by, site: c.site, entity_out: c.entity_out, value: c.value, replaces: c.replaces }); return id; }) || [] });
   w.at = rates({ q, pool: { connect: async () => ({ query: run, release() {} }) }, site: () => 9, by: async () => 77, now: () => w.clock, turn: async () => { w.turns++; return w.at.read(); },
     ask: async url => { const u = new URL(url); asked.push(u.search); return { status: w.status, data: w.status === 200 ? u.searchParams.get('quotes').split(',').filter(c => w.says[c]).map(quote => ({ date: w.day, base: u.searchParams.get('base'), quote, rate: w.says[quote] })) : null }; } });
   return w;
@@ -26,7 +26,7 @@ function world({ had = [], says = { CAD: 1.4354, EUR: 0.93534 }, day = '2026-12-
       await w.at.of(['CAD', 'USD']); await w.at.of(['XAF']); assert.deepStrictEqual([w.turns, w.asked.length], [1, 1], 'once it is there nobody asks again, nor for what no currency goes by');
     });
     await test('a new day takes the place of the one before, and the same rate is not written twice', async () => {
-      const w = world({ had: [[2, '0.7 2026-12-27']] }); assert.strictEqual(await w.at.read(), 'CAD 0.69667 2026-12-28'); assert.deepStrictEqual(w.links.map(l => [l.value, !!l.gone, l.voids]), [['0.7 2026-12-27', true, undefined], ['0.69667 2026-12-28', false, 50]]);
+      const w = world({ had: [[2, '0.7 2026-12-27']] }); assert.strictEqual(await w.at.read(), 'CAD 0.69667 2026-12-28'); assert.deepStrictEqual(w.links.map(l => [l.value, !!l.gone, l.replaces]), [['0.7 2026-12-27', true, undefined], ['0.69667 2026-12-28', false, 50]]);
       assert.strictEqual(await w.at.read(), '', 'nothing to write is nothing to say'); w.says.CAD = 1.44; assert.strictEqual(await w.at.read(), 'CAD 0.69444 2026-12-28', 'the average of a day moves while more is published'); assert.strictEqual(w.links.filter(l => !l.gone).length, 1);
     });
     await test('while the source does not answer the rate there was goes on, the work says that it failed, and a page asks no more than once a minute', async () => {

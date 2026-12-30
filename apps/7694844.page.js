@@ -3,7 +3,7 @@
      copy, what is left out and who will read it are shown before anything is written; widening who can read something is
      asked once more; taking a share back removes the copy. A link opens one copy to somebody with no account until it is
      taken back, and a copy is kept as a Word file, or as a PDF by the browser's own print. Everything the page shows is
-     drawn from `sr`, since the page is drawn again each time the ledger moves. */
+     drawn from `sr`, since the page is drawn again each time Mench moves. */
   const sr = { data: null, pre: null, busy: false, said: '', form: { from: '', scope: 'chat', to: 'me', space: '', people: '', context: false } };
   const srUrl = token => location.origin + '/shared/' + token;
   const srFiles = args => { const at = as => '/api/shareresults/copy?' + new URLSearchParams({ ...args, as, tz: new Date().getTimezoneOffset() });      // a copy to keep: Word, or a page that opens the browser's own print window, where it is saved as a PDF

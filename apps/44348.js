@@ -1,7 +1,7 @@
 // @ts-check
 // Documents: an intent and every intent it leads to, read as one document. What Mench is, in full: https://mench.com/about
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const Sx = require('../say');
 /* About is the intent #about, and the intents it leads to.
 
@@ -9,7 +9,7 @@ const Sx = require('../say');
      - the intent it is given, and every intent it leads to by a #hashtag on a line of its own, in the order their writers gave
        them. An intent named inside a sentence is a reference to press: what that one leads to is a document of its own
      - under an entity an intent references on a line of its own, where the intent also references @EntityList: the entities that one
-       lists, as the ledger has them now (the kinds of link, the AI models, the shelves of Connectors). For @apps, the apps
+       lists, as Mench has them now (the kinds of link, the AI models, the shelves of Connectors). For @apps, the apps
        the reader is offered
    It is read as its reader may read it. An intent they may not open is there by its hashtag alone, with nothing under it.
 
@@ -18,7 +18,7 @@ const Sx = require('../say');
 const N = Number, low = s => String(s).toLowerCase(), LIST = 'SourceList';
 const REF = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]/, ALONE = /^[ \t]*@([A-Za-z0-9_.]+)[ \t]*$/;
 const plain = t => String(t || '').replace(/[\u200b\u2060]/g, '');      // a sign kept from being a reference by a character nobody sees is the sign alone, where nothing reads references
-const SHOWS = require('../numbers')({ list: 'EntitiesInAListOfADocument', keep: ['SecondsADocumentIsKept', 1000] });                              // the most entities one list shows; how long a visitor's reading is given again while the ledger moves, in milliseconds
+const SHOWS = require('../numbers')({ list: 'EntitiesInAListOfADocument', keep: ['SecondsADocumentIsKept', 1000] });                              // the most entities one list shows; how long a visitor's reading is given again while Mench moves, in milliseconds
 
 /**
  * q         asks the database
@@ -29,7 +29,7 @@ const SHOWS = require('../numbers')({ list: 'EntitiesInAListOfADocument', keep: 
  * include   the type of link that places an entity under another; order: the order of what stands under one, in SQL
  * leads     the type of link by which an intent leads on to another; line: that it does so on a line of its own, in SQL
  * seen      the condition, in SQL, that a reader may see an entity that is a file: (alias, reader's id) => SQL
- * pulse     the ledger's pulse
+ * pulse     Mench's pulse
  * @param {{ q: Mench.Query, tree: (site: any, tag: string, me: any, o: any) => Promise<any>, cards: (ids: any[], me: any) => Promise<any[]>, idsOf: (q: Mench.Query, handles: string[]) => Promise<Record<string, number>>,
  *   apps: (site: any, me: any) => Promise<any[]>, include: number, order: string, leads: number, line: (link: string, intent: string) => string, seen: (alias: string, reader: number) => string, pulse: () => Promise<any> }} at
  */
@@ -39,7 +39,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
   /** @param {any} site @param {string} tag @param {any} me */
   async function read(site, tag, me) {
     if (me) return make(site, tag, me);
-    // a visitor's reading is the same for every visitor: made again when the ledger has moved, and not more than three times a minute
+    // a visitor's reading is the same for every visitor: made again when Mench has moved, and not more than three times a minute
     const key = N(site.id) + '/' + low(tag), at = Date.now(), now = String(await pulse()), had = kept.get(key);
     if (had && (had.pulse === now || at - had.at < SHOWS.keep)) return had.said;
     const said = make(site, tag, null); if (kept.size > 200) kept.clear();

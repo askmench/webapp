@@ -25,7 +25,7 @@ module.exports = ({ ai, api, myData, q }) => {
       AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY($2::bigint[]))))`;
     // (every conversation is found once: how many there are, and this page of them)
     const found = await q(`WITH s AS MATERIALIZED (SELECT p.id FROM mench.intents p WHERE ${START}), i AS (SELECT id FROM s WHERE $5::bigint = 0 OR id < $5 ORDER BY id DESC LIMIT $6)
-      SELECT (SELECT count(*)::int FROM s) AS n, p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at FROM (SELECT 1) one LEFT JOIN i ON true LEFT JOIN mench.intents p ON p.id = i.id ORDER BY p.id DESC`, [me.id, all, REPLY, mine, from, most + 1]);
+      SELECT (SELECT count(*)::int FROM s) AS n, p.id, p.hashtag, p.body, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at FROM (SELECT 1) one LEFT JOIN i ON true LEFT JOIN mench.intents p ON p.id = i.id ORDER BY p.id DESC`, [me.id, all, REPLY, mine, from, most + 1]);
     const [c] = found, rows = found.filter(r => r.id);
     const page = rows.slice(0, most), under = new Map();
     if (page.length) for (const r of await q(`WITH RECURSIVE t AS (SELECT p.id AS root, p.id, 0 AS depth FROM mench.intents p WHERE p.id = ANY($1::bigint[])

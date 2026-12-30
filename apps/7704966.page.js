@@ -16,7 +16,7 @@
     if (!r || r.signin) return signInFirst();
     if (r.locked) return appHead('DuplicateContacts') + notGiven();
     // What was chosen stays chosen while a group holds the same entities: the page may be read again under the reader (a
-    // name on the ledger changed, a press was refused), and what he set must be what is sent.
+    // name on Mench changed, a press was refused), and what he set must be what is sent.
     const sig = g => g.entities.map(u => u.id).sort((a, b) => a - b).join(','), had = new Map(((dc.data && dc.data.groups) || []).map((g, gi) => [sig(g), { keep: dc.keep[gi], does: dc.does }]));
     const does = {};
     dc.keep = r.groups.map(g => {
@@ -107,7 +107,7 @@
       if (go) go.disabled = false;
       if (label) label.textContent = had;
       const s = $('dcsum'); if (s) { s.className = 'dcsum bad'; s.textContent = (done && done.error) || why || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); }
-      if (done && done.error && !done.ok) setTimeout(() => { if (route()[0] === 'duplicatecontacts' && !dc.busy) render(); }, 2500);      // what the ledger holds changed: read it again
+      if (done && done.error && !done.ok) setTimeout(() => { if (route()[0] === 'duplicatecontacts' && !dc.busy) render(); }, 2500);      // what Mench holds changed: read it again
       return;
     }
     dc.said = done;

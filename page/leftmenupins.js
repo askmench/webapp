@@ -7,10 +7,10 @@
   // an entry of the menu in words, as the server reads one: "@handle", "#hashtag", and either with the app that opens it
   const menuKey = x => !x ? '' : (x.pin === 'intent' ? '#' + x.hashtag : x.handle ? '@' + x.handle : '') + (x.app ? ' @' + x.app : '');
   // Whether an intent or an entity can be pinned in this reader's menu ('pin') or taken out of it ('unpin'). '': the site or their space put it there, and it stays; or it is an app
-  // with nothing to open (a connector, a skill, a loop), which stands in no menu: the server says which intents are (`bare`), and LEDGER.viewless which entities
+  // with nothing to open (a connector, a skill, a loop), which stands in no menu: the server says which intents are (`bare`), and LEGEND.viewless which entities
   const pinCan = c => {
     const bare = x => String(x || '').replace(/^[@#]/, '').toLowerCase(), at = (chromeMenu.list || []).filter(x => c.intent ? x.pin === 'intent' && bare(x.hashtag) === bare(c.intent) : x.pin !== 'intent' && !x.app && bare(x.handle) === bare(c.entity));
-    return !at.length ? (c.intent ? c.bare : (LEDGER.viewless || []).includes(bare(c.entity))) ? '' : 'pin' : at.some(x => x.own) || (ME.menu && ME.menu.may && ME.menu.may.out) ? 'unpin' : '';
+    return !at.length ? (c.intent ? c.bare : (LEGEND.viewless || []).includes(bare(c.entity))) ? '' : 'pin' : at.some(x => x.own) || (ME.menu && ME.menu.may && ME.menu.may.out) ? 'unpin' : '';
   };
   // the menu as the server has it now, drawn at once. `key`: the entry to bring into sight
   function menuTaken(menu, key) {

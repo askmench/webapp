@@ -17,7 +17,7 @@ const ls = dir => has(dir) ? fs.readdirSync(path.join(ROOT, dir)).sort() : [];
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-// A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, the tests of each, and what a test reads in place of the ledger (<id>.<part>.test.json).
+// A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, the tests of each, and what a test reads in place of Mench (<id>.<part>.test.json).
 const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.md)$/;
 const isTest = f => /\.test\.js$/.test(f), isPagePart = f => /^\d+\.page(\.[a-z0-9]+)?\.js$/.test(f) && !isTest(f);
 const apps = ls('apps').filter(f => f !== 'README.md');
@@ -71,6 +71,15 @@ test('a comment, and a page beside the code, says what the code does and why, an
     for (const m of read(f).matchAll(/\/\*[\s\S]*?\*\/|(?:^[ \t]*\/\/[^\n]*\n)+|[ \t]\/\/ [^\n]*/gm)) { const w = asked.exec(m[0].replace(/\s*\n\s*(?:\/\/)?\s*/g, ' ')); if (w) odd.push(f + ': "' + w[0] + ' ..."'); } }
   for (const f of [...ls('').filter(x => /\.md$/.test(x)), ...ls('docs').map(x => 'docs/' + x), ...ls('apps').filter(x => /\.md$/.test(x)).map(x => 'apps/' + x)]) read(f).split('\n').forEach((l, i) => { const w = asked.exec(l); if (w) odd.push(f + ', line ' + (i + 1) + ': "' + w[0] + ' ..."'); });
   assert.deepStrictEqual(odd, [], 'leave the day and the request to the message of the commit: ' + odd.slice(0, 12).join('; '));
+});
+
+// Whatever happens on Mench is an interaction, and all of them together are Mench (AGENTS.md). What each was called before stands in no file, but for the
+// list of the words no text says (words.test.js) and what changes a text of Mench that says one still (tray.js)
+test('an interaction has one name, in the code, in the database and in these notes', () => {
+  const OLD = /chain|ledger|void/i, NOTHING = /\bvoid(?= [\w(!\[])|(?:=> |<|\bRETURNS )void\b|'void'|avoid|Keychain/gi, odd = [];      // what JavaScript and SQL call nothing at all, what a style sheet keeps from happening, and what Apple keeps passwords in
+  (function walk(dir) { for (const f of ls(dir)) { const p = dir ? dir + '/' + f : f; if (/^(node_modules|\.git|coverage)$/.test(f) || ['layout.test.js', 'words.test.js', 'tray.js', 'db/rename.js', 'db/rename.test.js', 'package-lock.json'].includes(p)) continue;
+    if (OLD.test(f)) odd.push(p + ' is named by one'); if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.(js|ts|css|html|json|md|sql|yml)$/.test(f)) read(p).split('\n').forEach((l, i) => { const w = OLD.exec(l.replace(NOTHING, '')); if (w) odd.push(p + ':' + (i + 1) + ' says ' + w[0]); }); } })('');
+  assert.deepStrictEqual(odd, [], 'what happens on Mench is an interaction, what takes the place of another replaces it, what takes it away is a removal, what no longer stands is archived, and all of them together are Mench: ' + odd.slice(0, 20).join('; '));
 });
 
 test('every require() names a file that is there', () => {

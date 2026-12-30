@@ -2,7 +2,7 @@
      The picture of an entity is one line: an emoji, icon classes ("far fa-unicorn"), the address of an image, or a reference to
      an entity that stands for a photo. The field shows what the line draws as it is typed, and three buttons fill it in: an
      emoji from the full set, a sample icon to learn the form from, and a photo, which is sent, becomes an entity of its own
-     (or is found, if the ledger has that file already) and is referenced here as @thatUser. */
+     (or is found, if Mench has that file already) and is referenced here as @thatUser. */
   const cvUrls = new Map();                                  // "@handle" → the picture it stands for, as far as this page has learned
   const coverField = (id, u, pictures) => fl(id, W('entitycover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayAnEmojiAnIconAPhoto9zwx', "An emoji, an icon, a photo") + '"></span>')
     + '<div class="cvset" data-for="' + id + '"><div class="cvtools">' + menuChoices('CoverKinds').filter(e => e.key !== 'upload' || (ME && SITE.uploads)).map(e => '<button type="button" class="btn line small" data-cv="' + e.key + '"' + (e.key === 'emoji' ? ' aria-expanded="false"' : '') + '>' + (e.key === 'upload' ? coverIcon(e.cover, 'image') + ' ' : '') + esc(e.name) + '</button>').join('')
@@ -59,7 +59,7 @@
     if (e.target.name === 'name' && e.target.form) { const c = e.target.form.querySelector('[data-cover]'); if (c) coverShow(c); }
   });
   /* A new entity, a new space, a new member: the name is typed first. Moving on from it, the handle is made from it (one
-     nobody has, from the ledger) and a picture is suggested for it: the emoji whose name or words best match the name's
+     nobody has, from Mench) and a picture is suggested for it: the emoji whose name or words best match the name's
      words, or else a Font Awesome icon of the same word. Neither is touched once the person has changed it, and the
      description is always theirs to write. No AI is asked: the matching is by words. A handle is letters and digits
      only, after an @ that stays. */
@@ -94,7 +94,7 @@
     if (t.id === 'jhandle' && e.isTrusted) delete t.dataset.auto;
     if (t.matches('[data-cover]') && e.isTrusted) { delete t.dataset.auto; t.dataset.mine = '1'; }
   }, true);
-  // a handle, checked against every handle on the ledger while it is typed
+  // a handle, checked against every handle on Mench while it is typed
   let hWait = 0, hTurn = 0;
   document.addEventListener('input', e => {
     const box = e.target; if (!box.matches || !box.matches('[data-handle]')) return;
@@ -151,7 +151,7 @@
       if (kind === 'entity') { const also = await relPicked(form); if (!also) { btn.disabled = false; return sayIn(form, Tx('SayLookThroughWhatChangesWithItThenSaveAgain5kg4', "Look through what changes with it, then save again")); } if (also.length) body.also = also; }      // what takes its name from this one, or says it (page/related.js)
       let r = await post(kind === 'entity' ? '/api/manage/entity/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
         : '/api/manage/' + (kind === 'removeEntity' ? 'entity/' : 'intent/') + form.dataset.id + '/remove', body);
-      if (!r.ok && r.ask && changed) {                           // answers were given up: named, and asked once more before they are taken off the ledger
+      if (!r.ok && r.ask && changed) {                           // answers were given up: named, and asked once more before they are taken off Mench
         if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
         r = await post('/api/manage/entity/' + form.dataset.id, { ...body, profile: { ...changed, sure: true } });
       }
@@ -159,7 +159,7 @@
       $('dlg').close();
       const [name, arg] = route();
       if (kind === 'entity') {
-        toast(!r.chains ? Tx('SayNothingWasChanged', "Nothing was changed") : !r.also ? W('Updated') : (r.also.names + r.also.texts === 1 ? Tx('SayRenamedAnd1MoreWithIt7lvm', "Renamed, and 1 more with it") : Tx('SayRenamedAndMoreWithIt6yta', "Renamed, and {} more with it", n(r.also.names + r.also.texts))) + (r.also.left.length ? '. ' + Tx('SayNotChanged6wvn', "Not changed: {}", r.also.left.join(', ')) : ''));
+        toast(!r.interactions ? Tx('SayNothingWasChanged', "Nothing was changed") : !r.also ? W('Updated') : (r.also.names + r.also.texts === 1 ? Tx('SayRenamedAnd1MoreWithIt7lvm', "Renamed, and 1 more with it") : Tx('SayRenamedAndMoreWithIt6yta', "Renamed, and {} more with it", n(r.also.names + r.also.texts))) + (r.also.left.length ? '. ' + Tx('SayNotChanged6wvn', "Not changed: {}", r.also.left.join(', ')) : ''));
         if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.entity || null; menuDraw(name); }
         if (name === 'entity' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
         return render();

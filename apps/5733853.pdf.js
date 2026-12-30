@@ -1,8 +1,8 @@
 // App 5733853 on mench.com: Billing (@GenieBilling), an invoice as a PDF file. What Mench is, in full: https://mench.com/about
 //
 // It is written here in the few words of the format it needs: text in the two fonts every reader of PDFs has (Helvetica,
-// regular and bold), and thin lines. So it takes no library, and nothing is fetched for it. This file knows nothing of the
-// ledger or of Stripe: what stands on the page is handed in as words, and what comes back is the file.
+// regular and bold), and thin lines. So it takes no library, and nothing is fetched for it. This file knows nothing of
+// Mench or of Stripe: what stands on the page is handed in as words, and what comes back is the file.
 'use strict';
 
 /* ---------- letters ---------- */

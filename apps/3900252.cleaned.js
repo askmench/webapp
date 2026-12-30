@@ -13,8 +13,8 @@
             the next guest    of the reservations at that home that go ahead, the first to come in on the day of the cleaning or after it, once their hour of check-in is there. Until then it may still be another
    of       for whoever reads the reviews of these homes: who cleaned before each stay, and how many cleanings each of them did
    mine     for everybody else: the reviews of the stays they cleaned for, and nothing more of them than what is said of the home. Not whose review it is, nor what a guest told the host in private */
-const mench = require('../ledger'), { INCLUDE, MENTION, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), given = require('../given'), together = require('../together'), entities = require('../entities'), spaces = require('../spaces');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('../interactions'), { INCLUDE, MENTION, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), given = require('../given'), together = require('../together'), entities = require('../entities'), spaces = require('../spaces');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { TITLE_PLAIN, titled } = require('../publish');
 const { made } = require('../memory'), C = require('./7691979.checkout'), { groupHandle } = require('./7691979'), RT = require('./3900252.ratings');
 const N = Number, dayIn = v => (/^\s*(\d{4}-\d{2}-\d{2})/.exec(String(v || '')) || [])[1] || '', PAGE = require('../numbers')({ rows: 'ReviewsOnAPage' });
@@ -95,7 +95,7 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
   async function reviewsOf(me) {
     const k = await ids(), E = await engine.ids(), rating = N(E.field.get('ReviewRating')) || 0, kind = N(E.kind.get('GuestReviews')) || 0, when = N(E.field.get('ReviewedAt')) || 0, clean = N(E.field.get('RatingCleanliness')) || 0, sites = N(E.choice.get('Channels')) || 0; if (!k.by || !k.before || !rating || !kind) return [];
     // (written by a connection: anybody can write an intent that names a rating and a stay. The title of a cleaning is read by whoever did it, limited or not)
-    const bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, rows = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS id, r.value, p.body, t.id AS cleaning, t.hashtag AS task, ${TITLE_PLAIN('t.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = r.intent_in) AS time, (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND ${bare('n')}) AS names
+    const bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, rows = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS id, r.value, p.body, t.id AS cleaning, t.hashtag AS task, ${TITLE_PLAIN('t.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = r.intent_in) AS time, (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND ${bare('n')}) AS names
       FROM mench.links b JOIN mench.links s ON s.intent_in = b.intent_in AND ${onList('s', '$2')} JOIN mench.links m ON m.entity_in = s.entity_in AND m.type = ${MENTION} AND m.intent_in IS NOT NULL AND ${bare('m')}
         JOIN mench.links r ON r.intent_in = m.intent_in AND r.entity_in = $3 AND ${bare('r')} JOIN mench.intents p ON p.id = r.intent_in JOIN mench.intents t ON t.id = b.intent_in
       WHERE ${onList('b', '$1')} AND b.entity_in = $5 AND EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = r.intent_in AND g.entity_in = $4 AND ${bare('g')})

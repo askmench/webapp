@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), test = require('node:test');
 const R = require('./3900252.ratings');
-require('../skills').stub();                                  // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
+require('../skills').stub();                                  // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 const rows = n => Array.from({ length: n }, (_, i) => ({ value: i < 10 ? 6 : i < 100 ? 9 : 10 }));      // the latest first
 
 test('the rating is the average of the latest 100, or of the latest 10 or 1,000 when asked', () => {
@@ -28,7 +28,7 @@ test('the score filter: and up, below, between, and one rating itself', () => {
   assert.strictEqual(R.scoreOf({ min: 'x', below: '11', max: '' }), null, 'what is not a rating is no filter');
 });
 
-// a few patterns, as the ledger would give them
+// a few patterns, as Mench would give them
 const PATTERNS = ['NoReason', 'Overall', 'Cleanliness', 'Noise'].map(k => ({ key: R.keyOf('Pattern' + k), name: k, about: 'What ' + k + ' is about.' }));
 test('a pattern goes by what it was born as, and the two that need no cause are among them', () => {
   assert.deepStrictEqual(PATTERNS.map(p => p.key), [R.NO_REASON, R.OVERALL, 'cleanliness', 'noise']);

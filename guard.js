@@ -23,7 +23,7 @@
 // check. When a rule changes what is sent, the answer says so on a line of its own, as it says its token counts; when
 // one stops an intent from being sent, the intent stands on the list @FailedAnswer, and the link names the rule.
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const { made } = require('./memory');
 const { INCLUDE, PIN_ENTITY } = require('./ids');
 const N = Number;
@@ -33,7 +33,7 @@ const KINDS = ['keys', 'cards', 'emails', 'phones'];
 const LABEL = { keys: 'key', cards: 'card', emails: 'email', phones: 'phone', words: 'masked' };
 const RESTORED = new Set(['emails', 'phones', 'words']);     // put back in what comes back; a key and a card number never are
 
-/* ---------- the rules: pure, no ledger ---------- */
+/* ---------- the rules: pure: no database ---------- */
 // the words or phrases of a list a member typed: separated by commas, semicolons or new lines
 const listOf = value => [...new Set(String(value ?? '').split(/[,;\n]+/).map(s => s.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').replace(/\s+/g, ' ')).filter(s => s.length >= 2 && s.length <= 80))].slice(0, 80);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -119,7 +119,7 @@ function masker(rules) {
   return { on, out, back, backIn, counts, mark };
 }
 
-/* ---------- the ledger ---------- */
+/* ---------- Mench ---------- */
 module.exports = ({ q, idsOf, PLACED = [INCLUDE, PIN_ENTITY], log = () => {} }) => {
   // the entities the rules are kept under, found by the handles they were born with: { mask: { id, handle, name }, ... }
   const entities = () => made('the entities of the guardrails', async () => {
@@ -140,7 +140,7 @@ module.exports = ({ q, idsOf, PLACED = [INCLUDE, PIN_ENTITY], log = () => {} }) 
     out.any = out.kinds.size > 0 || out.words.length > 0 || out.never.length > 0 || out.neverAnswer.length > 0;
     return out;
   }
-  // what an answer says its masks did: the name of each kind as the ledger has it, with how many: "Email Addresses 2, Phone Numbers 1"
+  // what an answer says its masks did: the name of each kind as Mench has it, with how many: "Email Addresses 2, Phone Numbers 1"
   const masked = (set, counts) => [...KINDS.map(k => [k, set.entities[k]]), ['words', set.entities.words]].filter(([k, u]) => u && counts[k]).map(([k, u]) => u.name + ' ' + counts[k]).join(', ');
   return { entities, of, masked };
 };

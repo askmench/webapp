@@ -5,7 +5,7 @@ short orientation: what Mench is, where things are, how to test and push, and wh
 
 - **The rules every change keeps to**: https://mench.com/BuildMenchByTheseRules.md. Read them before you change anything.
 - **How each thing is done here**: an intent for each, listed below by when it is needed. Read the one for what you are about to do.
-- **What an app does**, in full: an intent for each, under https://mench.com/documents/SeeWhatEachAppDoes. How it does it, and how it sits on the ledger, is in `apps/<id>.md`,
+- **What an app does**, in full: an intent for each, under https://mench.com/documents/SeeWhatEachAppDoes. How it does it, and how it sits on Mench, is in `apps/<id>.md`,
   beside its code; what several apps share is in `docs/`.
 
 Where mench.com cannot be reached (a sandbox that allows few hosts), all of them are printed after every push, and once an hour, into the branch `guide` of this repository (`tools/guide.js`):
@@ -14,17 +14,17 @@ Where mench.com cannot be reached (a sandbox that allows few hosts), all of them
 ## What Mench is
 
 An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **The intent `#about`,
-https://mench.com/about, is the full account**: the top of a tree of intents on the ledger that says what Mench is, how the
+https://mench.com/about, is the full account**: the top of a tree of intents on Mench that says what Mench is, how the
 protocol works, how to use it and how to build on it. The app Documents shows the whole tree as one document, at
 https://mench.com/documents/about. A program or an AI model reads the same intents as
 plain text at https://mench.com/about.md, and a short index of them at https://mench.com/llms.txt. Any intent has such a text (`/Hashtag.md`),
 and so has any entity (`/@Handle.md`). Read it before the
 code; what follows here is only what someone changing the code needs on top of it.
 
-One Node.js process answers for many domains; each domain is an entity on the ledger.
+One Node.js process answers for many domains; each domain is an entity on Mench.
 
-**The ledger is everything.** One append-only table, `mench.chains`, holds every entity, intent and link ever written.
-Nothing in it is updated or deleted: a change is a new chain that names the chain it replaces (`voids`). What a chain says is
+**One table is everything.** It is append-only, `mench.interactions`, and holds every entity, intent and link ever written.
+Nothing in it is updated or deleted: a change is a new interaction that names the interaction it replaces (`replaces`). What an interaction says is
 blanked for one reason only: whoever it is about asked for it (`mench.takedown()`; `apps/7663199.erase.js`, a password its owner
 deletes). Three tables are caches of it (`mench.entities`, `mench.intents`, `mench.links`), kept by the database. There is one way to
 write, `mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is who or what: a person, a place, a page, an app. An intent
@@ -32,16 +32,17 @@ write, `mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is wh
 what they are where they stand. What happens between them is a link of a type that is itself an entity, under one of the four kinds
 (`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses a link of any other type, and a new type from anybody but the owner.
 
-**Everything on screen is on the ledger.** A label, a menu entry, an icon, a list, a setting, an app: each is an entity,
+**Everything on screen is on Mench.** A label, a menu entry, an icon, a list, a setting, an app: each is an entity,
 read live with its own name, picture and description. A list is the entities placed under another entity, in the order of
 `num` on the links that place them. The site invents no names.
 
-**What a thing is called is the ledger's to say**, today entity, intent, project and AI model, and the texts in the code say it in braces, by the
+**What a thing is called is Mench's to say**, today entity, intent, project and AI model, and the texts in the code say it in braces, by the
 word they were written with (`{intent}`, `{space}`). The code, the tables and the addresses of the API say entity and intent too. Only the
 handle something was **born** with keeps an older word, because it never changes: `'users'` finds @Entities, `'Post'` @Intent, `'NewIdea'` the
 button New, `Workspaces` the spaces (`TERMS` and `NAMES` in `terms.js`). No text, name or description says user, post, source, note or AI app
-to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). Nor ledger, chain or void: those are the code's own words (`ledger.js`,
-`mench.chains`, `voids`) and these notes', and a reader is told of Mench, of an interaction and of a removal (`#SayInBracesWhatMenchCallsAThing`).
+to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). Whatever happens on Mench is an **interaction**, here, in the code, in the database
+and to a reader: writing an entity or an intent, changing it, tying two of them together, taking that back. One that takes the place of another names it
+(`replaces`), one that only takes it away is a removal, and what no longer stands is archived. No file has another word for any of it (`layout.test.js`).
 
 **A handle can change; an id never does.** The code finds an entity by its id, by a name `ids.js` gives it, or by the handle it was born with
 (`born.js`), never by the handle it wears today.
@@ -49,7 +50,7 @@ to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). Nor
 ## The stack
 
 - Node.js 20 or newer (production runs Node 26). The built-in `http` server: no framework.
-- PostgreSQL through `pg`, no ORM: the ledger is read and written in the few words of `ledger.js`, and in plain SQL where they do not reach.
+- PostgreSQL through `pg`, no ORM: Mench is read and written in the few words of `interactions.js`, and in plain SQL where they do not reach.
 - The page is plain JavaScript: no framework, no bundler, no build step. It is written in parts that the server joins
   (`pageparts.js`).
 - Five dependencies (`pg`, three of the AWS SDK, `tinyld`), and two for development only (`acorn`, `@types/node`).
@@ -67,15 +68,15 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `pageparts.js` | Joins the parts as a browser asks for them, and leaves out the comments and the spaces lines begin with; every line stays where it was. What every page shares is `/app.js`; what is one app's own is `/app.<id>.js`, which comes when a page of the app opens, something it does is called, or something it answers is pressed. So **a shared part says no name of an app's own, and an app's part says another app's only through `late('taskOpen', …)`, or with that app beside its own in `page/needs.json`** (`#ChangeAPageInItsPart`; `page/bring.test.js` names each line that does otherwise). `node pageparts.js <line>` says which part a line of `/app.js` is in, `node pageparts.js <id>:<line>` of an app's own; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
-| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
-| `tools/` | `words.js` wraps the texts the site writes (`#GiveATextOfTheSiteItsEntity`). `guide.js` prints the rules and the ways of working from mench.com. `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `ledger.js` finds a question or a write still said in SQL that the root's `ledger.js` can say, and says it (`node tools/ledger.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `proof.js` changes ten things on a new Mench and waits for the site to follow (after every push whose tests pass, `.github/workflows/proof.yml`). `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. `connector.js` says whether a text that describes a connector can work, and how it is understood. |
-| `docs/` | What no app owns: `files.md` (what each shared file is), `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares), `connector.md` (a connector described from its first line to its last, for an app that does not exist). |
-| `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
+| `db/` | The schema (`schema.sql`), the interactions a test's Mench begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what Mench weighs and whether its caches are right (`measure.js`). |
+| `tools/` | `words.js` wraps the texts the site writes (`#GiveATextOfTheSiteItsEntity`). `guide.js` prints the rules and the ways of working from mench.com. `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `interactions.js` finds a question or a write still said in SQL that the root's `interactions.js` can say, and says it (`node tools/interactions.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `proof.js` changes ten things on a new Mench and waits for the site to follow (after every push whose tests pass, `.github/workflows/proof.yml`). `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. `connector.js` says whether a text that describes a connector can work, and how it is understood. |
+| `docs/` | What no app owns: `files.md` (what each shared file is), `interactions.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares), `connector.md` (a connector described from its first line to its last, for an app that does not exist). |
+| `types.d.ts`, `jsconfig.json` | The shapes of Mench for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
 
 ## The rules every change follows
 
-**The rules are on the ledger, not in this file**. Each is an intent, a skill of the space @MENCH, titled by its
+**The rules are on Mench, not in this file**. Each is an intent, a skill of the space @MENCH, titled by its
 intention, and all of them stand under one intent:
 
     https://mench.com/BuildMenchByTheseRules         as a page
@@ -95,7 +96,7 @@ follows is only which rules there are, so that you know what to look for:
 
 ## How each thing is done here
 
-**Each way is on the ledger too**, an intent for each, under https://mench.com/DoEachThingTheWayItIsDoneHere. Before you do one of these, read its text at
+**Each way is on Mench too**, an intent for each, under https://mench.com/DoEachThingTheWayItIsDoneHere. Before you do one of these, read its text at
 `https://mench.com/<Hashtag>.md` (or in the branch `guide`, above). Whoever changes a way says so there, the same day.
 
 | Before you change or add | read |
@@ -154,8 +155,8 @@ live database.
 
 - **Never commit a secret**: a key, a token, a password, a database address. This repository is public. The server has
   two settings, `DATABASE_URL` and `MENCH_SITE_KEY`, and both live only with the host. Every other credential is a
-  connection a member made, kept on the ledger and locked under the site key (`lock` in `sitekey.js`).
-- **Never write to the ledger except through `mench.append()`** (`ledger.js` does it: `write`, `writeAll`, `takeBack`), and never `UPDATE` or `DELETE` a chain. To blank what one says is `mench.takedown()`, for whoever it is about alone.
+  connection a member made, kept on Mench and locked under the site key (`lock` in `sitekey.js`).
+- **Never write to Mench except through `mench.append()`** (`interactions.js` does it: `write`, `writeAll`, `takeBack`), and never `UPDATE` or `DELETE` an interaction. To blank what one says is `mench.takedown()`, for whoever it is about alone.
 - **Never change or delete the site key.** It signs every session and opens every private value.
 - **Never print a private value** (a credential, a sign-in code, a member's email or phone) in a log, a test or a commit.
 - **Never spend AI tokens on the site's own account.**

@@ -1,5 +1,5 @@
 'use strict';
-// A signature as the ledger keeps it (apps/7660434.js): what is taken, what is refused, and what is read back.
+// A signature as Mench keeps it (apps/7660434.js): what is taken, what is refused, and what is read back.
 const assert = require('assert');
 const { compose, parse, isSigned, DRAWN_MOST } = require('./7660434');
 let n = 0; const test = (name, fn) => { fn(); n++; };

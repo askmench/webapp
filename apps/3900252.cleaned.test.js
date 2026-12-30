@@ -1,5 +1,5 @@
 'use strict';
-// App 3900252 on mench.com: Reviews. Whose cleaning a review is of: by hand, and on a ledger of its own (MENCH_TEST_PG).  What Mench is, in full: https://mench.com/about
+// App 3900252 on mench.com: Reviews. Whose cleaning a review is of: by hand, and on a Mench of its own (MENCH_TEST_PG).  What Mench is, in full: https://mench.com/about
 const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), make = require('./3900252.cleaned'), { nextStay, didIt, openly } = make;
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
@@ -11,7 +11,7 @@ let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; }
 
 (async () => {
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);
-  console.log('whose cleaning a review is of: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a ledger)'));
+  console.log('whose cleaning a review is of: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a Mench)'));
 })().catch(e => { console.error(e); process.exit(1); });
 
 // Ann runs the homes and gives the cleanings; Bo and Cy clean; Di has nothing to do with them
@@ -19,9 +19,9 @@ async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 4 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, spaces = require('../spaces'), born = require('../born');
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();
-    const H = {}, E = async (h, id = null, mark = '', name = h) => (H[h] = N((await q('SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id', ['@' + h + '\n' + mark + '\n' + name, id]))[0].id)), add = async (by, type, c) => N((await q('SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_voids => $8) AS id', [by, type, c.ei, c.eo, c.pi, c.po, c.v, c.d]))[0].id), under = (up, one, v = null, by = 12274) => add(by, ID.INCLUDE, { ei: H[up] || up, eo: H[one] || one, v });
+    const H = {}, E = async (h, id = null, mark = '', name = h) => (H[h] = N((await q('SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id', ['@' + h + '\n' + mark + '\n' + name, id]))[0].id)), add = async (by, type, c) => N((await q('SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_replaces => $8) AS id', [by, type, c.ei, c.eo, c.pi, c.po, c.v, c.d]))[0].id), under = (up, one, v = null, by = 12274) => add(by, ID.INCLUDE, { ei: H[up] || up, eo: H[one] || one, v });
     for (const [h, id, kind, mark] of [['Mention', ID.MENTION, ID.MENTIONS, '@'], ['AdminEntity', ID.GRANT, ID.MENTIONS, '_@'], ['EntityInclude', ID.ENTITY_INCLUDE, ID.MENTIONS, '+@'], ['IncludesAny', ID.INCLUDES_ANY, ID.MENTIONS, ';@']]) { await E(h, id, mark); await under(kind, id); }
-    await q(`SELECT setval(pg_get_serial_sequence('mench.chains', 'id'), (SELECT max(id) FROM mench.chains))`);
+    await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), (SELECT max(id) FROM mench.interactions))`);
     for (const h of ['CleanedBy', 'CleanedBeforeTheStay', 'Channels', 'todo', 'StartAfter', 'DueDate', 'TimeTracked', 'TimeTracking', 'Listings', 'Reservations', 'PMSConnections', 'Pending', 'Working', 'Finished', 'Cancelled', 'GuestReviews', 'ReviewRating', 'ReviewedAt', 'RatingCleanliness', 'BookingSites', 'ActiveUsers', 'Company', 'CleanTeam', 'Repairs', 'Conn', 'Loft', 'Flat', 'Guest', 'R1', 'R2', 'R3', 'F1', 'F2', 'Ann', 'Bo', 'Cy', 'Di']) await E(h, null, '', h === 'Loft' ? 'The Loft' : h);
     await E('SayPrivateFeedback9ikc', null, '', 'Private feedback: {}'); await E('Airbnb'); for (const h of ['Loft', 'Flat']) await under('Listings', h, null, H.Conn); for (const h of ['R1', 'R2', 'R3', 'F1', 'F2']) await under('Reservations', h); await under('BookingSites', 'Airbnb'); await under('PMSConnections', 'Conn'); for (const h of ['Ann', 'Bo', 'Cy', 'Di']) await under('ActiveUsers', h);
     await under('Company', 'Conn'); spaces.stub([{ id: H.Company, handle: 'Company', people: { [H.Ann]: 'admin' } }, { id: H.CleanTeam, handle: 'CleanTeam', up: H.Company, people: { [H.Bo]: 'member', [H.Cy]: 'member' } }]);
@@ -63,7 +63,7 @@ async function whole(url) {
     is((await at.of({ stays: [], listings: [H.Flat] })).people.map(u => [u.h, u.done]).sort(), [['Bo', 1], ['Cy', 1]], 'the cleanings of these homes alone');
 
     // the work of the loop: for everybody who gave one
-    await q('SELECT mench.append(12274, 12274, 44395, p_voids => l.id) FROM mench.links l WHERE l.entity_out = $1', [H.CleanedBy]); const said = []; is([await make({ q, pool, portfolio, members: async () => [H.ActiveUsers], born, engine, now: () => clock, log: l => said.push(l) }).look(site, async id => ({ id })), said.length, await at.look(site, async id => ({ id }))], ['2 cleanings say who did them', 1, '']);
+    await q('SELECT mench.append(12274, 12274, 44395, p_replaces => l.id) FROM mench.links l WHERE l.entity_out = $1', [H.CleanedBy]); const said = []; is([await make({ q, pool, portfolio, members: async () => [H.ActiveUsers], born, engine, now: () => clock, log: l => said.push(l) }).look(site, async id => ({ id })), said.length, await at.look(site, async id => ({ id }))], ['2 cleanings say who did them', 1, '']);
     is((await q('SELECT * FROM mench.compare()')).filter(r => N(r.held) !== N(r.same)), []);
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

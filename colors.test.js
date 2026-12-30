@@ -1,4 +1,4 @@
-// The colors of the site (colors.js): every one is the ledger's, and the sheet and the page write none. Run: node colors.test.js
+// The colors of the site (colors.js): every one is Mench's, and the sheet and the page write none. Run: node colors.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), colors = require('./colors'), fonts = require('./fonts');
@@ -23,7 +23,7 @@ const bare = s => s.replace(/\/\*[\s\S]*?\*\//g, ''), SHEET = bare(fs.readFileSy
     const files = ['', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(__dirname, d, f)));
     assert.deepStrictEqual([...new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/\bcolors\.of\('([a-z0-9]+)'/g)].map(m => m[1])))].filter(n => !names.has(n)), []);
   });
-  await test('what was taken off the list, or says no color, goes on as the last the ledger had for it', async () => {
+  await test('what was taken off the list, or says no color, goes on as the last Mench had for it', async () => {
     const born = require('./born'), keep = born.idsOf; born.idsOf = async () => ({ colors: 3 });
     try { const read = await colors.ask(async (sql, [list]) => { assert.ok(list === 3 && /ORDER BY c\.id/.test(sql)); return [{ id: 9, born: 'colorblue', value: '#112233' }, { id: 9, born: 'colorblue', value: 'purple' }, { id: 8, born: 'colored', value: '#fff, #000' }, { id: 5, born: 'other', value: '#fff' }]; });
       assert.deepStrictEqual(read.find(c => c.name === 'blue'), { id: 9, name: 'blue', pair: ['#112233'] }); assert.ok(!read.some(c => c.name === 'other') && read.length === names.size + 1, 'and those it holds none of are as they were'); } finally { born.idsOf = keep; }

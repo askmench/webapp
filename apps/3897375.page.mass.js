@@ -91,7 +91,7 @@
     }
   }
   /* One change, on every chosen task. `plan(t)` says what is asked for that task: null when it already is as wanted, or
-     the body of the request. They are sent one after the other (each is a write under the ledger's one lock), the bar says
+     the body of the request. They are sent one after the other (each is a write under the one lock), the bar says
      how far it is, and at the end how many changed and, for the rest, why not, in the server's own words: it alone knows
      (a task a connection brought in keeps its dates and its space, whoever asks). */
   async function massRun(plan, url) {

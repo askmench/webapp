@@ -5,7 +5,7 @@
     if (p && p.moved) { history.replaceState(null, '', '/' + p.moved + location.search + location.hash); return views.intent(p.moved); }      // an old hashtag leads to the one it has now
     if (p && p.movedApp) { history.replaceState(null, '', location.pathname.replace(/^\/[^/]*/, '/' + p.movedApp.toLowerCase()) + location.search + location.hash); render(); return ''; }      // an app's old address leads to the one it has now, with whatever it was opened on
     if (!p) return head('#' + tag, true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
-    if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
+    if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as Mench spells the hashtag
     if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
     // what other apps show of it comes before it is drawn, where it has any: its agreement, the story it tells, how it runs, its Context (page/bring.js)
     const context = p.list.shape === 'context', loops = loopOf(p), [agreed, told, story, runs, tab] = await Promise.all([p.agreement ? late('agrBar', p) : '', p.story ? late('storyWords', p) : {}, p.story ? late('storyBar', p) : '', loops ? late('loopAt', p) : '', context ? late('ctxTab', '#' + p.hashtag) : '']);
@@ -47,7 +47,7 @@
       place(); for (const t of [120, 400, 1000, 2000]) setTimeout(place, t); })(ready);
     // an intent that leads nowhere and names an app that sets out from an intent (`begins`, apps/6287.js: Domains) is begun in that
     // app, so its button says Start, and nothing says the reader is done
-    const begins = p.nexts.length || p.closedNexts ? null : (p.known || []).map(k => k[0] === '@' && (LEDGER.appsOnIntent || {})[k.slice(1).split(' ')[0].toLowerCase()]).find(a => a && a.begins && opensTo(a));
+    const begins = p.nexts.length || p.closedNexts ? null : (p.known || []).map(k => k[0] === '@' && (LEGEND.appsOnIntent || {})[k.slice(1).split(' ')[0].toLowerCase()]).find(a => a && a.begins && opensTo(a));
     return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
       + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisIntent', "The {conversation} above this {intent}") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the {conversation} above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
       + (p.previous && !up.some(x => x.hashtag === p.previous) ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')

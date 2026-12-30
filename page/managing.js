@@ -1,10 +1,10 @@
-  /* ---------- managing: the ledger's dropdowns, the editor, removals ----------
-     An entity, an intent or a link carries a dropdown where the reader may change it. The dropdowns and their entries are the
-     ledger's own (the eight lists under @Dropdowns), each under its entity's name and picture; the page shows the entries
+  /* ---------- managing: Mench's dropdowns, the editor, removals ----------
+     An entity, an intent or a link carries a dropdown where the reader may change it. The dropdowns and their entries are
+     Mench's own (the eight lists under @Dropdowns), each under its entity's name and picture; the page shows the entries
      it can carry out for this reader. An administrator may use them all, a member those they were given (Superpowers), and what is
      their own: their profile, and what they made or wrote. The server decides again when it is asked.
-     History, which the ledger lists in every one of them and keeps for whoever may read it, opens the ledger page on what the
-     dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. */
+     History, which Mench lists in every one of them and keeps for whoever may read it, opens History on what the
+     dropdown is about: every interaction that names that entity or that intent, or the interaction of that link, shown whole. */
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : does.startsWith('walk:') ? !!c.intent && !!c.walk : !!ME && (      // (walk: Slide and Discover, on an intent that a walk starts at)
@@ -32,18 +32,18 @@
     : does === 'pin' || does === 'unpin' ? (!!c.intent || !!c.entity) && !c.own && !ME.viaKey && pinCan(c) === does      // Pin to Left Menu, or out of it: every member signed in on the site, on any intent and any entity but themselves, whose profile is in the menu anyway (page/leftmenupins.js)
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.entity && !c.own && !!c.rel : false);
-  const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; return !m ? [] : m.items.filter(i => mayDo(i.does, c)).map(i => TOGGLES.has(i.does) ? { ...i, on: !!(c.rel && c.rel[i.does]) } : i); };
-  const doEntry = does => Object.values(LEDGER.menus || {}).flatMap(m => m.items || []).find(x => x.does === does) || { name: '', cover: '' }, doName = does => doEntry(does).name;      // an entry as the ledger has it, whichever dropdown it stands in
+  const itemsOf = (kind, c) => { const m = (LEGEND.menus || {})[kind]; return !m ? [] : m.items.filter(i => mayDo(i.does, c)).map(i => TOGGLES.has(i.does) ? { ...i, on: !!(c.rel && c.rel[i.does]) } : i); };
+  const doEntry = does => Object.values(LEGEND.menus || {}).flatMap(m => m.items || []).find(x => x.does === does) || { name: '', cover: '' }, doName = does => doEntry(does).name;      // an entry as Mench has it, whichever dropdown it stands in
   const dd = (kind, c) => {
-    const m = (LEDGER.menus || {})[kind];
+    const m = (LEGEND.menus || {})[kind];
     if (!m || !itemsOf(kind, c).length) return '';
     return '<span class="dd"><button type="button" class="dots" data-dd="' + esc(JSON.stringify({ k: kind, ...c })) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(m.name) + '" title="' + esc(m.name) + '">' + coverIcon(m.cover, 'ellipsis-h') + '</button></span>';
   };
-  const entryOf = (kind, does) => (((LEDGER.menus || {})[kind] || { items: [] }).items.find(i => i.does === does)) || { name: '', cover: '' };
+  const entryOf = (kind, does) => (((LEGEND.menus || {})[kind] || { items: [] }).items.find(i => i.does === does)) || { name: '', cover: '' };
   let shown = null;                                         // the dropdown on screen: its button, its menu, what it acts on
   function closeDd(back) { if (!shown) return; shown.menu.remove(); shown.btn.setAttribute('aria-expanded', 'false'); if (back && shown.btn.isConnected) shown.btn.focus(); shown = null; }
   function openDd(btn) {
-    const c = JSON.parse(btn.dataset.dd), m = (LEDGER.menus || {})[c.k];
+    const c = JSON.parse(btn.dataset.dd), m = (LEGEND.menus || {})[c.k];
     closeDd();
     if (!m) return;
     const menu = document.createElement('div');
@@ -83,7 +83,7 @@
   const DLG_APPS = { entity: 'EntityEditor', newentity: 'NewEntity' };
   const dlgApp = born => { const d = $('dlg'); if (!d || !d.open) return; const was = String(d.dataset.app || appPage || '').toLowerCase(); d.dataset.app = born;
     if (was !== born.toLowerCase()) appLoaded(born); };      // opened over another app's page (a listing from Search), it is its own app loaded: a view of it. On its own page, or drawn again, it is not
-  // One dialog for the editor and for every confirmation. Its title is the entry that opened it, as the ledger names it.
+  // One dialog for the editor and for every confirmation. Its title is the entry that opened it, as Mench names it.
   function dialog(title, cover, body, data) {
     let d = $('dlg');
     if (!d) {

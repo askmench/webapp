@@ -15,7 +15,7 @@
 //   GET /spreadsheets/{id}?fields=                    { properties: { title }, sheets: [{ properties: { sheetId, title, gridProperties: { rowCount } } }] }
 //   GET /spreadsheets/{id}/values/{'Tab'!A1:AZ1}      ?valueRenderOption=UNFORMATTED_VALUE → { values: [[...]] }: numbers as numbers, and a date as a number of days, the first of them 31 December 1899
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017'), google = require('../google'), bank = require('./7930782.words'), folder = require('./20144.folder');
 const BASE = 'https://sheets.googleapis.com/v4', SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly', DAY = 86400000, AT_ONCE = 4000, WIDE = 'BZ';
 const N = Number, line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), low = s => line(s).toLowerCase();

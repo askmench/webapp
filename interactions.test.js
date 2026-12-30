@@ -1,8 +1,8 @@
-// Tests for ledger.js, the one way to read what Mench holds and to write on it: what the database is asked, what is written, and that no
-// other file asks or writes in words of its own where these can say it. Run: node ledger.test.js
+// Tests for interactions.js, the one way to read what Mench holds and to write on it: what the database is asked, what is written, and that no
+// other file asks or writes in words of its own where these can say it. Run: node interactions.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), mench = require('./ledger'), { fits, writes } = require('./tools/standin'), said = require('./tools/ledger');
+const assert = require('assert'), fs = require('fs'), path = require('path'), mench = require('./interactions'), { fits, writes } = require('./tools/standin'), said = require('./tools/interactions');
 let passed = 0; const waiting = [], test = (name, fn) => waiting.push([name, fn]);
 // what a question comes to: the statement, and what it is sent with
 const asked = async work => { let got; await work(async (sql, args) => { got = [sql, args]; return []; }); return got; };
@@ -14,35 +14,35 @@ test('a question names a table by its letter, says each value beside it, and a t
   assert.deepStrictEqual(await asked(q => mench.intents(q)), ['SELECT * FROM mench.intents p', []]);
 });
 test('something, nothing, not, more than, a form of text, and a name whatever its capitals', async () => {
-  assert.strictEqual((await asked(q => mench.chains(q, { value: mench.SOME, voids: mench.NONE, creator: { not: 1 }, id: { not: [2, 3] }, num: { over: 4, upto: 9 }, app: { like: 'a%' } }, '1')))[0],
-    'SELECT 1 FROM mench.chains c WHERE c.value IS NOT NULL AND c.voids IS NULL AND c.creator <> $1 AND c.id <> ALL($2::bigint[]) AND c.num > $3 AND c.num <= $4 AND c.app LIKE $5');
+  assert.strictEqual((await asked(q => mench.interactions(q, { value: mench.SOME, replaces: mench.NONE, creator: { not: 1 }, id: { not: [2, 3] }, num: { over: 4, upto: 9 }, app: { like: 'a%' } }, '1')))[0],
+    'SELECT 1 FROM mench.interactions c WHERE c.value IS NOT NULL AND c.replaces IS NULL AND c.creator <> $1 AND c.id <> ALL($2::bigint[]) AND c.num > $3 AND c.num <= $4 AND c.app LIKE $5');
   assert.deepStrictEqual(await asked(q => mench.entities(q, { named: 'Shervin' }, 'id')), ['SELECT id FROM mench.entities u WHERE lower(u.handle) = $1', ['shervin']]);
   assert.deepStrictEqual(await asked(q => mench.intents(q, { named: ['About', 'Plan'] }, 'id')), ['SELECT id FROM mench.intents p WHERE lower(p.hashtag) = ANY($1::text[])', [['about', 'plan']]]);
   assert.deepStrictEqual((await asked(q => mench.entities(q, { named: undefined, creator: undefined })))[1], [null, undefined], 'what is not said finds nothing');
 });
 test('who or what a link ties is read beside it, and a rule names its values by name, each once', async () => {
   assert.deepStrictEqual(await asked(q => mench.links(q, { with: { u: 'entity_out', 'c?': 'id' }, type: 5, 'u.creator': 9, 'c.time': { from: 'T' } }, 'u.handle')),
-    ['SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out LEFT JOIN mench.chains c ON c.id = l.id WHERE l.type = 5 AND u.creator = $1 AND c.time >= $2', [9, 'T']]);
+    ['SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out LEFT JOIN mench.interactions c ON c.id = l.id WHERE l.type = 5 AND u.creator = $1 AND c.time >= $2', [9, 'T']]);
   assert.deepStrictEqual(await asked(q => mench.links(q, { intent_in: 3, if: '(l.creator = :me OR l.entity_in = :me)', given: { me: 7 }, by: 'l.type' }, 'l.type, count(*) FILTER (WHERE l.num = :n)::int AS n')),
     ['SELECT l.type, count(*) FILTER (WHERE l.num = :n)::int AS n FROM mench.links l WHERE l.intent_in = $1 AND (l.creator = $2 OR l.entity_in = $2) GROUP BY l.type', [3, 7]], 'a cast is no name, and a name nobody gave stays as it is');
   assert.deepStrictEqual(await asked(q => mench.intents(q, { named: 'a', if: 'EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7' }, 'p.id')), ["SELECT p.id FROM mench.intents p WHERE lower(p.hashtag) = $1 AND (EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7)", ['a']], 'a rule with an OR of its own is asked beside the rest, and not instead of it');
 });
-test('a chain says what it is told and nothing else, a list goes at once in its order, and what is taken back is taken once', async () => {
+test('an interaction says what it is told and nothing else, a list goes at once in its order, and what is taken back is taken once', async () => {
   const got = [], run = async (sql, args) => writes(sql, args, c => 100 + got.push(c));
-  assert.strictEqual(await mench.write(run, 1, 2, 3, { entity_in: 4, value: 'x', num: null, voids: undefined }), 101); assert.deepStrictEqual(await mench.writeAll(run, 1, 2, [{ type: 3, entity_in: 4 }, { type: 5, intent_out: 6, value: 'b' }]), [102, 103]);
+  assert.strictEqual(await mench.write(run, 1, 2, 3, { entity_in: 4, value: 'x', num: null, replaces: undefined }), 101); assert.deepStrictEqual(await mench.writeAll(run, 1, 2, [{ type: 3, entity_in: 4 }, { type: 5, intent_out: 6, value: 'b' }]), [102, 103]);
   assert.strictEqual(await mench.takeBack(run, 1, 2, [9, '8', 9]), 2); assert.strictEqual(await mench.takeBack(run, 1, 2, 7), 1); assert.strictEqual(await mench.takeBack(run, 1, 2, []), 0); assert.deepStrictEqual(await mench.writeAll(run, 1, 2, []), []);
-  const by = { site: 1, by: 2 }, gone = require('./ids').VOID; assert.deepStrictEqual(got, [{ ...by, type: 3, entity_in: 4, value: 'x' }, { ...by, type: 3, entity_in: 4 }, { ...by, type: 5, intent_out: 6, value: 'b' }, { ...by, type: gone, voids: 8 }, { ...by, type: gone, voids: 9 }, { ...by, type: gone, voids: 7 }]);
+  const by = { site: 1, by: 2 }, gone = require('./ids').REMOVAL; assert.deepStrictEqual(got, [{ ...by, type: 3, entity_in: 4, value: 'x' }, { ...by, type: 3, entity_in: 4 }, { ...by, type: 5, intent_out: 6, value: 'b' }, { ...by, type: gone, replaces: 8 }, { ...by, type: gone, replaces: 9 }, { ...by, type: gone, replaces: 7 }]);
   assert.strictEqual(mench.entityOf({ handle: '@Ann', cover: '🌷', name: 'Ann\nLee', bio: ' Grows roses\r\nand tulips ' }), '@Ann\n🌷\nAnn Lee\nGrows roses\nand tulips'); assert.strictEqual(mench.entityOf({ handle: 'Bo' }), '@Bo\n\n');
 });
 test('a test stands in for the database by the same words: which rows a question is about', async () => {
   const rows = [{ id: 1, type: 5, entity_in: 7, value: 'k:1' }, { id: 2, type: 5, entity_in: 8, value: null }, { id: 3, type: 6, entity_in: 7, value: 'K' }], of = async where => { const [sql, args] = await asked(q => mench.links(q, where)); return rows.filter(fits(sql, args)).map(r => r.id); };
   assert.deepStrictEqual([await of({ type: 5 }), await of({ type: [5, 6], entity_in: '7' }), await of({ value: mench.NONE }), await of({ value: { like: 'k:%' } }), await of({ id: { over: 1 }, entity_in: { not: 8 } }), await of({ entity_in: undefined }), await of({ alone: true, id: [2, 3] })], [[1, 2], [1, 3], [2], [1], [3], [], [2, 3]]);
-  assert.throws(() => fits('SELECT id FROM mench.links WHERE id = $1', [1]), /not a question of ledger\.js/);
+  assert.throws(() => fits('SELECT id FROM mench.links WHERE id = $1', [1]), /not a question of interactions\.js/);
 });
 test('no file asks or writes in words of its own what these can say', () => {
   const still = [], own = []; for (const f of said.files()) { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); for (const x of said.questions(src)) if (x.to) still.push(f + ':' + x.line); if (/\bmench\.append\(\$/.test(src)) own.push(f); }
-  assert.deepStrictEqual(still, [], 'say it with ledger.js: node tools/ledger.js --write does it');
-  assert.deepStrictEqual(own, [], 'mench.write, mench.writeAll or mench.takeBack writes a chain (ledger.js)');
+  assert.deepStrictEqual(still, [], 'say it with interactions.js: node tools/interactions.js --write does it');
+  assert.deepStrictEqual(own, [], 'mench.write, mench.writeAll or mench.takeBack writes an interaction (interactions.js)');
 });
 test('a question is read as it was meant, or left as it is', () => {
   const one = src => { const [x] = said.questions(src); return x.to || x.why; };
@@ -51,7 +51,7 @@ test('a question is read as it was meant, or left as it is', () => {
   assert.strictEqual(one('const F = `b.id, b.body`; q(`SELECT ${F} FROM mench.intents b WHERE b.id = $1`, [id])'), 'another name for a table, beside a rule that may say it');
   assert.strictEqual(one('const MINE = `creator = $1`; q(`SELECT 1 FROM mench.intents WHERE ${MINE}`, [me])'), 'a rule that names its values by number'); assert.strictEqual(one('q(`SELECT 1 FROM mench.intents WHERE ${rule}`, values)'), 'its values are not beside it');
 });
-// on a real ledger: what is written stands, is asked for, and is taken back
+// on a real database: what is written stands, is asked for, and is taken back
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (text, args) => (await pool.query(text, args)).rows, ID = require('./ids'), sql = f => fs.readFileSync(path.join(__dirname, 'db', f), 'utf8');
   try {
@@ -60,14 +60,14 @@ async function whole(url) {
     const [a, b] = await mench.writeAll(q, site, by, [{ type: ID.INCLUDE, entity_in: list, entity_out: pear, num: 2, value: 'ripe' }, { type: ID.INCLUDE, entity_in: list, entity_out: plum, num: 1 }]); assert.ok(b > a, 'one after the other, in the order they were given');
     const under = () => mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: ID.INCLUDE, alone: true }, 'u.handle, l.num, l.value', 'l.num').then(rows => rows.map(r => [r.handle, Number(r.num), r.value]));
     assert.deepStrictEqual(await under(), [['Plum', 1, null], ['Pear', 2, 'ripe']]); assert.deepStrictEqual((await mench.entities(q, { named: ['PEAR', 'fruit'] }, 'handle, bio', 'handle')).map(u => [u.handle, u.bio || '']), [['Fruit', 'What grows\non a tree'], ['Pear', '']]);
-    const c = await mench.write(q, site, by, ID.INCLUDE, { entity_in: list, entity_out: pear, num: 3, voids: a }); assert.deepStrictEqual(await under(), [['Plum', 1, null], ['Pear', 3, null]], 'a change is a new chain that takes the place of the one before');
-    assert.deepStrictEqual((await mench.links(q, { entity_in: list, if: 'l.num > :least AND l.entity_out <> :plum', given: { least: 0, plum } }, 'l.id')).map(r => Number(r.id)), [c]); assert.deepStrictEqual((await mench.links(q, { type: [ID.INCLUDE, ID.VOID], entity_in: [list], value: mench.NONE, num: { from: 1, under: 3 } }, 'l.id')).map(r => Number(r.id)), [b]);
-    assert.strictEqual(await mench.takeBack(q, site, by, [c, b, c]), 2); assert.deepStrictEqual(await under(), []); assert.strictEqual((await mench.chains(q, { id: [a, b, c] }, 'id')).length, 3, 'the chains stay'); passed++;
+    const c = await mench.write(q, site, by, ID.INCLUDE, { entity_in: list, entity_out: pear, num: 3, replaces: a }); assert.deepStrictEqual(await under(), [['Plum', 1, null], ['Pear', 3, null]], 'a change is a new interaction that takes the place of the one before');
+    assert.deepStrictEqual((await mench.links(q, { entity_in: list, if: 'l.num > :least AND l.entity_out <> :plum', given: { least: 0, plum } }, 'l.id')).map(r => Number(r.id)), [c]); assert.deepStrictEqual((await mench.links(q, { type: [ID.INCLUDE, ID.REMOVAL], entity_in: [list], value: mench.NONE, num: { from: 1, under: 3 } }, 'l.id')).map(r => Number(r.id)), [b]);
+    assert.strictEqual(await mench.takeBack(q, site, by, [c, b, c]), 2); assert.deepStrictEqual(await under(), []); assert.strictEqual((await mench.interactions(q, { id: [a, b, c] }, 'id')).length, 3, 'the interactions stay'); passed++;
   } finally { await pool.end(); }
 }
 
 (async () => {
   for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } }
-  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
-  if (!process.exitCode) console.log('ledger: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a ledger)'));
+  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real database\n', e); process.exitCode = 1; });
+  if (!process.exitCode) console.log('interactions: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a Mench)'));
 })();

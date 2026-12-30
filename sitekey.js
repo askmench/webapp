@@ -1,6 +1,6 @@
 // The site key, and the plain forms of an email and a phone number.
 //
-// What is on the ledger is written as it reads, and the database is kept private to whoever runs it. Two kinds of value are the exception, and lie
+// What is on Mench is written as it reads, and the database is kept private to whoever runs it. Two kinds of value are the exception, and lie
 // locked: what a connection holds of the service it is to (`connections`, below), and the credentials a member keeps (apps/5840354.keep.js), locked in
 // their own browser with a key only they have. One secret is behind the first:
 //
@@ -14,7 +14,7 @@
 //     connections  the lock of what a connection holds: its keys, its passwords and its tokens (lock and unlock below), so a copy of
 //                  the database without this key opens none of them
 //     vault        the lock a member's credentials had before they made one of their own (apps/5840354.js)
-//     copies       the key of the copies of the ledger that are kept in the file store every night (copies.js)
+//     copies       the key of the copies of Mench that are kept in the file store every night (copies.js)
 //     phones       what the messages to members' phones and computers are signed with (apps/3541686.phone.js)
 //
 // It lives outside the database, in the host's settings, where no change to the database can lose it and no copy of the
@@ -42,8 +42,8 @@ const phone = s => {
 //   mayMake    may this site be given a key of its own for the run? Only one with no member yet (a new Mench) may
 //   temporary  MENCH_DEV on a computer of one's own: with no key set, a key for this run only (sign-ins end when it stops)
 //   log        where it says what it did
-// On a ledger that has members a missing key is a lost key, and a new one never quietly takes its place.
-const LOST = 'The site key is missing on a ledger that has members: MENCH_SITE_KEY is not set. A new key is not made: it would sign every member out, stop every API key and every connection, lock the files of limited intents and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
+// On a Mench that has members a missing key is a lost key, and a new one never quietly takes its place.
+const LOST = 'The site key is missing on a Mench that has members: MENCH_SITE_KEY is not set. A new key is not made: it would sign every member out, stop every API key and every connection, lock the files of limited intents and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
 const NONE = 'There is no site key. Make one (openssl rand -base64 32), keep a copy somewhere safe, and set it as MENCH_SITE_KEY.';
 function decode(given) {
   const t = String(given).trim(), hex = /^(?:0x|\\x)?([0-9a-fA-F]{64})$/.exec(t);      // as DataGrip or psql shows a bytea: 0xFB09… or \xfb09…
@@ -62,7 +62,7 @@ async function open({ given, mayMake = async () => true, temporary = false, log 
 /* ---------- the fingerprint ---------- */
 // 63 bits of a keyed hash of a field and a text, kept in a link's num: the same text under the same field always gives the
 // same number. It is how a record an import brought in is found again (apps/3900164.pmsimport.js), and how a member is found from the
-// mark of an API key. It says "the same value" and nothing else; the value itself is on the ledger as it reads.
+// mark of an API key. It says "the same value" and nothing else; the value itself is on Mench as it reads.
 const blind = (keys, field, text) => (crypto.createHmac('sha256', keys.index).update(field + ':' + text).digest().readBigUInt64BE(0) & 0x7fffffffffffffffn).toString();
 
 /* ---------- what a connection holds ---------- */

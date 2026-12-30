@@ -1,7 +1,7 @@
 // Dynamic profiles: what an entity is asked about itself, beyond its handle, name, picture and description.
 //
-// The ledger says all of it, as it did on the earlier platform. Nothing here names a profile or a field: the lists below
-// are read each time, so adding a field to a profile on the ledger adds it to the editor, and a new dynamic entity gives its
+// Mench says all of it, as it did on the earlier platform. Nothing here names a profile or a field: the lists below
+// are read each time, so adding a field to a profile on Mench adds it to the editor, and a new dynamic entity gives its
 // members a profile with no change to this code.
 //
 //   @DynamicInputs           the entity that holds the lists below
@@ -24,18 +24,18 @@
 //
 // Who reads and writes a profile: the entity itself, and whoever may change any entity and read private values (rights.js). A value is kept as
 // the earlier platform kept it, on the link, where the site shows it to those alone. A choice
-// is a link like any other, so it is read as the ledger's links are read.
+// is a link like any other, so it is read as Mench's links are read.
 'use strict';
-const mench = require('./ledger'); const { may, mayAll } = require('./rights');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('./interactions'); const { may, mayAll } = require('./rights');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const { made } = require('./memory'), entities = require('./entities');
-const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 const N = Number;
 // Several names said as one: "A", "A and B", "A, B and C". The word that joins the last two is a text like any other, so
-// nothing said here is put together from words that are not on the ledger.
+// nothing said here is put together from words that are not on Mench.
 const named = names => { const n = (names || []).map(String).filter(Boolean); return n.length < 2 ? (n[0] || '') : Sx('SayAnd8uyy', "{} and {}", n.slice(0, -1).join(', '), n[n.length - 1]); };
-const ID = require('./ids'), { INCLUDE, PIN_ENTITY: PIN, VOID, DYNAMIC_ENTITIES, PROFILES, FORM_SETTINGS: FIELDS, DATA_TYPES, ALL_TYPES, CHOICE_TYPES, DATA_SINGLE: SINGLE, DATA_MULTI: MULTI, UNIVERSAL, REQUIRED, UNEDITABLE, HTML_TYPES, MAX_FIELDS, SETTINGS: DEFAULTS, SUPERPOWERS } = ID;
-// the data types this code checks a value against, by their ids on the ledger
+const ID = require('./ids'), { INCLUDE, PIN_ENTITY: PIN, REMOVAL, DYNAMIC_ENTITIES, PROFILES, FORM_SETTINGS: FIELDS, DATA_TYPES, ALL_TYPES, CHOICE_TYPES, DATA_SINGLE: SINGLE, DATA_MULTI: MULTI, UNIVERSAL, REQUIRED, UNEDITABLE, HTML_TYPES, MAX_FIELDS, SETTINGS: DEFAULTS, SUPERPOWERS } = ID;
+// the data types this code checks a value against, by their ids on Mench
 const TYPE = { text: ID.DATA_TEXT, url: ID.DATA_URL, decimal: ID.DATA_DECIMAL, time: ID.DATA_TIME, date: ID.DATA_DATE, phone: ID.DATA_PHONE, email: ID.DATA_EMAIL, percent: ID.DATA_PERCENT, flag: ID.DATA_BOOLEAN };
 const KNOWN = new Set(Object.values(TYPE));
 const PLACED = [INCLUDE, PIN];                                 // the two links that place one entity under another
@@ -48,7 +48,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
 
-  // The profile of one entity: its profiles in the ledger's order, each with its fields, what each offers and what it holds.
+  // The profile of one entity: its profiles in Mench's order, each with its fields, what each offers and what it holds.
   // `site` is the site being visited: the profiles pinned to that site come first, and open.
   async function of(run, me, u, site) {
     const id = N(u.id), out = { profiles: [], count: 0 };
@@ -61,7 +61,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     // the profiles those dynamic entities are listed under, in the order @DynamicProfiles keeps
     const links = dyn.length ? await run(`SELECT p.entity_in AS id, p.entity_out AS via, p.type, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio, o.num, o.id AS place FROM mench.links p
         JOIN mench.links o ON o.entity_in = $2 AND o.entity_out = p.entity_in AND o.type = ANY($3) AND ${LIVE('o')} JOIN mench.entities x ON x.id = p.entity_in
-      WHERE p.entity_out = ANY($1::bigint[]) AND p.type = ANY($3) AND ${LIVE('p')} ORDER BY ${ledgerOrder.UNDER('o')}, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
+      WHERE p.entity_out = ANY($1::bigint[]) AND p.type = ANY($3) AND ${LIVE('p')} ORDER BY ${listOrder.UNDER('o')}, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
     const profiles = new Map();
     for (const r of links) {
       const p = profiles.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: first(r.bio), via: [], here: false, fields: [] };
@@ -73,7 +73,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     if (universal.length) profiles.set(UNIVERSAL, { id: UNIVERSAL, handle: '', name: '', cover: '', about: '', via: [], here: false, universal: true, fields: [] });
     const pids = [...profiles.keys()].filter(p => p !== UNIVERSAL);
     // their fields: the entities under each profile that @FormSettings lists, in the profile's order (a field is shown once, where it first comes)
-    const rows = pids.length ? await mench.links(run, { with: { u: 'entity_out' }, entity_in: pids, type: PLACED, alone: true, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :fields AND s.entity_out = l.entity_out AND s.type = ANY(:placed) AND ${LIVE('s')})`, given: { fields: FIELDS, placed: PLACED } }, `l.entity_in AS profile, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.bio`, ledgerOrder.UNDER('l')) : [];
+    const rows = pids.length ? await mench.links(run, { with: { u: 'entity_out' }, entity_in: pids, type: PLACED, alone: true, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :fields AND s.entity_out = l.entity_out AND s.type = ANY(:placed) AND ${LIVE('s')})`, given: { fields: FIELDS, placed: PLACED } }, `l.entity_in AS profile, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.bio`, listOrder.UNDER('l')) : [];
     const uni = universal.length ? await mench.entities(run, { id: universal, given: { universal: UNIVERSAL } }, `:universal::bigint AS profile, u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.bio`) : [];
     const seen = new Set([...dynOf.keys(), ...pids]), fields = [];
     for (const p of [...pids, UNIVERSAL]) for (const r of [...rows, ...uni].filter(x => N(x.profile) === p)) {
@@ -97,7 +97,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const ready = [];
     for (const f of fields) {
       const ts = typed.filter(t => N(t.field) === f.id), t = ts.find(x => [SINGLE, MULTI].includes(N(x.type))) || ts[0];
-      if (!t) continue;                                        // not placed under a data type: the ledger has not said how it is answered
+      if (!t) continue;                                        // not placed under a data type: Mench has not said how it is answered
       if (ready.length >= most) break;
       const type = N(t.type), choice = type === SINGLE || type === MULTI;
       if (menuType && type === menuType) {                       // a site's left menu: what it holds, for whoever may change it to open its window
@@ -117,7 +117,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       const opts = await run(`SELECT o.entity_in AS field, x.id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio,
           EXISTS (SELECT 1 FROM mench.links s JOIN mench.links g ON g.entity_in = $3 AND g.entity_out = s.entity_in AND ${LIVE('g')} WHERE s.entity_out = x.id AND s.type = ANY($2) AND ${LIVE('s')}) AS power,
           ARRAY(SELECT a.id FROM mench.links a WHERE a.entity_in = x.id AND a.entity_out = $4 AND a.type = ANY($2) AND ${LIVE('a')}) AS links
-        FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${ledgerOrder.UNDER('o')}) AS place FROM mench.links o WHERE o.entity_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
+        FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${listOrder.UNDER('o')}) AS place FROM mench.links o WHERE o.entity_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
         JOIN mench.entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
       for (const f of ready) if (f.kind === 'choice') { const had = new Set();
         f.options = opts.filter(o => N(o.field) === f.id && (!o.power || mayAll(me)) && !had.has(N(o.id)) && had.add(N(o.id)))
@@ -184,13 +184,13 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   }
 
   // Save what the editor holds of a profile, inside the transaction that saves the entity. Only what changed is written,
-  // by whoever pressed save: a new value voids the one before it, an option chosen places the entity under it, and one
-  // given up voids that link. Anything taken back is asked once more first (`sure`), and nothing is written until then.
+  // by whoever pressed save: a new value replaces the one before it, an option chosen places the entity under it, and one
+  // given up takes back that link. Anything taken back is asked once more first (`sure`), and nothing is written until then.
   // body: { fields: { <field id>: { values: [{ link, value }], options: [ids], on } }, sure }
   async function save(run, site, me, u, body) {
     if (!body || typeof body !== 'object' || !body.fields || typeof body.fields !== 'object') return 0;
     const id = N(u.id), now = await of(run, me, u, site), fields = new Map(now.profiles.flatMap(p => p.fields).map(f => [f.id, f]));
-    const add = [], gone = [], lost = [];                      // links to write, links to void, and what the member is told is being taken back
+    const add = [], gone = [], lost = [];                      // links to write, links to take back, and what the member is told is being taken back
     const toPms = [];                                          // what is changed of something a PMS keeps: sent there
     for (const [key, got] of Object.entries(body.fields).slice(0, MAY.options)) {
       const f = fields.get(N(key));
@@ -221,7 +221,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
           if (v.value) { const no = fits(f.type.id, v.value, f.name) || await wrong(f.id, v.value, f.name); if (no) throw new Say(no); }
           if (was && v.value === was.value) continue;
           if (was && !v.value) { gone.push(was.link); lost.push(f.name + ': ' + was.value.slice(0, 60)); left.delete(was.value); }
-          else if (was) { add.push({ entity_in: f.id, value: v.value, voids: was.link }); left.delete(was.value); left.add(v.value); }
+          else if (was) { add.push({ entity_in: f.id, value: v.value, replaces: was.link }); left.delete(was.value); left.add(v.value); }
           else if (v.value && !left.has(v.value)) { add.push({ entity_in: f.id, value: v.value }); left.add(v.value); }
         }
         if (f.required && !left.size && (f.values.length || typed.length)) throw new Say(Sx('SayNeedsAnAnswer19wr', "{} needs an answer", f.name));
@@ -231,14 +231,14 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     if (lost.length && body.sure !== true) throw new Ask(lost.slice(0, 40));
     // a value under a field that is unique per entity (unique.js) is not written while another entity holds it
     for (const a of add) if (a.value) { const no = await unique(run, a.entity_in, id, a.value); if (no) throw new Say(no); }
-    for (const a of add) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: a.entity_in, entity_out: id, value: a.value, voids: a.voids || null });
+    for (const a of add) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: a.entity_in, entity_out: id, value: a.value, replaces: a.replaces || null });
     if (gone.length) await mench.takeBack(run, site.id, me.id, [...new Set(gone)]);
     const sent = toPms.length && change ? await change(run, site, me, u, toPms) : 0;
     return add.length + new Set(gone).size + sent;
   }
 
-  // What the ledger holds of all this, said once when the server starts: each profile, the dynamic entities it is for, its
-  // fields with their data types, and the fields that are not shown because the ledger gives them no data type this code asks for.
+  // What Mench holds of all this, said once when the server starts: each profile, the dynamic entities it is for, its
+  // fields with their data types, and the fields that are not shown because Mench gives them no data type this code asks for.
   async function survey() {
     const kinds = (await mench.links(q, { entity_in: [DATA_TYPES, ALL_TYPES, CHOICE_TYPES], type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)).filter(t => t !== DATA_TYPES && t !== CHOICE_TYPES);
     const rows = await q(`SELECT pu.handle AS profile, cu.handle, c.entity_out AS id,
@@ -246,7 +246,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = $3 AND s.entity_out = c.entity_out AND s.type = ANY($4) AND ${LIVE('s')}) AS field,
         (SELECT string_agg(tu.handle || ':' || t.entity_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.entities tu ON tu.id = t.entity_in WHERE t.entity_out = c.entity_out AND t.entity_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
       FROM mench.links p JOIN mench.entities pu ON pu.id = p.entity_out JOIN mench.links c ON c.entity_in = p.entity_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.entities cu ON cu.id = c.entity_out
-      WHERE p.entity_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${ledgerOrder.UNDER('p')}, ${ledgerOrder.UNDER('c')}`, [PROFILES, DYNAMIC_ENTITIES, FIELDS, PLACED, kinds]);
+      WHERE p.entity_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${listOrder.UNDER('p')}, ${listOrder.UNDER('c')}`, [PROFILES, DYNAMIC_ENTITIES, FIELDS, PLACED, kinds]);
     const by = new Map(), menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;
     for (const r of rows) { const e = by.get(r.profile) || { entities: [], fields: [], out: [] }; by.set(r.profile, e);
       if (r.dynamic) { e.entities.push('@' + r.handle); continue; }
@@ -258,4 +258,4 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
 
   return { of, shown, save, survey, fits, Ask, TYPE, DYNAMIC_ENTITIES, PROFILES };
 };
-// the entities of the ledger this file reads by id: the server keeps them from being removed by hand
+// the entities of Mench this file reads by id: the server keeps them from being removed by hand

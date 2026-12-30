@@ -1,5 +1,5 @@
-// Writing on the ledger what the code needs (registry.js), and what waits to be written (tray.js): nothing is written twice,
-// nothing where the ledger ever held it, and a database that is away is waited for. Run: node registry.test.js
+// Writing on Mench what the code needs (registry.js), and what waits to be written (tray.js): nothing is written twice,
+// nothing where Mench ever held it, and a database that is away is waited for. Run: node registry.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 process.env.REGISTRY_WAIT_MS = '1';
@@ -8,8 +8,8 @@ let passed = 0; const waiting = [];
 const test = (name, fn) => waiting.push([name, fn]);
 const OWNER = 1, ENTITY = 12274, INCLUDE = 4230;
 
-// a ledger that holds entities by the handles they were born with, and links [parent, child]
-function ledger(held = {}, linked = [], fail = 0) {
+// a Mench that holds entities by the handles they were born with, and links [parent, child]
+function world(held = {}, linked = [], fail = 0) {
   const w = { held: { ...held }, linked: linked.map(x => x.join(':')), left: [], wrote: [], locks: 0, undone: 0, next: 1000, fail };
   const answer = (sql, args = []) => {
     if (w.fail > 0) { w.fail--; throw Object.assign(new Error('Connection terminated unexpectedly'), { code: '57P01' }); }
@@ -18,7 +18,7 @@ function ledger(held = {}, linked = [], fail = 0) {
     if (/advisory/.test(sql)) { w.locks++; return []; }
     if (/^SELECT creator FROM mench\.entities/.test(sql)) return args[0] === MENCH ? [{ creator: OWNER }] : [];      // (the owner: who wrote the entity of the home site)
     if (sql === 'ROLLBACK') { w.undone++; return []; }
-    const wrote = writes(sql, args, c => { w.wrote.push(Object.values(c)); if (c.type === ENTITY) { if (!c.voids) w.held[c.value.split('\n')[0].slice(1).toLowerCase()] = w.next + 1; } else w.linked.push(c.entity_in + ':' + c.entity_out); return ++w.next; }); if (wrote) return wrote;
+    const wrote = writes(sql, args, c => { w.wrote.push(Object.values(c)); if (c.type === ENTITY) { if (!c.replaces) w.held[c.value.split('\n')[0].slice(1).toLowerCase()] = w.next + 1; } else w.linked.push(c.entity_in + ':' + c.entity_out); return ++w.next; }); if (wrote) return wrote;
     if (/AS born/.test(sql)) return (args.find(Array.isArray) || []).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => w.held[h]).map(h => ({ born: h, id: w.held[h], live: true }));
     return [];
   };
@@ -28,36 +28,36 @@ function ledger(held = {}, linked = [], fail = 0) {
 }
 const want = { entities: [{ handle: 'NewList', name: 'New list', cover: 'far fa-list', bio: 'What it is.', under: [['Menus', 3]] }, { handle: 'NewEntry', name: 'New entry', cover: 'far fa-star', under: [['NewList', 1, 'first']] }], links: [['Menus', 'OldEntry', 9]] };
 
-test('what the ledger lacks is written once, as its owner, each entity under its parents and every link after them', async () => {
-  const w = ledger({ menus: 50, oldentry: 51 }), n = await registry.write(w.pool, { domain: 7, ...want });
+test('what Mench lacks is written once, as its owner, each entity under its parents and every link after them', async () => {
+  const w = world({ menus: 50, oldentry: 51 }), n = await registry.write(w.pool, { domain: 7, ...want });
   assert.deepStrictEqual(n, { entities: 2, links: 3, changes: 0 });
   assert.deepStrictEqual(w.wrote, [[7, OWNER, ENTITY, '@NewList\nfar fa-list\nNew list\nWhat it is.'], [7, OWNER, INCLUDE, 50, 1001, 3], [7, OWNER, ENTITY, '@NewEntry\nfar fa-star\nNew entry'], [7, OWNER, INCLUDE, 1001, 1003, 1, 'first'], [7, OWNER, INCLUDE, 50, 51, 9]]);
-  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, 1, 'the ledger was locked with nothing to write');
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, 1, 'Mench was locked with nothing to write');
 });
 test('what a link says may be an entity, by the handle it was born with', async () => {
-  const w = ledger({ menus: 50, oldentry: 51, kind: 52 }); await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 9, '@@Kind']] }); assert.deepStrictEqual(w.wrote, [[7, OWNER, INCLUDE, 50, 51, 9, '@52']]);
+  const w = world({ menus: 50, oldentry: 51, kind: 52 }); await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 9, '@@Kind']] }); assert.deepStrictEqual(w.wrote, [[7, OWNER, INCLUDE, 50, 51, 9, '@52']]);
 });
-test('a handle the ledger ever held, and a placement it ever held, are not written again', async () => {
-  const w = ledger({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });
+test('a handle Mench ever held, and a placement it ever held, are not written again', async () => {
+  const w = world({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });
   assert.deepStrictEqual(n, { entities: 1, links: 1, changes: 0 }); assert.strictEqual(w.wrote[1][3], 60);
 });
 test('a handle that another entity goes by is not written, and that is said', async () => {
-  const w = ledger({ menus: 50, oldentry: 51 }), was = w.pool.query, said = [], query = async (sql, args) => /^SELECT DISTINCT lower/.test(sql) ? { rows: [...(await was(sql, args)).rows, { handle: 'newlist' }] } : was(sql, args); w.pool.query = query; w.pool.connect = async () => ({ query, release() {} });
+  const w = world({ menus: 50, oldentry: 51 }), was = w.pool.query, said = [], query = async (sql, args) => /^SELECT DISTINCT lower/.test(sql) ? { rows: [...(await was(sql, args)).rows, { handle: 'newlist' }] } : was(sql, args); w.pool.query = query; w.pool.connect = async () => ({ query, release() {} });
   await registry.write(w.pool, { domain: 7, entities: [want.entities[0]], log: m => said.push(m) }); assert.deepStrictEqual([w.wrote.length, said.length], [0, 1]); assert.match(said[0], /@NewList was not written: another entity goes by that handle/);
 });
-test('a parent the ledger does not hold is said, and the rest is written', async () => {
-  const w = ledger({ oldentry: 51 }), said = [], n = await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) });
+test('a parent Mench does not hold is said, and the rest is written', async () => {
+  const w = world({ oldentry: 51 }), said = [], n = await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) });
   assert.deepStrictEqual(n, { entities: 2, links: 1, changes: 0 }); assert.strictEqual(said.length, 2); assert.ok(/@NewList was not placed under @Menus/.test(said[0]), said[0]);
 });
 test('a description that a change of the code makes untrue is said anew, once, and only where the entity still says it', async () => {
-  const w = ledger({ aifeatures: 70, threadmemory: 71 }), held = [{ id: 70, version: 700, handle: 'AIFeatures', name: 'AI Features', cover: 'far fa-wand', bio: 'What your AI does. Each is on. It costs you.' }, { id: 71, version: 710, handle: 'ThreadMemory', name: 'Thread Memory', cover: '', bio: 'Somebody wrote this anew.' }];
+  const w = world({ aifeatures: 70, threadmemory: 71 }), held = [{ id: 70, version: 700, handle: 'AIFeatures', name: 'AI Features', cover: 'far fa-wand', bio: 'What your AI does. Each is on. It costs you.' }, { id: 71, version: 710, handle: 'ThreadMemory', name: 'Thread Memory', cover: '', bio: 'Somebody wrote this anew.' }];
   const was = w.pool.query, query = async (sql, args) => /^SELECT id, version, handle, name/.test(sql) ? { rows: held.filter(u => args[0].includes(u.id)).map(u => ({ ...u })) } : was(sql, args); w.pool.query = query; w.pool.connect = async () => ({ query, release() {} });
   const changes = [{ handle: 'AIFeatures', was: 'Each is on.', now: 'None is on until you turn it on.' }, { handle: 'ThreadMemory', was: 'written by your Default AI', now: 'written by whoever you choose' }];
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { entities: 0, links: 0, changes: 1 });
   assert.deepStrictEqual(w.wrote, [[7, OWNER, ENTITY, 70, '@AIFeatures\nfar fa-wand\nAI Features\nWhat your AI does. None is on until you turn it on. It costs you.', 700]], 'a new version of the one entity, which names the version it replaces');
   held[0].bio = 'What your AI does. None is on until you turn it on. It costs you.'; const locks = w.locks;
   const n = w.wrote.length; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: [{ handle: 'AIFeatures', was: 'AI Features', now: 'What AI does by itself' }] })).changes, 1); assert.strictEqual(w.wrote[n][4].split('\n')[2], 'What AI does by itself', 'a name is said anew the same way'); w.wrote.length = n; w.locks = locks;
-  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, locks, 'the ledger was locked with nothing to write');
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, locks, 'Mench was locked with nothing to write');
   const more = [{ handle: 'AIFeatures', was: 'It costs you.', now: 'It costs you. You see how much.' }]; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 1);
   held[0].bio = 'It costs you. You see how much.'; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 0, 'a sentence added after another is added once');
   // the handle it goes by from then on comes with the words, where nobody has it
@@ -68,28 +68,28 @@ test('a description that a change of the code makes untrue is said anew, once, a
   held[0].handle = 'WhatAIDoes'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'and once'); held[0].handle = 'ChosenByHim'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'one that somebody gave another handle since keeps it');
 });
 test('two that a change takes apart are parted once: where one was placed under the other again, it stays', async () => {
-  const BLOCK = require('./ids').BLOCK, w = ledger({ kept: 80, slide: 81, menus: 50 }), of = { links: [{ id: 900 }], chains: [{ id: 900 }], gone: [] }, was = w.pool.query, asks = async (sql, args) => /^SELECT id FROM mench\.links/.test(sql) ? { rows: args[0] === 80 && args[1] === 81 ? of.links : [] } : /c\.voids = ANY/.test(sql) ? { rows: of.gone.filter(x => args[0].includes(x)).map(x => ({ id: x + 1 })) } : /^SELECT id FROM mench\.chains/.test(sql) ? { rows: of.chains } : was(sql, args);
+  const BLOCK = require('./ids').BLOCK, w = world({ kept: 80, slide: 81, menus: 50 }), of = { links: [{ id: 900 }], interactions: [{ id: 900 }], gone: [] }, was = w.pool.query, asks = async (sql, args) => /^SELECT id FROM mench\.links/.test(sql) ? { rows: args[0] === 80 && args[1] === 81 ? of.links : [] } : /c\.replaces = ANY/.test(sql) ? { rows: of.gone.filter(x => args[0].includes(x)).map(x => ({ id: x + 1 })) } : /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: of.interactions } : was(sql, args);
   w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} }); const apart = [['Kept', 'Slide'], ['Menus', 'Slide'], ['Kept', 'NobodyKnows']];
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, apart }), { entities: 0, links: 1, changes: 0 }); assert.deepStrictEqual(w.wrote.at(-1).slice(-1), [900], 'the link is taken back, and nothing else'); const n = w.wrote.length;
   Object.assign(of, { links: [], gone: [900] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0);
-  Object.assign(of, { links: [{ id: 950 }], chains: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
+  Object.assign(of, { links: [{ id: 950 }], interactions: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
   const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.type = ' + BLOCK)), 'a link of another type, where one is named');
 });
 test('what comes back to a list it had left is placed there again, once, and only where it is said to be', async () => {
-  const left = [{ k: '50:51', last: 400, live: false }], of = async (since, more = []) => { const w = ledger({ menus: 50, oldentry: 51 }); w.left = [...left, ...more]; const n = await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 1, null, undefined, since]] }); return [n.links, w.wrote.length, w.locks]; };
+  const left = [{ k: '50:51', last: 400, live: false }], of = async (since, more = []) => { const w = world({ menus: 50, oldentry: 51 }); w.left = [...left, ...more]; const n = await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 1, null, undefined, since]] }); return [n.links, w.wrote.length, w.locks]; };
   assert.deepStrictEqual(await of(), [0, 0, 0], 'whoever took it away is heard'); assert.deepStrictEqual(await of(700), [1, 1, 1]); assert.deepStrictEqual(await of(300), [0, 0, 0], 'it was placed and taken away after that');
-  const w = ledger({ menus: 50, oldentry: 51 }, [[50, 51]]); assert.strictEqual((await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 1, null, undefined, 1000]] })).links, 0, 'one that stands there is not placed twice');
+  const w = world({ menus: 50, oldentry: 51 }, [[50, 51]]); assert.strictEqual((await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 1, null, undefined, 1000]] })).links, 0, 'one that stands there is not placed twice');
 });
 test('a database that is away is waited for; any other trouble takes everything back', async () => {
-  const w = ledger({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).entities, 2); assert.strictEqual(said.length, 1);
-  const x = ledger({ menus: 50, oldentry: 51 }); x.pool.connect = async () => ({ query: async sql => { if (/mench\.append/.test(sql)) throw new Error('refused'); return x.pool.query(sql, [[]]); }, release() {} });
+  const w = world({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).entities, 2); assert.strictEqual(said.length, 1);
+  const x = world({ menus: 50, oldentry: 51 }); x.pool.connect = async () => ({ query: async sql => { if (/mench\.append/.test(sql)) throw new Error('refused'); return x.pool.query(sql, [[]]); }, release() {} });
   await assert.rejects(() => registry.write(x.pool, { domain: 7, ...want }), /refused/); assert.strictEqual(x.undone, 1);
 });
 test('a text said again is asked for among the entities that are there, and what is said no more leaves a hundred at a time, all of it or none', async () => {
-  const w = ledger({ menus: 50, oldentry: 51 }), asked = []; const query = w.pool.query; w.pool.query = async (sql, args) => { asked.push(sql); return query(sql, args); };
+  const w = world({ menus: 50, oldentry: 51 }), asked = []; const query = w.pool.query; w.pool.query = async (sql, args) => { asked.push(sql); return query(sql, args); };
   await registry.write(w.pool, { domain: 7, ...want, again: true }); assert.ok(asked.some(x => /^SELECT DISTINCT lower/.test(x) && /JOIN mench\.entities u ON u\.id = c\.entity_in/.test(x)), 'a handle whose entity is gone counts as held');
   const turns = [[{ version: 9, links: [7, 8] }, { version: 12, links: [11] }], []], wrote = [], which = { domain: 7, creator: 7, named: '^Say', root: 50, keep: [3] };
-  const go = refuse => { let turn = 0; const run = async (sql, args) => { if (/^WITH lists/.test(sql)) return { rows: turns[turn] || [] }; const gone = [], rows = writes(sql, args, c => { if (refuse) throw new Error('refused'); return gone.push(c.voids); }); if (rows) { wrote.push(gone); turn++; } if (sql === 'ROLLBACK') wrote.push('back'); return { rows: rows || [] }; };
+  const go = refuse => { let turn = 0; const run = async (sql, args) => { if (/^WITH lists/.test(sql)) return { rows: turns[turn] || [] }; const gone = [], rows = writes(sql, args, c => { if (refuse) throw new Error('refused'); return gone.push(c.replaces); }); if (rows) { wrote.push(gone); turn++; } if (sql === 'ROLLBACK') wrote.push('back'); return { rows: rows || [] }; };
     return registry.leave({ query: run, connect: async () => ({ query: run, release() {} }) }, which); };
   assert.strictEqual(await go(), 2); assert.deepStrictEqual(wrote, [[7, 8, 9, 11, 12]], 'its links first, then itself'); await assert.rejects(() => go(true), /refused/); assert.strictEqual(wrote[1], 'back');
 });
@@ -98,7 +98,7 @@ test('what waits to be written is whole: every entity has a handle, a name and a
   for (const u of all) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle), u.handle); assert.ok(u.name && u.cover, '@' + u.handle + ' has no name or picture'); assert.ok(!seen.has(u.handle.toLowerCase()), '@' + u.handle + ' twice'); seen.add(u.handle.toLowerCase()); }
   for (const h of Object.keys(tray.waits)) assert.ok(!seen.has(h.toLowerCase()), '@' + h + ' is said to wait, and would be written');
 });
-test('what stands in braces is a word with "a" or "an" at the most: "the" stands before them, or nothing on the ledger is found by it', () => {
+test('what stands in braces is a word with "a" or "an" at the most: "the" stands before them, or nothing on Mench is found by it', () => {
   assert.deepStrictEqual(require('./terms').keysIn(JSON.stringify(tray)).filter(k => /^the /i.test(k)), []);
 });
 test('no new type of link is laid from the code: only whoever made the four kinds adds one, by hand', async () => {

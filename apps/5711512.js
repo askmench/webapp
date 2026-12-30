@@ -23,7 +23,7 @@
 //   GET    /calendars/{id}/events/{event}/instances    the days of one that repeats, asked the same way
 //   POST | PATCH | DELETE /calendars/{id}/events[/{event}]   ?sendUpdates=all|none. A day without a clock is { date }, its end the day after the last
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017'), google = require('../google');
 // Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
 const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { event: 'a Google event has', calendar: 'a Google calendar has' });
@@ -81,7 +81,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   const calOf = async (c, id) => (await c.calendars()).find(x => x.shown && x.id === id);
   const there = { PMSCalendars: async (c, id) => !!(await calOf(c, id)),
     PMSEvents: async (c, id) => { if (!(await calOf(c, id.slice(0, id.indexOf('|'))))) return undefined; try { return !past((await c.event(id)).ev); } catch (e) { if (e instanceof PmsError && e.kind === 'missing') return false; throw e; } } };
-  // What changed since a second ago or a day ago: each event, with `gone` where it was removed or declined; `lost`, which of the events the ledger
+  // What changed since a second ago or a day ago: each event, with `gone` where it was removed or declined; `lost`, which of the events Mench
   // holds are days one that repeats no longer has; `again`, the kinds to read whole, where another calendar was ticked or one unticked
   const DAYS = /_(\d{4})(\d\d)(\d\d)(?:T\d{6}Z)?$/, dayOf = id => { const m = DAYS.exec(id); return m ? m.slice(1).join('-') : ''; };
   const poll = { every: 60000, batch: 50, changed: async (c, second) => {

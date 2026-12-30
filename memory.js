@@ -1,5 +1,5 @@
 // @ts-check
-// Memory: what the server has read of the ledger's entities and of the lists they stand in, kept, so that a page asks the
+// Memory: what the server has read of Mench's entities and of the lists they stand in, kept, so that a page asks the
 // database nothing for them. What Mench is, in full: https://mench.com/about
 'use strict';
 /* kept(sql, args)     answers a question about entities and the links between two entities (what one is called, what stands
@@ -9,7 +9,7 @@
      kept.page(work)     while one page is put together, what it has asked the database once (kept.once) it does not ask
                          again: the parts of a page need the same few things, and each asks for itself
 
-   An answer more than five minutes old is given as it is, and read again behind whoever asked. A new chain that is about
+   An answer more than five minutes old is given as it is, and read again behind whoever asked. A new interaction that is about
    what an answer was made of (told by pulse.js) drops that answer alone, so what is renamed, placed or put in another
    order on the site shows at once, and an import that writes a thousand entities drops nothing it has no part in.
 
@@ -46,7 +46,7 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
     counts.asked++;
     if (!h) {
       if (held.size >= MOST) tidy(t);
-      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, has: new Set(), asks: idsIn(args, new Set((sql.match(/\b\d{3,18}\b/g) || []).map(Number))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.links|FROM mench\.chains c\b/g) || []).length };      // (`links`: how many times it asks which entities stand under which, of what stands today or of every record there ever was (ledger.js, chains); a birth, born.js, is no such question)
+      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, has: new Set(), asks: idsIn(args, new Set((sql.match(/\b\d{3,18}\b/g) || []).map(Number))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.links|FROM mench\.interactions c\b/g) || []).length };      // (`links`: how many times it asks which entities stand under which, of what stands today or of every record there ever was (interactions.js, interactions); a birth, born.js, is no such question)
       held.set(key, h);
     }
     h.used = t;
@@ -58,9 +58,9 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
   };
   // a question that only reads, and is answered the same however often it is asked
   const reads = /** @param {string} sql */ sql => /^\s*(SELECT|WITH)\b/.test(sql) && !/mench\.append|advisory|nextval|setval|random\(|FOR UPDATE/.test(sql);
-  /** is this asked while something is being made of the ledger's entities, and a reading? then it is kept @param {string} sql */
+  /** is this asked while something is being made of Mench's entities, and a reading? then it is kept @param {string} sql */
   kept.here = sql => !!reading.getStore() && reads(sql);
-  // One page: its questions, each with when it was asked. Two seconds long, so that what waits for the ledger to change (an
+  // One page: its questions, each with when it was asked. Two seconds long, so that what waits for Mench to change (an
   // open page's own line to the server) goes on seeing it change; and anything the page writes ends it (kept.wrote).
   const page = new AsyncLocalStorage();
   /** @template T @param {() => T} work @returns {T} */
@@ -96,7 +96,7 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
     return pass(await run(false));
   };
   /**
-   * What new chains are about, as pulse.js tells it: [an entity, null, the handle it now has] for an entity written or
+   * What new interactions are about, as pulse.js tells it: [an entity, null, the handle it now has] for an entity written or
    * renamed, [an entity, an entity] for a link between two that was made or taken back. null: more than can be told.
    * @param {[number, number | null, (string | null)?][] | null} changes
    */

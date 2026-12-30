@@ -7,16 +7,16 @@
 // A reply to a picture or a video is answered by the app that
 // made it, with the picture or the video in front of it: it makes another, or changes that one, only where the reply asks.
 //
-// Nothing here reads the ledger or asks a service: ai.js hands these rules what the ledger says of the writers of the
+// Nothing here reads Mench or asks a service: ai.js hands these rules what Mench says of the writers of the
 // intents an intent replies to, and is handed back what to do for each.
 'use strict';
 const { REPLY } = require('./ids'), N = Number;
 const ASKING = [REPLY];                                       // the answers that ask again who wrote the intent: a reply. A community note says what is right, and asks nobody
 
 // What to do for each writer of an intent that is replied to. `replied`: the ids of those writers, where the reply does not
-// reference them itself. `rows`: what the ledger says of them, one row for each list of an AI app that holds, or ever
+// reference them itself. `rows`: what Mench says of them, one row for each list of an AI app that holds, or ever
 // held, such an entity: { id, handle, name, app, kind: 'chat' | 'image' | 'video', model, listed (it is on that list today) }.
-// A writer the ledger lists under no AI app is a person, a connection or anything else: nothing is asked for it here.
+// A writer Mench lists under no AI app is a person, a connection or anything else: nothing is asked for it here.
 //   how 'version'  a version its app lists today: asked as that version (and, where the member's key cannot use it any
 //                  more, its app answers with the model it answers with today: ai.js)
 //                  One its maker shut down is asked as the model that took its place (`as`, its entity: apps/3895802.retired.js)

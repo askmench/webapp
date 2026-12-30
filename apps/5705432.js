@@ -2,7 +2,7 @@
 // App 5705432 on mench.com: Auto (@Auto).
 // @Auto: which model answers an intent, chosen by fixed rules, with no AI and no tokens.
 //
-// Nothing here reads the ledger or asks a service: ai.js hands these rules what the ledger holds (the versions a member's
+// Nothing here reads Mench or asks a service: ai.js hands these rules what Mench holds (the versions a member's
 // keys can use, each with its price under @InputPrice and @OutputPrice and its score as All Models adds it up) and what
 // the intent is (its words, what it shows, the tree it starts, whether it acts through a connection), and is handed back
 // one model and the reason, which the answer says on its own intent.
@@ -39,7 +39,7 @@ function needs(asks, { videos = 0 } = {}) {
 const CODE = /```|^\s*(?:function\b|class\b|def\b|import\b|SELECT\b|const\b|let\b|var\b|#include\b|public\b|private\b).*[({;:]\s*$/m;
 function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, thread = 0, acts = false, deep = false, quick = false } = {}) {
   const t = String(text || ''), size = chars === null ? t.length : N(chars) || 0;
-  // why: which test decided, as a word ai.js says in the ledger's own text for it
+  // why: which test decided, as a word ai.js says in Mench's own text for it
   if (deep) return { weight: 'heavy', why: 'deep' };
   if (quick) return { weight: 'light', why: 'quick' };
   const why = acts ? 'acts' : tree >= 6 ? 'tree' : size >= 6000 ? 'long' : videos > 0 ? 'video' : CODE.test(t) ? 'code' : '';
@@ -57,14 +57,14 @@ function estimate(weight, chars, files = 0) {
   const asks = Math.ceil((N(chars) || 0) / 4) + (N(files) || 0) * TAKES.file;
   return { input: TAKES.rules + asks, output: WRITES[weight] || WRITES.standard, asks, more: weight === 'heavy' ? WRITES.heavy / WRITES.standard : 1 };
 }
-// What a model reads of it in its own tokens. Its maker may count more tokens in the same text than one for every four characters: `per`, how many characters one of its tokens is (@CharactersPerToken on the ledger).
+// What a model reads of it in its own tokens. Its maker may count more tokens in the same text than one for every four characters: `per`, how many characters one of its tokens is (@CharactersPerToken on Mench).
 // `base`: what it was sent before a word of the question, as its last answers here say: the rules, and what its maker adds for its tools.
 const reads = (price, est) => { const { per = 4, base = 0 } = price || {}, by = 4 / (N(per) || 4); return Math.ceil(base && est.asks !== undefined ? base + est.asks * by : est.input * by); };
 // what it writes, its thinking included: by its last answers here, else what an answer of this weight usually does
 const writes = (price, est) => Math.round(price && price.writes ? price.writes * (est.more || 1) : est.output);
 // What that costs at a model's prices (dollars a million tokens): null where it has none.
 const costOf = (price, est) => price && Number.isFinite(N(price.input)) && Number.isFinite(N(price.output)) ? (reads(price, est) * N(price.input) + writes(price, est) * N(price.output)) / 1e6 : null;
-/* What each model's answers took, by its last `most` ones on the ledger: Map(model → { base, writes }). rows: [{ model, input, output }], an answer each, the newest first. `base` is the least
+/* What each model's answers took, by its last `most` ones on Mench: Map(model → { base, writes }). rows: [{ model, input, output }], an answer each, the newest first. `base` is the least
    any of its questions came to, `writes` the mean of the half between the shortest and the longest: one that is very long says nothing of the next. A model with fewer than three has none */
 function took(rows, most = Infinity) {
   const by = new Map(), out = new Map();

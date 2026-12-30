@@ -13,21 +13,21 @@
 //               typed the same one) each is given a TXT line of their own, and whoever adds theirs has the domain
 //   hosted      added to the service on Render through the connection an administrator made (apps/5700030.js), only once it is
 //               proved: until then nothing is claimed anywhere, and nobody can be shut out of a domain by somebody typing it
-//   live        the site under @chaindomain with its host, as every site is, written by the home site, which is who checked.
+//   live        the site under @interactiondomain with its host, as every site is, written by the home site, which is who checked.
 //               Its certificate is waited for, and its owner is told, by email and by an intent, the moment it answers
-//   closed      by its owner or whoever runs every space, asked twice: the domain leaves Render and the ledger's list of sites. The
+//   closed      by its owner or whoever runs every space, asked twice: the domain leaves Render and Mench's list of sites. The
 //               entity, the space and every intent stay. Moved: a second domain is connected to the same site, and the first closed
 //
-// Nothing is kept but on the ledger. What the DNS says is read again each time, from the domain's own name servers, so a
+// Nothing is kept but on Mench. What the DNS says is read again each time, from the domain's own name servers, so a
 // record is seen when it is saved and not when it has spread.
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
 const together = require('../together');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('../oauth');
 const Sx = require('../say');
-const entities = require('../entities');                     // what the ledger places under an entity, and what it leaves out
-const { INCLUDE, VOID, ENTITY, CHAIN_DOMAIN: SITES, PIN } = require('../ids');
+const entities = require('../entities');                     // what Mench places under an entity, and what it leaves out
+const { INCLUDE, REMOVAL, ENTITY, INTERACTION_DOMAIN: SITES, PIN } = require('../ids');
 const N = Number;
 const lower = s => String(s || '').toLowerCase().replace(/\.$/, '');
 
@@ -108,7 +108,7 @@ function needs(d, { target, txt = '' }) {
 const ledHere = (d, target) => (d.root ? (d.www || [])[0] === target.host || (d.a || []).some(x => x === target.ip || (d.target || []).includes(x)) : (d.cname || [])[0] === target.host);
 
 /* ---------- the site a member starts with, by what it is for (@SiteKinds) ---------- */
-// What stands under a kind on the ledger is what the left menu of its site has beside everyone's, in that order. An app of everyone's that the new site leaves
+// What stands under a kind on Mench is what the left menu of its site has beside everyone's, in that order. An app of everyone's that the new site leaves
 // out is blocked from the kind (`outs`: Map(kind → their ids), entities.js). A kind somebody places there since is offered like the others; the code has a
 // name of its own for three of them, for the words their first intent begins with
 const KEYS = Object.fromEntries(Object.entries(require('./7763693.menus').SiteKinds).filter(([k]) => k !== '_').map(([k, h]) => [String(h).toLowerCase(), k]));
@@ -126,19 +126,19 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'Workspaces', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspaces) || 0, due: N(g.duedate) || 0 }; };
   const setting = async (id, otherwise) => { const [r] = id ? await mench.links(q, { entity_out: id, type: INCLUDE, alone: true, value: { match: '^[0-9]{1,5}$' } }, 'value', 'l.id + 0 DESC', 1) : []; return r ? N(r.value) : otherwise; };
   const write = write$ || (work => together(pool, work));
-  const add = async (run, domain, by, type, c) => await mench.write(run, N(domain), N(by), type, { entity_in: c.entity_in, entity_out: c.entity_out, intent_out: c.intent_out, num: c.num, value: c.value, voids: c.voids });
+  const add = async (run, domain, by, type, c) => await mench.write(run, N(domain), N(by), type, { entity_in: c.entity_in, entity_out: c.entity_out, intent_out: c.intent_out, num: c.num, value: c.value, replaces: c.replaces });
   const linksAt = (run, list, site, host) => mench.links(run, { entity_in: list, entity_out: site, type: INCLUDE, alone: true, if: 'lower(l.value) = :host', given: { host } }, 'l.id, l.value', 'l.id');
 
   const kinds = async () => { const list = await entities.tree(q, 'SiteKinds', 2); return kindsIn(list, await entities.blocked(q, ((list && list.kids) || []).map(k => k.id))); };
   // Every domain on its way (or the ones on their way to `host`), the first typed first
   async function claims(host = '') {
     const k = await ids(); if (!k.waiting) return [];
-    return (await q(`SELECT l.id, l.entity_out AS site, l.creator, lower(l.value) AS host, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator AS owner,
+    return (await q(`SELECT l.id, l.entity_out AS site, l.creator, lower(l.value) AS host, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator AS owner,
         EXISTS (SELECT 1 FROM mench.links p WHERE p.entity_in = $3 AND p.entity_out = l.entity_out AND p.type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
       FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
       .map(r => ({ id: N(r.id), site: N(r.site), creator: N(r.creator), owner: N(r.owner), host: r.host, since: r.since, handle: r.handle, name: r.name, cover: r.cover, proof: r.proof }));
   }
-  // The sites the ledger gives a domain, each with whose it is: a list of their hosts, one by one
+  // The sites Mench gives a domain, each with whose it is: a list of their hosts, one by one
   async function listed() {
     const all = await sites(), who = all.length ? new Map((await mench.entities(q, { id: all.map(s => N(s.id)) }, 'id, creator')).map(r => [N(r.id), N(r.creator)])) : new Map();
     return all.map(s => ({ site: N(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', owner: who.get(N(s.id)) || 0, hosts: hostsIn(s.hosts) }));
@@ -190,7 +190,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     if (d.gone || !d.zone || (d.failed && !d.ns.length)) return { ...out, stage: 'records', lines: [] };
     const n = needs(d, { target, txt }); out.lines = n.lines;
     if (!n.ok) return { ...out, stage: 'records' };
-    if (rivals.length) await write(async run => { const k = await ids(); for (const r of rivals) for (const l of [...await linksAt(run, k.waiting, r.site, r.host), ...await linksAt(run, k.proof, r.site, r.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
+    if (rivals.length) await write(async run => { const k = await ids(); for (const r of rivals) for (const l of [...await linksAt(run, k.waiting, r.site, r.host), ...await linksAt(run, k.proof, r.site, r.host)]) await add(run, HOME.id, HOME.id, REMOVAL, { replaces: N(l.id) }); });
     for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge9ou7', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your {site} and its {intents} are kept: connect another {domain} to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
     const at = await atHost(c);
     if (at.why) { if (troubled.get(c.host) !== at.why) { troubled.set(c.host, at.why); await toAdmins(c, at.why).catch(e => log('whoever runs every space was not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
@@ -204,11 +204,11 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   // The site among the sites, with its host: written by the home site, which is who checked whose the domain is
   async function list(c) {
     const made = await write(async run => { if ((await mench.links(run, { entity_in: SITES, entity_out: c.site, type: INCLUDE, alone: true }, 'l.value')).some(l => hostsIn(l.value).includes(c.host))) return false; await add(run, HOME.id, HOME.id, INCLUDE, { entity_in: SITES, entity_out: c.site, value: c.host }); return true; });
-    if (made) { forget(); log(c.host + ' is a site of the ledger now: @' + c.handle); }
+    if (made) { forget(); log(c.host + ' is a site of Mench now: @' + c.handle); }
   }
   // It answers: no longer on its way. Its owner is told at once, and the task about it is done
   async function arrive(c) {
-    const k = await ids(), gone = await write(async run => { const l = [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]; for (const x of l) await add(run, HOME.id, HOME.id, VOID, { voids: N(x.id) }); return l.length; });
+    const k = await ids(), gone = await write(async run => { const l = [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]; for (const x of l) await add(run, HOME.id, HOME.id, REMOVAL, { replaces: N(x.id) }); return l.length; });
     if (!gone) return;
     forget(); log(c.host + ' is live as @' + c.handle);
     await tell(c.creator, Sx('SayIsLive34sk', "{} is live", c.host), [Sx('SayYourSiteIsLiveHttps4rl3', "Your {site} is live: https://{}", c.host), Sx('SaySignInThereWithTheSameEmailItsNamePictureBac1bdc', "Sign in there with the same email. Its name, picture, background, menu and how visitors reach you are in its {Website Settings}: open @{} and press {[Edit]}.", c.handle)], c).catch(e => log('the owner of ' + c.host + ' was not told: ' + e.message));
@@ -325,10 +325,10 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     if (body.confirm !== true) throw new Say(Sx('SayClosingADomainHasToBeConfirmed', "Closing {a domain} has to be confirmed"));
     const k = await ids(), who = s || on[0];
     await write(async run => {
-      for (const c of on) for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, site.id, me.id, VOID, { voids: N(l.id) });
+      for (const c of on) for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, site.id, me.id, REMOVAL, { replaces: N(l.id) });
       if (s) for (const l of await mench.links(run, { entity_in: SITES, entity_out: s.site, type: INCLUDE, alone: true }, 'l.id, l.value')) {
         const all = hostsIn(l.value); if (!all.includes(t.host)) continue; const left = all.filter(h => h !== t.host);
-        await add(run, site.id, me.id, left.length ? INCLUDE : VOID, left.length ? { entity_in: SITES, entity_out: s.site, value: left.join(' '), voids: N(l.id) } : { voids: N(l.id) });
+        await add(run, site.id, me.id, left.length ? INCLUDE : REMOVAL, left.length ? { entity_in: SITES, entity_out: s.site, value: left.join(' '), replaces: N(l.id) } : { replaces: N(l.id) });
       }
     });
     forget(); seen.delete(t.host);
@@ -345,7 +345,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     for (const c of on) if (theirs(me, c)) at(c, { host: c.host, on: 'way', since: c.since, mine: c.creator === me.id });
     for (const s of mine) for (const h of s.hosts) if (!on.some(c => c.host === h && c.site === s.site)) at(s, { host: h, on: 'site' });
     // and a site of theirs that has no domain now (closed, or proved by somebody else): it is all there still, and takes another
-    if (k.waiting) for (const u of await mench.entities(q, { creator: me.id, if: 'u.id IN (SELECT c.entity_out FROM mench.chains c WHERE c.entity_in = :waiting AND c.type = :include AND c.creator = :me)', given: { waiting: k.waiting, include: INCLUDE, me: me.id } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator`, 'u.id'))
+    if (k.waiting) for (const u of await mench.entities(q, { creator: me.id, if: 'u.id IN (SELECT c.entity_out FROM mench.interactions c WHERE c.entity_in = :waiting AND c.type = :include AND c.creator = :me)', given: { waiting: k.waiting, include: INCLUDE, me: me.id } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator`, 'u.id'))
       if (!out.has(N(u.id))) out.set(N(u.id), { handle: u.handle, name: u.name, cover: u.cover, owner: N(u.creator), hosts: [] });
     const people = new Map((out.size ? await mench.entities(q, { id: [...new Set([...out.values()].map(o => o.owner))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
     const own = on.filter(c => c.creator === me.id).length + all.filter(s => s.owner === me.id && s.site !== HOME.id).flatMap(s => s.hosts).length, per = await setting(k.per, 3);
@@ -371,7 +371,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     return did ? Sx('SayOf0d97', "{} of {}", did, all.length) : '';
   }
   async function leave(c) {
-    const k = await ids(); await write(async run => { for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
+    const k = await ids(); await write(async run => { for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, HOME.id, HOME.id, REMOVAL, { replaces: N(l.id) }); });
     await tell(c.creator, Sx('SayIsNotPointedAtMenchYet7da6', "{} is not pointed at {Mench} yet", c.host), [Sx('SayWeLookedForItsRecordsForTwoWeeksAndStoppedYo08v0', "We looked for its records for two weeks and stopped. Your {site} @{} is kept as you made it: open {Domains} and connect the {domain} again whenever you are ready.", c.handle)], c);
   }
   return { kinds, page, count, look, make, check, close, tick, claims, advance };

@@ -1,7 +1,7 @@
 // App 7256 on mench.com: Search (@Search).
 // What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
-const mench = require('../ledger'); const { may } = require('../rights');
+const mench = require('../interactions'); const { may } = require('../rights');
 const { LISTED_INTENT: LISTED } = require('../ids');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
@@ -23,7 +23,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     searchServed.set(id, made);
     return { sid: id, ...made };
   }
-  // What the guide to searching says besides its own words: the names of the marks that narrow a search, as the ledger
+  // What the guide to searching says besides its own words: the names of the marks that narrow a search, as Mench
   // names them, and an intent of this site to try them on. Nothing is counted for it, so it is light.
   async function searchGuide(site) {
     const t = await pub.types(q), marks = {};
@@ -43,8 +43,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   //   @… or #…      at the very start: people only, or intents only
   //   :@name ;@name ,@name .@name    only what belongs to all of these entities, to any of them, to none of them, not to all of them
   //   :#name ;#name ,#name .#name    the same, by intents
-  // The four marks are the ledger's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the Viewed ones
-  // for intents), under the names the ledger gives them. What belongs to an entity: the people under it, and the intents that reference
+  // The four marks are Mench's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the Viewed ones
+  // for intents), under the names Mench gives them. What belongs to an entity: the people under it, and the intents that reference
   // it or were written by it or by the people under it. What belongs to an intent: the intents joined to it (it leads to them, or they
   // reply to it or reference it), and, for its author and whoever may read private values, the people who viewed it. from (the search page only):
   // how many people and intents it shows already, to read the next ones. 'done' leaves that kind out.
@@ -72,7 +72,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     }
     const s = rest.join(' ').toLowerCase().trim(), words = ((s + ' ' + phrases.join(' ')).match(/[\p{L}\p{N}]+/gu) || []).slice(0, 10);
     const out = { q: raw, entities: [], intents: [], fuzzy: false };
-    // the entities and intents the restrictors name, and what each restrictor is called on the ledger
+    // the entities and intents the restrictors name, and what each restrictor is called on Mench
     const tt = await pub.types(q), named = [];
     if (marks.length) {
       const us = await mench.entities(q, { named: marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase()) }, 'id, handle, name');
@@ -88,7 +88,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (!words.length && !named.length) return out;
     if (!named.length && !phrases.length && (s.length < 2 && !/^\d+$/.test(s))) return out;
     // The narrowing, written once for an entity row (u) and once for an intent row (p), and added to every query below.
-    // Ids are numbers read from the ledger just above; words the reader typed go in as parameters.
+    // Ids are numbers read from Mench just above; words the reader typed go in as parameters.
     const follow = (await followTypes(personal)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
     // each is a list read once (the people under an entity, the intents that reference it, the intents joined to an intent), not a look-up for every row
     const under = x => `(SELECT m.entity_out FROM mench.links m WHERE m.entity_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL)`;
@@ -277,7 +277,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
             OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;
     const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, all, mine];
     const SHOWN = `l.entity_in, l.entity_out, l.intent_in, l.intent_out, coalesce(l.entity_in = ANY($3::bigint[]), false) AS imported, coalesce(l.entity_in = ANY($6::bigint[]), false) AS contact`;
-    // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
+    // Mench's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
     // taken for longer than a reader waits (eight seconds), the search answers without what values would have found, as it
     // does when a statement runs out of time. Else it would fail whole, and with it whatever asked: an intent asked of 44
     // models at once searches 44 times for what is around the intent.

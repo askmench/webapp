@@ -1,8 +1,8 @@
-// Fonts: the header font, the body font and the size of the text, as the ledger says.
+// Fonts: the header font, the body font and the size of the text, as Mench says.
 //
 // A member chooses the three in their dynamic profile (@DiscoveryDesign), a site in its own (@WebsiteSettings). Each is
 // a field that offers the entities placed under it, and a choice is the member (or the site) being placed under the
-// option, as with every choice of a dynamic profile (profiles.js). What an option draws is on the ledger too, where the
+// option, as with every choice of a dynamic profile (profiles.js). What an option draws is on Mench too, where the
 // earlier platform kept it:
 //
 //   @HeaderFontStyle, @BodyFontStyle   the fonts offered for headings and for everything else, in order
@@ -18,24 +18,24 @@
 // neither did, the stylesheet's. Each of the three is decided by itself. Nothing here names a font or a size: another
 // font is an entity placed under one of the two fields and listed under the two families, with no change to this code.
 //
-// Everything read from the ledger is checked before it reaches a page: a family is letters, digits and spaces, a size
+// Everything read from Mench is checked before it reaches a page: a family is letters, digits and spaces, a size
 // is a number between 0.7 and 1.6, and a value that is anything else is not used.
 'use strict';
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 const born = require('./born');
 const { made } = require('./memory');
 const N = Number;
 const { INCLUDE, PIN_ENTITY: PIN, GOOGLE_FONT: GOOGLE, CSS_FONT: CSS_FAMILY, HEAD_FONT, BODY_FONT, FONT_SIZE } = require('./ids');
 const PLACED = [INCLUDE, PIN];
-const FIELD = { head: HEAD_FONT, body: BODY_FONT, size: FONT_SIZE };       // @HeaderFontStyle, @BodyFontStyle, @FontSize: the ledger's own ids for them
+const FIELD = { head: HEAD_FONT, body: BODY_FONT, size: FONT_SIZE };       // @HeaderFontStyle, @BodyFontStyle, @FontSize: Mench's own ids for them
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 
-/* ---------- what the ledger's values are read as ---------- */
+/* ---------- what Mench's values are read as ---------- */
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 ]{0,59}$/, V1 = /^[0-9a-z,]{0,80}$/i, V2 = /^[a-z,]{1,40}@[0-9.,;]{1,160}$/i;
-const WEIGHTS = ['400', '500', '700'];                         // what the stylesheet draws with: asked for beside what the ledger names
+const WEIGHTS = ['400', '500', '700'];                         // what the stylesheet draws with: asked for beside what Mench names
 // The families a Google value names: [{ name, spec, v2 }], or [] when it names none this code can ask for. A value is
 // one family or several ("A|B"), each with or without its styles, or a whole address that carries them.
 function families(value) {
@@ -64,7 +64,7 @@ function googleHref(value) {
   return 'https://fonts.googleapis.com/css?family=' + list.map(f => plus(f.name) + ':' + spec(f)).join('|') + '&display=swap';
 }
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji']);
-// A CSS font-family as the ledger writes it, made safe to put in a stylesheet: every family quoted, a generic one bare.
+// A CSS font-family as Mench writes it, made safe to put in a stylesheet: every family quoted, a generic one bare.
 // '' when the value is anything but a list of names.
 function cssFamily(value) {
   const v = String(value || '').trim().replace(/^font-family\s*:/i, '').replace(/!\s*important/i, '').replace(/;+\s*$/, '').trim();
@@ -118,12 +118,12 @@ function head(d) {
 }
 
 module.exports = ({ q }) => {
-  // Every font and size the ledger offers: { head: [...], body: [...], size: [...] } in each field's order, and `by`,
+  // Every font and size Mench offers: { head: [...], body: [...], size: [...] } in each field's order, and `by`,
   // each option by its id. A font is { id, handle, name, css, href }; a size is { id, handle, name, scale }. An option
   // whose value cannot be used is kept in `left`, with why, and offered to nobody as a design.
   const catalog = () => made('the fonts and sizes', async () => {
     const sizes = await born.idOf(q, 'CSSFontSize').catch(() => 0);
-    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(FIELD), type: PLACED, alone: true, given: { google: GOOGLE, placed: PLACED, css_family: CSS_FAMILY, x: N(sizes) || 0 } }, `l.entity_in AS field, u.id, u.handle, u.name, (SELECT g.value FROM mench.links g WHERE g.entity_in = :google AND g.entity_out = u.id AND g.type = ANY(:placed) AND ${LIVE('g')} ORDER BY g.id DESC LIMIT 1) AS google, (SELECT c.value FROM mench.links c WHERE c.entity_in = :css_family AND c.entity_out = u.id AND c.type = ANY(:placed) AND ${LIVE('c')} ORDER BY c.id DESC LIMIT 1) AS css, (SELECT s.value FROM mench.links s WHERE s.entity_in = :x AND s.entity_out = u.id AND s.type = ANY(:placed) AND ${LIVE('s')} ORDER BY s.id DESC LIMIT 1) AS scale, (SELECT count(*) FROM mench.links m WHERE m.entity_in = u.id AND m.type = ANY(:placed) AND ${LIVE('m')}) AS chosen`, `l.entity_in, ${ledgerOrder.UNDER('l')}`, 600);
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(FIELD), type: PLACED, alone: true, given: { google: GOOGLE, placed: PLACED, css_family: CSS_FAMILY, x: N(sizes) || 0 } }, `l.entity_in AS field, u.id, u.handle, u.name, (SELECT g.value FROM mench.links g WHERE g.entity_in = :google AND g.entity_out = u.id AND g.type = ANY(:placed) AND ${LIVE('g')} ORDER BY g.id DESC LIMIT 1) AS google, (SELECT c.value FROM mench.links c WHERE c.entity_in = :css_family AND c.entity_out = u.id AND c.type = ANY(:placed) AND ${LIVE('c')} ORDER BY c.id DESC LIMIT 1) AS css, (SELECT s.value FROM mench.links s WHERE s.entity_in = :x AND s.entity_out = u.id AND s.type = ANY(:placed) AND ${LIVE('s')} ORDER BY s.id DESC LIMIT 1) AS scale, (SELECT count(*) FROM mench.links m WHERE m.entity_in = u.id AND m.type = ANY(:placed) AND ${LIVE('m')}) AS chosen`, `l.entity_in, ${listOrder.UNDER('l')}`, 600);
     const data = { head: [], body: [], size: [], by: new Map(), left: [] }, kindOf = id => Object.keys(FIELD).find(k => FIELD[k] === N(id));
     for (const r of rows) {
       const kind = kindOf(r.field), id = N(r.id), base = { id, handle: r.handle, name: r.name || r.handle, chosen: N(r.chosen) };

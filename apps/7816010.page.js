@@ -43,7 +43,7 @@
   const drSums = r => [...new Set(r.rows.map(x => x.cur))].map(cur => ({ cur, of: r.rows.filter(x => x.cur === cur) })).filter(s => s.of.length > 1).map(({ cur, of }) => { const add = (f, list = of) => drCents(list.reduce((s, x) => s + (f(x) || 0), 0)), avgs = of.map(drAvg);
     return { cur, count: of.length, rent: add(x => x.rent), hydro: add(x => x.hydro), deposit: add(x => x.deposit), avg: { avg: true, none: avgs.every(a => a.none) || undefined, income: add(a => a.income, avgs), net: add(a => a.net, avgs), rent: add(x => x.rent, of.filter((x, i) => !avgs[i].none)), hydro: add(x => x.hydro, of.filter((x, i) => !avgs[i].none)) },
       months: r.months.map((month, i) => { const its = of.filter(x => !x.months[i].none); return { month, none: !its.length || undefined, rent: add(x => x.rent, its), hydro: add(x => x.hydro, its), ...Object.fromEntries(['stays', 'unpaid', 'other', 'income'].map(k => [k, add(x => x.months[i][k], its)])) }; }) }; });
-  // the terms of a line, in the ledger's order (@DirectRentalsColumns): `put` gives the field, or the words, of one. Its name stands over it where the page is narrow
+  // the terms of a line, in Mench's order (@DirectRentalsColumns): `put` gives the field, or the words, of one. Its name stands over it where the page is narrow
   const drCols = () => menuChoices('DirectRentalsColumns').filter(e => !['listing', 'months'].includes(e.key));
   const drTerms = put => '<div class="drf">' + drCols().map(e => '<label class="drv dr-' + e.key + '" title="' + esc(e.about) + '"><span>' + esc(e.name) + '</span>' + put(e.key, e.name) + '</label>').join('') + '</div>';
   // the headings, once over all the lines: whoever hears the page is told the name with each field and each month

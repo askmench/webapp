@@ -1,6 +1,6 @@
 // App 19997 on mench.com: Amazon Web Services (@AWS). Amazon Web Services, the account a site sends its own email through and
 // keeps its files in (apps/3900164.js). Like apps/20326.js, this file
-// knows how to ask one service and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as private values
+// knows how to ask one service and nothing about Mench: the key is handed in, and apps/3900164.js keeps it as private values
 // on the connection.
 //
 //   What it is     an access key of an IAM user: its Access Key ID and Secret Access Key, the region it works in, and,
@@ -8,7 +8,7 @@
 //   What it is for a site that follows the connection (server.js, "the connection a site uses") sends its sign-in codes
 //                  and notices through it (Amazon SES), and the home site keeps its photos and videos in its bucket
 //                  (Amazon S3). server.js and media.js do that with Amazon's own SDK, given the key by keys() below
-//   What is read   onto the ledger: the account itself (which entity the key is, in which account), as Stripe's is.
+//   What is read   onto Mench: the account itself (which entity the key is, in which account), as Stripe's is.
 //                  Nothing else is brought in
 //   When it is made  the key is tried at once: Amazon is asked who it is (STS). Where a bucket is named it is asked
 //                  for, and a bucket that is missing, closed to this key or in another region stops the connection with
@@ -26,7 +26,7 @@
 //   HEAD https://<bucket>.s3.<region>.amazonaws.com/   200 it is there and this key may list it; 403 not this key's;
 //                                                      404 no such bucket; 301 or 400 with x-amz-bucket-region: it is in another region
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 

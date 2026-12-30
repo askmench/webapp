@@ -1,6 +1,6 @@
 // AI Settings (@AISettings, born @AIUsage): the AI Features a member's connected AI does for them by itself.
 //
-// Kept wholly on the ledger, as every setting is:
+// Kept wholly on Mench, as every setting is:
 //
 //   @AIFeatures               the list AI Settings shows: its name is the section's title, its description the line under
 //                             it, and the entities placed under it are the features, in its order. The value of the link that
@@ -22,7 +22,7 @@
 //
 // @DefaultAI is an entity under @AIApps, as @Auto is, and it says of a member (listed.js), as a feature does, which AI app, or
 // which one version of it, is their default: that is its number. Where it says nothing their default is the AI
-// app they connected first, so a first connection is the default without a chain being written. An intent that references
+// app they connected first, so a first connection is the default without an interaction being written. An intent that references
 // @DefaultAI is answered by it (ai.js), and a feature given to it is done by whoever it is that day.
 //
 // A feature too says of a member who does it for them, as @AIAppBudget says what an app may cost them (harness.js): the feature,
@@ -43,10 +43,10 @@
 // intent by the version that did it which only that member reads, with what it took on its own lines, so it counts in their
 // budgets, is listed with their other answers, and is added up beside its feature in AI Settings (`did`).
 'use strict';
-const mench = require('../ledger');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
+const mench = require('../interactions');
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, BLOCK } = require('../ids');
-const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as the ledger has it
+const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as Mench has it
 const N = Number;
 
 // `writes`: asked by the New window, as its writer writes
@@ -89,7 +89,7 @@ function defaultPick({ chosen = 0, connected = [], versions = new Map() }) {
   return { app: N(first.app), model: '', version: 0, how: 'first' };
 }
 
-// A hashtag a model suggested, made one the ledger can hold: letters and digits only, each word's first letter a capital
+// A hashtag a model suggested, made one Mench can hold: letters and digits only, each word's first letter a capital
 // where it wrote words apart, a letter in it, forty characters at the most. '' where nothing usable is left.
 function tagOf(said) {
   const raw = String(said ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/^#+/, '').trim();
@@ -109,15 +109,15 @@ function suggestionOf(raw) {
 // what the model is told and shown: { system, text }
 const askTag = words => skill.both('SuggestAHashtagThatSaysWhatANoteIsFor', { words });
 
-/* The part that reads and writes the ledger, handed what it needs from ai.js:
-     q, idsOf, write, add    the ledger: a read, the ids of entities by the handles they were born with, the writer's lock, one chain
+/* The part that reads and writes Mench, handed what it needs from ai.js:
+     q, idsOf, write, add    Mench: a read, the ids of entities by the handles they were born with, the writer's lock, one interaction
      apps()                  the AI apps as ai.js has them: [{ id, handle, name, cover, service }]
      connections(me)         the member's connections: [{ id, app, ... }]
-     versions(app)           an app's versions as the ledger lists them: [{ id, handle, name, model }]
+     versions(app)           an app's versions as Mench lists them: [{ id, handle, name, model }]
      auto(me, share)         who @Auto's rules would choose for work that needs a model this good, as a share of the best: { app, h, name, cost } or null (ai.js)
      did(me, ids)            what each of these features did for the member in the last 30 days: Map(id → { times, cost, last }) (ai.js)
-     VOID, Say, Refuse       the type that takes a chain back, and the two refusals */
-const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, did = async () => new Map(), VOID, Say, Refuse }) => {
+     REMOVAL, Say, Refuse       the type that takes an interaction back, and the two refusals */
+const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, did = async () => new Map(), REMOVAL, Say, Refuse }) => {
   const ids = () => idsOf(q, Object.values(BORN));
   const shareOf = born => (GOOD.of(String(born || '')) || USUAL.share) / 100;
   // what the member chose for each feature: feature id → the entity it last named for them
@@ -141,7 +141,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const conns = await connectedOf(me), d = doer({ chosen, dfltId: at[BORN.dflt] || 0, dflt: picks.get(at[BORN.dflt]) || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns) });
     return d ? { ...d, share: shareOf(born), app: d.app ? conns.find(c => c.app.id === d.app).app : null } : null;
   }
-  // which of the features the New window asks are on for a member (FEATURES, writes): read with the member at every page, so it is one question to the ledger
+  // which of the features the New window asks are on for a member (FEATURES, writes): read with the member at every page, so it is one question to Mench
   async function writing(me) {
     const at = await ids(), of = FEATURES.filter(f => f.writes && at[f.handle.toLowerCase()]), picks = await chosenBy(me, of.map(f => at[f.handle.toLowerCase()]));
     return of.filter(f => picks.get(at[f.handle.toLowerCase()])).map(f => f.writes);
@@ -181,7 +181,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
       choices: [...conns].sort((a, b) => (dflt && b.app.id === dflt.app.id ? 1 : 0) - (dflt && a.app.id === dflt.app.id ? 1 : 0) || a.conn - b.conn).map(c => ({ app: { handle: c.app.handle, name: c.app.name, cover: c.app.cover || '' }, versions: c.versions.map(v => ({ handle: v.handle, name: v.name })) })) };
   }
   // A member's choice for one feature: { feature, to } with `to` '' (on, and @Auto chooses who does it), 'off', or the handle
-  // of @DefaultAI, of an AI app they connected or of one of its versions. The link before it is voided, and off is a Block.
+  // of @DefaultAI, of an AI app they connected or of one of its versions. The link before it is replaced, and off is a Block.
   async function set(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), want = String(body && body.feature || '').replace(/^@/, '').toLowerCase().slice(0, 60);
@@ -206,10 +206,10 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     }
     return write(async run => {
       const had = await mench.links(run, { type: [INCLUDE, BLOCK], entity_in: fu.id, alone: true, entity_out: me.id }, 'l.id, l.type, l.num', 'l.id'), says = off ? { type: BLOCK } : to ? { type: INCLUDE, num: to } : null;
-      if (says ? had.length === 1 && N(had[0].type) === says.type && (N(had[0].num) || 0) === to : !had.length) return { ok: true, chains: 0, feature: fu.handle };
-      for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      if (says ? had.length === 1 && N(had[0].type) === says.type && (N(had[0].num) || 0) === to : !had.length) return { ok: true, interactions: 0, feature: fu.handle };
+      for (const l of had) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       if (says) await add(run, site, me.id, says.type, { entity_in: N(fu.id), entity_out: me.id, num: says.num });
-      return { ok: true, chains: had.length + (says ? 1 : 0), feature: fu.handle };
+      return { ok: true, interactions: had.length + (says ? 1 : 0), feature: fu.handle };
     });
   }
   // the features there are, by name: said once, as a member connects their first AI app, since none is on until they turn it on

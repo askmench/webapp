@@ -1,4 +1,4 @@
-  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type the ledger gives that mark to. An intent's author always reads it, and so do administrators.
+  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type Mench gives that mark to. An intent's author always reads it, and so do administrators.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
     const say = { INCLUDES_ANY: Tx('SayLockedToOnlyAnyonePlacedUnderItsAuthorAndAdm1qvy', "Locked to {}: only {}, anyone placed under {}, its author and {administrators} can read this.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
@@ -9,7 +9,7 @@
       VIEWED_ALL: Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName7666', "Locked: only people who have viewed every {intent} named with :#, {} among them, its author and {administrators} can read this.", ref),
       UNVIEWED_ANY: Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6grm', "Locked against readers of {}: nobody who has viewed {} can read this.", ref, ref),
       UNVIEWED_ALL: Tx('SayLockedNobodyWhoHasViewedAllTheIntentsNamedWi57tt', "Locked: nobody who has viewed all the {intents} named with .#, {} among them, can read this.", ref) };
-    return say[(LEDGER.limits || {})[mark]] || '';
+    return say[(LEGEND.limits || {})[mark]] || '';
   }
   // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it
   document.addEventListener('click', e => {
@@ -25,12 +25,12 @@
   }, true);
   document.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { capture: true, passive: true });      // the page's own scrolling, and that of a column in it
   // Every reference to an entity or an intent, in a line already escaped, drawn as a link in the colour of references: in an
-  // intent's words and in its title alike. `real`: the references the ledger resolved; without it every name is drawn.
+  // intent's words and in its title alike. `real`: the references Mench resolved; without it every name is drawn.
   const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
   // at: the intent these words are of. Beside a plain reference to an app stands a second link, which loads the app: with this
   // intent in it, where the app opens on one (appsOnIntent in apps/6287.js). The reference itself leads to the entity, as every
   // other does. An app that needs a superpower is offered to whoever holds it.
-  const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || !opensTo(a)) return '';
+  const appLoad = (name, at) => { const a = at && (LEGEND.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || !opensTo(a)) return '';
     return ' <a class="appref" href="' + esc(a.to.replace('{intent}', plainly(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
   // The references an intent resolved, as the server says them: each name that exists and, after the name of a page of the web, its address,
   // after a field what it holds (page/fieldvalues.js), and after the code of an intent that has no hashtag of its own what it says first, which is what it is called in the words of another.
@@ -202,7 +202,7 @@
   // minimal (Focus, one intent at a time): only what the reader reads. A line that only wires the intent (a reference with a
   // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
   // A line that gives a field its value says it as a person does (page/fieldvalues.js); edits: the hashtag of the intent, where its reader may change it there.
-  function rich(text, known, files, minimal, drop, E, at, shown, edits) {    // known: the references the ledger resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
+  function rich(text, known, files, minimal, drop, E, at, shown, edits) {    // known: the references Mench resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
     const real = known ? refsOf(known) : null, nths = new Map(), byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
     let group = [], firstIn = -1, lastIn = -1;
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
@@ -210,7 +210,7 @@
     const rows = String(text || '').split('\n'); if (edits && real) turnedIn(edits, rows, real);
     for (const [row, line] of rows.entries()) {
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
-      if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on the ledger
+      if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on Mench
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the entity that stands for it
       if (MEDIA.test(t)) { if (picOurs(t)) group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); else { flush(); out.push(picWaits(t)); } continue; }      // (a picture kept elsewhere waits for a press)
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
@@ -303,9 +303,9 @@
     if (r.to && route()[0] === 'intent' && String(route()[1] || '').toLowerCase() === b.dataset.aihalf.toLowerCase()) return go('/' + r.to);
     render();
   });
-  // what to do about it, as the ledger has it: the description of that kind of trouble
+  // what to do about it, as Mench has it: the description of that kind of trouble
   const aiTodo = why => (menuChoices('AIAnswerTroubles').find(e => e.key === why) || menuChoices('AIAnswerTroubles').find(e => e.key === 'error') || { about: '' }).about;
-  const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble the ledger has (apps/3900164.aimodels.js, state)
+  const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble Mench has (apps/3900164.aimodels.js, state)
   // a missed answer in words: which model, why, and what to do. A rule of the member's own that stopped it is said by the rule's name
   const AI_RULES = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
   const aiWhy = why => { const rule = AI_RULES[why], kind = why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped', 'short'].includes(why) ? why : 'error'; return { rule, why: esc(rule ? W(rule) : menuSay('AIAnswerTroubles', kind)), todo: rule ? '' : aiTodo(kind) }; };
@@ -383,7 +383,7 @@
       b.querySelector('.pbar').style.width = shown ? pct + '%' : '0'; b.querySelector('.pp').textContent = shown ? pct + '%' : ''; b.title = shown ? v + (v === 1 ? ' ' + Tx('SayVote3vzp', "vote") : ' ' + Tx('SayVotes0qb9', "votes")) : ''; }
     el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' ' + Tx('SayPersonVoted61nl', "person voted") : ' ' + Tx('SayPeopleVoted8cpj', "people voted")) + (shown || !ME ? '' : ' ' + Tx('SayVoteToSeeTheResults5682', "· vote to see the results"));
   }
-  function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
+  function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of Mench's dropdowns it carries
     const body = p.only ? bodyOf(p, { most: EMB_PAGE, each: EMB_PAGE }) : cardBody(p, 420);      // (the only reply to the intent being read is what its reader came for)
     return '<article class="intent" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'intent', { intent: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.view === false ? { bare: 1 } : {}), ...(p.link && p.of ? { entity: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
@@ -405,7 +405,7 @@
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
   }
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hintent')) { e.preventDefault(); e.target.click(); } });
-  // The row under an intent. Reply, like and save are the ledger's own types (Public Reply, Vote Up, Save): each button wears
+  // The row under an intent. Reply, like and save are Mench's own types (Public Reply, Vote Up, Save): each button wears
   // that type's name, shows how many the intent has, and is pressed by a member to add theirs or take it back.
   const pressBtn = (verb, on, ic, count, label, at) => '<button type="button" class="actb ' + verb + '" data-act="' + verb + '" ' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic + (on ? '-on' : '')) + (count === null ? '' : '<b>' + num(count) + '</b>') + '</button>';
   // First in the row, where an intent leads somewhere: how many intents follow it, and a press opens the tree it starts.
@@ -418,7 +418,7 @@
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
   // A ranking (rank.js on the server): the things an intent asked several AI apps to rank, the place each answer gave each
-  // thing, and each thing's average place, best first. Every cell is the value of a line on the ledger: an answer's own
+  // thing, and each thing's average place, best first. Every cell is the value of a line on Mench: an answer's own
   // "@thing 2". A reply that gives places in such lines is a column like any model's.
   const rankTable = R => {
     const n = R.things.filter(t => t.place !== null).length || R.things.length;
@@ -615,7 +615,7 @@
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
-  // Who may open the list of every view of an intent, with its type, which is the entry the ledger's intent menu calls @Views: its author, and whoever may read private values
+  // Who may open the list of every view of an intent, with its type, which is the entry Mench's intent menu calls @Views: its author, and whoever may read private values
   const seesViews = p => !!ME && (ME.id === p.author.id || given('MayReadPrivateValues'));
   // an app, or a part of one, for whoever was given it: one sentence, with the app that says who they are
   const notGiven = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</b>' + (ME ? '<a class="btn line small" href="' + urlOf('superpowers') + '">' + pic('Superpowers', 'star') + esc(W('Superpowers')) + '</a>' : '') + '</div>';

@@ -1,7 +1,7 @@
 // AI commands: what an intent references beside its AI to say how it is to be answered. What Mench is, in full:
 // https://mench.com/about
 'use strict';
-/* A command that only changes what a model is told needs no code: an entity, and an intent on the ledger that says what to tell the model.
+/* A command that only changes what a model is told needs no code: an entity, and an intent on Mench that says what to tell the model.
 
    A command is an entity placed under @AICommands. There are three kinds, and only the last needs code:
      told      what the model that answers is told changes, and nothing else. What it is told is the skill that references
@@ -18,9 +18,9 @@
    written last does; and a budget or a guardrail holds whatever an intent says. A command with no AI beside it is answered by
    its writer's Default AI (alone, below).
 
-   Two that cannot both hold are two choices of one setting, or two entities placed under one list of @SingleChoice: the
-   ledger says so, not this file (`of`: that list). */
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+   Two that cannot both hold are two choices of one setting, or two entities placed under one list of @SingleChoice:
+   Mench says so, not this file (`of`: that list). */
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const harness = require('./harness');
 
 const N = Number, VIDEO = 'videolength';                     // the command whose value is how many seconds a video lasts, by the handle it was born with

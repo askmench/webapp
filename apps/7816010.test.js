@@ -1,4 +1,4 @@
-// Arbitrage (apps/7816010.js): what a month comes to, what is an amount, who may choose and change, and what is written. On a stand-in ledger. Run: node apps/7816010.test.js
+// Arbitrage (apps/7816010.js): what a month comes to, what is an amount, who may choose and change, and what is written. On a stand-in Mench. Run: node apps/7816010.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), { writes } = require('../tools/standin'), app = require('./7816010');
@@ -9,7 +9,7 @@ const LISTINGS = [{ id: 10, h: 'House', t: 'House', up: 0, multi: true, cur: 'CA
 const STAYS = [{ listing: 21, in: '2026-07-20', paid: 40, cur: 'USD' }, { listing: 11, in: '2026-12-02', paid: 1000, cur: 'CAD' }, { listing: 12, in: '2026-12-31', paid: 500.5, cur: 'CAD' }, { listing: 10, in: '2026-11-30', paid: null, cur: 'CAD' }, { listing: 20, in: '2026-07-01', paid: 90, cur: 'USD' }, { listing: 20, in: '2026-07-09', paid: 70, cur: 'CAD' }];
 function world({ any = true, ties = [] } = {}) {      // ties: which are mapped to one another as one home, each by one of the two kinds
   const links = []; let id = 100;
-  const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.voids) links.find(l => l.id === c.voids).gone = true; if (c.entity_out) links.push({ id: ++id, by: c.by, of: c.entity_in, listing: c.entity_out, value: c.value }); return id; }) || [] });
+  const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.replaces) links.find(l => l.id === c.replaces).gone = true; if (c.entity_out) links.push({ id: ++id, by: c.by, of: c.entity_in, listing: c.entity_out, value: c.value }); return id; }) || [] });
   const live = () => links.filter(l => !l.gone), asked = [];
   const at = app({ q: async () => [], pool: { connect: async () => ({ query: run, release() {} }) }, pub: { Say, Refuse }, born: { idsOf: async (q, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h.toLowerCase()]])) },
     portfolio: { payouts: async (me, entities, span) => { asked.push(span); return { any, ties, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: span.from ? STAYS : [], first: new Map([...STAYS].reverse().map(s => [s.listing, s.in])) }; } } });
@@ -47,8 +47,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   await test('a value changed is written over the old one, the same again writes nothing, and an empty one is taken back', async () => {
     const w = world(), set = value => w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'hydro', value }); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] });
-    assert.strictEqual((await set('80')).chains, 1); assert.strictEqual((await set('80.00')).chains, 0); assert.strictEqual((await set('95.5')).chains, 2);
-    assert.deepStrictEqual(w.live().filter(l => l.of === 3).map(l => l.value), ['95.5']); assert.strictEqual((await set('')).chains, 1); assert.strictEqual(w.live().filter(l => l.of === 3).length, 0);
+    assert.strictEqual((await set('80')).interactions, 1); assert.strictEqual((await set('80.00')).interactions, 0); assert.strictEqual((await set('95.5')).interactions, 2);
+    assert.deepStrictEqual(w.live().filter(l => l.of === 3).map(l => l.value), ['95.5']); assert.strictEqual((await set('')).interactions, 1); assert.strictEqual(w.live().filter(l => l.of === 3).length, 0);
     await assert.rejects(set('a lot'), Say); await assert.rejects(w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'landlord', value: 'x'.repeat(4001) }), Say);
   });
   await test('a multi-unit is never chosen, only its units are', async () => {
@@ -69,7 +69,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   await test('how listings are mapped says nothing of whether they are rented; one that is makes the others so, any of them takes all of them off, and each keeps what it is once they are mapped no more', async () => {
     const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 20, b: 21 }] }), row = async () => (await w.at.page(ME, { day: '2026-12-24' })).rows.map(x => x.t), tie = w.ties[0]; assert.deepStrictEqual([await row(), await w.at.count(ME)], [[], 0]);
-    await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB'] }); assert.deepStrictEqual([await row(), await w.at.count(ME)], [['Loft'], 2]); assert.strictEqual((await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] })).chains, 0);
+    await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB'] }); assert.deepStrictEqual([await row(), await w.at.count(ME)], [['Loft'], 2]); assert.strictEqual((await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] })).interactions, 0);
     w.ties.length = 0; assert.deepStrictEqual(await row(), ['Loft', 'Loft B']); w.ties.push(tie); await w.at.act(SITE, ME, { do: 'choose', off: ['LoftB'], confirmed: true }); assert.deepStrictEqual([await row(), w.live().length], [[], 0]);
     w.ties.length = 0; await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB'] }); w.ties.push(tie); assert.deepStrictEqual(await row(), ['Loft'], 'mapped to one that is rented'); w.ties.length = 0;
     LISTINGS[3].off = true; const two = await w.at.page(ME, {}); assert.deepStrictEqual([two.choices.find(c => c.t === 'Loft').off, two.on, two.all], [true, 1, 3]); delete LISTINGS[3].off;
@@ -87,7 +87,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('what was written of two listings before they were mapped: the newest says, the next change writes over both, and apart each is its own again', async () => {
     const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'LoftB', what: 'rent', value: '10' }); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '20' });
     w.ties.push({ id: 1, a: 20, b: 21 }); const row = async () => (await w.at.page(ME, { day: '2026-12-24' })).rows.map(x => [x.t, x.rent]); assert.deepStrictEqual(await row(), [['Loft', 20]]);
-    assert.strictEqual((await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '25' })).chains, 3); assert.deepStrictEqual(w.live().filter(l => l.of === 2).map(l => [l.listing, l.value]), [[21, '25']], 'on the listing it was chosen by first');
+    assert.strictEqual((await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '25' })).interactions, 3); assert.deepStrictEqual(w.live().filter(l => l.of === 2).map(l => [l.listing, l.value]), [[21, '25']], 'on the listing it was chosen by first');
     w.ties.length = 0; assert.deepStrictEqual(await row(), [['Loft', null], ['Loft B', 25]]); w.ties.push({ id: 1, a: 20, b: 21 });
     await w.at.act(SITE, ME, { do: 'choose', off: ['Loft'], confirmed: true }); assert.deepStrictEqual(await row(), []); assert.strictEqual(w.live().filter(l => l.of === 1).length, 0, 'taken off whole');
   });

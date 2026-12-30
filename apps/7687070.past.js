@@ -9,13 +9,13 @@
      joined(spells, states, …)  several states that say the same, as one: those that follow each other at once are one long spell
      where(spells, x)           in which period something is paid that was finished, or approved, in these spells
      says(q, ids)               every reference each of these intents ever had to an entity, with when it was written and when it was taken back
-     stood(chains, …)           those of them that counted at a moment */
-const mench = require('../ledger'), zones = require('../zones'), { wasPut, putOn } = require('../listed'), { addDays } = require('./7687070.skill');
+     stood(interactions, …)           those of them that counted at a moment */
+const mench = require('../interactions'), zones = require('../zones'), { wasPut, putOn } = require('../listed'), { addDays } = require('./7687070.skill');
 const { INCLUDE } = require('../ids');
 const N = Number, ms = (/** @type {any} */ t) => (t instanceof Date ? t.getTime() : Date.parse(t));
 /** @typedef {{ start: string, end: string, pay: string, paid?: number }} Period */
 /** @typedef {{ state: number, from: number, until: number, by: number, id: number }} Spell */
-/** @typedef {{ id: number, by: number, at: number, gone: { id: number, by: number, at: number } | null }} Said a chain, and the one that took it back */
+/** @typedef {{ id: number, by: number, at: number, gone: { id: number, by: number, at: number } | null }} Said an interaction, and the one that took it back */
 
 /** @param {Period} p @param {string} zone */
 const closes = (p, zone) => Math.min(zones.startOf(addDays(p.pay, 1), zone), p.paid || Infinity);
@@ -39,32 +39,32 @@ function joined(list, states, counts = () => true, goes = counts) {
 /** the spell something stood in at a moment, or in the end (`at`: Infinity) @param {Spell[]} list @param {number} at @param {(s: Spell) => boolean} [counts] */
 const standing = (list, at, counts = () => true) => [...list].reverse().find(s => counts(s) && s.from <= at && (s.until > at || s.until === Infinity)) || null;
 
-const gone = `(SELECT json_build_object('id', v.id, 'by', v.creator, 'at', floor(extract(epoch FROM v.time) * 1000)) FROM mench.chains v WHERE v.voids = c.id ORDER BY v.id LIMIT 1) AS gone`;
+const gone = `(SELECT json_build_object('id', v.id, 'by', v.creator, 'at', floor(extract(epoch FROM v.time) * 1000)) FROM mench.interactions v WHERE v.replaces = c.id ORDER BY v.id LIMIT 1) AS gone`;
 /** @param {any} r @returns {Said} */
 const saidOf = r => ({ id: N(r.id), by: N(r.creator), at: ms(r.time), gone: r.gone ? { id: N(r.gone.id), by: N(r.gone.by), at: N(r.gone.at) } : null });
 
 /** @param {Mench.Query} q @param {number[]} ids @param {number[]} states @returns {Promise<Map<number, Spell[]>>} */
 async function spells(q, ids, states) {
   const out = new Map(ids.map(id => [N(id), /** @type {Spell[]} */ ([])])); if (!ids.length || !states.length) return out;
-  for (const r of await mench.chains(q, { intent_in: ids, if: `c.intent_out = c.intent_in AND ${wasPut('c', ':states::bigint[]')}`, given: { states } }, `c.id, c.intent_in, c.creator, c.time, ${putOn('c')} AS state, ${gone}`, 'c.id')) {
+  for (const r of await mench.interactions(q, { intent_in: ids, if: `c.intent_out = c.intent_in AND ${wasPut('c', ':states::bigint[]')}`, given: { states } }, `c.id, c.intent_in, c.creator, c.time, ${putOn('c')} AS state, ${gone}`, 'c.id')) {
     const s = saidOf(r), until = s.gone ? s.gone.at : Infinity; if (until > s.at) out.get(N(r.intent_in)).push({ state: N(r.state), from: s.at, until, by: s.by, id: s.id }); }      // (one written anew under another type was taken back at the very moment it was written)
   return out;
 }
 /** @param {Mench.Query} q @param {number[]} ids @param {number[]} [of] these entities alone @returns {Promise<Map<number, (Said & { type: number, u: number, v: string })[]>>} */
 async function says(q, ids, of) {
   const out = new Map(ids.map(id => [N(id), /** @type {any[]} */ ([])])); if (!ids.length) return out;
-  for (const r of await mench.chains(q, { intent_in: ids, entity_in: of || mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, `c.id, c.intent_in, c.creator, c.time, c.type, c.entity_in, c.value, ${gone}`, 'c.id'))
+  for (const r of await mench.interactions(q, { intent_in: ids, entity_in: of || mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, `c.id, c.intent_in, c.creator, c.time, c.type, c.entity_in, c.value, ${gone}`, 'c.id'))
     out.get(N(r.intent_in)).push({ ...saidOf(r), type: N(r.type), u: N(r.entity_in), v: String(r.value || '').trim() });
   return out;
 }
 /** What an amount set for each of these people was, whenever: Map(person → [{ …, v }]) @param {Mench.Query} q @param {number} field @param {number} space @param {number[]} people @returns {Promise<Map<number, (Said & { v: string })[]>>} */
 async function setFor(q, field, space, people) {
   const out = new Map(); if (!field || !people.length) return out;
-  for (const r of await mench.chains(q, { type: INCLUDE, entity_in: field, entity_out: people, num: space, intent_in: mench.NONE, intent_out: mench.NONE }, `c.id, c.entity_out, c.creator, c.time, c.value, ${gone}`, 'c.id')) out.set(N(r.entity_out), [...(out.get(N(r.entity_out)) || []), { ...saidOf(r), v: String(r.value || '').trim() }]);
+  for (const r of await mench.interactions(q, { type: INCLUDE, entity_in: field, entity_out: people, num: space, intent_in: mench.NONE, intent_out: mench.NONE }, `c.id, c.entity_out, c.creator, c.time, c.value, ${gone}`, 'c.id')) out.set(N(r.entity_out), [...(out.get(N(r.entity_out)) || []), { ...saidOf(r), v: String(r.value || '').trim() }]);
   return out;
 }
-/** Those that counted at a moment. `hand`: whose word counts whenever it was said (who runs the project); anybody else's only where it was said before `before`, the chain that approved it
-    @template {Said} T @param {T[]} list @param {{ at?: number, hand?: (by: number, chain: number) => boolean, before?: number }} x @returns {T[]} */
+/** Those that counted at a moment. `hand`: whose word counts whenever it was said (who runs the project); anybody else's only where it was said before `before`, the interaction that approved it
+    @template {Said} T @param {T[]} list @param {{ at?: number, hand?: (by: number, interaction: number) => boolean, before?: number }} x @returns {T[]} */
 const stood = (list, { at = Infinity, hand = () => true, before = 0 }) => {
   const holds = (/** @type {{ id: number, by: number, at: number }} */ c) => c.at <= at && (c.id < before || hand(c.by, c.id));
   return list.filter(c => holds(c) && !(c.gone && (c.gone.at <= c.at || holds(c.gone))));

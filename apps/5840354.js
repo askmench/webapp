@@ -2,7 +2,7 @@
 // App 5840354 on mench.com: Credentials (@Credentials).
 'use strict';
 // The lock of the site's own, which a credential had before its member made one that only they open (extension/seal.js): AES-256-GCM under a key
-// made from the site key for this purpose alone. It keeps a credential from whoever reads the ledger or holds the database alone, and
+// made from the site key for this purpose alone. It keeps a credential from whoever reads Mench or holds the database alone, and
 // not from the server. What still lies under it is opened for its owner until they have a lock, and nothing new is locked with it.
 const crypto = require('crypto');
 const keyOf = root => Buffer.from(crypto.hkdfSync('sha256', root, Buffer.alloc(0), 'mench credentials vault v1', 32));

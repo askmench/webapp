@@ -129,10 +129,10 @@
   const pmsRunLine = (run, handle) => {
     const live = run.state === 'running', mark = live ? '<span class="pmsdot"></span>' : icon(run.state === 'done' ? 'check' : 'circle-xmark'), what = run.how ? Hx('SayUpdate', "Update") : Hx('SayImport', "Import");
     const text = run.what === 'import'
-      ? (live ? (run.how ? (run.how === 'schedule' ? Hx('SayUpdatingByItself', "Updating by itself") : Hx('SayUpdating', "Updating")) : Hx('SayImporting', "Importing")) + ': ' + Hx('SayOfKindsRequestsInteractionsWritten9fi4', "{} of {} kinds, {} requests, {} {interactions} written", n(run.done), n(run.of), n(run.requests), n(run.chains))
+      ? (live ? (run.how ? (run.how === 'schedule' ? Hx('SayUpdatingByItself', "Updating by itself") : Hx('SayUpdating', "Updating")) : Hx('SayImporting', "Importing")) + ': ' + Hx('SayOfKindsRequestsInteractionsWritten9fi4', "{} of {} kinds, {} requests, {} {interactions} written", n(run.done), n(run.of), n(run.requests), n(run.interactions))
           + (run.again ? ' ' + Hx('SayTakenUpAgainAfterARestart8uda', "(taken up again after a restart)") : '') + (run.stopping ? ' ' + Hx('SayStoppingAfterThisPart5czz', "· stopping after this part…") : ' <button type="button" class="btn small line" data-pmsstop="' + esc(handle || '') + '">' + esc(W('PMSStop')) + '</button>')
-        : run.state === 'done' ? Hx('SayFinishedAfterRequests5i94', "{} finished {}: {} after {} requests.", what, pmsAgo(run.finished), (run.chains ? Hx('SayInteractionsWritten9m1y', "{} {interactions} written", n(run.chains)) : Hx('SayNothingHadChangedSoNothingWasWritten8v97', "nothing had changed, so nothing was written")), n(run.requests))
-        : run.state === 'stopped' ? Hx('SayStoppedAfterInteractionsWhatItWroteStaysAndT5nxd', "{} stopped {} after {} {interactions}. What it wrote stays, and the next one goes on from there.", what, pmsAgo(run.finished), n(run.chains))
+        : run.state === 'done' ? Hx('SayFinishedAfterRequests5i94', "{} finished {}: {} after {} requests.", what, pmsAgo(run.finished), (run.interactions ? Hx('SayInteractionsWritten9m1y', "{} {interactions} written", n(run.interactions)) : Hx('SayNothingHadChangedSoNothingWasWritten8v97', "nothing had changed, so nothing was written")), n(run.requests))
+        : run.state === 'stopped' ? Hx('SayStoppedAfterInteractionsWhatItWroteStaysAndT5nxd', "{} stopped {} after {} {interactions}. What it wrote stays, and the next one goes on from there.", what, pmsAgo(run.finished), n(run.interactions))
         : esc(run.error || Tx('SayTheImportStopped', "The import stopped")))
       : (live ? Hx('SayReadingOfKindsRequestsSoFar4hf4', "Reading: {} of {} kinds, {} requests so far", n(run.done), n(run.of), n(run.requests))
         : run.state === 'done' ? Hx('SayPreviewFinishedAfterRequestsNothingWasWritte60m5', "Preview finished {} after {} requests. Nothing was written.", pmsAgo(run.finished), n(run.requests))
@@ -205,7 +205,7 @@
       if (!r || !r.ok) toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       return render();
     }
-    if (pick.matches && pick.matches('select[data-pmsevery]')) {      // the schedule of a connection: written on the ledger as it is chosen
+    if (pick.matches && pick.matches('select[data-pmsevery]')) {      // the schedule of a connection: written on Mench as it is chosen
       const r = await post('/api/pms/schedule', { connection: pick.dataset.pmsevery, every: pick.value }).catch(() => null);
       if (!r || !r.ok) { toast((r && r.error) || Tx('SayTheScheduleWasNotSet', "The schedule was not set")); return render(); }
       toast(r.every ? Tx('SayNowUpdatesByItself3la3', "@{} now updates by itself", pick.dataset.pmsevery) : Tx('SayIsUpdatedOnlyWhenYouAsk6mhk', "@{} is updated only when you ask", pick.dataset.pmsevery)); return render();
@@ -246,7 +246,7 @@
   }
   // Occupancy: the listings the member's pricing tools price, read from them as they stand, from the least booked over the
   // next 30 days. A tag narrows them (the pricing tool's or the PMS's), and so does Syncing Only. Each is shown beside its
-  // entity on the ledger, with what the PMS and the pricing tool say of it. Nothing is written.
+  // entity on Mench, with what the PMS and the pricing tool say of it. Nothing is written.
   let pmsOcc = { tag: '', syncing: true }, pmsOccAuto = false;      // what the window was last asked; whether /connectors?occupancy=… has opened it once on this visit
   const pmsPct = v => v === null || v === undefined ? '—' : (Math.round(v * 10) / 10) + '%';
   const pmsMoney = v => v === null || v === undefined ? '' : Number(v).toLocaleString();
@@ -302,7 +302,7 @@
   let pmsSet = null;                                          // the listing whose settings are open: { conn, listing, title, kind, set, typed, seen }
   const pmsSaid = v => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v) ? new Date(v).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : v;
   const pmsSetHead = () => [W('PMSChangePrices') + ': ' + pmsSet.title, pic('PMSChangePrices', 'chart-bar')];
-  // the changes an administrator approved for it before, as the ledger keeps them: who, when and what
+  // the changes an administrator approved for it before, as Mench keeps them: who, when and what
   const pmsChanged = list => !list || !list.length ? '' : '<details class="pmsph"><summary>' + pic('PMSPriceChanges', 'list-check') + '<span>' + esc(W('PMSPriceChanges')) + '</span><b>' + n(list.length) + '</b></summary>'
     + list.map(c => '<div class="pmsphi"><small>' + (c.by && c.by.handle ? '<a class="u" href="/@' + esc(c.by.handle) + '" data-glance="@' + esc(c.by.handle) + '">@' + esc(c.by.handle) + '</a> · ' : '') + pmsAgo(c.at) + '</small>' + c.lines.map(l => '<p>' + esc(l) + '</p>').join('') + '</div>').join('') + '</details>';
   pmsSetOpen = windowOnce(pmsSetOpen);
@@ -365,7 +365,7 @@
       pmsSetSent(r);
     }
   });
-  // The company a connection imports for: searched by name among the entities of the ledger, and one chosen. The ones the
+  // The company a connection imports for: searched by name among the entities of Mench, and one chosen. The ones the
   // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'

@@ -1,18 +1,18 @@
-/* Mench web app: reads and writes the ledger through the server's API.
-   Addresses, as the ledger's own @URLStructure lays them down:
+/* Mench web app: reads and writes Mench through the server's API.
+   Addresses, as Mench's own @URLStructure lays them down:
               /            the home of the site you are on (@Home)
-              /@handle     one entity; ?tab= picks an entry of the ledger's entity menu by its handle, as in ?tab=Followers
+              /@handle     one entity; ?tab= picks an entry of Mench's entity menu by its handle, as in ?tab=Followers
               /hashtag     one intent; opening it enters discovery mode, where its author's sequence decides what comes next
-              /apphandle   an app: an entity the ledger lists under @apps, at the address its handle spells, as in /stats,
+              /apphandle   an app: an entity Mench lists under @apps, at the address its handle spells, as in /stats,
                            /search, /history. What it opens on stands behind it as Mench calls it, in every app alike: an
                            entity with its @ (/context/@handle), an intent by its hashtag (/documents/hashtag), or both
                            (/tasks/@handle/hashtag). appOn writes such an address and onOf reads it. /history/123 is one
-                           chain, shown whole. An app's address takes precedence over a hashtag of the same name.
-   No page has an address of its own making: APP_VIEWS says which entity of the ledger each page of this code stands for,
-   and the address is that entity's handle, read from the ledger each time.
+                           interaction, shown whole. An app's address takes precedence over a hashtag of the same name.
+   No page has an address of its own making: APP_VIEWS says which entity of Mench each page of this code stands for,
+   and the address is that entity's handle, read from Mench each time.
    Every page is an app, the three above too: the home page is @Home, an entity's page is @Profile and an intent's page is @Intent,
    and so are the windows that write an intent or an entity (@New, @Editor, @NewEntity, @EntityEditor). The page tells the
-   server which app is in front with everything it asks (appNow), so each chain written says the app it came through, and
+   server which app is in front with everything it asks (appNow), so each interaction written says the app it came through, and
    every arrival at a page or a window is written as a view of its app. */
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
@@ -28,46 +28,46 @@
     history.pushState = (st, t, u) => push({ ...keep(st), [DEPTH]: depthNow() + 1 }, t, plain(u));      // one page further in
     history.replaceState = (st, t, u) => swap({ ...keep(st), [DEPTH]: depthNow() }, t, plain(u));       // the same page, under another address
     if (!(history.state && typeof history.state === 'object' && DEPTH in history.state) || /%40/.test(location.href)) swap({ [DEPTH]: 0, ...keep(history.state) }, '', plain(location.href)); }      // the first page of this load (a reload keeps what it had)
-  // What things are called. A part of this page that stands for an entity on the ledger (an app, a menu entry, a button)
-  // shows that entity's own name and cover. They arrive with the page and are read again whenever the ledger changes.
-  let LEDGER = window.MENCH_WORDS || { words: {} };
-  const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || menuNode(handle);      // (an entry of a menu is named by its tree, below)
-  const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
-  // A menu made of the entities of one list on the ledger stands in the order of that list's followers (LEDGER.under, read on
-  // the server with ledgerorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
+  // What things are called. A part of this page that stands for an entity on Mench (an app, a menu entry, a button)
+  // shows that entity's own name and cover. They arrive with the page and are read again whenever Mench changes.
+  let LEGEND = window.MENCH_WORDS || { words: {} };
+  const word = handle => (LEGEND.words || {})[String(handle).toLowerCase()] || menuNode(handle);      // (an entry of a menu is named by its tree, below)
+  const W = handle => (word(handle) || {}).name || handle;   // the name Mench gives it; its handle when Mench does not have it
+  // A menu made of the entities of one list on Mench stands in the order of that list's followers (LEGEND.under, read on
+  // the server with listorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
   // menu. What the list does not hold comes after what it holds, as this code has it.
-  const inOrder = (list, items, keyOf = x => x) => { const at = new Map(((LEDGER.under || {})[String(list).toLowerCase()] || []).map((k, i) => [k, i]));
+  const inOrder = (list, items, keyOf = x => x) => { const at = new Map(((LEGEND.under || {})[String(list).toLowerCase()] || []).map((k, i) => [k, i]));
     return items.map((x, i) => [x, at.has(String(keyOf(x)).toLowerCase()) ? at.get(String(keyOf(x)).toLowerCase()) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
-  // A menu of several levels is a tree of entities on the ledger (menus.js). LEDGER.tree holds each tree whole, as the ledger
+  // A menu of several levels is a tree of entities on Mench (menus.js). LEGEND.tree holds each tree whole, as Mench
   // has it now. menuKids(key) is what stands under one of its entries, in the order of that entry's followers: [{ k, id,
   // handle, name, cover, about, kids }], where `k` is the handle the entry was born with, in lower case, for an entry this
   // code knows (so the code says what a press on it does, whatever it is called today), and '' for an entity somebody placed
-  // there on the ledger since. Nothing of a menu is typed here: its names, its icons, its order and what it holds are the
-  // ledger's.
-  let treeFrom = null, treeAt = new Map();                  // the entries of the trees by their `k`, found again when the ledger was read again
+  // there on Mench since. Nothing of a menu is typed here: its names, its icons, its order and what it holds are
+  // Mench's.
+  let treeFrom = null, treeAt = new Map();                  // the entries of the trees by their `k`, found again when Mench was read again
   // (a menu of one level comes in as few words as say it, menus.js wire: { h, n, c, s: [[key, name, { c, a, h, s }]], o }; opened here into the same shape)
   const menuOpen = (k, t) => { if (t.kids) return t;
     const entry = ([key, name, m = {}], cover) => { const c = m.c || cover; return { k: '', key, id: 0, handle: m.h || '', name, cover: c, about: m.a || '', kids: (m.s || []).map(x => entry(x, c)) }; };
     return { k, id: 0, handle: t.h, name: t.n, cover: t.c, about: '', kids: (t.s || []).map(e => entry(e, t.c)), off: (t.o || []).map(e => entry(e, t.c)) }; };
   const menuNode = key => {
-    if (treeFrom !== LEDGER.tree) { treeFrom = LEDGER.tree; treeAt = new Map(); const walk = n => { if (n.k && !treeAt.has(n.k)) treeAt.set(n.k, n); (n.kids || []).forEach(walk); }; Object.entries(treeFrom || {}).forEach(([k, t]) => walk(menuOpen(k, t))); }
+    if (treeFrom !== LEGEND.tree) { treeFrom = LEGEND.tree; treeAt = new Map(); const walk = n => { if (n.k && !treeAt.has(n.k)) treeAt.set(n.k, n); (n.kids || []).forEach(walk); }; Object.entries(treeFrom || {}).forEach(([k, t]) => walk(menuOpen(k, t))); }
     return treeAt.get(String(key).toLowerCase()) || null;
   };
   const menuKids = key => (menuNode(key) || {}).kids || [];
-  const longest = what => (LEDGER.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, as the ledger says (server.js, LENGTHS)
+  const longest = what => (LEGEND.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, as Mench says (server.js, LENGTHS)
   // (a page the server of before a deploy sent, read by this script: it has not every menu, so they are asked for once, now)
   const menusWhole = l => !!(l && l.tree && l.tree.months && l.tabs);
-  if (!menusWhole(LEDGER)) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEDGER)) { LEDGER = l; saidIn(); } }).catch(() => {});
-  // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in the ledger's order:
+  if (!menusWhole(LEGEND)) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEGEND)) { LEGEND = l; saidIn(); } }).catch(() => {});
+  // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in Mench's order:
   // each { key, name, cover, about, handle }. `key` is what this code calls the choice (menus.js says it once, where the
-  // entry is declared), so the code decides by the key and says the name. An entity somebody placed under the menu on the
-  // ledger since has no key and is left out here: a press on it could mean nothing.
+  // entry is declared), so the code decides by the key and says the name. An entity somebody placed under the menu on
+  // Mench since has no key and is left out here: a press on it could mean nothing.
   const menuChoices = list => menuKids(list).filter(e => e.key !== undefined);
   // The same choices as this page's lists take them: [key, name (safe for HTML), what the code adds to it (a count)].
   // `vals`: for a name with a {} in it, what goes there, by key.
   const menuFill = (name, vals) => { let i = 0; return vals ? name.replace(/\{\}/g, () => i < vals.length ? '' + vals[i++] : '') : name; };
   const menuPairs = (list, more = {}, vals = {}) => menuChoices(list).map(e => [e.key, menuFill(esc(e.name), vals[e.key]), more[e.key]]);
-  // The name of one choice, as plain text: a state, a kind, a role. One taken out of its list on the ledger keeps its name
+  // The name of one choice, as plain text: a state, a kind, a role. One taken out of its list on Mench keeps its name
   // here (menu.off), since something may still be in that state.
   const menuEntry = (list, key) => { const n = menuNode(list); return n ? [...(n.kids || []), ...(n.off || [])].find(x => x.key === String(key)) || null : null; };
   const menuSay = (list, key, ...vals) => { const e = menuEntry(list, key); return e ? menuFill(e.name, vals) : ''; };
@@ -78,33 +78,33 @@
   const menuHeads = (list, cls = {}, vals = {}) => menuPairs(list, {}, vals).map(([k, name]) => '<th scope="col"' + (cls[k] ? ' class="' + cls[k] + '"' : '') + '>' + name + '</th>').join('');
   const menuCells = (list, cells) => menuChoices(list).map(e => cells[e.key] === undefined ? '' : cells[e.key]).join('');
   const menuHolds = (n, key) => !!n && (n.kids || []).some(k => k.k === String(key).toLowerCase());      // whether an entry holds a list the code knows
-  // What the page says in its own words. Every such text is also an entity on the ledger, born with the text as its name
+  // What the page says in its own words. Every such text is also an entity on Mench, born with the text as its name
   // and listed under @Words (words.js; the server writes the entities it finds in this file at its start). The page shows
-  // the name the ledger gives that entity today, so renaming it there renames it here. {} is where a value goes, {space} where the
+  // the name Mench gives that entity today, so renaming it there renames it here. {} is where a value goes, {space} where the
   // name of that entity goes. The calls
   // are written by a tool: write the text plainly and run `node tools/words.js --write`. On a merge conflict in this
   // file, keep your own line and run it again.
   //   Tx: a place that takes plain text.   Hx: inside HTML, escaped.   Mx: inside HTML, escaped, with <b>, <i>, <code>… kept.
-  // They are plain functions on purpose: a text written before the ledger's words are read still gets its own.
+  // They are plain functions on purpose: a text written before Mench's words are read still gets its own.
   const SAID = new Map();                                    // what has been shown: the handle of a text's entity → what it says now
-  function saidAs(handle, text) { let L; try { L = LEDGER; } catch (e) { L = window.MENCH_WORDS; } L = L || {}; const now = (L.said || {})[handle], name = meant(typeof now === 'string' && now ? now : text, L.terms || {}); try { SAID.set(handle, name); } catch (e) { /* before the page has begun */ } return name; }
+  function saidAs(handle, text) { let L; try { L = LEGEND; } catch (e) { L = window.MENCH_WORDS; } L = L || {}; const now = (L.said || {})[handle], name = meant(typeof now === 'string' && now ? now : text, L.terms || {}); try { SAID.set(handle, name); } catch (e) { /* before the page has begun */ } return name; }
   // What Mench calls a thing stands in a text in braces, "Nobody else is in this {space}", and is said as its own entity is called
-  // today (terms.js). LEDGER.terms holds the words that are no longer as this code has them: { space: 'project' }.
+  // today (terms.js). LEGEND.terms holds the words that are no longer as this code has them: { space: 'project' }.
   function meant(text, now) { return text.indexOf('{') < 0 ? text : text.replace(/\{(@?[A-Za-z][A-Za-z0-9 .'’&+-]*|\[[A-Z][A-Za-z ]*\])\}/g, (all, key, at) => { const w = now[key]; return w === undefined ? key.replace(/^\[|\]$/g, '') : /^[A-Z]/.test(key) && /^[a-z]/.test(w) && /(?:^|[.!?:]\s+)$/.test(text.slice(0, at)) ? w[0].toUpperCase() + w.slice(1) : w; }); }
   function Tx(handle, text) { const a = arguments, name = saidAs(handle, text); let i = 2; return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < a.length ? '' + a[i++] : ''); }
   function saidSafe(s) { return s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'); }
   function Hx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'); let out = saidSafe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + saidSafe(parts[k]); return out; }
   function Mx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'), safe = s => saidSafe(s).replace(/&#60;(\/?)(b|i|em|strong|code|u|kbd|small|mark|sup|sub)&#62;/g, '<$1$2>'); let out = safe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + safe(parts[k]); return out; }
-  const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
-  // The pages of this code that are apps, and the entity of the ledger each stands for (a key of the legend's words). A page's
-  // address is "/" and that entity's handle, as the ledger spells it today: rename the handle and the address follows.
+  const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on Mench today, for an address that names it
+  // The pages of this code that are apps, and the entity of Mench each stands for (a key of the legend's words). A page's
+  // address is "/" and that entity's handle, as Mench spells it today: rename the handle and the address follows.
   // What this reader was given (rights.js): a key action, by the handle it was born with, and an app that needs a superpower, by its own
   // (mayAll: every one of them, an administrator; asked only for what would let somebody take more than they were given)
   const mayAll = () => !!ME && !!ME.admin, given = action => mayAll() || (!!ME && (ME.powers || []).includes(action.toLowerCase())), opensTo = app => !app.gated || mayAll() || (!!ME && (ME.opens || []).includes(app.gated));
   const views = {};                                        // every screen, by the name this code calls it: each is written in its app's own part (apps/<id>.page.js)
-  const APP_VIEWS = { context: 'Context', chromeext: 'ChromeExtension', loginas: 'LoginAs', superpowers: 'Superpowers', agreements: 'Agreements', invoices: 'PayPalInvoice', drive: 'Drive', forms: 'Forms', presentation: 'presentation', slide: 'slide', discover: 'tree', spaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', tasks: 'tasks', operations: 'Operations', inventory: 'Inventory', financials: 'Financials', upcoming: 'Upcoming', pacereport: 'PaceReport', reconciliation: 'Reconciliation', geniehome: 'GenieHome', hostreports: 'HostReports', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', suggest: 'WhoToFollow', messages: 'Messages', entitydupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', expenses: 'Expenses', duplicatecontacts: 'DuplicateContacts', customagents: 'CustomAgents', knowledgesources: 'KnowledgeSources', distill: 'Distill', modelarena: 'ModelArena', shareresults: 'ShareResults', contextserver: 'ContextServer', domains: 'Domains', unassign: 'Unassign', skills: 'Skill', genieai: 'GenieAI', geniescorecard: 'GenieScorecard', gueststay: 'YourStay', upsells: 'Upsells', licenses: 'Licenses', today: 'Today', taskmapper: 'TaskMapper', customfields: 'CustomFields', directrentals: 'DirectRentals', homefile: 'HomeFile', listingstudio: 'ListingStudio', mapping: 'Mapping', listingeditor: 'ListingEditor', listingtags: 'ListingsByTag', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const APP_VIEWS = { context: 'Context', chromeext: 'ChromeExtension', loginas: 'LoginAs', superpowers: 'Superpowers', agreements: 'Agreements', invoices: 'PayPalInvoice', drive: 'Drive', forms: 'Forms', presentation: 'presentation', slide: 'slide', discover: 'tree', spaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', tasks: 'tasks', operations: 'Operations', inventory: 'Inventory', financials: 'Financials', upcoming: 'Upcoming', pacereport: 'PaceReport', reconciliation: 'Reconciliation', geniehome: 'GenieHome', hostreports: 'HostReports', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', history: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', suggest: 'WhoToFollow', messages: 'Messages', entitydupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', expenses: 'Expenses', duplicatecontacts: 'DuplicateContacts', customagents: 'CustomAgents', knowledgesources: 'KnowledgeSources', distill: 'Distill', modelarena: 'ModelArena', shareresults: 'ShareResults', contextserver: 'ContextServer', domains: 'Domains', unassign: 'Unassign', skills: 'Skill', genieai: 'GenieAI', geniescorecard: 'GenieScorecard', gueststay: 'YourStay', upsells: 'Upsells', licenses: 'Licenses', today: 'Today', taskmapper: 'TaskMapper', customfields: 'CustomFields', directrentals: 'DirectRentals', homefile: 'HomeFile', listingstudio: 'ListingStudio', mapping: 'Mapping', listingeditor: 'ListingEditor', listingtags: 'ListingsByTag', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
   const appPath = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  /* An app that is a tab of another. Which are, and in which order, the ledger says: the row of tabs of an app is a menu (LEDGER.tabs.rows, from ROWS in menus.js), and an app whose entity stands in it is a tab of that
+  /* An app that is a tab of another. Which are, and in which order, Mench says: the row of tabs of an app is a menu (LEGEND.tabs.rows, from ROWS in menus.js), and an app whose entity stands in it is a tab of that
      app. Place another there and it has its tab, take one out and it is an app by itself. It opens at that app's address with its own handle after it (/listings?tab=licenses), and the address it had by itself leads there, with
      whatever it was opened on (route, page/shell.js). Over it stand that app's name and the row of its tabs (appHead).
      An app that is nothing but its tabs, being none of them itself, opens as the first of them (firstOf), which needs no word in its address: /operations is what is to be fixed, /operations/@Crew?tab=payroll the payroll of a space.
@@ -119,9 +119,9 @@
   const TABS = {}, TAB_OF = {}, ALONE = new Set(), WHOLE = new Set(), WHILE_ANY = new Map(), WERE = new Map();      // app → its menu of tabs; tab → the apps it stands in; the tabs that are apps by themselves too; the apps whose tabs are all parts of one page; the tabs there only while they have a number, or are the one open; and a handle of before → the tab that had it
   const viewOf = key => APP_VIEWS[key] ? key : Object.keys(APP_VIEWS).find(v => APP_VIEWS[v].toLowerCase() === String(key).toLowerCase()) || key;      // (an app somebody placed in a row has the handle it was born with for a key)
   const tabsOf = app => menuChoices(TABS[app]).map(e => ({ ...e, key: viewOf(e.key) })).filter(e => e.key === app || WHOLE.has(app) || !TABS[e.key]), partsOf = app => tabsOf(app).filter(e => WHOLE.has(app) || !APP_VIEWS[e.key]);      // a tab that is no view is a part of the app itself; every tab of Apps and of Skills is. An app with a row of its own is a tab of none
-  // read from what the ledger lists, as the page starts and whenever that was read anew
+  // read from what Mench lists, as the page starts and whenever that was read anew
   function tabsIn() {
-    const t = LEDGER.tabs || {}, sets = (set, list) => { set.clear(); for (const b of list || []) set.add(viewOf(b)); }; for (const o of [TABS, TAB_OF]) for (const k of Object.keys(o)) delete o[k];
+    const t = LEGEND.tabs || {}, sets = (set, list) => { set.clear(); for (const b of list || []) set.add(viewOf(b)); }; for (const o of [TABS, TAB_OF]) for (const k of Object.keys(o)) delete o[k];
     for (const [app, menu] of Object.entries(t.rows || {})) TABS[viewOf(app)] = menu; sets(ALONE, t.alone); sets(WHOLE, t.whole); WHILE_ANY.clear(); for (const b of t.any || []) WHILE_ANY.set(viewOf(b), (t.sees || {})[b] || ''); WERE.clear(); for (const [h, b] of Object.entries(t.were || {})) WERE.set(h, viewOf(b));
     for (const app of Object.keys(TABS)) for (const { key } of tabsOf(app)) if (APP_VIEWS[key] && !TABS[key]) (TAB_OF[key] = TAB_OF[key] || []).push(app);
   }
@@ -138,19 +138,19 @@
   const onOf = arg => { const at = String(arg || '').split('/').filter(Boolean), entity = at.find(x => x[0] === '@') || ''; return { entity: entity.slice(1), intent: at.find(x => x[0] !== '@') || '' }; };
   const partUrl = (view, e) => urlOf(view) + (e.key === partsOf(view)[0].key ? '' : '?tab=' + e.handle.toLowerCase());
   const partAt = view => { const all = partsOf(view), at = (new URLSearchParams(location.search).get('tab') || '').toLowerCase(); return (all.find(e => e.handle.toLowerCase() === at) || all[0] || {}).key || ''; };
-  const PAGES = ['context', 'chromeext', 'loginas', 'superpowers', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextserver', 'mydata', 'aichats', 'agreements', 'invoices', 'drive', 'forms', 'presentation', 'slide', 'discover', 'vault', 'recent', 'spaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'operations', 'financials', 'pacereport', 'reconciliation', 'geniehome', 'hostreports', 'tasks', 'calendar', 'inventory', 'entitydupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'homefile', 'listingstudio', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'unassign', 'skills', 'genieai', 'geniescorecard', 'gueststay', 'upsells', 'today', 'taskmapper', 'customfields', 'directrentals'];      // the apps this page draws itself; the server answers for the rest (logout, json)
+  const PAGES = ['context', 'chromeext', 'loginas', 'superpowers', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextserver', 'mydata', 'aichats', 'agreements', 'invoices', 'drive', 'forms', 'presentation', 'slide', 'discover', 'vault', 'recent', 'spaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'history', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'operations', 'financials', 'pacereport', 'reconciliation', 'geniehome', 'hostreports', 'tasks', 'calendar', 'inventory', 'entitydupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'homefile', 'listingstudio', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'unassign', 'skills', 'genieai', 'geniescorecard', 'gueststay', 'upsells', 'today', 'taskmapper', 'customfields', 'directrentals'];      // the apps this page draws itself; the server answers for the rest (logout, json)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /* An app that has no code of its own: an intent on the ledger says what its page shows (saidapp.js on the server). It is a view like any other, by the handle its entity was born with, and a tab of the app in whose
-     row of tabs that entity stands. They are taken in as the page starts, and again whenever what the ledger lists was read anew */
+  /* An app that has no code of its own: an intent on Mench says what its page shows (saidapp.js on the server). It is a view like any other, by the handle its entity was born with, and a tab of the app in whose
+     row of tabs that entity stands. They are taken in as the page starts, and again whenever what Mench lists was read anew */
   const SAID_APPS = new Set();
-  function saidIn() { for (const { born } of LEDGER.saidApps || []) if (!SAID_APPS.has(born)) { SAID_APPS.add(born); APP_VIEWS[born] = born; PAGES.push(born); views[born] = () => saidApp(born); } tabsIn(); }
+  function saidIn() { for (const { born } of LEGEND.saidApps || []) if (!SAID_APPS.has(born)) { SAID_APPS.add(born); APP_VIEWS[born] = born; PAGES.push(born); views[born] = () => saidApp(born); } tabsIn(); }
   saidIn();
   /* The app in front.
      A page is an app: the three whose address is not their app's handle are named here, and a tab that is part of the app it stands in; the rest in APP_VIEWS, each by the
      handle its entity was born with. A window that writes an intent or an entity is an app too, and while one is open it is the
      one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
-     each chain the request leads to. It is an intent of where a thing was done, and never opens anything. */
+     each interaction the request leads to. It is an intent of where a thing was done, and never opens anything. */
   const PAGE_APPS = { home: 'home', entity: 'Profile', intent: 'Post', mapping: 'Listings', listingeditor: 'Listings', listingtags: 'Listings', upcoming: 'Financials' };      // (an app is found by its handle whatever the case: @Home)
   const ON_AN_INTENT = new Set(['forms', 'presentation', 'slide', 'discover', 'sheet', 'doc']);      // the pages that open on an intent, after their app's address (/sheet/hashtag)
   let appPage = '';                                         // the app of the page on screen, set as each page starts to load
@@ -178,7 +178,7 @@
   // What a person types to look for something is in no address: the host writes every address down with all that follows its ?,
   // a phone number or an email as well. A question that carries typed words (q=, find=, name=, look=) sends all of that in a
   // header instead, which no log keeps; the server puts it back before anything reads the address (server.js, x-asked). The
-  // pages of Search and of the Ledger keep the words looked for after a #, which no browser sends (typedTo writes them there,
+  // pages of Search and of History keep the words looked for after a #, which no browser sends (typedTo writes them there,
   // typedAt reads them).
   const question = path => { const i = path.indexOf('?'); return i > 0 && /[?&](q|find|name|look)=[^&]/.test(path) ? [path.slice(0, i), { 'x-asked': path.slice(i + 1) }] : [path, {}]; };
   const typedAt = () => { const m = /^#q=([\s\S]*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + plainly(words) : '';

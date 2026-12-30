@@ -2,7 +2,7 @@
      A task is an intent that references @todo. This page lists the member's tasks (the ones they wrote, the ones that name
      them, and the ones in their spaces) by when they are due, with the spaces to filter by on the left. A task
      opens in a window: its words, its steps (the intents it leads to) to check off, its comments and its history. Its state
-     and every check are links on the ledger, written by whoever set them (apps/3897375.js). */
+     and every check are links on Mench, written by whoever set them (apps/3897375.js). */
   // TODO's groups: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to Sunday), anything later, and what has no due
   // date: the entities under @TaskDueGroups (menus.js). One taken out of that list comes last, so that no task is lost from sight
   const tGroups = () => [...menuChoices('TaskDueGroups'), ...((menuNode('TaskDueGroups') || {}).off || [])].map(e => [e.key, e.name]);
@@ -10,9 +10,9 @@
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
   const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', tab: '', past: null, span: '', moved: false, draft: new Map(), menu: null, pop: null, focusAdd: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // open: the task its window is on, tab, past, span: which of its tabs, what happened to it, and which stretch of its time is being changed (3897375.page.task.js); add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before
-  // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
-  // Cancelled, in the order they stand in there. Until the ledger lists them, those two.
-  const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], k = menuChoices('TaskStatus').map(e => e.key), s = l.map(h => k.find(x => x.toLowerCase() === h)).filter(Boolean); return s.length ? s : ['Finished', 'Cancelled']; };
+  // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on Mench: Finished and
+  // Cancelled, in the order they stand in there. Until Mench lists them, those two.
+  const doneStates = () => { const l = (LEGEND.under || {}).completedtasks || [], k = menuChoices('TaskStatus').map(e => e.key), s = l.map(h => k.find(x => x.toLowerCase() === h)).filter(Boolean); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
   // one about a home, such as its cleaning, has a button for each report that can be made of it, which opens that report's window over this one, with the home already chosen (page/reports.js)
@@ -24,7 +24,7 @@
   function taskGroup(t) {
     if (!t.due) return 'none';
     const d = t.due.slice(0, 10), now = new Date(), today = dayOf(now);
-    if (d < today) return LEDGER.late !== null && Math.round((Date.parse(today) - Date.parse(d)) / 86400000) >= LEDGER.late ? 'past' : 'today';      // from which day past its own a task is late is a rule on the ledger (warns.js)
+    if (d < today) return LEGEND.late !== null && Math.round((Date.parse(today) - Date.parse(d)) / 86400000) >= LEGEND.late ? 'past' : 'today';      // from which day past its own a task is late is a rule on Mench (warns.js)
     if (d === today) return 'today';
     if (d === dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return 'tomorrow';
     const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - (now.getDay() || 7))), nextSunday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 7);
@@ -32,7 +32,7 @@
   }
   // a date in a row of the list, one shape for every row: the month in three letters and the day, and the year in two
   // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow
-  const month3 = m => menuSay('Months', m);      // the months are the ledger's (@Months, menus.js)
+  const month3 = m => menuSay('Months', m);      // the months are Mench's (@Months, menus.js)
   const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : month3(m) + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
   // and its hour, where one was set: "Dec 15, 11a", "Dec 15, 4:30p"; a day alone stays "Dec 15"
   const rowTime = v => { const m = /[ T](\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return ''; const h = Number(m[1]); return (h % 12 || 12) + (m[2] !== '00' ? ':' + m[2] : '') + (h < 12 ? 'a' : 'p'); };
@@ -139,7 +139,7 @@
       + '<p class="hint tprivsay" data-tprivsay hidden></p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
-  /* The spaces beside the tasks are the tree of Spaces (apps/5734145.page.js): one reading of the ledger, one list, one way to
+  /* The spaces beside the tasks are the tree of Spaces (apps/5734145.page.js): one reading of Mench, one list, one way to
      carry, sort and fold it, so the two cannot differ. What is this app's own is what a line says: it leads to the tasks of its
      space and of every space under it, and its number counts them all */
   const tasksGo = w => { const goes = !w.shut && !w.saving, tag = goes ? 'a' : 'span', name = esc(w.name);      // (shut: a space closed to the ones above it, of which its name is all they see)
@@ -156,7 +156,7 @@
     for (const t of r.tasks) { const w = t.space && wsBy(t.space.handle), shelf = tk.view === 'archived'; if (!w || (!!t.archived || !!w.archived) !== shelf || (!shelf && taskClosed(t))) continue;
       for (const x of [w, ...wsAbove(w)]) sum.set(x.id, (sum.get(x.id) || 0) + 1); }
   }
-  // The page is drawn again whenever the ledger moves. The tree on it stays, and only its lines that say something else are drawn,
+  // The page is drawn again whenever Mench moves. The tree on it stays, and only its lines that say something else are drawn,
   // so nothing is lost of what the member is doing in it; the side keeps its place, and what was just opened is brought into sight
   function sideKeep() {
     const nav = document.querySelector('.tside'), s = tk.side, at = tk.ws + ' ' + tk.view, had = nav && nav.querySelector('.tstree'), row = nav && nav.querySelector('.tslists');
@@ -188,7 +188,7 @@
     // space they only follow, or one a task of theirs is in
     const others = r.spaces.filter(w => (shelf ? w.archived : !w.archived) && !spacesBy(w.id));
     const side = '<nav class="tside' + (tk.side.open ? ' open' : '') + '" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks') + '<div class="tslists">'
-      // the lists that stand under @tasks on the ledger, each where it has anything
+      // the lists that stand under @tasks on Mench, each where it has anything
       + (lists => menuChoices('tasks').map(e => lists[e.key] || '').join(''))({
         open: '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + ' title="' + esc(W('PendingTasks')) + '">' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>',
         free: waiting.length || free ? '<a href="' + esc(listHref('', 'free')) + '"' + (!ws && free ? ' aria-current="page"' : '') + ' title="' + Hx('SayTasksNobodyHasTakenYet', "{Tasks} nobody has taken yet") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + esc(freeName) + '</span><b>' + waiting.length + '</b></a>' : '',

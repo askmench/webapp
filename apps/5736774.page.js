@@ -11,7 +11,7 @@
     if (u === undefined) u = await get(path);
     if (u && u.moved) { history.replaceState(null, '', '/@' + u.moved + location.search + location.hash); return views.entity(u.moved); }      // an old handle leads to the one it has now
     if (!u) return head('@' + handle, true) + empty(Tx('SayDoesNotExist6qwo', "@{} does not exist", handle), Tx('SayTheHandleMayHaveChanged5ded', "The {handle} may have changed."));
-    if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as the ledger spells the handle
+    if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as Mench spells the handle
     document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
     const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
     const chips = cur ? chipsOf(u.types, u.only, cur.count, at + '?tab=' + encodeURIComponent(u.tab), u.shape === 'views') : '';

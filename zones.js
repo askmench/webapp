@@ -1,7 +1,7 @@
 // @ts-check
 // Time zones: what day it is, and what time, where a space works and where a home stands. What Mench is, in full: https://mench.com/about
 'use strict';
-/* A day and a time are kept on the ledger as the clock on the wall there says them, "2026-12-25 16:00", and name no zone. So whatever asks whether one
+/* A day and a time are kept on Mench as the clock on the wall there says them, "2026-12-25 16:00", and name no zone. So whatever asks whether one
    is past, which month it is or when a day began, asks the clock of the place:
 
      a space   the zone it says itself, which is the value of the link that places it under @SpaceTimeZone (chosen in Spaces, beside its currency and its
@@ -42,7 +42,7 @@ function startOf(day, zone) {
   return tries.find(t => dayIn(zone, t) === day) ?? tries[1];
 }
 
-/** what the ledger says of them, kept until it changes (memory.js) @param {Mench.Query} q */
+/** what Mench says of them, kept until it changes (memory.js) @param {Mench.Query} q */
 const read = q => made('the time zones', async () => {
   const [field, settings] = await Promise.all([entities.tree(q, FIELD, 1), entities.under(q, SETTINGS)]), site = settings.find(x => x.born === FIELD.toLowerCase());
   return { site: site && ok(site.value) ? site.value : 'UTC', own: new Map(((field && field.kids) || []).filter(k => ok(k.value)).map(k => [k.id, k.value])) };
@@ -54,13 +54,13 @@ function whole(said, above) {
   return { site: said.site, of, from, own: id => said.own.get(N(id)) || '', home: (own, list = []) => (ok(own) ? String(own).trim() : of(list.find(from))) };
 }
 /** @type {any} */ let stubbed = null;
-/** the zones as the ledger has them now @param {Mench.Query} q */
+/** the zones as Mench has them now @param {Mench.Query} q */
 async function now(q) {
   if (stubbed) return stubbed;
   const [said, p] = await Promise.all([read(q), spaces.now()]);
   return whole(said, id => spaces.above(p, id));
 }
-/** In a test, which has no ledger: the site's zone, those of the spaces that say one, and which stands under which. Nothing: as the ledger has them again
+/** In a test, which has no database: the site's zone, those of the spaces that say one, and which stands under which. Nothing: as Mench has them again
     @param {{ site?: string, own?: Record<string, string>, up?: Record<string, number> }} [says] */
 const stub = says => { stubbed = says ? whole({ site: says.site || 'UTC', own: new Map(Object.entries(says.own || {}).map(([id, z]) => [N(id), z])) }, id => { const out = []; for (let x = (says.up || {})[id]; x; x = (says.up || {})[x]) out.push(x); return out; }) : null; };
 /** the day it is now, by the clock of a space, or of the site where none is named @param {Mench.Query} q @param {number} [space] @param {number} [ms] */

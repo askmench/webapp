@@ -1,15 +1,15 @@
 // App 5736774 on mench.com: Profile (@Profile).
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
-const mench = require('../ledger');
-const answersOf = require('../answers'), born = require('../born'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { may } = require('../rights');
+const mench = require('../interactions');
+const answersOf = require('../answers'), born = require('../born'), leftmenu = require('../leftmenu'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
-module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
+module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames,
   legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
-  // A profile, laid out by the ledger's own entity menu (@EntityMenu): its entries, in its order, under their own names.
+  // A profile, laid out by Mench's own entity menu (@EntityMenu): its entries, in its order, under their own names.
   // What each entry lists is what the earlier platform listed under it:
   //   @Intents       the intents this entity wrote                      @Entities       the entities this entity created
   //   @Ideas       the links between intents this entity made         @Followings  the entities this one is under
@@ -18,7 +18,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
   //                was sent to or by them                                      two other entities
   //   @Context     what an AI model is told when an intent references it
   // An entry with nothing in it is not offered. Visitors see the intents and the mentions that are open to everyone; the
-  // member themselves, and whoever may read private values (rights.js), see every entry. The entry that opens first is the ledger's to say
+  // member themselves, and whoever may read private values (rights.js), see every entry. The entry that opens first is Mench's to say
   // (@EntityLoadingOrder), then the first that holds something. `tab` is an entry's handle.
   async function entity(site, handle, me, tab, before, only) {
     // An entity's id in place of its handle (/@43017): it leads to the entity's own address. A handle always holds a
@@ -47,27 +47,27 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const QUIET = await social.unheard(me);                 // what somebody wrote whom the reader muted or blocked, or who blocked them, is among no mentions
     // what the code knows how to list: who may see it, what it is made of ($1 the entity, $2 the entry's types, $3 the types that limit an intent), and its order
     const KNOWN = {
-      [LEDGER.intents]: { open: true, shape: 'intents', from: `mench.intents p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
+      [LEGEND.intents]: { open: true, shape: 'intents', from: `mench.intents p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
       [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}`, at: 'l.id' },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND ${own ? '$3::bigint[] IS NOT NULL' : SEEN}${QUIET}`, at: 'l.id' },
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}${apart.link('l')}`, at: 'l.id' },
-      [LEDGER.entities]: { shape: 'entities', from: `mench.entities x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}${apart.entity('x.id')}`, at: 'x.id' },
-      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${SAID}`, byNum: true },
-      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${NOBODY}`, byNum: true },
+      [LEGEND.entities]: { shape: 'entities', from: `mench.entities x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}${apart.entity('x.id')}`, at: 'x.id' },
+      [LEGEND.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followings), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${SAID}`, byNum: true },
+      [LEGEND.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followers), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${NOBODY}`, byNum: true },
       [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out JOIN mench.entities i ON i.id = l.entity_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1${menus ? ' AND l.entity_in <> ' + menus : ''} AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${every ? '' : ' AND ' + SAID}`, at: 'l.id' } };
     // its Context, which the page asks for when it is opened (apps/7723776.js). A part of the site itself brings none
     const ctx = tab === COUNTS_ONLY ? 0 : await context.tabOf(Number(u.id)); if (ctx) KNOWN[ctx] = { open: true, shape: 'context' };
-    // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member, and
+    // Every entry is open to everyone, with the types Mench hides (@HiddenLinks) left out: the member, and
     // whoever may read private values, read those too. A value on a link stays theirs, since it may be personal.
     // (the entities a list is made of are joined before a page is cut from it, so a link whose entity is gone neither shortens a page
     // nor ends the list early) `some`: the types of an entry that everyone may see (who follows whom). The rest of it, and every
     // value, is theirs. a copy of each entry for this request. The list is shared by every request;
     // written onto directly, a profile read at the same moment as another (crawlers read them all day) could have its entries'
     // entity and types replaced by the other's, and be given that entity's empty list.
-    const menu = (await under(LEDGER.entityMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
+    const menu = (await under(LEGEND.entityMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || '');
-    // how many each entry holds, remembered for a minute (and dropped when the ledger changes)
+    // how many each entry holds, remembered for a minute (and dropped when Mench changes)
     const memoKey = [u.id, own, any, personal, own || (any && personal) ? '' : mine, QUIET].join();      // (each reader's own: how many there are that this one may open)
     let counts = (profileCounts.get(memoKey) || {}).counts;
     if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
@@ -79,17 +79,17 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       profileCounts.set(memoKey, { at: Date.now(), counts });
     }
     if (ctx) counts = { ...counts, [ctx]: null };
-    // An entry with nothing in it is not offered. The ledger names the ones to offer all the same (@ShowEvenifEmpty); here that
+    // An entry with nothing in it is not offered. Mench names the ones to offer all the same (@ShowEvenifEmpty); here that
     // holds for whoever may add to them.
-    const evenEmpty = places ? (await under(LEDGER.evenEmpty)).map(x => x.id) : [];
+    const evenEmpty = places ? (await under(LEGEND.evenEmpty)).map(x => x.id) : [];
     const some = n => n === null || n > 0;
     const tabs = menu.filter(e => some(counts[e.id]) || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
     if (tab === COUNTS_ONLY) return { tabs };                                       // a glance: the entries and how many each holds, nothing more
     // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
-    const OLD = { first: LEDGER.intents, all: LEDGER.intents, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
+    const OLD = { first: LEGEND.intents, all: LEGEND.intents, mentions: K.mentions, activity: K.views, following: LEGEND.followings, followers: LEGEND.followers };
     const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
-    const order = (await under(LEDGER.entityOrder)).map(x => x.id);
+    const order = (await under(LEGEND.entityOrder)).map(x => x.id);
     const first = order.map(id => tabs.find(t => t.id === id && some(t.count))).find(Boolean) || tabs.find(t => some(t.count)) || tabs[0] || null;
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', intents: [], rows: [], more: null, only: null };
@@ -118,7 +118,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       if (shut) out.shut = shut;
       if (erases) out.erases = true;                                                  // a person, whom this reader may erase (apps/7663199.erase.js)
     }
-    if (!paging && mine && (places || own || Number(u.creator) === mine)) { const n = counts[LEDGER.followers] || 0; if (n > 1 && n <= SHOWS.order) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
+    if (!paging && mine && (places || own || Number(u.creator) === mine)) { const n = counts[LEGEND.followers] || 0; if (n > 1 && n <= SHOWS.order) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
     out.shape = k.shape; if (k.shape === 'context') return out;
@@ -126,7 +126,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     if (places && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
     // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
     const typesAsk = !paging && e.types.length ? counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
-    // and what else the chain holds on this side of it, by the kinds this list leaves out, for who may read the history (an impression is no place under anybody: how often it was seen is in its views)
+    // and what else the interaction holds on this side of it, by the kinds this list leaves out, for who may read the history (an impression is no place under anybody: how often it was seen is in its views)
     const side = k.shape === 'up' ? 'entity_out' : k.shape === 'down' ? 'entity_in' : '', restAsk = may(me, 'MayReadHistory') && side && !paging && !only ? counted(`SELECT l.type, count(*) AS n FROM mench.links l
       WHERE l.${side} = $1 AND l.type <> ALL($2) AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC`, [u.id, [...e.types, social.TYPE.seenEntity, social.TYPE.listedEntity]]).catch(() => null) : null;
     // with it, what private fields say of this entity: each by its name, never what it says
@@ -134,13 +134,13 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
-    // a page of a list: by id, newest first, going on from the last one shown; a list the ledger keeps in its own order goes on by position
+    // a page of a list: by id, newest first, going on from the last one shown; a list Mench keeps in its own order goes on by position
     const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
     const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
-    const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
+    const ORDER = k.byNum ? `ORDER BY ${listOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     await privateFields();
-    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : answersOf.plain(r.value).slice(0, 400);
+    const TIME = `(SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : answersOf.plain(r.value).slice(0, 400);
     const opens = await valueOpener(me), plainOf = r => NOISE.test(r.value || '') ? '' : String(r.value || '').slice(0, 400);
     // a private value this reader may read is shown, marked private; one they may not is said to be there, and kept back
     const valueOf = r => { const priv = !!r.value && hiddenValue(r), may = priv && opens(r);
@@ -154,7 +154,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       if (!any) out.intents = out.intents.map(c => c.limited && !c.granted && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, hidden: undefined } : c);
       out.intents = out.intents.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
     } else if (k.shape === 'entities') {
-      out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
+      out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.interactions c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
         .map(r => ({ id: String(r.id), uid: Number(r.uid), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
     } else if (k.shape === 'ideas') {
       const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${any ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
@@ -172,7 +172,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, ...valueOf(r) }));
     } else {                                                                         // up, down: the entities above this one, the entities under it
       // the time a follow began: a link written again to put it in order keeps the time of the first one
-      const SINCE = `(SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS time`;
+      const SINCE = `(SELECT c.time FROM mench.interactions c WHERE c.id = (SELECT min(f.id) FROM mench.interactions f WHERE f.type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS time`;
       const rows = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.creator, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.entities x WHERE x.id = l.entity_out) AS made FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', num: Number(r.num) || undefined, ...valueOf(r) }));      // (num: its place, as the link holds it)
     }

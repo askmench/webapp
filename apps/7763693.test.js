@@ -48,11 +48,11 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
     for (const [ns, who] of [['ns51.domaincontrol.com', 'GoDaddy'], ['dns1.registrar-servers.com', 'Namecheap'], ['ns-12.awsdns-01.com', 'Amazon Route 53'], ['ns-34.awsdns-04.co.uk', 'Amazon Route 53'], ['kim.ns.cloudflare.com', 'Cloudflare'], ['NS1.SQUARESPACEDNS.COM', 'Squarespace'], ['ns1085.ui-dns.biz', 'IONOS'], ['ns1.somewhere.net', undefined], ['cloudflare.com.example.net', undefined]]) assert.strictEqual((D.providerOf([ns]) || {}).name, who, ns);
     assert.strictEqual(D.providerOf([]), null);
   });
-  await test('what a new site starts with is what the ledger places under what it is for', () => {
+  await test('what a new site starts with is what Mench places under what it is for', () => {
     const kid = (id, born, value = '', kids = undefined) => ({ id, born, handle: 'Now' + id, name: 'Name ' + id, value, ...(kids ? { kids } : {}) });
     const got = D.kindsIn({ kids: [kid(1, 'sitekindsacommunity', '', [kid(10, 'feed'), kid(12, 'workspaces')]), kid(2, 'sitekindspropertymanagement', '', []), kid(3, 'sitekindsashop', '', [kid(13, 'orders')])] }, new Map([[1, new Set([11])], [2, new Set()]]));
     assert.deepStrictEqual(got.map(k => [k.key, k.name, k.apps.map(a => a.id), k.out]), [['community', 'Name 1', [10, 12], [11]], ['manager', 'Name 2', [], []], ['Now3', 'Name 3', [13], []]], 'a kind somebody placed there since goes by its handle');
-    assert.deepStrictEqual(D.kindsIn(null), [], 'a ledger that holds no such list');
+    assert.deepStrictEqual(D.kindsIn(null), [], 'a Mench that holds no such list');
   });
   await test('a host is one of a site\'s whole hosts, never a part of one', () => { assert.deepStrictEqual(D.hostsIn('MyBrand.com, shop.mybrand.com'), ['mybrand.com', 'shop.mybrand.com']); assert.ok(!D.hostsIn('mybrand.com').includes('brand.com')); });
   await test('its DNS is asked of the domain\'s own name servers, and one that is not registered is said to be', async () => {
@@ -66,7 +66,7 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
   });
   await test('the intent that names Domains is begun there: its button takes the address its reference has', () => {
     const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); assert.match(read('apps/6287.js'), /begins: stand\.begins\.has\(b\)/);
-    const [, rule] = /const begins = (.+);\n/.exec(read('apps/5736771.page.js')), to = p => { const a = new Function('p', 'LEDGER', 'opensTo', 'return ' + rule)({ nexts: [], ...p }, { appsOnIntent: { domains: { to: '/domains/{intent}', begins: true }, sheet: { to: '/sheet/{intent}' } } }, () => true); return a ? a.to : ''; };
+    const [, rule] = /const begins = (.+);\n/.exec(read('apps/5736771.page.js')), to = p => { const a = new Function('p', 'LEGEND', 'opensTo', 'return ' + rule)({ nexts: [], ...p }, { appsOnIntent: { domains: { to: '/domains/{intent}', begins: true }, sheet: { to: '/sheet/{intent}' } } }, () => true); return a ? a.to : ''; };
     assert.strictEqual(to({ known: ['@MENCH', '@Domains'] }), '/domains/{intent}'); assert.strictEqual(to({ known: ['@Domains'], nexts: [{}] }) + to({ known: ['@Domains'], closedNexts: 1 }), '', 'one that leads on is gone through first');
     assert.strictEqual(to({ known: ['@Sheet', '#Domains'] }), '', 'an app that only shows an intent begins nothing');
   });

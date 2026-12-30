@@ -1,5 +1,5 @@
 'use strict';
-/* The menus of the site, read from the ledger. What Mench is, in full: https://mench.com/about
+/* The menus of the site, read from Mench. What Mench is, in full: https://mench.com/about
 
    A menu (a bar, a row of tabs, the choices of a filter, the columns of a table, the states a thing can be in) is an entity,
    and what stands under it are its entries: the name of each is what it says, its cover the icon it wears, the first line of
@@ -9,16 +9,16 @@
    The code holds what it calls each choice, and nothing else of a menu: { the handle the menu was born with: { key: the
    handle that choice was born with } }. The page decides by the key and says the name (menuChoices, page/start.js). A
    choice with choices of its own is [its handle, { key: handle }]. `_` says what the page needs of a menu besides:
-     names   its choices are also looked up one by one, to name a state or a kind (menuSay): one taken out of the list on the
-             ledger leaves the menu, and what is still in that state keeps its name
+     names   its choices are also looked up one by one, to name a state or a kind (menuSay): one taken out of the list on
+             Mench leaves the menu, and what is still in that state keeps its name
      tips    the page says what each choice says of itself, so it is sent the page
      values  a choice the code has no key for goes by the value of the link that places it: "3 hours" by 3, "Mondays" by 1. So another one, placed there
-             on the ledger with a number, is offered with no change to the code. ", default" after it: the one that holds where nothing was chosen
+             on Mench with a number, is offered with no change to the code. ", default" after it: the one that holds where nothing was chosen
      all     its choices are whichever entities stand there, each by its number: the code knows none of them (the companies that keep a domain's DNS, the emoji offered first)
      server  it is no menu of a page but a rule the server keeps (inside.js): the page is not sent it
    An app's own menus are in apps/<its id>.menus.js; what stands here belongs to several apps, or to none. */
-const mench = require('./ledger');
-const fs = require('fs'), path = require('path'), { UNDER } = require('./ledgerorder'), { marked } = require('./numbers');
+const mench = require('./interactions');
+const fs = require('fs'), path = require('path'), { UNDER } = require('./listorder'), { marked } = require('./numbers');
 const low = h => String(h).toLowerCase(), N = Number;
 const MENUS = Object.assign({
   EmojiGroups: { _: 'names', 'Smileys & Emotion': 'EmojiGroupsSmileysEmotion', 'People & Body': 'EmojiGroupsPeopleBody', 'Animals & Nature': 'EmojiGroupsAnimalsNature',
@@ -60,9 +60,9 @@ const BARS = { NewNoteMenu: ['NewNoteAdd', 'NewNoteUpload', 'NewNoteToSource', '
   AICommandGroups: ['CommandsOfLength', 'CommandsOfStyle', 'CommandsOfThinking', 'CommandsOfCost', 'CommandsOfTools', 'CommandsOfSeveral', 'CommandsOfMore'] };
 // lists the page reads its own way, so the reading stops at them: long ones, or ones that differ from one member to the next
 const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces', 'Batch', 'CodeSandbox', 'AIBudgetAnswer', 'AIMaxModels'];
-const DEPTH = 3, WIDE = 60;                                  // how far under a menu the ledger is read, and how many entries of one list at the most
+const DEPTH = 3, WIDE = 60;                                  // how far under a menu Mench is read, and how many entries of one list at the most
 
-/* The apps with tabs, each with its row: a menu whose choices are apps, or parts of the app itself. What stands in one on the ledger decides what is a tab of what (apps/6287.js, page/start.js);
+/* The apps with tabs, each with its row: a menu whose choices are apps, or parts of the app itself. What stands in one on Mench decides what is a tab of what (apps/6287.js, page/start.js);
    where an app stands in two rows, the first named here is where its own address leads. The tabs of Apps and of Skills are parts of one page each, which counts them itself, so nothing else is placed there (WHOLE) */
 const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', tasks: 'TasksTabs', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', genieai: 'GenieAITabs', skill: 'SkillsTabs', apps: 'AppsTabs' }, WHOLE = ['skill', 'apps'];
 const TAKES = new Set(Object.entries(ROWS).filter(([app]) => !WHOLE.includes(app)).map(([, menu]) => low(menu))), TABBED = new Set(Object.values(ROWS).map(low));
@@ -76,20 +76,20 @@ for (const [menu, of] of Object.entries(BARS)) for (const h of [menu, ...of]) { 
 for (const h of STOPS) NAMED.add(low(h));
 const ROOTS = [...Object.keys(BARS), ...Object.keys(MENUS)], flags = menu => String((MENUS[menu] || {})._ || '').split(' ');
 
-/* The menus as the ledger holds them now: { the menu's handle as it was born, in lower case: node }.
+/* The menus as Mench holds them now: { the menu's handle as it was born, in lower case: node }.
      node = { k, key, id, handle, name, cover, about, kids }, `first` on the choice that holds where nothing was chosen, and `off` where the menu is one of names: its choices that are
      not in it now
    `k` is the handle the entity was born with where the code knows it, whatever it is called today, and '' for one somebody
-   placed there on the ledger. One question for all of them, and one more for the choices taken out.
+   placed there on Mench. One question for all of them, and one more for the choices taken out.
      q         asks the database (or the memory)
      idsOf     born.idsOf: the id of an entity by the handle it was born with
      include   the type that places an entity under another
-     apps      the apps whose page is said on the ledger (saidapp.js), by the number of their entity: one of them among the tabs of an app has the handle it was born with for a key
+     apps      the apps whose page is said on Mench (saidapp.js), by the number of their entity: one of them among the tabs of an app has the handle it was born with for a key
      tabs      the apps this code draws, in the same way: one placed in the row of tabs of another app is one of its tabs */
 async function tree(q, { idsOf, include, apps = new Map(), tabs = new Map() }) {
   const ids = await idsOf(q, [...NAMED]), keyOf = new Map(Object.entries(ids).map(([h, id]) => [N(id), h])), idOf = h => N(ids[low(h)]) || 0, some = list => [...list].map(idOf).filter(Boolean);
   const roots = some(ROOTS), stops = [...new Set([...some(STOPS), ...some([...NAMED].filter(h => !OWN.has(h)))])], at = new Map(), out = {};
-  // what stands under a menu or an entry of its own is read level by level. An entity the ledger held already and a menu holds
+  // what stands under a menu or an entry of its own is read level by level. An entity Mench held already and a menu holds
   // is a choice, and what stands under it is no part of the menu; what stands under one placed since is read one level further
   const rows = roots.length ? await q(`WITH RECURSIVE t(id, depth, pos, path, above, own, upown, value) AS (
       SELECT r.id, 0, 0::bigint, r.id::text, ''::text, true, true, NULL::text FROM unnest($1::bigint[]) AS r(id)
@@ -131,7 +131,7 @@ function wire(trees) {
   return out;
 }
 
-// The menus with no ledger to read them from (a test, a page drawn before the database answers): each name as its handle reads
+// The menus with no database to read them from (a test, a page drawn before the database answers): each name as its handle reads
 const words = (h, menu) => { const own = low(h).startsWith(low(menu)) && h.length > menu.length ? h.slice(menu.length) : h; return own.replace(/([a-z0-9])([A-Z])/g, '$1 $2'); };
 const plain = (menu, of, root = menu) => Object.entries(of).filter(([key]) => key !== '_').map(([key, v]) => { const [h, more] = Array.isArray(v) ? v : [v, null]; return { k: low(h), key, id: 0, handle: h, name: words(h, root), cover: '', about: '', kids: more ? plain(h, more, root) : [] }; });
 const plains = () => ({ ...Object.fromEntries(Object.entries(MENUS).map(([menu, of]) => [low(menu), { k: low(menu), id: 0, handle: menu, name: words(menu, ''), cover: '', about: '', kids: plain(menu, of), ...(flags(menu).includes('names') ? { off: [] } : {}) }])) });

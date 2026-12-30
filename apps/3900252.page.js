@@ -50,7 +50,7 @@
     const f = r.filters || { channels: [], connections: [], listings: [], patterns: [] }, q = rt.q, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
     const sel = (name, every, list, now) => '<select class="field" name="' + name + '" aria-label="' + every + '">' + opt('', every, !now) + list.map(x => opt(x.v, esc(x.label) + (x.n === undefined ? '' : ' (' + n(x.n) + ')'), low(now) === low(x.v))).join('') + '</select>';
     const now = rtScoreNow(q);
-    // the scores offered are the ledger's (@RatingsScore, menus.js), in groups: an entry with entries under it is a group
+    // the scores offered are Mench's (@RatingsScore, menus.js), in groups: an entry with entries under it is a group
     const kidsOf = e => (e.kids || []).filter(k => k.key !== undefined);
     const score = '<select class="field" name="score" aria-label="' + esc(W('RatingsScore')) + '">' + menuChoices('RatingsScore').map(e => kidsOf(e).length ? '<optgroup label="' + esc(e.name) + '">' + kidsOf(e).map(k => opt(k.key, esc(k.name), now === k.key)).join('') + '</optgroup>' : opt(e.key, esc(e.name), now === e.key)).join('') + '</select>'
       + (now === 'range' ? '<span class="rtrange"><input class="field" type="number" name="min" min="1" max="10" step="1" value="' + esc(q.min || '1') + '" aria-label="' + Hx('SayFromThisRating', "From this {rating}") + '"><span>' + Hx('SayTo81va', "to") + '</span><input class="field" type="number" name="max" min="1" max="10" step="1" value="' + esc(q.max || '10') + '" aria-label="' + Hx('SayToThisRating', "To this {rating}") + '"></span>' : '');
@@ -167,7 +167,7 @@
   }
   function rtTable(r) {
     const last = x => x.last ? rtDay(x.last) : '<span class="dim">–</span>', num$ = x => x.ratings ? n(x.ratings) : '<span class="dim">0</span>';
-    const num = { listings: 'num', ratings: 'num', average: 'num', latest: 'num' }, cell = v => '<td class="num">' + v + '</td>';      // the columns are the ledger's (menus.js), in the order of their list's followers
+    const num = { listings: 'num', ratings: 'num', average: 'num', latest: 'num' }, cell = v => '<td class="num">' + v + '</td>';      // the columns are Mench's (menus.js), in the order of their list's followers
     // a row leads to its ratings: the first tab, narrowed to it
     const to = (key, v, label) => '<a href="' + urlOf('channels') + '?' + new URLSearchParams({ [key]: v }) + '">' + esc(label) + '</a>';
     if (r.tab === 'connections') return '<div class="pftable rttab"><table><thead><tr>' + menuHeads('RatingsConnectionColumns', num) + '</tr></thead><tbody>'

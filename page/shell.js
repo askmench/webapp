@@ -2,10 +2,10 @@
   let appsOpen = '';                                         // an app the Apps page is to ask for as it opens (its address was typed with nothing to open on)
   // What an app opened on stood in a field of its address before every app said it the same way (appOn, page/start.js). A link that was written so still leads there, and
   // is shown as it is written now: each field, with what it holds, an entity (@) or an intent
-  const WAS = { tasks: { ws: '@', task: '' }, spaces: { space: '@' }, ledger: { entity: '@', intent: '' }, loops: { loop: '' }, payroll: { space: '@' }, geniebilling: { company: '@' }, mydata: { chat: '' }, distill: { of: '@' }, knowledgesources: { of: '@' }, domains: { from: '' }, agreements: { by: '@' }, pms: { add: '@' }, backgroundview: { job: '@' } };
+  const WAS = { tasks: { ws: '@', task: '' }, spaces: { space: '@' }, history: { entity: '@', intent: '' }, loops: { loop: '' }, payroll: { space: '@' }, geniebilling: { company: '@' }, mydata: { chat: '' }, distill: { of: '@' }, knowledgesources: { of: '@' }, domains: { from: '' }, agreements: { by: '@' }, pms: { add: '@' }, backgroundview: { job: '@' } };
   const WAS_TABS = new Set(['payroll']);                    // the apps that had tabs of their own, before they were one
   // The page of these stays the page it is, whichever entity or intent it is opened on: a list that shows another part of itself, or opens one of its lines
-  const STAYS = new Set(['tasks', 'spaces', 'ledger', 'expenses', 'payroll', 'geniebilling', 'mydata', 'backgroundview']);
+  const STAYS = new Set(['tasks', 'spaces', 'history', 'expenses', 'payroll', 'geniebilling', 'mydata', 'backgroundview']);
   function route() {
     const path = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '');
     const asks = new URLSearchParams(location.search), was = asks.get('team') || asks.get('project');      // a link written before Spaces had its name asks for a space by one of these
@@ -14,7 +14,7 @@
     if (path.startsWith('@')) return ['entity', path.slice(1)];
     const [first, ...behind] = path.split('/'), [second] = behind, spelled = '/' + first.toLowerCase();
     if (!second) for (const v of ['doc', 'slide', 'discover']) if (spelled === urlOf(v)) { appsOpen = APP_VIEWS[v]; return ['apps', '']; }      // a document is of an intent, and a walk begins at one: with none named, the Apps page asks which
-    const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle the ledger gives it
+    const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle Mench gives it
     if (app) {
       const on = behind.filter(Boolean), said = (asks.get('tab') || '').toLowerCase(), its = Object.keys(TAB_OF).filter(v => standsIn(v).includes(app)), goes = view => history.replaceState(null, '', (to => to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : ''))(appOn(view, on)) + location.hash);
       // one that is a tab of another, and no app by itself: the address it had leads to its tab, with what it was opened on and whatever else it said. The tabs Payroll has of its own are its views there, and
@@ -46,12 +46,12 @@
     return ['intent', first];
   }
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
-  // Every entry is an entity on the ledger, or an intent, and is named, drawn and addressed by it (menuDraw, below)
+  // Every entry is an entity on Mench, or an intent, and is named, drawn and addressed by it (menuDraw, below)
   /* The menu folds to its icons, and it stays as the reader left it on every page: open stays open and folded stays folded
      whichever entry is opened, Tasks and Messages among them. Only its own control changes it. A small screen shows it
      folded, or as the bar at the foot, whatever is kept. A member's is kept with them (@FoldedMenus, keeps.js), the same on every
      device; a visitor's in this browser. */
-  let chromeAt = '', chromeMenu = { drawn: false, fold: null, foot: null, now: [], std: [] };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
+  let chromeAt = '', chromeMenu = { drawn: false, fold: null, foot: null, now: [], std: [] };      // what Mench's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   let foldsHere = true;                                                    // whether this browser may still keep some from before they went with the member
@@ -83,7 +83,7 @@
   document.addEventListener('change', e => { const r = e.target; if (!r.matches || !r.matches('[data-dph="Appearance"] input[data-look]') || !r.checked) return; lookTry = r.dataset.look; lookSet(lookTry); });
   document.addEventListener('close', e => { if (lookTry === null || !e.target.matches || !e.target.matches('dialog')) return; lookTry = null; setTimeout(async () => { const r = await get('/api/me').catch(() => null); if (r) ME = r.entity; lookOwn(); }, 300); }, true);
   /* The header font, the body font and the size of the text: a member's choices in their profile, and where they made
-     none the site's own, each an option the ledger says how to draw (fonts.js). The server puts the reader's design in
+     none the site's own, each an option Mench says how to draw (fonts.js). The server puts the reader's design in
      the page as it sends it; this keeps the page in step when the member signs in or out, when a choice is saved here
      or anywhere else, and while one is tried in the editor before it is saved. */
   let designTry = null, designSeen = null, designAll = null;
@@ -108,8 +108,8 @@
   function designOwn() {
     const pick = k => (designTry && designTry[k]) || (ME && ME.design && ME.design[k]) || (SITE.design && SITE.design[k]) || null;
     designSet({ head: pick('head'), body: pick('body'), size: pick('size'), colors: (SITE.design && SITE.design.colors) || '' });
-    // a color changed on the ledger while this page is open: it takes the sheet of now, where the code of the site is still the one it runs
-    const now = document.querySelector('link[href^="/styles.css"]'), want = LEDGER.look && '/styles.css?v=' + LEDGER.look, code = h => h.split('=')[1].split('-')[0];
+    // a color changed on Mench while this page is open: it takes the sheet of now, where the code of the site is still the one it runs
+    const now = document.querySelector('link[href^="/styles.css"]'), want = LEGEND.look && '/styles.css?v=' + LEGEND.look, code = h => h.split('=')[1].split('-')[0];
     if (now && want && now.getAttribute('href') !== want && code(now.getAttribute('href')) === code(want)) { const l = now.cloneNode(); l.setAttribute('href', want); l.onload = () => now.remove(); now.after(l); }
   }
   // choosing a font or a size in the editor shows it at once; Save keeps it, and closing without saving puts the page back
@@ -125,7 +125,7 @@
   function tools() {
     let box = document.querySelector('.railtools');
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('memberbtn') || $('intentbtn')).after(box); }
-    // the control that folds the menu is an entry of the ledger's list too: its name and its picture are that entity's. A list without it has no fold, and the menu stays open
+    // the control that folds the menu is an entry of Mench's list too: its name and its picture are that entity's. A list without it has no fold, and the menu stays open
     const fe = chromeMenu.fold, none = (chromeMenu.drawn && !fe) || !$('nav').children.length;      // nor where the menu has no entry to fold (a visitor's on some sites)
     if (none && !railSlim()) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
@@ -231,9 +231,9 @@
   }
   function menuDraw(name) {
     skipLink();
-    /* The left menu is the ledger's: every entry of it, and every button around it, is an entity placed in a list there (leftmenu.js), so its entries, their order,
-       their names and their covers are changed there. The page holds no list of its own: a ledger without one has no menu. */
-    const listed = LEDGER.leftMenu || [], role = k => listed.filter(e => e.says && e.says[k]);
+    /* The left menu is Mench's: every entry of it, and every button around it, is an entity placed in a list there (leftmenu.js), so its entries, their order,
+       their names and their covers are changed there. The page holds no list of its own: a Mench without one has no menu. */
+    const listed = LEGEND.leftMenu || [], role = k => listed.filter(e => e.says && e.says[k]);
     const plain = e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot;
     const opens = e => !!e.page;                              // an app with a view of its own, which a menu can lead to: the server says which have one (hasView, server.js)
     // the open page: the entry that leads to its address (an app, a pin, the member's own profile), or to its app. An app that is open on
@@ -251,11 +251,11 @@
     const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.name.replace(/^#/, '') : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
     /* Which menu it is: the closest, with what the member pinned and sorted themselves over it. The server says it (leftmenu.js): theirs
        (ME.menu.list), else the site's (SITE.menu.list, the same for everybody, so what its reader is not shown is left out here), and where
-       there is neither, everyone's, which is the ledger's own list. An entry keeps what the ledger's list calls it here. Then the
+       there is neither, everyone's, which is Mench's own list. An entry keeps what Mench's list calls it here. Then the
        member's profile, last. */
     const theirs = (ME && ME.menu && ME.menu.list) || (SITE.menu && SITE.menu.list && SITE.menu.list.filter(a => (ME || !a.members) && opensTo(a))) || null;
     const menu = theirs ? theirs.map(o => { if (o.pin) return pinned(o); const known = listed.find(x => x.born === o.born); return entry({ ...o, key: known ? known.key : '', says: {} }); })
-      : listed.filter(e => plain(e) && opens(e) && (!!ME || !e.members)).map(entry), all = [...menu, ...(mine ? [mine] : [])];      // (a visitor is not shown one the ledger keeps for members)
+      : listed.filter(e => plain(e) && opens(e) && (!!ME || !e.members)).map(entry), all = [...menu, ...(mine ? [mine] : [])];      // (a visitor is not shown one Mench keeps for members)
     menuApps = new Set(menu.map(e => String((e[6] && !e[6].pin && e[6].born) || e[5] || '').toLowerCase()));
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
     // the lists at the foot that are drawn by code of their own: Who to Follow, for everybody, and AI Chats and Recently Created, for a signed-in member, on every page but the home page. Whether
@@ -304,7 +304,7 @@
     $('intentbtn').hidden = (!ME && name === 'login') || !big;
     document.body.classList.toggle('bare', (name === 'login' && !ME) || (name === 'gueststay' && (/^#S/.test(location.hash) || ['preview', 'back'].some(k => new URLSearchParams(location.search).has(k)))));      // the sign-in page stands alone, and so does the page of a stay as its guest sees it: no menu, no tabs
     let ub = $('memberbtn');                                   // the second button: a new entity, in a window
-    // The New Entity button is every signed-in member's. An app the ledger places under a superpower is its holders' alone.
+    // The New Entity button is every signed-in member's. An app Mench places under a superpower is its holders' alone.
     const second = button('admin'), makes = !!ME && !!second && opensTo(second);
     if (makes && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'memberbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newentity', ''); $('intentbtn').after(ub); }
     if (ub) { ub.hidden = !makes; if (second) { ub.innerHTML = coverIcon(second.cover, 'user') + '<span>' + esc(second.name) + '</span>'; ub.setAttribute('aria-label', second.name); ub.title = second.name + ' (U)'; } }          // on the sign-in page itself the button would lead nowhere new
@@ -318,7 +318,7 @@
   function backdrop(on) {
     const box = $('backdrop'), bg = SITE.background || '';
     document.body.classList.toggle('lit', on && !!bg);
-    document.body.classList.toggle('ink-dark', on && !!bg && SITE.ink === 'dark');     // a bright picture: the ledger says to write over it in black
+    document.body.classList.toggle('ink-dark', on && !!bg && SITE.ink === 'dark');     // a bright picture: Mench says to write over it in black
     railFit();                                               // over a picture the menu's entries scroll in a box of their own
     if (!box || !bg) return;
     let v = box.querySelector('video');

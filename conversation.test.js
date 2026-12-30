@@ -44,7 +44,7 @@ const own = body => talks.own(body, { quiet, says });
     assert.ok(!talks.fit(Array.from({ length: 30 }, (_, i) => intent(i, i % 2 ? 6600 : 180))).intents.some(x => x.short && x.words.length < 200));
   });
 
-  // The ledger's part, against a ledger of made-up rows: a question, its answer with two ideas, the second of which leads on to a step, and a reply to that idea
+  // Mench's part, against a Mench of made-up rows: a question, its answer with two ideas, the second of which leads on to a step, and a reply to that idea
   const intents = { 1: ['Q', 'Which countertop?\n@9', 100], 2: ['A', 'Quartz\n+#1\n#3\n#4\n@100 ' + SAID.asked, 9], 3: ['I1', 'Quartz outlasts\n@100 ' + SAID.asked, 9], 4: ['I2', 'Granite needs care\n#6\n@100 ' + SAID.asked, 9], 6: ['S', 'Seal it\nevery year', 9], 5: ['R', 'How much care?\n+#4', 100] };
   const q = shut => async (sql, args) => {
     if (/^WITH RECURSIVE up/.test(sql)) return args[0] === 5 ? [{ id: 4, how: 'answers' }, { id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : args[0] === 4 ? [{ id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : [];

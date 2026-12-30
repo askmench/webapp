@@ -2,7 +2,7 @@
 'use strict';
 /* What a link says without a type of its own. What Mench is, in full: https://mench.com/about
 
-   A type of link says how two things are connected, and there are few of them: the ones the ledger was born with, under the four
+   A type of link says how two things are connected, and there are few of them: the ones Mench was born with, under the four
    kinds (Follows, Views, Mentions, Ideas). What a link is about is said by an entity it names. So a setting, a state or a note
    needs an entity and never a type, and whoever renames that entity renames what is said.
 
@@ -19,7 +19,7 @@
                      link that places something says that it is not there
 
    What a member does with a press has the type that says it: Follow, Mute, Block, Vote Up, Vote Down, Save, Pin. */
-const { INCLUDE, BLOCK, VOID, LISTED_INTENT: LISTED } = require('./ids');
+const { INCLUDE, BLOCK, REMOVAL, LISTED_INTENT: LISTED } = require('./ids');
 
 /** `l` puts an intent on the list `list`, as SQL: `l` names a link, `list` is an id, a column or the place of a parameter
     @param {string} l @param {string | number} list */
@@ -40,13 +40,13 @@ const saysFor = (l, what, whom) => `((${onList(l, what)} AND ${l}.entity_in = ${
 const for$ = (l, type, what) => `${l}.type = ${type} AND ${l}.value = '@' || ${what} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
 /** does this value only name the entity a link is for? @param {any} value */
 const isRef = value => /^@\d+$/.test(String(value || ''));
-/** `c`, a chain, put an intent on one of the lists `lists`, whatever became of it since: as it is said now, or by a link that had the list as its
+/** `c`, an interaction, put an intent on one of the lists `lists`, whatever became of it since: as it is said now, or by a link that had the list as its
     type and was not written again since @param {string} c @param {string} lists */
-const wasPut = (c, lists) => `((${onLists(c, lists)}) OR (${c}.type = ANY(${lists}) AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${c}.id AND v.type = ${LISTED})))`;
+const wasPut = (c, lists) => `((${onLists(c, lists)}) OR (${c}.type = ANY(${lists}) AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = ${c}.id AND v.type = ${LISTED})))`;
 /** the list it put it on @param {string} c */
 const putOn = c => `CASE WHEN ${c}.type = ${LISTED} THEN ${c}.entity_out ELSE ${c}.type END`;
-/** the number by which a link came before or after others, `c` its chain: its own, or, where it only says anew what stood there, that of the first link that did. A link is written anew
-    at the moment it was written, or was given its type of today: no other names the chain whose place it takes at the very time of that one @param {string} c */
-const firstId = c => `coalesce((WITH RECURSIVE f AS (SELECT o.id, o.voids, o.type, o.time FROM mench.chains o WHERE o.id = ${c}.voids AND (o.type <> ${c}.type OR o.time = ${c}.time) AND o.type <> ${VOID}
-  UNION ALL SELECT o.id, o.voids, o.type, o.time FROM f JOIN mench.chains o ON o.id = f.voids AND (o.type <> f.type OR o.time = f.time) AND o.type <> ${VOID}) SELECT min(f.id) FROM f), ${c}.id)`;
+/** the number by which a link came before or after others, `c` its interaction: its own, or, where it only says anew what stood there, that of the first link that did. A link is written anew
+    at the moment it was written, or was given its type of today: no other names the interaction whose place it takes at the very time of that one @param {string} c */
+const firstId = c => `coalesce((WITH RECURSIVE f AS (SELECT o.id, o.replaces, o.type, o.time FROM mench.interactions o WHERE o.id = ${c}.replaces AND (o.type <> ${c}.type OR o.time = ${c}.time) AND o.type <> ${REMOVAL}
+  UNION ALL SELECT o.id, o.replaces, o.type, o.time FROM f JOIN mench.interactions o ON o.id = f.replaces AND (o.type <> f.type OR o.time = f.time) AND o.type <> ${REMOVAL}) SELECT min(f.id) FROM f), ${c}.id)`;
 module.exports = { onList, onLists, saysOf, saysAnyOf, leftOut, saysFor, for$, isRef, wasPut, putOn, firstId };

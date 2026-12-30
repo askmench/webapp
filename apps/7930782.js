@@ -1,17 +1,17 @@
 // App 7930782 on mench.com: Reconciliation (@Reconciliation): which past reservations were paid out, by which transaction, and which were not. A tab of Financials.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* What belongs together, and when money is due, is worked out in apps/7930782.match.js. Here it is read from the ledger and written on it.
+/* What belongs together, and when money is due, is worked out in apps/7930782.match.js. Here it is read from Mench and written on it.
 
    The money comes from the connections that bring in @PMSTransactions: a spreadsheet at Google Drive (apps/20144.js), a bank through Plaid (apps/7930792.js), the payments guests made through Stripe
    (apps/20326.js). When it is due, and where it comes in, is said by rules, each an intent that references @PayoutRules (rules.js), whose terms are the entities of @PayoutTerms. Who paid a deposit is
    said by the skill #KnowWhatABankStatementSays (apps/7930782.words.js).
 
-   On the ledger, each an Include link of the member who did it:
+   On Mench, each an Include link of the member who did it:
 
      a transaction -> a reservation        that money is for that stay. Its value names how it was matched, an entity of @ReconciledBy: by the reservation ID, by amount and date, together with others, in parts,
                                            by hand, or by hand with the difference accepted. One that names @ReconciledApart says the opposite: the two were taken apart, and are not matched by themselves again.
-                                           No amount is on it: what is tied together is weighed as the ledger has it now, so a payout that changes since shows
+                                           No amount is on it: what is tied together is weighed as Mench has it now, so a payout that changes since shows
      @ReconcileSettled -> a reservation    settled without a transaction, with the reason as its value
      @TransactionSetAside -> a transaction it is for no reservation, with the reason
      @ReconcileSince -> a connection       from which day on the stays it brought in are reconciled. Where nobody says it, from the first day there is money on file
@@ -20,9 +20,9 @@
    A stay is counted once its money should have come through a source that is connected, in days that source has money for. The main number is how many of those are reconciled.
 
    Who: whoever may change the settings of a listing, as in Arbitrage (settable, portfolio.js), and of a bank whoever made the connection to it or runs a space it is shared with. */
-const mench = require('../ledger'), together = require('../together'), rules = require('../rules'), often = require('../often'), M = require('./7930782.match'), bank = require('./7930782.words'), MENU = require('./7930782.menus'), { dayNo, dayOf } = require('./7930787.pace');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID } = require('../ids');
+const mench = require('../interactions'), together = require('../together'), rules = require('../rules'), often = require('../often'), M = require('./7930782.match'), bank = require('./7930782.words'), MENU = require('./7930782.menus'), { dayNo, dayOf } = require('./7930787.pace');
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
+const { INCLUDE, REMOVAL } = require('../ids');
 const N = Number, low = s => String(s ?? '').toLowerCase().replace(/^[@#]/, ''), line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
 const SAYS = require('../numbers')({ late: 'DaysAPayoutMayBeLate', most: 'ReservationsAddedUpAtMost', chance: 'PercentASumMayBeByChance', offers: 'TransactionsOfferedAtOnce', rows: 'ReconciliationsOnAPage', again: 'MatchesAnHour' });
 const listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_'), BOTH = new Set(['bank', 'stripe']);
@@ -71,7 +71,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   }
   // from which day on the stays these connections brought in are reconciled: the newest anybody said, 0 where nobody did
   async function sinceOf(at, conns) { const [r] = conns.length ? await mench.links(q, { entity_in: at.since, entity_out: conns, type: INCLUDE, alone: true }, 'value', 'id + 0 DESC', 1) : []; return r && /^\d{4}-\d{2}-\d{2}$/.test(r.value || '') ? dayNo(r.value) : 0; }
-  // what fits now and is not on the ledger yet
+  // what fits now and is not on Mench yet
   const fits = all => M.match({ stays: all.stays.filter(s => !all.settled.has(s.id)).map(s => ({ ...s, got: !s.state ? 0 : s.state.state === 'done' || s.state.with.length ? s.due : s.state.came })), pays: all.pays.filter(p => p.state !== 'aside'), apart: all.apart, known: known(all), most: SAYS.most, chance: SAYS.chance });
   const known = all => all.ties.map(t => ({ pay: all.P.get(t.pay), stay: all.S.get(t.stay) })).filter(t => t.pay && t.stay);
 
@@ -87,7 +87,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   const asked = (all, f) => { const has = words(f.q), genie = f.genie ?? 'on'; return s => (!genie || (genie === 'on') === !s.l.off) && (!f.pms || (f.pms === 'active') === !s.l.inactive) && (!f.month || (s.by !== null && dayOf(s.by).slice(0, 7) === f.month)) && (!has.length || (h => has.every(w => h.includes(w)))(low([s.code, s.l.t, s.name, (s.due / 100).toFixed(2)].join(' ')))); };
   const ORDER = { oldest: (a, b) => (a.by ?? a.a) - (b.by ?? b.a) || a.id - b.id, newest: (a, b) => (b.by ?? b.a) - (a.by ?? a.a) || b.id - a.id, largest: (a, b) => b.due - a.due || a.id - b.id };
 
-  // the connectors money can be read from, as the ledger says each: [{ born, h, name, cover, about, own: how many of these connections are the member's }]
+  // the connectors money can be read from, as Mench says each: [{ born, h, name, cover, about, own: how many of these connections are the member's }]
   async function connectors(all) {
     const list = pms.bringing('PMSTransactions'), at = await born.idsOf(q, list), rows = await mench.entities(q, { id: Object.values(at) }, 'id, handle, name, cover, bio');
     return list.map(b => ({ b, u: rows.find(r => N(r.id) === N(at[low(b)])) })).filter(x => x.u).map(({ b, u }) => ({ born: low(b), h: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0], n: all.sources.filter(c => c.adapter && low(c.adapter.born) === low(b)).length })).sort((a, b) => a.name.localeCompare(b.name));
@@ -143,10 +143,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   }
 
   /* ---------- what is written ---------- */
-  // each as this file says it: { a, b, v }, a link from one to the other, or { voids }, one that is taken back
-  const write = async (site, me, list) => { for (let i = 0; i < list.length; i += 500) await together(pool, run => mench.writeAll(run, site.id, me.id, list.slice(i, i + 500).map(c => ({ type: c.b ? INCLUDE : VOID, entity_in: c.a, entity_out: c.b, value: c.v, voids: c.voids })))); };
-  // the chains that tie two, or take them apart: whatever was said of the pair before gives way
-  const says = (all, at, pay, stay, how) => [...(all.pairs.get(pay + ' ' + stay) || []).map(t => ({ voids: t.id })), ...(how ? [{ a: pay, b: stay, v: at.way[how] }] : [])];
+  // each as this file says it: { a, b, v }, a link from one to the other, or { replaces }, one that is taken back
+  const write = async (site, me, list) => { for (let i = 0; i < list.length; i += 500) await together(pool, run => mench.writeAll(run, site.id, me.id, list.slice(i, i + 500).map(c => ({ type: c.b ? INCLUDE : REMOVAL, entity_in: c.a, entity_out: c.b, value: c.v, replaces: c.replaces })))); };
+  // the interactions that tie two, or take them apart: whatever was said of the pair before gives way
+  const says = (all, at, pay, stay, how) => [...(all.pairs.get(pay + ' ' + stay) || []).map(t => ({ replaces: t.id })), ...(how ? [{ a: pay, b: stay, v: at.way[how] }] : [])];
 
   /* Everything that fits beyond doubt is matched: when the page is opened, when its button is pressed, and whenever a connection has read its transactions (@WhenTransactionsAreRead). One run at a time for a
      member. { ties, stays } */
@@ -175,7 +175,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   async function act(site, me, body = {}) {
     signedIn(me); const many = v => [].concat(v ?? []).slice(0, 200), note = line(body.note).slice(0, 300);
     if (body.do === 'match') { if (!working.has(me.id) && !asks(me.id)) throw new pub.Say(Sx('SayTheyWereMatchedAMomentAgoTryAgainLater1bss', "They were matched a moment ago. Try again later")); const r = await matchAll(site, me); return { ok: true, ...r }; }
-    const { at, all } = await whole(me), marked = (map, id) => (map.has(id) ? [{ voids: map.get(id).id }] : []);
+    const { at, all } = await whole(me), marked = (map, id) => (map.has(id) ? [{ replaces: map.get(id).id }] : []);
     if (body.do === 'tie') {
       const pays = many(body.pays).map(h => payAt(all, h)), stays = many(body.stays).map(h => stayAt(all, h)); if (!pays.length || !stays.length) throw new pub.Say(Sx('SayChooseWhatBelongsTogetherFirst', "Choose what belongs together first"));
       const curs = M.currencies(known(all)), cur = p => p.cur || curs.get(p.acct), odd = pays.find(p => stays.some(s => cur(p) && s.cur && cur(p) !== s.cur)); if (odd) throw new pub.Say(Sx('SayThatTransactionIsInAndTheReservationIn4e8p', "That transaction is in {}, and the {reservation} in {}", cur(odd), stays.find(s => s.cur !== cur(odd)).cur));
@@ -189,14 +189,14 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
       await write(site, me, its.flatMap(t => says(all, at, t.pay, t.stay, 'apart'))); return { ok: true, ties: its.length };
     }
     if (body.do === 'accept') {
-      const want = new Set(many(body.pays).map(low)), its = fits(all).near.filter(x => want.has(low(x.pay.h))), chains = its.flatMap(x => x.stays.flatMap(s => says(all, at, x.pay.id, s.id, 'hand'))); await write(site, me, chains); return { ok: true, stays: sum(its, x => x.stays.length) };
+      const want = new Set(many(body.pays).map(low)), its = fits(all).near.filter(x => want.has(low(x.pay.h))), interactions = its.flatMap(x => x.stays.flatMap(s => says(all, at, x.pay.id, s.id, 'hand'))); await write(site, me, interactions); return { ok: true, stays: sum(its, x => x.stays.length) };
     }
     if (body.do === 'settle' || body.do === 'unsettle') { const s = stayAt(all, body.stay), on = body.do === 'settle'; if (on && !note) throw new pub.Say(Sx('SaySayHowItWasSettled', "Say how it was settled")); await write(site, me, [...marked(all.settled, s.id), ...(on ? [{ a: at.settled, b: s.id, v: note }] : [])]); return { ok: true }; }
     if (body.do === 'aside' || body.do === 'back') { const p = payAt(all, body.pay), on = body.do === 'aside'; if (on && p.stays.length) throw new pub.Say(Sx('SayItIsMatchedToAReservationTakeThemApartFirst1q9s', "It is matched to {a reservation}. Take them apart first")); await write(site, me, [...marked(all.aside, p.id), ...(on ? [{ a: at.aside, b: p.id, v: note || '-' }] : [])]); return { ok: true }; }
     if (body.do === 'since') {
       const v = String(body.value ?? '').trim(); if (v && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(dayNo(v)))) throw new pub.Say(Sx('SayThatIsNotADay', "That is not a day")); const conns = [...new Set([...all.conns.values()].flat())];
       const had = conns.length ? await mench.links(q, { entity_in: at.since, entity_out: conns, type: INCLUDE, alone: true }, 'id', 'id') : [];
-      await write(site, me, [...had.map(r => ({ voids: N(r.id) })), ...(v ? conns.map(id => ({ a: at.since, b: id, v })) : [])]); return { ok: true };
+      await write(site, me, [...had.map(r => ({ replaces: N(r.id) })), ...(v ? conns.map(id => ({ a: at.since, b: id, v })) : [])]); return { ok: true };
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }

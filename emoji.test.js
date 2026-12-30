@@ -24,8 +24,8 @@ const LINES = `# group: Smileys & Emotion
 // a list long enough to be Unicode's: the lines above, and a thousand made up in Objects
 const LONG = LINES + '# group: Objects\n' + Array.from({ length: 1000 }, (_, i) => (0x20000 + i).toString(16).toUpperCase() + ' ; fully-qualified # ' + String.fromCodePoint(0x20000 + i) + ' E1.0 thing ' + i).join('\n');
 const GROUPS = Object.entries(MENUS.EmojiGroups).filter(([k]) => k !== '_').map(([key, h], i) => ({ key, h: h.toLowerCase(), id: 100 + i }));
-// a ledger of its own: what stands under each group, and every handle it ever held
-function ledger(held = [], ever = []) {
+// a Mench of its own: what stands under each group, and every handle it ever held
+function listed(held = [], ever = []) {
   const w = { links: held, ever: new Set([...ever, ...held.map(l => l.handle)].map(h => '@' + h.toLowerCase())), asked: [] };
   w.take = o => { for (const e of o.entities) { w.ever.add('@' + e.handle.toLowerCase()); const [at, num, edition] = e.under[0]; w.links.push({ at: GROUPS.find(g => g.h === at.toLowerCase()).id, num, edition, cover: e.cover, name: e.name, bio: e.bio, handle: e.handle }); } };
   w.q = async (sql, args) => /LEFT JOIN mench\.entities u ON u\.id = c\.id/.test(sql) ? GROUPS.filter(g => args[0].includes('@' + g.h)).map(g => ({ born: g.h, id: g.id, live: true }))
@@ -43,23 +43,23 @@ function ledger(held = [], ever = []) {
     assert.deepStrictEqual(places([{}, {}, {}]), [100, 200, 300]); assert.deepStrictEqual(places([{ num: 100 }, {}, {}, {}, { num: 200 }, {}]), [100, 125, 150, 175, 200, 300]); assert.deepStrictEqual(places([{}, { num: 100 }]), [50, 100]);
     assert.deepStrictEqual(places([{ num: 100 }, {}, { num: 101 }]), [100, 101, 101], 'and beside the next where there is no room');
   });
-  await test('a ledger that holds none is given all of them, each under its group with its words; and the day after nothing is written, and only the list is read', async () => {
-    const w = ledger(), added = await w.look({ site: { id: 1 }, creator: 7 }); assert.strictEqual(added.length, 1006); assert.strictEqual(writes.length, 5, 'group by group'); assert.ok(writes.every(o => o.domain === 1 && o.creator === 7));
+  await test('a Mench that holds none is given all of them, each under its group with its words; and the day after nothing is written, and only the list is read', async () => {
+    const w = listed(), added = await w.look({ site: { id: 1 }, creator: 7 }); assert.strictEqual(added.length, 1006); assert.strictEqual(writes.length, 5, 'group by group'); assert.ok(writes.every(o => o.domain === 1 && o.creator === 7));
     const smile = w.links.find(l => l.cover === '☺️'); assert.deepStrictEqual([smile.name, smile.num, smile.edition, smile.handle], ['Smiling face', 300, '0.6', 'EmojiSmilingFace']); assert.ok(/^relaxed/.test(smile.bio));
     w.asked.length = 0; writes.length = 0; assert.deepStrictEqual(await w.look({ site: { id: 1 }, creator: 7 }), []); assert.strictEqual(writes.length, 0); assert.strictEqual(w.asked.length, 1);
     const all = JSON.parse(await w.json()); assert.deepStrictEqual(all.map(g => [g.g, g.e.length]), [['Smileys & Emotion', 3], ['People & Body', 1], ['Symbols', 1], ['Flags', 1]], 'what is no emoji is not offered'); assert.deepStrictEqual(all[0].e[1], ['🫫', 'Cracking face', 'breaking', '18.0']);
   });
-  await test('the new one of a new edition is written, where it belongs; one that was taken out on the ledger stays out', async () => {
-    const w = ledger(); await w.look({ site: { id: 1 } }); w.links = w.links.filter(l => l.cover !== '👋' && l.cover !== '🫫'); w.ever.delete('@emojicrackingface'); writes.length = 0;
+  await test('the new one of a new edition is written, where it belongs; one that was taken out on Mench stays out', async () => {
+    const w = listed(); await w.look({ site: { id: 1 } }); w.links = w.links.filter(l => l.cover !== '👋' && l.cover !== '🫫'); w.ever.delete('@emojicrackingface'); writes.length = 0;
     assert.deepStrictEqual(await w.look({ site: { id: 1 } }), [{ emoji: '🫫', name: 'cracking face' }]); assert.deepStrictEqual(writes.map(o => o.entities.map(e => [e.handle, e.under])), [[['EmojiCrackingFace', [['EmojiGroupsSmileysEmotion', 200, '18.0']]]]]);
     writes.length = 0; assert.deepStrictEqual(await w.look({ site: { id: 1 } }), []); assert.strictEqual(writes.length, 0);
   });
   await test('a list that cannot be read, or is not whole, writes nothing and says so', async () => {
-    const w = ledger(); w.down = 503; await assert.rejects(() => w.look({ site: { id: 1 } }), /www\.unicode\.org answered 503/); w.down = 0; w.fetch = null;
+    const w = listed(); w.down = 503; await assert.rejects(() => w.look({ site: { id: 1 } }), /www\.unicode\.org answered 503/); w.down = 0; w.fetch = null;
     await assert.rejects(() => emojiOf({ q: w.q, pool: {}, fetch: async () => ({ ok: true, text: async () => LINES }) }).look({ site: { id: 1 } }), /the list holds 6 emoji/); assert.strictEqual(writes.length, 0);
   });
   await test('what is placed in a group and is no emoji, or could be read as HTML, is not sent', async () => {
-    const w = ledger([['far fa-house', 'a'], ['https://x.org/a.png', 'b'], ['<b>😀</b>', 'c'], ['🏠', 'EmojiHouse']].map(([cover, handle], i) => ({ at: 100, num: i + 1, edition: '1.0', cover, name: 'House', bio: 'Home, Building', handle })));
+    const w = listed([['far fa-house', 'a'], ['https://x.org/a.png', 'b'], ['<b>😀</b>', 'c'], ['🏠', 'EmojiHouse']].map(([cover, handle], i) => ({ at: 100, num: i + 1, edition: '1.0', cover, name: 'House', bio: 'Home, Building', handle })));
     assert.deepStrictEqual(JSON.parse(await w.json()), [{ g: 'Smileys & Emotion', e: [['🏠', 'House', 'home building', '1.0']] }]);
   });
   console.log('emoji: ' + passed + ' tests passed');

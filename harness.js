@@ -1,8 +1,7 @@
-// The harness: what makes Mench a place to run any AI well, kept wholly in the Mench protocol. "Follow the Mench protocol
-// strictly by only adding entities and intents to the Mench chain and linking between these entities and intents... make sure that
-// everything is translated to dynamic profiles and properly kept on-chain."
+// The harness: what makes Mench a place to run any AI well, kept wholly in the Mench protocol: nothing
+// is added but entities, intents and the links between them, and everything is a dynamic profile, kept on Mench.
 //
-// So nothing here is a table or a setting of the server. Everything below is an entity on the ledger, found by the handle it
+// So nothing here is a table or a setting of the server. Everything below is an entity on Mench, found by the handle it
 // was born with, and an administrator may rename, reorder or take it away:
 //
 //   @Auto                   an entity under @AIApps. An intent that references it is answered by one model, chosen by fixed
@@ -59,18 +58,17 @@
 // Each is a fixed test. The answer says what a mask did; an intent that was stopped stands on the list @FailedAnswer, and the
 // value of that link names the field that stopped it.
 'use strict';
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerRoom: {} });      // what a model is told, as the ledger has it
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerRoom: {} });      // what a model is told, as Mench has it
 const numbers = require('./numbers'), { made: kept } = require('./memory'), { tree, lists } = require('./entities'), { INCLUDE, DATA_SINGLE } = require('./ids');
 
 
 // The limits on one AI app and on one model. A member may set one for any app or model, so neither is a field of the profile:
 // each is said of the member (listed.js), the app or the model its number and the most its answers may cost in any 30 days its value,
-// in US dollars at list price. A new one voids the one before; voided, there is no limit. Private, as a draft is.
-// Six more: "Every time you have done this assignment of a logic to a keyword or a phrase without indicating it as a Mench entity
-// ... create new entities to identify that logic, to synchronize the backend code and logic with the frontend chain through Mench
-// entities". Each stands where a test on the words of an intent stood until that day. The tests are gone (apps/5705432.js, server.js
+// in US dollars at list price. A new one replaces the one before; taken back, there is no limit. Private, as a draft is.
+// Six more. No keyword and no phrase decides anything: where one did, an entity says it, so that what the code does and what a page
+// shows go by the same entity of Mench. Each stands where a test on the words of an intent stood until that day. The tests are gone (apps/5705432.js, server.js
 // loopBrief): the reference asks, and nothing else does.
 //   @DeepThinking, @QuickAnswer            how heavy @Auto takes an intent to be. Words such as analyze or translate decided it
 //   @WebSearch, @MakePicture, @MakeVideo   what the model @Auto chooses must be able to do. Words such as latest or draw decided it
@@ -89,9 +87,9 @@ const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lo
 // later asking is told. So an intent asked of forty-four models, done in ten steps or ranked by every version is counted
 // once, and either all of what it sets off may be asked or none of it.
 const turn = take => { let got = null; return () => (got === null ? (got = !!take()) : got); };
-// Turns. An intent asked of every model version has some forty answers read the ledger at one moment and, as they come back,
+// Turns. An intent asked of every model version has some forty answers read Mench at one moment and, as they come back,
 // write a hundred intents and more at another. All of it went through the eight connections the pages read through, so for
-// about a minute pages waited. What many answers do to the ledger at once is done by a few at a time, in the order they
+// about a minute pages waited. What many answers do to Mench at once is done by a few at a time, in the order they
 // came. `most` hold a turn; the rest wait in line. take() resolves with what gives the turn back (giving twice counts
 // once); run(work) takes a turn for one piece of work and gives it back however the work ends. Waiting for a model holds
 // no turn: only reading and writing do (ai.js).
@@ -110,15 +108,15 @@ const turns = most => {
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
 const pct = share => Math.round(share * 100) + '%';
 // the test that weighed the intent, as a sentence (route.weigh)
-// (the name a command was born with, where the ledger's own name for it today was not handed along)
+// (the name a command was born with, where Mench's own name for it today was not handed along)
 const weightSays = (w, tree) => ({
   deep: Sx('SayTheIntentIsHeavyItReferences08ov', "The {intent} is heavy: it references {}.", plainName(w.by || 'DeepThinking')), quick: Sx('SayTheIntentIsLightItReferences5dt5', "The {intent} is light: it references {}.", plainName(w.by || 'QuickAnswer')),
   acts: Sx('SayTheIntentIsHeavyItActsThroughAConnection9zgz', "The {intent} is heavy: it acts through {a connection}."), tree: Sx('SayTheIntentIsHeavyItStartsATreeOfIntents0fdv', "The {intent} is heavy: it starts a tree of {} {intents}.", tree), long: Sx('SayTheIntentIsHeavyItIsLong2a58', "The {intent} is heavy: it is long."),
   video: Sx('SayTheIntentIsHeavyItShowsAVideo84e1', "The {intent} is heavy: it shows a video."), code: Sx('SayTheIntentIsHeavyItHoldsCode7cbf', "The {intent} is heavy: it holds code."),
   short: Sx('SayTheIntentIsLightItIsShort38fd', "The {intent} is light: it is short.") })[w.why] || Sx('SayTheIntentIsOfStandardWeight60p6', "The {intent} is of standard weight.");
 const needSays = kept => kept.map(k => ({ video: Sx('SayWatchesVideo5pah', "watches video"), films: Sx('SayMakesVideo9sxv', "makes video"), draws: Sx('SayMakesPictures1shz', "makes pictures"), web: Sx('SaySearchesTheWeb84zs', "searches the web"), code: Sx('SayRunsCode0y9g', "runs code") })[k]).filter(Boolean);
-// Why @Auto chose this model: a line or two, with nothing in it an intent would read as a reference. `label`: what the
-// ledger calls the member's choice of routing at this moment (the option's name, which is its to change).
+// Why @Auto chose this model: a line or two, with nothing in it an intent would read as a reference. `label`: what
+// Mench calls the member's choice of routing at this moment (the option's name, which is its to change).
 function autoSays(r, w, name, tree, label) {
   const cost = r.cost === null || r.cost === undefined ? '' : ' ' + Sx('SayAboutForThisAnswer9j8t', "About {} for this answer.", money(r.cost)), can = needSays(r.kept);
   const narrowed = (can.length ? ' ' + Sx('SayKeptToTheModelsThatCanDoWhatTheIntentNeeds33o0', "Kept to the {models} that can do what the {intent} needs: {}.", can.join(', ')) : '')
@@ -136,7 +134,7 @@ function autoSays(r, w, name, tree, label) {
 }
 // what the answer stands in for, and why the first did not answer
 const TROUBLE = t => t === 'credit' ? Sx('SayWasOutOfCredit2dld', "was out of credit") : t === 'busy' ? Sx('SayWasTakingNoMoreRequests082q', "was taking no more requests") : t === 'key' ? Sx('SayDidNotAcceptItsKey00pm', "did not accept its key") : Sx('SayDidNotAnswer9isv', "did not answer");
-// Guardrails (guard.js): what a rule that stopped or changed something says. `field` is the rule's name as the ledger has it.
+// Guardrails (guard.js): what a rule that stopped or changed something says. `field` is the rule's name as Mench has it.
 const plainName = t => String(t ?? '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim();
 const neverSays = (who, word, field) => Sx('SayNotSentToTheIntentOrOneItAnswersOrLeadsToHol4xp2', "Not sent to {}: the {intent}, or one it answers or leads to, holds “{}”, and {} in your {profile} says such {an intent} is sent to no {AI model}.", plainName(who), plainName(word).slice(0, 80), plainName(field)).slice(0, 400);
 const capSays = (who, cost, cap, field, inIntent) => (inIntent ? Sx('SayNotAskedOfThisAnswerIsTakenToCostAboutMoreTh4rrf', "Not asked of {}: this answer is taken to cost about {}, more than the {} this {intent} allows for one answer ({}).", plainName(who), money(cost), money(cap), plainName(field)) : Sx('SayNotAskedOfThisAnswerIsTakenToCostAboutMoreTh33xw', "Not asked of {}: this answer is taken to cost about {}, more than the {} that {} in your {profile} allows for one answer.", plainName(who), money(cost), money(cap), plainName(field))).slice(0, 400);
@@ -181,10 +179,10 @@ const batchSays = (who, share, ms) => Sx('SayAnsweredThroughTheBatchServiceOfAtO
 // what a member is told of a batch: sent, and what became of one that did not come back
 const sentSays = who => Sx('SaySentToTheBatchServiceOfTheAnswerIsWrittenWhe8kgo', "Sent to the {batch} service of {}. The answer is written when the {batch} comes back: most often within the hour, always within a day", who);
 const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeBackWithinADaySoItWa81tp', "The {batch} sent to {} did not come back within a day, so it was let go. Ask again", who) : why === 'gone' ? Sx('SayTheConnectionThatSentABatchToIsNoLongerThere6pb7', "The {connection} that sent {a batch} to {} is no longer there, so its answer was not fetched", who) : Sx('SayTheBatchSentToCameBackWithoutAnAnswerAskAgai29ki', "The {batch} sent to {} came back without an answer. Ask again", who);
-// what a member is told when nothing is asked. `profile`: what the ledger calls @AIHarness at this moment
-// (`profile`: what the ledger calls AI Settings, where the budget is raised)
+// what a member is told when nothing is asked. `profile`: what Mench calls @AIHarness at this moment
+// (`profile`: what Mench calls AI Settings, where the budget is raised)
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1g3o', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget on {}", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || Sx('SayAISettings4fwe', "{AI Settings}"));
-// one app or one model past the limit its member set on it (AI Settings): it is not asked. `what`: its name; `field`: the limit's name on the ledger
+// one app or one model past the limit its member set on it (AI Settings): it is not asked. `what`: its name; `field`: the limit's name on Mench
 const limitSays = (what, spent, cap, field) => Sx('SayNotAskedOfItHasCostInTheLast30DaysPastTheLim031l', "Not asked of {}: it has cost {} in the last 30 days, past the limit of {} you set on it ({}).", plainName(what), money(spent), money(cap), plainName(field)).slice(0, 300);
 // a spend alert (AI Settings): the subject and the lines of the email. `rows`: [{ what, share, spent, cap, which }] passed by one answer
 const alertTitle = rows => Sx('SayYourAISpendingHasPassedOf3xv2', "Your AI spending has passed {} of {}", pct(rows[0].share), plainName(rows[0].what)).slice(0, 150);
@@ -218,7 +216,7 @@ const quietWrong = (value, name) => { const zone = (/\s([A-Za-z][A-Za-z0-9_+\-/]
    says last. A budget for a day, a week or a month, what happens when one is spent, who may ask, the quiet hours and the
    guardrails are not among them: they hold whatever an intent says. An intent written through a key or by an agent may only ask
    for less than its member allows: a lower cost, fewer models, less through a connection, fewer pictures.
-   Which settings one intent may say for itself, and which of them an agent may only lower, are two lists on the ledger (LISTS). A setting
+   Which settings one intent may say for itself, and which of them an agent may only lower, are two lists on Mench (LISTS). A setting
    placed in the first is one an intent may say from then on, and one taken off is its member's alone. One that stands under @DataSingleChoice
    is a choice, and what stands under it are its choices in their order. Any other is an amount: what stands under it are the members who set one.
      TWINS      two commands older than the setting they are: Deep Thinking is High, Quick Answer is Low */
@@ -235,7 +233,7 @@ const made = (/** @type {(Said & { kids?: Said[] })[]} */ one, /** @type {Said[]
   return { of, amounts, less: new Set(less.map(f => f.born)), ids };
 };
 let MAY = made([], []);
-/** Read both lists, or take them as they are kept: asked of the database again only once a chain changed one of them. @param {Mench.Query} q */
+/** Read both lists, or take them as they are kept: asked of the database again only once an interaction changed one of them. @param {Mench.Query} q */
 const look = async q => { MAY = await kept('what one intent may set', async () => {
   const [one, less] = (await Promise.all([tree(q, LISTS.one), tree(q, LISTS.less)])).map(l => /** @type {(Said & { id: number })[]} */ (l ? l.kids : []));
   const single = one.length ? (await mench.links(q, { entity_in: DATA_SINGLE, type: INCLUDE, entity_out: one.map(f => f.id), alone: true }, 'l.entity_out AS id')).map(r => Number(r.id)) : [], choices = await lists(q, single);
@@ -296,7 +294,7 @@ const retries = got => !!got && !!got.error && (got.trouble === 'busy' || (!got.
 const WHY = require('./named')({ ...require('./menus').births('AIAnswerTroubles'), againloop: 'AnswerAskedAgainByItsLoop', trial: 'AnswerOfATrial', lent: 'AnswerOnASharedKey',
   ...Object.fromEntries([BORN.answerCap, BORN.spent, BORN.appBudget, BORN.modelBudget, BORN.askedBy, BORN.quiet, 'aineversend', 'aineveranswer', 'aiagentbudget'].map(b => [b, b])) });
 /* What a @FailedAnswer link says, in its value: what stopped it, the model ("-" for none), and, where its service had begun, what that took: the tokens read, the tokens
-   written, and what they cost in US dollars ("-" where the ledger has no price for that model). `took`: { input, output, cost }. */
+   written, and what they cost in US dollars ("-" where Mench has no price for that model). `took`: { input, output, cost }. */
 const stopSays = (model, kind, took = null) => WHY.say(WHY.keys().includes(kind) ? kind : 'error', String(model || '').replace(/\s+/g, '').slice(0, 120) || '-', ...(took ? [Math.round(Number(took.input) || 0), Math.round(Number(took.output) || 0), took.cost === null || took.cost === undefined ? '-' : Math.round(took.cost * 1e6) / 1e6] : []));
 const stopRead = value => { const v = String(value || '').trim(), m = /^\S+(?: (\S+))?(?: (\d+) (\d+) ([\d.]+|-))?$/.exec(v) || [];
   return { model: m[1] && m[1] !== '-' ? m[1] : '', why: WHY.of(v), took: m[2] === undefined ? null : { input: Number(m[2]), output: Number(m[3]), cost: m[4] === '-' ? null : Number(m[4]) } }; };

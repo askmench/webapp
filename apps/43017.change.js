@@ -31,7 +31,7 @@ function money(m) {
 module.exports = ({ one, status, closed, booked }) => {
   const terms = w => (w.terms ? { ignoreTerms: true, ignoreBlocks: true } : {});
   return {
-    // A booking as Guesty holds it at this moment. It gives one in two places: the list with its money, which the ledger is kept by and which is a moment behind, and its search, which is not, and which can still
+    // A booking as Guesty holds it at this moment. It gives one in two places: the list with its money, which Mench is kept by and which is a moment behind, and its search, which is not, and which can still
     // say the nights an older booking was made with after they were changed. So the search is believed for what was changed just now (AFTER), and the list for all else
     async now(c, id, hint = {}) {
       const [r, found] = await Promise.all([one(c, {}, id, { ...hint }), c.get('/reservations-v3/search', { 'filter[reservationId]': id, limit: 1 }).then(x => list(x && x.results).find(y => y && String(first(y.reservationId, y._id, y.id)) === String(id)) || null, () => null)]);

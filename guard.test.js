@@ -1,4 +1,4 @@
-// The rules of the guardrails (guard.js): what is found in a text, what a mask sends and puts back. Pure: no ledger.
+// The rules of the guardrails (guard.js): what is found in a text, what a mask sends and puts back. Pure: no database.
 'use strict';
 const assert = require('assert');
 const { listOf, holds, luhn, findAll, masker } = require('./guard');

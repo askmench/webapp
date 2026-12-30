@@ -36,8 +36,8 @@
      dropped     its only task was cancelled, though the checkout still needs a cleaning  needs a look
      extendedopen the guest stays on, but a task is still open                           needs a look */
 'use strict';
-const mench = require('../ledger');
-const ledgerOrder = require('../ledgerorder');
+const mench = require('../interactions');
+const listOrder = require('../listorder');
 const zones = require('../zones');
 const C = require('./7691979.checkout');
 const N = x => Number(x) || 0;
@@ -99,7 +99,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       else state = 'missing';
       rows.push({ b: bookingOut(b), l: listingOut(l), state, look: LOOK.has(state) || undefined, how: mine.length ? 'linked' : byHand.length ? 'byhand' : undefined, tasks: all.map(out) });
     }
-    rows.sort((x, y) => x.b.out.localeCompare(y.b.out) || ledgerOrder.titles(x.l.t, y.l.t));
+    rows.sort((x, y) => x.b.out.localeCompare(y.b.out) || listOrder.titles(x.l.t, y.l.t));
 
     // what changed: tasks of reservations that were cancelled, extended or moved, newest checkout first among the days to
     // come, then the days gone, the latest first (as Reservations lists stays)

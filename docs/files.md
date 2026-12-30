@@ -5,45 +5,45 @@ The modules at the root of the repository, a line for each. What Mench is, in fu
 A file is at the root, under a name of its own, when it serves several apps or none. (`layout.test.js` fails when a file
 here is not named below: add its line, or move it to `apps/` under its app's id.)
 
-## The ledger and the site
+## Mench and the site
 
 - `server.js` the web server (above).
-- `ledger.js` the one way to read the ledger and to write on it: `mench.links(q, { entity_in: id, type: INCLUDE, alone: true }, 'entity_out')`, `mench.write(run, site.id, me.id, type, { … })`. How: `#ReadAndWriteMenchInTheSameWords`.
-- `together.js` one change on the ledger, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
+- `interactions.js` the one way to read Mench and to write on it: `mench.links(q, { entity_in: id, type: INCLUDE, alone: true }, 'entity_out')`, `mench.write(run, site.id, me.id, type, { … })`. How: `#ReadAndWriteMenchInTheSameWords`.
+- `together.js` one change on Mench, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
   is written with it, and no file takes the lock by hand.
-- `publish.js` writing an intent: what a member typed becomes one intent chain and one link chain per reference.
-- `setsoff.js` what a change sets off: whoever writes says what happened, `await after('WhenATaskIsWritten', { site, me, done })`, and what is done then is a list on the ledger
+- `publish.js` writing an intent: what a member typed becomes one interaction for the intent and one for each reference.
+- `setsoff.js` what a change sets off: whoever writes says what happened, `await after('WhenATaskIsWritten', { site, me, done })`, and what is done then is a list on Mench
   (`@WhatAChangeSetsOff`). No other file asks an AI, emails or tells anybody after a write by itself (`setsoff.test.js`).
-- `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameAnIntentFromItsTitle`).
-- `rules.js` rules, each an intent on the ledger that references the entity its kind goes by (`@PaceRules`): a line that names a measure with a number says when it holds, one that names a
+- `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on Mench (`#NameAnIntentFromItsTitle`).
+- `rules.js` rules, each an intent on Mench that references the entity its kind goes by (`@PaceRules`): a line that names a measure with a number says when it holds, one that names a
   setting says what follows. The code knows the measures and the settings, and no rule.
 - `warns.js` what is late, what ends soon and what asks to be looked at, by rules of that kind (`@AttentionRules`): `warns.of('tasks').says({ past: 2 })` gives what follows, and the
   code knows the measures and what follows, never the number (`#CallThingsLateByTheseRules`).
-- `phrases.js` phrases as an intent on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
-- `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
+- `phrases.js` phrases as an intent on Mench says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
+- `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on Mench (`#KnowWhatOtherServicesMean`).
   A service that says much in words of its own has a skill to itself (`of`), such as `#KnowWhatGuestyMeans`, and so has a thing told by its name (`#TellWhatAModelIsForByItsName`):
   a line may stand for an entity there, such as which channel, which rating, which list. A test reads them from `theirwords.test.json`.
 - `theirfields.js` which field of another service fills which field here, a line for each: `a listing has @City: address.city`. Guesty's are a skill of their own
   (`#KnowWhichFieldOfGuestyIsWhich`), the services with a few each share one (`#KnowWhichFieldOfAServiceIsWhich`). A test reads them from `theirfields.test.json`.
-- `manage.js` changing the ledger by hand: editing and removing entities and intents, and the links between entities.
+- `manage.js` changing Mench by hand: editing and removing entities and intents, and the links between entities.
 - `related.js` what changes with a name: the entities named after the one being renamed, and the descriptions, links and intents that say it, shown in
   the new words in the window that renames it and written with it.
-- `tray.js` what the code needs and the ledger does not hold yet: entities, links, texts, skills and intents to be written once, and words of a description a change makes untrue. Usually empty. How: `#LayInTheTrayWhatTheCodeNeeds`.
-- `registry.js` writes what is in the tray, once, where the ledger never held it.
-- `memory.js` what the server has read of the ledger's entities and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. How: `#KeepInMemoryWhatEveryPageAsksFor`.
+- `tray.js` what the code needs and Mench does not hold yet: entities, links, texts, skills and intents to be written once, and words of a description a change makes untrue. Usually empty. How: `#LayInTheTrayWhatTheCodeNeeds`.
+- `registry.js` writes what is in the tray, once, where Mench never held it.
+- `memory.js` what the server has read of Mench's entities and lists, kept: read once, again every five minutes behind whoever asks, and at once when an interaction changes what it was made of. How: `#KeepInMemoryWhatEveryPageAsksFor`.
 - `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, what a list leaves out, two entities joined by a type whose value names what for; and the 54 types of link there are.
 - `named.js` what a link says by naming an entity, in place of a word typed in the code: `const ROLE = require('./named')({ admin: 'TeamRolesAdministrator' })`, then `ROLE.admin` is what the link
   says and `ROLE.of(value)` reads it. How: `#SayWhatALinkIsAboutByAnEntity`.
-- `entities.js` an entity by its birth, what stands under it, and a tree of both, as the ledger says them now.
-- `ids.js` the entities this code knows by their number (Include, Void, Mention, the email a member signs in with), each named there: `const { INCLUDE, VOID } = require('./ids')`. No other
+- `entities.js` an entity by its birth, what stands under it, and a tree of both, as Mench says them now.
+- `ids.js` the entities this code knows by their number (Include, Removal, Mention, the email a member signs in with), each named there: `const { INCLUDE, REMOVAL } = require('./ids')`. No other
   file types the number of one (`ids.test.js`), and none is added: an entity made since is found by its birth.
 - `born.js` finding an entity by the handle it was born with, and who made this Mench (`born.OWNER`: whoever wrote the entity of its home site). In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of an entity already found: compared, it reads every entity there is.
 - `refnames.js` names that follow a rename: every text that names an entity or an intent by its handle or hashtag.
-- `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
+- `listorder.js` the one order of a list on Mench, in SQL and in JavaScript.
 - `spaces.js` who is in a space, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
   `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a space is
   `apps/5734145.js`.
-- `rates.js` what one of each currency is worth in US dollars, kept on the ledger under `@ExchangeRates` and read by a job of the server, so that money in several currencies adds up to one sum.
+- `rates.js` what one of each currency is worth in US dollars, kept on Mench under `@ExchangeRates` and read by a job of the server, so that money in several currencies adds up to one sum.
 - `zones.js` what day it is, and what time, where a space works and where a home stands: a space's own time zone (chosen in Spaces), else that of the one above
   it, else the site's (`@SpaceTimeZone`); a home's own before any of them. Whatever asks for today, for a month or for when a period began asks it, and none types a city.
 - `rights.js` who may take a key action of the site: what only some members may do is an entity under `@KeyActions`, whoever an administrator placed under it may
@@ -54,19 +54,19 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is and which are folded, the emoji they used last, the phone their calls ring on. The page keeps with `keepSoon` (`page/start.js`).
-- `fieldlines.js` the fields of an intent (`@DueDate 2026-12-31`): which lines give a value to one, what it holds, as the ledger says by where the field stands, and the change of one where it is read. How: `docs/ledger.md`, "The fields of an intent".
-- `inside.js` the intents inside an intent: which of the intents it leads on to show with it, and how open. One rule, a list on the ledger (`@IntentsInside`).
+- `fieldlines.js` the fields of an intent (`@DueDate 2026-12-31`): which lines give a value to one, what it holds, as Mench says by where the field stands, and the change of one where it is read. How: `docs/interactions.md`, "The fields of an intent".
+- `inside.js` the intents inside an intent: which of the intents it leads on to show with it, and how open. One rule, a list on Mench (`@IntentsInside`).
 - `timed.js` what took the time of a page: whoever may run the background jobs and sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
   the database was at work, how many questions it was asked, and the six longest, each with the line of the code that asks it. With
   `x-timing: plan` the log says besides how the database went about the longest.
-- `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told, and whose they are, which `menucount.js` is told.
+- `pulse.js` Mench's pulse: what the newest interaction is, asked once a second at the most, and what the new ones are about, which `memory.js` is told, and whose they are, which `menucount.js` is told.
 - `merge.js` Merge, from an entity's dropdown: one entity into another.
 - `linkvalues.js` Mass Edit Links, from an entity's dropdown: the value on each intent that references an entity.
 - `unique.js` Unique per Entity: an email or a phone number belongs to one entity.
-- `profiles.js` dynamic profiles: the fields the ledger asks of an entity, read from the ledger's own lists.
-- `points.js` points: what a member earned by discovering intents, and by writing intents others discover, counted from the ledger.
+- `profiles.js` dynamic profiles: the fields Mench asks of an entity, read from Mench's own lists.
+- `points.js` points: what a member earned by discovering intents, and by writing intents others discover, counted from Mench.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
-- `copies.js` a locked copy of the whole ledger, every night, in the bucket the site keeps its files in: only what came or changed is written, and part of it is read
+- `copies.js` a locked copy of all of Mench, every night, in the bucket the site keeps its files in: only what came or changed is written, and part of it is read
   back to prove that it opens. A night is kept as long as `@DaysACopyIsKept` says. `tools/restore.js` opens a night and writes it into an empty database.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket. A receipt may be a PDF: only where the sender says so, and only locked.
 - `pictures.js` the pictures other companies serve (`@PicturesFromElsewhere`), of entities and behind home pages, copied into that bucket.
@@ -74,19 +74,19 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `mail.js` who an email is from, and how it says it can be stopped.
 - `reach.js` who may still be written to, and what became of what was sent: emails stopped with one press, addresses that bounced or reported one as spam, phones that answered STOP, sign-in texts that did not arrive. Every email to a member but a sign-in code goes out through `writeTo` in `server.js`, which asks it first.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints, and the lock of what a connection holds of its service (`lock`, `unlock`).
-- `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
+- `applayer.js` the app layer: which app the work now running belongs to, stamped on every interaction it writes.
 - `claims.js` what one server is doing that no other may do meanwhile.
-- `numbers.js` every number the site decides by (how often, how many, how long, how large), read from the ledger: `const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer' })`. How: `#GiveANumberThatDecidesItsEntity`.
-- `handover.js` what a server has in its memory and the ledger does not hold, such as how often somebody did a thing this hour, handed to the server that takes its place at
+- `numbers.js` every number the site decides by (how often, how many, how long, how large), read from Mench: `const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer' })`. How: `#GiveANumberThatDecidesItsEntity`.
+- `handover.js` what a server has in its memory and Mench does not hold, such as how often somebody did a thing this hour, handed to the server that takes its place at
   an update: `handover.map('name', map)`.
 - `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(() => MAY.intents); if (!intents(me.id)) throw …`
 - `shape.js` how long a tree of intents is to walk.
-- `lang.js` which language a text is written in, worked out offline: by its letters, or by the small words each language has on the ledger (`#TellALanguageByItsSmallWords`).
+- `lang.js` which language a text is written in, worked out offline: by its letters, or by the small words each language has on Mench (`#TellALanguageByItsSmallWords`).
 - `answers.js` the answers to an intent that asks several things at once: each a link of its own, on the list of the form that asked, and how they are read together.
 
 ## The words of the site
 
-- `words.js` what the site says in its own words, as entities on the ledger: which texts, in which lists.
+- `words.js` what the site says in its own words, as entities on Mench: which texts, in which lists.
 - `say.js` the server's side of it: `Sx()`.
 - `terms.js` the words the texts take from entities: `{space}`, `{a space}` and `{Spaces}` are all said by the one entity that names it, so that
   renaming that entity changes every text. How: `#SayInBracesWhatMenchCallsAThing`.
@@ -94,19 +94,19 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 ## Menus and looks
 
 - `leftmenu.js` the left menus, apps, intents and entities in one list: everyone's, a site's, a space's, and what a member pinned and
-  sorted over the one they have; each one entity on the ledger. Which one somebody has, and who may change it. The window that changes
+  sorted over the one they have; each one entity on Mench. Which one somebody has, and who may change it. The window that changes
   them is `page/leftmenueditor.js`; pinning from an extended menu and sorting in the menu itself is `page/leftmenupins.js`.
 - `homes.js` the homes somebody may ask something for, and how one is found by its nickname or its address: what the reports of a home pick from (`page/homepick.js`): Request Fix, Order Supply, Log Expense and a check of Inventory. `among` says which home a task names, `called` what homes are called to whoever looks after them. Units and single homes, no multi-units, and listings mapped as one arbitrage as one home.
 - `forms.js` the forms of the apps, each a tree of intents: what a form asks, for the page of its app and for whoever walks it on Mench, how what was filled in is sent to the app, and the list of them all
   (`/api/forms`). What an app with code of its own sends is said in `apps/<id>.forms.js`.
 - `formlists.js` what a member picks from at a step of such a form where the list is their own: their projects and the people in them, their calendars, reservations, tasks and AI models, and whether they have
   anything to fill a form in for.
-- `saidapp.js` an app that has no code of its own: an intent on the ledger says what its page shows (`@AppPage`), its form, what it lists, its columns and its buttons. The page draws it with
+- `saidapp.js` an app that has no code of its own: an intent on Mench says what its page shows (`@AppPage`), its form, what it lists, its columns and its buttons. The page draws it with
   `page/saidapp.js`, whose lists the other tabs of Operations are drawn by too (`page/reports.js`). Order Supply and Request Fix are two. It also gives what waits for a home's next checkout its day (`@JobNextCheckouts`), and writes what a guest reports as the guest (`report`). How: `#AddAnAppToMench`.
 - `pins.js` what an intent or an entity in a left menu opens on: its own page, or an app (Documents with `#about`, Tasks with one space).
-- `menucount.js` the number beside each entry of the left menu: what each app's counts, as the ledger says it (`@MenuNumbers`), and when it is counted again. How each is
+- `menucount.js` the number beside each entry of the left menu: what each app's counts, as Mench says it (`@MenuNumbers`), and when it is counted again. How each is
   counted is `menuCount` in `server.js`. How: `#AddAnAppToMench`.
-- `menus.js` every other menu, as the ledger lists it: the bar of the New window (a tree), and every row of tabs,
+- `menus.js` every other menu, as Mench lists it: the bar of the New window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. How: `#MakeAMenuAListOfEntities`.
 - `iconfor.js` an icon for a thing by the words of its name, where nobody chose a picture and no emoji is called that (`#SuggestAnIconForAName`).
@@ -118,14 +118,14 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 ## AI
 
-- `skills.js` the instructions the site works by: each a skill on the ledger, an intent that references `@Skill`, read from memory. How: `#TellAModelSomethingThroughASkill`.
+- `skills.js` the instructions the site works by: each a skill on Mench, an intent that references `@Skill`, read from memory. How: `#TellAModelSomethingThroughASkill`.
 - `ai.js` who answers an intent, asking them, and the reply they write: the AI models it references, each with a member's own key.
-- `aimakers.js` how each maker of AI models is asked, and what comes back: an answer, a picture, a video, what a key can use. It reads no ledger.
+- `aimakers.js` how each maker of AI models is asked, and what comes back: an answer, a picture, a video, what a key can use. It reads nothing of Mench.
 - `severalais.js` several AI models at one intent: a team, a step of a workflow, a ranking.
 - `translate.js` an intent in another language, by an AI model its reader connected.
 - `answer.js` what an answer is made of, the one standard for every model: each thing with a name an entity, each idea an intent of one kind (`@IntentKinds`),
   and how both are read back from an intent's own lines.
-- `misses.js` which AI models have stopped answering a member: the last two answers asked of one did not come, read from the ledger. They are told once, and a loop and
+- `misses.js` which AI models have stopped answering a member: the last two answers asked of one did not come, read from Mench. They are told once, and a loop and
   Auto leave it out.
 - `things.js` the entity behind a name, for an answer, a ranking, a draft and Distill: found by its letters, without its maker, or by a name it had before,
   and made under its kind (`@EntityKinds`) where there is none.
@@ -136,8 +136,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `job.js` an AI job (`@AIJob`): work a model plans, its member says yes to with the most it may cost, and it does step by step. The plan is an answer, its steps the intents it leads
   to, and one link says how it stands, so a restart loses nothing but the step it was on.
 - `workflow.js` a workflow (`@AIWorkflow`): the steps an intent leads to, each asked of a model, or a task, a message, a value or a yes by what it references under `@WorkflowSteps`. Every step
-  that is done is a link on the ledger, so a run goes on where it stood after a restart.
-- `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one intent says over its writer's settings (`settings`).
+  that is done is a link on Mench, so a run goes on where it stood after a restart.
+- `harness.js` the harness as Mench holds it: routing, budgets, fallbacks, and what one intent says over its writer's settings (`settings`).
 - `commands.js` AI commands: what an intent references beside its AI to say how it is answered. One that only changes what the model is told
   needs no code: an entity under `@AICommands`, and a skill that references it.
 - `context.js` the context of an intent: what it references, and nothing else. The one rule of what an AI model is told: an intent it leads to with

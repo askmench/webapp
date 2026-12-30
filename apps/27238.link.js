@@ -4,7 +4,7 @@
 /* Somebody has to try Mench as a member would and cannot be sent a code: the reviewer of an app store, say. Whoever may sign in as others (@MayLogInAs)
    makes an account that is nobody's, and a link that signs in as it.
 
-     on the ledger   one Include link from @SignInLinks, a private field, to the account: { d, t, u, s }. A fingerprint of the word in the link and its last four
+     on Mench   one Include link from @SignInLinks, a private field, to the account: { d, t, u, s }. A fingerprint of the word in the link and its last four
                      characters, the last day it is good for, as the site's own clock says it, and all of it signed with the site key for that account on that
                      site: a link somebody places there by hand opens nobody, and shuts nobody out. The word is shown once, to whoever made it, and is in no
                      log. A new link takes the place of the one before. One that was closed stays with no day, and one that was taken off by hand counts as
@@ -16,7 +16,7 @@
                      now: so a new link, or closing it, ends all of it at once
      what it may     as much as a new account may, however old it is (isFresh, server.js), and of the key actions none but keeping passwords (rights.js), where
                      {an administrator} said so. Nobody is merged with it (merge.js), and an administrator is never opened by a link */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const crypto = require('crypto');
 const Sx = require('../say');
 const born = require('../born'), pub = require('../publish'), zones = require('../zones'), together = require('../together');
@@ -32,10 +32,10 @@ const oneLine = text => String(text ?? '').replace(/[\u0000-\u001f\u007f\u2028\u
 module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}, now = Date.now, log = () => {} }) => {
   const Say = pub.Say, zone = async () => (await zones.now(q)).site, today = async () => zones.dayIn(await zone(), now());
   const signed = (id, site, v) => sign(['sign-in link', id, N(site), v.d || '', v.t || '', v.u || ''].join('.'));
-  // every account a link opens, or did: Map(id → { link: the chain that says so, at: when it was written, site, u: the last day, d, t })
+  // every account a link opens, or did: Map(id → { link: the interaction that says so, at: when it was written, site, u: the last day, d, t })
   const all = () => made('the accounts a link opens', async () => {
     const out = new Map(), field = N(await born.idOf(q, 'SignInLinks').catch(() => 0)) || 0; if (!field) return out;
-    for (const r of await mench.chains(q, { entity_in: field, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'c.id, c.entity_out, c.value, c.domain, c.time, EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AS live', 'c.id')) {
+    for (const r of await mench.interactions(q, { entity_in: field, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'c.id, c.entity_out, c.value, c.domain, c.time, EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AS live', 'c.id')) {
       const id = N(r.entity_out), site = N(r.domain); let v = null; try { v = JSON.parse(r.value); } catch (e) { /* not one of these */ }
       if (v && same(String(v.s || ''), await signed(id, site, v))) out.set(id, { link: N(r.id), at: new Date(r.time).getTime(), site, u: r.live ? String(v.u || '') : '', d: String(v.d || ''), t: String(v.t || '') });
     }
@@ -43,7 +43,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
   });
   const has = async id => (await all()).has(N(id)), good = (id, x, day) => x.u >= day && !admins.has(id);
   /** Is an account open to what was begun then? Always, for an account no link opens.
-   * @param {number} id @param {{ since?: number, link?: string | number }} [begun] when a sign-in began, or the link on the ledger that a key or a browser is */
+   * @param {number} id @param {{ since?: number, link?: string | number }} [begun] when a sign-in began, or the link on Mench that a key or a browser is */
   async function stands(id, { since, link } = {}) {
     const x = (await all()).get(N(id)); return !x || (good(N(id), x, await today()) && (since === undefined || since > x.at) && (link === undefined || N(link) > x.link));
   }
@@ -71,7 +71,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
     return { ok: true, day, last: zones.dayIn(await zone(), now() + MAY.days * DAY), passwords: mayAll(me), rows: rows.filter(([id]) => known.has(id)).sort((a, b) => b[1].link - a[1].link).map(([id, x]) => { const u = known.get(id); return { handle: u.handle, name: u.name || '', cover: u.cover, day: x.u, ends: x.t, open: good(id, x, day) || undefined }; }) };
   }
   const oneOf = async (site, ref) => { const [u] = await mench.entities(q, { named: String(ref ?? '').trim().replace(/^@/, '') }, 'id, handle, name'), x = u && (await all()).get(N(u.id)); if (!x || x.site !== N(site.id)) throw new Say(Sx('SayThatIsNotAnAccountALinkOpens', "That is not an account a link opens")); return { ...u, id: N(u.id), was: x.link }; };
-  const said = async (run, site, me, field, id, v, was) => { const [stands] = was ? await mench.links(run, { id: was }, 'id') : []; return mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: id, value: JSON.stringify({ ...v, s: await signed(id, site.id, v) }), voids: stands && stands.id }); };
+  const said = async (run, site, me, field, id, v, was) => { const [stands] = was ? await mench.links(run, { id: was }, 'id') : []; return mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: id, value: JSON.stringify({ ...v, s: await signed(id, site.id, v) }), replaces: stands && stands.id }); };
   /** A link: for a new account, { name, passwords }, or in place of the one before, { entity }. body: { day } the last it is good for. The word is in the answer, and nowhere else */
   async function make(site, me, body) {
     may(me); const at = await born.idsOf(q, ['SignInLinks', PASSWORDS]), day = String(body.day ?? ''), { day: from, last } = await list(site, me), u = body.entity ? await oneOf(site, body.entity) : null, name = oneLine(body.name).slice(0, 60);

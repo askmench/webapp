@@ -149,18 +149,18 @@ test('a request that is wrong: said to the person when the agent cannot be trust
 const named = k => ({ handle: k, name: 'Name of ' + k, cover: '', about: 'About ' + k, on: true, at: api.ENDPOINTS.findIndex(e => e.key === k) + 1 });
 const INFO = { site: 'Mench', where: WHERE, me: { handle: 'Cora' }, agents: '/allaiagents', aiApps: ['Claude'] };
 const ctx = (scope, admin = false, ran = []) => ({ ran, me: { id: 7, handle: 'Cora', scope, admin }, info: INFO, named,
-  run: async (e, x) => { ran.push([e.key, x.method, x.params, x.query.toString(), x.body]); if (e.key === 'APIRemovePost' && !x.query.get('confirm')) throw new api.Fail(409, 'Removing #Tag voids 2 links', { confirm: 'Tag' }); return { did: e.key }; } });
+  run: async (e, x) => { ran.push([e.key, x.method, x.params, x.query.toString(), x.body]); if (e.key === 'APIRemovePost' && !x.query.get('confirm')) throw new api.Fail(409, 'Removing #Tag removes 2 links', { confirm: 'Tag' }); return { did: e.key }; } });
 const META = v => ({ 'io.modelcontextprotocol/protocolVersion': v, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} });
 const modern = (method, p = {}, id = 1) => [{ jsonrpc: '2.0', id, method, params: { ...p, _meta: META('2026-07-28') } }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': method, ...(p.name ? { 'mcp-name': p.name } : {}) }];
 
-test('the tools are the endpoints of the API, named by the ledger, and only the ones the key may use', () => {
+test('the tools are the endpoints of the API, named by Mench, and only the ones the key may use', () => {
   const read = mcp.toolsFor(named, { scope: 'read' }), write = mcp.toolsFor(named, { scope: 'write' }), admin = mcp.toolsFor(named, { scope: 'admin', admin: true });
   assert.ok(read.length >= 10 && read.every(t => t.annotations.readOnlyHint), 'a key that reads is offered reading alone');
   assert.ok(write.length > read.length && write.some(t => t.name === 'publish_intent') && !write.some(t => t.name === 'create_entity'));
   assert.ok(admin.some(t => t.name === 'create_entity') && admin.some(t => t.name === 'unlink_entities'));
   assert.deepStrictEqual(admin.map(t => t.name).filter(n => /post|user|note\b/.test(n)), [], 'no tool is called by an older word');
   assert.strictEqual(new Set(admin.map(t => t.name)).size, admin.length, 'no two tools share a name');
-  for (const t of admin) { assert.ok(/^[A-Za-z0-9_.-]{1,64}$/.test(t.name), t.name); assert.strictEqual(t.inputSchema.type, 'object'); assert.ok(t.description.startsWith('About API'), 'described by the ledger: ' + t.description); assert.ok(t.title.startsWith('Name of API')); }
+  for (const t of admin) { assert.ok(/^[A-Za-z0-9_.-]{1,64}$/.test(t.name), t.name); assert.strictEqual(t.inputSchema.type, 'object'); assert.ok(t.description.startsWith('About API'), 'described by Mench: ' + t.description); assert.ok(t.title.startsWith('Name of API')); }
   assert.strictEqual(Object.keys(mcp.TOOLS).length, api.ENDPOINTS.length - 1, 'every endpoint but the index is a tool: a new endpoint needs a name here');
   const like = write.find(t => t.name === 'like_intent'), remove = write.find(t => t.name === 'remove_intent'), save = write.find(t => t.name === 'save_intent'), intent = write.find(t => t.name === 'publish_intent');
   assert.strictEqual(like.inputSchema.properties.on.type, 'boolean');
@@ -215,7 +215,7 @@ test('a call is the endpoint it names: what it takes is sorted into the request,
   await call('like_intent', { hashtag: 'Tag' }); assert.strictEqual(c.ran.pop()[1], 'PUT');
   await call('like_intent', { hashtag: 'Tag', on: false }); assert.strictEqual(c.ran.pop()[1], 'DELETE');
   const ask = await call('remove_intent', { hashtag: 'Tag' });
-  assert.deepStrictEqual([ask.isError, ask.structuredContent], [true, { error: 'Removing #Tag voids 2 links', confirm: 'Tag' }], 'taking something back is asked twice, here as on the site');
+  assert.deepStrictEqual([ask.isError, ask.structuredContent], [true, { error: 'Removing #Tag removes 2 links', confirm: 'Tag' }], 'taking something back is asked twice, here as on the site');
   assert.strictEqual((await call('remove_intent', { hashtag: 'Tag', confirm: 'Tag' })).isError, false);
   const missing = await call('publish_intent', {});
   assert.ok(missing.isError && /"text" is needed/.test(missing.content[0].text));

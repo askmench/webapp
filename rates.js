@@ -1,7 +1,7 @@
 // @ts-check
 // What one of each currency is worth in US dollars, so that money in several adds up to one sum. What Mench is, in full: https://mench.com/about
 'use strict';
-/* The rates stand on the ledger, under @ExchangeRates: a link to each currency, whose value is how many US dollars one of it is worth, and the day that was so ("0.69667 2026-12-28"). A new
+/* The rates stand on Mench, under @ExchangeRates: a link to each currency, whose value is how many US dollars one of it is worth, and the day that was so ("0.69667 2026-12-28"). A new
    rate is a new link in the place of the one before it, so what a currency was worth on any day stays on record.
 
    A rate is the average of what the central banks of the world published for that day, as Frankfurter works it out (https://frankfurter.dev): open, without a key, and told nothing but which
@@ -11,7 +11,7 @@
      of(['CAD', 'USD'])    a Map: the letters of every currency there is → { id, code, handle, name, cover, worth, day }. One that nobody has a rate for has no `worth`
      read()                the work of the job → what it wrote, in a few words, or '' where every rate is still the same
      inDollars(cents, c)   so many cents of a currency, as cents of a US dollar; null where it has no rate */
-const mench = require('./ledger'), entities = require('./entities'), born = require('./born'), together = require('./together'), outbound = require('./outbound'), { made } = require('./memory');
+const mench = require('./interactions'), entities = require('./entities'), born = require('./born'), together = require('./together'), outbound = require('./outbound'), { made } = require('./memory');
 const { INCLUDE, CURRENCIES } = require('./ids');
 const SOURCE = 'https://api.frankfurter.dev/v2/rates', USD = 'USD', N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AGAIN = 60000, WAIT = 5000;                            // how soon a source that did not answer is asked again because a page wants a rate, and how long that page waits for it
@@ -24,7 +24,7 @@ const said = (worth, day) => N(worth.toPrecision(5)) + ' ' + day;
 /** @param {number} cents @param {Currency | undefined} c */
 const inDollars = (cents, c) => (c && c.worth ? Math.round(cents * c.worth) : null);
 
-/** `site` and `by`: where the rates are written, and in whose name. `moved`: the ledger was written on. `turn`: has the job do its work now. `ask`: how the source is asked
+/** `site` and `by`: where the rates are written, and in whose name. `moved`: Mench was written on. `turn`: has the job do its work now. `ask`: how the source is asked
     @param {{ q: Mench.Query, pool: any, site: () => number, by: () => Promise<number>, moved?: () => Promise<any>, turn?: () => Promise<any>, ask?: any, now?: () => number }} at */
 const rates = ({ q, pool, site, by, moved = async () => {}, turn, ask = outbound.call, now = Date.now }) => {
   const wanted = /** @type {Set<string>} */ (new Set()); let tried = 0, busy = /** @type {Promise<any> | null} */ (null);
@@ -45,7 +45,7 @@ const rates = ({ q, pool, site, by, moved = async () => {}, turn, ask = outbound
     const { at, by: there } = await look(), codes = [...there.values()].filter(c => c.code !== USD && (c.link || wanted.has(c.code))).map(c => c.code); if (!at || !codes.length) return '';
     const r = await ask(SOURCE + '?base=' + USD + '&quotes=' + codes.join(','), { ms: 15000 }); if (r.status !== 200 || !Array.isArray(r.data)) throw new Error('frankfurter.dev gave no rates (' + (r.status || 'no answer') + ')');
     const fresh = r.data.flatMap((/** @type {any} */ x) => { const c = x && x.base === USD && codes.includes(x.quote) ? there.get(x.quote) : null, value = c && N(x.rate) > 0 && DAY.test(x.date) ? said(1 / N(x.rate), x.date) : ''; return c && value && value !== c.value ? [{ c, value }] : []; });
-    if (fresh.length) { const who = await by(); await together(pool, run => mench.writeAll(run, site(), who, fresh.map((/** @type {any} */ x) => ({ type: INCLUDE, entity_in: at, entity_out: x.c.id, value: x.value, ...(x.c.link ? { voids: x.c.link } : {}) })))); await moved(); }
+    if (fresh.length) { const who = await by(); await together(pool, run => mench.writeAll(run, site(), who, fresh.map((/** @type {any} */ x) => ({ type: INCLUDE, entity_in: at, entity_out: x.c.id, value: x.value, ...(x.c.link ? { replaces: x.c.link } : {}) })))); await moved(); }
     wanted.clear(); return fresh.map((/** @type {any} */ x) => x.c.code + ' ' + x.value).join(', ');
   }
   return { of, read };

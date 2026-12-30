@@ -20,7 +20,7 @@
    The staff of a project, whom its connections brought in and who have no account, is Spaces' to show (spaceView, staffIn): nobody without an account is paid here. */
 'use strict';
 const Sx = require('../say');
-const mench = require('../ledger'), together = require('../together'), spaces = require('../spaces'), zones = require('../zones'), { saysOf } = require('../listed');
+const mench = require('../interactions'), together = require('../together'), spaces = require('../spaces'), zones = require('../zones'), { saysOf } = require('../listed');
 const { INCLUDE } = require('../ids'), days = require('./7687070.skill'), past = require('./7687070.past'), jobs = require('./7687070.work'), things = require('./7687070.items'), papers = require('./7687070.sheet');
 const { FREQS, periodOf, nextOf, beforeOf, allOf, payDaysOf, isDay, addDays, parts } = days, { amountOf, addTo } = jobs, { breakdown, totalOf } = papers;
 const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage' });
@@ -170,10 +170,10 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const k = await ids(), what = String(body.do || ''); if (!ready(k)) throw notReady();
     const p = await spaces.now(), t = spaces.find(p, body.space), how = await spaces.of(me); if (!t || !how.runs.has(t.id)) throw new Refuse(Sx('SayOnlyWhoRunsThisSpaceSeesItsPayroll', "Only who runs this {space} sees its {payroll}"));
     // what a field says of a person for this project
-    const voidAll = async (run, field, who) => { for (const l of await run(`SELECT l.id FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 AND l.num = $3 ORDER BY l.id`, [field, who, t.id])) await mench.takeBack(run, site.id, me.id, N(l.id)); };
+    const removeAll = async (run, field, who) => { for (const l of await run(`SELECT l.id FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 AND l.num = $3 ORDER BY l.id`, [field, who, t.id])) await mench.takeBack(run, site.id, me.id, N(l.id)); };
     const link = async (run, field, value, who) => mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: who, num: t.id, value });
     const person = async () => { const h = low(body.person), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}")); return { id: N(u.id), handle: u.handle, name: u.name }; };
-    if (what === 'staff') return staffAct(site, me, k, t, await person(), body, voidAll, link);
+    if (what === 'staff') return staffAct(site, me, k, t, await person(), body, removeAll, link);
     const co = await company(k, t.id), x = co.find(y => y.id === t.id) || null;
     if (what === 'start') {
       if (x) return { ok: true, already: true };
@@ -191,7 +191,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (what === 'rate') {
       const u = await person(), s = String(body.rate ?? '').trim(), v = s ? amountOf(s) : null; if (s && (v === null || v < 0 || v > 100000)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
       if (!(await accounts([u.id])).has(u.id)) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
-      await together(pool, async run => { await voidAll(run, k.PayrollHourlyRate, u.id); if (v !== null) await link(run, k.PayrollHourlyRate, String(v), u.id); });
+      await together(pool, async run => { await removeAll(run, k.PayrollHourlyRate, u.id); if (v !== null) await link(run, k.PayrollHourlyRate, String(v), u.id); });
       soon(site, me, k, x, co); return { ok: true };
     }
     const b = await bookOf(k, x);
@@ -259,10 +259,10 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   // What was said by hand of who is on the staff of these spaces: Map(space + ':' + who → 'in' | 'out')
   async function byHand(k, list) { const out = new Map(); if (k.ProjectTeamUser && list.length) for (const r of await mench.links(q, { type: INCLUDE, entity_in: k.ProjectTeamUser, entity_out: mench.SOME, alone: true, num: list }, 'l.num AS space, l.entity_out, l.value', 'l.id')) out.set(N(r.space) + ':' + N(r.entity_out), HAND.of(r.value)); return out; }
   const onStaff = (t, pid, hand) => { const mark = hand.get(pid + ':' + t.id) || ''; return !!t.genie && (mark === 'in' || (t.spaces.includes(pid) && mark !== 'out')); };
-  async function staffAct(site, me, k, t, u, body, voidAll, link) {
+  async function staffAct(site, me, k, t, u, body, removeAll, link) {
     const x = ((await portfolio.teamUsers(me, 30000)) || []).find(y => y.id === u.id), on = body.on === true || body.on === 'true'; if (!x) throw new Say(Sx('SayThatIsNotAStaffMemberYourConnectionsBroughtI4132', "That is not a staff {member} your {connections} brought in"));
     if (on && !x.genie) throw new Say(Sx('SayTurnGenieOnForThemInPeopleFirst0sb9', "Turn {Genie} on for them in {People} first")); if (!on && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
-    await together(pool, async run => { await voidAll(run, k.ProjectTeamUser, u.id); if (on !== x.spaces.includes(t.id)) await link(run, k.ProjectTeamUser, on ? HAND.in : HAND.out, u.id); });
+    await together(pool, async run => { await removeAll(run, k.ProjectTeamUser, u.id); if (on !== x.spaces.includes(t.id)) await link(run, k.ProjectTeamUser, on ? HAND.in : HAND.out, u.id); });
     log('[payroll] member ' + me.id + (on ? ' added team entity ' : ' took team entity ') + u.id + (on ? ' to' : ' out of') + ' space ' + t.id); return { ok: true };
   }
   // A space as its line in Spaces opens: the space itself (apps/5734145.js, one), its staff and why each is in it, and the staff Genie is on for that it could take

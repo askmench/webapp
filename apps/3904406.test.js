@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), test = require('node:test');
 const loops = require('./3904406');
-const told = more => ({ state: 'done', made: 0, changed: 0, gone: 0, intents: 0, chains: 0, failed: 0, bad: [], ...more });
+const told = more => ({ state: 'done', made: 0, changed: 0, gone: 0, intents: 0, interactions: 0, failed: 0, bad: [], ...more });
 
 test('a run that looked and found nothing is a blank view', () => {
   const sync = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, told: told() }, { handle: 'GuestyUSA', started: true, told: told() }] });
@@ -25,7 +25,7 @@ test('a run that added or changed something says what, and reads back as found',
   assert.deepStrictEqual([scout.state, scout.value], ['found', 'added @GPT63Astra (gpt-6.3-astra)']);
   const sent = loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, sent: 1, told: told() }] });
   assert.strictEqual(sent.value, '@GuestyUSA: 1 change sent');
-  assert.strictEqual(loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, told: told({ chains: 14 }) }] }).value, '@GuestyUSA: 14 interactions written');
+  assert.strictEqual(loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, told: told({ interactions: 14 }) }] }).value, '@GuestyUSA: 14 interactions written');
 });
 
 test('what an entity no longer lists is counted on every run and written by none: it is not a change', () => {
@@ -80,9 +80,9 @@ test('runs written before 11 December are read by their words', () => {
   assert.deepStrictEqual([r('run by hand: added @GPT63Astra (gpt-6.3-astra) at @ChatGPT').state, r('run by hand: added @GPT63Astra (gpt-6.3-astra) at @ChatGPT').hand, r('run by hand: added @GPT63Astra').said], ['found', true, 'added @GPT63Astra']);
   assert.strictEqual(r('nobody was asked: no AI app this intent references is connected').state, 'trouble');
   assert.strictEqual(r('updating @GuestyCanada; updating @GuestyUSA').state, 'none');
-  assert.strictEqual(r('@GuestyCanada updated: 0 new, 0 changed, 4 chains, 61 requests').state, 'none');
-  assert.strictEqual(r('@GuestyCanada updated: 2 new, 0 changed, 9 chains, 61 requests').state, 'found');
-  assert.strictEqual(r('@GuestyCanada failed: 0 new, 0 changed, 0 chains, 3 requests').state, 'trouble');
+  assert.strictEqual(r('@GuestyCanada updated: 0 new, 0 changed, 4 interactions, 61 requests').state, 'none');
+  assert.strictEqual(r('@GuestyCanada updated: 2 new, 0 changed, 9 interactions, 61 requests').state, 'found');
+  assert.strictEqual(r('@GuestyCanada failed: 0 new, 0 changed, 0 interactions, 3 requests').state, 'trouble');
   assert.strictEqual(r('@GuestyCanada was not updated: it is being brought in right now; updating @GuestyUSA').state, 'trouble');
   assert.strictEqual(r('asked @Claude').state, 'found');
 });
@@ -90,7 +90,7 @@ test('runs written before 11 December are read by their words', () => {
 test('how a run stands is the entity its view names, whatever the words beside it say (22 December: no word decides anything)', () => {
   assert.deepStrictEqual(loops.read('Not done: this is what somebody wrote', 'found'), { state: 'found', said: 'Not done: this is what somebody wrote', hand: false });
   assert.deepStrictEqual([loops.read('pas fait', 'trouble').state, loops.read('en cours', 'open').state, loops.read(null, 'open').state, loops.read('coupé', 'cut').state, loops.read('coupé', 'cut').cut], ['trouble', 'open', 'open', 'trouble', true]);
-  // a ledger that does not hold one of the states yet has it said in the words that were read until then, and they are read still
+  // a Mench that does not hold one of the states yet has it said in the words that were read until then, and they are read still
   for (const [state, value, as] of [['trouble', 'it could not be run', 'trouble'], ['open', null, 'open'], ['open', 'asked @Claude', 'open'], ['cut', 'the server stopped', 'trouble'], ['found', '@X: 1 new', 'found'], ['none', null, 'none']])
     assert.strictEqual(loops.read(loops.asWords(state, value)).state, as, state);
   assert.deepStrictEqual([loops.read('Not done: it could not be run').said, loops.read('Not done: cut off: the server stopped').cut], ['it could not be run', true]);

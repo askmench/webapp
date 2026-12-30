@@ -5,7 +5,7 @@
    their passkey, each time (extension/asks.js). The extension fills the form in and sends it. The model is told that this was done, and never the password: the
    server has none to tell (../5840354.keep.js).
 
-   What waits is held in this server's memory alone, for a few minutes, and is on no ledger: an answer nobody waits for any more is worth nothing. The log says
+   What waits is held in this server's memory alone, for a few minutes, and is on no database: an answer nobody waits for any more is worth nothing. The log says
    that somebody was asked, and never for which site.
 
      ask      by a key of the member (an agent, a program): { status, says, ask }. status: waiting, done, no, none (nothing kept for that site), failed,

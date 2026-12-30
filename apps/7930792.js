@@ -14,7 +14,7 @@
 //   /accounts/get                { access_token } → { accounts: [{ account_id, name, official_name, mask, balances: { iso_currency_code } }], item: { item_id, institution_name } }
 //   /transactions/sync           { access_token, cursor, count, options: { include_original_description } } → { added, modified, removed, next_cursor, has_more, accounts }: an amount below zero is money that came in
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017'), bank = require('./7930782.words');
 const HOSTS = { production: 'https://production.plaid.com', sandbox: 'https://sandbox.plaid.com' }, COUNTRIES = [['US', 'CA'], ['CA'], ['US']], FOREVER = 3650 * 86400000;
 const N = Number, line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;

@@ -1,4 +1,4 @@
-// Share Results (apps/7694844.js): the rules that need no ledger, what is and is not copied, and that it is wired where it must be.
+// Share Results (apps/7694844.js): the rules that need no database, what is and is not copied, and that it is wired where it must be.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const S = require('./7694844'), O = require('./7694844.outside');
@@ -63,7 +63,7 @@ test('a link: its address cannot be guessed, opens one copy while it stands, and
   const o = O({ sign, list: async () => 15, q: async (sql, a) => { asked.push(a); return /WHERE l\.id = \$1/.test(sql) ? (links.has(a[0]) && /l\.entity_out = \$2 /.test(sql) && a[1] === 15 ? [links.get(a[0])] : []) : [...links.keys()].map(id => ({ id, intent_out: 99 })); } });
   const t = await o.tokenOf(7001); assert.ok(O.TOKEN.test(t) && t.startsWith((7001).toString(36) + '-')); assert.strictEqual((await o.open(t)).intent.hashtag, 'Copy'); assert.strictEqual((await o.standing({ id: 5 }, [99])).get(99).token, t);
   asked.length = 0; for (const bad of [t.slice(0, -1) + (t.endsWith('A') ? 'B' : 'A'), (7002).toString(36) + t.slice(t.indexOf('-')), '0' + t, t.slice(0, -2), '', null, '7001']) assert.strictEqual(await o.open(bad), null, String(bad));
-  assert.strictEqual(asked.length, 0, 'a wrong address never reaches the ledger'); links.clear(); assert.strictEqual(await o.open(t), null, 'taken back, it opens nothing');
+  assert.strictEqual(asked.length, 0, 'a wrong address never reaches Mench'); links.clear(); assert.strictEqual(await o.open(t), null, 'taken back, it opens nothing');
 });
 test('what is copied: the member\'s own intents, the answers written for them and what is open; never what somebody else wrote for a few, and never context with a limit on it', async () => {
   class Say extends Error {}
@@ -80,8 +80,8 @@ test('what is copied: the member\'s own intents, the answers written for them an
     if (/FROM mench\.entities u WHERE lower\(u\.handle\) = ANY/.test(sql)) return [{ id: 6, handle: 'bea', name: 'Bea' }].filter(u => args[0].includes(u.handle));
     return [];
   };
-  const ai = { chainUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async row => row.body, answeredFor: async (me, ids) => new Set(ids.filter(id => id === 2)) };
-  const pub = { Say, writeOne: async (run, o) => { written.push(o.text); return { id: 99, hashtag: 'Copy', limited: /^;@/m.test(o.text), chains: 3 }; } };
+  const ai = { pathUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async row => row.body, answeredFor: async (me, ids) => new Set(ids.filter(id => id === 2)) };
+  const pub = { Say, writeOne: async (run, o) => { written.push(o.text); return { id: 99, hashtag: 'Copy', limited: /^;@/m.test(o.text), interactions: 3 }; } };
   const pool = { connect: async () => ({ query: async (sql, args) => { if (/mench\.append/.test(sql)) written.push(args); return { rows: [] }; }, release() {} }) };
   const k = S({ pool, q, pub, manage: null, ai, spaces: async () => [{ id: 30, handle: 'Lodge', name: 'The Lodge' }], LIMITS: [27984] }), me = { id: 5 }, site = { id: 1 };
   const seen = await k.act(site, me, { do: 'read', from: '#A', scope: 'chat', context: true, to: { kind: 'people', people: '@bea' } });

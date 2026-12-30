@@ -1,8 +1,8 @@
 // @ts-check
 // App 6172865 on mench.com: Background View (@BackgroundView). The loops Mench keeps for itself. What Mench is, in full: https://mench.com/about
 'use strict';
-/* What the server does by itself stands on the ledger as any loop does: an intent, of the site's own, that references @Loops and the work it is, one of the entities
-   under @BackgroundJobs. The keeper of the turns (6172865.js) knows the timers and nothing of the ledger; this reads and writes it for the keeper:
+/* What the server does by itself stands on Mench as any loop does: an intent, of the site's own, that references @Loops and the work it is, one of the entities
+   under @BackgroundJobs. The keeper of the turns (6172865.js) knows the timers and nothing of Mench; this reads and writes it for the keeper:
 
      how often   the number on the line of @Loops, in seconds: a server's work comes round too soon for the times of a member's loop. Change it there and every
                  server follows within a minute. 0: once, at each start of a server
@@ -10,7 +10,7 @@
      a run kept  the intent stands on @LoopRun, or on the list of what came of it, as for any loop: a failure, the first turn that works again, a run by hand, and what the work asks to be kept
 
    A work whose intent says no number is not done, and Test Cases says so. */
-const mench = require('../ledger'), born = require('../born'), entities = require('../entities'), { MENTION, LISTED_INTENT: LISTED } = require('../ids'), { SECONDS } = require('./3904406');
+const mench = require('../interactions'), born = require('../born'), entities = require('../entities'), { MENTION, LISTED_INTENT: LISTED } = require('../ids'), { SECONDS } = require('./3904406');
 const N = Number, FRESH = 15000;
 
 /** jobs(): the keeper of the turns. loops(): what a loop is read and written with (3904406.run.js)
@@ -51,7 +51,7 @@ module.exports = ({ q, home, made, jobs, loops, now = Date.now }) => {
     return !x ? [] : (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: states.lists, intent_out: x.intent, if: 'c.time > now() - make_interval(days => :days)', given: { days } }, 'l.id, l.value, l.entity_out, c.time', 'l.id DESC', limit))
       .map(r => ({ at: r.time, ...loops().loopRead(r, states) }));
   }
-  /** each of the keeper's works as it stands on this server, with what the ledger says of it, in the ledger's order */
+  /** each of the keeper's works as it stands on this server, with what Mench says of it, in Mench's order */
   async function list() {
     const [turns, mine, stop, kinds] = await Promise.all([jobs().list(), all(), paused().catch(() => new Map()), works()]), place = (/** @type {any} */ j) => (kinds.findIndex((/** @type {any} */ y) => y.born === j.key.toLowerCase()) + 1) || kinds.length + 1;
     return turns.sort((/** @type {any} */ a, /** @type {any} */ b) => place(a) - place(b)).map((/** @type {any} */ j) => { const x = mine.find(y => y.key === j.key), w = (x && x.work) || kinds.find((/** @type {any} */ y) => y.born === j.key.toLowerCase()) || { handle: j.key, name: j.key, cover: '' }, p = j.can.pause ? stop.get(j.key) : null;

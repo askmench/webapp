@@ -1,30 +1,30 @@
-// Tests for apps/3900164.siteuses.js: which connection a site uses, as its follows on the ledger say, and how an administrator sets it.
-// Run: node apps/3900164.siteuses.test.js   (the ledger here is a list of links held in memory, written through the same calls)
+// Tests for apps/3900164.siteuses.js: which connection a site uses, as its follows on Mench say, and how an administrator sets it.
+// Run: node apps/3900164.siteuses.test.js   (Mench here is a list of links held in memory, written through the same calls)
 'use strict';
 const assert = require('assert');
 const siteuses = require('./3900164.siteuses'), pub = require('../publish'), { fits, writes } = require('../tools/standin');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
-const FOLLOW = 3453406, VOID = 44395, HOME = 2738, GENIE = 3585139, SHERVIN = 1, NADINE = 26696, GUEST = 555;
+const FOLLOW = 3453406, REMOVAL = 44395, HOME = 2738, GENIE = 3585139, SHERVIN = 1, NADINE = 26696, GUEST = 555;
 
-// A ledger of links: { id, type, entity_in, entity_out, creator, value, live }. `conns`: the connections Connectors lists, by app.
+// A Mench of links: { id, type, entity_in, entity_out, creator, value, live }. `conns`: the connections Connectors lists, by app.
 function world({ conns = {}, admins = [SHERVIN] } = {}) {
-  const links = [], chains = []; let last = 1000, v = 0;
+  const links = [], interactions = []; let last = 1000, v = 0;
   const live = () => links.filter(l => l.live).sort((a, b) => b.id - a.id);
   const answer = (sql, args = []) => {
     if (/^(BEGIN|COMMIT|ROLLBACK)/.test(sql) || /pg_advisory_xact_lock/.test(sql)) return [];
-    const wrote = writes(sql, args, ({ site: domain, by: creator, type, voids, ...c }) => { v++;
-      if (voids) { assert.strictEqual(type, VOID); const l = links.find(x => x.id === voids); assert.ok(l && l.live, 'a link is taken back once'); l.live = false; chains.push({ domain, creator, type, voids }); return 0; }
-      links.push({ id: ++last, type, creator, ...c, live: true }); chains.push({ domain, creator, type, value: null, ...c }); return last; }); if (wrote) return wrote;
+    const wrote = writes(sql, args, ({ site: domain, by: creator, type, replaces, ...c }) => { v++;
+      if (replaces) { assert.strictEqual(type, REMOVAL); const l = links.find(x => x.id === replaces); assert.ok(l && l.live, 'a link is taken back once'); l.live = false; interactions.push({ domain, creator, type, replaces }); return 0; }
+      links.push({ id: ++last, type, creator, ...c, live: true }); interactions.push({ domain, creator, type, value: null, ...c }); return last; }); if (wrote) return wrote;
     if (/FROM mench\.links l/.test(sql)) return live().filter(fits(sql, args)).map(l => ({ id: l.id, conn: l.entity_in, site: l.entity_out, creator: l.creator, value: l.value || '' }));
-    throw new Error('a question this ledger does not know: ' + sql.slice(0, 80));
+    throw new Error('a question this Mench does not know: ' + sql.slice(0, 80));
   };
   const q = async (sql, args) => answer(sql, args);
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: answer(sql, args) }), release() {} }) };
   const pms = { ofApp: async born => conns[born] || [] };
   const uses = siteuses({ q, pool, pub, pms, who: async () => admins, asks: async me => admins.includes(me.id), home: HOME, version: async () => String(v) });
-  return { uses, links, chains, follow: (conn, site, creator, value = '') => { links.push({ id: ++last, type: FOLLOW, entity_in: conn, entity_out: site, creator, value, live: true }); v++; } };
+  return { uses, links, interactions, follow: (conn, site, creator, value = '') => { links.push({ id: ++last, type: FOLLOW, entity_in: conn, entity_out: site, creator, value, live: true }); v++; } };
 }
 const TW = { id: 9001, handle: 'SuperhostTwilio', name: 'Superhost Twilio', creator: SHERVIN, company: 77 }, TW2 = { id: 9002, handle: 'OtherTwilio', name: 'Other Twilio', creator: SHERVIN, company: 77 };
 const AWS = { id: 9101, handle: 'MenchAWS', name: 'Mench AWS', creator: SHERVIN, company: 77 };
@@ -41,12 +41,12 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     const w = world({ conns: { twilio: [TW] } });
     const done = await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: '@SuperhostTwilio', from: '+1 (778) 652-3521' });
     assert.deepStrictEqual(done, { ok: true, connection: 'SuperhostTwilio', app: 'twilio', on: true });
-    assert.deepStrictEqual(w.chains, [{ domain: HOME, creator: SHERVIN, type: FOLLOW, entity_in: TW.id, entity_out: HOME, value: '+17786523521' }], 'the followed is the connection, the follower the site, and the number is the link\'s value');
+    assert.deepStrictEqual(w.interactions, [{ domain: HOME, creator: SHERVIN, type: FOLLOW, entity_in: TW.id, entity_out: HOME, value: '+17786523521' }], 'the followed is the connection, the follower the site, and the number is the link\'s value');
     const via = await w.uses.of('twilio', HOME);
     assert.ok(via.conn === TW && via.value === '+17786523521' && via.own === true);
     // said again as it stands, nothing more is written
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'superhosttwilio', from: '+17786523521' });
-    assert.strictEqual(w.chains.length, 1);
+    assert.strictEqual(w.interactions.length, 1);
   });
 
   await test('a site that follows none of its own uses the one the home site follows; its own follow comes first', async () => {
@@ -67,16 +67,16 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'MenchAWS' });
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'OtherTwilio' });
-    assert.deepStrictEqual(w.links.filter(l => l.live).map(l => l.entity_in).sort(), [TW2.id, AWS.id], 'the first Twilio follow is voided; the AWS one, of another app, stands');
+    assert.deepStrictEqual(w.links.filter(l => l.live).map(l => l.entity_in).sort(), [TW2.id, AWS.id], 'the first Twilio follow is removed; the AWS one, of another app, stands');
     assert.ok((await w.uses.of('twilio', HOME)).conn === TW2 && (await w.uses.of('AWS', HOME)).conn === AWS);
-    assert.deepStrictEqual(w.chains.filter(c => c.type === VOID).length, 1);
+    assert.deepStrictEqual(w.interactions.filter(c => c.type === REMOVAL).length, 1);
     // a changed number is one follow taken back and one written
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'OtherTwilio', from: '+15416553883' });
     assert.strictEqual((await w.uses.of('twilio', HOME)).value, '+15416553883');
     assert.strictEqual(w.links.filter(l => l.live && l.entity_in === TW2.id).length, 1);
   });
 
-  await test('taking it back voids the follow, and the site uses the home site\'s again, or none', async () => {
+  await test('taking it back takes back the follow, and the site uses the home site\'s again, or none', async () => {
     const w = world({ conns: { twilio: [TW, TW2] } });
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
     await w.uses.set({ id: GENIE }, { id: SHERVIN }, { connection: 'OtherTwilio' });
@@ -85,16 +85,16 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio', on: false });
     assert.strictEqual(await w.uses.of('twilio', GENIE), null);
     assert.strictEqual(await w.uses.of('twilio', HOME), null);
-    const n = w.chains.length;
+    const n = w.interactions.length;
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio', on: false });
-    assert.strictEqual(w.chains.length, n, 'taken back once: a second time writes nothing');
+    assert.strictEqual(w.interactions.length, n, 'taken back once: a second time writes nothing');
   });
 
   await test('only an administrator says which connection a site uses, and only a follow an administrator wrote counts', async () => {
     const w = world({ conns: { twilio: [TW] } });
     await fails(() => w.uses.set({ id: HOME }, null, { connection: 'SuperhostTwilio' }), pub.Refuse, /Sign in first/);
     await fails(() => w.uses.set({ id: HOME }, { id: GUEST }, { connection: 'SuperhostTwilio' }), pub.Refuse, /given that/);
-    assert.strictEqual(w.chains.length, 0);
+    assert.strictEqual(w.interactions.length, 0);
     // a link written some other way, by a member who is no administrator, with the site as the follower: not read
     w.follow(TW.id, HOME, GUEST, '+19995550100');
     assert.strictEqual(await w.uses.of('twilio', HOME), null);
@@ -110,7 +110,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     for (const h of ['GuestTwilio', 'LooseTwilio', 'NoSuchConnection']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: h }), pub.Say, /made by whoever may choose/);
     assert.deepStrictEqual(await w.uses.offered('twilio'), []);
     assert.deepStrictEqual((await w.uses.offered('AWS')).map(c => c.handle), ['MenchAWS']);
-    // a connection that was removed from Connectors serves nobody, though the follow still stands on the ledger
+    // a connection that was removed from Connectors serves nobody, though the follow still stands on Mench
     const gone = world({ conns: { twilio: [TW] } });
     await gone.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
     const after = siteuses({ q: async () => [], pool: null, pub, pms: { ofApp: async () => [] }, who: async () => [SHERVIN], home: HOME });
@@ -120,7 +120,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
   await test('the number texts go out from is written in full, and only a Twilio connection takes one', async () => {
     const w = world({ conns: { twilio: [TW], AWS: [AWS] } });
     for (const from of ['7786523521', '+1778', 'the main line', '+0123456789']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio', from }), pub.Say, /country code/);
-    assert.strictEqual(w.chains.length, 0);
+    assert.strictEqual(w.interactions.length, 0);
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'MenchAWS', from: '+17786523521' });
     assert.strictEqual((await w.uses.of('AWS', HOME)).value, '', 'a number means nothing to another app, and is not kept');
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
@@ -131,7 +131,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     const w = world({ conns: { twilio: [TW, TW2] }, admins: [SHERVIN, NADINE] });
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
     await w.uses.set({ id: HOME }, { id: NADINE }, { connection: 'OtherTwilio' });
-    assert.deepStrictEqual(w.chains.map(c => [c.type, c.creator]), [[FOLLOW, SHERVIN], [VOID, NADINE], [FOLLOW, NADINE]]);
+    assert.deepStrictEqual(w.interactions.map(c => [c.type, c.creator]), [[FOLLOW, SHERVIN], [REMOVAL, NADINE], [FOLLOW, NADINE]]);
     assert.ok((await w.uses.of('twilio', HOME)).conn === TW2);
   });
 

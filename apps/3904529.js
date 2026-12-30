@@ -14,14 +14,14 @@
 //                     before sending was asked for is signed in to again to send: Google asks the member once more
 //   how far back      the member says when connecting: a day, a week or a month. Threads with mail since then are read
 //   new mail          asked for once a minute (apps/3900164.js): the threads with mail since the last look are read again, and
-//                     only the emails the ledger lacks are written
-//   an email          its sender is found on the ledger by their address (apps/3900164.pmsimport.js): a guest a PMS connection brought
+//                     only the emails Mench lacks are written
+//   an email          its sender is found on Mench by their address (apps/3900164.pmsimport.js): a guest a PMS connection brought
 //                     in who writes to the mailbox is the same entity. What the mailbox itself sent is the connection's own
 //                     intent, and names whom it was sent to. Drafts are not read; spam and the bin are not listed
 //   quoted mail       an answer usually carries the whole thread under it. That part is left out: each email is an intent
 //                     of its own, and the one it answers is the intent before it
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017'), google = require('../google'), { means } = require('../theirwords');      // signing in at Google, and asking it
 const N = Number;
 const BASE = 'https://gmail.googleapis.com/gmail/v1';
@@ -119,7 +119,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
     return { id: email, name: email, raw: { messagesTotal: N(p.messagesTotal) || 0, threadsTotal: N(p.threadsTotal) || 0 } };
   }
   const sinceOf = ctx => Math.floor((N(ctx && ctx.since) || now() - 86400000) / 1000);
-  // Every thread with mail since the day the member chose. One the ledger holds as Google's list still describes it is not asked for again.
+  // Every thread with mail since the day the member chose. One Mench holds as Google's list still describes it is not asked for again.
   async function* allThreads(c, ctx) {
     for await (const page of c.threadsSince(sinceOf(ctx))) {
       const rows = [];
@@ -196,7 +196,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
 
   return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
     get steps() { return [Sx('SayInGoogleCloudInsideYourWorkspaceOrganization3t22', "In {Google} Cloud, inside your Workspace organization, make a project, switch the {Gmail} API on, and set the consent screen to Internal"), Sx('SayMakeAnOAuthClientOfTheTypeWebApplicationWith23vk', "Make an OAuth client of the type Web application with the return address below, and copy its client ID and client secret.")]; },
-    get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows the ledger
+    get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows Mench
 };
 module.exports.thread = thread;
 module.exports.addresses = addresses;

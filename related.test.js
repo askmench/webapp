@@ -22,7 +22,7 @@ t('what somebody said on a day stays as they said it', () => {
   assert.strictEqual(to('Note', 'Intent').text('Title every note so. Somebody, 22 December 2026: "the title of the note", and of any other note'), 'Title every intent so. Somebody, 22 December 2026: "the title of the note", and of any other intent');
   assert.strictEqual(to('Source', 'Entity').text('The source of truth is the source itself, and a community note'), 'The source of truth is the entity itself, and a community note');
 });
-t('a tag that names nothing on the ledger is said for any of its kind, and is a word like another', () => {
+t('a tag that names nothing on Mench is said for any of its kind, and is a word like another', () => {
   const { text } = to('Notes', 'Big Ideas', { shown: ['#note', '#notes'] });
   assert.strictEqual(text('#note finds one, Next #Note, #notes all, and @note is a source, #noted another'), '#bigidea finds one, Next #BigIdea, #bigideas all, and @note is a source, #noted another');
 });
@@ -44,7 +44,7 @@ t('a handle says its article as the new word needs it', () => {
   const { tag } = to('Note', 'Intent'), { tag: back } = to('Intent', 'Note');
   assert.deepStrictEqual(['ContextOfANote', 'ANoteOpens', 'NoteMenu', 'SchemaNote', 'AINote'].map(tag), ['ContextOfAnIntent', 'AnIntentOpens', 'IntentMenu', 'SchemaIntent', 'AIIntent']);
   assert.deepStrictEqual(['ContextOfAnIntent', 'AnIntentOpens'].map(back), ['ContextOfANote', 'ANoteOpens']);
-  assert.deepStrictEqual(['KeepTheLedgerTheSourceOfTruth', 'MakeEverySourceAContext', 'SourceCodes'].map(to('Source', 'Entity').tag), ['KeepTheLedgerTheSourceOfTruth', 'MakeEveryEntityAContext', 'SourceCodes'], 'nor in a phrase that is no term of ours');
+  assert.deepStrictEqual(['KeepMenchTheSourceOfTruth', 'MakeEverySourceAContext', 'SourceCodes'].map(to('Source', 'Entity').tag), ['KeepMenchTheSourceOfTruth', 'MakeEveryEntityAContext', 'SourceCodes'], 'nor in a phrase that is no term of ours');
   assert.strictEqual(tag('CommunityNotes'), 'CommunityNotes');
 });
 t('a line shows a little of what stands around the first place that changes', () => {
@@ -60,7 +60,7 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
     const N = Number, ENTITY = 12274, INTENT = 12273, INCLUDE = 4230, FOLLOWS = 32292;
-    const on = async (domain, creator, type, o = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_intent_out => $7, p_value => $8, p_voids => $9, p_num => $10) AS id`, [domain, creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.voids ?? null, o.num ?? null]))[0].id);
+    const on = async (domain, creator, type, o = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_intent_out => $7, p_value => $8, p_replaces => $9, p_num => $10) AS id`, [domain, creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.replaces ?? null, o.num ?? null]))[0].id);
     const home = await on(ENTITY, ENTITY, ENTITY, { v: '@Site\nx\nSite' }), other = await on(ENTITY, ENTITY, ENTITY, { v: '@Elsewhere\nx\nElsewhere' }), me = await on(home, home, ENTITY, { v: '@Boss\nx\nBoss' }), power = await on(home, home, ENTITY, { v: '@SuperpowerOfIdeation\nx\nIdeation' });
     const src = (h, name, bio = '', cover = 'x', domain = home) => on(domain, domain === home ? home : other, ENTITY, { v: '@' + h + '\n' + cover + '\n' + name + (bio ? '\n' + bio : '') });
     await on(home, home, INCLUDE, { ui: power, uo: me });
@@ -74,7 +74,7 @@ async function whole(url) {
     await q(`SELECT mench.append($1, $1, 12274, p_id => 6287, p_value => E'@apps\n\nApps')`, [home]); const app = await src('Rooms1', 'Rooms'); await on(home, home, INCLUDE, { ui: 6287, uo: app });
     const rule = await on(home, home, INTENT, { v: '#ShareASpace\nShare a space' }), loop = await on(home, me, INTENT, { v: '#EveryDay\nLook at each space' }), stray = await on(home, me, INTENT, { v: '#MyTrip\nA trip to space' }), foreign = await on(other, other, INTENT, { v: '#Stars\nThe space between' });
     const mention = await src('Mention', 'Mention'); await on(home, 12274, INCLUDE, { ui: 13550, uo: mention }); await on(home, home, mention, { pi: rule, ui: home }); await on(home, me, mention, { pi: loop, ui: app });
-    const published = [], pub = { publish: async (p, run, d) => { if (d.hashtag === 'Refused') throw new Error('no'); published.push([d.edit, d.hashtag, d.text]); return { chains: 1 }; } };
+    const published = [], pub = { publish: async (p, run, d) => { if (d.hashtag === 'Refused') throw new Error('no'); published.push([d.edit, d.hashtag, d.text]); return { interactions: 1 }; } };
     const born = require('./born'), rel = make({ q, pool, pub, home, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => i === ada)) }), hidden: async l => N(l.id) === secret, file: () => `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = ${image} AND k.entity_out = u.id AND k.type = 4230)`, saying: b => (b === 'workspaces' ? 214 : 0) });
     assert.strictEqual(await born.idOf(q, 'NamedAfter'), named);
     const row = async id => (await q(`SELECT id, handle, name, coalesce(bio, '') AS bio FROM mench.entities WHERE id = $1`, [id]))[0], names = g => (g ? g.rows.map(r => [r.key, r.to.name, r.to.handle]) : []);
@@ -97,7 +97,7 @@ async function whole(url) {
 
     // what is ticked is written with the rename, and the rest is left
     const together = require('./together'), keys = new Set(['n' + one, 'n' + only, 'a' + spaces, 'l' + hint, 'p' + rule, 'n' + loose, 'n' + theirs, 'a' + ada, 'l' + secret, 'p' + foreign, 'nonsense']), site = { id: home }, who = { id: me };
-    const wrote = await together(pool, async run => { const [v] = await run(`SELECT version FROM mench.entities WHERE id = $1`, [spaces]); await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [home, me, ENTITY, spaces, v.version, '@Projects\nx\nProjects\n' + u.bio]); return rel.write(run, site, who, u, now, keys, plan); });
+    const wrote = await together(pool, async run => { const [v] = await run(`SELECT version FROM mench.entities WHERE id = $1`, [spaces]); await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_replaces => $5, p_value => $6)`, [home, me, ENTITY, spaces, v.version, '@Projects\nx\nProjects\n' + u.bio]); return rel.write(run, site, who, u, now, keys, plan); });
     assert.deepStrictEqual([wrote.names, wrote.texts], [3, 2]);
     assert.deepStrictEqual(await Promise.all([spaces, one, only, loose, tasks, theirs, ada].map(async id => { const r = await row(id); return [r.handle, r.name, r.bio]; })), [['Projects', 'Projects', 'The projects you belong to, each an @project and none an @OnlyThisSpace.'], ['workspace', 'Project', ''], ['OnlyThisProject', 'Only this project', 'For the members of one space'],
       ['ClosedProjects', 'Closed projects', ''], ['Jobs', 'Jobs', 'What there is to do, space by space'], ['Rocket', 'Space travel', ''], ['Ada', 'Ada', 'Lives in a small space']], 'a key nobody offered changes nothing');

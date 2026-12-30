@@ -4,27 +4,27 @@
    An address that bounces, or whose reader reports an email as spam, is recorded and left alone, and every email but a sign-in
    code can be stopped with one press. Of a sign-in text it is recorded whether it arrived, and STOP is respected.
 
-   All of it is on the ledger, as what five private values say (listed.js):
+   All of it is on Mench, as what five private values say (listed.js):
 
      @EmailStopped    of the member who stopped it. Its number is what they stopped: a kind of email (an entry of @EmailsYouGet),
                       every email (that list itself), or what is sent to one list (the list). For one loop its intent stands on
-                      the list @EmailStopped, for the member. Voided when they want it again
+                      the list @EmailStopped, for the member. Taken back when they want it again
      @EmailBounced    the address takes no mail: Amazon tried, and it was refused for good
      @EmailReported   whoever reads the address reported an email of ours as spam. Both are said of the member whose address it is
                       (of the site where it is nobody's), by @AWS, who said so: num the address's fingerprint, value
                       the address
      @TextStopped     a phone answered STOP to a number of a connection: said of that connection, num the phone's fingerprint,
-                      value the phone. Voided when it sends START
+                      value the phone. Taken back when it sends START
      @SignInText      what became of a sign-in text: said of the member (or the site) by @twilio, num the phone's
                       fingerprint, value "delivered", or how it failed and the number Twilio gives that
 
    Nothing is sent from here. server.js asks before an email or a text goes out (held, never, textHeld), puts the way to stop it
    in every email (token), and tells what came back (returned, textFate, textStop). */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const Sx = require('./say');
 const colors = require('./colors');
 const spaces = require('./spaces'), together = require('./together'), often = require('./often'), { means } = require('./theirwords'), { INCLUDE, LISTED_INTENT: LISTED } = require('./ids'), { onList, saysOf } = require('./listed');
-const { VOID, EMAIL, PHONE } = require('./ids');
+const { REMOVAL, EMAIL, PHONE } = require('./ids');
 const N = Number;
 const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
@@ -34,15 +34,15 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 const HOUR = require('./numbers')({ turned: 'EmailChoicesAnHour' });
 /* q, pool    the database.  keys, sitekey  the site's key and what is made with it.  sign(text)  signs with it
-   born       born.js.  home  the id of the home site.  menu()  the kinds of email, as the menu of the ledger holds them
+   born       born.js.  home  the id of the home site.  menu()  the kinds of email, as the menu of Mench holds them
    memberBy(field, text)  whose address or phone it is.  as(app, work)  runs work as the doing of an app */
 module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as = (app, work) => work(), log = () => {}, now = Date.now }) => {
   const at = async () => { const ids = await born.idsOf(q, [...SAYS, LIST, 'AWS', 'twilio']); return Object.fromEntries([...SAYS, LIST, 'AWS', 'twilio'].map(h => [h, N(ids[h.toLowerCase()]) || 0])); };
   const printOf = async (field, text) => sitekey.blind(await keys(), field, String(text));
-  // Written together or not at all, one writer at a time, as the ledger asks. Each: [creator, type, what it holds]
+  // Written together or not at all, one writer at a time, as Mench asks. Each: [creator, type, what it holds]
   async function write(rows) {
     if (!rows.length) return;
-    await together(pool, async run => { for (const [by, type, o] of rows) await mench.write(run, home, by, type, { entity_in: o.from, entity_out: o.to, intent_in: o.intent, num: o.num, value: o.value, voids: o.voids }); });
+    await together(pool, async run => { for (const [by, type, o] of rows) await mench.write(run, home, by, type, { entity_in: o.from, entity_out: o.to, intent_in: o.intent, num: o.num, value: o.value, replaces: o.replaces }); });
   }
 
   /* ---------- whom a member may write to ---------- */
@@ -62,13 +62,13 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const s = await stops(id), o = oneOf(one), kinds = (await menu()).filter(k => k.key);
     return { all: s.all, kinds: kinds.map(k => ({ key: k.key, name: k.name, about: k.about, on: !s.all && !s.rows.some(r => r.from === k.id) })), one: !!o && s.rows.some(r => o.intent ? r.intent === o.intent : r.from === o.from) };
   }
-  const turned = often(() => HOUR.turned, { now });                         // changes an hour for one member: a link in an email is no way to fill the ledger
+  const turned = often(() => HOUR.turned, { now });                         // changes an hour for one member: a link in an email is no way to fill Mench
   async function choose(id, what, on) {
     if (!turned(N(id))) return;
     const s = await stops(id), o = oneOf(what), kinds = (await menu()).filter(k => k.key), k = kinds.find(x => x.key === what), rows = [];
     if (!s.t.EmailStopped || !(o || k || what === 'all')) return;
     const is = r => what === 'all' ? r.from === s.t[LIST] : o ? (o.intent ? r.intent === o.intent : r.from === o.from) : r.from === k.id, mine = s.rows.filter(is);
-    const stop = x => rows.push(x.intent ? [N(id), LISTED, { from: N(id), to: s.t.EmailStopped, intent: x.intent }] : [N(id), INCLUDE, { from: s.t.EmailStopped, to: N(id), num: x.from }]), back = r => rows.push([N(id), VOID, { voids: r.id }]);
+    const stop = x => rows.push(x.intent ? [N(id), LISTED, { from: N(id), to: s.t.EmailStopped, intent: x.intent }] : [N(id), INCLUDE, { from: s.t.EmailStopped, to: N(id), num: x.from }]), back = r => rows.push([N(id), REMOVAL, { replaces: r.id }]);
     if (!on) { if (!mine.length) stop(what === 'all' ? { from: s.t[LIST] } : o || { from: k.id }); }
     else {
       mine.forEach(back);
@@ -147,7 +147,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   const textHeld = async (conn, phone) => (await phoneStops(conn, phone)).length > 0;
   async function textStop(conn, phone, on = true) {
     const t = await at(), tel = sitekey.phone(phone), had = tel ? await phoneStops(conn, tel) : []; if (!tel || !t.TextStopped || on === had.length > 0) return;
-    await write(on ? [[t.twilio || home, INCLUDE, { from: t.TextStopped, to: N(conn), num: await printOf(PHONE, tel), value: tel }]] : had.map(l => [t.twilio || home, VOID, { voids: N(l.id) }]));
+    await write(on ? [[t.twilio || home, INCLUDE, { from: t.TextStopped, to: N(conn), num: await printOf(PHONE, tel), value: tel }]] : had.map(l => [t.twilio || home, REMOVAL, { replaces: N(l.id) }]));
     log('[text] a phone ' + (on ? 'answered STOP: no text goes to it' : 'sent START: it may be texted') + ' through connection ' + conn);
   }
   // A word that came in by text: STOP and START are heard, whatever else is done with it

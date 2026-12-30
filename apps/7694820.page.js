@@ -2,7 +2,7 @@
      the member's own browser (apps/7694820.browser.js, sent by itself, with My Data's reader beside it):
      only its words are sent. A web address is read by the server. Either way what was read is shown first, with its name
      to change and who may read it to choose, and nothing is written until its member says so. Everything the page shows
-     is drawn from `ks`, since the page is drawn again each time the ledger moves. */
+     is drawn from `ks`, since the page is drawn again each time Mench moves. */
   const ks = { data: null, pre: null, busy: '', said: '' };
   const ksLib = () => come('7694820.browser').then(() => window.MenchKnowledge, () => null);
   // why a file was not read, in words

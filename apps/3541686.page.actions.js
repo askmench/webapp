@@ -1,5 +1,5 @@
   /* ---------- what was done, between the messages ----------
-     A conversation shows what either side did as one thin line among the messages, with the icon its kind has on the ledger (the menus ActionsThatCount and
+     A conversation shows what either side did as one thin line among the messages, with the icon its kind has on Mench (the menus ActionsThatCount and
      ActionsOnlyShown). The server says which kind it is and whom it concerns (apps/3541686.actions.js); the sentence is said here. Beside every item stand when it was, an
      eye once somebody looked at it, and a lock: closed where only some can read it, open where everyone can. Each says more at a press (the bubble of data-rlock, page/intents.js). */
   const actEntry = kind => menuChoices('ActionsThatCount').find(e => e.key === kind) || menuChoices('ActionsOnlyShown').find(e => e.key === kind) || {};

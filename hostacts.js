@@ -1,7 +1,7 @@
 // What an AI model may do at the apps a rental day runs on, Guesty, PriceLabs and Twilio, as the member who asks it. What Mench is, in full: https://mench.com/about
 'use strict';
-/* acts.js asks the model, keeps what it proposes and asks the member. What an app's own file cannot know is here: whose booking it is, which home a name means, what may be changed and how that is kept on the
-   ledger. Each of these goes through the function the member's own press goes through, and is held by its rules:
+/* acts.js asks the model, keeps what it proposes and asks the member. What an app's own file cannot know is here: whose booking it is, which home a name means, what may be changed and how that is kept on
+   Mench. Each of these goes through the function the member's own press goes through, and is held by its rules:
 
      looked at first   what is proposed is what that function answers before it is confirmed: who holds a night, what it costs now and then, what does not fit. What cannot be done is not proposed, and the
                        model is told why
@@ -9,7 +9,7 @@
      found by name     a model names a home, a guest or a person as its member does. The one it fits is meant; where it fits several it is told which there are. How somebody is reached is never told to it: a
                        text goes to somebody by name, or to a number its member wrote; nor is what a custom field of a listing holds, a door code among them
      told              by a skill of its own, as every action is (`is`: the hashtag it was born with), under #WorkInGuesty, #WorkInPriceLabs and #WorkInTwilio */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const Sx = require('./say');
 const { PmsError } = require('./apps/43017');
 const sitekey = require('./sitekey');
@@ -26,7 +26,7 @@ const goes = (was, now) => (was === now ? [' ' + now] : [...(was ? ['-' + was] :
 module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging, Say, Refuse }) => {
   // what one of those functions says instead of doing it, said to the model, and on the proposal once it was approved
   const as = async work => { try { return await work(); } catch (e) { if (e instanceof Say || e instanceof Refuse) refuse(e.message); throw e; } };
-  const ledger = async me => { const P = await portfolio.forBooking(me, 60000); if (P.none || P.loading) refuse(P.loading ? Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute") : Sx('SayNoConnectionOfYoursBroughtInAListing', "No {connection} of yours brought in {a listing}")); return P; };
+  const homesOf = async me => { const P = await portfolio.forBooking(me, 60000); if (P.none || P.loading) refuse(P.loading ? Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute") : Sx('SayNoConnectionOfYoursBroughtInAListing', "No {connection} of yours brought in {a listing}")); return P; };
   // the one of these a name means: the one called just so, else the only one whose name holds the words
   function meant(list, asked, nameOf, more, none) {
     const want = low(String(asked ?? '').replace(/^[@#]/, '')); if (!want) refuse(none); const names = x => [nameOf(x), ...more(x)].filter(Boolean), just = list.filter(x => names(x).some(n => low(n) === want)), hit = just.length ? just : list.filter(x => fits(want, ...names(x)));
@@ -34,12 +34,12 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
     return refuse(Sx('SayFitsSayWhich3fnr', "{} fits {}: {}. Say which", line(asked, 80), hit.length, hit.slice(0, MOST.named).map(nameOf).join(', ') + (hit.length > MOST.named ? '…' : '')));
   }
   async function listingOf(me, conn, asked, every = false) {
-    const P = await ledger(me), all = P.listings().filter(l => every || l.keepers.includes(N(conn.id))), l = meant(all.filter(x => x.active).length ? all.filter(x => x.active || low(x.t) === low(asked) || low(x.h) === low(asked)) : all, asked, home, x => [x.h, x.t], Sx('SayNoListingOfThisConnectionIsCalled274g', "No {listing} of this {connection} is called {}", line(asked, 80) || '?'));
+    const P = await homesOf(me), all = P.listings().filter(l => every || l.keepers.includes(N(conn.id))), l = meant(all.filter(x => x.active).length ? all.filter(x => x.active || low(x.t) === low(asked) || low(x.h) === low(asked)) : all, asked, home, x => [x.h, x.t], Sx('SayNoListingOfThisConnectionIsCalled274g', "No {listing} of this {connection} is called {}", line(asked, 80) || '?'));
     return { P, l };
   }
   // the reservation a confirmation code or a guest's name means: of several of one guest, the one that is not over
   async function bookingOf(me, conn, asked) {
-    const P = await ledger(me), want = line(asked, 120).replace(/^[@#]/, ''), none = Sx('SayNoReservationOfThisConnectionHasAsItsCodeOrI9tvh', "No {reservation} of this {connection} has {} as its code or its {guest}", want || '?'); if (!want) refuse(none);
+    const P = await homesOf(me), want = line(asked, 120).replace(/^[@#]/, ''), none = Sx('SayNoReservationOfThisConnectionHasAsItsCodeOrI9tvh', "No {reservation} of this {connection} has {} as its code or its {guest}", want || '?'); if (!want) refuse(none);
     const got = await portfolio.reservations(me, { view: 'list', sort: 'in', status: 'all', q: want }), today = new Date().toISOString().slice(0, 10), rows = (got.rows || []).filter(b => low(b.code) === low(want) || low(b.h) === low(want) || fits(want, b.guest));
     const just = rows.filter(b => low(b.code) === low(want) || low(b.h) === low(want)), ahead = rows.filter(b => b.out >= today), hit = just.length ? just : ahead.length ? ahead : rows, b = meant(hit, hit.length === 1 ? hit[0].code || hit[0].h : want, x => x.code + ' (' + [x.guest, x.in + ' → ' + x.out, home(x.listing)].filter(Boolean).join(', ') + ')', x => [x.code, x.h, x.guest], none), whole = P.booking(b.h);
     if (!whole || !whole.keepers.includes(N(conn.id))) refuse(none); return { P, b: whole };
@@ -159,7 +159,7 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
     { key: 'text', is: 'SendATextOnceApproved', kind: 'PMSTexts', changes: true, takes: ['to', 'words', 'from?'],
       plan: async (client, g, { me, site, conn }) => {
         const text = String(g.words ?? '').replace(/\r/g, '').trim(), asked = line(g.to, 120); if (!text) refuse(Sx('SaySayWhatToWrite', "Say what to write")); if (text.length > 1600) refuse(Sx('SayATextIs1600CharactersAtMost2li7', "A text is 1,600 characters at most"));
-        let to = /^\+?[\d\s().-]{7,}$/.test(asked) ? sitekey.phone(asked) : '', name = to; if (!to) { const P = await ledger(me), got = await portfolio.people(me, { q: asked }), p = meant((got.rows || []).filter(x => (P.person(x.h) || {}).phone), asked, x => x.name, x => [x.h], Sx('SayNobodyCalledHasAPhoneOnMenchGiveTheNumberWit6nea', "Nobody called {} has a phone on {Mench}. Give the number, with its country code", asked || '?')); name = p.name; to = sitekey.phone(P.person(p.h).phone); }
+        let to = /^\+?[\d\s().-]{7,}$/.test(asked) ? sitekey.phone(asked) : '', name = to; if (!to) { const P = await homesOf(me), got = await portfolio.people(me, { q: asked }), p = meant((got.rows || []).filter(x => (P.person(x.h) || {}).phone), asked, x => x.name, x => [x.h], Sx('SayNobodyCalledHasAPhoneOnMenchGiveTheNumberWit6nea', "Nobody called {} has a phone on {Mench}. Give the number, with its country code", asked || '?')); name = p.name; to = sitekey.phone(P.person(p.h).phone); }
         if (!/^\+[1-9]\d{6,14}$/.test(to)) refuse(Sx('SayWriteTheNumberWithItsCountryCodeLike160455500q90', "Write the number with its country code, like +1 604 555 0100"));
         const src = ((await messaging.froms(site, me)) || { sources: [] }).sources.find(s => s.connection === conn.handle), lines = (src && src.numbers) || []; if (!lines.length) refuse(Sx('SayThisConnectionHasNoNumberATextCanBeSentFrom', "This {connection} has no number a text can be sent from")); const from = lines.length === 1 && !given(g.from) ? lines[0] : meant(lines, given(g.from) ? g.from : lines.length === 1 ? lines[0].number : ' ', x => x.name || x.number, x => [x.number], Sx('SaySayWhichOfTheseNumbersItIsSentFrom0lhe', "Say which of these numbers it is sent from: {}", lines.map(x => x.name || x.number).join(', ')));
         return { on: name, with: { connection: conn.handle, from: from.number, to, text }, says: Sx('SayTextFrom4cqd', "Text {} from {}", name, from.name || from.number), shows: [{ path: name === to ? to : name + ' · ' + to, what: 'change', lines: text.split('\n').map(x => '+' + x) }] };

@@ -1,9 +1,9 @@
-// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What a PMS import writes on the ledger. apps/3900164.js
+// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What a PMS import writes on Mench. apps/3900164.js
 // knows a member's connections and asks the
 // PMS; an adapter (apps/43017.js) turns each answer into a record of the one shape (apps/3900164.pmsmodel.js); this file writes those
 // records as entities and links, and reads them back for the member they belong to. Nothing here has a table of its own.
 //
-//   who writes       every chain of an import is written by the connection's own entity. That is how each data point says
+//   who writes       every interaction of an import is written by the connection's own entity. That is how each data point says
 //                    which connection it came from, and "everything this connection brought in" is one read
 //   an object        an entity with a random handle, its kind's cover and name, and a description of what it is. It is
 //                    placed under its kind, which gives it the kind's profiles (profiles.js)
@@ -19,16 +19,16 @@
 //   the same account an account connected again (a connection removed, then made anew) meets what the earlier connection
 //                    brought in: the same objects, now also under the new connection, with its own values. Nothing twice
 //   a second run     a record whose fingerprint has not changed writes nothing. One that changed writes only the
-//                    values that changed: the new link, and a void of the old one
+//                    values that changed: the new link, and a removal of the old one
 //   who holds it Every entity an import makes is
 //                    placed under its connection, and under nothing else: one link. The connection itself is placed
 //                    under its site, its company and the member who made it. So whose a thing is reads through its
 //                    connection, and an intent names its connection alone.
 //   (before)         every run had three holders: the site its connection was made on, which is an
 //                    entity (@TalkToGenieAI for talktogenie.ai); the company the connection imports for; and the member the
-//                    run is made for. Each chain of the run carries the site as its domain, and every entity the import
+//                    run is made for. Each interaction of the run carries the site as its domain, and every entity the import
 //                    makes (an object, an option, a field) is placed under each of the three, the way a member who signs
-//                    up on a site is placed under it. That is what says, on the ledger, whose it is. An object met again
+//                    up on a site is placed under it. That is what says, on Mench, whose it is. An object met again
 //                    that one of them does not hold yet is placed under it, even when nothing else changed. Where the
 //                    company is the site's own entity there are two holders, and nothing is placed twice
 //   reading          only the member who made the connection, through apps/3900164.js. A value opens with its writer's key
@@ -53,13 +53,13 @@
 //                    its own, written in the name of whoever sent it, and each answers the first one. The first message
 //                    starts the thread and stands for the whole: it names what the thread is about. A review is a thread
 //                    too: the guest's words, then the host's answer.
-//     three chains   a message is its intent, who may read it, and its reply to the first message. That one link says which thread it
+//     three interactions   a message is its intent, who may read it, and its reply to the first message. That one link says which thread it
 //                    is of, when it was sent (its number, a second) and which message of the service it is (its value: the second,
 //                    then a blind index of the message's own id, by which it is never written twice). So a thread is read in its order,
 //                    and its newest message found, by one index (links_thread), and nothing else is kept of either. The first message
 //                    says the same of itself with @PMSMessageAt
 //     who wrote it   the intent's creator is the sender, found among what the connection brought in (the guest, the team
-//                    member). A message the service sent by itself, or one whose sender the ledger does not hold, is the
+//                    member). A message the service sent by itself, or one whose sender Mench does not hold, is the
 //                    connection's own. The links of every such intent are still written by the connection (publish.js, `as`):
 //                    that is how an intent is known to be this connection's, whoever it is written in the name of
 //     who it is for  the first message names them, with a plain @; a later one names only somebody it is for whom that one does not (an
@@ -67,18 +67,18 @@
 //     done           a person tags the first intent @PMSConversationDone (apps/3541686.js). An import never sets it. It keeps the tag
 //                    when it writes a first intent again, and takes it away when the other side writes once more
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
 const { made } = require('../memory');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const entities = require('../entities');
 const crypto = require('crypto');
 const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
-const { INCLUDE, VOID, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const givenTo = require('../given');                            // the marks that give a task to a member: _@ and +@
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
@@ -91,7 +91,7 @@ const DELETED = 'gone';                                       // in the place of
 const low = s => String(s).toLowerCase();
 const whole = s => String(s).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000/g, '');      // half a character left by a cut, or sent that way, is dropped, and so is a zero byte
 
-/* ---------- what can be said without the ledger ---------- */
+/* ---------- what can be said without Mench ---------- */
 // A value as it is written: text, a number as it reads, Yes or No, a list with commas. Nothing for what holds nothing.
 const say = v => v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? (Number.isFinite(v) ? String(v) : '')
   : Array.isArray(v) ? v.map(say).filter(Boolean).join(', ') : typeof v === 'object' ? '' : whole(String(v).replace(/\r/g, '').replace(/\u0000/g, '').trim().slice(0, KEEPS.value));
@@ -154,7 +154,7 @@ function weigh(born, rec) {
 
 /* What changes of the links that tie two records (tie, below): { add: [{ a, b, value }], ended: [the ids of links], stand: how many there are then }.
      recs    what was read, each { id, ties, booked }. ties: { a kind of tie: the ids of the records that lead this one }, all there are of it
-     now     the links the ledger holds: { id, a: the one that leads, b: the one that follows, value: what ties them }
+     now     the links Mench holds: { id, a: the one that leads, b: the one that follows, value: what ties them }
      names   Map(a value → the kind of tie it says);  of: the object a record's id stands for;  few: a record read by itself, and not all there are
    `booked` is said where a tie shows only while the one that leads is booked (a calendar): one that shows no more ended once the listing it comes from is
    booked again and the other is not closed for it. Until then nothing says that it did */
@@ -167,27 +167,27 @@ function tiesDue(recs, now, names, of, few = false) {
   return { add, ended, stand: held.size + add.length };
 }
 
-/* ---------- many chains at once ---------- */
-// Many chains at once, in the order given: [{ t: type, a: entity_in, b: entity_out, n: num, v: value, d: the chain it voids }]. Gives their ids in that order.
-// A link that is taken back while the same link is written anew with another value is one chain: the new one says which it takes the place of. (Both
-// have the same place among the ids that are given back; `chains`: how many were written.)
+/* ---------- many interactions at once ---------- */
+// Many interactions at once, in the order given: [{ t: type, a: entity_in, b: entity_out, n: num, v: value, d: the interaction it replaces }]. Gives their ids in that order.
+// A link that is taken back while the same link is written anew with another value is one interaction: the new one says which it takes the place of. (Both
+// have the same place among the ids that are given back; `interactions`: how many were written.)
 async function addMany(run, site, by, rows) {
-  if (!rows.length) return Object.assign([], { chains: 0 });
-  const dead = rows.filter(r => r.t === VOID && r.d), fresh = rows.filter(r => r.t !== VOID && !r.d && r.a && r.b), of = (t, x, y) => N(t) + ':' + N(x) + ':' + N(y), taken = new Map(), place = new Map(), out = [];
+  if (!rows.length) return Object.assign([], { interactions: 0 });
+  const dead = rows.filter(r => r.t === REMOVAL && r.d), fresh = rows.filter(r => r.t !== REMOVAL && !r.d && r.a && r.b), of = (t, x, y) => N(t) + ':' + N(x) + ':' + N(y), taken = new Map(), place = new Map(), out = [];
   if (dead.length && fresh.length) {
     const free = new Map(); for (const l of await mench.links(run, { id: dead.map(r => r.d), entity_in: mench.SOME, entity_out: mench.SOME, alone: true }, 'id, type, entity_in, entity_out', 'id')) { const k = of(l.type, l.entity_in, l.entity_out); free.set(k, [...(free.get(k) || []), N(l.id)]); }
     for (const r of fresh) { const old = (free.get(of(r.t, r.a, r.b)) || []).shift(); if (old) taken.set(r, old); }
   }
-  const gone$ = new Map([...taken].map(([r, old]) => [old, r])); for (const r of rows) if (!(r.t === VOID && gone$.has(N(r.d)))) { place.set(r, out.length); out.push(r); }
-  const ids = await mench.writeAll(run, site, by, out.map(c => ({ type: c.t, entity_in: c.a, entity_out: c.b, num: c.n, value: c.v, voids: c.d ?? taken.get(c) })));
-  return Object.assign(rows.map(c => ids[place.get(place.has(c) ? c : gone$.get(N(c.d)))]), { chains: ids.length });
+  const gone$ = new Map([...taken].map(([r, old]) => [old, r])); for (const r of rows) if (!(r.t === REMOVAL && gone$.has(N(r.d)))) { place.set(r, out.length); out.push(r); }
+  const ids = await mench.writeAll(run, site, by, out.map(c => ({ type: c.t, entity_in: c.a, entity_out: c.b, num: c.n, value: c.v, replaces: c.d ?? taken.get(c) })));
+  return Object.assign(rows.map(c => ids[place.get(place.has(c) ? c : gone$.get(N(c.d)))]), { interactions: ids.length });
 }
 
 const ROWS = require('../numbers')({ records: 'ImportedRecordsOnAPage', texts: 'ImportedTextsOnAPage' });
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
   class Stop extends Error {}
-  // `batch`: how many records one change holds (some three hundred chains, written in well under a second); `rest`: the
+  // `batch`: how many records one change holds (some three hundred interactions, written in well under a second); `rest`: the
   // milliseconds left between two of them, so the site's own writes and reads get through while an import goes on
   const breathe = () => rest > 0 ? new Promise(r => setTimeout(r, rest)) : null;
 
@@ -207,12 +207,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // the lines put in an intent's head, before its body: what follows its first blank line
   const intoHead = (text, lines) => { if (!lines.length) return text; const at = text.indexOf('\n\n'); return at < 0 ? text + '\n' + lines.join('\n') : text.slice(0, at) + '\n' + lines.join('\n') + text.slice(at); };
   async function idsRead() {
-    await M.look(q);                                         // the fields, as the ledger lists them today
+    await M.look(q);                                         // the fields, as Mench lists them today
     const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN, ...M.TIES, 'PMSConnections'];
     const got = await idsOf(q, want), id = h => got[low(h)] || 0;
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
     const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
-    // the entities of the task engine and the ledger's skill entity: found by the handle they were born with, or the one they have today
+    // the entities of the task engine and Mench's skill entity: found by the handle they were born with, or the one they have today
     const extra = {}, wantX = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || [])], gotX = await idsOf(q, wantX);
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await mench.entities(q, { named: lost, by: '1' }, 'lower(handle) AS h, min(id) AS id')) gotX[r.h] = N(r.id);
@@ -221,12 +221,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
 
   /* ---------- writing ---------- */
-  // One change: under the ledger's writer lock, which every write of the site waits for. So an import writes in small
-  // parts, a few hundred chains at the most, and lets the others through between them.
+  // One change: under the writer lock, which every write of the site waits for. So an import writes in small
+  // parts, a few hundred interactions at the most, and lets the others through between them.
   async function write(work) {
     return together(pool, work);
   }
-  const link = (a, b, v, n) => ({ t: INCLUDE, a, b, v: v ?? null, n: n ?? null }), gone = d => ({ t: VOID, d });
+  const link = (a, b, v, n) => ({ t: INCLUDE, a, b, v: v ?? null, n: n ?? null }), gone = d => ({ t: REMOVAL, d });
   const opaque = () => 'S' + crypto.randomBytes(7).toString('hex');
 
   /* ---------- what one run of an import knows ---------- */
@@ -235,7 +235,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // its records stand for: [{ id, pmsId, account, names }]. Its records are written on those objects, and never as new ones.
   async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null, adopt = null, few = false, turn = null, leave = null }) {
     const at = await ids();
-    if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
+    if (!at.ready) throw new Error('Mench does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys();
     const covers = new Map((await mench.entities(q, { id: [...at.kind.values(), ...at.choice.values()].filter(Boolean) }, `id, coalesce(cover, '') AS cover`)).map(r => [N(r.id), r.cover]));
     // what this run brings in is placed under its connection, and under nothing else: the connection is what sits under
@@ -254,7 +254,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       await write(run => addMany(run, site.id, conn.id, [link(conn.id, N(me.id))]));
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
     const c = { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, covers, state,
-      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), intents: new Map(), space: 0, chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
+      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), intents: new Map(), space: 0, interactions: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
       adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few,
       // a whole run writes a few records at a time and lets what is read on its own through between them (`turn`), and leaves alone whatever was read on its own since it began (`leave`): that is newer than what its list said
       leave: leave || (() => false), said: { in: 0, team: 0, own: 0, lost: 0 }, lost: new Map(), marks: new Map(),      // lost: { a kind → the ids, at the app, of the records its whole list left out }
@@ -274,7 +274,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const todo = [...new Set(list)].filter(id => lacks(c, id));
     let n = 0;
     for (let i = 0; i < todo.length; i += 100) { const rows = sited(c, todo.slice(i, i + 100)); n += rows.length; await write(run => addMany(run, c.site, c.by, rows)); await breathe(); }
-    c.chains += n;
+    c.interactions += n;
     return n;
   }
 
@@ -352,12 +352,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       o.ids.add(N(r.id)); if (N(r.creator) === c.by) o.mine.add(N(r.id));
       if (N(r.maker) === c.by) o.made.add(N(r.id));          // an option this connection wrote itself, which its site holds; one that was there already is nobody's to place
     }
-    // and by every name it was ever called: an entity renamed on the ledger ("Canceled", a tag, a channel) is the one a PMS's word still means, and is not written a second time
+    // and by every name it was ever called: an entity renamed on Mench ("Canceled", a tag, a channel) is the one a PMS's word still means, and is not written a second time
     for (const [id, names] of await entities.called(q, [...o.ids])) for (const n of names) if (!o.byName.has(low(n))) o.byName.set(low(n), id);
     c.opts.set(choiceKey, o);
     return o;
   }
-  // The options these names stand for, written where the ledger does not hold them yet, and each marked as one this
+  // The options these names stand for, written where Mench does not hold them yet, and each marked as one this
   // connection has (a link under the choice, by the connection). Gives { ids, made, marked }.
   async function ensureOptions(c, choiceKey, list, about = null) {
     const spec = M.choiceOf.get(choiceKey), o = await optionsOf(c, choiceKey), want = names(list), out = { ids: [], made: 0, marked: 0 };
@@ -370,7 +370,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         const [id] = await addMany(run, c.site, c.by, [{ t: ENTITY, v: '@' + handle + '\n' + (c.covers.get(c.at.choice.get(choiceKey)) || '') + '\n' + name.replace(/\n/g, ' ') + '\n' + ((about && about.get(low(name))) || spec.about()) }]);
         const placing = sited(c, [id]);
         await addMany(run, c.site, c.by, [link(o.field, id), ...placing]);
-        o.byName.set(low(name), id); o.ids.add(id); o.mine.add(id); o.made.add(id); out.made++; c.chains += 2 + placing.length;
+        o.byName.set(low(name), id); o.ids.add(id); o.mine.add(id); o.made.add(id); out.made++; c.interactions += 2 + placing.length;
       }
     });
     // worked out after the new ones are written: an option another import wrote meanwhile is marked as one this connection has, like any that was there
@@ -379,7 +379,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const part = mark.slice(i, i + 100).map(n => o.byName.get(low(n))).filter(id => !o.mine.has(id));
       await addMany(run, c.site, c.by, part.map(id => link(o.field, id)));
       for (const id of part) o.mine.add(id);
-      out.marked += part.length; c.chains += part.length;
+      out.marked += part.length; c.interactions += part.length;
     });
     out.ids = want.map(n => o.byName.get(low(n))).filter(Boolean);
     await place(c, out.ids.filter(id => o.made.has(id)));
@@ -425,7 +425,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (cf.names.get(d.id) === d.name) { out.same++; continue; }
           const was = cf.marks.get(d.id), entity = cf.byId.get(d.id);
           const [, mark] = await addMany(run, c.site, c.by, [gone(was), link(cf.list, entity, d.id + '\n' + d.name)]);
-          cf.marks.set(d.id, N(mark)); cf.names.set(d.id, d.name); c.chains += 2; out.same++;
+          cf.marks.set(d.id, N(mark)); cf.names.set(d.id, d.name); c.interactions += 2; out.same++;
           continue;
         }
         const elsewhere = others.find(o => o.byId.has(d.id));
@@ -434,16 +434,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           await addMany(run, c.site, c.by, [gone(elsewhere.marks.get(d.id))]);
           elsewhere.byId.delete(d.id); elsewhere.marks.delete(d.id); elsewhere.names.delete(d.id);
           if (![...elsewhere.byId.values()].includes(entity)) elsewhere.ids.delete(entity);
-          out.moved++; c.chains++;
+          out.moved++; c.interactions++;
         } else if (!entity) {
           const handle = await freeHandle(run, spec.prefix + (camel(d.name) || 'Field'));
           [entity] = await addMany(run, c.site, c.by, [{ t: ENTITY, v: '@' + handle + '\n' + (c.covers.get(cf.list) || '') + '\n' + d.name + '\n' + spec.about() }]);
           const placing = sited(c, [entity]);
           await addMany(run, c.site, c.by, [link(FORM, entity), link(d.type, entity), ...placing]);
-          cf.byName.set(low(d.name), entity); cf.made.add(entity); out.made++; c.chains += 3 + placing.length;
+          cf.byName.set(low(d.name), entity); cf.made.add(entity); out.made++; c.interactions += 3 + placing.length;
         } else out.marked++;
         const [mark] = await addMany(run, c.site, c.by, [link(cf.list, entity, d.id + '\n' + d.name)]);
-        cf.byId.set(d.id, entity); cf.marks.set(d.id, N(mark)); cf.names.set(d.id, d.name); cf.ids.add(entity); c.chains++;
+        cf.byId.set(d.id, entity); cf.marks.set(d.id, N(mark)); cf.names.set(d.id, d.name); cf.ids.add(entity); c.interactions++;
       }
     });
     await place(c, todo.map(d => cf.byId.get(d.id)).filter(id => cf.made.has(id)));
@@ -472,7 +472,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return {
       fields: marks.map(r => { const m = markOf(r.value); return m.id ? { id: m.id, name: m.name || r.name || r.handle, entity: { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover }, type: types.get(N(r.id)) || 'text', values: counts.get(N(r.id)) || 0 } : null; }).filter(Boolean),
       shared: shared.map(r => ({ entity: N(r.id), conn: N(r.conn), name: markOf(r.value).name })).filter(x => x.conn),
-      choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => ledgerOrder.names(a.name, b.name))
+      choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => listOrder.names(a.name, b.name))
     };
   }
   // The fields of one kind that a connection has: [{ id: as its PMS knows it, entity, type }]
@@ -493,7 +493,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = kindId ? await mench.links(q, { entity_in: kindId, creator: N(connId), type: INCLUDE, num: mench.SOME, alone: true, if: `split_part(l.value, E'\\n', 1) = :x`, given: { x: String(pmsId) } }, 'l.entity_out', 'l.id DESC', 1) : [];
     return r ? N(r.entity_out) : 0;
   }
-  // What a connection holds of every record of a kind, for a look that compares its PMS's list with the ledger and writes nothing:
+  // What a connection holds of every record of a kind, for a look that compares its PMS's list with Mench and writes nothing:
   // { the record's id at the PMS → { obj, values: { field entity → [text] } } }, the values the connection itself wrote.
   async function heldOf(connId, born) {
     const at = await ids(), kindId = at.kind.get(born), out = new Map(), byObj = new Map();
@@ -508,7 +508,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return out;
   }
   // And what each of those records is placed under: its tags, amenities, channels and types, and the owners and the multi-unit it
-  // belongs to. `apart(rec, obj)` gives '' where the record as the app gives it is placed as the ledger has it, else the name of
+  // belongs to. `apart(rec, obj)` gives '' where the record as the app gives it is placed as Mench has it, else the name of
   // the choice, or of the kind, that differs. `kinds`: the kinds the connection reads: a choice its member left out of the import
   // is not compared.
   async function placesOf(connId, born, kinds) {
@@ -535,7 +535,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         if (want.some(id => !id) || !same(new Set(want), all, on)) return key;
       }
       for (const { key, byId, all } of kin) {
-        if (!rec.links || rec.links[key] === undefined) continue;      // (one the ledger does not hold yet cannot be tied to: it is no difference)
+        if (!rec.links || rec.links[key] === undefined) continue;      // (one Mench does not hold yet cannot be tied to: it is no difference)
         const want = new Set((rec.links[key] || []).filter(Boolean).map(id => byId.get(String(id))).filter(id => id && id !== N(obj)));
         if (!same(want, all, new Set([...on].filter(id => id !== N(obj))))) return key;
       }
@@ -548,7 +548,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (list) for (const r of await marksOf(list, connId)) { const m = markOf(r.value); if (m.id) out.set(m.id, N(r.id)); }
     return out;
   }
-  // The ids, at the PMS, of the fields of one kind this connection has mapped. Null where the kind is not on the ledger.
+  // The ids, at the PMS, of the fields of one kind this connection has mapped. Null where the kind is not on Mench.
   async function customIds(connId, born) {
     const at = await ids(), list = at.kind.get(born);
     return list ? new Set((await marksOf(list, connId)).map(r => markOf(r.value).id).filter(Boolean)) : null;
@@ -602,8 +602,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return { from, to: target, moved };
   }
 
-  /* ---------- one record, as it stands against the ledger ---------- */
-  // What a record's choices and ties come to on the ledger now: option ids, and the objects it belongs to that are there.
+  /* ---------- one record, as it stands against Mench ---------- */
+  // What a record's choices and ties come to on Mench now: option ids, and the objects it belongs to that are there.
   async function settle(c, born, rec) {
     const spec = M.KINDS[born], opt = {}, rel = {};
     let waits = false;
@@ -626,7 +626,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const t of ['Listings', 'Guests']) if (rel[t]) rel[t] = [...new Set(rel[t])].sort((a, b) => a - b);
     return { opt, rel, waits };
   }
-  // The multi-unit each unit belongs to: { a listing → the listings it is placed under }, as the ledger has them (a link that
+  // The multi-unit each unit belongs to: { a listing → the listings it is placed under }, as Mench has them (a link that
   // says something is no such place: it is what ties two listings, below). Read once for a run, when the first record that names
   // a listing is met: listings are written before whatever names them.
   async function aboveOf(c) {
@@ -636,7 +636,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     c.above = map;
     return map;
   }
-  // The listings and the guest each of these bookings is placed under, as the ledger has them: bookings are written
+  // The listings and the guest each of these bookings is placed under, as Mench has them: bookings are written
   // before whatever names them. Kept for the run, a booking asked for once.
   async function bookedOf(c, list) {
     if (!c.booked) c.booked = new Map();
@@ -654,8 +654,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   const customs = (c, born, rec) => { const k = M.CUSTOM[born]; return !k || c.left.has(k) || !c.at.kind.get(k) ? [] : (rec.custom || []); };
   // A record's fingerprint: what is written of it, and nothing else. A value in a field the connection has not mapped (one its
   // operator added at the PMS since the fields were last read, or a booking's field that sits on a listing) is not written, so it
-  // is not counted either. Counted, it would leave a listing read in that gap with a fingerprint that holds the value while the
-  // ledger does not: every later read would find it "the same", and the value would never arrive. `cf`: the connection's fields
+  // is not counted either. Counted, it would leave a listing read in that gap with a fingerprint that holds the value while
+  // Mench does not: every later read would find it "the same", and the value would never arrive. `cf`: the connection's fields
   // of this kind (customOf), or null where they are not read.
   // `rec.resting`: what was written until it was found to say nothing new (a date nothing reads, what the bookings say already). It is not written any more,
   // and a record written with it stands as it is until something else about it changes: then it is written anew, and that is taken back.
@@ -678,7 +678,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
   const valued = (c, w) => link(w.a, w.b, w.text === undefined ? null : w.text, w.n);
 
-  // Someone already on the ledger with one of these emails or phones and a name that can be theirs, among the member's own
+  // Someone already on Mench with one of these emails or phones and a name that can be theirs, among the member's own
   // connections. Looked up for a whole page at once, then kept for the run.
   async function knownPeople(c, recs) {
     const fe = c.at.field.get('Email'), fp = c.at.field.get('Phone'), fn = c.at.field.get('FullName'), asks = new Map();
@@ -703,7 +703,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
     const size = Math.max(1, batch);
     const ck = M.CUSTOM[born], cf = ck && !c.left.has(ck) && c.at.kind.get(ck) ? await customOf(c, ck) : null;
-    // the values the ledger holds, by this connection, in the mapped fields of the records of one page: { object → { field entity →
+    // the values Mench holds, by this connection, in the mapped fields of the records of one page: { object → { field entity →
     // [text] } } (a listing is checked in every field it holds: there are few, and they are what Genie acts on. The other kinds
     // are checked in their custom fields)
     const whole = born === 'Listings', checked = [...new Set([...(cf ? cf.byId.values() : []), ...(whole ? fieldIds : [])])];
@@ -719,7 +719,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     };
     const page = async (recs, second) => {
       const todo = [], unplaced = [], has = await heldCustom(recs);
-      // does the ledger lack a value this record holds in a mapped field? Asked of a record whose fingerprint has not changed
+      // does Mench lack a value this record holds in a mapped field? Asked of a record whose fingerprint has not changed
       const lacking = (rec, obj) => (!!cf && customs(c, born, rec).some(x => { const u = cf.byId.get(String(x.id)), text = say(x.value); return !!u && text !== '' && !((has.get(obj) || new Map()).get(u) || []).includes(text); }))
         || (whole && Object.entries(rec.fields || {}).some(([key, v]) => { const f = c.at.field.get(key), text = say(v); return !!f && fieldIds.has(f) && text !== '' && !((has.get(obj) || new Map()).get(f) || []).includes(text); }));
       for (const rec of recs) {
@@ -732,16 +732,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         if (theirs && !had) { const m = metIn(c.k, kindId, c.adopt, theirs, rec); met = m ? m.obj : elder.get(blind) || 0; if (!met) { if (!second) { row.left = (row.left || 0) + 1; if (c.unmet.length < 60) c.unmet.push(leftOut(rec)); } continue; } }
         const s = await settle(c, born, rec), fp = print(c, born, rec, s, cf), before = rec.resting ? print(c, born, { ...rec, fields: { ...rec.fields, ...rec.resting } }, s, cf) : fp;
         if (s.waits && !second) again.push(rec);
-        // nothing changed: all it may still lack is its place under a holder. One whose fingerprint stands while the ledger lacks a
+        // nothing changed: all it may still lack is its place under a holder. One whose fingerprint stands while Mench lacks a
         // value of a mapped field is written again all the same (see print): what is missing is added, the rest is kept
         if (had && (had.fp === fp || had.fp === before) && !lacking(rec, had.id)) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }
         todo.push({ rec, blind, had, s, fp, same: had ? 0 : met || elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
       }
-      if (unplaced.length) { const before = c.placed, n = await place(c, unplaced); row.placed = (row.placed || 0) + c.placed - before; row.chains = (row.chains || 0) + n; }
+      if (unplaced.length) { const before = c.placed, n = await place(c, unplaced); row.placed = (row.placed || 0) + c.placed - before; row.interactions = (row.interactions || 0) + n; }
       if (spec.people) await knownPeople(c, todo.filter(t => !t.had).map(t => t.rec));
       for (let i = 0; i < todo.length;) {
         if (c.stop()) throw new Stop();
-        // a few at a time. Someone met before, in this run or on the ledger, with a name that can be theirs, is that person;
+        // a few at a time. Someone met before, in this run or on Mench, with a name that can be theirs, is that person;
         // two in the same few who may be one person are not decided together: the second waits for the first to be written
         const part = [], pending = new Set();
         while (i < todo.length && part.length < size) {
@@ -788,11 +788,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             rows.push(link(kindId, obj, (String(t.rec.id) + '\n' + t.fp), t.blind));
           }
           const ids = await addMany(run, c.site, c.by, rows);
-          return { chains: made.length + ids.chains, placed: c.placed - before, marks: marks.map(([t, at]) => [t, ids[at]]) };
+          return { interactions: made.length + ids.interactions, placed: c.placed - before, marks: marks.map(([t, at]) => [t, ids[at]]) };
           });
         });
         if (!wrote) continue;
-        c.chains += wrote.chains; row.placed = (row.placed || 0) + wrote.placed;
+        c.interactions += wrote.interactions; row.placed = (row.placed || 0) + wrote.placed;
         for (const [t, id] of wrote.marks) {
           const obj = t.had ? t.had.id : t.same || t.obj;
           held.map.set(t.blind, { id: obj, link: id, fp: t.fp, pid: String(t.rec.id) }); held.all.add(obj);
@@ -800,7 +800,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (second) continue;
           if (t.had) row.changed++; else if (t.same) row.matched++; else row.made++;
         }
-        row.chains = (row.chains || 0) + wrote.chains;
+        row.interactions = (row.interactions || 0) + wrote.interactions;
         await breathe();
       }
     };
@@ -832,7 +832,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       if (!todo.length || !types.length) continue;
       const wrote = await c.turn(() => write(async run => {
         for (let n = todo.length - 1; n >= 0; n--) if (c.leave(born, todo[n].rec.id)) todo.splice(n, 1);
-        if (!todo.length) return { chains: 0, changed: 0, same: 0 };
+        if (!todo.length) return { interactions: 0, changed: 0, same: 0 };
         const now = await mench.links(run, { entity_out: todo.map(t => t.obj), entity_in: types, creator: c.by, type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id');
         const rows = []; let changed = 0, same = 0;
         for (const t of todo) {
@@ -846,9 +846,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (add.length || drop.length) { rows.push(...drop, ...add); changed++; } else same++;
         }
         const ids = await addMany(run, c.site, c.by, rows);
-        return { chains: ids.chains, changed, same };
+        return { interactions: ids.interactions, changed, same };
       }));
-      c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains; row.changed += wrote.changed; row.same += wrote.same;
+      c.interactions += wrote.interactions; row.interactions = (row.interactions || 0) + wrote.interactions; row.changed += wrote.changed; row.same += wrote.same;
       await breathe();
     }
     await tie(c, spec.of, tied, row);
@@ -863,10 +863,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const wrote = await write(async run => {
       const now = await mench.links(run, { entity_out: [...all], entity_in: [...all], creator: c.by, type: INCLUDE, value: [...names.keys()], alone: true }, 'l.id, l.entity_in AS a, l.entity_out AS b, l.value', 'l.id');
       const due = tiesDue(recs, now.map(l => ({ id: N(l.id), a: N(l.a), b: N(l.b), value: l.value })), names, of, c.few);
-      return { ...due, chains: (await addMany(run, c.site, c.by, [...due.ended.map(gone), ...due.add.map(x => link(x.a, x.b, x.value))])).chains };
+      return { ...due, interactions: (await addMany(run, c.site, c.by, [...due.ended.map(gone), ...due.add.map(x => link(x.a, x.b, x.value))])).interactions };
     });
-    c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains;
-    if (wrote.chains) log('[pms] linked ' + born + ' of connection ' + c.by + ' (' + [...names.values()].join(', ') + '): ' + wrote.add.length + ' new, ' + wrote.ended.length + ' ended, ' + wrote.stand + ' now');
+    c.interactions += wrote.interactions; row.interactions = (row.interactions || 0) + wrote.interactions;
+    if (wrote.interactions) log('[pms] linked ' + born + ' of connection ' + c.by + ' (' + [...names.values()].join(', ') + '): ' + wrote.add.length + ' new, ' + wrote.ended.length + ' ended, ' + wrote.stand + ' now');
   }
 
   async function options(c, born, row, pages) {
@@ -874,19 +874,19 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for await (const recs of pages) {
       row.read += recs.length;
       const about = new Map(recs.filter(r => r && r.name && r.about).map(r => [low(String(r.name).replace(/\s+/g, ' ').trim()), whole(String(r.about).replace(/\s+/g, ' ').trim().slice(0, 300))]));
-      const before = c.chains, p0 = c.placed, list = names(recs.map(r => r && r.name)), o = await optionsOf(c, key), had = list.filter(n => o.byName.has(low(n)) && o.mine.has(o.byName.get(low(n)))).length;
+      const before = c.interactions, p0 = c.placed, list = names(recs.map(r => r && r.name)), o = await optionsOf(c, key), had = list.filter(n => o.byName.has(low(n)) && o.mine.has(o.byName.get(low(n)))).length;
       const done = await ensureOptions(c, key, list, about);
       row.placed = (row.placed || 0) + c.placed - p0;
-      row.made += done.made; row.matched += done.marked; row.same += had + (recs.length - list.length > 0 ? recs.length - list.length : 0); row.chains = (row.chains || 0) + c.chains - before;
+      row.made += done.made; row.matched += done.marked; row.same += had + (recs.length - list.length > 0 ? recs.length - list.length : 0); row.interactions = (row.interactions || 0) + c.interactions - before;
       if (c.stop()) throw new Stop();
     }
   }
   async function fields(c, born, row, pages) {
     for await (const recs of pages) {
       row.read += recs.length;
-      const before = c.chains, p0 = c.placed, done = await ensureCustom(c, recs.filter(Boolean), born);
+      const before = c.interactions, p0 = c.placed, done = await ensureCustom(c, recs.filter(Boolean), born);
       row.placed = (row.placed || 0) + c.placed - p0;
-      row.made += done.made; row.matched += done.marked + done.moved; row.same += done.same; row.chains = (row.chains || 0) + c.chains - before;
+      row.made += done.made; row.matched += done.marked + done.moved; row.same += done.same; row.interactions = (row.interactions || 0) + c.interactions - before;
       if (c.stop()) throw new Stop();
     }
   }
@@ -900,10 +900,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         const rows = [], keep = new Set();
         for (const w of want) { const same = now.find(l => N(l.entity_in) === w.a && l.value === w.text); if (same) keep.add(N(same.id)); else rows.push(valued(c, w)); }
         for (const l of now) if (!keep.has(N(l.id))) rows.push(gone(N(l.id)));
-        return { chains: (await addMany(run, c.site, c.by, rows)).chains, first: !now.length };
+        return { interactions: (await addMany(run, c.site, c.by, rows)).interactions, first: !now.length };
       });
-      c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains;
-      if (!wrote.chains) row.same++; else if (wrote.first) row.made++; else row.changed++;
+      c.interactions += wrote.interactions; row.interactions = (row.interactions || 0) + wrote.interactions;
+      if (!wrote.interactions) row.same++; else if (wrote.first) row.made++; else row.changed++;
     }
   }
   /* ---------- intents: a conversation, a review, a saved reply ---------- */
@@ -970,7 +970,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     }
     return out;
   }
-  // One object a connection holds of a kind, by the handle it has on the ledger: { obj, handle, id }, where `id` is the
+  // One object a connection holds of a kind, by the handle it has on Mench: { obj, handle, id }, where `id` is the
   // record's id at the service, opened from the identity the connection wrote. Null when the connection does not hold it.
   async function holds(connId, born, handle) {
     const at = await ids(), kindId = at.kind.get(born), spec = M.KINDS[born];
@@ -983,7 +983,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // What the PMS's own list says of a record, as twelve digits kept after the print: when it reads the same on a later
   // run, the record is not asked for again (a conversation's messages take a request of their own).
   const stampOf = (c, kindId, stamp) => stamp === undefined || stamp === null || stamp === '' ? '' : sitekey.blind(c.k, kindId, 'stamp:' + String(stamp)).padStart(12, '0').slice(0, 12);
-  // Is this record on the ledger, and does the PMS's list still say of it what it said? 'new', 'same' or 'changed'. Of a thread, whose list
+  // Is this record on Mench, and does the PMS's list still say of it what it said? 'new', 'same' or 'changed'. Of a thread, whose list
   // says nothing of its messages, only whether it is there.
   async function known(c, born, id, stamp) {
     const kindId = c.at.kind.get(born), spec = M.KINDS[born];
@@ -1031,7 +1031,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = Sx('SayTasks5z3d', "{} {Tasks}", whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)));
       const [id] = await addMany(run, c.site, c.by, [{ t: ENTITY, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\n' + Sx('SayTheTasksAPMSConnectionBroughtInEachIsATaskLi6vow', "The {tasks} {a PMS} {connection} brought in. Each is {a task} like any other: follow this {space} to have them in your {task} list.") }]);
       const placing = sited(c, [id]);
-      await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.chains += 2 + placing.length;
+      await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.interactions += 2 + placing.length;
       return id;
     });
     return c.space;
@@ -1039,11 +1039,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function intents(c, born, row, pages) {
     if (!pub || !pub.writeOne) throw new Error('Intents cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), printField = c.at.field.get('RecordPrint'), held = await intentsOf(c, born), seen = new Set(), size = Math.max(1, Math.min(batch, 5));
-    if (!printField || !c.at.field.get('PartNumber')) throw new Error('The ledger does not hold the fields an intent is kept by yet');
+    if (!printField || !c.at.field.get('PartNumber')) throw new Error('Mench does not hold the fields an intent is kept by yet');
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     row.intents = row.intents || 0;
     if (spec.task) {
-      if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('The ledger does not hold the task engine\'s entities yet');
+      if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('Mench does not hold the task engine\'s entities yet');
       await spaceOf(c);
     }
     const printOf = text => sitekey.blind(c.k, kindId, 'print:' + hash(text));
@@ -1059,7 +1059,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           seen.add(first);
           const mark = back.has((held.get(first) || {}).intent);
           if (rec.unchanged && !mark) { row.same++; row.past = (row.past || 0) + 1; continue; }       // the PMS's list says nothing about it changed
-          // what it names: its options are written where the ledger lacks them, and the objects it is about are found among what was brought in
+          // what it names: its options are written where Mench lacks them, and the objects it is about are found among what was brought in
           const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
           const bodies = cut(rec), stamp = stampOf(c, kindId, rec.stamp);
           todo.push({ rec, id, s, stamp, mark, had: held.get(first), parts: bodies.map((body, n) => ({ k: n + 1, body, blind: n ? blindOf(c, kindId, id + '#' + (n + 1)) : first })) });
@@ -1070,7 +1070,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             if (c.leave(born, t.id)) { row.same++; continue; }
             await run('SAVEPOINT pms_intent');
             try {
-              const wrote = { t, chains: 0, made: 0, changed: 0, keep: [] };
+              const wrote = { t, interactions: 0, made: 0, changed: 0, keep: [] };
               let head = t.had ? t.had.intent : 0;
               for (const part of t.parts) {
                 const had = held.get(part.blind), text = intentLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
@@ -1081,14 +1081,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 // its intent, added by the member, not by the connection. When the PMS changes the task and it is written again,
                 // those lines are written with it, at its end where they were, so who has it stays as it was. They are no part of
                 // its print.
-                const given = spec.task && had && part.k === 1 ? (await mench.links(run, { intent_in: had.intent, type: givenTo.TYPES(), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: { not: [c.by, ...c.kin] } }, 'l.entity_in, l.type', ledgerOrder.LEADS('l'))).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.now.mark) + N(r.entity_in)) : [];
+                const given = spec.task && had && part.k === 1 ? (await mench.links(run, { intent_in: had.intent, type: givenTo.TYPES(), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: { not: [c.by, ...c.kin] } }, 'l.entity_in, l.type', listOrder.LEADS('l'))).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.now.mark) + N(r.entity_in)) : [];
                 // the loop whose run brought it in, answered by its first intent (loopLines)
                 const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.intent);
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (loops.length ? '\n' + loops.join('\n') : '') + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
                 const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.intent : undefined, language: t.rec.lang || undefined });
                 if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
                 if (part.k === 1) head = res.id;
-                wrote.chains += res.chains; if (had) wrote.changed++; else wrote.made++;
+                wrote.interactions += res.interactions; if (had) wrote.changed++; else wrote.made++;
                 wrote.keep.push([part.blind, { intent: res.id, tag: res.hashtag, author: had ? had.author : c.by, own: true, print }]);
               }
               // a task's state, as the PMS gives it: the connection puts it on the list of that state, at the task, in the task. The one before is taken back
@@ -1096,10 +1096,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const want = c.at.extra[low(t.rec.state || '')] || 0, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
                 const now = await mench.links(run, { intent_out: head, intent_in: head, entity_in: c.by, type: LISTED, entity_out: stateIds }, 'l.id, l.entity_out AS state', 'l.id');
                 const rows = now.filter(l => N(l.state) !== want).map(l => gone(N(l.id)));
-                await addMany(run, c.site, c.by, rows); wrote.chains += rows.length;
-                if (want && want !== c.at.extra.pending && !now.some(l => N(l.state) === want)) { await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: want, intent_in: head, intent_out: head }); wrote.chains++; }
+                await addMany(run, c.site, c.by, rows); wrote.interactions += rows.length;
+                if (want && want !== c.at.extra.pending && !now.some(l => N(l.state) === want)) { await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: want, intent_in: head, intent_out: head }); wrote.interactions++; }
               }
-              if (t.mark) wrote.chains += await lined(run, c.site, c.by, head, '@' + c.at.field.get('DeletedAt'), false);
+              if (t.mark) wrote.interactions += await lined(run, c.site, c.by, head, '@' + c.at.field.get('DeletedAt'), false);
               await run('RELEASE SAVEPOINT pms_intent');
               out.push(wrote);
             } catch (e) {
@@ -1112,19 +1112,19 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         })) : [];
         for (const w of done) {
           for (const [blind, h] of w.keep) held.set(blind, h);
-          c.chains += w.chains; row.chains = (row.chains || 0) + w.chains; row.intents += w.made;
-          if (!w.made && !w.changed) row.same++; else if (w.t.had) { if (w.t.had.own) row.changed++; else row.matched++; } else row.made++;      // one an earlier connection to this account brought in is taken up: already on the ledger
+          c.interactions += w.interactions; row.interactions = (row.interactions || 0) + w.interactions; row.intents += w.made;
+          if (!w.made && !w.changed) row.same++; else if (w.t.had) { if (w.t.had.own) row.changed++; else row.matched++; } else row.made++;      // one an earlier connection to this account brought in is taken up: already on Mench
         }
         if (todo.length) await breathe();
       }
     }
-    // the ones the ledger holds that the PMS no longer gave: counted by their first intent
+    // the ones Mench holds that the PMS no longer gave: counted by their first intent
     const parts = new Set((await mench.links(q, { entity_in: c.at.field.get('PartNumber'), type: MENTION, intent_in: [...held.values()].map(h => h.intent), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)));
     await leftOf(c, born, row, [...held].filter(([blind, h]) => !parts.has(h.intent) && !seen.has(blind)).map(([, h]) => h.intent));
   }
 
   /* ---------- a record its app has deleted ---------- */
-  // Nothing is taken off the ledger: the record keeps all it held, and is marked with when it was found gone, on the list
+  // Nothing is taken off Mench: the record keeps all it held, and is marked with when it was found gone, on the list
   // @PMSDeletedAt. What was active or listed is neither from then on, and a task is cancelled. One its app gives again is written
   // as it is then, and the mark goes. A mark is only ever set on what the app itself says it no longer has (apps/3900164.js,
   // goneNow): never on a list's silence. The mark is a value under that field, as any other the record holds: on an object, and on an intent a line of
@@ -1144,15 +1144,15 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const at = await ids(), f = at.ready && at.field.get((M.KINDS[born] || {}).known || ''); if (!f) return [];
     return [...new Set((await mench.links(q, { entity_in: f, type: MENTION, creator: makers.map(N), entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = l.intent_in AND g.entity_in = :x AND g.type = :mention AND g.entity_out IS NULL AND g.intent_out IS NULL)', given: { x: at.field.get('DeletedAt') || 0, mention: MENTION } }, 'l.value')).map(r => bare(r.value)).filter(Boolean))];
   }
-  // Mark one record. Gives { marked: 1 where it is marked now, was: true where it was already, chains }: neither where the ledger does not hold it.
+  // Mark one record. Gives { marked: 1 where it is marked now, was: true where it was already, interactions }: neither where Mench does not hold it.
   async function markGone(c, born, id, when) {
-    const spec = M.KINDS[born], kindId = c.at.kind.get(born), f = c.at.field.get('DeletedAt'), none = { marked: 0, was: false, chains: 0 };
+    const spec = M.KINDS[born], kindId = c.at.kind.get(born), f = c.at.field.get('DeletedAt'), none = { marked: 0, was: false, interactions: 0 };
     if (!spec || !kindId || !f) return none;
     const blind = blindOf(c, kindId, String(id)), at = String(when || new Date().toISOString());
     if (spec.as === 'object') {
       const h = (await identOf(c, born)).map.get(blind);
       if (!h || h.fp === DELETED) return { ...none, was: !!h };
-      const chains = await write(async run => {
+      const interactions = await write(async run => {
         const now = await mench.links(run, { entity_out: h.id, creator: c.by, type: INCLUDE, entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.value', 'l.id');
         const of = x => now.filter(l => N(l.entity_in) === x), kinds = new Set(c.at.kind.values()), rows = [gone(h.link)];
         // someone this connection holds as something else too (a guest who is also an owner) is still there as that
@@ -1162,16 +1162,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         }
         const ids = await addMany(run, c.site, c.by, [...rows, link(kindId, h.id, String(id) + '\n' + DELETED, blind)]);
         h.link = ids[ids.length - 1]; h.fp = DELETED;
-        return ids.chains;
+        return ids.interactions;
       });
-      c.chains += chains;
-      return { marked: 1, was: false, chains };
+      c.interactions += interactions;
+      return { marked: 1, was: false, interactions };
     }
     if (spec.as !== 'intent') return none;
     const h = (await intentsOf(c, born, [blind])).get(blind);
     if (!h) return none;
     if ((await goneMarks(c, [h.intent])).size) return { ...none, was: true };
-    const chains = await write(async run => {
+    const interactions = await write(async run => {
       const n = await lined(run, c.site, c.by, h.intent, '@' + f + ' ' + (secondOf(at) || secondOf(Date.now())), true);
       if (!spec.task) return n;
       const off = c.at.extra.cancelled, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
@@ -1182,8 +1182,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: off, intent_in: h.intent, intent_out: h.intent });
       return n + 1 + rows.length;
     });
-    c.chains += chains;
-    return { marked: 1, was: false, chains };
+    c.interactions += interactions;
+    return { marked: 1, was: false, interactions };
   }
 
   /* ---------- a thread: one intent a message, written in the name of whoever sent it ---------- */
@@ -1204,8 +1204,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // (`lines`: what the intent of this one message references besides, each "@handle words", or a handle alone: as which agent it was answered, who asked an AI for it and what the answer took. Given by this server's own code alone)
     return { key, at: secondOf(m.at), side, from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55}(?: [^\n@#]{1,80})?$/.test(l)).slice(0, 10) };
   }).filter(Boolean).map((m, i) => ({ ...m, i })).sort((a, b) => a.at - b.at || a.i - b.i);
-  // Whoever a message names, as an entity on the ledger: something this connection (or an earlier one to the same account)
-  // brought in, by its kind and its id at the service; or an entity given outright. 0 when the ledger does not hold them.
+  // Whoever a message names, as an entity on Mench: something this connection (or an earlier one to the same account)
+  // brought in, by its kind and its id at the service; or an entity given outright. 0 when Mench does not hold them.
   async function partyOf(c, ref) {
     if (!ref) return 0;
     if (N(ref.entity)) return N(ref.entity);
@@ -1216,9 +1216,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const b = blindOf(c, kindId, String(ref.id)), h = (await identOf(c, ref.kind)).map.get(b);
     return h ? h.id : (await elderOf(c, ref.kind)).get(b) || 0;
   }
-  // Whoever an email names, by their address (an email has no booking to go by, so its sender is looked for on the ledger).
+  // Whoever an email names, by their address (an email has no booking to go by, so its sender is looked for on Mench).
   // Someone one of the member's connections already holds under that address is that same entity: a guest a PMS connection
-  // brought in who writes to the mailbox, a team member, an owner. Nobody is made twice. Someone the ledger does not hold
+  // brought in who writes to the mailbox, a team member, an owner. Nobody is made twice. Someone Mench does not hold
   // yet becomes a contact of this connection's own, with the address kept as a guest's is.
   async function mailed(c, ref) {
     const email = sitekey.email(ref.email);
@@ -1228,7 +1228,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const fe = c.at.field.get('Email'), kindId = c.at.kind.get('PhoneBook');
     let [r] = await mench.links(q, { entity_in: fe, num: sitekey.blind(c.k, fe, email), creator: c.mine, type: INCLUDE, alone: true }, 'l.entity_out AS id', 'l.id', 1);
     if (!r && kindId) {
-      const id = 'mail:' + email, name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)), row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, chains: 0 };
+      const id = 'mail:' + email, name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)), row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, interactions: 0 };
       await objects(c, 'PhoneBook', row, (async function* () { yield [{ id, name, emails: [email], phones: [], fields: { FullName: name || undefined, Email: email }, options: {}, links: {} }]; })());
       const h = (await identOf(c, 'PhoneBook')).map.get(blindOf(c, kindId, id));
       r = h ? { id: h.id } : null;
@@ -1238,7 +1238,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
   // Whoever a text, a call or a chat message names, by their number (Twilio and WhatsApp). As with an email: someone one of the
   // member's connections already holds under that number (a guest a PMS brought in, a contact) is that same entity, and nobody is
-  // made twice. Someone the ledger does not hold becomes a contact of this connection's own, the number kept as a guest's is.
+  // made twice. Someone Mench does not hold becomes a contact of this connection's own, the number kept as a guest's is.
   // Where WhatsApp does not share a person's number, the contact is kept by the id WhatsApp gives that person for this business
   // (`wa`), so their chat stays one person's.
   // A number is never matched to a member of Mench here: who signs in with a number is not something an import may learn
@@ -1258,7 +1258,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       if (had) id = N(had.id) || 0;
       else if (elder) id = N(elder) || 0;
       else {
-        const row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, chains: 0 };
+        const row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, interactions: 0 };
         await objects(c, 'PhoneBook', row, (async function* () { yield [{ id: rec, name, emails: [], phones: real ? [phone] : [], fields: { FullName: name || undefined, Phone: real ? phone : undefined }, options: {}, links: {} }]; })());
         const h = (await identOf(c, 'PhoneBook')).map.get(b);
         id = h ? N(h.id) : 0;
@@ -1274,13 +1274,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function threadRows(run, conns, head, own = 0) {
     const at = await ids(), rows = await run(`SELECT DISTINCT ON (t.id) t.id, t.value, ${OWNED('t.id', '$6')} AS own FROM (
         SELECT $1::bigint AS id, (SELECT m.value FROM mench.links m WHERE m.intent_in = $1 AND m.entity_in = $3 AND m.type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.creator = ANY($5::bigint[]) ORDER BY m.id DESC LIMIT 1) AS value
-        UNION ALL SELECT l.intent_in, l.value FROM mench.links l WHERE l.intent_out = $1 AND l.type = $2 AND ${ledgerOrder.WHEN('l')} AND l.creator = ANY($5::bigint[])) t`, [N(head), REPLY, at.field.get('MessageAt'), MENTION, conns.map(N), N(own) || 0]);
+        UNION ALL SELECT l.intent_in, l.value FROM mench.links l WHERE l.intent_out = $1 AND l.type = $2 AND ${listOrder.WHEN('l')} AND l.creator = ANY($5::bigint[])) t`, [N(head), REPLY, at.field.get('MessageAt'), MENTION, conns.map(N), N(own) || 0]);
     return rows.map(r => { const v = String(r.value || '').split('.'); return { id: N(r.id), at: N(v[0]) || 0, blind: v[1] || '', own: !!r.own }; }).sort((a, b) => a.at - b.at || a.id - b.id);
   }
   // Is the first intent of a thread tagged @PMSConversationDone?
   const doneOn = async (run, intent) => { const at = await ids(); return !!at.done && (await mench.links(run, { intent_in: N(intent), entity_in: at.done, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; };
   // An intent a connection brought in as it stands, with one line added to the lines that wire it, or taken out of them: "@id" or "@id value". Gives
-  // the chains written: none where it stood so already.
+  // the interactions written: none where it stood so already.
   async function lined(run, site, by, intent, line, on) {
     const [p] = await mench.intents(run, { id: N(intent) }, 'body'); if (!p || !p.body) return 0;
     const text = String(p.body), cutAt = text.indexOf('\n\n'), was = (cutAt < 0 ? text : text.slice(0, cutAt)).split('\n'), id = line.split(' ')[0], lines = was.filter(l => l.trim().split(' ')[0] !== id);
@@ -1288,12 +1288,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (on) lines.push(line);
     const res = await pub.writeOne(run, { site: { id: N(site) }, me: { id: N(by), admin: true }, text: lines.join('\n') + (cutAt < 0 ? '' : text.slice(cutAt)), edit: N(intent), language: 'en' });
     if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');
-    return res.chains;
+    return res.interactions;
   }
   // Tag the first intent of a thread @PMSConversationDone, or take the tag away. `by` writes it: a person (apps/3541686.js), or the connection when the other
   // side writes again and the thread is pending once more.
   async function retag(run, site, by, intent, on) {
-    const at = await ids(); if (!at.done) throw new Error('The ledger does not hold @PMSConversationDone yet');
+    const at = await ids(); if (!at.done) throw new Error('Mench does not hold @PMSConversationDone yet');
     return lined(run, site, by, intent, '@' + at.done, on);
   }
   // An intent of a thread and every link to it and from it, taken back: the one intent a conversation was before threads.
@@ -1323,13 +1323,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const top = lines.join('\n'), print = first ? sitekey.blind(c.k, kindId, 'print:' + hash(top + '\n\n' + m.body)) : '';
     return { print, text: top + (first ? '\n@' + c.at.field.get('RecordPrint') + ' ' + print : '') + (first && done && c.at.done ? '\n@' + c.at.done : '') + '\n\n' + m.body };
   }
-  // Write one record as a thread. What the ledger holds of it already is left as it is: only the messages it lacks are
+  // Write one record as a thread. What Mench holds of it already is left as it is: only the messages it lacks are
   // written, each answering the first. Counts go on `row`; gives 'made', 'changed', 'matched' or 'same'.
   async function thread(c, born, row, rec, held) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), fMsg = c.at.field.get('MessageAt'), id = String(rec.id), first = blindOf(c, kindId, id), conns = [c.by, ...c.kin];
     let when = 0; const msgs = messagesOf(rec).map(m => { when = m.at || when || secondOf(Date.now()); return { ...m, at: when, blind: blindOf(c, fMsg, id + '#' + m.key) }; });      // (one its service gives no time was sent when the one before it was)
-    let had = held.get(first), intents = had ? await threadRows(q, conns, had.intent, c.by) : [], wrote = 0, chains = 0, made = 0, fresh = false, was = had ? (had.own ? 'changed' : 'matched') : 'made';
-    const add = n => { chains += n; c.chains += n; row.chains = (row.chains || 0) + n; };
+    let had = held.get(first), intents = had ? await threadRows(q, conns, had.intent, c.by) : [], wrote = 0, interactions = 0, made = 0, fresh = false, was = had ? (had.own ? 'changed' : 'matched') : 'made';
+    const add = n => { interactions += n; c.interactions += n; row.interactions = (row.interactions || 0) + n; };
     // brought in before threads: its one intent, and the parts a long one went on in, are taken back, and it is written anew
     if (had && !intents.some(p => p.id === had.intent && p.blind)) {
       const old = [had.intent];
@@ -1340,14 +1340,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!msgs.length) return wrote ? 'changed' : 'same';           // nothing was said in it: there is no thread to write
     const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
     const byBlind = new Map(intents.map(p => [p.blind, p])), headRow = had ? intents.find(p => p.id === had.intent) : null;
-    // who each message is from and for, as entities on the ledger
+    // who each message is from and for, as entities on Mench
     for (const m of msgs) {
       const from = await partyOf(c, m.from);
       m.by = from || c.by; m.toIds = [];
       if (m.side === 'out') for (const t of m.to.slice(0, 8)) { const u = await partyOf(c, t); if (u && u !== m.by) m.toIds.push(u); }
       if (!byBlind.has(m.blind)) c.said[m.side === 'in' ? (from ? 'in' : 'lost') : from ? 'team' : m.from ? 'lost' : 'own']++;
     }
-    // what is to be written, in order: the first intent where it changed, the intents another connection to this account wrote (limited to this one now), then each message the ledger lacks
+    // what is to be written, in order: the first intent where it changed, the intents another connection to this account wrote (limited to this one now), then each message Mench lacks
     const ops = [], done = had ? await doneOn(q, had.intent) : false;
     let head = had ? had.intent : 0, reopened = false;
     // whom the first intent names says for all of them who they are from and for: a later one names only somebody else it is for
@@ -1373,7 +1373,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, as: o.edit || o.m.by === c.by ? undefined : o.m.by, text: t.text, edit: o.edit || undefined, language: o.first ? rec.lang || 'en' : 'en' });
             if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
             await run('RELEASE SAVEPOINT pms_intent');
-            add(res.chains); wrote++;
+            add(res.interactions); wrote++;
             if (!o.edit) { made++; o.m.intent = res.id; if (o.first) { head = res.id; held.set(first, { intent: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print }); } if (o.m.side === 'in' && done && !o.first) reopened = true; }
             else if (o.first) { const h = held.get(first); if (h) { h.own = true; h.print = t.print; } }
           } catch (e) {
@@ -1388,7 +1388,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!head) return wrote ? 'changed' : 'same';
     if (reopened) add(await write(run => retag(run, c.site, c.by, head, false)));      // a person's tag is taken away when the other side writes again: the thread is pending once more
     row.intents = (row.intents || 0) + made;
-    // A message from the other side that the ledger did not hold until now is said to whoever listens, once it is written
+    // A message from the other side that Mench did not hold until now is said to whoever listens, once it is written
     // (Genie AI reads a guest's new message: apps/7704294.js). The listener is told and never waited for: nothing it does,
     // and nothing that goes wrong in it, reaches an import.
     if (heardBy) { const came = msgs.filter(m => m.intent && m.side === 'in'); if (came.length) { const last = came.reduce((a, b) => (b.at >= a.at ? b : a)), newest = ![...intents, ...msgs.filter(m => m.intent)].some(x => x.at > last.at); try { heardBy({ conn: c.by, site: c.site, born, head, intent: last.intent, at: last.at, newest }); } catch (e) { /* told, not waited for */ } } }
@@ -1397,11 +1397,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function threads(c, born, row, pages) {
     if (!pub || !pub.writeOne) throw new Error('Intents cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), seen = new Set();
-    if (!c.at.field.get('RecordPrint') || !c.at.field.get('MessageAt')) throw new Error('The ledger does not hold the fields a thread is kept by yet');
+    if (!c.at.field.get('RecordPrint') || !c.at.field.get('MessageAt')) throw new Error('Mench does not hold the fields a thread is kept by yet');
     for (const target of new Set([...Object.keys(spec.rel || {}), 'Guests', 'TeamUsers'])) if (c.at.kind.get(target) && M.KINDS[target].as === 'object') { await identOf(c, target); await elderOf(c, target); }
     row.intents = row.intents || 0;
     const before = { ...c.said }, told = k => c.said[k] - before[k];
-    const tally = () => told('in') + ' in the name of the other side, ' + told('team') + ' in the name of a team member, ' + told('own') + ' the service sent by itself, ' + told('lost') + ' whose sender the ledger does not hold (written as the connection)';
+    const tally = () => told('in') + ' in the name of the other side, ' + told('team') + ' in the name of a team member, ' + told('own') + ' the service sent by itself, ' + told('lost') + ' whose sender Mench does not hold (written as the connection)';
     let written = 0, early = false;
     for await (const recs of pages) {
       row.read += recs.length;
@@ -1410,7 +1410,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       // a run for one record by itself reads that record's first intent alone; a whole run reads them all once
       const held = c.few ? await intentsOf(c, born, good.map(rec => blindOf(c, kindId, String(rec.id)))) : await intentsOf(c, born);
       const back = await goneMarks(c, good.map(rec => (held.get(blindOf(c, kindId, String(rec.id))) || {}).intent));      // marked as deleted, and given again: the mark is taken back
-      for (const id of back) { const n = await write(run => lined(run, c.site, c.by, id, '@' + c.at.field.get('DeletedAt'), false)); c.chains += n; row.chains = (row.chains || 0) + n; }
+      for (const id of back) { const n = await write(run => lined(run, c.site, c.by, id, '@' + c.at.field.get('DeletedAt'), false)); c.interactions += n; row.interactions = (row.interactions || 0) + n; }
       for (const rec of good) {
         if (c.stop()) throw new Stop();
         seen.add(blindOf(c, kindId, String(rec.id)));
@@ -1422,7 +1422,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       }
     }
     if (told('in') + told('team') + told('own') + told('lost')) log('[pms] ' + spec.one() + ' messages written for connection ' + c.by + ': ' + tally());
-    // the ones the ledger holds that the service no longer gave: counted by their first intent
+    // the ones Mench holds that the service no longer gave: counted by their first intent
     if (!c.few && !spec.arrives) {
       const all = await intentsOf(c, born), parts = new Set((await mench.links(q, { entity_in: c.at.field.get('PartNumber') || 0, type: MENTION, intent_in: [...all.values()].map(h => h.intent), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)));
       await leftOf(c, born, row, [...all].filter(([blind, h]) => !parts.has(h.intent) && !seen.has(blind)).map(([, h]) => h.intent));
@@ -1430,11 +1430,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
 
   const WAYS = { object: objects, part: parts, option: options, field: fields, self, intent: (c, born, row, pages) => (M.KINDS[born].thread ? threads : intents)(c, born, row, pages) };
-  // Write one kind: `pages` gives arrays of records. Counts go on `row`: read, made, matched, changed, same, failed, gone, chains.
+  // Write one kind: `pages` gives arrays of records. Counts go on `row`: read, made, matched, changed, same, failed, gone, interactions.
   const kind = (c, born, row, pages) => WAYS[M.KINDS[born].as](c, born, row, pages);
 
   /* ---------- reading back, for the member the connection belongs to ---------- */
-  // How many of each kind a connection has brought in, counted on the ledger each time: { kinds: { born: n }, properties, people, reservations }.
+  // How many of each kind a connection has brought in, counted on Mench each time: { kinds: { born: n }, properties, people, reservations }.
   async function totals(connId) {
     const at = await ids(), out = { kinds: {}, properties: 0, people: 0, reservations: 0 };
     if (!at.ready) return out;
@@ -1488,7 +1488,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
     // who holds what these connections bring in: the connections themselves, and for what was brought in before that, their
     // sites. An object's place under one is said apart: it is not a choice of the object
-    const sites = new Set([...mine.map(N).filter(Boolean), ...(await mench.chains(q, { id: mine }, 'DISTINCT domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
+    const sites = new Set([...mine.map(N).filter(Boolean), ...(await mench.interactions(q, { id: mine }, 'DISTINCT domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects at the other end are called: their own title fields, opened
     const far = others.filter(id => { const u = entities.get(id); return u && /^S[0-9a-f]{14}$/.test(u.handle); });      // whoever first wrote the object (an earlier connection to the same account, perhaps): what it is called is among the values these connections hold on it
     const titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
@@ -1541,10 +1541,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       return { title: head.split('\n')[0].replace(/\u2060/g, ''), body: body.replace(/\u2060/g, '').trim() }; };
     const more = await q(`SELECT l.intent_out AS head, p.id, p.creator, p.body, (SELECT x.value FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in = $3 AND x.type = $4 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n
       FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND ${OWNED('p.id', '$5')} AND p.body IS NOT NULL`, [ids$, REPLY, part, MENTION, connId]);
-    const links = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.type, l.value', ledgerOrder.LEADS('l'));
+    const links = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.type, l.value', listOrder.LEADS('l'));
     const entities = new Map((await mench.entities(q, { id: [...new Set(links.map(l => N(l.entity_in)))] }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator`)).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
-    const held = new Set([...(await mench.chains(q, { id: mine }, 'DISTINCT domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
+    const held = new Set([...(await mench.interactions(q, { id: mine }, 'DISTINCT domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects it names are called: their own title fields, opened
     const far = [...entities.values()].filter(u => /^S[0-9a-f]{14}$/.test(u.handle)).map(u => N(u.id)), titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
     if (far.length) for (const l of await mench.links(q, { entity_out: far, entity_in: titleFields, creator: mine, type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.creator, l.value', 'l.id DESC')) {
@@ -1580,7 +1580,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
 
   /* ---------- what is kept on the connection: the import under way, and what each one brought ---------- */
   const keptOf = async (connId, field) => {
-    const [l] = await mench.links(q, { entity_in: field, entity_out: connId, type: INCLUDE, alone: true }, 'l.id, l.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time', 'l.id + 0 DESC', 1);
+    const [l] = await mench.links(q, { entity_in: field, entity_out: connId, type: INCLUDE, alone: true }, 'l.id, l.creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time', 'l.id + 0 DESC', 1);
     if (!l) return null;
     try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(l.value) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
   };
@@ -1604,11 +1604,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     await write(run => addMany(run, site, connId, [link(at.reports, connId, (JSON.stringify(data).slice(0, KEEPS.value)))]));
   }
   const lastReport = async connId => { const at = await ids(); return at.reports ? keptOf(connId, at.reports) : null; };
-  // The options of the update schedule, as the ledger names them: [{ id, born, handle, name, cover, every: milliseconds }]. Each stands for so many hours, the number of its link (HOURS)
+  // The options of the update schedule, as Mench names them: [{ id, born, handle, name, cover, every: milliseconds }]. Each stands for so many hours, the number of its link (HOURS)
   async function schedules() {
     const at = await ids(), field = at.choice.get('UpdateSchedule');
     if (!field) return { field: 0, options: [] };
-    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: field, type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = u.id), E'\n', 1), 2)) AS born`, ledgerOrder.UNDER('l'));
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: field, type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, lower(substr(split_part((SELECT bc.value FROM mench.interactions bc WHERE bc.id = u.id), E'\n', 1), 2)) AS born`, listOrder.UNDER('l'));
     return { field, options: rows.filter(r => HOURS.of(r.born)).map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, every: (HOURS.of(r.born) || 0) * 36e5 })) };
   }
   // Which option each connection is placed under, and by whom: [{ conn, option, by }].
@@ -1629,7 +1629,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // The second of the newest message a connection holds in any of its threads; 0 when it holds none.
   async function newest(connId) {
     const at = await ids(), f = at.ready && at.field.get('MessageAt'); if (!f) return 0;
-    const [r] = await q(`SELECT greatest((SELECT max(l.num) FROM mench.links l WHERE l.type = $3 AND ${ledgerOrder.WHEN('l')} AND l.creator = $1),
+    const [r] = await q(`SELECT greatest((SELECT max(l.num) FROM mench.links l WHERE l.type = $3 AND ${listOrder.WHEN('l')} AND l.creator = $1),
       (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.links m WHERE m.entity_in = $2 AND m.type = $4 AND m.creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
     return N(r && r.n) || 0;
   }

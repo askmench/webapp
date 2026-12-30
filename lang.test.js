@@ -29,7 +29,7 @@ test('it is careful: too little of a text, code, addresses and names tell nothin
   for (const t of ['Bonjour', 'OK', '', null, 'https://example.com/le/la/les/des/une', '```\nles des une est dans pour\n```', '@Claude\n@MENCH']) assert.strictEqual(detect(t), null, String(t));
   assert.strictEqual(detect('We are going to the Café de la Paix and then to the Place des Vosges, if it is not too late.'), 'en');
 });
-test('a language is told from the day its line is written on the ledger, and no longer once it is taken off', () => {
+test('a language is told from the day its line is written on Mench, and no longer once it is taken off', () => {
   const vi = 'Chìa khóa ở trong hộp cạnh cửa và bạn có thể đến sau bốn giờ, nhưng không được sớm hơn vì nhà chưa được dọn xong.', refs = said.refs;
   assert.strictEqual(detect(vi), null);
   skills.put('TellALanguageByItsSmallWords', said.words + '\na text is in @Vietnamese: và, của, là, không, được, có, thể, trong, nhưng, vì, chưa, ở', { ...refs, Vietnamese: [3630, 'Vietnamese'] }); assert.strictEqual(detect(vi), 'vi');

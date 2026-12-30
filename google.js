@@ -8,7 +8,7 @@
    there it ends after seven days, so such an application has to be published ("In production").
 
    What Mench is, in full: https://mench.com/about */
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./apps/43017');
 const lanes = require('./lanes'), { means } = require('./theirwords');
 const N = Number, TOKEN_URL = 'https://oauth2.googleapis.com/token', AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -19,7 +19,7 @@ const waitAtMost = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.time
 /* scope: what Google is asked to let Mench do, or what says it of what a member typed (c => scope). who, api: what the service and its API are called, for the words of an error */
 module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenUrl = TOKEN_URL, authUrl = AUTH_URL, gap = 60, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now }) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
-  // What a member is asked for, by the handle the field was born with on the ledger.
+  // What a member is asked for, by the handle the field was born with on Mench.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
   const looksRight = c => !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientIDItEndsInAp29hd', "That does not look like {a Google} client ID: it ends in .apps.googleusercontent.com")
     : !/^[\x21-\x7e]{10,200}$/.test(String(c.clientSecret || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientSecret1ozi', "That does not look like {a Google} client secret") : '';

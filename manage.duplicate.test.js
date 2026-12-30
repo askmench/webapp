@@ -1,6 +1,6 @@
 // manage.js, a new entity: who may make one, and Duplicate for an entity: the copy takes the original's links to other entities with
 // their values, written by the administrator who duplicates; not its views, its email and phone, private values, or links to an
-// entity that is gone. The ledger is stood in for: every query and every chain written is seen here.
+// entity that is gone. Mench is stood in for: every query and every interaction written is seen here.
 'use strict';
 const assert = require('assert'), { writes } = require('./tools/standin');
 const { Say, Refuse } = require('./publish');
@@ -27,7 +27,7 @@ const waits = [(async () => {
     if (sql === 'COMMIT') { committed++; return { rows: [] }; }
     if (/SELECT 1 FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: [] };
     if (/SELECT id, handle FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: String(args[0]).toLowerCase() === 'ana' ? [{ id: ANA, handle: 'ana' }] : [] };
-    const chain = writes(sql, args, c => { wrote.push(c.type === 12274 ? { entity: c.value, by: c.by } : { by: c.by, type: c.type, in: c.entity_in, out: c.entity_out, num: c.num ?? null, value: c.value ?? null }); return 500; }); if (chain) return { rows: chain };
+    const interaction = writes(sql, args, c => { wrote.push(c.type === 12274 ? { entity: c.value, by: c.by } : { by: c.by, type: c.type, in: c.entity_in, out: c.entity_out, num: c.num ?? null, value: c.value ?? null }); return 500; }); if (interaction) return { rows: interaction };
     if (/FROM mench\.links WHERE entity_in = \$1 AND intent_in IS NULL/.test(sql)) return { rows: args[0] === ANA ? LINKS : [] };
     if (/SELECT id FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return { rows: args[0].filter(id => LIVE.has(id)).map(id => ({ id })) };
     throw new Error('not stood in for: ' + sql.slice(0, 90));
@@ -41,7 +41,7 @@ const waits = [(async () => {
   const r = await manage.createEntity({ id: 3 }, admin, { name: 'Ana copy', bio: 'Stayed in May', cover: '🌷', copyOf: '@ana' });
   assert.deepStrictEqual([r.ok, r.handle, r.copied], [true, 'anacopy', 5]);
   assert.deepStrictEqual(r.notCopied, { views: 1, contact: 1, private: 2, gone: 1 });
-  assert.strictEqual(r.chains, 6, 'the entity and its five links');
+  assert.strictEqual(r.interactions, 6, 'the entity and its five links');
   assert.strictEqual(committed, 1, 'one transaction');
   const links = wrote.filter(w => w.type);
   assert.deepStrictEqual(links.map(w => [w.by, w.type, w.in, w.out, w.num, w.value]), [
@@ -59,7 +59,7 @@ const waits = [(async () => {
   wrote.length = 0;
   const asked = [], withMenus = require('./manage')({ pool, q, pub, hidden: async l => Number(l.entity_in) === KEYF, legend: async () => ({}), freeHandle: async () => 'anacopy', leftMenus: { entities: async () => new Set([BO]), copy: async (run, o) => { asked.push(o); return 7; } } });
   const own = await withMenus.createEntity({ id: 3 }, admin, { name: 'Ana copy', copyOf: '@ana' });
-  assert.deepStrictEqual([own.copied, own.chains], [4, 1 + 4 + 7]); assert.ok(!wrote.some(w => w.type && w.out === BO), 'the copy was placed over the original\'s menu');
+  assert.deepStrictEqual([own.copied, own.interactions], [4, 1 + 4 + 7]); assert.ok(!wrote.some(w => w.type && w.out === BO), 'the copy was placed over the original\'s menu');
   assert.deepStrictEqual(asked, [{ domain: 3, by: 1, from: ANA, to: { id: 500, name: 'Ana copy' } }]);
   n++;
 
@@ -76,14 +76,14 @@ const waits = [(async () => {
   n++;
 
   // a name of one letter, as X has, is refused where it is new, and stays when something else of the entity is changed
-  { const chains = [], one = { id: 50, version: 51, handle: 'Xapp', name: 'X', cover: 'x', bio: '', creator: 1 };
-    const c = { release: () => {}, query: async (sql, args) => (/^SELECT id, version, handle, name/.test(sql) ? { rows: [one] } : { rows: writes(sql, args, c => chains.push(c.value)) || [] }) };
+  { const interactions = [], one = { id: 50, version: 51, handle: 'Xapp', name: 'X', cover: 'x', bio: '', creator: 1 };
+    const c = { release: () => {}, query: async (sql, args) => (/^SELECT id, version, handle, name/.test(sql) ? { rows: [one] } : { rows: writes(sql, args, c => interactions.push(c.value)) || [] }) };
     const m = require('./manage')({ pool: { connect: async () => c }, q: async sql => (/^SELECT name FROM/.test(sql) ? [{ name: 'X' }] : []), pub, hidden: async () => false, legend: async () => ({}), freeHandle: async () => 'x' });
     assert.strictEqual((await m.saveEntity({ id: 3 }, admin, 50, { handle: 'Xcom', name: 'X', cover: 'x', bio: 'Once Twitter' })).handle, 'Xcom');
-    assert.deepStrictEqual(chains, ['@Xcom\nx\nX\nOnce Twitter']);
+    assert.deepStrictEqual(interactions, ['@Xcom\nx\nX\nOnce Twitter']);
     await assert.rejects(m.saveEntity({ id: 3 }, admin, 50, { handle: 'Xcom', name: 'Y', cover: 'x', bio: '' }), e => e instanceof Say && /name/.test(e.message)); n++; }
 
-  // who makes an entity: any member while the ledger keeps New Entity under no superpower (the server says so as
+  // who makes an entity: any member while Mench keeps New Entity under no superpower (the server says so as
   // `makes`), written as that member; otherwise only who New Entity is open to
   wrote.length = 0;
   // a member's entity that asks for a place in a list is refused before anything is written (it was made, and its place refused)

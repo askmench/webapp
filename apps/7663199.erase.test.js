@@ -4,16 +4,16 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const ID = require('../ids'), pub = require('../publish'), spaces = require('../spaces'), zones = require('../zones'), born = require('../born'), make = require('./7663199.erase');
-const N = Number, { ENTITY, INTENT, VOID, INCLUDE } = ID, LIMITS = [ID.INCLUDES_ANY, ID.INCLUDES_ALL, ID.VIEWED_ANY];
+const N = Number, { ENTITY, INTENT, REMOVAL, INCLUDE } = ID, LIMITS = [ID.INCLUDES_ANY, ID.INCLUDES_ALL, ID.VIEWED_ANY];
 const HEX = c => c.repeat(64), names = text => [...String(text).matchAll(/(s?[0-9a-f]{64}\.(?:jpg|zip))/g)].map(m => m[1]);
 
 // Whatever holds the word GOES is Ada's and has to be gone; STAYS is hers and is kept; BENS is somebody else's
-async function ledger(q) {
+async function written(q) {
   await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget && born.forget();
-  const add = async (by, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_voids => $8, p_num => $9, p_id => $10) AS id`, [by, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.voids ?? null, o.num ?? null, o.id ?? null]))[0].id);
+  const add = async (by, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_replaces => $8, p_num => $9, p_id => $10) AS id`, [by, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.replaces ?? null, o.num ?? null, o.id ?? null]))[0].id);
   const entity = (v, by = ENTITY, id) => add(by, ENTITY, { v: '@' + v, id }), intent = (by, v) => add(by, INTENT, { v }), under = (list, id, by = ENTITY, v) => add(by, INCLUDE, { ui: list, uo: id, v });
   const typed = async (h, kind, id) => { const t = await entity(h + '\n\n' + h, ENTITY, id); await under(kind, t); return t; };
-  await q(`SELECT setval('mench.chains_id_seq', 5000000)`);
+  await q(`SELECT setval('mench.interactions_id_seq', 5000000)`);
   const [said, only, answers, leads, like, chose, paid] = [await typed('Mention', ID.MENTIONS, ID.MENTION), await typed('IncludesAny', ID.MENTIONS, ID.INCLUDES_ANY), await typed('Reply', ID.IDEAS, ID.REPLY), await typed('Next', ID.IDEAS, ID.NEXT), await typed('Like', ID.VIEWS, ID.LIKE), await typed('Choose', ID.VIEWS, ID.CHOOSE), await typed('Paid', ID.VIEWS, ID.PAID)];
   const saw = await typed('ViewedAny', ID.IDEAS, ID.VIEWED_ANY), follow = await typed('Follow', ID.FOLLOWS, ID.FOLLOW), merged = await typed('MergedInto', ID.FOLLOWS);
   for (const [h, id] of [['EmailAddress', ID.EMAIL], ['Phone', ID.PHONE], ['Image', ID.IMAGE], ['Video', ID.VIDEO], ['Audio', ID.AUDIO]]) await entity(h + '\n\n' + h, ENTITY, id);
@@ -22,8 +22,8 @@ async function ledger(q) {
   const boss = await entity('boss\n\nBoss'), ben = await entity('ben\n\nBen'), claude = await entity('claude\n\nClaude'), team = await entity('Superhost\n\nSuperhost', ben), other = await entity('Elsewhere\n\nElsewhere'), crew = await entity('Crew\n\nCrew', ben), cy = await entity('cy\n\nCy');
 
   // herself: her name twice over, somebody merged into her, how she is reached, what was noted of her, a password
-  let ada = await entity('ada\nGOES\nGOES Ada\nGOES of herself'); await add(ada, ENTITY, { ui: ada, voids: ada, v: '@ada\nGOES\nGOES Ada Lovelace\nGOES again' });
-  const old = await entity('adaold\n\nGOES Ada'), was = await intent(old, '#GOESOld\nGOES of long ago'); await add(boss, merged, { ui: old, uo: ada, voids: old, v: '@adaold merged GOES' });
+  let ada = await entity('ada\nGOES\nGOES Ada\nGOES of herself'); await add(ada, ENTITY, { ui: ada, replaces: ada, v: '@ada\nGOES\nGOES Ada Lovelace\nGOES again' });
+  const old = await entity('adaold\n\nGOES Ada'), was = await intent(old, '#GOESOld\nGOES of long ago'); await add(boss, merged, { ui: old, uo: ada, replaces: old, v: '@adaold merged GOES' });
   await under(ID.EMAIL, ada, ada, 'GOES@example.com'); await under(ID.PHONE, ada, ada, '+1604GOES'); await under(ID.EMAIL, ben, ben, 'ben@example.com'); await under(L.Diet, ada, ben, 'GOES vegan'); await add(ben, INCLUDE, { ui: L.MessageAccepted, uo: ben, num: ada }); await under(team, ada, ben, 'member'); await under(L.VaultEntry, ada, ada, 'GOES locked'); await add(ben, follow, { ui: ada, uo: ben });
   // the passwords a space shares: who is in, her key and ben's, one password of each; and a space whose key nobody else holds
   const V = w => 'v2.' + w + 'A'.repeat(60), of = (space, who, v) => add(who, ID.INCLUDE, { ui: L.VaultEntry, uo: who, num: space, v: typeof v === 'string' ? V(v) : JSON.stringify(v) });
@@ -33,8 +33,8 @@ async function ledger(q) {
   // what she wrote: open, changed since, taken off, to one person, to an AI model
   const file = async (by, c, word, ext = 'jpg') => { const id = await entity(word + c + '\nhttps://bucket.test/m/' + HEX(c) + '.' + ext + '\n' + word + ' picture', by); await under(ID.IMAGE, id, by); return id; };
   const hers = await file(ada, 'a', 'GOES'), atWork = await file(ada, 'b', 'GOES'), withBen = await file(ada, 'c', 'STAYS');
-  const open = await intent(ada, '#GOESOpen\nGOES for everyone'); await add(ada, said, { pi: open, ui: ben, v: 'GOES to ben' }); await add(ada, said, { pi: open, ui: hers }); await add(boss, INTENT, { pi: open, voids: open, v: '#GOESOpen\nGOES as somebody put it right' });
-  const off = await intent(ada, '#GOESOff\nGOES though she took it off'); await add(ada, VOID, { voids: off });
+  const open = await intent(ada, '#GOESOpen\nGOES for everyone'); await add(ada, said, { pi: open, ui: ben, v: 'GOES to ben' }); await add(ada, said, { pi: open, ui: hers }); await add(boss, INTENT, { pi: open, replaces: open, v: '#GOESOpen\nGOES as somebody put it right' });
+  const off = await intent(ada, '#GOESOff\nGOES though she took it off'); await add(ada, REMOVAL, { replaces: off });
   const toBen = await intent(ada, '#GOESToBen\nGOES for ben alone'); await add(ada, only, { pi: toBen, ui: ben });
   const asked = await intent(ada, '#GOESAsked\nGOES a question'); await add(ada, only, { pi: asked, ui: ada });
   const answer = await intent(claude, '#GOESAnswer\nGOES an answer'), idea = await intent(claude, '#GOESIdea\nGOES an idea'), shared = await intent(claude, '#STAYSIdea\nSTAYS an idea ben has too'), drawn = await file(claude, 'd', 'GOES');
@@ -60,7 +60,7 @@ async function ledger(q) {
   // a mailbox of hers alone, and one she connected for the space and took off since
   const mail = await entity('GOESMailbox\n\nGOES mailbox', ada); await under(L.PMSConnections, mail, ada); await add(ada, INCLUDE, { ui: L.PMSCompanyOf, uo: mail, num: ada });
   const aunt = await entity('GOESAunt\n\nGOES aunt', mail), letter = await intent(aunt, '#GOESLetter\nGOES a letter'); await add(mail, only, { pi: letter, ui: mail });
-  const desk = await entity('STAYSDesk\n\nSTAYS desk', ada), place = await under(L.PMSConnections, desk, ada); await add(ada, INCLUDE, { ui: L.PMSCompanyOf, uo: desk, num: team }); await add(ada, VOID, { voids: place });
+  const desk = await entity('STAYSDesk\n\nSTAYS desk', ada), place = await under(L.PMSConnections, desk, ada); await add(ada, INCLUDE, { ui: L.PMSCompanyOf, uo: desk, num: team }); await add(ada, REMOVAL, { replaces: place });
   const hotel = await entity('Hotel\n\nHotel', boss), lodger = await entity('Lodger\n\nLodger', hotel); await under(L.PMSConnections, hotel, boss); await add(boss, INCLUDE, { ui: L.PMSCompanyOf, uo: hotel, num: team }); await under(ID.EMAIL, lodger, hotel, 'lodger@example.com');
   const wrote = await intent(ada, '#GOESWrote\nGOES what she told a guest'); await add(ada, only, { pi: wrote, ui: hotel });      // (through a connection the space works with)
   // what connections wrote by themselves: hers, for the space; that of somebody else, for her alone, and for her and ben
@@ -72,20 +72,20 @@ async function ledger(q) {
 }
 
 async function whole(url) {
-  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, holds = async word => (await q(`SELECT id, value FROM mench.chains WHERE value LIKE '%' || $1 || '%' ORDER BY id`, [word])).map(r => r.id + ' ' + r.value.split('\n').join('|'));
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, holds = async word => (await q(`SELECT id, value FROM mench.interactions WHERE value LIKE '%' || $1 || '%' ORDER BY id`, [word])).map(r => r.id + ' ' + r.value.split('\n').join('|'));
   zones.stub({ site: 'America/Vancouver' }); let at = Date.parse('2026-12-26T20:00:00Z'); const site = { id: ENTITY, host: 'site.test', name: 'Site' };
   const addresses = async id => (await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND value > ''`, [ID.EMAIL, id])).map(r => r.value);
   const set = (l, db = pool) => { const did = { dropped: [], mails: [], out: [], ended: [], said: [], fail: '' };
     return { did, e: did.e = make({ pool: db, q, home: ENTITY, sites: async () => [site], session: { everywhere: async (s, me) => { did.out.push([s.id, me.id]); await l.add(me.id, INCLUDE, { ui: l.L.SignedOutEverywhere, uo: me.id }); return true; } }, admins: new Set([l.boss]), powered: async id => id === l.boss, holds: id => id < 100000,
       realPeople: async list => ({ human: new Set(list.filter(x => [l.ada, l.ben, l.boss].includes(x))) }), limits: LIMITS, models: async () => [l.claude], now: () => at, wait: async ms => { did.waited = ms; },
-      connections: { remove: async (me, handle) => { did.ended.push(handle); const [x] = await q(`SELECT l.id FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2`, [l.L.PMSConnections, l.mail]); await l.add(me.id, VOID, { voids: x.id }); } },
+      connections: { remove: async (me, handle) => { did.ended.push(handle); const [x] = await q(`SELECT l.id FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2`, [l.L.PMSConnections, l.mail]); await l.add(me.id, REMOVAL, { replaces: x.id }); } },
       files: { namesIn: names, undeletable: async () => did.shut || '', drop: async name => { if (did.fail === name[0]) throw new Error('the bucket says no'); did.dropped.push(name); } },
       after: async (what, x) => { did.said.push(what); await did.e.emailRunners(x.erasing); }, reached: async id => (await addresses(id)).length > 0, tell: async (id, { subject, text }) => { const [to] = await addresses(id); if (!to) return 'no address'; did.mails.push([to, subject, text]); return ''; } }) }; };
   // the intents that say who reads them, and whether any of these stands with nothing left that says so
   const closed = async () => (await q(`SELECT DISTINCT intent_in AS id FROM mench.links WHERE type = ANY($1)`, [LIMITS])).map(r => Number(r.id)), opened = async list => (await q(`SELECT p.hashtag FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY($2))`, [list, LIMITS])).map(r => r.hashtag);
-  const same = async () => { const r = await require('../db/measure').compare(q); assert.deepStrictEqual(r.rows.filter(x => x.same !== x.held || x.lacks), [], 'the caches are what the chains say'); };
+  const same = async () => { const r = await require('../db/measure').compare(q); assert.deepStrictEqual(r.rows.filter(x => x.same !== x.held || x.lacks), [], 'the caches are what the interactions say'); };
   try {
-    let l = await ledger(q), { did, e } = set(l); const me = { id: l.ada }, ben = { id: l.ben }, bens = await holds('BENS'), stays = await holds('STAYS');
+    let l = await written(q), { did, e } = set(l); const me = { id: l.ada }, ben = { id: l.ben }, bens = await holds('BENS'), stays = await holds('STAYS');
 
     /* ---- who may ask, and what they are told ---- */
     await assert.rejects(e.preview(ben, 'ada'), pub.Refuse, 'nobody asks it for somebody else'); await assert.rejects(e.ask(site, ben, { entity: 'ada', confirm: 'ada' }), pub.Refuse); await assert.rejects(e.preview({ ...me, viaKey: 1 }, ''), pub.Refuse, 'nor a program for its member'); await assert.rejects(e.preview({ ...me, viaLoop: true }, ''), pub.Refuse);
@@ -121,22 +121,22 @@ async function whole(url) {
     assert.deepStrictEqual(await q(`SELECT 1 FROM mench.intents WHERE id = ANY($1::bigint[])`, [[l.open, l.was, l.work]]), []); assert.deepStrictEqual((await q(`SELECT id::int FROM mench.intents WHERE id = $1`, [l.reply])).length, 1);
     assert.deepStrictEqual(did.ended, ['GOESMailbox']); assert.ok(did.out.every(x => x[1] === l.ada)); assert.strictEqual(did.mails.length, 6); assert.ok(did.mails[5][0] === 'GOES@example.com' && /blanked today/.test(did.mails[5][2]) && /90 days/.test(did.mails[5][2]));
     assert.strictEqual(await e.due(), '', 'and there is nothing left to do'); await assert.rejects(e.preview({ id: 1, admin: true }, 'Erased' + l.ada), /erased already/); await same(); await q('SELECT mench.rebuild()'); await same();
-    assert.deepStrictEqual((await q(`SELECT count(*)::int AS n FROM mench.chains WHERE value LIKE '%ada%' AND value NOT LIKE '%BENS%'`))[0].n, 0, 'her handle is nowhere either');
+    assert.deepStrictEqual((await q(`SELECT count(*)::int AS n FROM mench.interactions WHERE value LIKE '%ada%' AND value NOT LIKE '%BENS%'`))[0].n, 0, 'her handle is nowhere either');
 
     /* ---- asked for by an administrator ---- */
-    l = await ledger(q); ({ did, e } = set(l)); const boss = { id: l.boss, admin: true }, kept = await holds('STAYS'); await e.ask(site, boss, { entity: 'ada', confirm: 'ada' }); at += 14 * 86400000; await e.due();
+    l = await written(q); ({ did, e } = set(l)); const boss = { id: l.boss, admin: true }, kept = await holds('STAYS'); await e.ask(site, boss, { entity: 'ada', confirm: 'ada' }); at += 14 * 86400000; await e.due();
     assert.deepStrictEqual([await holds('GOES'), await holds('STAYS')], [[], kept]);
-    assert.deepStrictEqual(await q(`SELECT DISTINCT creator::int AS by FROM mench.chains WHERE type = ${VOID} AND voids = ANY(ARRAY(SELECT id FROM mench.chains WHERE entity_in = $1 AND entity_out IS NULL AND intent_in IS NULL AND intent_out IS NULL AND value IS NULL))`, [l.ada]), [{ by: l.boss }], 'and the ledger says who asked'); await same();
+    assert.deepStrictEqual(await q(`SELECT DISTINCT creator::int AS by FROM mench.interactions WHERE type = ${REMOVAL} AND replaces = ANY(ARRAY(SELECT id FROM mench.interactions WHERE entity_in = $1 AND entity_out IS NULL AND intent_in IS NULL AND intent_out IS NULL AND value IS NULL))`, [l.ada]), [{ by: l.boss }], 'and Mench says who asked'); await same();
 
     /* ---- cut off after any of its changes, it is whole after the next turn ---- */
     for (let n = 1, cut = true; cut; n += process.env.EVERY_STEP ? 1 : 5) {
-      l = await ledger(q); let left = n; cut = false; const theirs = await holds('BENS'), stay = await holds('STAYS'), shut = await closed(), real = pool.connect.bind(pool), shaky = Object.create(pool, { connect: { value: async () => { if (--left < 0) { cut = true; throw new Error('the server stopped'); } return real(); } } });
+      l = await written(q); let left = n; cut = false; const theirs = await holds('BENS'), stay = await holds('STAYS'), shut = await closed(), real = pool.connect.bind(pool), shaky = Object.create(pool, { connect: { value: async () => { if (--left < 0) { cut = true; throw new Error('the server stopped'); } return real(); } } });
       ({ did, e } = set(l)); await e.ask(site, { id: l.ada }, { confirm: 'ada' }); at += 14 * 86400000; const weak = set(l, shaky); await weak.e.due().catch(x => assert.match(x.message, /the server stopped/));
       assert.deepStrictEqual(await opened(shut), [], 'nothing that was closed is open meanwhile, cut off after ' + n + ' changes'); if (cut) await e.due(); assert.deepStrictEqual(await opened(shut), []); assert.deepStrictEqual([await holds('GOES'), await holds('BENS'), await holds('STAYS')], [[], theirs, stay], 'cut off after ' + n + ' changes'); await same();
     }
 
     /* ---- a connection a space works with ---- */
-    l = await ledger(q); ({ did, e } = set(l)); await e.ask(site, { id: l.ben, powers: ['mayeraseentities'] }, { entity: 'ada', confirm: 'ada' }); assert.deepStrictEqual(did.mails.map(m => m[0]), ['GOES@example.com'], 'whoever asks it for them knows'); await e.back(site, { id: l.ada }, {});
+    l = await written(q); ({ did, e } = set(l)); await e.ask(site, { id: l.ben, powers: ['mayeraseentities'] }, { entity: 'ada', confirm: 'ada' }); assert.deepStrictEqual(did.mails.map(m => m[0]), ['GOES@example.com'], 'whoever asks it for them knows'); await e.back(site, { id: l.ada }, {});
     for (let n = 0; n < 2; n++) { await e.ask(site, { id: l.ada }, { confirm: 'ada' }); await e.back(site, { id: l.ada }, {}); } await assert.rejects(e.ask(site, { id: l.ada }, { confirm: 'ada' }), /3 times in a day/, 'nobody is written to over and over');
     const hers = await l.add(l.ada, ENTITY, { v: '@Desk2\n\nDesk' }); await l.add(l.ada, INCLUDE, { ui: l.L.PMSConnections, uo: hers }); await l.add(l.ada, INCLUDE, { ui: l.L.PMSCompanyOf, uo: hers, num: l.team });
     assert.match((await e.preview({ id: l.ada }, '')).why[0], /@Superhost works with @Desk2/);

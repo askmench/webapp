@@ -1,19 +1,22 @@
 // @ts-check
 // The entities this code knows by their number, each named here and nowhere else. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Every chain is written and read by a few of these, and the number of an entity never changes, whatever it is called. So whoever needs one takes
-   it from here by its name, `const { INCLUDE, VOID } = require('./ids')`, and no other file types a number of one (ids.test.js). A name says what the
-   entity is; what it is called today is the ledger's to say. Most came with the ledger from the platform before this one. An entity made since is
+/* Every interaction is written and read by a few of these, and the number of an entity never changes, whatever it is called. So whoever needs one takes
+   it from here by its name, `const { INCLUDE, REMOVAL } = require('./ids')`, and no other file types a number of one (ids.test.js). A name says what the
+   entity is; what it is called today is Mench's to say. Most came with Mench from the platform before this one. An entity made since is
    never added: it is found by the handle it was born with (born.js), so this list only gets shorter.
 
-   What stands here the site reads, so it stays on the ledger: nobody deletes one of them (`all`, which manage.js asks). */
+   A few are asked for by a name that is not the one they were born with (`CALLED`): what each was called at first says a word Mench has no use for any more,
+   and a birth never changes. born.js finds them by their number, and says the name here wherever a birth is asked for.
+
+   What stands here the site reads, so it stays on Mench: nobody deletes one of them (`all`, which manage.js asks). */
 const ID = {
-  // what a chain writes: an entity, an intent, or the end of an earlier chain
-  ENTITY: 12274, INTENT: 12273, VOID: 44395,
-  // the fields of a chain
-  CHAIN_ID: 4367, CHAIN_TIME: 4362, CHAIN_TYPE: 4593, CHAIN_DOMAIN: 14870, CHAIN_CREATOR: 4364, CHAIN_UP: 4366, CHAIN_DOWN: 4429, CHAIN_LEFT: 4368, CHAIN_RIGHT: 4369, CHAIN_NUMBER: 4370, CHAIN_VALUE: 4372,
+  // what an interaction writes: an entity, an intent, or the end of an earlier interaction
+  ENTITY: 12274, INTENT: 12273, REMOVAL: 44395,
+  // the fields of an interaction
+  INTERACTION_ID: 4367, INTERACTION_TIME: 4362, INTERACTION_TYPE: 4593, INTERACTION_DOMAIN: 14870, INTERACTION_CREATOR: 4364, INTERACTION_UP: 4366, INTERACTION_DOWN: 4429, INTERACTION_LEFT: 4368, INTERACTION_RIGHT: 4369, INTERACTION_NUMBER: 4370, INTERACTION_VALUE: 4372,
   // the four kinds of link, and what Stats counts beside them
-  FOLLOWS: 32292, VIEWS: 31777, MENTIONS: 13550, IDEAS: 4486, CHAINS: 4341, NODES: 28956, LINKS: 31770,
+  FOLLOWS: 32292, VIEWS: 31777, MENTIONS: 13550, IDEAS: 4486, INTERACTIONS: 4341, NODES: 28956, LINKS: 31770,
 
   // a link between two entities: placed under, or a member's own press
   INCLUDE: 4230, PIN_ENTITY: 41011, FOLLOW: 3453406, SUBSCRIBE: 32486, MUTE: 42580, BLOCK: 3484679, REPORT_ENTITY: 3464720, SEEN_ENTITY: 44176, LISTED_ENTITY: 3459270, SEEN_APP: 14067,
@@ -58,12 +61,18 @@ const ID = {
 const WORDS = {
   Superpowers: ID.SUPERPOWERS, AllAIAgents: ID.TOP_MODELS, FeaturedApps: ID.FEATURED, AppViewed: ID.SEEN_APP, Messages: 3541686, AIApps: ID.AI_APPS, Media: 12524, FileUpload: ID.FILE, Image: ID.IMAGE,
   Video: ID.VIDEO, Search: 7256, stats: ID.STATS, login: 4269, logout: 7291, apps: ID.APPS, NewIdea: 44403, NewEntity: 42819, username: ID.NAME_MAX, entityhandle: 32338, EntityBio: 3423966,
-  IdeaEditor: ID.INTENT_EDITOR, EntityEditor: ID.ENTITY_EDITOR, SeeMore: 14538, ideachains: ID.CHAINS, history: ID.HISTORY, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: ID.START,
+  IdeaEditor: ID.INTENT_EDITOR, EntityEditor: ID.ENTITY_EDITOR, SeeMore: 14538, interactions: ID.INTERACTIONS, history: ID.HISTORY, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: ID.START,
   Skip: ID.SKIP, Required: ID.REQUIRED, TreeMap: ID.TREE_MAP, Youre100Done: 14730, Back: 12991, Save: ID.SAVE, ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: ID.EMAIL,
-  Phone: ID.PHONE, Undiscovered: 43010, Subscriber: ID.ENTITY_NOTIFY, intents: ID.INTENT, entities: ID.ENTITY, nodes: ID.NODES, links: ID.LINKS, chainvoid: ID.VOID, memory: 4527, Followings: ID.FOLLOWINGS,
-  Followers: ID.FOLLOWERS, Views: ID.VIEWS, Mentions: ID.MENTIONS, Ideas: ID.IDEAS, Follows: ID.FOLLOWS, Quoted: ID.REPLIES, Quotes: ID.REFERENCES, entitycover: 6198, chainvalue: ID.CHAIN_VALUE,
-  chainkey: ID.CHAIN_NUMBER, chainentitytype: ID.CHAIN_TYPE, chainentityinput: ID.CHAIN_UP, chainentityoutput: ID.CHAIN_DOWN, ApplyChanges: 14039, EntityAdd: 14421, Updated: 14424,
+  Phone: ID.PHONE, Undiscovered: 43010, Subscriber: ID.ENTITY_NOTIFY, intents: ID.INTENT, entities: ID.ENTITY, nodes: ID.NODES, links: ID.LINKS, removal: ID.REMOVAL, memory: 4527, Followings: ID.FOLLOWINGS,
+  Followers: ID.FOLLOWERS, Views: ID.VIEWS, Mentions: ID.MENTIONS, Ideas: ID.IDEAS, Follows: ID.FOLLOWS, Quoted: ID.REPLIES, Quotes: ID.REFERENCES, entitycover: 6198, interactionvalue: ID.INTERACTION_VALUE,
+  interactionnumber: ID.INTERACTION_NUMBER, interactiontype: ID.INTERACTION_TYPE, interactionup: ID.INTERACTION_UP, interactiondown: ID.INTERACTION_DOWN, ApplyChanges: 14039, EntityAdd: 14421, Updated: 14424,
   LinkEntity: 26013, Unlink: ID.UNLINK, DeleteIdea: ID.DELETE_INTENT, EntityDeleted: ID.DELETE_ENTITY, FilterBy: 32599, SortBy: 32598, ExcludesAny: ID.EXCLUDES_ANY, VoteUp: ID.LIKE, Follow: ID.FOLLOW,
   Subscribe: ID.SUBSCRIBE, Mute: ID.MUTE, Block: ID.BLOCK, ReportEntity: ID.REPORT_ENTITY, ReportIntent: ID.REPORT_INTENT, PublicReply: ID.REPLY, CommunityNotes: ID.WARNING
 };
-module.exports = { ...ID, WORDS, all: [...new Set([...Object.values(ID), ...Object.values(WORDS)])] };
+const CALLED = {
+  Interactions: ID.INTERACTIONS, InteractionApp: 5736777, HiddenLinks: 3896226, TotalInteractions: 7979270, ArchivedInteractions: 7979273, APINumbers: 3901699, AppFactsOnMench: 7929630, QuietSecondsBetweenAgents: 7885640,
+  InteractionOrders: 7756321, InteractionOrdersNewestFirst: 7756323, InteractionOrdersOldestFirst: 7756325, InteractionOrdersLatestFirst: 7756327, InteractionOrdersEarliestFirst: 7756329, InteractionOrdersLongestFirst: 7756331,
+  InteractionStanding: 7756333, InteractionStandingAny: 7756335, InteractionStandingNoItStillStands: 7756337, InteractionStandingYesALaterOneTookItsPlace: 7756339,
+  TestInteractionsRead: 3904968, TestInteractionWriter: 3904970, TestNewestInteraction: 3904972, TestInteractionsKept: 5703753, TestInteractionsCopied: 7880111, TestInteractionCaches: 7880113, TestInteractionsNameTheirApp: 7936846
+};
+module.exports = { ...ID, WORDS, CALLED, all: [...new Set([...Object.values(ID), ...Object.values(WORDS), ...Object.values(CALLED)])] };

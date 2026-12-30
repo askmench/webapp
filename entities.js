@@ -1,5 +1,5 @@
 // @ts-check
-// Entities: what the ledger says of an entity the code names by the handle it was born with, and of the lists that stand
+// Entities: what Mench says of an entity the code names by the handle it was born with, and of the lists that stand
 // under it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* The code holds no name, no picture, no description and no order of anything the site shows. It knows an entity by the handle it
@@ -12,8 +12,8 @@
                            blocked from it (listed.js, leftOut)
      called(q, ids)        every name each was ever called, today's too: how a word met yesterday still finds it after a rename
    An entity: { id, born, handle, name, cover, about, bio }: `about` is the first line of its description, `bio` all of it. */
-const mench = require('./ledger');
-const born = require('./born'), { UNDER } = require('./ledgerorder');
+const mench = require('./interactions');
+const born = require('./born'), { UNDER } = require('./listorder');
 const { INCLUDE, ENTITY } = require('./ids'), { leftOut } = require('./listed');
 const N = Number;
 const shaped = r => ({ id: N(r.id), born: String(r.born || ''), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: String(r.bio || '').split('\n')[0], bio: r.bio || '', ...(r.value === undefined ? {} : { value: r.value || '' }) });
@@ -47,7 +47,7 @@ async function blocked(q, ids) {
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, string[]>>} */
 async function called(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
-  if (ids.length) for (const r of await mench.chains(q, { entity_in: ids, type: ENTITY, entity_out: mench.NONE, intent_in: mench.NONE, value: mench.SOME }, `DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name`)) {
+  if (ids.length) for (const r of await mench.interactions(q, { entity_in: ids, type: ENTITY, entity_out: mench.NONE, intent_in: mench.NONE, value: mench.SOME }, `DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name`)) {
     const at = out.get(N(r.id)), name = String(r.name || '').replace(/\s+/g, ' ').trim(); if (at && name) at.push(name); }
   return out;
 }

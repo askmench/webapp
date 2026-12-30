@@ -1,4 +1,4 @@
-// An AI answer a restart cut off is asked once more by the server that follows. The two rules that need no ledger are
+// An AI answer a restart cut off is asked once more by the server that follows. The two rules that need no database are
 // tried here: which intent an answer under way gets when its server stops (cutKind), and how the intents become runs to take
 // up (cutGroups). The rest is read from the code: that each piece is where the others expect it. Run: node
 // ai.again.test.js
@@ -98,8 +98,8 @@ test('every other kind of trouble is nobody\'s to ask again', () => {
 
 test('each intent is taken back before its answer is asked, so none is asked twice', () => {
   const again = body(ai, '  async function askAgain(');
-  const voids = again.indexOf('mench.takeBack('), wakes = again.indexOf('wakeApps(');
-  assert.ok(voids > 0 && wakes > voids, 'askAgain asks before it has taken the intents back');
+  const takes = again.indexOf('mench.takeBack('), wakes = again.indexOf('wakeApps(');
+  assert.ok(takes > 0 && wakes > takes, 'askAgain asks before it has taken the intents back');
   assert.ok(again.includes('failedAt(site, me, run.intent, a.app, a.model, CUT.over)'), 'what is not asked again is no longer noted as not answered');
   assert.ok(/const now = leave \? \[\] : run\.asks\.filter\(a => !a\.late\)/.test(again), 'a run that is left, or an intent that is late, is asked all the same');
 });

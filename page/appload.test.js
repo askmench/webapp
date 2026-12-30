@@ -5,7 +5,7 @@ const src = fs.readFileSync(path.join(__dirname, 'intents.js'), 'utf8'), from = 
 assert.ok(from > 0 && to > from, 'the part of the page that draws a reference');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cut = (t, most) => ({ text: t.length <= most ? t : t.slice(0, most).replace(/\s+\S*$/, '') + '…' });      // (shortOf, which stands under this part of the page)
-const drawAs = ME => new Function('LEDGER', 'ME', 'opensTo', 'esc', 'Hx', 'icon', 'limitSay', 'shortOf', 'plainly', src.slice(from, to) + '; return refsIn;')(
+const drawAs = ME => new Function('LEGEND', 'ME', 'opensTo', 'esc', 'Hx', 'icon', 'limitSay', 'shortOf', 'plainly', src.slice(from, to) + '; return refsIn;')(
   { appsOnIntent: { domains: { to: '/domains/{intent}', app: 'Domains' }, stats: { to: '/stats', app: 'Stats' }, loginas: { to: '/loginas', app: 'Login As', gated: 'loginas' } } },
   ME, app => !app.gated || !!(ME && (ME.opens || []).includes(app.gated)), esc, (h, t) => t.replace(/[{}]/g, ''), () => '', m => (m === ';@' ? 'Locked' : ''), cut, String);
 const draw = drawAs(null), links = html => [...html.matchAll(/<a class="([^"]+)" href="([^"]+)"/g)].map(m => m[1] + ' ' + m[2]);
@@ -19,7 +19,7 @@ assert.deepStrictEqual(links(draw('@LoginAs', null, 'Any')), ['at ref /@LoginAs'
 assert.strictEqual(links(drawAs({ handle: 'Boss', opens: ['loginas'] })('@LoginAs', null, 'Any')).length, 2, 'and to whoever may open it');
 assert.ok(/<\/a>\. <a class="appref"/.test(draw('See @Domains.', null, 'Any')), 'after the full stop of the sentence');
 // a page of the web an intent names: its entity first, then the page itself, by its site
-const refsOf = new Function('esc', 'Hx', 'icon', 'limitSay', 'LEDGER', 'ME', src.slice(from, to) + '; return refsOf;')(esc, () => '', () => '', () => '', {}, null), page = refsOf(['@RatesHeld https://www.bank.example/a?b=1&c=2', '@Shervin']);
+const refsOf = new Function('esc', 'Hx', 'icon', 'limitSay', 'LEGEND', 'ME', src.slice(from, to) + '; return refsOf;')(esc, () => '', () => '', () => '', {}, null), page = refsOf(['@RatesHeld https://www.bank.example/a?b=1&c=2', '@Shervin']);
 assert.deepStrictEqual(links(draw('It held @RatesHeld.', page, 'Any')), ['at ref /@RatesHeld', 'appref https://www.bank.example/a?b=1&amp;c=2']);
 assert.ok(/target="_blank">bank\.example<\/a>/.test(draw('@ratesheld', page)), 'whatever case it is written in, in a new tab, named by its site');
 assert.deepStrictEqual(links(draw('@Shervin @Nobody', page, 'Any')), ['at ref /@Shervin'], 'any other has no address, and a name nobody has is no link');

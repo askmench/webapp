@@ -10,7 +10,7 @@
 // It renames apps/<was>.* to apps/<now>.* (with git mv where the folder is a git checkout, so each file keeps its history),
 // writes <now> for every whole <was> in the repository's code, intents and lists (page/order.json, apps/README.md, the
 // tests' stand-ins, the comments), and puts the app's line of apps/README.md where its new number belongs. It refuses when
-// a file of apps/ already carries the new id. It reads nothing from the ledger: which id became which is said by the server.
+// a file of apps/ already carries the new id. It reads nothing from Mench: which id became which is said by the server.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');

@@ -1,6 +1,6 @@
 // The clock of loops (apps/3904406.loopclock.js): a loop runs once, a run that was missed is made up, and a run that was cut off is
 // found so and run again. Run: node apps/3904406.loopclock.test.js
-// The ledger here is a list of views that voids as the ledger does; the database is a stand-in that locks as PostgreSQL
+// Mench here is a list of views, where one takes the place of another as on Mench; the database is a stand-in that locks as PostgreSQL
 // does, by connection; a server is a clock with claims of its own, and a server that stops loses its connection.
 'use strict';
 const assert = require('assert');
@@ -22,26 +22,26 @@ function database() {
     return c; };
   return { locks, open };
 }
-// the views of loops, as the ledger keeps them: one that replaces another voids it. Each as "(how the run stands) its words"
+// the views of loops, as Mench keeps them: one that replaces another archives it. Each as "(how the run stands) its words"
 const told = v => v && (v.state || v.value) ? '(' + (v.state || 'found') + ') ' + (v.value || '') : '(blank)';
-function ledger() {
+function viewsKept() {
   const views = []; let id = 100;
-  const live = intent => views.filter(v => v.intent === intent && !v.voided);
+  const live = intent => views.filter(v => v.intent === intent && !v.replaced);
   const isCut = v => v.state === 'cut';
   return { views,
-    write(intent, num, says, voids) { if (voids) { const old = views.find(v => v.id === voids); assert.ok(old && !old.voided, 'a view is replaced once'); old.voided = true; } views.push({ id: ++id, intent, num, value: (says && says.value) || null, state: (says && says.state) || '' }); return id; },
+    write(intent, num, says, replaces) { if (replaces) { const old = views.find(v => v.id === replaces); assert.ok(old && !old.replaced, 'a view is replaced once'); old.replaced = true; } views.push({ id: ++id, intent, num, value: (says && says.value) || null, state: (says && says.state) || '' }); return id; },
     lastOf: async intents => new Map(intents.map(p => [p, live(p).filter(v => !isCut(v)).sort((a, b) => b.id - a.id)[0]]).filter(x => x[1]).map(([p, v]) => [p, { id: v.id, num: v.num, value: v.value, state: v.state }])),
     cutsOf: async (loop, num) => live(loop.intent).filter(v => v.num === num && isCut(v)).length,
     of: intent => live(intent).map(v => v.num + ': ' + told(v)) };
 }
 const MIN = 60000, T0 = Date.UTC(2026, 11, 12, 8, 58), M0 = T0 / MIN;      // 08:58 UTC: two minutes before nine
 const LOOPS = () => [{ intent: 1, hashtag: 'Morning', spec: cron.parse('0 9 * * *'), creator: 7, version: 11 }, { intent: 2, hashtag: 'Hourly', spec: cron.parse('30 * * * *'), creator: 7, version: 12 }];
-// A world: one ledger, one database, one clock on the wall. server() is a server of it: a clock of loops with claims of
+// A world: one Mench, one database, one clock on the wall. server() is a server of it: a clock of loops with claims of
 // its own. Its runs do what loopRun does: nothing if a view of that minute stands, else one that says it is under way at once,
 // the work, and the view of its end in place of the first.
 function world({ list = LOOPS() } = {}) {
   // (each loop's intent was written a minute before the test begins: nothing from before that is owed)
-  const L = ledger(), db = database(), w = { now: T0, L, db, list, paused: new Set(), floors: new Map(list.map(l => [l.intent, M0 - 1])), logs: [] };
+  const L = viewsKept(), db = database(), w = { now: T0, L, db, list, paused: new Set(), floors: new Map(list.map(l => [l.intent, M0 - 1])), logs: [] };
   w.at = minute => { w.now = minute * MIN + 5000; };
   w.server = (name, { slow = false } = {}) => {
     const s = { name, began: [], ended: [], gates: [], dead: false, stop: false, client: null };
@@ -99,7 +99,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     a.gates.shift()(); assert.strictEqual(await a.settle(), 'ran #Morning in 60.0 s', 'and says how long the run took');
     w.at(M0 + 4); await b.look(); await b.clock.idle(); await a.look(); await a.clock.idle();
     assert.deepStrictEqual([a.began, b.began], [['Morning 2'], []]);
-    assert.strictEqual(w.L.views.filter(v => !v.voided).length, 1, 'one view of one run');
+    assert.strictEqual(w.L.views.filter(v => !v.replaced).length, 1, 'one view of one run');
   });
 
   await test('a run no server made is made up by the first server that looks, once, and says which minute it was for', async () => {

@@ -23,8 +23,8 @@
 //   what it costs  no token of the member's and none of Mench's: no AI app is asked. What the agent itself spends is
 //                  its maker's to say. An agent that did not answer is noted like an AI app that did not (@FailedAnswer)
 'use strict';
-const mench = require('../ledger');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('../interactions');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017');
 const guardRules = require('../guard'), harness = require('../harness');
 
@@ -33,7 +33,7 @@ const STATE = { waiting: 1, answered: 2, asks: 5 };
 const BORN = { asked: 'a2aasked', app: 'a2aagent' };
 // how many agents one intent asks, how long a task may be waited for, how long a title is, and how soon a new task is looked at again
 const MOST = Object.assign(require('../numbers')({ each: 'AgentsOneIntentAsks', day: ['HoursAnAgentMayWork', 3600000], title: 'CharactersInTheTitleOfAnAnswerOfAnAgent' }), { steps: [1000, 2000, 3000, 5000, 8000, 13000, 20000, 30000] });
-const { INCLUDE, REPLY, MENTION, GRANT, VOID, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, REPLY, MENTION, GRANT, REMOVAL, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number;
 const plainName = s => String(s || '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
@@ -132,7 +132,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
 
   // An agent did not answer: noted at the intent like an AI app that did not, and its waiting record let go.
   async function fail(site, me, p, conn, kind, rec, why = '') {
-    if (rec) await write(async run => { const [still] = await mench.links(run, { id: rec.link }, 'id'); if (still) await add(run, site, me.id, VOID, { voids: rec.link }); }).catch(() => {});
+    if (rec) await write(async run => { const [still] = await mench.links(run, { id: rec.link }, 'id'); if (still) await add(run, site, me.id, REMOVAL, { replaces: rec.link }); }).catch(() => {});
     await failedAt(site, me, p.id, conn.id, conn.handle, kind);
     log('[a2a] @' + conn.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id + ' (' + kind + (why ? ': ' + String(why).slice(0, 200) : '') + ')');
     return 'dropped';
@@ -145,7 +145,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; return fail(site, me, p, conn, kindOf(e), null, e.message + (e.said ? ' (' + e.said + ')' : '')); }
     if (got.over) return settle(site, me, p, conn, null, got, mark);
     if (!got.id) return fail(site, me, p, conn, 'error', null, 'a task with no id');
-    const list = await listOf(); if (!list) return fail(site, me, p, conn, 'error', null, 'this ledger is not ready');
+    const list = await listOf(); if (!list) return fail(site, me, p, conn, 'error', null, 'this Mench is not ready');
     const link = await mench.write(q, site.id, me.id, LISTED, { entity_in: conn.id, entity_out: list, intent_out: p.id, num: STATE.waiting, value: valueOf(got, mark) });
     const rec = { link, conn: N(conn.id), intent: N(p.id), member: N(me.id), state: STATE.waiting, task: got.id, context: got.context, mark, since: now() };
     polling.add(rec.link);
@@ -195,7 +195,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       }
       // the record: let go where it waited, and written at the answer, where a reply to it finds the conversation
       await write(async run => {
-        if (rec) { const [still] = await mench.links(run, { id: rec.link }, 'id'); if (still) await add(run, site, me.id, VOID, { voids: rec.link }); }
+        if (rec) { const [still] = await mench.links(run, { id: rec.link }, 'id'); if (still) await add(run, site, me.id, REMOVAL, { replaces: rec.link }); }
         if (got.id || got.context) await mench.write(run, N(site.id), me.id, LISTED, { entity_in: conn.id, entity_out: list, intent_out: N(done.id), num: got.state === 'input' ? STATE.asks : STATE.answered, value: valueOf(got, mark) });
       });
       log('[a2a] @' + conn.handle + ' answered #' + p.hashtag + ' for member ' + me.id + ' (' + got.state + '), as #' + done.hashtag);      // who answered what, never what was said
@@ -203,7 +203,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     } finally { settling.delete(key); }
   }
 
-  // The tasks agents are still working at, as the ledger holds them: the waiting records, oldest first.
+  // The tasks agents are still working at, as Mench holds them: the waiting records, oldest first.
   async function waiting() {
     const list = await listOf(); if (!list) return [];
     return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);

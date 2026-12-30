@@ -1,4 +1,4 @@
-// App 7694817 on mench.com: Distill (@Distill), the people, places and things a text is about: each found on the ledger again, or made.
+// App 7694817 on mench.com: Distill (@Distill), the people, places and things a text is about: each found on Mench again, or made.
 // What Mench is, in full: https://mench.com/about
 //
 // Beside the pieces, the model names who and what they are about. Nothing is made of that until its member ticks it:
@@ -10,11 +10,11 @@
 //             it: the page shows it beside an empty line
 //   its mark  the distillation on the list @Distilled once more, for its member: its number is the entity, its value @DistilledName and
 //             which name it was chosen for. A piece kept from then on that is about it references it, so what is known of
-//             somebody or something is what the ledger links to it
+//             somebody or something is what Mench links to it
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { mayAll } = require('../rights');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const born = require('../born');
 const { plain, handleFor } = require('../rank');              // how a name is made plain
 const { same: key } = require('../things');                    // what two names of one thing share
@@ -27,7 +27,7 @@ const KINDS = { p: 'Person', l: 'Place', t: 'Thing' };        // what a model ma
 const NAMED = require('../named')(KINDS), SAYS = require('../named')({ source: 'DistilledSource', piece: 'DistilledPiece', chosen: 'DistilledName' }, { marks: true });      // what a link of Distill says, by an entity
 const MOST = require('../numbers')({ names: 'NamesFoundInAText', name: 'CharactersInANameFound', says: 'CharactersAboutANameFound', found: 'EntitiesOfferedForAName' });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 // The names a model gave: [{ kind, name, says }], each once, and for each place in its own list the number it has here (0: left out)
 function namesOf(list) {
   const out = [], at = [];

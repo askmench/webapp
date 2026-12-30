@@ -1,10 +1,10 @@
 // A new intent's hashtag: made from its title with fixed rules, never by an AI, so naming an intent spends no tokens. The same
 // rules name every intent Mench names: the first press of Publish, an intent published with no hashtag, and an AI app's answer.
-// Which words count for nothing is said on the ledger (the skill #NameAnIntentFromItsTitle).
+// Which words count for nothing is said on Mench (the skill #NameAnIntentFromItsTitle).
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const pub = require('./publish'), naming = require('./naming'), skills = require('./skills');
-// the skill as a test has it: a few of its phrases, in the grammar the ledger's own is written in
+// the skill as a test has it: a few of its phrases, in the grammar Mench's own is written in
 const LISTS = `Which words count for nothing.
 
 leave out: a, an, the, i, me, my, you, your, it, its, that, this, these, there, here, is, are, was, been, do, have, would, should, can, of, to, in, on, at, by, for, with, from, as, near, and, or, some, any, just
@@ -45,7 +45,7 @@ test('a title ends where a second thought begins, once it has three words', () =
   assert.strictEqual(pub.titleTag('Choose the no-hookup dishwasher: best quality for its price'), 'ChooseNoHookupDishwasher');
   assert.strictEqual(pub.titleTag('Ask what you want before you answer'), 'AskWhatWantBeforeAnswer', 'two words are not yet a thought');
 });
-test('the words that count for nothing are the ledger\'s: a phrase added there names the next intent, and with no such intent every word counts', () => {
+test('the words that count for nothing are Mench\'s: a phrase added there names the next intent, and with no such intent every word counts', () => {
   skills.put(naming.KEY, LISTS.replace('pass over: ', 'pass over: quick question, '));
   assert.strictEqual(pub.titleTag('Quick question: can you give me the wifi password'), 'WifiPassword');
   skills.put(naming.KEY, LISTS);

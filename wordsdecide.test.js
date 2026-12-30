@@ -1,7 +1,7 @@
 // No word decides anything: what the site does hangs on an entity or an intent, and never on the words something is called by.
 // Run: node wordsdecide.test.js. What Mench is: https://mench.com/about
 //
-// A word that decides fails in two ways, and nobody sees either: somebody renames the entity on the ledger ("Canceled" to
+// A word that decides fails in two ways, and nobody sees either: somebody renames the entity on Mench ("Canceled" to
 // "Annulée") and its bookings hold their nights again; or the text comes in another language and is taken for something else.
 // So this reads every file of the server and of the page with a parser, and finds what looks for words of a language in a text:
 // a pattern with words in it, a text that begins or ends with a phrase, one held to be a phrase. Each has to stand below with the
@@ -14,11 +14,11 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369|5711512|6290|3900252\.ratings|3904545|7930792|5840354|5700030|20144\.folder)|guard|media|outbound|oauth|a2a|registry)\.js$/;
 // words of formats, not of a language: addresses, kinds of file, tags, keys, statements to the database, names of the platform
-const FORMAT = new Set(`http https html json true false null javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench chains links with begin
+const FORMAT = new Set(`http https html json true false null javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench interactions links with begin
   image video audio plain markdown application bearer basic textarea button input arrow left right home meta property description content title class href appref iphone ipad ipod macintosh windows cros android linux brave script style head charame charset nbsp quot apos code strong small mark email time datetime month color font family text null numbers before find name look pmsr
   render github gitlab bitbucket cloudflare googledomains squarespacedns hostinger local localhost internal corp invalid example onion arpa node_modules coverage extension access secret signature password token auth test page browser each else const import public private include auto scroll session menchx fbclid gclid dclid msclkid igshid airbnb booking homeaway expediapartnercentral guesty`.split(/\s+/));
 const REASONS = {
-  own: 'a word this code writes itself, on no entity and in no text of the ledger',
+  own: 'a word this code writes itself, on no entity and in no text of Mench',
   born: 'the handle an entity was born with, which never changes',
   old: 'how a view or an intent was written before an entity said it: nothing written since is read by it',
   sent: 'what another service, a browser or the database sends, as it sends it',

@@ -5,7 +5,7 @@
   const UP = { busy: 0 };
   const sizeOf = b => b >= 1048576 ? Tx('SayMB2heh', "{} MB", (b / 1048576).toFixed(b >= 10485760 ? 0 : 1)) : Tx('SayKB6buq', "{} KB", Math.max(1, Math.round(b / 1024)));
   async function smaller(file) {                            // a JPEG, PNG or WebP, drawn again no larger than it needs to be; anything else as it is
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap || file.size <= SITE.uploads.photo) return file;      // only a photo too large to take: the same file must stay the same bytes, so the ledger knows it again
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap || file.size <= SITE.uploads.photo) return file;      // only a photo too large to take: the same file must stay the same bytes, so Mench knows it again
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), MAX = 2560, k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);

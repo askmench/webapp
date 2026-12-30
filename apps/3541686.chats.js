@@ -1,7 +1,7 @@
 // App 3541686 on mench.com: Messages (@Messages).
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
-const mench = require('../ledger'), spaces = require('../spaces');
+const mench = require('../interactions'), spaces = require('../spaces');
 const born = require('../born'), mail = require('../mail'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAID } = require('../tally');
 const Sx = require('../say');
 const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat' }), N = Number;
@@ -10,7 +10,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   quiet, reach, social, writeTo }) => {
   // Direct and group messages. A message is an intent limited with ;@ (Includes Any) to the members of its chat, its author among
   // them, and to nobody else: no other limit on it. A chat is every such intent that names the same members, in the order they were
-  // written. The ;@ lines are the intent's own, written on the ledger like any reference; the page does not show them inside a
+  // written. The ;@ lines are the intent's own, written on Mench like any reference; the page does not show them inside a
   // message. Like every intent with a limit, a message is kept to its readers: only its author, the members it names and the site's
   // administrators read its words, and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's
   // limits, so its answer is in the chat too.
@@ -161,7 +161,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   // The space two people write to each other in: the one named, where they have it in common, otherwise the first they have. Null where they have none
   const sharedOf = (p, me, who, handle = '') => { const all = spaces.beside(p, me.id, N(who)).map(id => p.byId.get(id)), want = handle ? spaces.find(p, handle) : null; return all.find(t => t === want) || all[0] || null; };
   // A direct message, sent on to the member it is for (one who may not be written to is refused before this, when either has
-  // muted or blocked the other). The words leave the ledger here: an email is read wherever the member reads their mail.
+  // muted or blocked the other). The words leave Mench here: an email is read wherever the member reads their mail.
   async function emailMessage(site, by, to, words, files) {
     const n = mail.notice({ site: site.name, by, words, files, origin: 'https://' + site.host, messages: await pathOf('Messages') });
     const no = await writeTo(to.id, { kind: 'messages', subject: n.subject, text: n.text, site });

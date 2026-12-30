@@ -46,12 +46,12 @@ t('the entity kept is the one with the most activity, unless one may not be merg
   assert.strictEqual(choose([]), 0);
 });
 
-t('a press is checked against the groups the ledger holds now', () => {
+t('a press is checked against the groups Mench holds now', () => {
   const groups = [G(U(1), U(2), U(3)), G(U(10), U(11)), G(U(20), U(21), U(22))];
   const p = plan(groups, [{ keep: 1, merge: [2, 3] }, { keep: 11, merge: [10] }, { keep: 20, merge: [21], apart: [22] }]);
   assert.strictEqual(p.missing, 0);
   assert.deepStrictEqual(p.groups.map(g => [g.keep.id, g.merge.map(u => u.id), g.apart.map(u => u.id)]), [[1, [2, 3], []], [11, [10], []], [20, [21], [22]]]);
-  assert.strictEqual(p.groups[0].merge[0].handle, 'u2', 'the entities are the ledger\'s own rows, with their handles');
+  assert.strictEqual(p.groups[0].merge[0].handle, 'u2', 'the entities are Mench\'s own rows, with their handles');
 });
 
 t('an entity that is not in the kept entity\'s group today is left out and counted', () => {
@@ -87,7 +87,7 @@ t('what is not a list of groups asks for nothing', () => {
   assert.strictEqual(plan([G(U(1), U(2))], Array.from({ length: 60 }, () => ({ keep: 1, merge: [2] }))).groups.length, 1);
 });
 
-// a stand-in for the ledger and for merge.js: three groups, the second with an entity who is never merged away
+// a stand-in for Mench and for merge.js: three groups, the second with an entity who is never merged away
 function app({ groups, values = [], admins = new Set(), refuse = {} } = {}) {
   const did = [], asked = [];
   const now = { groups: groups || [G(U(1, 5, 1), U(2, 30, 0)), G(U(10, 2), U(11, 9)), G(U(20, 1), U(21, 2), U(22, 3))] };
@@ -117,7 +117,7 @@ t('the page is for whoever may merge entities and read private values, signed in
   for (const me of [null, { id: 5 }, { id: 5, admin: false }, { id: 5, powers: ['maymergeentities'] }, { id: 5, powers: ['mayreadprivatevalues'] }, { id: 1, admin: true, viaKey: true }, { id: 1, admin: true, viaLoop: true }]) {
     const x = app();
     assert.deepStrictEqual(await x.a.page(SITE, me), { ok: true, locked: true });
-    assert.strictEqual(x.asked.length, 0, 'the ledger was read for somebody who may not see it');
+    assert.strictEqual(x.asked.length, 0, 'Mench was read for somebody who may not see it');
     await assert.rejects(x.a.submit(SITE, me, { confirmed: true, groups: [{ keep: 1, merge: [2] }] }), e => e instanceof Refuse);
     assert.strictEqual(x.did.length, 0);
     assert.strictEqual(await x.a.count(me), null);
@@ -168,7 +168,7 @@ t('with no two entities sharing a value the page is empty, and the menu reads 0'
   assert.strictEqual(await x.a.count(ADMIN), 0);
 });
 
-t('a press must be confirmed, and must ask for something the ledger still holds', async () => {
+t('a press must be confirmed, and must ask for something Mench still holds', async () => {
   const x = app();
   for (const body of [null, {}, { groups: [{ keep: 1, merge: [2] }] }, { confirmed: 'true', groups: [{ keep: 1, merge: [2] }] }]) await assert.rejects(x.a.submit(SITE, ADMIN, body), e => e instanceof Say && !(e instanceof Refuse));
   await assert.rejects(x.a.submit(SITE, ADMIN, { confirmed: true, groups: [] }), /Nothing was changed/);
@@ -209,9 +209,9 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE');
     for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
-    const ENTITY = 12274, VOID = 44395, INCLUDE = 4230;
-    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_voids => $8, p_num => $9) AS id`,
-      [creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.voids ?? null, o.num ?? null]))[0].id);
+    const ENTITY = 12274, REMOVAL = 44395, INCLUDE = 4230;
+    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_replaces => $8, p_num => $9) AS id`,
+      [creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.replaces ?? null, o.num ?? null]))[0].id);
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
     const typed = async (h, kind) => { const id = await entity(h); await add(ENTITY, INCLUDE, { ui: kind, uo: id }); return id; };      // a type of link: an entity under one of the four kinds
     const FOLLOW = await typed('Follow', 32292), VIEW = await typed('ViewUser', 31777), FIELD = await entity('EmailAddress');
@@ -220,9 +220,9 @@ async function whole(url) {
     await add(me, FOLLOW, { ui: dee2, uo: me }); await add(sam, FOLLOW, { ui: dee2, uo: sam }); await add(dee2, 12273, { v: '#DeeNote\nHello' });
     await add(sam2, FOLLOW, { ui: sam, uo: sam2 });
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), ENTITY, VOID, holdsAll: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
+    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), ENTITY, REMOVAL, holdsAll: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
     const apart = new Set();
-    const read = async () => {                                 // what unique.js reads, on a ledger whose fields have other numbers
+    const read = async () => {                                 // what unique.js reads, on a Mench whose fields have other numbers
       const rows = await q(`SELECT lower(btrim(l.value)) AS k, array_agg(DISTINCT l.entity_out) AS ids FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.entity_out <> ALL($2::bigint[]) GROUP BY 1 HAVING count(DISTINCT l.entity_out) > 1`, [FIELD, [...apart]]);
       const groups = [];
       for (const r of rows) groups.push({ share: ['EmailAddress'], entities: (await q(`SELECT id, handle, name, cover, (SELECT count(*) FROM mench.links x WHERE x.entity_in = u.id OR x.entity_out = u.id)::int AS links, 0 AS intents FROM mench.entities u WHERE id = ANY($1::bigint[]) ORDER BY id`, [r.ids])).map(u => ({ ...u, id: N(u.id) })) });
@@ -247,7 +247,7 @@ async function whole(url) {
     assert.deepStrictEqual(done.refused.map(r => [r.handle, r.into]), [['boss', 'sam']]); assert.match(done.refused[0].why, /superpower of Ideation/);
     assert.deepStrictEqual((await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[dee, dee2, sam, sam2, sam3, boss]])).map(r => r.handle), ['boss', 'dee2', 'sam'], 'three entities ended');
     assert.deepStrictEqual((await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2`, [FIELD, dee2])).map(r => r.value), ['Dee@Example.com'], 'the kept entity holds the address once, the first written');
-    assert.strictEqual(N((await q(`SELECT creator FROM mench.chains WHERE type = 4230 AND value LIKE '% merged into %' ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
+    assert.strictEqual(N((await q(`SELECT creator FROM mench.interactions WHERE type = 4230 AND value LIKE '% merged into %' ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
     assert.deepStrictEqual(done.left, { groups: 1, entities: 2 }, 'the boss and the entity kept still share the address');
     // set apart: the group is gone, and the app has nothing left
     const again = await a.page(site, I);

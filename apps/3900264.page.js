@@ -8,8 +8,8 @@
      Beside the list, as tabs of the app, stand the calendar (apps/7664904.page.js) and the reservations without a unit (apps/7703989.page.js). */
   const PFR_KIND = { in: 'date', out: 'date', stay: 'stay', booked: 'date', status: 'pick', channel: 'pick', listing: 'pick', nights: 'count', guests: 'count', price: 'price' };
   const PFR_DATES = ['in', 'out', 'stay'];
-  const pfrNames = () => Object.fromEntries(menuPairs('ReservationsFilters').map(p => [p[0], p[1]]));      // the ledger's (@ReservationsFilters, menus.js), in the order of its followers
-  // The quick views are the ledger's (@ReservationsQuick, menus.js): its entries in the order of its followers, under their
+  const pfrNames = () => Object.fromEntries(menuPairs('ReservationsFilters').map(p => [p[0], p[1]]));      // Mench's (@ReservationsFilters, menus.js), in the order of its followers
+  // The quick views are Mench's (@ReservationsQuick, menus.js): its entries in the order of its followers, under their
   // own names. What a press on each narrows the bookings to is this code's, found by the entry's key.
   const pfrQuick = () => { const t = pfToday(), does = { 'in-today': { in: { mode: 'on', a: t } }, 'in-tomorrow': { in: { mode: 'on', a: pfShift(t, 1) } }, 'out-today': { out: { mode: 'on', a: t } }, staying: { stay: { mode: 'on', a: t } }, all: {} };
     return menuChoices('ReservationsQuick').filter(e => does[e.key]).map(e => [e.key, esc(e.name), does[e.key]]); };
@@ -73,7 +73,7 @@
     let body = '', quick = [];
     if (kind === 'date' || kind === 'stay') {
       const mode = (v && v.mode) || 'on';
-      // the spans offered are the ledger's (@ReservationsDates, menus.js); which days each covers is worked out here, and a filter by who is staying offers no day gone by
+      // the spans offered are Mench's (@ReservationsDates, menus.js); which days each covers is worked out here, and a filter by who is staying offers no day gone by
       const spans = { today: ['on', t], tomorrow: ['on', pfShift(t, 1)], next7: ['between', t, pfShift(t, 6)], next30: ['between', t, pfShift(t, 29)], month: ['between', ...month(0)], nextmonth: ['between', ...month(1)],
         ...(kind === 'stay' ? {} : { yesterday: ['on', pfShift(t, -1)], last7: ['between', pfShift(t, -6), t], last30: ['between', pfShift(t, -29), t], lastmonth: ['between', ...month(-1)] }) };
       quick = menuPairs('ReservationsDates').filter(p => spans[p[0]]).map(p => [p[1], ...spans[p[0]]]);
@@ -133,7 +133,7 @@
   function pfResOut(r) {
     if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "{Genie} is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndTheirReservationsShowHere0mc6', "Turn it on in {} and their {reservations} show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
     const s = pf.r, opt = (v, label) => '<option value="' + v + '"' + (s.sort === v ? ' selected' : '') + '>' + label + '</option>';
-    // the orders are the ledger's (@ReservationsOrder, menus.js): each choice under its own name, in the order of the menu's followers
+    // the orders are Mench's (@ReservationsOrder, menus.js): each choice under its own name, in the order of the menu's followers
     const order = '<select class="field" data-pfrsort aria-label="' + esc(W('ReservationsOrder')) + '">' + menuChoices('ReservationsOrder').map(e => opt(e.key, esc(e.name))).join('') + '</select>';
     return '<div class="pfrhead">' + pfResSums(r) + order + '</div>' + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
       : '<div class="empty"><b>' + Hx('SayNoReservationFitsTheseFilters', "No {reservation} fits these filters") + '</b></div>');

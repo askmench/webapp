@@ -8,7 +8,7 @@
 //   once      A run is claimed first (claims.js): a lock in the database, on the one connection its server keeps for its
 //             claims, held until the run has said how it ended. Another server that reaches for the same loop meanwhile
 //             (the old and the new side by side at every deploy, or several if the service is scaled out) passes it over.
-//   owed      Whether a loop is owed a run is read from the ledger, not from what a server remembers: it is owed the
+//   owed      Whether a loop is owed a run is read from Mench, not from what a server remembers: it is owed the
 //             latest minute its schedule names since its last view, within the last day. So a run no server made (none
 //             was running, or the one that began it stopped before it left a view) is made by the first server that
 //             looks, once. Never a minute from before its intent was last written or before it was last set going again:
@@ -28,7 +28,7 @@
 //             run takes. The loops of one look run one after the other, as they always did; a loop that is in a round
 //             is not looked at again until its run has ended.
 //
-// This file is the deciding, with nothing of the server in it: server.js says how the ledger is read and written and how
+// This file is the deciding, with nothing of the server in it: server.js says how Mench is read and written and how
 // a run is made (loopRun), so the deciding can be tried without a server (apps/3904406.loopclock.test.js).
 'use strict';
 const Sx = require('../say');                                  // what a turn says it did: Background View shows it
@@ -40,7 +40,7 @@ const took = ms => (ms < 1000 ? Sx('SayMs502x', "{} ms", Math.max(0, Math.round(
 
 // now(): the time. log(line), error(line). claims: claims.js. cron: apps/3904406.cron.js. loops: apps/3904406.js (how a view reads).
 // open: for how many minutes a view that says "under way" may stand before it is a leftover. ready(): has the server
-// started. stopping(): was it asked to stop. And how the ledger is read and written:
+// started. stopping(): was it asked to stop. And how Mench is read and written:
 //   loopsOf()            → [{ intent, hashtag, spec, creator, version }]: every loop with a schedule that reads
 //   lastOf(intents)        → Map intent → { id, num, value, state }: its newest view that says how a run stands or ended
 //   pausedOf(intents)      → Map or Set of the intents that are paused

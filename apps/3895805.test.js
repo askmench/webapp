@@ -1,9 +1,9 @@
-// AI Settings' AI Features (apps/3895805.js): what the ledger is asked to hold, who does a feature for a member, and
+// AI Settings' AI Features (apps/3895805.js): what Mench is asked to hold, who does a feature for a member, and
 // how a model's suggestion for a hashtag is read
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const F = require('./3895805'), { fits } = require('../tools/standin'), { BLOCK } = require('../ids');
-require('../skills').stub();                                  // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
+require('../skills').stub();                                  // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
@@ -19,7 +19,7 @@ test('who does a feature: nobody until its member turns it on, and @Auto where t
   assert.deepStrictEqual(F.doer({ ...ids, chosen: 902 }), { app: 20, model: 'claude-fable-5-2', version: 902, how: 'chosen' }, 'one model they chose');
   assert.deepStrictEqual(F.doer({ ...ids, chosen: 903 }), { app: 0, model: '', version: 0, how: 'auto' }, 'a model of an app they no longer have connected: the rules choose');
 });
-test('a hashtag a model suggests is made one the ledger can hold', () => {
+test('a hashtag a model suggests is made one Mench can hold', () => {
   assert.strictEqual(F.tagOf('BasementDishwasherPick'), 'BasementDishwasherPick');
   assert.strictEqual(F.tagOf('#BasementDishwasherPick'), 'BasementDishwasherPick');
   assert.strictEqual(F.tagOf('basement dishwasher pick'), 'BasementDishwasherPick', 'words apart are joined, each with a capital');
@@ -49,15 +49,15 @@ test('naming an intent no longer searches for intents that may say the same, and
   const page = fs.readFileSync(path.join(__dirname, '..', 'page', 'composer.js'), 'utf8');
   assert.ok(!/r\.similar|id="similar"/.test(page), 'the page lists no similar intents');
 });
-// The part on the ledger, with a ledger that is a few rows: what is on, who does it, what is written when one is turned on
+// The part on Mench, with a Mench that is a few rows: what is on, who does it, what is written when one is turned on
 const waiting = [];
 waiting.push(['off until turned on; turned on with nobody chosen it is given to @Auto; the page is told which of them the New window asks', async () => {
   const at = { aifeatures: 1, auto: 77, defaultai: 88, posthashtagsuggestion: 2, postreferencesuggestion: 3, genieguestreplies: 5 }, links = [], wrote = []; let next = 1000;
   const entities = [{ id: 1, handle: 'AIFeatures', name: 'AI Features' }, { id: 2, handle: 'NoteHashtagSuggestion', name: 'Hashtag' }, { id: 3, handle: 'NoteReferenceSuggestion', name: 'Entities' }, { id: 5, handle: 'GenieGuestReplies', name: 'Genie Guest Replies' }, { id: 88, handle: 'DefaultAI', name: 'Default AI' }];
   const q = async (sql, a) => /^SELECT (?:l\.id, l\.type, l\.num|l\.entity_in AS feature|1 FROM mench\.links)/.test(sql) ? links.filter(fits(sql, a)).map(l => ({ ...l, feature: l.entity_in, who: l.num })) : /l\.entity_in = \$1 AND l\.type = 4230/.test(sql) ? entities.slice(1, 4) : /FROM mench\.entities u/.test(sql) ? entities.filter(fits(sql, a)) : [];
   const app = { id: 10, handle: 'ChatGPT', name: 'ChatGPT', service: {} }, picks = [];
-  const part = F({ q, idsOf: async () => at, write: async work => work(q), add: async (run, site, by, type, c) => { wrote.push({ type, ...c }); if (c.voids) links.splice(links.findIndex(l => l.id === c.voids), 1); else links.push({ id: ++next, type, ...c }); }, apps: async () => [app], connections: async () => [{ id: 50, app: 10 }], versions: async () => [],
-    auto: async (me, share) => { picks.push(share); return { app, name: 'Small ' + share, cost: 0.0002 }; }, did: async () => new Map([[2, { times: 5, cost: 0.0229, last: 'x' }]]), VOID: 44395, Say: Error, Refuse: Error }), me = { id: 1 };
+  const part = F({ q, idsOf: async () => at, write: async work => work(q), add: async (run, site, by, type, c) => { wrote.push({ type, ...c }); if (c.replaces) links.splice(links.findIndex(l => l.id === c.replaces), 1); else links.push({ id: ++next, type, ...c }); }, apps: async () => [app], connections: async () => [{ id: 50, app: 10 }], versions: async () => [],
+    auto: async (me, share) => { picks.push(share); return { app, name: 'Small ' + share, cost: 0.0002 }; }, did: async () => new Map([[2, { times: 5, cost: 0.0229, last: 'x' }]]), REMOVAL: 44395, Say: Error, Refuse: Error }), me = { id: 1 };
   assert.deepStrictEqual(await part.writing(me), []); assert.strictEqual(await part.doerOf(me, F.BORN.hashtag), null, 'on before its member turned it on');
   let s = await part.shown(me); assert.deepStrictEqual(s.features.map(f => [f.handle, f.on, f.to, f.auto.name]), [['NoteHashtagSuggestion', false, '', 'Small 0.6'], ['NoteReferenceSuggestion', false, '', 'Small 0.85'], ['GenieGuestReplies', false, '', 'Small 0.85']]);
   assert.deepStrictEqual(s.features[0].did, { times: 5, cost: 0.0229, last: 'x' }); assert.deepStrictEqual(s.features.map(f => f.good), [60, 85, 85], 'how good a model each needs is said beside it'); assert.deepStrictEqual(picks.sort(), [0.6, 0.85], 'the rules are asked once for each share of the best');
@@ -66,7 +66,7 @@ waiting.push(['off until turned on; turned on with nobody chosen it is given to 
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'DefaultAI' }); assert.strictEqual((await part.doerOf(me, F.BORN.hashtag)).app, app); assert.strictEqual((await part.shown(me)).features[0].to, 'DefaultAI');
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'off' }); assert.strictEqual(await part.doerOf(me, F.BORN.hashtag), null); assert.deepStrictEqual(await part.writing(me), []);
   assert.deepStrictEqual([links.map(l => [l.type, l.entity_in, l.entity_out]), await part.isOff(me, F.BORN.hashtag), await part.isOff(me, F.BORN.refs)], [[[BLOCK, 2, 1]], true, false], 'turned off by hand it is a Block, and one never turned on is none');
-  assert.strictEqual((await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'off' })).chains, 0, 'said once');
+  assert.strictEqual((await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'off' })).interactions, 0, 'said once');
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: '' }); assert.deepStrictEqual([links.map(l => [l.type, l.num]), await part.isOff(me, F.BORN.hashtag)], [[[4230, 77]], false], 'turned on again, the Block is gone');
   assert.deepStrictEqual((await part.offered()).map(f => f.name), ['Hashtag', 'Entities', 'Genie Guest Replies'], 'what is said to whoever connects their first AI app');
 }]);

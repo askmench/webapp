@@ -1,9 +1,9 @@
 // @ts-check
-// Time ranges: "over what time", as a list on the ledger.
+// Time ranges: "over what time", as a list on Mench.
 //
 // AI Usage adds its numbers up over a range of time the member picks: today, yesterday, the last 7 days, the last 30
-// days (where it opens), all time, or any two dates. The choices are not written in the page: they are the entities the
-// ledger places under @TimeRange, in its order, each named and pictured there. What a choice means is the value of the
+// days (where it opens), all time, or any two dates. The choices are not written in the page: they are the entities
+// Mench places under @TimeRange, in its order, each named and pictured there. What a choice means is the value of the
 // link that places it:
 //
 //     today            since midnight
@@ -17,10 +17,10 @@
 // with no change to the code. A day is the member's own day: the page works out where it begins and ends by their
 // clock, and asks the server for that stretch of time.
 'use strict';
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE } = require('./ids');
-const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 
 const LIST = 'TimeRange';
 
@@ -41,7 +41,7 @@ async function zoneOf(q, tz) {
 }
 // The stretch of time a page asks for, worked out by the member's own clock: { ok, options, range: { handle, kind,
 // from, to, since, until, tz } }. `asked` is what the page sent: { range: the handle of a choice, or nothing for the
-// one the ledger marks as where a page opens; from, to: two days (2026-11-01), for a custom range, the last day
+// one Mench marks as where a page opens; from, to: two days (2026-11-01), for a custom range, the last day
 // included; tz: the name of the member's time zone }. `from` and `to` are instants, null where the stretch has no end
 // on that side; `since` and `until` are its first and last day as the member's calendar has them. A range that cannot
 // be read is refused, never taken for "everything".
@@ -69,12 +69,12 @@ async function resolve(q, born, asked = {}) {
   if (range.from && range.to && range.to - range.from > SPAN.most * 86400000) return { ok: false, options, error: Sx('SayThatIsALongerStretchThanAPageAddsUpTenYearsA8u65', "That is a longer stretch than a page adds up: ten years at most") };
   return { ok: true, options, range: { handle: chosen.handle, kind: chosen.kind, ...range, tz } };
 }
-// The choices as the ledger lists them: [{ handle, name, cover, about, kind, days, first }], in its order. One whose
+// The choices as Mench lists them: [{ handle, name, cover, about, kind, days, first }], in its order. One whose
 // link says nothing this code reads is left out.
 async function list(q, born) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value`, ledgerOrder.UNDER('l'));
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value`, listOrder.UNDER('l'));
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 

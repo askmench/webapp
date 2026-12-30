@@ -1,5 +1,5 @@
 // @ts-check
-// Phrases as an intent on the ledger says them, made into a pattern: what a title opens with (naming.js), what another service
+// Phrases as an intent on Mench says them, made into a pattern: what a title opens with (naming.js), what another service
 // calls a thing (theirwords.js). What Mench is, in full: https://mench.com/about
 'use strict';
 /* A line of such an intent is phrases with a comma between them. In a phrase

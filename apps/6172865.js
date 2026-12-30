@@ -1,6 +1,6 @@
 // App 6172865 on mench.com: Background View (@BackgroundView). What the server does by itself, with no page behind it, and the keeping of its turns.
 //
-//   a job        one thing the server does again and again. It is a loop that Mench keeps for itself: an intent on the ledger that says what it is
+//   a job        one thing the server does again and again. It is a loop that Mench keeps for itself: an intent on Mench that says what it is
 //                for and how often (6172865.kept.js), and references the work, an entity under @BackgroundJobs. What it does is a function of the server's
 //   its pace     how often it has its turn, as its intent says it: change the number there, and every server follows within a minute. A job that no
 //                intent says how often to do waits
@@ -10,17 +10,17 @@
 //   the log      every turn that did something or failed is a line of the server's log, with how long it took; a turn that
 //                had nothing to do is counted and not said, and once in ten minutes one line says how every job stands.
 //                The last turns of each job since this server started are kept in memory for Background View
-//   on the ledger  a turn worth going back to (a failure, the first turn that works again, one run by hand, and what a job
+//   on Mench  a turn worth going back to (a failure, the first turn that works again, one run by hand, and what a job
 //                asks to be kept) is kept as a run of its loop. So what went wrong last night is there after ten restarts
 //   paused       as any loop is, by whoever may (@MayRunBackgroundJobs). Every server reads it, so a job is paused everywhere at once
 //
-// This file is the keeping of them, with nothing of the server or of the ledger in it: server.js says what each job does.
+// This file is the keeping of them, with nothing of the server or of Mench in it: server.js says what each job does.
 'use strict';
 const Sx = require('../say');                                  // what a turn that is kept says: Background View shows it
 
 const CLAIM = 'mench-job-';
-const warns = require('../warns');                            // when it is late, and when it is stuck, is said by rules on the ledger
-// the shortest and the longest a job waits for its turn, whatever the ledger says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
+const warns = require('../warns');                            // when it is late, and when it is stuck, is said by rules on Mench
+// the shortest and the longest a job waits for its turn, whatever Mench says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
 const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000;
 
 const quiet = e => ((e && e.name && e.name !== 'Error' ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
@@ -28,16 +28,16 @@ const span = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) 
 const every = ms => ms < 60000 ? Math.round(ms / 1000) + ' s' : ms < 3600000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 360000) / 10 + ' h';
 
 // now(): the time. log(line). claims: claims.js, for the jobs that are one server's at a time. as(app, work): runs work as
-// the doing of an app (applayer). paused(): the jobs paused on the ledger, as a Map or a Set of their keys. record(job,
-// entry): keeps a turn on the ledger. pace(): how often each job has its turn, as the ledger has it, a Map of key → milliseconds.
+// the doing of an app (applayer). paused(): the jobs paused on Mench, as a Map or a Set of their keys. record(job,
+// entry): keeps a turn on Mench. pace(): how often each job has its turn, as Mench has it, a Map of key → milliseconds.
 // keep: how many turns of each job are kept in memory.
 module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, work) => work(), paused = async () => new Set(), record = async () => {}, pace = null, keep = 40, beat = 600000 } = {}) => {
   const jobs = new Map();
   let begun = 0, heart = null, clock = null;                 // when the timers were started
-  // key: the handle its work was born with, an entity under @BackgroundJobs. every: milliseconds between turns, where the ledger is not asked (a test). app: the
+  // key: the handle its work was born with, an entity under @BackgroundJobs. every: milliseconds between turns, where Mench is not asked (a test). app: the
   // app its work is the doing of. single: one server at a time. fixed: it is not paused from here. once: it has no turns of its own.
   // run({ by }): its work → what it did, as words ('' or nothing: it had nothing to do), or { said, keep: true } to have the turn
-  // kept on the ledger. reads(): for a job another module keeps → { every, turned, busy, said, trouble }, and paced(ms), told its pace.
+  // kept on Mench. reads(): for a job another module keeps → { every, turned, busy, said, trouble }, and paced(ms), told its pace.
   function add(spec) {
     if (!spec || !spec.key || jobs.has(spec.key)) throw new Error('a job needs a key of its own');
     const j = { ...spec, wanted: false, log: [], turns: 0, did: 0, none: 0, failed: 0, row: 0, passed: 0, elsewhere: 0, busy: false, since: 0, turned: 0, last: null, lastDid: null, lastFail: null, timer: null, lull: { turns: 0, did: 0, failed: 0 } };
@@ -79,13 +79,13 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
         else { j.none++; if (by || e.ms > 10000) log('[jobs] ' + j.key + (by ? ', run by hand by @' + by.handle + ',' : '') + ' had nothing to do' + (e.ms > 10000 ? ', and took ' + span(e.ms) + ' to find out' : '')); }
         if (mended) log('[jobs] ' + j.key + ' works again, after ' + mended + (mended === 1 ? ' turn' : ' turns') + ' that failed'); }
       note(j, e);
-      // kept on the ledger: a failure (the first of a row), the turn that works again, one run by hand, and what the job asks to be kept
+      // kept on Mench: a failure (the first of a row), the turn that works again, one run by hand, and what the job asks to be kept
       if ((e.state === 'failed' && j.row === 1) || mended || by || e.keep) {
         const kept = mended && e.state === 'none' ? { ...e, said: mended === 1 ? Sx('SayWorksAgainAfter1TurnThatFailed1vmr', "works again, after 1 turn that failed") : Sx('SayWorksAgainAfterTurnsThatFailed33xt', "works again, after {} turns that failed", mended) } : e;
-        await Promise.resolve(record(j, kept, by || null)).catch(err => log('[jobs] a turn of ' + j.key + ' was not kept on the ledger: ' + quiet(err)));
+        await Promise.resolve(record(j, kept, by || null)).catch(err => log('[jobs] a turn of ' + j.key + ' was not kept on Mench: ' + quiet(err)));
       }
       return e;
-    } catch (err) {                                           // the claim could not be asked for, or the ledger could not be read: nothing was begun
+    } catch (err) {                                           // the claim could not be asked for, or Mench could not be read: nothing was begun
       log('[jobs] ' + j.key + ' was not begun: ' + quiet(err));
       return { state: 'unbegun', at: t, ms: 0, said: quiet(err) };
     } finally {
@@ -119,7 +119,7 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
     if (!only && beat > 0 && !heart) { heart = setInterval(() => { try { pulse(); } catch (e) { log('[jobs] ' + quiet(e)); } }, beat); if (heart.unref) heart.unref(); }
     if (pace && !clock) { clock = setInterval(() => { paced().catch(() => {}); }, 60000); if (clock.unref) clock.unref(); }
   }
-  // How often each has its turn, asked of the ledger: at the start, and once a minute. A job whose number changed has its timer set again.
+  // How often each has its turn, asked of Mench: at the start, and once a minute. A job whose number changed has its timer set again.
   async function paced() {
     const p = pace && await pace().catch(() => null); if (!p) return;
     for (const j of jobs.values()) {
@@ -127,11 +127,11 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
       if (j.reads) { if (j.paced && every$) j.paced(every$); continue; }
       if (!j.run || j.once || every$ === (j.every || 0)) continue;
       const had = j.every; j.every = every$; if (j.wanted) going(j);
-      if (had) log('[jobs] ' + j.key + (every$ ? ' has its turn every ' + every(every$) + ' from now on, in place of every ' + every(had) : ' has no pace on the ledger, and waits'));
+      if (had) log('[jobs] ' + j.key + (every$ ? ' has its turn every ' + every(every$) + ' from now on, in place of every ' + every(had) : ' has no pace on Mench, and waits'));
     }
   }
   function stop() { for (const j of jobs.values()) { if (j.timer) clearInterval(j.timer); if (j.soon) clearTimeout(j.soon); j.timer = j.soon = null; j.wanted = false; j.begun = 0; } if (heart) clearInterval(heart); if (clock) clearInterval(clock); heart = clock = null; begun = 0; }
-  // 'paused' is said by the caller, who reads the ledger. Otherwise: stuck (a turn has gone on far too long), failing (its
+  // 'paused' is said by the caller, who reads Mench. Otherwise: stuck (a turn has gone on far too long), failing (its
   // last three turns failed), waiting (it has not been set going yet: the server is still starting), late (its time came
   // and it was not looked at), running, or ok.
   function stand(j) {
@@ -174,7 +174,7 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
     const e = { at: now(), ms, state: failed ? 'failed' : 'did', said: String(words || '').slice(0, 600), by: null };
     j.turns++; if (failed) { j.failed++; j.lastFail = e; } else { j.did++; j.lastDid = e; }
     note(j, e); log('[jobs] ' + j.key + ': ' + e.said + (ms ? ' (' + span(ms) + ')' : ''));
-    if (hold) await Promise.resolve(record(j, e, null)).catch(err => log('[jobs] a turn of ' + j.key + ' was not kept on the ledger: ' + quiet(err)));
+    if (hold) await Promise.resolve(record(j, e, null)).catch(err => log('[jobs] a turn of ' + j.key + ' was not kept on Mench: ' + quiet(err)));
     return e;
   }
   return { add, start, stop, paced, run, said, list, turn: (key, by) => turn(jobs.get(key), by || null), keys: () => [...jobs.keys()], begun: () => begun };

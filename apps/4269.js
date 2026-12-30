@@ -1,7 +1,7 @@
 // App 4269 on mench.com: Login / Register (@login).
 // Signing in: a code by email or text, then a session (apps/4269.session.js); and somebody new, whose account is made from their first profile.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
@@ -12,12 +12,12 @@ const MAY = require('../numbers')({ codes: 'SignInCodesAnHour', apart: ['Seconds
   textsHome: 'TextsToNewNumbersAtHome', textsHomeRange: 'TextsToOneRangeAtHome', textsAway: 'TextsToNewNumbersInOneCountry',
   textsAwayRange: 'TextsToOneRangeOfACountry', newHere: 'NewPeopleFromOneAddress', newEmails: 'NewPeopleEmailedAnHour',
   newTexts: 'NewPeopleTextedAnHour', joinsHere: 'NewAccountsFromOneAddress', joins: 'NewAccountsAnHour' });
-module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf,
-  findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, reach, sendEmail, sendText, session,
+module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PHONE, UNTIL_BACK, ENTITY_KIND, beat, contactOf,
+  findMember, freeHandle, adminsOnMench, legend, memberBy, members, oneLine, pool, q, quiet, reach, sendEmail, sendText, session,
   sign, social, textsVia, log = line => console.log(line) }) => {
-  // one member, as they sign in or join: their session is given what the chain says now
+  // one member, as they sign in or join: their session is given what the interaction says now
   async function checkAdmin(uid) {
-    const yes = (await ledgerAdmins(uid)).includes(Number(uid));
+    const yes = (await adminsOnMench(uid)).includes(Number(uid));
     if (yes) ADMINS.add(Number(uid)); else ADMINS.delete(Number(uid));
     return yes;
   }
@@ -55,7 +55,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (!who && !fresh) return nowhere();                 // not an address at all
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), valid = Math.round(((await legend()).codeSeconds || 600) / 60);
     const words = (await legend()).words, called = (words.logincode || {}).name || Sx('SaySignInCode3gs1', "sign-in code");
-    // The code's own message is said as the ledger has it, like every text of the server (say.js). Words that lost the code,
+    // The code's own message is said as Mench has it, like every text of the server (say.js). Words that lost the code,
     // through a text renamed with no place left for it, would lock everyone out: then it is said as it is written here.
     const withCode = (said, written) => Sx.carrying(said, written, code);
     const line = withCode(Sx('SayIsYourForItExpiresInMinutes8dop', "{} is your {} for {}. It expires in {} minutes.", code, called, site.name, valid), code + ' is your ' + called + ' for ' + site.name + '. It expires in ' + valid + ' minutes.');
@@ -87,7 +87,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   }
   // Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
   // first three digits), 3 an hour to one range (the first six). North America: 30 and 6. Which numbers get one at all is said on
-  // the ledger, by how they begin, as the value of what stands in two lists ("1", "44, 61", "371 90"): with anything under
+  // Mench, by how they begin, as the value of what stands in two lists ("1", "44, 61", "371 90"): with anything under
   // @CountriesThatGetTexts only the numbers of the countries there, and never one that begins as @NumbersThatGetNoTexts says.
   const texted = often();
   const textsGo = () => made('which new numbers get a text', async () => {
@@ -162,14 +162,14 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       const handle = asked || await freeHandle(run, name);
       if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
       const [pick] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: ANIMALS, type: pub.INCLUDE, alone: true, 'u.cover': { match: '^fa' } }, 'u.cover', 'random()', 1);
-      const id = await add(GUEST, ENTITY_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
+      const id = await add(GUEST, ENTITY_KIND, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
       await add(id, pub.INCLUDE, { entity_in: field, entity_out: id, value: text });
       await add(id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
       if (!(await mench.links(run, { entity_in: site.id, entity_out: id, type: pub.INCLUDE, alone: true }, '1')).length) await add(id, pub.INCLUDE, { entity_in: site.id, entity_out: id });
-      // a new Mench: the first member to join a ledger that has no other member and no administrator is given the superpower
-      // of Ideation by the site, so it has its administrator. A ledger with members never does this.
+      // a new Mench: the first member to join a Mench that has no other member and no administrator is given the superpower
+      // of Ideation by the site, so it has its administrator. A Mench with members never does this.
       const power = await born.idOf(q, 'SuperpowerOfIdeation');
-      if (power && !(await ledgerAdmins()).length && Number((await mench.links(run, { entity_in: ACTIVE, type: pub.INCLUDE, alone: true }, 'count(*) AS n'))[0].n) === 1) {
+      if (power && !(await adminsOnMench()).length && Number((await mench.links(run, { entity_in: ACTIVE, type: pub.INCLUDE, alone: true }, 'count(*) AS n'))[0].n) === 1) {
         await add(site.id, pub.INCLUDE, { entity_in: power, entity_out: id });
         console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
       }

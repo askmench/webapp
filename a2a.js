@@ -1,10 +1,10 @@
 // Mench as an agent other agents call, by the Agent2Agent (A2A) protocol.
 //
 // Another agent finds this site's Agent Card at /.well-known/agent-card.json, sends a message to /a2a with an API key of a
-// member, and gets a task back. Nothing of that is kept anywhere but on the ledger:
+// member, and gets a task back. Nothing of that is kept anywhere but on Mench:
 //
-//   the card       is made from the ledger each time it is asked for: the site's own name, and a skill for each AI app
-//                  the ledger lists under @AIApps, called what its entity is called and described by what its entity says
+//   the card       is made from Mench each time it is asked for: the site's own name, and a skill for each AI app
+//                  Mench lists under @AIApps, called what its entity is called and described by what its entity says
 //   a message      is an intent, written as the member the key belongs to, through the site's own way of publishing
 //                  (the same door as the API). The AI apps the intent names answer it with that member's own keys, as
 //                  they answer any intent. A message that names no AI app is answered by @Auto: an agent that is sent
@@ -14,7 +14,7 @@
 //                  and how. A message with the same id from the same member is the same task: nothing is posted twice
 //   a context      is a thread. Its id is the id of the intent that began it. A message sent with a contextId is a
 //                  reply to the newest answer of that thread, so the AI that answers reads what came before
-//   its state      is read from the ledger when it is asked for: the answers to the intent that this member asked for
+//   its state      is read from Mench when it is asked for: the answers to the intent that this member asked for
 //                  (each an artifact, in the words of the answer and of the ideas it leads to), the answers that
 //                  failed (@FailedAnswer), and for a workflow how its run ended (@AtWorkStatesDone). Nothing is remembered in between
 //   who reads it   the member whose key made it, and nobody else: another member's task is not found
@@ -39,8 +39,8 @@
 //                   UnsupportedOperation, -32005 ContentTypeNotSupported, -32009 VersionNotSupported; each with
 //                   data: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason, domain: "a2a-protocol.org" }]
 'use strict';
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const { onList } = require('./listed');
 
 const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
@@ -54,7 +54,7 @@ const STREAMS = new Set(['SendStreamingMessage', 'SubscribeToTask']), PUSHES = n
 // how long a send waits for its task, how long a task may be quiet before it is taken to be over, and the sizes of things
 const MOST = Object.assign(require('./numbers')({ wait: ['SecondsAnAgentWaitsForUs', 1000], look: 'MillisecondsBetweenLooksAtATask', quiet: ['QuietMinutesBeforeATaskEnds', 60000],
   give: ['MinutesATaskIsGiven', 60000], batch: ['HoursABatchIsWaitedFor', 3600000], settle: 'MillisecondsATaskSettles',
-  flowQuiet: ['QuietSecondsOfAChainOfAgents', 1000], text: 'CharactersInTheMessageOfAnAgent', words: 'CharactersGivenToAnAgent',
+  flowQuiet: ['QuietSecondsBetweenAgents', 1000], text: 'CharactersInTheMessageOfAnAgent', words: 'CharactersGivenToAnAgent',
   ideas: 'IdeasGivenToAnAgent', list: 'TasksListedForAnAgent' }), { id: 200 });
 const { REPLY, NEXT, LISTED_INTENT: LISTED } = require('./ids'), { ASKS } = require('./tally');
 const N = Number;
@@ -103,7 +103,7 @@ const names = (text, handles) => handles.some(h => new RegExp('(^|[^A-Za-z0-9_])
 // The words of an intent, without the lines that only reference something: what a reader would read out.
 const spoken = text => String(text || '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
-// Where a task stands, from what the ledger holds of it. `asked`: how many were asked; `answers` and `failures`: how
+// Where a task stands, from what Mench holds of it. `asked`: how many were asked; `answers` and `failures`: how
 // many answered and how many failed; `flow`: it runs a workflow, and `ran` says its run was noted; `every`: more
 // answers may come than were counted when it was asked; `batch`: its answers come when their batch does;
 // `age` and `quiet`: how long ago it was sent, and how long ago anything last came of it (milliseconds).
@@ -118,7 +118,7 @@ function stateOf({ asked = 0, answers = 0, failures = 0, flow = false, ran = fal
 }
 
 // The Agent Card: who this agent is, where it is asked, how a sender proves who it sends for, and what it can be asked.
-// `apps`: the AI apps of the ledger, as ai.apps() lists them. Every word in it is the ledger's or a text of the site.
+// `apps`: the AI apps of Mench, as ai.apps() lists them. Every word in it is Mench's or a text of the site.
 function card({ name, where, page, version, apps = [] }) {
   const tagsOf = a => ['ai', a.auto ? 'router' : a.all || a.every ? 'every-model' : a.makes === 'image' ? 'pictures' : a.makes === 'video' ? 'video' : a.batch ? 'batch' : a.team ? 'team' : a.flow ? 'workflow' : a.sandbox ? 'code' : a.rank ? 'ranking' : a.command || a.beside ? 'command' : 'model'];
   // a command that only says something beside an AI app (@DeepThinking) is shown beside the one that chooses a model;
@@ -142,13 +142,13 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   const lists = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, over: [at[BORN.done], at[BORN.ended]].filter(Boolean) }; };
   // The record of one task, as its link keeps it: { link, intent, context, at, messageId, asked: [handles], flags }.
   const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), intent: N(r.intent_out), context: N(r.num) || N(r.intent_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
-  const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL`;
+  const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL`;
   async function recordBy(me, intentId) { const t = await lists(); if (!t.task || !/^\d{1,18}$/.test(String(intentId))) return null; const [r] = await q(ROWS + ` AND l.intent_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(intentId)]); return r ? recordOf(r) : null; }
   async function recordSent(me, messageId) { const t = await lists(); if (!t.task) return null; const [r] = await q(ROWS + ` AND split_part(l.value, E'\\n', 1) = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
   // An intent's words as a reader reads them: the entities and intents it names by what they are called now.
   const said = async body => pub.named(String(body || ''), await pub.lookup(q, [body], []));
 
-  // One task, read whole from the ledger. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
+  // One task, read whole from Mench. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
     const t = await lists(), [intent] = await mench.intents(q, { id: rec.intent, creator: me.id }, 'p.id, p.hashtag, p.body');
     // the answers this member asked for, oldest first; and the answers that failed

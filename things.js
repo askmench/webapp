@@ -17,7 +17,7 @@
    no person chooses among what is found (settle): a person, a part of the site, a file.
 
    An entity is open to everyone, so what a limited intent asks about is only looked for, and none is made of it (`make`). */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const { made } = require('./memory'), entities = require('./entities'), { mergedInto } = require('./merge');
 const { plain, key, handleFor } = require('./rank');
 const born = require('./born');
@@ -41,7 +41,7 @@ function waysOf({ name, maker = '' }) {
    parts of the site. files(ids): which are photos, videos and files. freeHandle(run, name): a handle nobody has */
 module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => false, parts = async () => new Set(), files = async () => new Set(), freeHandle }) => {
   const recent = require('./often')(() => MOST.hour);
-  // What an entity may be, as the ledger lists it: [{ id, born, handle, name, cover, about, hand, own }]
+  // What an entity may be, as Mench lists it: [{ id, born, handle, name, cover, about, hand, own }]
   const kinds = () => made('the kinds of entity', async () => {
     const top = (await entities.named(q, [LIST]))[LIST.toLowerCase()];
     return top ? (await entities.under(q, top.id)).map(k => ({ id: k.id, born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, hand: k.value === HAND, own: k.value === OWN })) : [];
@@ -64,7 +64,7 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
     const out = list.map(x => { const hits = own.filter(u => x.by && same(u.handle) === x.by); for (const w of x.ways) for (const u of known) if (!hits.includes(u) && (same(u.name) === w.key || same(u.handle) === w.key)) hits.push(u); return hits.sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0)); });
     // a name no entity goes by today: the handle of one that was renamed since, or was merged into another
     const lost = [...new Set(list.flatMap((x, i) => (out[i].length ? [] : x.ways.map(w => w.key))))];
-    const was = (lost.length ? await mench.chains(run, { type: [INTENT, ENTITY], entity_in: mench.SOME, entity_out: mench.NONE, if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:x::text[]) AND c.type = ${ENTITY}`, given: { x: lost.map(k => '@' + k) } }, `DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle`, '', 200) : []).map(r => ({ id: N(r.id), handle: r.handle }));
+    const was = (lost.length ? await mench.interactions(run, { type: [INTENT, ENTITY], entity_in: mench.SOME, entity_out: mench.NONE, if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:x::text[]) AND c.type = ${ENTITY}`, given: { x: lost.map(k => '@' + k) } }, `DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle`, '', 200) : []).map(r => ({ id: N(r.id), handle: r.handle }));
     if (was.length) {
       const into = await mergedInto(run, was.map(r => r.id)).catch(() => new Map()), now = new Map((await read(`mench.entities u WHERE u.id = ANY($3::bigint[])`, [[...new Set(was.map(r => into.get(r.id) || r.id))]])).map(u => [u.id, u]));
       list.forEach((x, i) => { if (!out[i].length) for (const w of x.ways) for (const r of was) { const u = r.handle === w.key && now.get(into.get(r.id) || r.id); if (u && !out[i].includes(u)) out[i].push(u); } });
@@ -87,7 +87,7 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
   /* Each name as an entity: the one it has, or a new one. `names`: [{ name, maker, handle, kind, is, find }]; `find`: only looked for. Back comes, for
      each, { id, handle, name, made } or null; and `full` on the list where the member had as many made as an hour allows. As pick() has it, and
        by       who writes a new one: the version that named it      make     may one be made at all? (not of a limited intent)
-       under    where a new one stands on a ledger that lists no kinds */
+       under    where a new one stands on a Mench that lists no kinds */
   async function settle(run, site, { by, me, names, make = true, under = 0, ...how }) {
     const list = await kinds(), got = await pick(names, { me, ...how, run }), plainly = list.filter(k => !k.hand && !k.own).pop(), out = [], fresh = new Map();
     for (const [i, x] of names.entries()) {

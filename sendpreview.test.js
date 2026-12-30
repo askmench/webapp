@@ -1,4 +1,4 @@
-// What an intent would be answered with (sendpreview.js): what needs no ledger, and that previewing can neither ask a model nor write.
+// What an intent would be answered with (sendpreview.js): what needs no database, and that previewing can neither ask a model nor write.
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path');

@@ -23,12 +23,12 @@
                    it and whoever opens it from above
 
    The shape of the spaces (which there are, which stands under which, who is in each) is held in memory and read again whenever
-   the ledger has moved, once a second at the most (pulse.js, the first pulse: it says who may read what). Where a reader is
-   placed is read from the ledger in the question itself, once for a question, however many intents it goes through: walked for every intent, one count of a much named member's intents would run for up to an hour.
+   Mench has moved, once a second at the most (pulse.js, the first pulse: it says who may read what). Where a reader is
+   placed is read from Mench in the question itself, once for a question, however many intents it goes through: walked for every intent, one count of a much named member's intents would run for up to an hour.
 
    What Mench is, in full: https://mench.com/about */
-const mench = require('./ledger');
-const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const mench = require('./interactions');
+const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 
 const { INCLUDE: IN, BLOCK, INCLUDES_ANY, INCLUDES_ALL } = require('./ids');
 // what the link that places somebody in a space says of them (named.js): that they run it, that they are in it, or that they ask to be. Whoever made it and left it is blocked from it
@@ -37,8 +37,8 @@ const ROLE = require('./named')({ admin: 'TeamRolesAdministrator', member: 'Team
 const GOES = require('./numbers')({ deep: 'LevelsOfSpaces' });
 const N = Number;
 const asSpace = (ids = held.ids) => '@' + (N(ids.subteam) || 0);      // the value of the link that puts a space under another
-// The kinds of intent placed under the entities that say an intent goes no further. The ledger's list is what counts; these
-// stand for one that holds nothing yet, as in the first seconds of a ledger that is given it: a payroll is never an ordinary intent
+// The kinds of intent placed under the entities that say an intent goes no further. Mench's list is what counts; these
+// stand for one that holds nothing yet, as in the first seconds of a Mench that is given it: a payroll is never an ordinary intent
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'], OnlyItsPeople: [] };
 const BORN = ['Workspaces', 'SubTeam', 'PMSCompanyOf', 'PMSConnections', 'ClosedTeams', 'ArchivedTasks', 'WhoRunsReadsMessages', ...Object.entries(KEEPS).flat(2)];
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
@@ -46,7 +46,7 @@ const list = ids => `'{${[...ids].map(N).filter(Boolean).join(',')}}'::bigint[]`
 const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`).join(', ');
 
 // What the server hands over at its start (use): how to ask the database, who may run every space (the site's administrators, `admins`, and
-// whoever was given it, `bosses`), which lists hold the members of Mench, and the pulse of the ledger
+// whoever was given it, `bosses`), which lists hold the members of Mench, and the pulse of Mench
 const EMPTY = { ids: {}, bosses: new Set(), byId: new Map(), tops: [], sites: [], down: [], up: [], runs: [], made: [], makers: [], kept: [], own: [], folk: [], marks: { kept: '', own: '', folk: '' } };
 let held = EMPTY, at = null, reading = null;
 const signed = { at: null, by: new Map() };                    // who signed up on a site (signedUp, below)
@@ -60,7 +60,7 @@ const overall = (p = held) => new Set([...has.admins, ...p.bosses]);      // who
 const IS_SPACE = x => `${x} = ANY(${list(held.byId.keys())})`;
 // A site: the entity a domain is served as, now or ever (one whose domain was taken away still holds everyone who signed up there)
 const IS_SITE = x => N(has.domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHERE sd.entity_in = ${N(has.domains)} AND sd.entity_out = ${x} AND sd.value ~ '[.]')
-    OR EXISTS (SELECT 1 FROM mench.chains sc WHERE sc.entity_out = ${x} AND sc.entity_in = ${N(has.domains)} AND sc.type = ${IN} AND sc.value ~ '[.]'))` : 'false';
+    OR EXISTS (SELECT 1 FROM mench.interactions sc WHERE sc.entity_out = ${x} AND sc.entity_in = ${N(has.domains)} AND sc.type = ${IN} AND sc.value ~ '[.]'))` : 'false';
 /* The entities a member is in, as SQL for a set of ids: the spaces, and any other entity they are placed under. `w` is the member:
    an id, or the place of a parameter ('$2'). What somebody writes about themselves counts only on a space they made, or where a
    site administrator wrote it. */
@@ -112,7 +112,7 @@ async function read() {
   const every = [...new Set([...listed, ...for$].map(r => N(r.id)).filter(Boolean))], byId = new Map();
   for (const u of every.length ? await mench.entities(q, { id: every, given: { x: ids.closedteams || 0, x2: ids.archivedtasks || 0 } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${IS_SITE('u.id')} AS site, EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :x AND c.entity_out = u.id AND c.type = ${IN} AND ${BARE('c')}) AS closed, EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_in = :x2 AND a.entity_out = u.id AND a.type = ${IN} AND ${BARE('a')}) AS archived`) : [])
     byId.set(N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), site: u.site === true, closed: u.closed === true, archived: u.archived === true, place: null, up: 0, hung: null, kids: [], people: new Map(), others: [], asking: [] });
-  for (const r of listed) { const t = byId.get(N(r.id)); if (t && (!t.place || ledgerOrder.under([t.place, { id: N(r.link), num: N(r.num) || 0 }])[0] !== t.place)) t.place = { id: N(r.link), num: N(r.num) || 0 }; }
+  for (const r of listed) { const t = byId.get(N(r.id)); if (t && (!t.place || listOrder.under([t.place, { id: N(r.link), num: N(r.num) || 0 }])[0] !== t.place)) t.place = { id: N(r.link), num: N(r.num) || 0 }; }
   const known = [...byId.keys()], sites = known.filter(id => byId.get(id).site);
 
   // which stands under which: the newest link stands, and whatever would close a ring is read as standing at the top
@@ -121,7 +121,7 @@ async function read() {
     const a = N(l.entity_in), b = N(l.entity_out); if (a !== b && byId.has(a)) under.set(b, { up: a, id: N(l.id), num: N(l.num) || 0 }); }
   for (const id of [...under.keys()]) { const seen = new Set([id]); for (let x = under.get(id); x; x = under.get(x.up)) { if (seen.has(x.up)) { under.delete(id); break; } seen.add(x.up); } }
   for (const [id, x] of under) Object.assign(byId.get(id), { up: x.up, hung: { id: x.id, num: x.num } });
-  const order = (rows, of) => ledgerOrder.under(rows.map(t => ({ ...(of(t) || { id: t.id, num: 0 }), t }))).map(x => x.t);
+  const order = (rows, of) => listOrder.under(rows.map(t => ({ ...(of(t) || { id: t.id, num: 0 }), t }))).map(x => x.t);
   for (const t of byId.values()) t.kids = order([...byId.values()].filter(k => k.up === t.id), k => k.hung).map(k => k.id);
   const tops = order([...byId.values()].filter(t => !t.up), t => t.place).map(t => t.id);
 
@@ -152,14 +152,14 @@ async function read() {
   const said = h => { const id = N(ids[h.toLowerCase()]) || 0; return [id, ...(kinds.get(id) || KEEPS[h].map(k => N(ids[k.toLowerCase()])))].filter(Boolean); }, named = new Map((await mench.entities(q, { id: says }, 'id, handle')).map(u => [N(u.id), '@' + u.handle]));
   return whole({ ids, bosses, byId, tops, sites, makers, kept: said('OnlyThisTeam'), own: said('OnlyWhoRunsTheTeam'), folk: said('OnlyItsPeople'), marks: { kept: named.get(N(ids.onlythisteam)) || '', own: named.get(N(ids.onlywhorunstheteam)) || '', folk: named.get(N(ids.onlyitspeople)) || '' } });
 }
-// which space opens which, which are above which, and who runs which, as pairs: what a question to the ledger is asked with
+// which space opens which, which are above which, and who runs which, as pairs: what a question to Mench is asked with
 function whole(p) {
   Object.assign(p, { down: [], up: [], runs: [], made: [] });
   for (const t of p.byId.values()) { if (t.creator) p.made.push([t.id, t.creator]); for (const b of under$(p, t.id)) p.down.push([t.id, b]); for (const a of above$(p, t.id)) p.up.push([t.id, a]);
     for (const [who, role] of t.people) if (role === 'admin') for (const b of [t.id, ...under$(p, t.id)]) p.runs.push([who, b]); }
   return p;
 }
-/* In a test of another file, which has no ledger: the spaces as it says them, in place of the ledger's.
+/* In a test of another file, which has no database: the spaces as it says them, in place of Mench's.
    [{ id, handle, name, up, creator, site, closed, archived, people: { member: 'admin' | 'member' }, asking: [], others: [], signed: [] }] */
 function stub(list = [], { admins = [], kept = [], own = [], folk = [], ids = {}, marks = { kept: '@OnlyThisSpace', own: '@OnlyWhoRunsTheSpace', folk: '@OnlyItsPeople' } } = {}) {
   const byId = new Map(list.map(t => [t.id, { name: t.handle, cover: '', creator: 0, site: false, closed: false, archived: false, place: null, up: 0, hung: null, asking: [], others: [], ...t, kids: list.filter(k => k.up === t.id).map(k => k.id), people: new Map(Object.entries(t.people || {}).map(([id, role]) => [N(id), role])) }]));
@@ -171,7 +171,7 @@ function stub(list = [], { admins = [], kept = [], own = [], folk = [], ids = {}
 const under$ = (p, id, all = false) => { const t = p.byId.get(N(id)); return !t ? [] : t.kids.flatMap(k => !all && p.byId.get(k).closed ? [] : [k, ...under$(p, k, all)]); };
 const above$ = (p, id) => { const out = []; for (let t = p.byId.get(N(id)); t && t.up; t = p.byId.get(t.up)) out.push(t.up); return out; };
 
-// The shape as it stands now: read again when the ledger has moved since
+// The shape as it stands now: read again when Mench has moved since
 async function now() {
   const v = [await has.pulse(), ...has.admins].join();      // (who administers the site is part of the shape)
   if (at !== null && at === v) return held;
@@ -185,7 +185,7 @@ const level = (p, id) => 1 + above$(p, id).length;
 
 /* How a member stands: { in: Map(space → 'admin' | 'member'), opens: Set, runs: Set, shut: Set, boss }. `shut` are the closed spaces
    under what they open: they see such a space's name and how many are in it, and nothing else of it. `boss`: they may run every space.
-   `stand` is the same from a shape already read, for whoever is inside a change to the ledger and must not wait for another reading. */
+   `stand` is the same from a shape already read, for whoever is inside a change to Mench and must not wait for another reading. */
 const of = async me => stand(await now(), N(me && me.id));
 function stand(p, id) {
   const mine = new Map(), opens = new Set(), runs = new Set(), shut = new Set(), boss = !!id && (has.admins.has(id) || p.bosses.has(id));
@@ -207,14 +207,14 @@ const heads = (p, id, who = 0) => { const line = []; for (let t = p.byId.get(N(i
 const nearest = (p, id, among) => { for (let t = p.byId.get(N(id)); t; t = p.byId.get(t.up)) { const got = [t.id, ...under$(p, t.id, true)].find(x => among.has(x)); if (got) return got; } return 0; };
 /* Did somebody run this space when they wrote something for it? Its runners today, whoever made it until they stepped down or
    left, and whoever was one of its administrators, or of a space above it, at the time: a payroll or an instruction that an
-   administrator wrote is the space's, and stands after they have left; one they write or change after leaving is not. A chain's
-   id says when it was written. Answers (who, chain) → true or false; ask it of an intent's `version`, so that a change counts as of its own day. */
+   administrator wrote is the space's, and stands after they have left; one they write or change after leaving is not. An interaction's
+   id says when it was written. Answers (who, interaction) → true or false; ask it of an intent's `version`, so that a change counts as of its own day. */
 async function ran(id) {
   const p = await now(), t = p.byId.get(N(id)); if (!t) return () => false;
-  const today = runners(p, id), spans = await has.q(`SELECT c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS b FROM mench.chains c
+  const today = runners(p, id), spans = await has.q(`SELECT c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS b FROM mench.interactions c
     WHERE c.entity_in = ANY($1::bigint[]) AND c.type = ${IN} AND ${ROLE.is('c.value', 'admin')} AND c.entity_out IS NOT NULL AND ${BARE('c')}
-    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.chains s WHERE s.entity_in = $3 AND s.entity_out = $2 AND (s.type = ${BLOCK} OR (s.type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
-  return (who, chain) => today.has(N(who)) || spans.some(x => N(x.who) === N(who) && N(x.a) < N(chain) && (!x.b || N(x.b) > N(chain)));
+    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.interactions s WHERE s.entity_in = $3 AND s.entity_out = $2 AND (s.type = ${BLOCK} OR (s.type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
+  return (who, interaction) => today.has(N(who)) || spans.some(x => N(x.who) === N(who) && N(x.a) < N(interaction) && (!x.b || N(x.b) > N(interaction)));
 }
 /* The spaces of a member: the ones they open, and those above them, since a space follows what the spaces above it set. [{ id, handle, name, cover, runs, opens, above: [ids, nearest first] }] */
 async function told(me) {

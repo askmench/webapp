@@ -1,4 +1,4 @@
-// The left menu's numbers (menucount.js): what each counts, as the ledger says it, and when it is counted again
+// The left menu's numbers (menucount.js): what each counts, as Mench says it, and when it is counted again
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const menucount = require('./menucount');
@@ -33,14 +33,14 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('every number says in words what it counts, and a page that holds the words is told them again once one of them changed', async () => {
     const mc = menucount({ CountIntentsSaved: async () => 3 }), r = await mc.read(site, me, 'saved', day); assert.strictEqual(r.means.saved, 'Intents you saved'); assert.ok(/^Upcoming confirmed reservations/.test(r.means.reservations) && r.means.messages && r.said);
     const again = await mc.read(site, me, 'saved', day, { said: r.said }); assert.deepStrictEqual([again.means, again.said], [undefined, undefined]); assert.ok((await mc.read(site, me, 'saved', day, { said: 'older' })).means);
-    const more = await menucount({ said: { keys: () => ['supplies'], count: async () => 4 } }).read(site, me, 'supplies', day, { said: r.said }); assert.deepStrictEqual([more.counts, more.kinds, more.means.supplies], [{ supplies: 4 }, { supplies: 'total' }, 'What this app lists for you'], 'an app whose page is said on the ledger');
+    const more = await menucount({ said: { keys: () => ['supplies'], count: async () => 4 } }).read(site, me, 'supplies', day, { said: r.said }); assert.deepStrictEqual([more.counts, more.kinds, more.means.supplies], [{ supplies: 4 }, { supplies: 'total' }, 'What this app lists for you'], 'an app whose page is said on Mench');
   });
   await test('what the lists hold and nobody counts is named, and so is a page that stands in none of them', () => {
     const mc = menucount({ CountIntentsSaved: async () => 3, said: { keys: () => ['supplies'], count: async () => 4 } }).lacks(['saved', 'supplies', 'history', 'newapp', 'tasks']); assert.strictEqual(mc.counts, counts.length); assert.ok(mc.unknown.length === mc.counts - 1 && !mc.unknown.includes('CountIntentsSaved'));
     assert.deepStrictEqual(mc.silent, ['newapp', 'tasks'], 'one that counts, one that says so itself and one that stands among the apps without are not');
   });
 
-  /* when a number is counted again: a clock and a ledger of our own, and a reader that says how often it was asked */
+  /* when a number is counted again: a clock and a Mench of our own, and a reader that says how often it was asked */
   const world = (more = {}) => { const w = { t: 1e6, v: 0, n: 0, slow: 0 };
     w.mc = menucount({ CountIntentsSaved: async () => { w.t += w.slow; return ++w.n; }, ...more }, { pulse: () => w.v, now: () => w.t, ready: 25 });
     w.ask = async (ms = 0) => { w.t += ms; return (await w.mc.read(site, me, 'saved', day)).counts.saved; }; return w; };
@@ -53,7 +53,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const x = world(); x.slow = 500; await x.ask(); x.t += 50; x.mc.touched([1]); assert.strictEqual(await x.ask(9000), 1); assert.strictEqual(await x.ask(21000), 2); x.t += 9000; x.mc.wrote(me); assert.strictEqual(await x.ask(10), 3, 'their own doing');
     x.mc.wrote(me); assert.strictEqual(await x.ask(100), 3, 'counted again and again while they press'); assert.strictEqual(await x.ask(1500), 4);
   });
-  await test('what others wrote is counted once the ledger\'s own number of seconds has gone by, and where nobody wrote anything after a minute', async () => {
+  await test('what others wrote is counted once Mench\'s own number of seconds has gone by, and where nobody wrote anything after a minute', async () => {
     const w = world(); await w.ask(); w.v = 'moved'; assert.strictEqual(await w.ask(3000), 1); assert.strictEqual(await w.ask(16000), 1); assert.strictEqual(await w.ask(1100), 2);
     const x = world(); await x.ask(); assert.strictEqual(await x.ask(59000), 1); assert.strictEqual(await x.ask(1100), 2);
   });
@@ -84,7 +84,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const page = fs.readFileSync(path.join(__dirname, 'page', 'start.js'), 'utf8'), list = names(page, 'const STILL = new Set(['); assert.ok(list.length > 5); assert.deepStrictEqual(list.filter(k => !still.includes(k)), [], 'the page does not ask after it, and the server counts anew');
     assert.ok(/if \(!STILL\.has\(path\)\) menuNums\(\);/.test(page), 'a page no longer asks for its numbers after what it writes');
   });
-  await test('read from the ledger: an app shows the number it was placed under last, and a number placed in the other list as well is of that one', async () => {
+  await test('read from Mench: an app shows the number it was placed under last, and a number placed in the other list as well is of that one', async () => {
     const E = { 1: 'NumbersThatWait', 2: 'NumbersOfHowMany', 3: 'AppsWithoutANumber', 10: 'CountTasksOpen', 11: 'CountIntentsSaved', 12: 'CountSunnyDays', 20: 'Tasks', 21: 'Saved', 22: 'Stats' }, of = [[2, 10, 99], [1, 10, 100], [2, 11, 101], [2, 12, 102], [10, 20, 103], [11, 21, 104], [12, 21, 105], [3, 22, 106]];
     const q = async (sql, p = []) => (/AS live/.test(sql) ? Object.entries(E).filter(([, h]) => p[0].includes('@' + low(h))).map(([id, h]) => ({ id, born: low(h), live: true })) : /^SELECT min/.test(sql) ? [] : of.filter(([list]) => p.some(x => [].concat(x).map(Number).includes(list))).map(([list, id, link]) => ({ list: String(list), id: String(id), born: low(E[id]), handle: E[id], name: 'About ' + E[id], link })));
     const was = await menucount.look(q); assert.deepStrictEqual([...was.of].map(([a, c]) => [a, c.born, c.kind]), [['tasks', 'counttasksopen', 'new'], ['saved', 'countsunnydays', 'total']]); assert.deepStrictEqual([...was.none], ['stats']);

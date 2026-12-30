@@ -1,8 +1,8 @@
 // App 3467947 on mench.com: All Agents (@AllAgents, born @AllAIAgents). All AI Agents: one page where a member sees every AI
-// agent the ledger lists, which they follow, which answer with their own key, which hold Mench as a connector, and how to connect
+// agent Mench lists, which they follow, which answer with their own key, which hold Mench as a connector, and how to connect
 // each.
 //
-// An agent is connected in two ways, and the ledger names both:
+// An agent is connected in two ways, and Mench names both:
 //   @PartialAccess   the agent comes to Mench: the member gives Mench a key of their own from the agent's maker (ai.js),
 //                    and the agent answers the intents that reference it. It knows nothing of their chats elsewhere.
 //   @FullAccess      Mench goes to the agent: the member adds this site's /mcp address inside the agent's own app
@@ -12,13 +12,13 @@
 // Nothing the page shows is written in the page. The agents are the entities under @AIApps. How to connect one is an intent: the newest
 // intent by an administrator that references the agent and @PartialAccess or @FullAccess. Write an intent that references a new agent
 // and @FullAccess, and the page shows it; edit the intent, and the page says the new words. Those intents answer one intent, so the
-// feeds show one and not twelve. Which agent a connection belongs to is read from the ledger too: @AgentReturns lists each agent
+// feeds show one and not twelve. Which agent a connection belongs to is read from Mench too: @AgentReturns lists each agent
 // with the addresses it sends a member back to.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { IS, idsOf } = require('../born');
 const { made } = require('../memory');
-const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const oauth = require('../oauth');
 
 const MAY = require('../numbers')({ agents: 'AgentsAMemberConnects' });
@@ -29,13 +29,13 @@ const isAgent = a => !a.all && !a.every && !a.makes && !a.auto && !a.dflt && !a.
 
 module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWhom, keyList, scopes, log = () => {} }) => {
   const N = Number;
-  // the entities this app stands on, by the handles they were born with, and what the ledger says of where agents return
+  // the entities this app stands on, by the handles they were born with, and what Mench says of where agents return
   const ground = () => made('what the Agents page stands on', async () => {
     const ids = await idsOf(q, ['AllAIAgents', 'PartialAccess', 'FullAccess', 'AgentReturns']);
     const rows = Object.keys(ids).length ? await mench.entities(q, { id: Object.values(ids) }, `id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`) : [];
     const of = h => { const r = rows.find(x => N(x.id) === ids[h]); return r ? { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about.trim() } : null; };
-    // an address is taken from the ledger only where the site, or whoever may change any intent, wrote the link
-    const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, type: pub.INCLUDE, alone: true, creator: await byWhom(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', ledgerOrder.UNDER('l')))
+    // an address is taken from Mench only where the site, or whoever may change any intent, wrote the link
+    const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, type: pub.INCLUDE, alone: true, creator: await byWhom(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', listOrder.UNDER('l')))
       .map(r => ({ agent: N(r.agent), at: String(r.value).split(/\s+/).filter(x => /^https:\/\/[^\s]+$/.test(x)) })) : [];
     return { app: of('allaiagents'), partial: of('partialaccess'), full: of('fullaccess'), returns };
   });
@@ -55,7 +55,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
   }
   // what a member connected from an app outside Mench, each with the agent it belongs to by where it sends them back to
   const heldBy = async (me, g) => (me ? (await keyList(me)).keys.filter(k => k.via === 'agent') : []).map(k => ({ id: k.id, name: k.name, may: k.may, time: k.time, used: k.used, back: k.back, agent: agentAt(g.returns, k.returns) }));
-  /* How Mench is brought into an app outside it, for Context Server: { apps: each AI model whose own app sends its member back to an address the ledger knows, with the steps and what this
+  /* How Mench is brought into an app outside it, for Context Server: { apps: each AI model whose own app sends its member back to an address Mench knows, with the steps and what this
      member connected from there; other: the steps for any other app; loose: what was connected from those } */
   async function brings(me) {
     const g = await ground(); if (!g.full) return { apps: [], other: null, loose: [] };

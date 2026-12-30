@@ -1,5 +1,5 @@
 // AI commands (commands.js), and what an intent says over its writer's settings (harness.js, settings). What Mench is, in full: https://mench.com/about
-// With a scratch PostgreSQL database named in MENCH_TEST_PG, which settings those are is read from a real ledger.
+// With a scratch PostgreSQL database named in MENCH_TEST_PG, which settings those are is read from a real database.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const C = require('./commands'), H = require('./harness'), M = require('./menus');
@@ -55,14 +55,14 @@ test('a command with no AI beside it is the Default AI\'s to answer', () => {
 test('a value left out is said before the intent is published', () => {
   const list = [{ k: 'aibudgetanswer', handle: 'MaxCost', kind: { name: 'Decimal', sample: 'US dollars' } }, { k: 'stepbystep', handle: 'StepByStep' }, { k: '', handle: 'AnswerIn', kind: { name: 'Text', sample: 'a language' } }], r = (name, value = '') => ({ sign: '@', name, value });
   assert.strictEqual(C.missing([r('MaxCost'), r('StepByStep')], list).length, 1); assert.strictEqual(C.missing([r('MaxCost', '0.10')], list).length, 0); assert.strictEqual(C.missing([r('MaxCost'), r('maxcost', '0.10')], list).length, 0, 'named in a sentence, and set on a line of its own');
-  assert.ok(/a language/.test(C.missing([r('AnswerIn')], list)[0]), 'one the ledger added says what it takes too');
+  assert.ok(/a language/.test(C.missing([r('AnswerIn')], list)[0]), 'one Mench added says what it takes too');
 });
 test('a command that only changes what a model is told needs no code: what it is told is the skill that references it', () => {
   for (const h of ['StepByStep', 'ExplainSimply', 'ProsAndCons', 'DevilsAdvocate', 'AskMeFirst']) assert.ok(!new RegExp("'" + h + "'", 'i').test(ai), h + ' is named in ai.js');
-  assert.ok(M.BARS.AICommandGroups.every(h => /^CommandsOf/.test(h)), 'the window knows the groups, and the ledger says what stands in each');
+  assert.ok(M.BARS.AICommandGroups.every(h => /^CommandsOf/.test(h)), 'the window knows the groups, and Mench says what stands in each');
 });
-// Which settings one intent may set, as the ledger has them: a choice of one with its choices, an amount a member has set, and a setting taken off the list
-async function onALedger(url) {
+// Which settings one intent may set, as Mench has them: a choice of one with its choices, an amount a member has set, and a setting taken off the list
+async function onADatabase(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows;
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(src('db/' + f));
@@ -77,4 +77,4 @@ async function onALedger(url) {
     n++;
   } finally { await pool.end(); }
 }
-(process.env.MENCH_TEST_PG ? onALedger(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => { if (!process.exitCode) console.log('commands: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a real ledger)')); }, e => { console.error(e); process.exitCode = 1; });
+(process.env.MENCH_TEST_PG ? onADatabase(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => { if (!process.exitCode) console.log('commands: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a real database)')); }, e => { console.error(e); process.exitCode = 1; });

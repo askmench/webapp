@@ -16,17 +16,17 @@
 
    Until that day a parent's administrator could change nothing in the spaces under it, a subspace's could take it out with nobody's
    word, whoever made a space ran it for ever, and nobody could leave one by themselves. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const often = require('../often');
 const together = require('../together');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const spaces = require('../spaces'), { ROLE } = spaces;
-const ledgerOrder = require('../ledgerorder');
+const listOrder = require('../listorder');
 const zones = require('../zones');
 const memory = require('../memory');
 const { saysOf, saysAnyOf } = require('../listed');      // what is said of a member and of a space, by the entities that say it
 
-const { VOID, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
+const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
 const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
@@ -57,8 +57,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const out = await together(pool, work);
     moved(); return out;
   }
-  const add = async (run, site, me, type, c) => await mench.write(run, site.id, me.id, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, voids: c.voids });
-  const take = (run, site, me, id) => add(run, site, me, VOID, { voids: N(id) });
+  const add = async (run, site, me, type, c) => await mench.write(run, site.id, me.id, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, replaces: c.replaces });
+  const take = (run, site, me, id) => add(run, site, me, REMOVAL, { replaces: N(id) });
 
   // entities by their ids, as a page shows them: Map(id → { id, handle, name, cover })
   async function named(list) {
@@ -103,7 +103,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await q(`SELECT l.id, l.num AS space, l.value FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [at.teamorder, me.id])).map(l => [N(l.space), { id: N(l.space), num: N(l.value) || 0, link: N(l.id) }])); };
   function top(p, how, mine) {
     const rows = [...p.byId.values()].filter(t => how.opens.has(t.id) && !spaces.above(p, t.id).some(a => how.opens.has(a))), own = t => mine.get(t.id) || { id: t.id, num: 0, link: 0 };
-    const [sorted, rest] = [t => own(t).num, t => !own(t).num].map(f => rows.filter(f)), order = (list, at) => ledgerOrder.under(list.map(t => ({ ...at(t), t }))).map(x => own(x.t));      // (two with one number: the newer first, as in every list)
+    const [sorted, rest] = [t => own(t).num, t => !own(t).num].map(f => rows.filter(f)), order = (list, at) => listOrder.under(list.map(t => ({ ...at(t), t }))).map(x => own(x.t));      // (two with one number: the newer first, as in every list)
     return [...order(sorted, t => ({ id: own(t).link, num: own(t).num })), ...order(rest, t => t.place || { id: t.id, num: 0 })];
   }
 
@@ -180,7 +180,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   const only = Sx => { throw new Refuse(Sx); };
   /* Where spaces go, one after the other: steps [{ t, to, before }]. `to` is the space it goes under, null the top, and left out
      where it is only sorted among the spaces it stands with; `before` the space it then stands before, null the last place, and
-     left out for the place the ledger's own order has it at. Worked out on a copy of the shape, so that each step stands on the
+     left out for the place Mench's own order has it at. Worked out on a copy of the shape, so that each step stands on the
      ones before it, and nothing at all is written where one of them may not be. Under a space the order is everyone's, and who
      runs that space sets it; at the top of a member's list it is their own.
      Answers { hang: [the spaces under another, or taken out from under one: { id, up, num, moved }], own: [the places in their own list],
@@ -216,8 +216,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     let n = 0;
     for (const x of hang) { const old = had.get(x.id) || [];
       for (const l of x.up ? old.slice(0, -1) : old) { await take(run, site, me, l); n++; }
-      if (x.up) { await add(run, site, me, IN, { entity_in: x.up, entity_out: x.id, num: x.num, value: spaces.asSpace(), voids: old[old.length - 1] || null }); n++; } }
-    for (const x of own) { await add(run, site, me, IN, { entity_in: at.teamorder, entity_out: me.id, num: x.id, value: String(x.num), voids: x.link || null }); n++; }
+      if (x.up) { await add(run, site, me, IN, { entity_in: x.up, entity_out: x.id, num: x.num, value: spaces.asSpace(), replaces: old[old.length - 1] || null }); n++; } }
+    for (const x of own) { await add(run, site, me, IN, { entity_in: at.teamorder, entity_out: me.id, num: x.id, value: String(x.num), replaces: x.link || null }); n++; }
     for (const l of gone) { await take(run, site, me, l); n++; }
     return n;
   }
@@ -245,8 +245,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
         const handle = want || await freeHandle(run, name), id = await add(run, site, me, ENTITY, { value: '@' + handle + '\n' + (await coverOf(run, body.cover)) + '\n' + name + (body.bio ? '\n' + String(body.bio).replace(/\r/g, '').trim().slice(0, 2000) : '') });
         await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id });
         await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: ROLE.admin });
-        return { id, handle, chains: 3 + await settle(run, id, mine) }; });
-      return done('made space ' + out.id + (above ? ' under ' + above.id : ''), { space: out.handle, handle: out.handle, name, id: out.id, chains: out.chains });
+        return { id, handle, interactions: 3 + await settle(run, id, mine) }; });
+      return done('made space ' + out.id + (above ? ' under ' + above.id : ''), { space: out.handle, handle: out.handle, name, id: out.id, interactions: out.interactions });
     }
     // An entity that exists made a space, by whoever made it or a site administrator. It keeps its name and everything it holds; who
     // is placed under it is in it from then on, which is asked once more when there are some
@@ -275,9 +275,9 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       const gone = free.filter(t => !t.people.has(me.id) || (t.people.get(me.id) !== 'admin' && !how.boss));
       if (gone.length && body.confirmed !== true) return { ok: false, ask: Sx('SayAtTheTopIsRunByItsOwnAdministratorsAlone9ulq', "At the top, {} is run by its own {administrators} alone.", gone.map(t => t.name).join(', ')) + (gone.some(t => !t.people.has(me.id)) ? ' ' + Sx('SayYouNoLongerOpenIt5tf0', "You no longer open it.") : '') };
       const open = async () => { const out = new Map(); for (const x of up) out.set(x.id, await spaces.readers([x.id], { only: true })); return out; }, was = await open();
-      const chains = await write(run => place(run, site, me, at, plan)), is = await open(), more = new Set(), fewer = new Set();
+      const interactions = await write(run => place(run, site, me, at, plan)), is = await open(), more = new Set(), fewer = new Set();
       for (const x of up) { for (const w of is.get(x.id).keys()) if (!was.get(x.id).has(w)) more.add(w); for (const w of was.get(x.id).keys()) if (!is.get(x.id).has(w)) fewer.add(w); }
-      return done((up.length ? 'moved' : 'sorted') + ' space ' + steps.map(x => x.t.id + (x.to ? ' under ' + x.to.id : x.to === null ? ' to the top' : '')).join(', '), { chains, gained: more.size, lost: fewer.size });
+      return done((up.length ? 'moved' : 'sorted') + ' space ' + steps.map(x => x.t.id + (x.to ? ' under ' + x.to.id : x.to === null ? ' to the top' : '')).join(', '), { interactions, gained: more.size, lost: fewer.size });
     }
     const t = space(body.space);
     if (what === 'join') {
@@ -298,10 +298,10 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     }
     if (what === 'archive' || what === 'unarchive') {
       mustRun(t); if (!at.archivedtasks) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
-      if (t.archived === (what === 'archive')) return { ok: true, already: true, handle: t.handle, chains: 0 };
-      const chains = await write(async run => { if (what === 'archive') { await add(run, site, me, IN, { entity_in: at.archivedtasks, entity_out: t.id }); return 1; }
+      if (t.archived === (what === 'archive')) return { ok: true, already: true, handle: t.handle, interactions: 0 };
+      const interactions = await write(async run => { if (what === 'archive') { await add(run, site, me, IN, { entity_in: at.archivedtasks, entity_out: t.id }); return 1; }
         const rows = await run(`SELECT l.id FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2`, [at.archivedtasks, t.id]); for (const l of rows) await take(run, site, me, l.id); return rows.length; });
-      return done((what === 'archive' ? 'put away' : 'brought back') + ' space ' + t.id, { handle: t.handle, chains });
+      return done((what === 'archive' ? 'put away' : 'brought back') + ' space ' + t.id, { handle: t.handle, interactions });
     }
     // A new space like this one: its name (and "copy"), picture and description, and the same people, under the same space where
     // whoever makes it runs that one
@@ -309,19 +309,19 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await mench.entities(q, { id: t.id }, 'name, cover, bio'), out = await act(site, me, { do: 'new', under: up, name: Sx('SayCopy4hip', "{} copy", String(u.name).slice(0, MAY.name - 5)), cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
       const folk = [...t.people].filter(([id]) => id !== me.id);
       if (folk.length) await write(async run => { for (const [id, role] of folk) await add(run, site, me, IN, { entity_in: out.id, entity_out: id, value: ROLE[role] }); });
-      return done('made space ' + out.id + ' like space ' + t.id, { handle: out.handle, id: out.id, chains: out.chains + folk.length });
+      return done('made space ' + out.id + ' like space ' + t.id, { handle: out.handle, id: out.id, interactions: out.interactions + folk.length });
     }
-    // Taken off the ledger: every link to and from it, then the entity itself. Its tasks stay, without it, and the spaces under it
+    // Taken off Mench: every link to and from it, then the entity itself. Its tasks stay, without it, and the spaces under it
     // go up to the very place it stood at
     if (what === 'delete') {
       mustRun(t); if (body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
       if (t.site || (await connections(me)).some(c => (c.spaces || []).map(N).includes(t.id))) throw new Say(Sx('SayIsAlsoASiteOrHasConnectionsPutItAwayInstead6t4j', "{} is also {a site}, or has {connections}: put it away instead", t.name));
       const to = t.up ? p.byId.get(t.up) : null, plan = to && t.kids.length ? arrange(p, { ...how, id: me.id, runs: new Set(p.byId.keys()) }, new Map(), t.kids.map(k => ({ t: p.byId.get(k), to, before: t }))) : { hang: [], own: [] };
-      const chains = await write(async run => { let n = await place(run, site, me, at, { ...plan, own: [] });
+      const interactions = await write(async run => { let n = await place(run, site, me, at, { ...plan, own: [] });
         for (const l of await mench.links(run, { alone: true, if: '(entity_in = :t OR entity_out = :t)', given: { t: t.id } }, 'id', 'id')) { await take(run, site, me, l.id); n++; }
         const [u] = await mench.entities(run, { id: t.id }, 'version'); if (u && u.version) { await take(run, site, me, u.version); n++; }
         return n; });
-      return done('took space ' + t.id + ' off the ledger', { handle: t.handle, chains });
+      return done('took space ' + t.id + ' off Mench', { handle: t.handle, interactions });
     }
     if (what === 'settings') {
       mustRun(t); const lists = await choices(), want = [], pick = (handle, list) => { const h = bare(handle).toLowerCase(); if (!h) return 0; const u = list.find(x => x.handle.toLowerCase() === h); if (!u) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices")); return u.id; };
@@ -332,10 +332,10 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (want.some(([says]) => !says) || (zone !== null && !at.spacetimezone)) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
       await write(async run => { for (const [says, to] of want) { const had = await run(`SELECT l.id, l.num FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [says, t.id]);
         if (had.length === 1 && N(had[0].num) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, IN, { entity_in: says, entity_out: t.id, num: to }); }
-        // its time zone is the value of the link that places it under the field; another takes the place of the one before in one chain
+        // its time zone is the value of the link that places it under the field; another takes the place of the one before in one interaction
         const had = zone === null ? [] : await mench.links(run, { type: IN, entity_in: at.spacetimezone, entity_out: t.id, alone: true }, 'id, value', 'id'), last = had[had.length - 1];
         if (zone === null || (zone && had.length === 1 && last.value === zone)) return;
-        for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, voids: last ? N(last.id) : null }); });
+        for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, replaces: last ? N(last.id) : null }); });
       return done('set the currency, the language or the time zone of space ' + t.id);
     }
     /* Its people. add { member, role, below }, role { member, role }, letin { member, below }, decline { member, confirmed }, remove { member, confirmed }, and
@@ -367,7 +367,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       const say = async (run, x, value, which = () => true) => { const made = id === x.creator, out = !value && made && which !== ASKED;      // (value: a key of ROLE)
         const old = (await mench.links(run, { entity_in: x.id, entity_out: id, type: made ? [IN, BLOCK] : IN, alone: true }, 'id, type, value', 'id')).filter(l => (!x.site || N(l.type) === BLOCK || ROLE.of(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
         for (const l of value || out ? old.slice(0, -1) : old) await take(run, site, me, l);
-        if (value || out) await add(run, site, me, out ? BLOCK : IN, { entity_in: x.id, entity_out: id, value: out ? null : ROLE[value], voids: old[old.length - 1] || null }); };
+        if (value || out) await add(run, site, me, out ? BLOCK : IN, { entity_in: x.id, entity_out: id, value: out ? null : ROLE[value], replaces: old[old.length - 1] || null }); };
       await write(async run => {
         // whoever made a space runs it while nobody is said to: said now, when somebody else is made an administrator, so they go on running it
         const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await mench.links(run, { entity_in: t.id, type: IN, entity_out: mench.SOME, alone: true }, `count(*) FILTER (WHERE ${ROLE.is('l.value', 'admin')}) AS said`) : [];

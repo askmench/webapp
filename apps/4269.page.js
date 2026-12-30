@@ -9,7 +9,7 @@
     if (ME && onward()) { const next = onward(); if (passing(next)) { location.replace(next); return appHead('login') + empty(Tx('SayOneMoment', "One moment"), Tx('SayTakingYouOn3kds', "Taking you on.")); } history.replaceState(null, '', next); render(); return ''; }      // already signed in, and on the way somewhere
     if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + (doName('leaveEverywhere') ? '<br><br><button type="button" class="linkish" data-leaveall>' + esc(doName('leaveEverywhere')) + '</button>' : '') + '</div>' + powered;
     // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
-    // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
+    // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as Mench names them.
     const app = bound(), why = app === null ? '' : '<p class="why" role="status">' + (app ? pic(app, 'lock') : icon('lock')) + '<span>' + (app ? Hx('SayIsForMembersSignInAndYouGoStraightToIt3rz2', "{} is for {members}. Sign in and you go straight to it.", '<b>' + (esc(W(app))) + '</b>') : Hx('SaySignInAndYouGoStraightBackToWhereYouWere01kw', "Sign in and you go straight back to where you were.")) + '</span></p>';
     // On its own, with no menu around it: one box, one button, and the next step where the eye is.
     ready = () => { const c = $('contact'); if (c && !c.value) c.focus(); };
@@ -38,7 +38,7 @@
   // That page is the one they opened before being asked to sign in. Only an address on this
   // site, never the sign-in or sign-out page itself.
   const inviteNow = () => { let v = ''; try { v = sessionStorage.getItem('mench.invite') || ''; } catch (e) { v = ''; } v = v || new URLSearchParams(location.search).get('invite') || ''; return /^[A-Za-z0-9]{1,55}$/.test(v) ? v : ''; };
-  // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
+  // the app a reader was on the way to, by the name Mench gives it, for the line that says why they are asked to sign in
   const bound = () => { const next = onward(); if (!next) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => appPath(v) === page); return k ? APP_VIEWS[k] : ''; };
   const arrived = () => { const next = onward(); go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); keepWaiting(); };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewEntity') + ' ' + esc(W('NewEntity')) + '</h2>'
@@ -79,7 +79,7 @@
         const r = await post('/api/login/start', { contact, by });
         if (!r.ok) { msg.textContent = r.error; return; }
         f.dataset.ticket = r.ticket || ''; f.querySelector('[data-step1]').hidden = true; step2.hidden = false;
-        const sent = f.querySelector('[data-sent]'); if (sent) sent.innerHTML = Hx('SayACodeIsOnItsWayToItExpiresInMinutes3i3j', "A code is on its way to {}. It expires in {} minutes.", '<b>' + esc(contact) + '</b>', Math.round((LEDGER.codeSeconds || 600) / 60));
+        const sent = f.querySelector('[data-sent]'); if (sent) sent.innerHTML = Hx('SayACodeIsOnItsWayToItExpiresInMinutes3i3j', "A code is on its way to {}. It expires in {} minutes.", '<b>' + esc(contact) + '</b>', Math.round((LEGEND.codeSeconds || 600) / 60));
         const late = f.querySelector('[data-late]'); if (late) late.textContent = by === 'text' ? (r.from ? Tx('SayNothingAfterAMinuteLookInYourEmailTooIfYouOn1u9o', "Nothing after a minute? Look in your email too. If you once answered STOP to our texts, send START to {} and ask again.", r.from) : Tx('SayNothingAfterAMinuteLookInYourEmailToo37gl', "Nothing after a minute? Look in your email too.")) : Tx('SayNothingAfterAMinuteLookInYourSpamFolderToo6vu9', "Nothing after a minute? Look in your spam folder too.");
         f.code.value = ''; f.code.focus();
       }

@@ -10,7 +10,7 @@
 //                  server in between, so this key is handed to every member who opens the picker, signed in on the site: the one
 //                  key on Mench that leaves the server. It opens GIPHY's public library and nothing else. It is never handed to a
 //                  visitor, an API key, an agent or a loop, and never written in a log
-//   What is read   onto the ledger: that the account is there. No GIF, no search and nobody's pick
+//   What is read   onto Mench: that the account is there. No GIF, no search and nobody's pick
 //   What GIPHY has its name said wherever it is asked ("Powered By GIPHY"), its results in its own order with nothing of
 //                  others among them, its addresses as they came, and nothing kept: not an answer, not a copy
 //   The limits     a new key takes 100 requests an hour, for the whole site together; more is asked for at GIPHY
@@ -22,7 +22,7 @@
 //   GET https://api.giphy.com/v1/gifs/search           ?api_key=&q= (50 characters) &limit=&offset=&rating=&lang=   (the page asks it)
 //   GET https://api.giphy.com/v1/gifs/trending         ?api_key=&limit=&offset=&rating=                             (the page asks it)
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 

@@ -1,5 +1,5 @@
 // @ts-check
-// What is late, what ends soon and what asks to be looked at, as rules on the ledger say it. What Mench is, in full: https://mench.com/about
+// What is late, what ends soon and what asks to be looked at, as rules on Mench say it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Each rule is an intent that references @AttentionRules (rules.js), with a line for each of these:
 

@@ -4,14 +4,14 @@ const assert = require('assert');
 const { plans } = require('./replies');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
-// a ledger as it stood for a reply that was not answered: @GeminiOmni12Flash is a video model of Gemini AI
+// a Mench as it stood for a reply that was not answered: @GeminiOmni12Flash is a video model of Gemini AI
 // (3455007), @Gemini4Carbon one of its chat versions, @GrokImagineVideo15 a video model of Grok
 const GEMINI = 3455007, GROK = 3467910, CHATGPT = 42858, OPENROUTER = 6000300;
 const omni = { id: 6100, handle: 'GeminiOmni12Flash', name: 'Gemini Omni 1.2 Flash', app: GEMINI, kind: 'video', model: 'gemini-omni-1.2-flash', listed: true };
 const carbon = { id: 6101, handle: 'Gemini4Carbon', name: 'Gemini 4 Carbon', app: GEMINI, kind: 'chat', model: 'gemini-4-carbon', listed: true };
 const imagine = { id: 6102, handle: 'GrokImagineVideo15', name: 'Grok Imagine Video 1.5', app: GROK, kind: 'video', model: 'grok-imagine-video-1.5', listed: true };
 
-test('a reply to a person asks nobody: the ledger lists its writer under no AI app', () => {
+test('a reply to a person asks nobody: Mench lists its writer under no AI app', () => {
   assert.deepStrictEqual(plans([1], []), []);
   assert.deepStrictEqual(plans([1], [omni, carbon]), []);
   assert.deepStrictEqual(plans([], [omni]), []);

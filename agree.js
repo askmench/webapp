@@ -19,15 +19,15 @@
 
    The newest answer of a model counts, and none its reader may not open. Answers that came since the last lining up are said, and lined up at the
    next press. Which model is asked follows the rules of @Auto: the lowest cost of the member's own that is good enough. */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const standard = require('./answer'), { same } = require('./things'), naming = require('./naming'), { meanSays } = require('./rank'), born = require('./born');
-const Sx = require('./say');                                   // what the server says in its own words: each text an entity on the ledger
+const Sx = require('./say');                                   // what the server says in its own words: each text an entity on Mench
 const skill = require('./skills').reads({ LineUpWhatAnswersSay: { needs: 'lines', may: 'answers, question', holds: ['"same"'], both: true } });
 
 const { REPLY, NEXT } = require('./ids');
 const N = Number, BORN = 'LinedUp', MOST = require('./numbers')({ answers: 'AnswersSideBySide', ideas: 'IdeasSideBySide', things: 'ThingsSideBySide', asked: 'IdeasComparedByAModel' });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 // Two names that are no entity are one where they say the same words, whatever small ones stand between: "a cleaning schedule that follows the bookings"
 const key = name => naming.titleTag(name).toLowerCase() || same(name);
 /* The things several answers name, as the table of a ranking holds them. `answers`: [{ ranked, named: [{ id, name, … }] }], in their order. Back comes

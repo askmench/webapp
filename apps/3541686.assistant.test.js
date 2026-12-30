@@ -4,7 +4,7 @@
 const assert = require('assert'), test = require('node:test');
 require('../spaces').stub([{ id: 77, handle: 'AtlasStays', people: { 1: 'admin', 2: 'admin', 3: 'member' } }]); require('../zones').stub({ site: 'America/Vancouver' });
 const Assistant = require('./3541686.assistant');
-require('../skills').stub();                                   // what a model is told is on the ledger; here each skill is the bare list of what it holds
+require('../skills').stub();                                   // what a model is told is on Mench; here each skill is the bare list of what it holds
 require('../skills').put('KnowWhatLetsSomebodyIn', 'lets somebody in: code/codes, wifi, lock box*');
 const OUR = '+16045550100', THEM = '+16475550111', PHONE = '+16045550142', TOKEN = 'c'.repeat(48), NOW = Date.parse('2026-12-28T20:00:00Z');
 const NAMES = { 77: 'Atlas Stays', 78: 'The Site', 4242: 'claude-x', 900: 'Front Desk', 500: 'Genie AI', 2: 'Mate' }, HANDLES = { 4242: 'ClaudeX', 500: 'GenieAI', 501: 'AssistantSteppedBack', 1: 'Shervin', 2: 'Mate' };
@@ -23,7 +23,7 @@ function world({ serves = [77], line = { sms: 1, voice: 1, voiceTo: PHONE, ai: 1
     skillsFor: async (me, p, facts, asked, { may }) => { const all = ['Check-in is at 3 pm.', 'The wifi password is sun123.'].filter(may); return { text: all.join(' / '), kept: 2 - all.length }; } };
   const q = async (sql, args) => /u\.handle = ANY/.test(sql) ? args[0].map(h => ({ id: Number(Object.keys(HANDLES).find(k => HANDLES[k] === h)) || 43, handle: h })) : /FROM mench\.entities u WHERE u\.id/.test(sql) ? [].concat(args[0]).map(id => ({ id, handle: HANDLES[id] || 'E' + id, name: NAMES[id] || '', cover: '' })) : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; w.timers.push(t); return t; };
-  const writeTwilio = async (conn, our, their, { said = [] }) => { for (const m of said) { w.wrote.push(m); add(m.side === 'in' ? 'in' : m.side === 'note' ? 'note' : 'out', m.words, { via: m.how, by: m.by ? { handle: HANDLES[m.by.entity] || 'E' } : null, handed: (m.lines || []).includes('@AssistantSteppedBack') || undefined }); } return { intents: said.length, chains: 3 }; };
+  const writeTwilio = async (conn, our, their, { said = [] }) => { for (const m of said) { w.wrote.push(m); add(m.side === 'in' ? 'in' : m.side === 'note' ? 'note' : 'out', m.words, { via: m.how, by: m.by ? { handle: HANDLES[m.by.entity] || 'E' } : null, handed: (m.lines || []).includes('@AssistantSteppedBack') || undefined }); } return { intents: said.length, interactions: 3 }; };
   w.a = Assistant({ q, pms, inbox, ai, pub: { Say: Error }, log: l => w.logs.push(l), now: () => clock, later, cancel: t => { t.off = true; }, sleep: ms => new Promise(r => { const t = setTimeout(() => r(null), slow ? 1 : ms); if (!slow) t.unref(); }), tell: async (id, x) => { w.told.push([id, x]); }, homes: () => ({ portfolio, genie, skills: { forSpace: async () => [1, 2, 3] }, page: async tag => '/messages/' + tag }),
     keptOf: async () => ({ n: { [OUR]: line } }), lineOf: (st, n) => st.n[n] || {}, headOf: async () => ({ id: 1, tag: 'Shead' }), wiresOf: async () => ({ our: OUR, their: THEM }), wiredOf: () => 'twilio', threadKind: () => 'PMSTexts', writeTwilio, writeChat: async () => null, follow: (...x) => w.followed.push(x), memberBy: async () => null, heldBack: async () => held,
     hookAt: (t, part) => 'https://mench.com/api/msg/hook/' + t + '/' + part, realPhone: p => /^\+1\d{10}$/.test(p), holding: async () => [11] });

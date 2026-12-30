@@ -36,12 +36,12 @@ test('every text of the page names the entity its text makes', () => {
   assert.ok(words.calls(page).length > 1000, 'the page writes its texts through Tx, Hx and Mx');
 });
 
-test('what the ledger is asked to hold: @Words, a list for each part of the site, each text once', () => {
+test('what Mench is asked to hold: @Words, a list for each part of the site, each text once', () => {
   const want = words.want([{ file: 'web/app.js', src: page }]), all = [want.root, ...want.lists, ...want.words], handles = all.map(w => w.handle.toLowerCase());
   assert.strictEqual(new Set(handles).size, handles.length, 'no handle twice');
   for (const w of all) {
-    assert.ok(/^[A-Za-z0-9]{1,55}$/.test(w.handle) && /[A-Za-z]/.test(w.handle), w.handle + ' is a handle the ledger takes');
-    assert.ok(w.name && w.name.length <= words.NAME_MAX && !/\n/.test(w.name), w.handle + ' has a name the ledger takes');
+    assert.ok(/^[A-Za-z0-9]{1,55}$/.test(w.handle) && /[A-Za-z]/.test(w.handle), w.handle + ' is a handle Mench takes');
+    assert.ok(w.name && w.name.length <= words.NAME_MAX && !/\n/.test(w.name), w.handle + ' has a name Mench takes');
     assert.ok(w.cover && !w.by, w.handle + ' has a picture, and is written by the site: nobody has read it as their own words');
   }
   assert.deepStrictEqual(want.root.under, [['Interface']]);
@@ -76,8 +76,8 @@ test('the part of the page a text is written in', () => {
 
 // the three functions the page shows its texts through, taken from the page itself
 const from = page.indexOf('  const SAID = new Map();'), to = page.indexOf('  const H = handle');
-const make = new Function('LEDGER', 'window', page.slice(from, to) + '\nreturn { Tx, Hx, Mx, SAID };');
-test('the page shows a text as the code has it, until the ledger renames it', () => {
+const make = new Function('LEGEND', 'window', page.slice(from, to) + '\nreturn { Tx, Hx, Mx, SAID };');
+test('the page shows a text as the code has it, until Mench renames it', () => {
   assert.ok(from > 0 && to > from, 'the page defines Tx, Hx and Mx');
   let f = make({ said: {} }, {});
   assert.strictEqual(f.Tx('SayA', 'Saved {} of {}', 3, 0), 'Saved 3 of 0');
@@ -89,8 +89,8 @@ test('the page shows a text as the code has it, until the ledger renames it', ()
   assert.strictEqual(f.SAID.get('SayA'), 'Line one\nLine two');
   f = make({ said: { SayA: 'Kept {1}: {} / {}', SayB: '<img src=x onerror=alert(1)> {}' } }, {});
   assert.strictEqual(f.Tx('SayA', 'Saved {} of {}', 3, 0), 'Kept {1}: 3 / 0', 'a renamed text is shown, its values where its new name puts them');
-  assert.strictEqual(f.Hx('SayB', 'Hello {}', 'you'), '&#60;img src=x onerror=alert(1)&#62; you', 'a name from the ledger is never read as HTML');
-  // before the ledger's words are read, a text is still shown
+  assert.strictEqual(f.Hx('SayB', 'Hello {}', 'you'), '&#60;img src=x onerror=alert(1)&#62; you', 'a name from Mench is never read as HTML');
+  // before Mench's words are read, a text is still shown
   f = new Function('window', page.slice(from, to) + '\nreturn Tx("SayA", "Early {}", 1);')({ MENCH_WORDS: { said: { SayA: 'Sooner {}' } } });
   assert.strictEqual(f, 'Sooner 1');
 });
@@ -106,7 +106,7 @@ test('no text of the page is written bare', () => {
 
 // ---- what the server says in its own words (say.js)
 const Sx = require('./say'), sources = words.sources(__dirname), server = sources.filter(s => s.server);
-test('the server says a text as the code has it, until the ledger renames it', () => {
+test('the server says a text as the code has it, until Mench renames it', () => {
   Sx.told({});
   assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Saved 3 of 0');
   assert.strictEqual(Sx('SayA', 'No value here'), 'No value here');
@@ -114,7 +114,7 @@ test('the server says a text as the code has it, until the ledger renames it', (
   Sx.told({ SayA: 'Kept: {} / {}', SayB: '', SayC: 7 });
   assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Kept: 3 / 0', 'a renamed text is said, its values where its new name puts them');
   assert.strictEqual(Sx('SayB', 'Still this'), 'Still this', 'an entity with no name says what the entity says');
-  assert.strictEqual(Sx('SayC', 'And this'), 'And this', 'only words are taken from the ledger');
+  assert.strictEqual(Sx('SayC', 'And this'), 'And this', 'only words are taken from Mench');
   assert.strictEqual(Sx.changed(), 1);
   Sx.told({ SayA: 'Fewer places' });
   assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Fewer places', 'a value with no place left is left out');
@@ -146,7 +146,7 @@ test('every text of the server names the entity its text makes, and is read when
 test('the texts of the server are listed under what the server answers, by subject', () => {
   const want = words.want(sources), lists = new Map(want.lists.map(l => [l.handle, l])), handles = [want.root, ...want.lists, ...want.words].map(w => w.handle.toLowerCase());
   assert.strictEqual(new Set(handles).size, handles.length, 'no handle twice, across the page and the server');
-  for (const l of want.lists) assert.ok(/^[A-Za-z0-9]{1,55}$/.test(l.handle), l.handle + ' is a handle the ledger takes');
+  for (const l of want.lists) assert.ok(/^[A-Za-z0-9]{1,55}$/.test(l.handle), l.handle + ' is a handle Mench takes');
   assert.ok(lists.has('WordsWhatTheServerAnswers') && lists.has('WordsWhatTheServerAnswersAboutTasks') && lists.has('WordsWhatTheServerAnswersAboutConnectors') && lists.has('WordsWhatTheServerAnswersAboutTestCases'));
   assert.strictEqual(words.serverPart('apps/3904545.js'), words.serverPart('apps/43017.js'), 'the entities of one app are one list');
   // a text the page and the server both write is one entity, listed where it is written first
@@ -155,7 +155,7 @@ test('the texts of the server are listed under what the server answers, by subje
 });
 
 // With a parser at hand, read the server's sources for refusals still written bare, and for a text kept in a table from
-// the start, which would never follow the ledger.
+// the start, which would never follow Mench.
 test('no refusal of the server is written bare, and none is read before it is said', () => {
   const tool = require('./tools/words.js'), acorn = tool.findAcorn();
   if (!acorn) return console.log('words: the server was not read for bare texts (no parser here)');
@@ -186,7 +186,7 @@ test('no text of the site, and nothing laid for the ledger, says user, post, not
   const OLD = /(?<!`)\b(users?|posts?|posted|posting|notes?|sources?|projects?|workspaces?|(?:sub)?teams?|task groups?|AI apps?|ledgers?|(?:on-|block)?chains?|void(?:s|ed|ing)?)\b/i, tray = require('./tray');
   const THEIRS = /source of truth|user name|fa-user|Web Store User Data Policy|\bIAM\b|s3:|system user|takes POST|Cleaning Task Group|Google Cloud|^Team User$|your team's own|your team, vendors|^The guests, team, owners|^(?:Reading your team|Your team is still being read)|of the team's work on|(?:the|of the) team's \{\} parts|which team this key opens|every team you belong to\. Connecting|Enterprise team cannot|your projects' documents|^project documents$|named memories and projects|people and projects I mention|voice note|open[- ]source|\bsource code\b|\bNote the answer on this/i;
   const says = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, terms.plain(c.text)])), ...[...tray.entities.map(s => s.name + '. ' + (s.bio || '')), ...tray.changes.filter(c => c.now).map(c => c.now), ...[...tray.skills, ...tray.intents].map(n => n.title + '. ' + (n.when || '') + ' ' + (/^KnowWhat\w+Means$|^KnowWhichField\w+IsWhich$/.test(n.key) || Object.hasOwn(require('./theirwords.test.json'), n.key) ? n.words.replace(/^([a-z][^:\n]*): .*$/gm, (line, name) => name.includes(' ') ? name : '') : n.words))].map(t => ['tray.js', terms.plain(t.replace(/^[A-Z]\w+, \d+ [A-Z][a-z]+ \d{4}: ".*"$/gm, '').replace(/`[^`\n]*`/g, '``').replace(/@@\w+/g, '@'))])];      // (an entity named by the handle it was born with is written with the one it has today; a person quoted, with the day they said it, is quoted as they said it; code between two ` is code; and what stands after the colon in #KnowWhatGuestyMeans is Guesty's word)
-  for (const t of [...tray.entities.map(s => s.bio || ''), ...tray.changes.filter(c => c.now && terms.bornOf(c.now) !== c.handle && !Object.hasOwn(require('./theirwords.test.json'), c.intent || '') && !/^@GenieHomeHears /.test(c.now)).map(c => c.now)]) assert.strictEqual(require('./tools/words.js').mark(t, true), t, 'tray.js: a term stands in braces in what is laid for the ledger');      // (but in how guests ask, in their own words)
+  for (const t of [...tray.entities.map(s => s.bio || ''), ...tray.changes.filter(c => c.now && terms.bornOf(c.now) !== c.handle && !Object.hasOwn(require('./theirwords.test.json'), c.intent || '') && !/^@GenieHomeHears /.test(c.now)).map(c => c.now)]) assert.strictEqual(require('./tools/words.js').mark(t, true), t, 'tray.js: a term stands in braces in what is laid for Mench');      // (but in how guests ask, in their own words)
   const said = [...new Set(says.filter(([, text]) => OLD.test(text) && !THEIRS.test(text)).map(([file, text]) => file + ' says "' + OLD.exec(text)[0] + '": ' + text.slice(0, 140)))];
   assert.deepStrictEqual(said, [], 'a user and a source are an entity (a member, where it is a person who signs in), a post and a note an intent, a project, a workspace and a team a space, an AI app an AI model, the ledger is Mench, a chain an interaction, and to void to take back');
   const lost = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, c.text])), ...[...tray.entities.map(e => e.name + ' ' + (e.bio || '')), ...tray.changes.map(c => c.now || ''), ...[...tray.skills, ...tray.intents].map(n => n.title + ' ' + n.words)].map(t => ['tray.js', t])].flatMap(([file, t]) => terms.keysIn(t).filter(k => !terms.bornOf(k)).map(k => file + ' says {' + k + '}: ' + t.slice(0, 100)));

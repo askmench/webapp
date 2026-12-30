@@ -1,4 +1,4 @@
-  /* Presentation (the ledger's own app @presentation): an intent's whole tree as slides, one intent a slide, in the order the
+  /* Presentation (Mench's own app @presentation): an intent's whole tree as slides, one intent a slide, in the order the
      tree is read. Arrow keys, the space bar, the two buttons or a swipe move through it. */
   const pres = { tag: '', i: 0, n: 0, x: null };
   const presShow = i => { const box = $('pres'); if (!box) return; pres.i = Math.max(0, Math.min(pres.n - 1, i));

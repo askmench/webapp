@@ -11,22 +11,22 @@
      (in the group of a space, and with an AI model, a message waits until it was seen, and in a group one that names the member until it is answered or done)
      its marks  read, done, unread, pending, starred, a priority and a snooze are one value, on a View Entity of whom it is with (of a chat of a few people: a View Intent of
                 its first message), written by the member and by nobody else, each part an entity by its number (SAYS): read up to 4390112, done up to 4390112, starred. The next one takes the place of the
-                last, and what they said before stays in the ledger's history: that is how the eye beside an item knows when it was looked at
+                last, and what they said before stays in Mench's history: that is how the eye beside an item knows when it was looked at
    A chat begun by somebody the member does not follow, and is in no space with, is a request: it stands apart until they accept it, answer, or follow.
    Every space a member opens is a group, whether or not anything was written there yet (`bare`). What is written in one is read, and answered, by its people, by those of the spaces under it
    and by whoever opens it from above (spaces.js, groups): the group of a space above theirs shows to a member once something was written there.
    What two people of a space write to each other is read by whoever runs that space too: it is shown to them as a conversation `between` the two, where the list is of that space, or of such
    conversations alone. It waits for nobody there, and nobody answers in it from outside. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { INCLUDE, INCLUDES_ANY, MENTION, SEEN_ENTITY, SEEN_INTENT, LISTED_INTENT } = require('../ids'), { firstId } = require('../listed');
 const Sx = require('../say');
 const together = require('../together'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), { CHOICE, ANSWERS } = require('../readers');
 const ROWS = require('../numbers')({ ai: 'AnswersOfAnAIAtOnce', direct: 'DirectMessagesAtOnce' });
 // what a member's mark on a conversation says, each an entity (named.js): "@… 4390112, @… 4390112, @…", and always first how far they read
 const SAYS = require('../named')({ read: 'ConversationRead', done: 'MessagesDone', unread: 'MessagesShowUnread', pending: 'MessagesPending', starred: 'MessagesShowStarred', priority: 'MessagesShowPriority', snoozed: 'MessagesSnoozed' });
-const WAS = 'in messages: ', MARK = col => `(${SAYS.at(col, 'read')} OR ${col} LIKE '${WAS}%')`, UNMARKED = col => `${MARK(col)} IS NOT TRUE`;      // (WAS: how the ledger's history says it)
+const WAS = 'in messages: ', MARK = col => `(${SAYS.at(col, 'read')} OR ${col} LIKE '${WAS}%')`, UNMARKED = col => `${MARK(col)} IS NOT TRUE`;      // (WAS: how Mench's history says it)
 const N = Number, AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
-const DID = `NOT (c.type = ANY($3::bigint[]) AND c.entity_out IS NULL)`;      // a chain says that its writer did something: more than that they saw an intent, or that it was shown to them
+const DID = `NOT (c.type = ANY($3::bigint[]) AND c.entity_out IS NULL)`;      // an interaction says that its writer did something: more than that they saw an intent, or that it was shown to them
 const FRESH = 3000;                                           // how long a member's list stands before it is read again: a page asks for it several times in a row
 const newest = list => list.reduce((m, x) => Math.max(m, N(x) || 0), 0);
 
@@ -80,7 +80,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
      newest of it, last: the second it happened, waits, unread, … its marks } */
   const lists = new Map();
   const forget = me => { if (me) lists.delete(me.id); else lists.clear(); };
-  const hears = ids => { if (!ids) return lists.clear(); for (const id of ids) lists.delete(N(id)); };      // new chains by them, or about them (pulse.js)
+  const hears = ids => { if (!ids) return lists.clear(); for (const id of ids) lists.delete(N(id)); };      // new interactions by them, or about them (pulse.js)
   async function index(me) {
     const had = lists.get(me.id); if (had && (had.busy || now() - had.at < FRESH)) return had.busy || had;
     const work = build(me).then(got => { if (lists.size > 500) lists.clear(); lists.set(me.id, got); return got; }, e => { lists.delete(me.id); throw e; });
@@ -126,16 +126,16 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const when = await secondsOf(rows.map(c => c.top)); for (const c of rows) c.last = when.get(c.top) || 0;
     return { at, floor, rows, byKey: new Map(rows.map(c => [c.key, c])), appOf };
   }
-  // the second each chain was written: it never changes, so what was asked once is kept
+  // the second each interaction was written: it never changes, so what was asked once is kept
   const seconds = new Map();
   async function secondsOf(list) {
     const lack = [...new Set(list.filter(id => id && !seconds.has(id)))]; if (seconds.size > 200000) seconds.clear();
-    if (lack.length) for (const r of await mench.chains(q, { id: lack }, 'id, floor(extract(epoch FROM time))::bigint AS s')) seconds.set(N(r.id), N(r.s));
+    if (lack.length) for (const r of await mench.interactions(q, { id: lack }, 'id, floor(extract(epoch FROM time))::bigint AS s')) seconds.set(N(r.id), N(r.s));
     return seconds;
   }
   // the newest view of each of these intents by a member, opened or come by in a list
   const seenBy = async (me, list) => new Map((list.some(Boolean) ? await q(`SELECT l.intent_in, max(l.id) AS id FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in = ANY($2::bigint[]) AND l.type = ANY(${ids$([SEEN_INTENT, LISTED_INTENT])}) AND ${AT('l')} AND ${UNMARKED('l.value')} GROUP BY 1`, [me.id, [...new Set(list.filter(Boolean))]]) : []).map(r => [N(r.intent_in), N(r.id)]));
-  // a member's marks: { key → the state, with the chain it is written in (at) }
+  // a member's marks: { key → the state, with the interaction it is written in (at) }
   async function marksOf(me, rows) {
     const out = new Map(), few = new Map(rows.filter(c => c.kind === 'groups' && c.first).map(c => [c.first, c.key]));
     for (const l of await mench.links(q, { with: { c: 'id' }, entity_out: me.id, type: SEEN_ENTITY, alone: true, if: MARK('l.value') }, `l.id, l.entity_in, l.value, ${firstId('c')} AS at`, 'l.id')) out.set(String(l.entity_in), { ...kept(l.value), at: N(l.at) });
@@ -149,7 +149,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const [hands, states, since, off, runs, asked] = await Promise.all([
       tasks.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(given.TYPES())}) AND l.entity_in IS NOT NULL AND ${AT('l')}`, [tasks]) : [],
       tasks.length ? mench.links(q, { type: LISTED_INTENT, entity_out: k.states, intent_in: tasks, if: 'l.intent_out = l.intent_in' }, 'DISTINCT ON (l.intent_in) l.intent_in, l.entity_out AS state', 'l.intent_in, l.id DESC') : [],
-      rest.length ? q(`SELECT x.id, greatest((SELECT max(c.id) FROM mench.chains c WHERE c.intent_in = x.id AND c.creator = $1 AND ${DID}), (SELECT max(c.id) FROM mench.chains c WHERE c.intent_out = x.id AND c.creator = $1 AND ${DID})) AS at FROM unnest($2::bigint[]) x(id)`, [me.id, rest, [SEEN_INTENT, LISTED_INTENT]]) : [],
+      rest.length ? q(`SELECT x.id, greatest((SELECT max(c.id) FROM mench.interactions c WHERE c.intent_in = x.id AND c.creator = $1 AND ${DID}), (SELECT max(c.id) FROM mench.interactions c WHERE c.intent_out = x.id AND c.creator = $1 AND ${DID})) AS at FROM unnest($2::bigint[]) x(id)`, [me.id, rest, [SEEN_INTENT, LISTED_INTENT]]) : [],
       list.some(x => x.kind === 'trouble') ? stops(me) : [], loops.length ? loopStates(loops) : new Map(), actions.stillAsked(list.filter(x => x.kind === 'erase' || x.kind === 'sides'))]);
     const has = new Map(), state = new Map(states.map(r => [N(r.intent_in), N(r.state)])), did = new Map(since.map(r => [N(r.id), N(r.at) || 0]));
     for (const r of hands) (has.get(N(r.intent_in)) || has.set(N(r.intent_in), []).get(N(r.intent_in))).push(N(r.entity_in));
@@ -232,8 +232,8 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
      reads it beside them, by a view alone. { id → [{ handle, name, at }] } */
   async function looks(me, c, crowd, page, intents, also = []) {
     const out = new Map(), others = crowd.filter(id => id !== me.id).slice(0, 200), all = [me.id, ...others]; if (!page.length) return out;
-    const reads = (c.kind === 'between' ? [] : c.kind === 'groups' ? (c.first ? await mench.chains(q, { intent_in: c.first, type: SEEN_INTENT, entity_in: all, if: MARK('c.value') }, 'c.entity_in AS who, c.time, c.value', 'c.id') : [])
-      : await mench.chains(q, { type: SEEN_ENTITY, if: `${MARK('c.value')} AND ((c.entity_out = :me AND c.entity_in = :x) OR (c.entity_in = :id AND c.entity_out = ANY(:others::bigint[])))`, given: { me: me.id, x: c.who[0], id: c.kind === 'spaces' ? c.who[0] : me.id, others } }, 'c.entity_out AS who, c.time, c.value', 'c.id')).map(r => ({ who: N(r.who), at: r.time, upto: kept(r.value).read }));
+    const reads = (c.kind === 'between' ? [] : c.kind === 'groups' ? (c.first ? await mench.interactions(q, { intent_in: c.first, type: SEEN_INTENT, entity_in: all, if: MARK('c.value') }, 'c.entity_in AS who, c.time, c.value', 'c.id') : [])
+      : await mench.interactions(q, { type: SEEN_ENTITY, if: `${MARK('c.value')} AND ((c.entity_out = :me AND c.entity_in = :x) OR (c.entity_in = :id AND c.entity_out = ANY(:others::bigint[])))`, given: { me: me.id, x: c.who[0], id: c.kind === 'spaces' ? c.who[0] : me.id, others } }, 'c.entity_out AS who, c.time, c.value', 'c.id')).map(r => ({ who: N(r.who), at: r.time, upto: kept(r.value).read }));
     const at = [...new Set([...intents.values()].filter(Boolean))], views = (at.length ? await mench.links(q, { with: { c: 'id' }, intent_in: at, entity_in: [...all, ...also], type: SEEN_INTENT, if: `${AT('l')} AND ${UNMARKED('l.value')}` }, 'l.intent_in, l.entity_in AS who, l.id, c.time', 'l.id') : []).map(r => ({ intent: N(r.intent_in), who: N(r.who), id: N(r.id), at: r.time }));
     const names = await api.messageEntities([...new Set([...reads, ...views].map(x => x.who))]);
     for (const x of page) { const first = new Map();
@@ -281,7 +281,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
       else if (what === 'star' || what === 'unstar') s.starred = what === 'star'; else if (what === 'priority' || what === 'unpriority') s.priority = what === 'priority';
       else if (what === 'snooze') Object.assign(s, { snoozed: until, unread: false }); else if (what === 'unsnooze') Object.assign(s, { snoozed: 0, pending: true }); else return null;
       if (written(s) === written(was)) return false;
-      const at = c.kind === 'groups'; await mench.write(run, site.id, me.id, at ? SEEN_INTENT : SEEN_ENTITY, { ...(at ? { entity_in: me.id, intent_in: c.first } : { entity_in: c.who[0], entity_out: me.id }), value: written(s), voids: had && had.id });
+      const at = c.kind === 'groups'; await mench.write(run, site.id, me.id, at ? SEEN_INTENT : SEEN_ENTITY, { ...(at ? { entity_in: me.id, intent_in: c.first } : { entity_in: c.who[0], entity_out: me.id }), value: written(s), replaces: had && had.id });
       return true;
     }).finally(() => forget(me));
   }

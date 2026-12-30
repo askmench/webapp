@@ -1,5 +1,5 @@
-// What Mench for Chrome says. Each text is an entity on the ledger, written here with the words it was born with. What the
-// ledger calls it today comes with the download (words.json), and is read again from Mench with the version, every few
+// What Mench for Chrome says. Each text is an entity on Mench, written here with the words it was born with. What
+// Mench calls it today comes with the download (words.json), and is read again from Mench with the version, every few
 // hours, and kept in this browser: rename one there and this browser says the new words. What is unchanged is not sent.
 let now = {};
 export async function ready() {

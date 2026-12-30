@@ -4,26 +4,26 @@
 // names hidden until you pick if you choose. Two commands: AI Review (one model checks another's answer) and AI Consensus
 // (one answer says where they agree and differ)."
 //
-// The arena itself asks no model anything and writes nothing: it reads what the ledger holds already. Every answer is an
+// The arena itself asks no model anything and writes nothing: it reads what Mench holds already. Every answer is an
 // intent by the exact version that wrote it, with what it took on lines of its own (apps/3895805.costs.js, traces), and the answer a member
 // picks as the best is the link @BestAnswer that AI Usage and @Auto read too (apps/3895805.costs.js, pickBest).
 //
-// On the ledger:
+// On Mench:
 //   @AIReview       a command (an entity under @AICommands). Referenced in a reply to an answer, the AI app referenced beside
 //                   it (the member's Default AI when none is) checks that answer in place of answering anew.
 //   @AIConsensus    a command. Referenced in a reply to an intent several models answered, or to one of those answers, the
 //                   AI app referenced beside it writes one answer that says where they agree and where they differ.
 // Either is asked by an intent its member publishes, as any answer is: with their own key, within their budget and their
-// guardrails, and written on the ledger with what it took. No word of an intent asks for either: only the reference does.
+// guardrails, and written on Mench with what it took. No word of an intent asks for either: only the reference does.
 //
 // Check This Answer (@CheckAnswer, in an intent's dropdown and under an answer): one press of whoever an answer was written for has a model of another maker check
 // it (ai.js, checkAnswer). No reply is written in the member's name: the check is the model's own intent under the answer, and references @AIReview, which is
 // how it is known. Each idea of it begins with the words it is about, in quotation marks, and those are marked in the answer (checksOf).
 // The model whose answer is replied to is not asked beside the command (it would be reviewing itself), unless the intent
 // references its AI app.
-const mench = require('../ledger');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('../skills').reads({ ReviewAnAnswer: { needs: 'answer', may: 'by' }, CheckAnAnswer: { needs: 'answer', may: 'by' }, FindWhereAnswersAgree: { needs: 'question', may: 'count', lists: { answers: 'answer, by?, words' } } });      // what a model is told, as the ledger has it
+const mench = require('../interactions');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const skill = require('../skills').reads({ ReviewAnAnswer: { needs: 'answer', may: 'by' }, CheckAnAnswer: { needs: 'answer', may: 'by' }, FindWhereAnswersAgree: { needs: 'question', may: 'count', lists: { answers: 'answer, by?, words' } } });      // what a model is told, as Mench has it
 const { idsOf } = require('../born');
 
 const N = Number;
@@ -32,7 +32,7 @@ const ASKS = { aireview: 'review', aiconsensus: 'consensus' };      // what ai.j
 const MOST = require('../numbers')({ answers: 'AnswersComparedAtOnce', each: 'CharactersReviewedOfAnAnswer', shown: 'CharactersShownOfAnAnswer', list: 'ComparisonsListed',
   read: 'AnswersReadForComparisons', title: 'CharactersInTheTitleOfAComparison' });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 // What a model is told when an intent asks for a review or a consensus
 const reviewText = a => skill('ReviewAnAnswer', { answer: a.hashtag, by: a.by });
 const checkText = a => skill('CheckAnAnswer', { answer: a.hashtag, by: a.by });

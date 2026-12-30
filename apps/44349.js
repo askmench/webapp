@@ -1,4 +1,4 @@
-// App 44349 on mench.com: Calendar (@calendar). The calendar (@calendar, /calendar): every date on the ledger that bears on
+// App 44349 on mench.com: Calendar (@calendar). The calendar (@calendar, /calendar): every date on Mench that bears on
 // a member, as one browser of dates. Nothing is written to make it; it reads what is there:
 //   a date on a link            the value of any link from an intent the member wrote, or that names them, or a task they are
 //                               on, when that value is a date (YYYY-MM-DD, with a time if it has one): a task's due date,
@@ -19,13 +19,13 @@
 //
 // A range asked for with `mark` holds every event, each saying whether it is over; the page grays what the choice leaves
 // aside. Each setting is an entity under @CalendarSettings and its choices the entities under it (apps/44349.menus.js);
-// a member's choice is a link from the choice to them, written by them, the newest standing. With none, the one the ledger marks as default, or the first.
-const mench = require('../ledger');
+// a member's choice is a link from the choice to them, written by them, the newest standing. With none, the one Mench marks as default, or the first.
+const mench = require('../interactions');
 const together = require('../together');
-const { INCLUDE, VOID, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
+const { INCLUDE, REMOVAL, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const Sx = require('../say');
 const HOURS = require('../numbers')({ block: 'HoursShownAsOneBlock' });
-const { Say } = require('../publish'), given = require('../given'), warns = require('../warns');      // which marks give a task; and from which day past its own one is late, as a rule on the ledger says
+const { Say } = require('../publish'), given = require('../given'), warns = require('../warns');      // which marks give a task; and from which day past its own one is late, as a rule on Mench says
 // Beside them stand the events of the calendars a member connected (apps/44349.events.js), counted with the rest.
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = async () => null, mineOpen = async () => '', events = null }) => {
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@, :@, and the two that give a task (_@ and +@): the ways an intent names a member
@@ -44,7 +44,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   const SHOWS = ['upcoming', 'past', 'all'], dayOf = d => DAY.test(d || '') ? d : new Date().toISOString().slice(0, 10);      // the member's own day, as their page says it
   // an intent `p` that bears on the member: theirs, or one that names them and that they may open. Asked of the intents the dated links
   // are on, never the other way round: a member may have written tens of thousands of intents, and the dates are few.
-  // (asked each time: what stands under a space, and which mark gives a task, are read from the ledger once the site is up)
+  // (asked each time: what stands under a space, and which mark gives a task, are read from Mench once the site is up)
   const BEARS = () => `(p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = $1 AND m.type = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')})))`;
   // (in the words of the index links_dated, which holds the links whose value is a date, by their day)
   const DATED = `l.entity_out IS NULL AND l.intent_out IS NULL AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`;
@@ -71,7 +71,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   }
 
   // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: { setting: choice } }, each by what the
-  // code calls it (apps/44349.menus.js). `menu`: a menu as the ledger has it now
+  // code calls it (apps/44349.menus.js). `menu`: a menu as Mench has it now
   const setOf = async () => ((await menu('CalendarSettings')) || { kids: [] }).kids.filter(s => s.key).map(s => ({ key: s.key, choices: s.kids.filter(c => c.key !== undefined) })).filter(s => s.choices.length);
   const mineOf = (run, me, choices) => mench.links(run, { type: INCLUDE, entity_out: me.id, creator: me.id, entity_in: choices.map(c => c.id), alone: true }, 'id, entity_in', 'id');
   async function settings(me) {

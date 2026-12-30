@@ -1,15 +1,15 @@
 // @ts-check
-// What a change sets off: which works follow when something is written or happens, as the ledger lists them.
+// What a change sets off: which works follow when something is written or happens, as Mench lists them.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* An intent is written from many places: the New window, Tasks, Messages, the API, a change of many at once. What follows is said once, on the
-   ledger, and done here:
+/* An intent is written from many places: the New window, Tasks, Messages, the API, a change of many at once. What follows is said once, on
+   Mench, and done here:
 
      @WhatAChangeSetsOff            the list of what can happen, such as @WhenAnIntentIsWritten
        @WhenAnIntentIsWritten       and under each what is done then, in the order of the list
          @AskTheAIItNames           a work: something this code can do
 
-   A work taken off a list on the ledger is done there no more; one placed under another is done there too, where what happened has what the work
+   A work taken off a list on Mench is done there no more; one placed under another is done there too, where what happened has what the work
    needs (`needs`: an intent that was written, somebody it is for). So a place that writes only says what happened:
 
      const did = await after('WhenAnIntentIsWritten', { site, me, done });      did.AskTheAIItNames: what the work gave back
@@ -24,9 +24,9 @@ const entities = require('./entities');
     @param {{ q: Mench.Query, made: (what: string, make: () => Promise<any>) => Promise<any>, works: Record<string, Work>, error?: (line: string) => void }} x */
 module.exports = ({ q, made, works, error = line => console.error(line) }) => {
   const byBirth = new Map(Object.entries(works).map(([k, w]) => [k.toLowerCase(), { key: k, ...w }]));
-  /** what can happen, by the handle it was born with → the works under it, in the ledger's order */
+  /** what can happen, by the handle it was born with → the works under it, in Mench's order */
   const listed = () => made('what a change sets off', async () => {
-    const tree = await entities.tree(q, 'WhatAChangeSetsOff', 2); if (!tree) throw new Error('the ledger has no list of what a change sets off');
+    const tree = await entities.tree(q, 'WhatAChangeSetsOff', 2); if (!tree) throw new Error('Mench has no list of what a change sets off');
     return new Map(tree.kids.map(e => [e.born, e.kids.map(w => w.born).filter(b => byBirth.has(b))]));
   });
   /** @param {string} what @param {Record<string, any>} x @returns {Promise<Record<string, any>>} */

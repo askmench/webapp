@@ -4,7 +4,7 @@
 const assert = require('assert');
 const { fits, writes } = require('../tools/standin');
 const { PmsError } = require('./43017'), keepsOf = require('./3900164.keeps'), troubleOf = require('./3900164.trouble'), spaces = require('../spaces');
-const { INCLUDE, VOID } = require('../ids');
+const { INCLUDE, REMOVAL } = require('../ids');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n' + (e && e.stack)); process.exitCode = 1; } };
 const MINUTE = 60000, DAY = 86400000, T0 = Date.parse('2026-12-28T09:00:00Z'), HOME = 2738, P = { fay: 51, cal: 55, uma: 54, boss: 99 };
 
@@ -12,7 +12,7 @@ const MINUTE = 60000, DAY = 86400000, T0 = Date.parse('2026-12-28T09:00:00Z'), H
 function stand() {
   const w = { t: T0, links: [], n: 1000, asked: [], ended: [], said: [], may: new Set(Object.values(P)) };
   w.q = async (sql, args) => {
-    const made = writes(sql, args, c => { const id = ++w.n; if (c.voids) w.links = w.links.filter(l => l.id !== c.voids); if (c.type !== VOID) w.links.push({ ...c, id, creator: c.by, time: new Date(w.t) }); return id; }); if (made) return made;
+    const made = writes(sql, args, c => { const id = ++w.n; if (c.replaces) w.links = w.links.filter(l => l.id !== c.replaces); if (c.type !== REMOVAL) w.links.push({ ...c, id, creator: c.by, time: new Date(w.t) }); return id; }); if (made) return made;
     return w.links.filter(fits(sql, args)).map(l => ({ ...l }));
   };
   return Object.assign(w, { more: { q: w.q, write: f => f(w.q), home: () => HOME, now: () => w.t, log: l => w.said.push(l) } });

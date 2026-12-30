@@ -3,13 +3,13 @@
 //
 // schema.sql says what a Mench database is, and a new one is made from it. One made before a function was changed, or an
 // index added, is brought to it here at the server's start: a function whose words differ is set again, an index that is
-// not there is made while the site goes on reading and writing, and one the schema had once is taken away. No chain, and no row of a cache, is touched.
+// not there is made while the site goes on reading and writing, and one the schema had once is taken away. No interaction, and no row of a cache, is touched.
 'use strict';
 const fs = require('fs'), path = require('path');
 const SCHEMA = path.join(__dirname, 'schema.sql');
 
 // the indexes the schema had once: the words of every version there ever was, and how long each value is. Taken away once the ones it has now are there
-const ONCE = ['chains_value_like', 'chains_size'];
+const ONCE = ['interactions_value_like', 'interactions_size'];
 // What of a link's value is found by the words inside it (links_value_like): anything but a long number and a moment (a date with its time). A question says the same, else that index is not used
 const SAYS = (a = 'l') => `${a}.value !~ '^[0-9]{10}' AND ${a}.value !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T'`;
 
@@ -46,7 +46,7 @@ async function keep(pool, log = () => {}) {
 async function tidy(pool, log = () => {}) {
   const { slowly } = require('./measure');
   return slowly(pool, async run => {
-    const LIST = `SELECT s.indexrelname AS name, pg_relation_size(s.indexrelid) AS bytes FROM pg_stat_all_indexes s JOIN pg_index i ON i.indexrelid = s.indexrelid WHERE s.schemaname = 'mench' AND s.relname IN ('chains', 'entities', 'intents', 'links') AND i.indisvalid ORDER BY 2 DESC`, weigh = (/** @type {any[]} */ rows) => rows.reduce((a, r) => a + Number(r.bytes), 0);
+    const LIST = `SELECT s.indexrelname AS name, pg_relation_size(s.indexrelid) AS bytes FROM pg_stat_all_indexes s JOIN pg_index i ON i.indexrelid = s.indexrelid WHERE s.schemaname = 'mench' AND s.relname IN ('interactions', 'entities', 'intents', 'links') AND i.indisvalid ORDER BY 2 DESC`, weigh = (/** @type {any[]} */ rows) => rows.reduce((a, r) => a + Number(r.bytes), 0);
     const list = await run(LIST), before = weigh(list); let n = 0;
     for (const i of list) try { await run('REINDEX INDEX CONCURRENTLY mench.' + i.name); n++; } catch (e) { log('the index ' + i.name + ' was not made again: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
     return { n, before, after: weigh(await run(LIST)) };

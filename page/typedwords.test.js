@@ -14,7 +14,7 @@ same(question('/api/spaces?find=genie'), ['/api/spaces', { 'x-asked': 'find=geni
 same(question('/api/handle?name=Ann%20Lee'), ['/api/handle', { 'x-asked': 'name=Ann%20Lee' }]);
 // one that carries none goes as ever
 for (const p of ['/api/feed?before=2', '/api/search?q=', '/api/me', '/api/entity/Shervin?tab=intents&type=3', '/api/x?seq=4']) same(question(p), [p, {}], p);
-// the words of Search and of the Ledger stand after a #, whatever they hold
+// the words of Search and of History stand after a #, whatever they hold
 for (const words of ['shervin test', 'a#b&c=d?e', 'é ملا', '50%']) { at.hash = typedTo(words); ok(/^#q=[^\s]+$/.test(at.hash), words); same(typedAt(), words); }
 at.hash = ''; same([typedAt(), typedTo('')], ['', '']);
 at.hash = typedTo('@Ann, #plan'); same([at.hash, typedAt()], ['#q=@Ann,%20%23plan', '@Ann, #plan'], 'a @ stands in an address as it is');

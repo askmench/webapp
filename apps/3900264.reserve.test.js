@@ -1,5 +1,5 @@
 // Tests for apps/3900264.reserve.js. Run: node apps/3900264.reserve.test.js
-// The ledger (portfolio.js), the connection (apps/3900164.js) and the PMS are stood in for: what is tested is who may make a
+// Mench (portfolio.js), the connection (apps/3900164.js) and the PMS are stood in for: what is tested is who may make a
 // booking, what is refused before anything is sent, and that nothing is sent until it is confirmed.
 'use strict';
 const assert = require('assert');
@@ -10,7 +10,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 class Say extends Error {}
 class Refuse extends Error {}
 
-// A ledger with two listings of connection 10 (one with two owners), one of connection 20, a guest and a booking
+// A Mench with two listings of connection 10 (one with two owners), one of connection 20, a guest and a booking
 function world({ perm = 'write', creator = 1, books = true, refuse = null } = {}) {
   const sent = [], read = [], owners = [{ id: 501, h: 'Olive', kind: 'HomeOwners', name: 'Olive Owner', email: 'o@example.test', phone: '+1 604 555 0101', keepers: [10] }, { id: 502, h: 'Parviz', kind: 'HomeOwners', name: 'Parviz Partner', email: '', phone: '', keepers: [10] }];
   const listings = [

@@ -6,14 +6,14 @@
    address at its maker's own service and two keys. What is sent there is locked with them, so that only that browser opens it, and signed with a key of the site that comes from the
    site key (sitekey.js): nothing more has to be kept anywhere. On its side web/sw.js shows it, and opens the page it is about.
 
-   On the ledger: each device is a line of the value of one link, from @PhonesToTell to the member (keeps.js). It stands under @PrivateValues, so no list, search or download says it.
+   On Mench: each device is a line of the value of one link, from @PhonesToTell to the member (keeps.js). It stands under @PrivateValues, so no list, search or download says it.
 
      tell      every device of a member is told; one whose address its service no longer knows is forgotten
      devices   what a member is shown of them: { id, kind, at }
      pack      one message locked for one browser. Pure, but for the two random values it may be handed
      signed    what proves to a push service who sends it */
 const crypto = require('crypto');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const N = Number, MOST = require('../numbers')({ devices: 'DevicesToTell', hours: ['HoursADeviceIsWaitedFor', 3600] });
 // the services of the browsers there are: an address anywhere else is asked by nobody
 const SERVICES = ['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com'];

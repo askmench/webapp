@@ -1,8 +1,8 @@
 'use strict';
-// One order for a list on the ledger (ledgerorder.js), held by reading every file: no query orders by a link's number by
+// One order for a list on Mench (listorder.js), held by reading every file: no query orders by a link's number by
 // hand, so no page can again show a list in another order than the followers of the entity it is drawn from.
 const fs = require('fs'), path = require('path'), assert = require('assert');
-const order = require('./ledgerorder');
+const order = require('./listorder');
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; };
 
@@ -20,14 +20,14 @@ test('read in JavaScript, the same order: numbered first, equal numbers and the 
 
 test('no file orders by a link\'s number by hand', () => {
   const root = __dirname, files = [...fs.readdirSync(root).filter(f => f.endsWith('.js')), ...fs.readdirSync(path.join(root, 'db')).filter(f => f.endsWith('.js')).map(f => 'db/' + f)]
-    .filter(f => !f.endsWith('.test.js') && f !== 'ledgerorder.js');
+    .filter(f => !f.endsWith('.test.js') && f !== 'listorder.js');
   const HAND = [/\bnum\s+(?:ASC\s+|DESC\s+)?NULLS\s+(?:LAST|FIRST)/i, /nullif\(\s*(?:\w+\.)?num\s*,\s*0\s*\)/i, /ORDER BY\s+(?:[^`;)]*?,\s*)?(?:\w+\.)?num\b(?!\s*[=<>])/i, /OVER\s*\([^)]*ORDER BY[^)]*\bnum\b/i];
   const found = [];
   for (const f of files) fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((line, i) => {
     if (/^\s*\/\//.test(line)) return;
     for (const re of HAND) if (re.test(line)) { found.push(f + ':' + (i + 1) + '  ' + line.trim().slice(0, 140)); break; }
   });
-  assert.deepStrictEqual(found, [], 'ordered by hand, not with ledgerorder.js:\n' + found.join('\n'));
+  assert.deepStrictEqual(found, [], 'ordered by hand, not with listorder.js:\n' + found.join('\n'));
 });
 
 test('names stand in the order a reader expects, and are never compared by a collator made for each pair', () => {
@@ -35,15 +35,15 @@ test('names stand in the order a reader expects, and are never compared by a col
   assert.deepStrictEqual(['b10', 'B2', 'á', 'A1'].sort(order.names), ['á', 'A1', 'b10', 'B2']);
   const found = []; for (const dir of ['', 'apps/', 'engine/', 'db/']) for (const f of fs.readdirSync(path.join(__dirname, dir))) if (/\.js$/.test(f) && !/\.test\.js$|\.page\./.test(f))
     fs.readFileSync(path.join(__dirname, dir, f), 'utf8').split('\n').forEach((l, i) => { if (/localeCompare\([^;]*, undefined, \{/.test(l)) found.push(dir + f + ':' + (i + 1)); });
-  assert.deepStrictEqual(found, [], 'use ledgerOrder.names or ledgerOrder.titles');
+  assert.deepStrictEqual(found, [], 'use listOrder.names or listOrder.titles');
 });
 
-test('every file that orders a list asks ledgerorder.js for it', () => {
+test('every file that orders a list asks listorder.js for it', () => {
   const root = __dirname;
-  for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js') && !f.endsWith('.test.js') && f !== 'ledgerorder.js')) {
+  for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js') && !f.endsWith('.test.js') && f !== 'listorder.js')) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
-    if (/ledgerOrder\.(UNDER|LEADS|BACK)\(/.test(s)) assert.ok(/const ledgerOrder = require\('\.\/ledgerorder'\)/.test(s), f + ' uses ledgerOrder without requiring it');
+    if (/listOrder\.(UNDER|LEADS|BACK)\(/.test(s)) assert.ok(/const listOrder = require\('\.\/listorder'\)/.test(s), f + ' uses listOrder without requiring it');
   }
 });
 
-console.log('ledgerorder: ' + passed + ' tests passed');
+console.log('listorder: ' + passed + ' tests passed');

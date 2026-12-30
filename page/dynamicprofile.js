@@ -1,9 +1,9 @@
   /* ---------- an entity's dynamic profile, in the editor ----------
-     What the ledger asks of an entity beyond its handle, name, picture and description (profiles.js on the server). The
-     entities it is placed under that the ledger lists as dynamic entities (@AtlasCamp, @ActiveMembers...) give it their profiles;
+     What Mench asks of an entity beyond its handle, name, picture and description (profiles.js on the server). The
+     entities it is placed under that Mench lists as dynamic entities (@AtlasCamp, @ActiveMembers...) give it their profiles;
      each profile is a part that opens, under its own name and picture, holding its fields under theirs. A field is
-     answered as its data type says: typed in, or chosen among the entities the ledger places under it. Every name and
-     picture here is an entity's own, read from the ledger. Only the fields someone changed are sent when the editor is saved. */
+     answered as its data type says: typed in, or chosen among the entities Mench places under it. Every name and
+     picture here is an entity's own, read from Mench. Only the fields someone changed are sent when the editor is saved. */
   const dpDate = (f, v) => f.input === 'date' ? (!v || /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'date' : 'text') : f.input === 'datetime-local' ? (!v || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? 'datetime-local' : 'text')
     : f.input === 'time' ? (!v || /^\d{2}:\d{2}/.test(v) ? 'time' : 'text') : f.input === 'month' ? (!v || /^\d{4}-\d{2}$/.test(v) ? 'month' : 'text') : f.input;      // a value kept in another shape is shown as it is, not as an empty date
   const dpBox = (f, v) => { const at = ' data-dpv data-link="' + esc(v.link || '') + '" data-was="' + esc(v.value) + '" placeholder="' + esc(f.hint || f.type.name) + '" aria-label="' + esc(f.name) + '" maxlength="4000" autocomplete="off"' + (f.locked || v.fixed ? ' disabled' : '');

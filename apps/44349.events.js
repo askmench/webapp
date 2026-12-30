@@ -8,7 +8,7 @@
 //             to Google first and is read back from there, so Mench never shows an event Google does not hold. Only what they
 //             changed is sent. Google emails the guests only where they ask for it
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const Sx = require('../say');
 const often = require('../often');
 const { PmsError } = require('./43017');
@@ -57,7 +57,7 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
   async function open(me, tag) {
     if (tag) {
       const e = await read(me, tag); if (!e) throw new Say(Sx('SayThatEventIsNotOnACalendarYouCanOpen', "That event is not on a calendar you can open"));
-      const { conn, id, ...said } = e, edit = await may(me, conn), zone = edit ? await pms.clientFor(conn.id).then(c => c.zone()).catch(() => '') : '';      // (Google not answering is no reason not to show what the ledger holds)
+      const { conn, id, ...said } = e, edit = await may(me, conn), zone = edit ? await pms.clientFor(conn.id).then(c => c.zone()).catch(() => '') : '';      // (Google not answering is no reason not to show what Mench holds)
       return { ok: true, ...said, zone, edit, series: /_\d{8}(T\d{6}Z)?$/.test(id) || undefined };
     }
     const to = []; let why = null;                           // a connection that is not signed in, or not answering, is left out, and says why where it is the only one
@@ -67,7 +67,7 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
   const mayChange = often(() => HOUR.events, { now });                      // changes an hour for one member
   const once = id => { if (!mayChange(id)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later")); };
   const gone = c => (c && c.kind === 'missing') || (c && c.ev && c.ev.status === 'cancelled');
-  // What is saved goes to Google: a new event whole, of one it holds only what the member changed. Then it is read back from there onto the ledger
+  // What is saved goes to Google: a new event whole, of one it holds only what the member changed. Then it is read back from there onto Mench
   async function save(me, body) {
     const g = Object.fromEntries(['title', 'start', 'end', 'place', 'words', 'guests'].filter(k => body[k] !== undefined).map(k => [k, String(body[k])])), tell = body.tell === true; let c, x;
     if (body.event) {

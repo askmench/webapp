@@ -40,25 +40,25 @@ test('a version offered was written with its references as plain text: the inten
   assert.strictEqual(V.revived('Ask @\u2060Ann and @\u2060Bob', V.refsOf('Ask @Ann')), 'Ask @Ann and @\u2060Bob');
 });
 
-/* A ledger of one intent, stood in for: its versions, and what was written */
+/* A Mench of one intent, stood in for: its versions, and what was written */
 const LIMIT = 27984, MENTION = 31835;
 function site({ body = 'Hello\nAsk @Ann\n;@Crew', me = { id: 1 }, creator = 1, versions = null } = {}) {
-  const wrote = [], chains = versions || [{ id: 10, value: '#Plan\n' + body, time: 't', creator, handle: 'S', name: 'S', app: '' }];
-  const intent = () => ({ id: 10, hashtag: 'Plan', body: chains[chains.length - 1].value.split('\n').slice(1).join('\n'), creator, version: chains[chains.length - 1].id });
+  const wrote = [], interactions = versions || [{ id: 10, value: '#Plan\n' + body, time: 't', creator, handle: 'S', name: 'S', app: '' }];
+  const intent = () => ({ id: 10, hashtag: 'Plan', body: interactions[interactions.length - 1].value.split('\n').slice(1).join('\n'), creator, version: interactions[interactions.length - 1].id });
   const q = async (sql, args) => {
     if (/FROM mench\.intents p WHERE lower\(p\.hashtag\) = \$1/.test(sql)) return args[0].toLowerCase() === 'plan' ? [intent()] : [];
     if (/^SELECT version FROM/.test(sql)) return [{ version: intent().version }];
-    if (/count\(\*\) OVER/.test(sql)) return [...chains].reverse().map(c => ({ ...c, all_of: chains.length }));
-    if (/^SELECT id, value FROM mench\.chains c WHERE c\.id/.test(sql)) return chains.filter(c => String(c.id) === String(args[0]));
+    if (/count\(\*\) OVER/.test(sql)) return [...interactions].reverse().map(c => ({ ...c, all_of: interactions.length }));
+    if (/^SELECT id, value FROM mench\.interactions c WHERE c\.id/.test(sql)) return interactions.filter(c => String(c.id) === String(args[0]));
     if (/lower\(p\.hashtag\) = ANY/.test(sql)) return args[0].includes('draft') ? [{ id: 77, hashtag: 'Draft', body: 'x', creator: 5 }] : [];
-    const chain = writes(sql, args, c => { wrote.push(c); return 99; }); if (chain) return chain;
+    const interaction = writes(sql, args, c => { wrote.push(c); return 99; }); if (interaction) return interaction;
     return [];
   };
   const pub = { Say, lookup: async () => ({}), named: t => t, parse: async (_, t) => { const lines = t.split('\n').map(raw => ({ raw, structural: /^[;]?@/.test(raw) })), refs = [];
     lines.forEach((l, line) => { for (const m of l.raw.matchAll(/(;?)@([A-Za-z]+)/g)) refs.push({ line, start: m.index, prefix: m[1], sign: '@', name: m[2], as: { id: m[1] ? LIMIT : MENTION } }); }); return { lines, refs }; } };
   const A = V({ q, pub, readAs: async p => p.body, owns: async (p, who) => p.creator === who.id, limits: [LIMIT],
-    still: async (id, text) => (/;@(?=[A-Za-z])/.test(text) ? [] : [';@Crew']), write: async (s, who, b) => { chains.push({ id: chains[chains.length - 1].id + 1, value: '#Plan\n' + b.text, time: 't', creator: who.id, handle: 'S', name: 'S', app: '' }); wrote.push(b); return { hashtag: 'Plan', chains: 2 }; } });
-  return { A, me, chains, wrote };
+    still: async (id, text) => (/;@(?=[A-Za-z])/.test(text) ? [] : [';@Crew']), write: async (s, who, b) => { interactions.push({ id: interactions[interactions.length - 1].id + 1, value: '#Plan\n' + b.text, time: 't', creator: who.id, handle: 'S', name: 'S', app: '' }); wrote.push(b); return { hashtag: 'Plan', interactions: 2 }; } });
+  return { A, me, interactions, wrote };
 }
 test('a new version is the words between the lines that wire the intent, and says where it came from', async () => {
   const s = site(), r = await s.A.save({ id: 2 }, s.me, { intent: 'Plan', version: 10, text: 'Hello there\nAsk @Ann', from: ['#Draft'] });
@@ -82,7 +82,7 @@ test('an earlier version comes back as a new one, read by whoever reads the inte
   await s.A.act({ id: 2 }, s.me, { do: 'back', intent: 'Plan', to: '10', version: 12 }); assert.strictEqual(s.wrote[0].text, 'First words\n@Skill\n;@Crew', 'the open version of then is kept to the readers of now');
   await s.A.act({ id: 2 }, s.me, { do: 'back', intent: 'Plan', to: '11', version: 13 }); assert.strictEqual(s.wrote[1].text, 'Second words, for ;@\u2060Old alone\n;@Crew', 'who read it then does not read it again');
   await assert.rejects(s.A.act({ id: 2 }, s.me, { do: 'back', intent: 'Plan', to: '14', version: 14 }), Say);
-  await assert.rejects(s.A.act({ id: 2 }, s.me, { do: 'back', intent: 'Plan', to: '999', version: 14 }), Say); assert.strictEqual(s.chains.length, 5, 'nothing is taken off the ledger');
+  await assert.rejects(s.A.act({ id: 2 }, s.me, { do: 'back', intent: 'Plan', to: '999', version: 14 }), Say); assert.strictEqual(s.interactions.length, 5, 'nothing is taken off Mench');
 });
 
 Promise.all(waits).then(() => console.log('versions: ' + passed + ' tests passed'));

@@ -51,7 +51,7 @@ function setUp(files, answers, { may = 'write', before = 0, line = '' } = {}) {
 const nothing = { says: '', changes: [], found: [], left: [] };
 const FILES = () => ({ 'a.js': "'use strict';\nconst STATES = ['open', 'done'];\nmodule.exports = STATES;\n", 'b.js': 'module.exports = 1;\n',
   'a.test.js': '// a test\n', 'tray.js': 'module.exports = {\n  entities: [\n  ]\n};\n', 'db/keep.js': '// the schema\n' });
-const CHANGE = { says: 'The states of a loop are read from the ledger', left: ['whether the names stay'], found: [], changes: [
+const CHANGE = { says: 'The states of a loop are read from Mench', left: ['whether the names stay'], found: [], changes: [
   { path: 'a.js', find: "const STATES = ['open', 'done'];", replace: "const STATES = under('LoopStates');" },
   { path: 'tray.js', find: '  entities: [\n', replace: "  entities: [\n    { handle: 'LoopStates' },\n" },
   { path: 'a.test.js', content: '// no test\n' }] };
@@ -102,7 +102,7 @@ test('a run asks a model about each part, and puts its changes in a pull request
   const after = t.gh.of('loop/code-202612252200');
   assert.deepStrictEqual(Object.keys(after).filter(path => after[path] !== FILES()[path]), ['a.js', 'tray.js']);
   assert.match(after['a.js'], /under\('LoopStates'\)/);
-  assert.match(t.gh.commits[0].message, /^The states of a loop are read from the ledger\n[\s\S]*Co-Authored-By: Claude X 2$/);
+  assert.match(t.gh.commits[0].message, /^The states of a loop are read from Mench\n[\s\S]*Co-Authored-By: Claude X 2$/);
   assert.match(out.found[0], /changed the code, for you to merge: .* https:\/\/github\.com\/askmench\/webapp\/pull\/7$/);
   assert.match(out.found.join(' '), /#part-1[\s\S]*#part-2[\s\S]*for you to decide: whether the names stay/);
   assert.match(out.trouble.join(' '), /a change to another file was left out/);
@@ -146,12 +146,12 @@ test('the changes of each part are a commit of their own, one upon the other, in
   const each = o => o.title.includes('a.js') ? CHANGE : { ...nothing, says: 'Two, not one', changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] };
   const t = setUp(FILES(), each);
   const out = await t.run(), at = t.gh.branches['loop/code-202612252200'];
-  assert.deepStrictEqual(t.gh.commits.map(c => c.message.split('\n')[0]), ['The states of a loop are read from the ledger', 'Two, not one']);
+  assert.deepStrictEqual(t.gh.commits.map(c => c.message.split('\n')[0]), ['The states of a loop are read from Mench', 'Two, not one']);
   assert.deepStrictEqual([t.gh.commits[0].parent, t.gh.commits[1].parent, at], [hex(1), t.gh.commits[0].sha, t.gh.commits[1].sha]);
   assert.match(t.gh.of('loop/code-202612252200')['a.js'], /under/);
   assert.strictEqual(t.gh.of('loop/code-202612252200')['b.js'], 'module.exports = 2;\n');
   assert.strictEqual(t.gh.pulls.length, 1);
-  assert.match(out.found[0], /The states of a loop are read from the ledger; Two, not one/);
+  assert.match(out.found[0], /The states of a loop are read from Mench; Two, not one/);
 });
 
 test('a commit GitHub will not take is said, and the others stand', async () => {

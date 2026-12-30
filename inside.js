@@ -11,7 +11,7 @@
                                Five of them, and how many more there are
      a walk (@Start)           its steps are not shown before it is begun, only how many there are. Its writer can open them
 
-   On the ledger it is @IntentsInside: each place stands under it and holds the choice that counts there, @IntentsOpen or
+   On Mench it is @IntentsInside: each place stands under it and holds the choice that counts there, @IntentsOpen or
    @IntentsClosed. An intent that references one of the two says so for itself wherever it is read, a walk too; of both, the last one
    written holds. A press opens or closes one for its reader alone, for as long as the page is open: nothing is written.
 
@@ -19,19 +19,19 @@
    (=#) and a limit (:#) are not that, and a poll's intents are its options. An intent a reader may not open comes with its
    hashtag alone. What the page does with this is embedBlock and rich in page/intents.js. What Mench is, in full:
    https://mench.com/about */
-const mench = require('./ledger'); const { may } = require('./rights');
-const ledgerOrder = require('./ledgerorder');
+const mench = require('./interactions'); const { may } = require('./rights');
+const listOrder = require('./listorder');
 const N = Number, BORN = { open: 'notesopen', closed: 'notesclosed' };
 // how many intents show as lines where an intent is passed by; how many open ones of one intent a list sends, and how many of all its intents; and the most of any intent on its own page
 const MOST = require('./numbers')({ lines: 'IntentsShownAsLines', open: 'IntentsShownOpen', all: 'IntentsInsideAList', page: 'IntentsInsideOnAPage' });
-const PLAIN = { page: 'open', only: 'open', else: 'closed' };      // where the ledger does not say
+const PLAIN = { page: 'open', only: 'open', else: 'closed' };      // where Mench does not say
 
-/** The rule as the ledger holds it, from the menus (menus.js, NotesInside): { page, only, else }, each 'open' or 'closed'. @param {any} tree */
+/** The rule as Mench holds it, from the menus (menus.js, NotesInside): { page, only, else }, each 'open' or 'closed'. @param {any} tree */
 const ruleOf = tree => { const at = { ...PLAIN }; for (const p of ((tree || {}).notesinside || {}).kids || []) { const c = (p.kids || []).find(k => k.key === 'open' || k.key === 'closed'); if (c && p.key in at) at[p.key] = c.key; } return at; };
 /** How the intents inside one intent show: 'open', 'closed' (a line each) or 'steps'. said: what its writer says of it; starts: it begins a walk. */
 const howOf = (place, { said = '', starts = false } = {}, rule = PLAIN) => said || (starts ? 'steps' : rule[place] || rule.else);
 
-/* The part that reads the ledger, handed what it needs (server.js):
+/* The part that reads Mench, handed what it needs (server.js):
      q, pub, legend      a read, the names, and the menus
      idsOf               an entity by the handle it was born with
      T, LIMITS, OPEN, CARD, present, readFor, reader             what a card is made of, and who reads it
@@ -53,7 +53,7 @@ module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, present, readF
   async function of(rows, place, at, deep = 0) {
     const out = new Map(), ids = rows.map(r => r.id); if (!ids.length) return out;
     const rule = ruleOf((await legend()).tree), me = reader(), whole = place !== 'only' && place !== 'else', each = new Map();
-    for (const l of await mench.links(q, { intent_in: ids, type: T.next, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE, if: 'l.intent_out <> l.intent_in' }, 'l.intent_in, l.intent_out', `l.intent_in, ${ledgerOrder.LEADS('l')}`)) {
+    for (const l of await mench.links(q, { intent_in: ids, type: T.next, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE, if: 'l.intent_out <> l.intent_in' }, 'l.intent_in, l.intent_out', `l.intent_in, ${listOrder.LEADS('l')}`)) {
       const k = String(l.intent_in), list = each.get(k) || []; if (!list.includes(String(l.intent_out))) list.push(String(l.intent_out)); each.set(k, list); }
     const open = new Set(), lines = new Set();
     for (const r of rows) {

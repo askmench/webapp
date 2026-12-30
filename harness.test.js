@@ -1,4 +1,4 @@
-// The harness (harness.js): what it asks the ledger to hold, and what an answer says of a choice made for its member
+// The harness (harness.js): what it asks Mench to hold, and what an answer says of a choice made for its member
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const harness = require('./harness');
@@ -6,7 +6,7 @@ require('./skills').stub();
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-test('what a rule says: which word, which rule by its ledger name, and never a reference of its own', () => {
+test('what a rule says: which word, which rule by its Mench name, and never a reference of its own', () => {
   assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the intent, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such an intent is sent to no AI model.');
   assert.strictEqual(harness.capSays('Claude Fable 5.2', 0.0281, 0.02, 'AI Budget for One Answer'), 'Not asked of Claude Fable 5.2: this answer is taken to cost about US$0.028, more than the US$0.020 that AI Budget for One Answer in your profile allows for one answer.');
   assert.strictEqual(harness.capNoneSays(0.000001, 0.000312, 'AI Budget for One Answer'), 'Not asked: the lowest cost model your keys offer is taken to cost about US$0.00031 for this answer, more than the US$0.000001 that AI Budget for One Answer in your profile allows for one answer.'.replace('US$0.000001', harness.money(0.000001)));

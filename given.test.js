@@ -10,7 +10,7 @@ test('a task its writer gives themselves says the work is theirs, and does not n
   assert.strictEqual(given.own('Call\n_@shervin', me), 'Call\n+@shervin', 'however the handle is typed');
   assert.strictEqual(given.own('Call\n_@42', me), 'Call\n+@42', 'and by its number');
   assert.strictEqual(given.own('Ask _@Shervin first', me), 'Ask +@Shervin first', 'inside a sentence');
-  assert.strictEqual(given.own('Call\n_@Shervin', { ...me, mark: '|@' }), 'Call\n|@Shervin', 'with the mark the ledger has for it today');
+  assert.strictEqual(given.own('Call\n_@Shervin', { ...me, mark: '|@' }), 'Call\n|@Shervin', 'with the mark Mench has for it today');
 });
 test('anywhere else the line goes: the writer of an intent is its admin already', () => {
   assert.strictEqual(given.own('A thought\n_@Shervin\n@Books', { ...me, task: false }), 'A thought\n@Books');

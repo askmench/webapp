@@ -4,7 +4,7 @@
    asks what it references (@NumberAnswer), says what the answer is added to (+@Reimbursement), and leads to the next (saidapp.js says all that a step can say). So a question is said anew, left out or put elsewhere by whoever
    may change that intent; and the first one says whose form it is, ;@SuperhostCanada, as any intent says who reads it. Two trees can be forms of one app: one for each country, with the same steps under both.
 
-   An app that is said on the ledger (saidapp.js) names its form behind @AppForm. One with code of its own says in apps/<its id>.forms.js what its page sends with it, by what the first intent references, each by the handle that
+   An app that is said on Mench (saidapp.js) names its form behind @AppForm. One with code of its own says in apps/<its id>.forms.js what its page sends with it, by what the first intent references, each by the handle that
    was born with:
 
      Expenses: { to: 'expenses',                 where it is sent (/api/expenses)
@@ -28,7 +28,7 @@
 
    It is filled in at two places and sent to one: on the page of its app, all of it at once, and walked on Mench, one intent at a time (apps/44328.page.js). There nothing is written while somebody goes through it: at its
    end everything is shown once more, and sent. The page of the app asks in the words of the first of its trees that its reader may read (says), and in the site's own where there is none. */
-const fs = require('fs'), path = require('path'), mench = require('./ledger'), ID = require('./ids'), { births } = require('./menus');
+const fs = require('fs'), path = require('path'), mench = require('./interactions'), ID = require('./ids'), { births } = require('./menus');
 const N = Number, KEPT = 15000, WAITS = 4000, KINDS = ['text', 'number', 'date', 'url', 'file'];
 const CODED = Object.assign({}, ...fs.readdirSync(path.join(__dirname, 'apps')).filter(f => /^\d+\.forms\.js$/.test(f)).map(f => require('./apps/' + f)));
 const spot = at => (Array.isArray(at) ? Object.values(births(at[0])) : KINDS.includes(at) ? [] : [at]);      // the entities and the intents a part of it is told by

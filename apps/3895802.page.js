@@ -1,11 +1,11 @@
   /* All Models, the index: every model on Mench in one table, ranked by total score, open to everyone. What is known of each
-     is read from the ledger (apps/3895802.js); Artificial Analysis and Arena are named as the sources. An administrator
+     is read from Mench (apps/3895802.js); Artificial Analysis and Arena are named as the sources. An administrator
      connects the Artificial Analysis key here, and can have the sources read again. */
   const am = { sort: 'score', dir: -1, maker: '', data: null };
   // Artificial Analysis's three: "the intelligence score, the time per task score, the cost per task score ... Indicate that
   // it's a reference to that website": each column says so, and the sources below it
   const AM_AA = { iq: 1, tpt: 1, cpt: 1 };
-  // the columns are the ledger's (@ModelsColumns, menus.js), in the order of its followers, each under its own name
+  // the columns are Mench's (@ModelsColumns, menus.js), in the order of its followers, each under its own name
   const amMoney = v => v === null || v === undefined ? '–' : '$' + (v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
   // a model's price: $0 / $0 while it is free, with an asterisk where the free period has an end, which resting on it
   // tells, and the price after it; dashes where the price is not known

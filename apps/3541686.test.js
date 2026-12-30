@@ -1,5 +1,5 @@
 // Tests for apps/3541686.js: how an intent of a thread is read back, and who may say a conversation is done. Run: node apps/3541686.test.js
-// (What the ledger holds of a thread, and Messages reading it, are checked against a database: e2e-k.)
+// (What Mench holds of a thread, and Messages reading it, are checked against a database: e2e-k.)
 'use strict';
 const assert = require('assert');
 const pub = require('../publish');
@@ -37,7 +37,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const asked = [], inbox = inboxOf({ q: async sql => { asked.push(sql); return []; }, pool: null, pub, engine: { ids: async () => ({ ready: true, done: 1 }) }, pms: { readable: async () => [] } });
     await assert.rejects(() => inbox.mark({ id: 1 }, null, { thread: 'Sabc' }), pub.Say);
     await assert.rejects(() => inbox.mark({ id: 1 }, { id: 5, viaKey: true, scope: 'admin' }, { thread: 'Sabc' }), e => e instanceof pub.Say && /API key/.test(e.message));
-    assert.strictEqual(asked.length, 0);                        // refused before the ledger is asked anything
+    assert.strictEqual(asked.length, 0);                        // refused before Mench is asked anything
     await assert.rejects(() => inbox.mark({ id: 1 }, { id: 5 }, { thread: '' }), pub.Say);
     // one who reads no connection reads no thread: the conversation is not theirs to mark
     await assert.rejects(() => inbox.mark({ id: 1 }, { id: 5 }, { thread: 'Sabc' }), e => e instanceof pub.Say && /not one you read/.test(e.message));

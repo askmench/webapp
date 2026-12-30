@@ -15,7 +15,7 @@
 
    Work the server does by itself (@JobPictures, server.js), some at a time. One that cannot be read (taken down there, too large, of a kind no browser shows) is left as it is and
    counted. */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const Sx = require('./say');
 const born = require('./born'), entities = require('./entities'), handover = require('./handover'), together = require('./together');
 const { ENTITY, BACKGROUND, IMAGE, INCLUDE, MENTION } = require('./ids');
@@ -43,7 +43,7 @@ module.exports = ({ pool, q, media, site, base, log = () => {} }) => {
   async function squares() {
     if (!more) return [];
     const rows = await q(`SELECT u.id, u.cover, split_part(cut.value, E'\\n', 2) AS cut FROM mench.entities u JOIN mench.links l ON l.entity_out = u.id AND l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL
-        JOIN mench.chains now ON now.id = u.version AND now.creator = $7 JOIN mench.chains cut ON cut.id = now.voids AND split_part(cut.value, E'\\n', 2) LIKE $3
+        JOIN mench.interactions now ON now.id = u.version AND now.creator = $7 JOIN mench.interactions cut ON cut.id = now.replaces AND split_part(cut.value, E'\\n', 2) LIKE $3
         JOIN LATERAL (SELECT max(m.id) AS last FROM mench.links m WHERE m.entity_in = u.id AND m.type = $4 AND m.intent_in IS NOT NULL) s ON s.last IS NOT NULL
       WHERE u.id <> ALL($5::bigint[]) ORDER BY s.last DESC LIMIT $6`, [IMAGE, INCLUDE, '%' + CUT + '%', MENTION, [...none], MOST.turn, site]);      // (now.creator: the site copied it, and nobody gave it another picture since)
     more = rows.length > 0; return rows.map(r => ({ id: N(r.id), cover: String(r.cover), from: String(r.cut).replace(CUT, '/image/upload/c_limit,h_' + MOST.whole + ',w_' + MOST.whole + ',q_auto/') }));
@@ -59,9 +59,9 @@ module.exports = ({ pool, q, media, site, base, log = () => {} }) => {
     const ids = [...rows, ...cuts].filter(r => now.has(r.cover)).map(r => N(r.id)); let n = 0;
     for (let i = 0; i < ids.length; i += IN_ONE_CHANGE) n += await together(pool, async run => { let some = 0;      // (read again under the lock: one somebody changed meanwhile keeps what they gave it)
       for (const u of await mench.entities(run, { id: ids.slice(i, i + IN_ONE_CHANGE) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`, 'id')) { const kept = now.get(u.cover); if (!kept) continue;
-        await mench.write(run, site, site, ENTITY, { entity_in: u.id, value: mench.entityOf({ ...u, cover: kept }), voids: u.version }); some++; }
+        await mench.write(run, site, site, ENTITY, { entity_in: u.id, value: mench.entityOf({ ...u, cover: kept }), replaces: u.version }); some++; }
       return some; });
-    for (const l of links.filter(x => now.has(x.value))) n += await together(pool, async run => { if (!(await mench.links(run, { id: l.id }, 'id')).length) return 0; await mench.write(run, site, site, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, num: l.num, value: now.get(l.value), voids: l.id }); return 1; });
+    for (const l of links.filter(x => now.has(x.value))) n += await together(pool, async run => { if (!(await mench.links(run, { id: l.id }, 'id')).length) return 0; await mench.write(run, site, site, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, num: l.num, value: now.get(l.value), replaces: l.id }); return 1; });
     const [{ n: rest }] = await mench.entities(q, { cover: { match: at } }, 'count(*)::int AS n');
     if (left.size) log('[pictures] left as they are: ' + [...[...left].reduce((m, [url, why]) => m.set(hostOf(url) + ', ' + why, (m.get(hostOf(url) + ', ' + why) || 0) + 1), new Map())].map(([k, c]) => c + ' at ' + k).join('; '));
     return n || !rest ? Sx('SayPicturesAreKeptHereNowAndAreStillAtAnotherCo4o58', "{} pictures are kept here now, and {} are still at another company", n, rest) : '';

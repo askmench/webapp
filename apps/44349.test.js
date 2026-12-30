@@ -7,10 +7,10 @@ let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 (async () => {
-  const url = process.env.MENCH_TEST_PG; if (!url) return console.log('calendar: no MENCH_TEST_PG, nothing was tried on a ledger');
+  const url = process.env.MENCH_TEST_PG; if (!url) return console.log('calendar: no MENCH_TEST_PG, nothing was tried on a Mench');
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
-  await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.chains_id_seq', 50000)`);
+  await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.interactions_id_seq', 50000)`);
   const add = async (by, type, c = {}) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_id => $8) AS id`, [by, type, c.in ?? null, c.out ?? null, c.of ?? null, c.to ?? null, c.value ?? null, c.id ?? null]))[0].id);
   const entity = (handle, id) => add(1, ENTITY, { value: '@' + handle + '\n\n' + handle, id });
   for (const [handle, id, kind] of [['Mention', MENTION, MENTIONS], ['Reply', REPLY, IDEAS]]) { await entity(handle, id); await add(12274, INCLUDE, { in: kind, out: id }); }

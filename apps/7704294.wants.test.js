@@ -24,7 +24,7 @@ t('a fact stands in its place in a skill\'s words, one that says nothing is name
     { how: 'Hi Ana, a load is 10 dollars. Bags from (Bags From: not known for this home), in from 4 pm, {{balance_due}} due, {{other}}. Write to a@laundryprice.com or @Somebody.', missing: ['Bags From'] });
 });
 
-/* ---------- the ledger, as a small stand-in ---------- */
+/* ---------- Mench, as a small stand-in ---------- */
 class Say extends Error {}
 function world() {
   const links = [], entities = new Map([[21, 'GuestWants'], [22, 'AnswersWhatAGuestWants'], [23, 'SkillFacts'], [31, 'LaundryPrice'], [32, 'BagsFrom'], [500, 'Superhost'], [1, 'Shervin'], [66, 'Stranger'], [2738, 'MENCH']].map(([id, handle]) => [id, { id, handle, name: handle.replace(/([a-z])([A-Z])/g, '$1 $2') }]));
@@ -33,7 +33,7 @@ function world() {
   push(REPLY, { intent_in: 80, intent_out: 702 }); push(INCLUDE, { entity_in: 31, entity_out: 500, value: '$10' }); push(INCLUDE, { entity_in: 31, entity_out: 5, value: '$15' }); push(INCLUDE, { entity_in: 32, entity_out: 5, value: '9 am', creator: 66 });
   let next = 100;
   const q = async (sql, args) => {
-    const wrote = writes(sql, args, c => { if (c.voids) links.splice(links.findIndex(l => l.id === Number(c.voids)), 1); if (c.type !== 44395) links.push({ id: ++next, creator: c.by, ...c }); return next; }); if (wrote) return wrote;
+    const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => l.id === Number(c.replaces)), 1); if (c.type !== 44395) links.push({ id: ++next, creator: c.by, ...c }); return next; }); if (wrote) return wrote;
     if (/^SELECT p\.id, p\.version, p\.hashtag, p\.body, p\.creator FROM/.test(sql)) return [...intents.values()];
     if (/^SELECT intent_in, entity_in FROM/.test(sql)) return links.filter(l => l.type === ONLY);
     if (/^SELECT l\.intent_in, l\.intent_out FROM/.test(sql)) return links.filter(l => l.type === NEXT && args.some(a => Array.isArray(a) && a.includes(l.intent_out)) && args.some(a => Array.isArray(a) && a.includes(l.creator)));

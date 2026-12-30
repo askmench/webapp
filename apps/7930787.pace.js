@@ -1,4 +1,4 @@
-// App 7930787 on mench.com: Pace Report (@PaceReport). Its arithmetic: nights, and nothing of the ledger. What Mench is, in full: https://mench.com/about
+// App 7930787 on mench.com: Pace Report (@PaceReport). Its arithmetic: nights, and nothing of Mench. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A day is a number here (dayNo), and a night the day it begins on.
 

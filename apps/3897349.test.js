@@ -1,5 +1,5 @@
 'use strict';
-// The Feed on a real ledger: what For You and Trending leave out, and which hashtags are said to be referenced most
+// The Feed on a real database: what For You and Trending leave out, and which hashtags are said to be referenced most
 const test = require('node:test'), assert = require('node:assert'), ID = require('../ids');
 if (process.env.MENCH_TEST_PG) test('an intent the site works by, a task, and what is kept to a few show in neither list, nor in a number', () => whole(process.env.MENCH_TEST_PG));
 else test('tested without a database', () => {});

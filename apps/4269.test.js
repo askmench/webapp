@@ -6,8 +6,8 @@ const key = crypto.randomBytes(32), EMAIL = 3288, PHONE = 4783, site = { id: 1, 
 const MEMBERS = [{ id: 7, field: EMAIL, text: 'ana@example.com' }, { id: 8, field: EMAIL, text: 'ben@example.com' }];
 // one server: every one of them has the site key, and a memory of its own. mail: what it would have emailed
 function server(mail = [], q = async () => []) {
-  return { mail, ...require('./4269')({ ACTIVE: 1, ADMINS: new Set(), ANIMALS: 2, DEV: false, EMAIL, GUEST: 3, HOME: { id: 1 }, LEDGER: {}, PHONE, UNTIL_BACK: 4, ENTITY_CHAIN: 5, beat: {}, contactOf: async id => MEMBERS.find(m => m.id === id).text,
-    findMember: async t => MEMBERS.find(m => m.text === String(t).trim().toLowerCase()) || null, freeHandle: async () => 'x', ledgerAdmins: async () => [], legend: async () => ({ codeSeconds: 600, words: {} }), memberBy: async () => null, members: async () => [1], oneLine: t => String(t).trim(),
+  return { mail, ...require('./4269')({ ACTIVE: 1, ADMINS: new Set(), ANIMALS: 2, DEV: false, EMAIL, GUEST: 3, HOME: { id: 1 }, LEGEND: {}, PHONE, UNTIL_BACK: 4, ENTITY_KIND: 5, beat: {}, contactOf: async id => MEMBERS.find(m => m.id === id).text,
+    findMember: async t => MEMBERS.find(m => m.text === String(t).trim().toLowerCase()) || null, freeHandle: async () => 'x', adminsOnMench: async () => [], legend: async () => ({ codeSeconds: 600, words: {} }), memberBy: async () => null, members: async () => [1], oneLine: t => String(t).trim(),
     pool: null, q, quiet: String, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); }, log: () => {},
     session: { begin: async (id, s) => 'mench_session=' + id + ' on ' + s.id, known: async id => 'mench_known=' + id, knows: async (req, id) => !!req && req.headers.cookie === 'mench_known=' + id, everywhere: async () => true },
     sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, textsVia: async () => null, reach: { textFails: async () => false, never: async () => '', textHeld: async () => false } }) };
@@ -41,7 +41,7 @@ const at = async (work, was = Date.now) => { let more = 0; Date.now = () => was(
     const a = server(), all = []; for (const contact of ['ana@example.com', 'new@example.com', 'no address']) all.push(await ask(a, contact, '9.9.9.9'));
     for (const r of all) assert.deepStrictEqual([Object.keys(r), r.ok, r.ticket.length], [['ok', 'ticket'], true, 57]); assert.strictEqual(a.mail.length, 2);
   });
-  await test('a text goes to somebody new in any country, a few an hour; and where the ledger says so, to the countries it lists alone, and never to a number that begins as it says', async () => {
+  await test('a text goes to somebody new in any country, a few an hour; and where Mench says so, to the countries it lists alone, and never to a number that begins as it says', async () => {
     const byText = async (s, contact) => { const n = s.mail.length; assert.ok((await s.loginStart(site, { contact, by: 'text' }, '1.2.3.' + s.mail.length)).ok, 'whoever asks is told nothing of it'); return s.mail.length > n; };
     // the two lists, each with the values of what stands in it
     const lists = said => async (sql, p = []) => (/AS live/.test(sql) ? Object.keys(said).map((h, i) => ({ id: String(50 + i), born: h.toLowerCase(), live: true })).filter(r => p[0].includes('@' + r.born)) : /^SELECT l\.value/.test(sql.trim()) ? (Object.values(said)[p.map(Number).find(x => x >= 50 && x < 60) - 50] || []).map(value => ({ value })) : []);

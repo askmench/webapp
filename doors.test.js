@@ -52,16 +52,16 @@ const readAt = new Function('READS', 'Sx', 'onSite', 'appShut', 'appAt', at('asy
 
   // every entity the page names, by the handle it was born with, is sent to it: among WORDS, or as a menu. One that is not shows that
   // handle for a name, and an app of it is not found at the handle it wears today
-  const { MENUS, BARS, ROOTS } = require('./menus'), sent = new Set([...Object.keys(new Function('ID', at('const WORDS = {', '\n// The fields of a chain') + '\nreturn WORDS;')(require('./ids'))), ...Object.keys(MENUS), ...ROOTS, ...Object.keys(BARS), ...Object.values(BARS).flat()].map(h => h.toLowerCase()));
+  const { MENUS, BARS, ROOTS } = require('./menus'), sent = new Set([...Object.keys(new Function('ID', at('const WORDS = {', '\n// The fields of an interaction') + '\nreturn WORDS;')(require('./ids'))), ...Object.keys(MENUS), ...ROOTS, ...Object.keys(BARS), ...Object.values(BARS).flat()].map(h => h.toLowerCase()));
   const named = [...page.matchAll(/\b(?:H|W|pic|word)\('([A-Za-z][A-Za-z0-9]*)'/g), ...['APP_VIEWS', 'PAGE_APPS', 'RULE'].flatMap(t => [...new RegExp('const ' + t + ' = \\{([^}]*)\\}').exec(page)[1].matchAll(/: '([A-Za-z0-9]+)'/g)])].map(m => m[1]);
   assert.ok(named.length > 500); assert.deepStrictEqual([...new Set(named)].filter(h => !sent.has(h.toLowerCase())), [], 'the page names an entity the server does not send: add it to WORDS, server.js');
   
 
-// (`app` is any app whose page is said on the ledger, each by its own name behind it: appAt.) The app each address is the doing of (DOING, server.js): closed with its app, or kept to whoever was given it. Those that are no single app's are named here, so a new address is one or the other
+// (`app` is any app whose page is said on Mench, each by its own name behind it: appAt.) The app each address is the doing of (DOING, server.js): closed with its app, or kept to whoever was given it. Those that are no single app's are named here, so a new address is one or the other
 const drawn = new Set(require('./apps/6287')({ ai: {} }).drawn());
 const doing = new Function(at('const DOING = {', '\nconst appAt') + '\nreturn DOING;')(), appAt = p => doing[p] ?? doing[p.split('/')[0]];
 for (const [k, app] of Object.entries(doing)) assert.ok(!app || drawn.has(app), k + ' is said to be the doing of ' + app + ', and apps/6287.js draws no such app');
-const NONE = 'app logout login signup new order preview intents seen drafts naming shown act report react step discover website keep leftmenu manage ai pms connect pins spaces sendpreview context aiedit versions tolist me legend ledger chains apps forest menucounts widgets fonts timeline intent entity source tree search searchguide names glance peek mine points suggest handle formsettings writemenu readers agents apidocs gifs homes'.split(' ');
+const NONE = 'app logout login signup new order preview intents seen drafts naming shown act report react step discover website keep leftmenu manage ai pms connect pins spaces sendpreview context aiedit versions tolist me legend numbers interactions apps forest menucounts widgets fonts timeline intent entity source tree search searchguide names glance peek mine points suggest handle formsettings writemenu readers agents apidocs gifs homes'.split(' ');
 assert.deepStrictEqual([...all.keys(), ...reads.keys()].filter(p => appAt(p) === undefined && !NONE.includes(p.split('/')[0])).sort(), [], 'say in DOING (server.js) which app this is the doing of, or here that it is no single app\'s');
 console.log('doors: ' + all.size + ' addresses written to and ' + reads.size + ' read, each with whom it is for: 1 test passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -1,10 +1,10 @@
 // App 3541686 on mench.com: Messages (@Messages). What one entity did that concerns another: a task given, a reply, a payment, a follow.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* Nothing is written to make one of these. Each is the chain that did it, read from the ledger's history and not from what stands today: so a line stays where it is
+/* Nothing is written to make one of these. Each is the interaction that did it, read from Mench's history and not from what stands today: so a line stays where it is
    once it was read, and when what it says was taken back since, which it then says. Who may read the intent it is about is asked each time it is shown.
 
-   What it is called here, and which chain says it. Which of them make a conversation new, and which are only shown in it, two lists on the ledger say
+   What it is called here, and which interaction says it. Which of them make a conversation new, and which are only shown in it, two lists on Mench say
    (@ActionsThatCount, @ActionsOnlyShown): moving one from the one to the other is all it takes, and one that stands in neither is not shown
      task      gave them a task                      +@ or _@ (given.js) at an intent that references @todo
      sign      asks them to sign                     any other reference to them, where the intent asks for a signature
@@ -21,16 +21,16 @@
      loop      a loop of theirs did something        loopfail: could not do its work, where the run before could (apps/3904406.run.js)
      sides     a connection: a value they changed was changed at its app too, and they are asked which stands (3900164.both.js)
      erase     asked to be erased, and wrote for a space they run: what is still needed there is to be kept before that day (apps/7663199.erase.js)
-   A line is told by the first chain that made it (`firsts`): a name that only moved in its intent, and one a merge carried over, are written again under a new
+   A line is told by the first interaction that made it (`firsts`): a name that only moved in its intent, and one a merge carried over, are written again under a new
    number, and nobody is told of them twice. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
-const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, INCLUDES_ALL, LIKE, VOID, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, INCLUDES_ALL, LIKE, REMOVAL, LISTED_INTENT: LISTED } = require('../ids');
 const born = require('../born'), given = require('../given'), spaces = require('../spaces'), { ROLE } = spaces, { made } = require('../memory');
 // what a link said before in other words, and says again since: nothing happened that anybody is told of
-const anew = () => `EXISTS (SELECT 1 FROM mench.chains o WHERE o.id = c.voids AND o.entity_in = c.entity_in AND o.entity_out = c.entity_out AND ${ROLE.same('c.value', 'o.value')})`;
+const anew = () => `EXISTS (SELECT 1 FROM mench.interactions o WHERE o.id = c.replaces AND o.entity_in = c.entity_in AND o.entity_out = c.entity_out AND ${ROLE.same('c.value', 'o.value')})`;
 const harness = require('../harness'), { saysFor, wasPut, putOn, firstId } = require('../listed');      // an intent on a list: a task on that of its state
-const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../ledgerorder'), { losers } = require('./7663199.erase');
+const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../listorder'), { losers } = require('./7663199.erase');
 const N = Number, ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;      // a reference of an intent to an entity; a link between two entities
 const KEEP = 600000;                                          // how long what was read for a member is added to, before it is read whole again
@@ -41,51 +41,51 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
   const known = () => made('what Messages reads of what was done', async () => {
     const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'PMSChanges']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
-    const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.chains(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
+    const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.interactions(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
     return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint].map(N).filter(Boolean), kept: await under(at.aifeatures),
       since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, changes: N(at.pmschanges) || 0 };
   });
-  /** Which kinds count as new, and which are only shown, as the ledger lists them today */
+  /** Which kinds count as new, and which are only shown, as Mench lists them today */
   const levels = async () => { const of = async h => new Set((((await menu(h)) || {}).kids || []).map(x => x.key).filter(Boolean)); return { counts: await of('ActionsThatCount'), shows: await of('ActionsOnlyShown') }; };
 
-  /* What was done after a chain, one question for each way it is said. `$1` the member, `$2` that chain, `$3` who else: by them toward the member, or `mine`, by the
-     member toward them. With nobody named it is anybody else. Gives { id, kind, line: who wrote that chain, by, whom, intent, about, said, how: its type } */
+  /* What was done after an interaction, one question for each way it is said. `$1` the member, `$2` that interaction, `$3` who else: by them toward the member, or `mine`, by the
+     member toward them. With nobody named it is anybody else. Gives { id, kind, line: who wrote that interaction, by, whom, intent, about, said, how: its type } */
   function questions(k, { mine, named, run }) {
     const them = col => (named ? `${col} = ANY($3::bigint[])` : `(${col} <> $1 AND $3::bigint[] IS NULL)`), did = col => (mine ? `${col} = $1` : them(col)), to = col => (mine ? them(col) : `${col} = $1`), and = '\n        AND ';
     const gives = ids$(GIVES()), task = at => `EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = ${at} AND t.entity_in = ${k.todo} AND ${AT('t')})`, theirs = at => `EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = ${at} AND ${to('g.entity_in')} AND g.type = ANY(${gives}) AND ${AT('g')})`;
     const ask = (kind, { line = 'c.creator', by = 'c.creator', whom, intent = 'NULL', about = 'NULL', val = 'NULL' }, from, ...where) => `SELECT c.id, '${kind}' AS kind, ${line} AS line, ${by} AS by, ${whom} AS whom, ${intent}::bigint AS intent, ${about}::bigint AS about, ${val}::text AS said, c.type AS how FROM ${from} WHERE c.id > $2${and}${where.join(and)}`;
     const answer = `c.type = ANY(${ids$(ANSWERS)}) AND c.entity_in IS NULL AND c.entity_out IS NULL AND NOT coalesce(${WHEN('c')}, false)`;      // (a message a connection brought in answers the first of its thread, with the second it was sent)
     const out = [
-      ask('named', { by: 'p.creator', whom: 'c.entity_in', intent: 'c.intent_in' }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in', to('c.entity_in'), `c.type = ANY(${ids$(MARKS())})`, AT('c'), mine ? 'c.creator = $1' : `c.creator <> $1 AND (${them('c.creator')} OR ${them('p.creator')})`),
-      ask('reply', { line: 'r.creator', by: 'r.creator', whom: 'o.creator', intent: 'c.intent_in', about: 'c.intent_out' }, 'mench.intents o JOIN mench.chains c ON c.intent_out = o.id JOIN mench.intents r ON r.id = c.intent_in', to('o.creator'), answer, did('r.creator')),
-      ask('reply', { line: 'r.creator', by: 'r.creator', whom: 'o.whom', intent: 'c.intent_in', about: 'c.intent_out' }, `(SELECT DISTINCT g.intent_in AS id, g.entity_in AS whom FROM mench.links g WHERE ${to('g.entity_in')} AND g.type = ANY(${gives}) AND ${AT('g')} OFFSET 0) o JOIN mench.chains c ON c.intent_out = o.id JOIN mench.intents r ON r.id = c.intent_in`, answer, did('r.creator')),
-      ask('like', { by: 'c.entity_in', whom: 'o.creator', about: 'c.intent_out' }, 'mench.intents o JOIN mench.chains c ON c.intent_out = o.id', to('o.creator'), `c.type = ${LIKE} AND c.entity_out IS NULL AND c.intent_in IS NULL`, did('c.entity_in')),
-      ask('follow', { by: 'c.entity_out', whom: 'c.entity_in' }, 'mench.chains c', to('c.entity_in'), `c.type = ${FOLLOW} AND ${BARE('c')}`, did('c.entity_out')),
-      ask('paid', { by: 'c.entity_in', whom: 'p.creator', intent: 'c.intent_in', val: `split_part(c.value, E'\\n', 1)` }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in', to('p.creator'), `c.type = ${PAID} AND c.value ~ E'^[A-Z]{3} [0-9.]+\\nINV'`, did('c.entity_in')),      // (the earlier platform's payments name no invoice of PayPal's, and are not told)
-      ask('placed', { whom: 'c.entity_out', about: 'c.entity_in', val: 'c.value' }, 'mench.chains c', to('c.entity_out'), `c.type = ${INCLUDE} AND ${BARE('c')} AND ${ROLE.is('c.value', 'member', 'admin')} AND NOT ${anew()}`, did('c.creator'), `c.entity_in = ANY(${ids$(spaces.held().byId.keys())})`),
-      ask('left', { by: 'v.creator', whom: 'c.entity_out', about: 'c.entity_in' }, `mench.chains w JOIN mench.chains v ON v.voids = w.id AND v.type = ${VOID} JOIN LATERAL (SELECT v.id, v.creator, v.type, w.entity_out, w.entity_in) c ON true`, to('w.entity_out'), `w.type = ${INCLUDE} AND ${BARE('w')} AND ${ROLE.is('w.value', 'member', 'admin')}`, did('v.creator'), `w.entity_in = ANY(${ids$(spaces.held().byId.keys())})`)];
-    if (run.length || (mine && named)) out.push(ask('asks', { by: 'c.entity_out', whom: 'c.entity_in', about: 'c.entity_in' }, 'mench.chains c', mine ? 'c.entity_in = ANY($3::bigint[])' : `c.entity_in = ANY(${ids$(run)})`, `c.type = ${INCLUDE} AND ${BARE('c')} AND ${ROLE.is('c.value', 'join')} AND c.creator = c.entity_out AND NOT ${anew()}`, did('c.entity_out')));
-    if (run.length && k.erased) out.push(ask('erase', { line: 'c.entity_out', by: 'c.entity_out', whom: '$1::bigint', val: 'c.value' }, 'mench.chains c', `c.entity_in = ${k.erased} AND c.type = ${INCLUDE} AND ${BARE('c')} AND c.value ~ '@(${run.map(N).join('|')})( |$)'`, did('c.entity_out')));      // (the request names, after its day, the spaces that lose something)
+      ask('named', { by: 'p.creator', whom: 'c.entity_in', intent: 'c.intent_in' }, 'mench.interactions c JOIN mench.intents p ON p.id = c.intent_in', to('c.entity_in'), `c.type = ANY(${ids$(MARKS())})`, AT('c'), mine ? 'c.creator = $1' : `c.creator <> $1 AND (${them('c.creator')} OR ${them('p.creator')})`),
+      ask('reply', { line: 'r.creator', by: 'r.creator', whom: 'o.creator', intent: 'c.intent_in', about: 'c.intent_out' }, 'mench.intents o JOIN mench.interactions c ON c.intent_out = o.id JOIN mench.intents r ON r.id = c.intent_in', to('o.creator'), answer, did('r.creator')),
+      ask('reply', { line: 'r.creator', by: 'r.creator', whom: 'o.whom', intent: 'c.intent_in', about: 'c.intent_out' }, `(SELECT DISTINCT g.intent_in AS id, g.entity_in AS whom FROM mench.links g WHERE ${to('g.entity_in')} AND g.type = ANY(${gives}) AND ${AT('g')} OFFSET 0) o JOIN mench.interactions c ON c.intent_out = o.id JOIN mench.intents r ON r.id = c.intent_in`, answer, did('r.creator')),
+      ask('like', { by: 'c.entity_in', whom: 'o.creator', about: 'c.intent_out' }, 'mench.intents o JOIN mench.interactions c ON c.intent_out = o.id', to('o.creator'), `c.type = ${LIKE} AND c.entity_out IS NULL AND c.intent_in IS NULL`, did('c.entity_in')),
+      ask('follow', { by: 'c.entity_out', whom: 'c.entity_in' }, 'mench.interactions c', to('c.entity_in'), `c.type = ${FOLLOW} AND ${BARE('c')}`, did('c.entity_out')),
+      ask('paid', { by: 'c.entity_in', whom: 'p.creator', intent: 'c.intent_in', val: `split_part(c.value, E'\\n', 1)` }, 'mench.interactions c JOIN mench.intents p ON p.id = c.intent_in', to('p.creator'), `c.type = ${PAID} AND c.value ~ E'^[A-Z]{3} [0-9.]+\\nINV'`, did('c.entity_in')),      // (the earlier platform's payments name no invoice of PayPal's, and are not told)
+      ask('placed', { whom: 'c.entity_out', about: 'c.entity_in', val: 'c.value' }, 'mench.interactions c', to('c.entity_out'), `c.type = ${INCLUDE} AND ${BARE('c')} AND ${ROLE.is('c.value', 'member', 'admin')} AND NOT ${anew()}`, did('c.creator'), `c.entity_in = ANY(${ids$(spaces.held().byId.keys())})`),
+      ask('left', { by: 'v.creator', whom: 'c.entity_out', about: 'c.entity_in' }, `mench.interactions w JOIN mench.interactions v ON v.replaces = w.id AND v.type = ${REMOVAL} JOIN LATERAL (SELECT v.id, v.creator, v.type, w.entity_out, w.entity_in) c ON true`, to('w.entity_out'), `w.type = ${INCLUDE} AND ${BARE('w')} AND ${ROLE.is('w.value', 'member', 'admin')}`, did('v.creator'), `w.entity_in = ANY(${ids$(spaces.held().byId.keys())})`)];
+    if (run.length || (mine && named)) out.push(ask('asks', { by: 'c.entity_out', whom: 'c.entity_in', about: 'c.entity_in' }, 'mench.interactions c', mine ? 'c.entity_in = ANY($3::bigint[])' : `c.entity_in = ANY(${ids$(run)})`, `c.type = ${INCLUDE} AND ${BARE('c')} AND ${ROLE.is('c.value', 'join')} AND c.creator = c.entity_out AND NOT ${anew()}`, did('c.entity_out')));
+    if (run.length && k.erased) out.push(ask('erase', { line: 'c.entity_out', by: 'c.entity_out', whom: '$1::bigint', val: 'c.value' }, 'mench.interactions c', `c.entity_in = ${k.erased} AND c.type = ${INCLUDE} AND ${BARE('c')} AND c.value ~ '@(${run.map(N).join('|')})( |$)'`, did('c.entity_out')));      // (the request names, after its day, the spaces that lose something)
     // (the task that asks which of two values stands is on the list of changes for the thing, the connection it goes through its number: apps/3900164.changes.js)
-    if (k.changes && !mine && !named) out.push(ask('sides', { line: 'c.num', by: 'c.num', whom: '$1::bigint', intent: 'c.intent_in' }, 'mench.chains c', `c.type = ${LISTED} AND c.entity_out = ${k.changes} AND c.entity_in IS NOT NULL AND c.intent_in IS NOT NULL AND c.num IS NOT NULL AND c.creator = $1 AND $3::bigint[] IS NULL`));
-    if (k.todo && k.states.length) out.push(ask('state', { whom: 'p.creator', intent: 'c.intent_in', about: putOn('c') }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in', `${wasPut('c', ids$(k.states))} AND c.intent_out = c.intent_in`, did('c.creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`),
-      ask('handed', { whom: 'p.creator', intent: 'c.intent_in', about: 'c.entity_in' }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in', `c.type = ANY(${gives}) AND c.entity_in IS NOT NULL AND ${AT('c')}`, to('p.creator'), did('c.creator'), `NOT ${to('c.entity_in')} AND ${task('c.intent_in')}`, 'NOT EXISTS (SELECT 1 FROM mench.chains o WHERE o.id = c.voids AND o.entity_in = c.entity_in)'));
-    if (k.todo && k.due) out.push(ask('moved', { whom: 'p.creator', intent: 'c.intent_in', val: 'c.value' }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in JOIN mench.chains o ON o.id = c.voids AND o.entity_in = c.entity_in AND o.value IS DISTINCT FROM c.value', `c.entity_in = ${k.due} AND ${AT('c')} AND c.value ~ '^\\d{4}-\\d\\d-\\d\\d'`, did('c.creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`, task('c.intent_in')));
+    if (k.changes && !mine && !named) out.push(ask('sides', { line: 'c.num', by: 'c.num', whom: '$1::bigint', intent: 'c.intent_in' }, 'mench.interactions c', `c.type = ${LISTED} AND c.entity_out = ${k.changes} AND c.entity_in IS NOT NULL AND c.intent_in IS NOT NULL AND c.num IS NOT NULL AND c.creator = $1 AND $3::bigint[] IS NULL`));
+    if (k.todo && k.states.length) out.push(ask('state', { whom: 'p.creator', intent: 'c.intent_in', about: putOn('c') }, 'mench.interactions c JOIN mench.intents p ON p.id = c.intent_in', `${wasPut('c', ids$(k.states))} AND c.intent_out = c.intent_in`, did('c.creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`),
+      ask('handed', { whom: 'p.creator', intent: 'c.intent_in', about: 'c.entity_in' }, 'mench.interactions c JOIN mench.intents p ON p.id = c.intent_in', `c.type = ANY(${gives}) AND c.entity_in IS NOT NULL AND ${AT('c')}`, to('p.creator'), did('c.creator'), `NOT ${to('c.entity_in')} AND ${task('c.intent_in')}`, 'NOT EXISTS (SELECT 1 FROM mench.interactions o WHERE o.id = c.replaces AND o.entity_in = c.entity_in)'));
+    if (k.todo && k.due) out.push(ask('moved', { whom: 'p.creator', intent: 'c.intent_in', val: 'c.value' }, 'mench.interactions c JOIN mench.intents p ON p.id = c.intent_in JOIN mench.interactions o ON o.id = c.replaces AND o.entity_in = c.entity_in AND o.value IS DISTINCT FROM c.value', `c.entity_in = ${k.due} AND ${AT('c')} AND c.value ~ '^\\d{4}-\\d\\d-\\d\\d'`, did('c.creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`, task('c.intent_in')));
     return out;
   }
   /* The tasks in these spaces that nobody has: those somebody else put there and gave to nobody as they wrote them, one line each; and those whose last member stepped off or was taken off, a
-     line each time that happens. Every chain has a moment of its own, so what one change wrote is what the same writer wrote within a few seconds of it (`same`) */
+     line each time that happens. Every interaction has a moment of its own, so what one change wrote is what the same writer wrote within a few seconds of it (`same`) */
   const same = (a, b) => `${a}.creator = ${b}.creator AND ${a}.time < ${b}.time + interval '5 seconds'`;
   const freeOnes = (k, me, since, places) => { const gives = ids$(GIVES()), task = `t.entity_in = ${k.todo} AND ${AT('t')}`, holds = (a, by) => `${a}.intent_in = p.id AND ${a}.type = ANY(${gives}) AND ${a}.entity_in IS NOT NULL AND ${AT(a)}${by ? ' AND ' + by : ''}`;
     return !k.todo ? [] : Promise.all([places.length ? q(`SELECT DISTINCT ON (c.intent_in) c.id, 'free' AS kind, p.creator AS line, p.creator AS by, NULL::bigint AS whom, c.intent_in AS intent, c.entity_in AS about, NULL::text AS said, c.type AS how
-        FROM mench.links t JOIN mench.intents p ON p.id = t.intent_in JOIN mench.chains c ON c.intent_in = p.id AND c.entity_in = ANY($3::bigint[]) AND ${AT('c')} AND c.id > $2
-        WHERE ${task} AND p.creator <> $1 AND NOT EXISTS (SELECT 1 FROM mench.chains g JOIN mench.chains b ON b.id = p.id WHERE ${holds('g', same('g', 'b'))}) ORDER BY c.intent_in, c.id`, [me.id, since, places]) : [],
+        FROM mench.links t JOIN mench.intents p ON p.id = t.intent_in JOIN mench.interactions c ON c.intent_in = p.id AND c.entity_in = ANY($3::bigint[]) AND ${AT('c')} AND c.id > $2
+        WHERE ${task} AND p.creator <> $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions g JOIN mench.interactions b ON b.id = p.id WHERE ${holds('g', same('g', 'b'))}) ORDER BY c.intent_in, c.id`, [me.id, since, places]) : [],
       q(`SELECT v.id, 'free' AS kind, v.creator AS line, v.creator AS by, w.entity_in AS whom, p.id AS intent, s.entity_in AS about, 'off' AS said, w.type AS how
         FROM mench.links t JOIN mench.intents p ON p.id = t.intent_in LEFT JOIN LATERAL (SELECT l.entity_in FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY($3::bigint[]) AND ${AT('l')} ORDER BY l.id LIMIT 1) s ON true
-          JOIN mench.chains w ON ${holds('w')} JOIN mench.chains v ON v.voids = w.id AND v.type = ${VOID} AND v.id > $2 AND v.creator <> $1
+          JOIN mench.interactions w ON ${holds('w')} JOIN mench.interactions v ON v.replaces = w.id AND v.type = ${REMOVAL} AND v.id > $2 AND v.creator <> $1
         WHERE ${task} AND (s.entity_in IS NOT NULL OR p.creator = $1)
-          AND NOT EXISTS (SELECT 1 FROM mench.chains g WHERE ${holds('g', `(g.id < v.id OR ${same('g', 'v')})`)} AND NOT EXISTS (SELECT 1 FROM mench.chains z WHERE z.voids = g.id AND (z.id < v.id OR ${same('z', 'v')})))      -- (somebody else had it still, or was given it in the same change)
-          AND NOT EXISTS (SELECT 1 FROM mench.chains g JOIN mench.chains z ON z.voids = g.id AND z.type = ${VOID} AND z.id > v.id AND ${same('z', 'v')} WHERE ${holds('g')})      -- (of several who were taken off at once, the last)`, [me.id, since, places])]).then(x => x.flat()); };
+          AND NOT EXISTS (SELECT 1 FROM mench.interactions g WHERE ${holds('g', `(g.id < v.id OR ${same('g', 'v')})`)} AND NOT EXISTS (SELECT 1 FROM mench.interactions z WHERE z.replaces = g.id AND (z.id < v.id OR ${same('z', 'v')})))      -- (somebody else had it still, or was given it in the same change)
+          AND NOT EXISTS (SELECT 1 FROM mench.interactions g JOIN mench.interactions z ON z.replaces = g.id AND z.type = ${REMOVAL} AND z.id > v.id AND ${same('z', 'v')} WHERE ${holds('g')})      -- (of several who were taken off at once, the last)`, [me.id, since, places])]).then(x => x.flat()); };
 
   /* What decides how a line reads, of each of these intents: { by, refs: which of the entities that matter here it references, to: whom it is limited to with ;@, more: limited otherwise too,
      told: a message of a thread, choice: a part of a question, may: this member may read it } */
@@ -118,34 +118,34 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
       if (r.kind === 'state' && k.done.includes(r.about)) r.kind = 'closed';
       out.push(r);
     }
-    const first = await firsts(out.filter(r => r.kind !== 'moved').map(r => r.id)), told = [];      // (a date that moved is told by the chain that says it now: each says something the one before it did not)
+    const first = await firsts(out.filter(r => r.kind !== 'moved').map(r => r.id)), told = [];      // (a date that moved is told by the interaction that says it now: each says something the one before it did not)
     for (const r of out.map(r => ({ ...r, id: first.get(r.id) || r.id })).sort((a, b) => a.id - b.id)) {
       const once = ['task', 'sign', 'mention', 'reply', 'free'].includes(r.kind) && r.said !== 'off' ? (r.kind === 'task' ? 'task' : 'said') + r.intent + ':' + r.whom : r.kind + r.id; if (had.has(once)) continue; had.add(once);
       const { how, line, ...x } = r; told.push(x);
     }
     return told;
   }
-  // The first chain that made each of these: an edit that puts a line above a name writes that name's link again, and so does a merge with every link of the one it takes in (which is an entity
+  // The first interaction that made each of these: an edit that puts a line above a name writes that name's link again, and so does a merge with every link of the one it takes in (which is an entity
   // no more). A link that takes the place of one to somebody else is news
   async function firsts(list) {
-    return new Map((list.length ? await q(`WITH RECURSIVE back AS (SELECT c.id AS last, c.id, c.voids, c.intent_in, c.entity_in FROM mench.chains c WHERE c.id = ANY($1::bigint[]) AND c.voids IS NOT NULL AND c.type <> ${VOID} AND c.intent_in IS NOT NULL
-        UNION ALL SELECT b.last, c.id, c.voids, c.intent_in, c.entity_in FROM back b JOIN mench.chains c ON c.id = b.voids WHERE c.intent_in IS NOT DISTINCT FROM b.intent_in AND num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) > 1
+    return new Map((list.length ? await q(`WITH RECURSIVE back AS (SELECT c.id AS last, c.id, c.replaces, c.intent_in, c.entity_in FROM mench.interactions c WHERE c.id = ANY($1::bigint[]) AND c.replaces IS NOT NULL AND c.type <> ${REMOVAL} AND c.intent_in IS NOT NULL
+        UNION ALL SELECT b.last, c.id, c.replaces, c.intent_in, c.entity_in FROM back b JOIN mench.interactions c ON c.id = b.replaces WHERE c.intent_in IS NOT DISTINCT FROM b.intent_in AND num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) > 1
           AND (c.entity_in IS NOT DISTINCT FROM b.entity_in OR NOT EXISTS (SELECT 1 FROM mench.entities e WHERE e.id = c.entity_in)))
       SELECT last, min(id) AS first FROM back GROUP BY last`, [list]) : []).map(r => [N(r.last), N(r.first)]));
   }
 
-  /* Everything others did that concerns a member, the oldest first. What was read is kept, and only what the ledger holds since is read the next time; every ten minutes it is read whole again,
-     since who may read what changes too. (Chains are written one after another, so none before the newest one read is still to come) */
+  /* Everything others did that concerns a member, the oldest first. What was read is kept, and only what Mench holds since is read the next time; every ten minutes it is read whole again,
+     since who may read what changes too. (Interactions are written one after another, so none before the newest one read is still to come) */
   const held = new Map();
   async function toward(me) {
-    const [tip] = await mench.chains(q, {}, 'max(id) AS id'), upto = N(tip && tip.id), had = held.get(me.id), t = Date.now();
+    const [tip] = await mench.interactions(q, {}, 'max(id) AS id'), upto = N(tip && tip.id), had = held.get(me.id), t = Date.now();
     if (had && had.upto === upto && t - had.at < KEEP) return had.list;
     if (had && had.busy) return had.busy;
     const whole = !had || t - had.at >= KEEP, from = whole ? { at: t, upto: 0, list: [], had: new Set() } : had;
     const work = (async () => {
       const k = await known(), how = await spaces.of(me), run = [...how.runs].filter(id => !how.boss || how.in.has(id)), places = [...new Set([...how.in].flatMap(([id, role]) => [id, ...(role === 'admin' ? spaces.under(spaces.held(), id) : [])]))], since = from.upto;
       const read = await Promise.all([...questions(k, { mine: false, named: false, run }).map(sql => q(sql, [me.id, since, null])), freeOnes(k, me, since, places)]);
-      const own = [...(await stops(me)).filter(x => x.why !== 'gone' && x.first > since).map(x => ({ id: x.first, kind: 'trouble', by: x.app, said: x.why, times: x.times, name: x.name })), ...(k.missed ? await q(`SELECT min(${firstId('c')}) AS id, l.num AS by, ${harness.stopModel('l.value')} AS model FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${saysFor('l', '$2', '$1')} AND l.intent_in IS NULL AND ${harness.WHY.at('l.value', 'gone')} GROUP BY 2, 3 HAVING min(${firstId('c')}) > $3`, [me.id, k.missed, since]) : []).map(r => ({ id: N(r.id), kind: 'trouble', by: N(r.by), said: 'gone', name: r.model })),
+      const own = [...(await stops(me)).filter(x => x.why !== 'gone' && x.first > since).map(x => ({ id: x.first, kind: 'trouble', by: x.app, said: x.why, times: x.times, name: x.name })), ...(k.missed ? await q(`SELECT min(${firstId('c')}) AS id, l.num AS by, ${harness.stopModel('l.value')} AS model FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE ${saysFor('l', '$2', '$1')} AND l.intent_in IS NULL AND ${harness.WHY.at('l.value', 'gone')} GROUP BY 2, 3 HAVING min(${firstId('c')}) > $3`, [me.id, k.missed, since]) : []).map(r => ({ id: N(r.id), kind: 'trouble', by: N(r.by), said: 'gone', name: r.model })),
         ...(await runs(me, since))];
       const list = [...from.list, ...await settle(me, read.flat(), { had: from.had }), ...own.filter(x => !from.had.has(x.kind + x.id) && from.had.add(x.kind + x.id)).map(x => ({ whom: me.id, intent: 0, about: 0, ...x }))].sort((a, b) => a.id - b.id);
       held.delete(me.id); if (held.size >= 200) held.delete(held.keys().next().value); held.set(me.id, { at: from.at, upto, list, had: from.had });      // (whoever asked longest ago is forgotten first)
@@ -157,7 +157,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
   /** What a member did that concerns one of these entities, the oldest first. A space's: whom they placed in it, and that they asked to join */
   async function byMe(me, them) {
     const k = await known(), of = (await spaces.now()).byId, places = them.filter(id => of.has(id)), rows = (await Promise.all(questions(k, { mine: true, named: true, run: [] }).map(sql => q(sql, [me.id, 0, them])))).flat();
-    if (places.length) rows.push(...await mench.chains(q, { creator: me.id, entity_in: places, type: INCLUDE, alone: true, entity_out: { not: me.id }, if: `${ROLE.is('c.value', 'member', 'admin')} AND NOT ${anew()}` }, `c.id, 'placed' AS kind, c.creator AS line, c.creator AS by, c.entity_out AS whom, NULL::bigint AS intent, c.entity_in AS about, c.value AS said, c.type AS how`));
+    if (places.length) rows.push(...await mench.interactions(q, { creator: me.id, entity_in: places, type: INCLUDE, alone: true, entity_out: { not: me.id }, if: `${ROLE.is('c.value', 'member', 'admin')} AND NOT ${anew()}` }, `c.id, 'placed' AS kind, c.creator AS line, c.creator AS by, c.entity_out AS whom, NULL::bigint AS intent, c.entity_in AS about, c.value AS said, c.type AS how`));
     return settle(me, rows.filter(r => !(places.includes(N(r.whom)) && ['named', 'follow'].includes(r.kind))), { mine: true });      // (an intent kept to a space names it: that is where it stands, and nothing done to it)
   }
 
@@ -167,7 +167,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     const k = await known(), of = spaces.held().byId, onTask = list.filter(r => ['task', 'free', 'handed', 'moved', 'closed', 'state'].includes(r.kind)).map(r => r.intent), like = list.filter(r => r.kind === 'like'), follow = list.filter(r => r.kind === 'follow'), us = [...new Set(follow.flatMap(r => [r.by, r.whom]))];
     const read = [...new Set(list.flatMap(r => [r.intent, ['reply', 'like'].includes(r.kind) ? r.about : 0]).filter(Boolean))], who = [...new Set(list.flatMap(r => [r.by, r.whom, ['handed', 'placed', 'left', 'asks', 'free', 'state', 'closed'].includes(r.kind) ? r.about : 0]).filter(Boolean))];
     const asked = list.filter(r => r.kind === 'erase' || r.kind === 'sides'), how = asked.some(r => r.kind === 'erase') ? await spaces.of(me) : null;
-    const [shown, names, times, has, stands, likes, follows, requests] = await Promise.all([read.length ? mench.intents(q, { id: read }, CARD).then(rows => present(rows)) : [], people(who), mench.chains(q, { id: list.map(r => r.id) }, 'id, time'),
+    const [shown, names, times, has, stands, likes, follows, requests] = await Promise.all([read.length ? mench.intents(q, { id: read }, CARD).then(rows => present(rows)) : [], people(who), mench.interactions(q, { id: list.map(r => r.id) }, 'id, time'),
       onTask.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(GIVES())}) AND l.entity_in IS NOT NULL AND ${AT('l')} ORDER BY l.id`, [onTask]) : [],
       onTask.length ? mench.links(q, { type: LISTED, entity_out: k.states, intent_in: onTask, if: 'l.intent_out = l.intent_in' }, 'DISTINCT ON (l.intent_in) l.intent_in, l.entity_out AS state', 'l.intent_in, l.id DESC') : [],
       like.length ? mench.links(q, { type: LIKE, intent_out: like.map(r => r.about), entity_in: like.map(r => r.by) }, 'entity_in, intent_out') : [],

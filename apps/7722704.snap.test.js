@@ -1,6 +1,6 @@
 'use strict';
 // Mench for Chrome, what Snap puts on Mench (apps/7722704.snap.js). Run: node apps/7722704.snap.test.js
-// With a scratch PostgreSQL database named in MENCH_TEST_PG a page is put on a real ledger, and taken back; it is emptied. What Mench is, in full: https://mench.com/about
+// With a scratch PostgreSQL database named in MENCH_TEST_PG a page is put on a real database, and taken back; it is emptied. What Mench is, in full: https://mench.com/about
 const assert = require('assert'), fs = require('fs'), path = require('path'), snap = require('./7722704.snap'), LOOKED = require('../webpages').SAYS.looked;
 const { MOST, wordsIn, weigh, alike, answerOf, intentOf } = snap;
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); } };
@@ -27,7 +27,7 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
   });
 
   const url = process.env.MENCH_TEST_PG;
-  if (url) await test('on a ledger: for everyone, for its member alone, a page a stranger cannot open, the same idea twice, and all of it taken back', async () => {
+  if (url) await test('on a Mench: for everyone, for its member alone, a page a stranger cannot open, the same idea twice, and all of it taken back', async () => {
     const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 4 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, pub = require('../publish'), born = require('../born'), U = {};
     try {
       await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '../db', f), 'utf8')); born.forget(); require('../memory').forget?.();
@@ -35,7 +35,7 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
       for (const [id, h, kind, mark] of [[31835, 'Mention', 13550, '@'], [27984, 'IncludesAny', 13550, ';@'], [31834, 'RepliesTo', 4486, '+#'], [4228, 'LeadsTo', 4486, '#']]) { await add(12274, { id, v: '@' + h + '\n' + mark + '\n' + h }); await add(4230, { from: kind, to: id }); }
       await E('Ann'); await E('Ben'); await E('Eve'); await E('WebPages'); await E('SaidBy'); await E('ArticlesSideBySide', 'Story'); await E('Premier', 'Premier'); await E('IntentKinds'); await E('Fact', 'Fact', 0, 'IntentKinds'); await E('EntityKinds'); await E('Person', 'Person', 0, 'EntityKinds', 'by hand'); await E('Place', 'Place', 0, 'EntityKinds'); await E('Kelowna'); pub.limitWith({ limits: [27984] });
       const freeHandle = async (run, want) => { let h = String(want).replace(/[^A-Za-z0-9]/g, '') || 'X', n = 0; while ((await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1)`, [h + (n || '')])).length) n++; return h + (n || ''); }, webPages = require('../webpages')({ q, born, freeHandle }), things = require('../things')({ q, freeHandle });
-      const site = { id: 12274 }, ann = { id: U.Ann }, ben = { id: U.Ben }, gone = async (id, table) => { const [r] = await q(`SELECT version FROM mench.${table} WHERE id = $1`, [id]); await q(`SELECT mench.append(12274, 12274, 44395, p_voids => $1)`, [r.version]); }, kept = {}, reads = (b, me) => !/^;@/m.test(b) || new RegExp('^;@' + me.id + '$', 'm').test(b);
+      const site = { id: 12274 }, ann = { id: U.Ann }, ben = { id: U.Ben }, gone = async (id, table) => { const [r] = await q(`SELECT version FROM mench.${table} WHERE id = $1`, [id]); await q(`SELECT mench.append(12274, 12274, 44395, p_replaces => $1)`, [r.version]); }, kept = {}, reads = (b, me) => !/^;@/m.test(b) || new RegExp('^;@' + me.id + '$', 'm').test(b);
       const it = snap({ q, pool, pub, webPages, things, spaces: { told: async () => [] }, manage: { removeIntent: (s, m, id) => gone(id, 'intents'), removeEntity: (s, m, id) => gone(id, 'entities') }, keeps: { of: async () => ({ snap: kept.on }), keep: async (s, me, what, on) => { kept.on = on; } }, may: { make: async me => me.id === U.Ann, once: async () => true }, fresh: async me => me.id === U.Eve, ai: { smallest: async () => null },
         sign: async t => require('crypto').createHash('sha256').update('a key' + t).digest('base64url'), bodies: async rows => new Map(rows.map(r => [String(r.id), r.body])), ids: async (...hs) => hs.map(h => U[h] || 0), page: async at => { const u = (await webPages.of([at])).get(at); return u ? { id: u.id, handle: u.handle, name: u.name } : null; } });
       const bodyOf = async tag => (await q(`SELECT body FROM mench.intents WHERE hashtag = $1`, [tag]))[0]?.body, count = async t => N((await q(`SELECT count(*) AS n FROM mench.${t}`))[0].n), page = { url: 'https://news.example.com/kelowna?utm_source=x', title: 'Kelowna goes first', website: 'City Desk', day: '2026-04-17', writer: 'Mia Fox' };
@@ -74,5 +74,5 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
       assert.deepStrictEqual((await q('SELECT * FROM mench.compare()')).filter(r => N(r.held) !== N(r.same)), []);
     } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
   });
-  console.log('Snap: ' + passed + ' tests passed' + (url ? '' : ' (set MENCH_TEST_PG to a scratch database to put a page on a real ledger)'));
+  console.log('Snap: ' + passed + ' tests passed' + (url ? '' : ' (set MENCH_TEST_PG to a scratch database to put a page on a real database)'));
 })();

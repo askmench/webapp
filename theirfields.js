@@ -1,7 +1,7 @@
 // @ts-check
-// Which field of another service fills which field of Mench, as the ledger says it. What Mench is, in full: https://mench.com/about
+// Which field of another service fills which field of Mench, as Mench says it. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Guesty calls the city of a listing `address.city`. Which name of theirs fills which field here is a line of a skill on the ledger, one for each:
+/* Guesty calls the city of a listing `address.city`. Which name of theirs fills which field here is a line of a skill on Mench, one for each:
 
      a listing has @City: address.city
 

@@ -24,10 +24,10 @@ const SITE = [
   [/^\/api\/timeline/, { tab: 'foryou', seed: 'abc', tabs: [{ key: 'foryou', name: 'For You' }], intents: [{ hashtag: 'Tag', title: 'A title' }], more: 44 }],
   [/^\/api\/tree\//, { root: 'Tag', count: 2, intents: [{ hashtag: 'Tag', depth: 0, title: 'A title', next: ['Next'] }, { hashtag: 'Next', depth: 1, parent: 'Tag', closed: true, next: [] }] }],
   [/^\/api\/source\//, { id: 9, hashtag: 'Tag', text: 'A title\nIts words' }],
-  [/^\/ledger\.json/, { chains: 10, entities: 3, intents: 4, links: 3, last: { id: '10', hash: 'ab' } }],
+  [/^\/numbers\.json/, { interactions: 10, entities: 3, intents: 4, links: 3, last: { id: '10', hash: 'ab' } }],
   [/^\/api\/manage\/removal/, { kind: 'intent', id: 9, name: 'Tag', may: true, links: 2, intents: 0 }],
   [/^\/api\/manage\/entity\/[^/]+$/, { entity: { id: 7, handle: 'Cora', name: 'Cora Mendes', cover: 'far fa-star', bio: 'Hello' } }]];
-const WROTE = { ok: true, hashtag: 'Tag', handle: 'Cora', chains: 2, link: '77', on: true, count: 3, followers: 4 };
+const WROTE = { ok: true, hashtag: 'Tag', handle: 'Cora', interactions: 2, link: '77', on: true, count: 3, followers: 4 };
 // one request as the gateway hands it to an endpoint, with a site that notes what it is asked
 function request(method, path, { query = '', body = {}, me = { handle: 'Cora', name: 'Cora Mendes', scope: 'write', keyName: 'Test' }, site } = {}) {
   const found = api.find(method, path), calls = [];
@@ -44,8 +44,8 @@ const filled = e => e.path.replace(/\{hashtag\}/, 'Tag').replace(/\{handle\}/, '
 const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter(p => p.in === 'body').map(p => [p.name, (typeof p.eg === 'function' ? p.eg(X) : p.eg) || 'x']))));
 // what the examples are made of (3901682.keys.js, apiExamples), from the stand-in for the site: `said` is filled by asking it
 const X = { where: 'https://mench.com', scopes: 'APIScopes', gone: '55', said: {} };
-const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['APILedger', '/numbers'], ['APITypes', '/types'], ['APIReadPost', '/intents/Tag'], ['APIPostTree', '/intents/Tag/tree'], ['APIPostList', '/intents/Tag/Quoted'], ['APIReadUser', '/entities/Cora'], ['APIUserList', '/entities/Cora/Followers']]) X.said[key] = await request('GET', path, { me: null }).run();
-  Object.assign(X, { intent: { ...X.said.APIReadPost, links: 3, chains: 2 }, reply: { ...X.said.APIReadPost, hashtag: 'Reply', title: 'A reply', url: 'https://mench.com/Reply', to: 'Next' }, entity: { ...X.said.APIReadUser, links: 5, named: 4 } }); };
+const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['APINumbers', '/numbers'], ['APITypes', '/types'], ['APIReadPost', '/intents/Tag'], ['APIPostTree', '/intents/Tag/tree'], ['APIPostList', '/intents/Tag/Quoted'], ['APIReadUser', '/entities/Cora'], ['APIUserList', '/entities/Cora/Followers']]) X.said[key] = await request('GET', path, { me: null }).run();
+  Object.assign(X, { intent: { ...X.said.APIReadPost, links: 3, interactions: 2 }, reply: { ...X.said.APIReadPost, hashtag: 'Reply', title: 'A reply', url: 'https://mench.com/Reply', to: 'Next' }, entity: { ...X.said.APIReadUser, links: 5, named: 4 } }); };
 
 (async () => {
   await examples();
@@ -53,7 +53,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.ok(api.ENDPOINTS.length >= 24);
     for (const e of api.ENDPOINTS) {
       for (const k of ['key', 'path']) assert.ok(typeof e[k] === 'string' && e[k], e.key + ' has ' + k);
-      for (const k of ['name', 'cover', 'about']) assert.ok(!(k in e), e.key + ' says its ' + k + ' here, and it is the ledger\'s to say');
+      for (const k of ['name', 'cover', 'about']) assert.ok(!(k in e), e.key + ' says its ' + k + ' here, and it is Mench\'s to say');
       assert.ok(['read', 'write'].includes(e.group) && ['none', 'read', 'write', 'admin'].includes(e.needs), e.key + ' says its group and what it needs');
       assert.ok(e.method ? !e.methods : Array.isArray(e.methods) && e.methods.length > 1, e.key + ' has a method, or several');
       assert.ok(Array.isArray(e.params) && typeof e.answer === 'function' && typeof e.run === 'function', e.key + ' has parameters, an example answer and a way to run');
@@ -73,7 +73,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.strictEqual(at('GET', '/intents/Tag/replies'), 'APIPostList'); assert.strictEqual(at('POST', '/intents/Tag/replies'), 'APIReply');
     assert.strictEqual(at('PUT', '/intents/Tag/like'), 'APILike'); assert.strictEqual(at('DELETE', '/intents/Tag/like'), 'APILike'); assert.strictEqual(at('GET', '/intents/Tag/like'), 'APIPostList');
     assert.strictEqual(at('DELETE', '/entities/Cora'), 'APIRemoveUser'); assert.strictEqual(at('PUT', '/entities/Cora/follow'), 'APIFollow');
-    assert.deepStrictEqual(at('PATCH', '/ledger'), { allow: ['GET'] }); assert.deepStrictEqual(at('POST', '/intents/Tag/like'), { allow: ['PUT', 'DELETE'] });
+    assert.deepStrictEqual(at('PATCH', '/numbers'), { allow: ['GET'] }); assert.deepStrictEqual(at('POST', '/intents/Tag/like'), { allow: ['PUT', 'DELETE'] });
     assert.strictEqual(at('GET', '/nothing'), null); assert.deepStrictEqual(at('GET', '/intents'), { allow: ['POST'] });
     assert.deepStrictEqual(api.find('GET', '/entities/C%C3%B3ra').params, { handle: 'Córa' });
     assert.strictEqual(api.find('GET', '/entities/%E0%A4%A'), null, 'an address that cannot be read is no endpoint');
@@ -106,7 +106,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.deepStrictEqual(r.calls, [{ method: 'POST', path: '/api/intents', data: { text: 'A title\nIts words', hashtag: 'Mine' } }]);
     assert.deepStrictEqual(out, { hashtag: 'Tag', url: 'https://mench.com/Tag', interactions: 2 });
     r = request('POST', '/intents/Tag/replies', { body: { text: 'I agree  \n' } }); out = await r.run();
-    assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/intents', data: { text: 'I agree\n+#Tag' } }, 'a reply names the intent it answers, with the mark the ledger gives a reply');
+    assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/intents', data: { text: 'I agree\n+#Tag' } }, 'a reply names the intent it answers, with the mark Mench gives a reply');
     assert.strictEqual(out.reply_to, 'Tag');
     r = request('POST', '/intents/Tag/replies', { body: { text: 'For everyone', public: true } }); await r.run();
     assert.strictEqual(r.calls[1].data.public, true, 'a reply its writer makes public is no longer sent as such: a reply to a limited intent keeps its readers otherwise (readers.js)');
@@ -132,7 +132,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     out = await request('GET', '/tasks/Paint').run(); assert.deepStrictEqual([out.text, out.progress, out.steps, out.comments.map(p => p.hashtag)], ['Before winter', { done: 0, of: 1 }, [{ hashtag: 'Buy', title: 'Buy paint', text: 'Blue', depth: 1, in: 'Paint', status: 'Finished', by: 'Oz', at: '2026-12-08' }], ['Reply']]);
     await refused(request('GET', '/tasks/Plain').run, 404); await refused(request('GET', '/tasks/Shut').run, 403);
     const set = (body, says) => request('PUT', '/tasks/Paint/status', { body, site: (m, p) => m === 'POST' ? { status: 200, data: says } : null });
-    let r = set({ status: 'Finished', step: '#Buy' }, { ok: true, hashtag: 'Paint', state: 'Finished', step: 'Finished', closed: ['Paint'], chains: 2 }); out = await r.run();
+    let r = set({ status: 'Finished', step: '#Buy' }, { ok: true, hashtag: 'Paint', state: 'Finished', step: 'Finished', closed: ['Paint'], interactions: 2 }); out = await r.run();
     assert.deepStrictEqual(r.calls, [{ method: 'POST', path: '/api/tasks/state', data: { task: 'Paint', step: 'Buy', state: 'Finished' } }]);
     assert.deepStrictEqual([out.status, out.step, out.done_with_it, out.interactions], ['Finished', { hashtag: 'Buy', status: 'Finished' }, ['Paint'], 2]);
     const open = await refused(set({ status: 'Finished' }, { ok: false, open: 1, error: 'One of its steps is still open' }).run, 409); assert.strictEqual(open.message, 'One of its steps is still open', 'a refusal of the site is passed on as it was given');
@@ -168,7 +168,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     await refused(request('POST', '/intents/Secret/replies', { body: { text: 'A reply' }, site: (m, p) => /^\/api\/intent\//.test(p) ? { status: 200, data: { locked: true, hashtag: 'Secret' } } : null }).run, 403);
   });
 
-  await test('a list is asked for by its name on the ledger, and a closed one is not offered', async () => {
+  await test('a list is asked for by its name on Mench, and a closed one is not offered', async () => {
     let r = request('GET', '/entities/Cora/followers'); let out = await r.run();
     assert.strictEqual(r.calls[1].path, '/api/entity/Cora?tab=Followers'); assert.strictEqual(out.list, 'Followers'); assert.strictEqual(out.next, '54');
     assert.deepStrictEqual(out.rows[0], { link: '55', type: 'Follow', mark: '+@', time: '2026-12-08T00:00:00.000Z', entity: { handle: 'Oz', url: 'https://mench.com/@Oz', name: 'Oz', cover: '', about: '', counts: undefined }, intent: undefined, from: undefined, chose: undefined, other: undefined, value: undefined, hidden: true });
@@ -188,10 +188,10 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.deepStrictEqual(r.calls.map(c => c.path), ['/api/entity/Old', '/api/entity/Cora']); assert.strictEqual(out.handle, 'Cora');
   });
 
-  await test('lists follow the ledger\'s order, and what the ledger does not place comes last', () => {
-    const at = { APILedger: 1, APIIndex: 2, APIReadUser: 3 }, named = k => ({ handle: k, name: k, cover: '', about: '', on: true, at: at[k] });
+  await test('lists follow Mench\'s order, and what Mench does not place comes last', () => {
+    const at = { APINumbers: 1, APIIndex: 2, APIReadUser: 3 }, named = k => ({ handle: k, name: k, cover: '', about: '', on: true, at: at[k] });
     const keys = api.listing('https://mench.com', named).map(e => e.key);
-    assert.deepStrictEqual(keys.slice(0, 3), ['APILedger', 'APIIndex', 'APIReadUser']);
+    assert.deepStrictEqual(keys.slice(0, 3), ['APINumbers', 'APIIndex', 'APIReadUser']);
     assert.deepStrictEqual(keys.slice(3), api.ENDPOINTS.map(e => e.key).filter(k => !(k in at)), 'the rest keep the order of the table');
     assert.deepStrictEqual(api.ordered([['a'], ['b'], ['c']], k => ({ at: { c: 1, a: 2 }[k] }), x => x[0]).map(x => x[0]), ['c', 'a', 'b']);
     assert.deepStrictEqual(api.listing('https://mench.com', k => ({ handle: k, name: k, cover: '', about: '' })).map(e => e.key), api.ENDPOINTS.map(e => e.key), 'with nothing placed, the table\'s own order');
@@ -199,7 +199,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
 
   await test('the documentation is made from the same table', async () => {
     const named = k => ({ handle: k, name: k === 'APISayOpen' ? 'open: {} requests a minute, with a key {} a minute' : k, cover: '', about: 'About ' + k, on: true });
-    const d = { where: 'https://mench.com', page: '/api', site: { name: 'MENCH' }, named, limits: { open: 30, key: 120 }, aiApps: ['Claude'], ledger: { chains: 10, entities: 3, intents: 4, links: 3, last: { id: '10', hash: 'ab' } },
+    const d = { where: 'https://mench.com', page: '/api', site: { name: 'MENCH' }, named, limits: { open: 30, key: 120 }, aiApps: ['Claude'], counts: { interactions: 10, entities: 3, intents: 4, links: 3, last: { id: '10', hash: 'ab' } },
       kinds: [{ key: 'ideas', name: 'Ideas', about: 'Intent to intent', types: [{ handle: 'Next', name: 'Next', about: 'Leads | on', prefix: '', sign: '#' }, { handle: 'Unview', name: 'Unview', about: '', prefix: '|', sign: '#' }] },
         { key: 'follows', name: 'Follows', about: 'Entity to entity', types: [{ handle: 'Follow', name: 'Follow', about: '', prefix: '+', sign: '@' }] }, { key: 'views', name: 'Views', about: '', types: [{ handle: 'View', name: 'View', about: '', prefix: null, sign: '' }] }] };
     d.examples = X; const md = api.markdown(d), spec = api.openapi(d), list = api.listing(d.where, named, X);
@@ -218,13 +218,11 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.strictEqual(spec.openapi, '3.1.0'); assert.strictEqual(spec.servers[0].url, 'https://mench.com/api/v1'); assert.ok(spec.components.securitySchemes.key.scheme === 'bearer');
     assert.deepStrictEqual(spec.paths['/numbers'].get.security, [{}, { key: [] }], 'an open endpoint says it needs no key'); assert.strictEqual(spec.paths['/intents'].post.security, undefined);
     const ids = Object.values(spec.paths).flatMap(p => Object.values(p).map(o => o.operationId)); assert.strictEqual(new Set(ids).size, ids.length, 'no operation is named twice');
-    assert.ok(ids.includes('readIntent') && ids.includes('createEntity') && !ids.some(i => /post|user|ledger|chain/i.test(i)), 'an operation is called by the words of its address: ' + ids);
+    assert.ok(ids.includes('readIntent') && ids.includes('createEntity') && !ids.some(i => /post|user/i.test(i)), 'an operation is called by the words of its address: ' + ids);
     assert.ok(JSON.parse(JSON.stringify(spec)), 'and it is plain JSON');
   });
 
-  await test('an address that was given goes on answering once another took its place', () => { for (const path of ['/numbers', '/ledger']) assert.strictEqual(api.find('GET', path).endpoint.key, 'APILedger'); assert.strictEqual(api.find('GET', '/numbersledger'), null); });
-
-  await test('every example is real: it names only what the ledger was asked for, and nothing is said where the ledger lacks it', () => {
+  await test('every example is real: it names only what Mench was asked for, and nothing is said where Mench lacks it', () => {
     const named = k => ({ handle: k, name: k, cover: '', about: '' }), list = api.listing('https://mench.com', named, X), of = k => list.find(e => e.key === k), ours = new Set(['Tag', 'Reply', 'Next', 'Cora', 'Oz', 'APIScopes', 'S4f1c2a9b7e3d10']);
     for (const e of list) {
       assert.ok(e.answer && Object.keys(e.answer).length, e.key + ' shows an answer'); const asked = decodeURIComponent(e.curl);
@@ -235,7 +233,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.ok(of('APIContext').curl.includes('?for=') && of('APIContext').curl.includes('&about=@Cora')); assert.deepStrictEqual(of('APIUnlink').answer, { unlinked: '55', interactions: 1 }); assert.deepStrictEqual(of('APITypes').answer.kinds.map(k => k.kind), ['ideas'], 'a kind of link is shown by its marks');
     const long = api.listing('', named, { ...X, said: { ...X.said, APIReadPost: { ...X.said.APIReadPost, text: 'word '.repeat(90), leads_to: [1, 2, 3], lists: [] } } }).find(e => e.key === 'APIReadPost').answer;
     assert.ok(long.text.length < 125 && long.text.endsWith('word …') && long.leads_to.length === 2 && !('lists' in long), 'shortened: a long text where a word ends, the first of a list, and nothing empty');
-    // a new Mench, whose ledger holds none of it: the requests are there, their answers are not made up
+    // a new Mench that holds none of it: the requests are there, their answers are not made up
     const bare = api.listing('https://mench.com', named, { where: 'https://mench.com', said: {} }), none = bare.find(e => e.key === 'APIReadPost'); assert.strictEqual(none.answer, undefined); assert.ok(none.curl.endsWith('/intents/{hashtag}"')); assert.ok(bare.every(e => e.curl));
   });
 

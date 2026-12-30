@@ -1,5 +1,5 @@
 // apps/5707369.a2aout.js: an intent that names an agent its writer connected is sent to that agent, and the answer is an intent.
-// Against a pretend ledger and a pretend agent: no database, no network.
+// Against a pretend Mench and a pretend agent: no database, no network.
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 const make = require('./5707369.a2aout');
@@ -30,7 +30,7 @@ test('an agent\'s words become an intent: a short first line is its title, witho
   assert.ok(MOST.title < long.length);
 });
 
-// A pretend ledger and a pretend agent. `agent.next` is what the agent answers a send with; `agent.later` what each look at a task finds.
+// A pretend Mench and a pretend agent. `agent.next` is what the agent answers a send with; `agent.later` what each look at a task finds.
 function world({ perm = 'write', never = [], mask = false, neverAnswer = [], keep = [], body = 'Which flights go to Lisbon?\n@TripDesk', replies = [] } = {}) {
   let nextId = 9000, clock = 1765400000000;
   const TYPE = 700, CONN = { id: 52, handle: 'TripDesk', name: 'Trip Desk', creator: 1 };
@@ -54,7 +54,7 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
     if (/SELECT p\.id, p\.hashtag FROM mench\.links l JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql)) return published.filter(a => a.by === args[1]).slice(0, 1).map(a => ({ id: a.id, hashtag: a.hashtag }));
     throw new Error('not asked for here: ' + sql.slice(0, 110));
   };
-  const write = async work => work(q), add = async (run, site, by, type, c) => { const l = links.find(x => x.id === c.voids); if (l) l.gone = true; return ++nextId; };
+  const write = async work => work(q), add = async (run, site, by, type, c) => { const l = links.find(x => x.id === c.replaces); if (l) l.gone = true; return ++nextId; };
   const masker = () => guardRules.masker({ kinds: new Set(mask ? ['emails'] : []), words: [] });
   let allowed = 60;
   // (protocol: as ai.js makes an answer's words safe, a reference that may not be one is kept as words)
@@ -199,7 +199,7 @@ test('an agent that did not answer is noted like an AI app that did not, with wh
   assert.strictEqual(w.failed[0][3], 'error', 'a task with no id cannot be asked about again');
   assert.ok(w.logs.some(l => /^\[a2a\] @TripDesk did not answer #WhichFlights for member 1 \(error: a task with no id\)$/.test(l)), w.logs.join('|'));
 });
-test('a task left waiting is looked at again from the ledger alone: answered when it has ended, let go after a day', async () => {
+test('a task left waiting is looked at again from Mench alone: answered when it has ended, let go after a day', async () => {
   const w = world();
   w.links.push({ id: 5, type: 3112531, entity_out: w.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
   let [run] = await w.out.waiting();

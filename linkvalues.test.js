@@ -7,7 +7,7 @@ const { valueLines, rewrite, clean } = make;
 const Mench = require('./engine/mench.js');
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
-// the prefixes the ledger has a type for: @ plain, ;@ includes any, :@ includes all, _@ admin; # plain, +# reply
+// the prefixes Mench has a type for: @ plain, ;@ includes any, :@ includes all, _@ admin; # plain, +# reply
 const typed = (sign, prefix) => sign === '@' ? ['', ';', ':', '_'].includes(prefix) : ['', '+'].includes(prefix);
 const TEMPLATE = 'CAD 1B/1B Apartment\nA turnover of a one-bedroom apartment.\n\n#GuestReviewEntireHome\n#CleanStepAirOut\n\n@FixedPayoutCAD 110\n@EstimatedMinutes 180\n@CleanVancouver\n@todo';
 
@@ -19,7 +19,7 @@ t('a line that opens with the entity gives it a value: the rest of the line', ()
   assert.deepStrictEqual(valueLines(TEMPLATE, 'CleanVancouver', typed).lines.map(l => l.value), [''], 'a line with the entity alone: an empty value');
   assert.deepStrictEqual(valueLines(TEMPLATE, 'FixedPayout', typed).lines, [], 'a handle that only begins another is not it');
 });
-t('inside a sentence, in code, after other words, or with a prefix the ledger has no type for: no value', () => {
+t('inside a sentence, in code, after other words, or with a prefix Mench has no type for: no value', () => {
   const text = 'Pay @FixedPayoutCAD on Friday\n`@FixedPayoutCAD 5`\n```\n@FixedPayoutCAD 6\n```\nnote: @FixedPayoutCAD 7\n~@FixedPayoutCAD 8\n  @FixedPayoutCAD   95.50  \n_@FixedPayoutCAD admin\n;@FixedPayoutCAD';
   const v = valueLines(text, 'FixedPayoutCAD', typed);
   assert.deepStrictEqual(v.lines.map(l => [l.line, l.prefix, l.value]), [[7, '', '95.50'], [8, '_', 'admin'], [9, ';', '']]);
@@ -43,13 +43,13 @@ t('rewrite: the new value on its line, and nothing else of the intent', () => {
   assert.strictEqual(clean('  one\r\n two \n'), 'one two', 'one line');
 });
 t('the engine reads the new line as the same reference with the new value', () => {
-  const ledger = { entities: new Map([[1, { id: 1, handle: 'FixedPayoutCAD' }]]), intents: new Map(), entity: h => h.toLowerCase() === 'fixedpayoutcad' ? { id: 1, handle: 'FixedPayoutCAD' } : null, intent: () => null };
+  const names = { entities: new Map([[1, { id: 1, handle: 'FixedPayoutCAD' }]]), intents: new Map(), entity: h => h.toLowerCase() === 'fixedpayoutcad' ? { id: 1, handle: 'FixedPayoutCAD' } : null, intent: () => null };
   const r = rewrite(TEMPLATE, 'FixedPayoutCAD', typed, [{ k: 0, was: '110', value: '125' }]);
-  const refs = Mench.read(ledger, r.text).refs.filter(s => s.node && s.node.id === 1);
+  const refs = Mench.read(names, r.text).refs.filter(s => s.node && s.node.id === 1);
   assert.deepStrictEqual(refs.map(s => s.value), ['125']);
 });
 
-// the server side, with the ledger stood in for
+// the server side, with Mench stood in for
 const waits = [(async () => {
   const { Say } = require('./publish');
   class Refuse extends Say {}
@@ -74,7 +74,7 @@ const waits = [(async () => {
   const pub = {
     Say, types: async () => ({ ref: { '@': new Map([['', { id: 5 }], [';', { id: 27984 }], ['_', { id: 3453361 }]]), '#': new Map([['', { id: 6 }]]) } }),
     preview: async (q2, text, me, id) => previewWith ? previewWith(text, id) : { editing: true, problems: [], removes: [{ sign: '@', name: 'FixedPayoutCAD' }], refs: [{ sign: '@', name: 'FixedPayoutCAD', state: 'new' }] },
-    publish: async (pool, q2, o) => { published.push(o); return { chains: 2 }; } };
+    publish: async (pool, q2, o) => { published.push(o); return { interactions: 2 }; } };
   const byTag = tag => Object.values(intents).find(p => p.hashtag.toLowerCase() === String(tag).toLowerCase());
   const lv = make({ pool: {}, q, pub, Refuse, GRANT: 3453361, TITLE_PLAIN: () => 'x', named: x => x, lookup: async () => ({}),
     owns: async (me, u) => me.id === 7,                                  // member 7 made the space it is
@@ -101,7 +101,7 @@ const waits = [(async () => {
 
   // saving: each intent once, through publishing, as the member, with the new values
   let s = await lv.save({ id: 2738 }, shervin, 'FixedPayoutCAD', { changes: [{ intent: 'CADClean1B1B', k: 0, was: '110', value: '125' }, { intent: '#CADClean2B2B', k: 0, was: '145', value: '160' }, { intent: 'CADClean2B2B', k: 0, was: '145', value: '165' }] });
-  assert.deepStrictEqual([s.done, s.values, s.chains, s.skipped], [2, 2, 4, []]);
+  assert.deepStrictEqual([s.done, s.values, s.interactions, s.skipped], [2, 2, 4, []]);
   assert.deepStrictEqual(published.map(o => [o.edit, o.me.id, o.text.split('\n')[6]]), [['50', 1, '@FixedPayoutCAD 125'], ['51', 1, '@FixedPayoutCAD 165']], 'the last change of a line wins');
   assert.ok(published.every(o => !o.trusted), 'the Editor\'s rules apply');
   n++;

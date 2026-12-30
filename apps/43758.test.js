@@ -126,13 +126,13 @@ test('a ticket that says how many one member may take is that many of it, as the
   t.intents.get('7').marks = new Map([[MAX, '4'], [PRICE, '45']]); assert.strictEqual(INV.invoiceOf(t, '3', w(''), all).lines[1].qty, 1, 'the word stands alone on an intent that is no ticket');
 });
 
-// How invoices stand: a small ledger of invoice links, and a PayPal that says how each stands
+// How invoices stand: a small Mench of invoice links, and a PayPal that says how each stands
 function stand(says, rows) {
   const wrote = [], asked = [], day = '2026-12-22'; let next = 1000;
   const q = async (sql, args = []) => /c\.type = \d+ AND l\.type = \d+/.test(sql) ? rows.filter(r => !args[0] || String(r.value).startsWith(args[0])) : /FROM mench\.intents p WHERE p\.id = ANY/.test(sql) ? [{ id: 3, hashtag: 'Dues', creator: 5, body: 'Camp dues' }]
     : /SELECT id FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? (args[1] === 6 ? [{ id: 900 }] : []) : /handle, name, cover/.test(sql) ? args[0].map(id => ({ id, handle: 'm' + id, name: 'Member ' + id, cover: '' })) : /count\(\*\)/.test(sql) ? [{ n: 0 }] : [];
   const run = async (sql, args = []) => { if (/^SELECT 1 FROM mench\.links/.test(sql)) return { rows: rows.some(r => r.id === args[0]) ? [{}] : [] };
-    const taken = c => { if (c.voids) { rows.splice(rows.findIndex(r => r.id === c.voids), 1); wrote.push('void ' + c.voids); return 0; } const invoice = c.type === 44245; wrote.push((invoice ? 'invoice ' : 'paid ') + c.value.split('\n').slice(0, invoice ? 3 : 2).join(' ')); if (invoice) rows.unshift({ ...c, id: next, creator: c.by, time: day }); return next++; };
+    const taken = c => { if (c.replaces) { rows.splice(rows.findIndex(r => r.id === c.replaces), 1); wrote.push('back ' + c.replaces); return 0; } const invoice = c.type === 44245; wrote.push((invoice ? 'invoice ' : 'paid ') + c.value.split('\n').slice(0, invoice ? 3 : 2).join(' ')); if (invoice) rows.unshift({ ...c, id: next, creator: c.by, time: day }); return next++; };
     return { rows: writes(sql, args, taken) || [] }; };
   const inv = make({ q, pool: { connect: async () => ({ query: run, release() {} }) }, bills: async () => [1], today: () => day, log: () => {}, clientFor: async id => { asked.push(id); if (id === 666) throw new Error('gone'); return { invoices: { get: async x => says[x] || null } }; } });
   return { inv, wrote, asked, rows };
@@ -141,7 +141,7 @@ const link = (id, inv, status, more = {}) => ({ id, creator: 900, entity_in: 7, 
 test('PayPal says one is paid: it is kept, with one payment, however often it is told', async () => {
   const s = stand({ 'INV2-A': { status: 'PAID', due: '0.00' } }, [link(10, 'INV2-A', 'SENT'), link(11, 'INV2-B', 'SENT')]);
   assert.strictEqual(await s.inv.changed({ id: 900 }, 'INV2-A'), 1); await s.inv.changed({ id: 900 }, 'INV2-A');
-  assert.deepStrictEqual(s.wrote, ['void 10', 'invoice INV2-A 1001 PAID', 'paid CAD 240.00 INV2-A']);
+  assert.deepStrictEqual(s.wrote, ['back 10', 'invoice INV2-A 1001 PAID', 'paid CAD 240.00 INV2-A']);
   assert.strictEqual(await s.inv.changed({ id: 901 }, 'INV2-B'), 0, 'told by another account: not its invoice');
 });
 test('the look asks about the ones still open, each through the account it went out from, and one that cannot be asked stops nothing', async () => {

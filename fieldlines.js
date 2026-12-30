@@ -1,7 +1,7 @@
 // @ts-check
 // The fields of an intent: its lines that give a field a value, and the change of one where it stands. What Mench is, in full: https://mench.com/about
 'use strict';
-/* A field of an intent is a line of it. Which entity is a field, and what it holds, is said on the ledger:
+/* A field of an intent is a line of it. Which entity is a field, and what it holds, is said on Mench:
 
      "@DueDate 2026-12-31 17:00"     a value, the rest of the line. The entity stands under a data type (@DataDate, under @DataTypes), or under what a
                                      number counts (@EstimatedMinutes under @UnitMinutes, under @NumberUnits)
@@ -24,10 +24,10 @@
    changed by its creator and by whoever runs its space, however it names the people it is given to (apps/3897375.js). The words are read, the one line is written anew, and the whole goes through the one way every intent is written (`write`), so whatever holds for an edit holds here. It touches the link
    of that line and no other (`only`, publish.js): an old intent whose words and links differ keeps both as they are. What a connection keeps is not changed here: the next reading of its app would put it back. Nor is what an AI model answered: what it took stands in
    it, and a member's total is the sum of that. */
-const mench = require('./ledger'), { may, mayAll } = require('./rights');
+const mench = require('./interactions'), { may, mayAll } = require('./rights');
 const Sx = require('./say');
 const Mench = require('./engine/mench.js'), entities = require('./entities');
-const { valueLines, clean } = /** @type {any} */ (require('./linkvalues')), { UNDER } = require('./ledgerorder');
+const { valueLines, clean } = /** @type {any} */ (require('./linkvalues')), { UNDER } = require('./listorder');
 const ID = require('./ids'), { INCLUDE, PIN_ENTITY: PIN, FORMS, FORM_SETTINGS, DATA_SINGLE: SINGLE } = ID, N = Number;
 /** What a data type is called on the page, by its number @type {Record<number, string>} */
 const KIND = { [ID.DATA_TEXT]: 'text', [ID.DATA_DECIMAL]: 'decimal', [ID.DATA_PERCENT]: 'percent', [ID.DATA_URL]: 'url', [ID.DATA_EMAIL]: 'email', [ID.DATA_PHONE]: 'phone', [ID.DATA_DATE]: 'date', [ID.DATA_TIME]: 'time', [ID.DATA_BOOLEAN]: 'boolean' };
@@ -65,7 +65,7 @@ function fits(f, given, name, was = '') {
   return { value: v };
 }
 /** The fields the words of an intent give something, as the page is told them: a field's number → what stands behind its name
-    @param {Fields} F @param {any} body the words as the ledger keeps them, every name by its number @param {boolean} [edits] whether its reader may change them */
+    @param {Fields} F @param {any} body the words as Mench keeps them, every name by its number @param {boolean} [edits] whether its reader may change them */
 function told(F, body, edits = false) {
   /** @type {Map<number, string>} */ const out = new Map(), all = []; let code = '';
   // (a line that only names a field gives it nothing: there it is a reference like any other. And a choice or a switch says no more than its name)
@@ -147,7 +147,7 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
     /** @type {string} */ let text; let at = -1; const only = [u.id];
     if (body.on !== undefined) {
       if (f.kind !== 'on') throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
-      if (valueLines(s.text, u.handle, typed).lines.some(l => !l.prefix)) return { ok: true, chains: 0, ...(await again(s.id)) };
+      if (valueLines(s.text, u.handle, typed).lines.some(l => !l.prefix)) return { ok: true, interactions: 0, ...(await again(s.id)) };
       at = Math.max(1, Math.min(rows.length, N(body.on) || rows.length)); text = [...rows.slice(0, at), '@' + u.handle, ...rows.slice(at)].join('\n');
     } else {
       // the line that is meant: the one it was counted as where that still says what it said, else the only one that does
@@ -158,19 +158,19 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
       if (body.gone === true) text = without(rows, at);
       else if (body.to !== undefined) {
         const to = await entity(body.to), g = to && to.f; if (!to || !g || f.kind !== 'one' || g.kind !== 'one' || g.of !== f.of) throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
-        if (to.id === u.id) return { ok: true, chains: 0, ...(await again(s.id)) };
+        if (to.id === u.id) return { ok: true, interactions: 0, ...(await again(s.id)) };
         only.push(to.id); rows[at] = '@' + to.handle; text = rows.join('\n');
       } else {
         if (f.kind === 'one' || f.kind === 'on') throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
         const got = fits(f, body.value, u.name, line.value); if (got.no) throw new Say(got.no);
         // a value is words: one that names an entity or an intent adds a link, which is the Editor's to do
         if (Mench.tokenize(' ' + got.value)[0].segs.some((/** @type {any} */ x) => x.ref && typed(x.sign, x.prefix))) throw new Say(Sx('SayAValueHereCannotNameAnEntityOrAnIntentChange3e7t', "A value here cannot name {an entity} or {an intent}: \"{}\". Change that line in the {Editor}", String(got.value).slice(0, 80)));
-        if (got.value === line.value) return { ok: true, chains: 0, ...(await again(s.id)) };
+        if (got.value === line.value) return { ok: true, interactions: 0, ...(await again(s.id)) };
         rows[at] = line.head + (got.value ? ' ' + got.value : ''); text = rows.join('\n');
       }
     }
     const done = await write(site, me, { text, edit: String(s.id) }, { settled: !!s.creator, only });
-    return { ok: true, chains: done.chains || 0, hashtag: s.hashtag, ...(body.gone === true ? { at } : {}), ...(await again(s.id)) };
+    return { ok: true, interactions: done.interactions || 0, hashtag: s.hashtag, ...(body.gone === true ? { at } : {}), ...(await again(s.id)) };
   }
   return { known, theirs, options, change };
 };

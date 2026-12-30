@@ -1,28 +1,28 @@
 // App 3901682 on mench.com: API (@API).
 // A member's API keys, and the gateway that answers /api/v1 with what the site itself reads and writes.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { mayAll } = require('../rights');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
-const applayer = require('../applayer'), born = require('../born'), handover = require('../handover'), ledgerOrder = require('../ledgerorder'),
+const applayer = require('../applayer'), born = require('../born'), handover = require('../handover'), listOrder = require('../listorder'),
   mcp = require('../mcp'), oauth = require('../oauth'), pub = require('../publish'), siteKey = require('../sitekey'),
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
-module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
+module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
   /* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
-  // A key is 'mench_' and 43 random characters, shown to its member once. The ledger never holds it: what is written is a
+  // A key is 'mench_' and 43 random characters, shown to its member once. Mench never holds it: what is written is a
   // link that places the member under @APIKeys, as an email places them under @EmailAddress. Its number is a fingerprint
   // of the key's digest, by which the server finds the link when the key is sent; its value, a private value, holds that
   // digest, the name the member gave the key, what it may do, and its last four characters.
-  // Revoking a key voids the link. Written by the member, never logged, never sent to anyone again.
+  // Revoking a key takes back the link. Written by the member, never logged, never sent to anyone again.
   // A connection an agent signed in for (oauth.js) is such a key too, made the moment the member allowed it. Its value also
   // holds the address it was made for (this site's /mcp: it opens nothing else) and where the agent sent the member back
-  // to, by which the ledger tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
+  // to, by which Mench tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
   const keyMemo = new Map(), apiSeen = new Map();
   const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
@@ -33,7 +33,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
   async function ownerOf(token) {
     if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;
     const d = keyDigest(token), hit = keyMemo.get(d);
-    if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
+    if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was taken back by hand within that time
     if (keyMemo.size > 5000) keyMemo.clear();
     const field = await keyField(), k = field ? await keys() : null;
     const rows = field ? await mench.links(q, { entity_in: field, num: siteKey.blind(k, field, d), type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
@@ -107,14 +107,14 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
       r.end();
     });
   }
-  // The names the ledger gives everything the API shows: its endpoints, scopes, use cases and words, each found by the
+  // The names Mench gives everything the API shows: its endpoints, scopes, use cases and words, each found by the
   // handle it was born with.
   const apiNames = () => made('the names of the API', async () => {
     const ids = await born.idsOf(q, apiv1.NAMES), rows = Object.keys(ids).length ? await mench.entities(q, { id: Object.values(ids) }, `id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
-    // where each one stands in its list: the ledger's order (the number on the link that places it), which the page, /api.md and the index follow
+    // where each one stands in its list: Mench's order (the number on the link that places it), which the page, /api.md and the index follow
     const lists = ['apiendpoints', 'apiscopes', 'apiusecases'].map(h => ids[h]).filter(Boolean);
-    const placed = lists.length ? await mench.links(q, { entity_in: lists, type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, `l.entity_out AS id, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${ledgerOrder.UNDER('l')}) AS at`) : [];
+    const placed = lists.length ? await mench.links(q, { entity_in: lists, type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, `l.entity_out AS id, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${listOrder.UNDER('l')}) AS at`) : [];
     const at = new Map(); for (const r of placed) if (!at.has(Number(r.id))) at.set(Number(r.id), Number(r.at));
     for (const h of apiv1.NAMES) { const r = byId.get(ids[h.toLowerCase()]); if (r) map.set(h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) }); }
     return k => map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
@@ -123,12 +123,12 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
   // The address a member's browser is at: where an app's maker sends them back to after a sign-in there. Behind a site of
   // its own in front of the server it is that site's host, as siteFor reads it, so the member comes back signed in.
   const cameAt = req => { const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(',')[0].trim().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || HOME.host; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
-  // What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
+  // What the documentation is made from: the names, the marks Mench knows, its numbers, and the AI apps by name.
   async function apiDocs(req, site) {
-    const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
-    return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: { open: MAY.open, key: MAY.key }, examples: await apiExamples(req, site), tools: mcp.TOOLS, agents: await connectionsPage(), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+    const [named, typed, counts, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/numbers.json')).data || {}, await pathOf('API')];
+    return { where: whereOf(req), page, site, named, kinds: typed.kinds, counts, limits: { open: MAY.open, key: MAY.key }, examples: await apiExamples(req, site), tools: mcp.TOOLS, agents: await connectionsPage(), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
   }
-  // What the documentation shows as examples (apps/3901682.js says what each is), as the ledger has it now: the endpoints that need no key are
+  // What the documentation shows as examples (apps/3901682.js says what each is), as Mench has it now: the endpoints that need no key are
   // asked as anybody would ask them, and what an example needs besides is read here
   async function apiExamples(req, site) {
     const N = Number, named = await apiNames(), who = [N(site.id), ...(await byWhom())], where = whereOf(req), at = await born.idsOf(q, ['API']), entity = at.api || 0, open = p => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', '$2');
@@ -137,16 +137,16 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
     const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
       top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.links n JOIN mench.intents t ON t.id = n.intent_out JOIN mench.links r ON r.intent_out = t.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.intents a ON a.id = r.intent_in
           WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, REPLY, NEXT, who]) : [],
-      mench.chains(q, { with: { c2: 'voids' }, type: LEDGER.voided, 'c2.entity_in': mench.SOME, 'c2.entity_out': mench.SOME, 'c2.alone': true }, 'c.voids AS id', 'c.id', 1),
-      mench.entities(q, { id: [LEDGER.references, LEDGER.followers] }, 'id, handle'),
+      mench.interactions(q, { with: { c2: 'replaces' }, type: LEGEND.removal, 'c2.entity_in': mench.SOME, 'c2.entity_out': mench.SOME, 'c2.alone': true }, 'c.replaces AS id', 'c.id', 1),
+      mench.entities(q, { id: [LEGEND.references, LEGEND.followers] }, 'id, handle'),
       q(`SELECT (SELECT count(*) FROM mench.links WHERE intent_in = $1 OR intent_out = $1) AS intent, (SELECT count(*) FROM mench.links WHERE (entity_in = $3 OR entity_out = $3) AND intent_in IS NULL AND intent_out IS NULL) AS entity,
           (SELECT count(DISTINCT l.intent_in) FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${open('p')}) AS named`, [top ? top.id : 0, LIMITS, entity])]);
     const list = id => (lists.find(u => N(u.id) === id) || {}).handle || '', scopes = named('APIScopes').handle, kept = new Set(apiv1.SCOPES.map(x => named(x[1]).handle));
-    const [APIIndex, APILedger, APITypes, APIReadPost, APIPostTree, APIPostList, reply, APIReadUser, APIUserList] = await Promise.all([ask('APIIndex'), ask('APILedger'), ask('APITypes'), ...(top ? [ask('APIReadPost', { hashtag: top.hashtag }), ask('APIPostTree', { hashtag: top.hashtag }),
-      ask('APIPostList', { hashtag: top.hashtag, list: list(LEDGER.references) })] : [undefined, undefined, undefined]), to && ask('APIReadPost', { hashtag: to.hashtag }), ask('APIReadUser', { handle: named('API').handle }), ask('APIUserList', { handle: scopes, list: list(LEDGER.followers) })]);
+    const [APIIndex, APINumbers, APITypes, APIReadPost, APIPostTree, APIPostList, reply, APIReadUser, APIUserList] = await Promise.all([ask('APIIndex'), ask('APINumbers'), ask('APITypes'), ...(top ? [ask('APIReadPost', { hashtag: top.hashtag }), ask('APIPostTree', { hashtag: top.hashtag }),
+      ask('APIPostList', { hashtag: top.hashtag, list: list(LEGEND.references) })] : [undefined, undefined, undefined]), to && ask('APIReadPost', { hashtag: to.hashtag }), ask('APIReadUser', { handle: named('API').handle }), ask('APIUserList', { handle: scopes, list: list(LEGEND.followers) })]);
     if (APIUserList) APIUserList.rows = APIUserList.rows.filter(r => r.entity && kept.has(r.entity.handle));      // (whoever follows that entity stands in its list too)
-    return { where, scopes, gone: gone && String(gone.id), said: { APIIndex, APILedger, APITypes, APIReadPost, APIPostTree, APIPostList, APIReadUser, APIUserList }, reply: reply && { ...reply, to: to.to },
-      intent: APIReadPost && { ...APIReadPost, links: N(has.intent), chains: 1 + (await pub.parse(q, apiv1.sourceOf(APIReadPost))).refs.length }, entity: APIReadUser && { ...APIReadUser, links: N(has.entity), named: N(has.named) } };
+    return { where, scopes, gone: gone && String(gone.id), said: { APIIndex, APINumbers, APITypes, APIReadPost, APIPostTree, APIPostList, APIReadUser, APIUserList }, reply: reply && { ...reply, to: to.to },
+      intent: APIReadPost && { ...APIReadPost, links: N(has.intent), interactions: 1 + (await pub.parse(q, apiv1.sourceOf(APIReadPost))).refs.length }, entity: APIReadUser && { ...APIReadUser, links: N(has.entity), named: N(has.named) } };
   }
   // One endpoint of the API, carried out for a member: by a request to /api/v1 (the gateway below) or as a tool an agent
   // calls at /mcp (connector). Either way it is the site's own addresses that are asked, as that member.
@@ -157,7 +157,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
     const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body, null, 2) + '\n'); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...cors, ...(more || {}) }); res.end(buf); };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-    if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment") }); }
+    if (!pool || !state.mench) { req.resume(); return send(503, { error: Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment") }); }
     const from = callerOf(req), where = whereOf(req), sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || '');
     let me = null;
     if (req.headers.authorization && !sent) { req.resume(); return send(401, { error: Sx('SaySendTheKeyAsAuthorizationBearer8avz', "Send the key as \"Authorization: Bearer <key>\"") }); }
@@ -198,7 +198,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
     if (!mayEdit(me.id)) throw tell(429, Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     return id ? keyDrop(site, me, id) : keyMake(site, me, body);
   }
-  // what the page of the API shows: its endpoints, scopes and uses, each an entity, in the order the ledger has them
+  // what the page of the API shows: its endpoints, scopes and uses, each an entity, in the order Mench has them
   async function apiPage(req, site) {
     const d = await apiDocs(req, site), n = d.named, entity = k => { const x = n(k); return { key: k, handle: x.handle, name: x.name, about: x.about, cover: x.cover }; };
     return { base: d.where + apiv1.BASE, md: d.where + '/api.md', openapi: d.where + '/openapi.json', limits: d.limits, words: Object.fromEntries(apiv1.WORDS.map(k => [k, n(k).name])),

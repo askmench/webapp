@@ -23,7 +23,7 @@ test('a member sees their own, and those of the intents they may open', () => {
 test('every list of entities asks it: an entity\'s page and its lists, a search, a suggestion, names, a glance', () => {
   const entity = cut("const [u] = await mench.entities(q, { named: handle }, 'id, handle, name, cover, bio, creator')", '// Every entry is open to everyone');
   assert.ok(/await fileShut\(u\.id, me\)\) return null;/.test(entity), 'its page');
-  for (const [list, alias] of [['LEDGER.entities', 'x'], ['LEDGER.followers', 'o'], ['K.follows', 'o']]) { const at = entity.indexOf('[' + list + ']:'); assert.ok(entity.slice(at, entity.indexOf('\n', at)).includes("${FILES('" + alias + "')}"), list + ' lists photos its reader may not see'); }
+  for (const [list, alias] of [['LEGEND.entities', 'x'], ['LEGEND.followers', 'o'], ['K.follows', 'o']]) { const at = entity.indexOf('[' + list + ']:'); assert.ok(entity.slice(at, entity.indexOf('\n', at)).includes("${FILES('" + alias + "')}"), list + ' lists photos its reader may not see'); }
   assert.ok(/\+ \(opensAny\(me\) \? '' : ` AND \$\{FILE_SEEN\(alias, me \? me\.id : 0\)\}`\);/.test(cut('const quietEntities = ', 'const MENU_ENTRIES')), 'a search and a suggestion');
   assert.strictEqual((server.match(/quietEntities\('u', raw, me\)/g) || []).length, 2, 'a search says who asks');
   assert.ok(/quietEntities\('u', arg\('q'\), me && \{ id: me\.id \}\)/.test(server), 'a suggestion says who asks');

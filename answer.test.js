@@ -65,10 +65,10 @@ test('a reply that was cut off, or is not quite JSON, is read as far as it goes'
   assert.deepStrictEqual(answer.read('{"title":"One","ideas":[{"title":"a"},{"title":"b"} and so on ' + '{"title":"c"},'.repeat(200) + ']}'), { title: 'One', ideas: [{ title: 'a' }, { title: 'b' }] });
 });
 
-test('a kind is found by its name as the ledger has it today, and by a word only one kind holds', () => {
+test('a kind is found by its name as Mench has it today, and by a word only one kind holds', () => {
   assert.strictEqual(answer.kindOf('Open question', KINDS).handle, 'OpenQuestion');
   assert.strictEqual(answer.kindOf('steps', KINDS).handle, 'StepToTake');
-  assert.strictEqual(answer.kindOf('pro', KINDS.map(k => (k.handle === 'ReasonFor' ? { ...k, name: 'Pro' } : k))).handle, 'ReasonFor', 'renamed on the ledger');
+  assert.strictEqual(answer.kindOf('pro', KINDS.map(k => (k.handle === 'ReasonFor' ? { ...k, name: 'Pro' } : k))).handle, 'ReasonFor', 'renamed on Mench');
   assert.strictEqual(answer.kindOf('', KINDS), null); assert.strictEqual(answer.kindOf('nonsense', KINDS), null); assert.strictEqual(answer.kindOf('for', []), null);
   assert.ok(answer.kindsSay(KINDS).startsWith('- decision: What Decision is\n- option: '));
 });

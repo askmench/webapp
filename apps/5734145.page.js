@@ -2,10 +2,10 @@
      spaces a member opens, as a tree in which a whole company is set out in a few minutes.
 
      What is pressed shows at once. The tree is this page's own (wsSeen.list): a change is made in it, then sent, one after the
-     other (spacesSave), and the answer to the last brings the tree as the ledger has it. One that is refused says why, and the
+     other (spacesSave), and the answer to the last brings the tree as Mench has it. One that is refused says why, and the
      tree is read again. A move is undone from the line at the foot of the window, or with Ctrl or Cmd and Z (spacesUndo).
 
-     The same tree stands beside the tasks. It is this code there too, from the same reading of the ledger: spacesDraw draws
+     The same tree stands beside the tasks. It is this code there too, from the same reading of Mench: spacesDraw draws
      whichever of the two is on the page, and only what a line says differs (spacesLine here, tasksSpace in apps/3897375.page.js).
 
        this file                     the tree, the box that finds and adds, a space's line and its menu
@@ -35,13 +35,13 @@
     w.under = to ? to.id : 0; list.splice(i, 0, ...block); wsSeen.list = list; spacesCount();
   }
   /* Where this member may put a space: out of a space they run (at the top, one they run itself) and under another they run; never
-     under itself or a space of its own, and no deeper than the ledger allows with the spaces it brings along. Among the spaces it
+     under itself or a space of its own, and no deeper than Mench allows with the spaces it brings along. Among the spaces it
      stands with, whoever runs the space above sorts them; the ones at the top of a list are sorted by whose list it is */
   const spacesMoves = w => !!w && (w.level > 1 ? !!(spacesBy(w.under) || {}).runs : !!w.runs);
   const spacesFits = (w, to) => spacesMoves(w) && (to ? !!to.runs && to.id !== w.id && to.id !== w.under && !spacesAbove(to).includes(w) && to.level + 1 + w.below <= (wsSeen.deepest || 5) : w.level > 1);
   const spacesSits = (w, to) => w.under === (to ? to.id : 0) ? !to || !!to.runs : spacesFits(w, to);
 
-  /* ---------- what is changed: here at once, then on the ledger ---------- */
+  /* ---------- what is changed: here at once, then on Mench ---------- */
   const spacesSaid = r => toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
   function spacesTake(r, n) {                                 // the tree as the server has it, unless something was changed here since it was asked for
     if (!r || !Array.isArray(r.list) || n !== ws.n) return false;
@@ -105,7 +105,7 @@
     w = spacesBy(w.id); if (!w) return; w.archived = on; if (!back) spacesKeep(() => spacesShelve(w, !on, true)); ws.lit = new Set([w.id]); spacesDraw();
     spacesSave(() => ({ do: on ? 'archive' : 'unarchive', space: w.handle }), () => back ? toast(Tx('SayPutBack', "Put back")) : spacesTold(on ? Tx('SayArchived', "Archived") : Tx('SayBackInYourSpaces', "Back in your {spaces}")));
   }
-  // Taken off the lists of the ledger, the spaces under it going up to where it stood. Asked first, but where one just made, with nobody else and nothing in it, is undone
+  // Taken off the lists of Mench, the spaces under it going up to where it stood. Asked first, but where one just made, with nobody else and nothing in it, is undone
   async function spacesDrop(w, undone) {
     if (!undone && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheSpaceIsTakenOffTheListsItsMembersAreLetGo576n', "The {space} is taken off the lists, its {members} are let go, and the {spaces} under it go up to where it stood. Its {tasks} stay, without it. {Mench} keeps a history of it.")))) return;
     w = spacesBy(w.id); if (!w) return; const up = spacesBy(w.under); for (const k of spacesList().filter(x => x.under === w.id)) spacesPut(k, up, w);
@@ -113,7 +113,7 @@
     spacesSave(() => ({ do: 'delete', space: w.handle, confirmed: true }), () => toast(undone ? Tx('SayPutBack', "Put back") : Tx('SayDeleted', "Deleted")));
   }
 
-  /* ---------- the ⋯ of a space (@TaskSpaceMenu on the ledger, the same one Tasks shows) ---------- */
+  /* ---------- the ⋯ of a space (@TaskSpaceMenu on Mench, the same one Tasks shows) ---------- */
   const spacesCan = w => { const here = !!w.runs && !w.archived; return { edit: !!w.runs, add: here && w.level < (wsSeen.deepest || 5), move: spacesMoves(w) && !w.archived, duplicate: here, copyHandle: true, archive: here, unarchive: !!w.runs && !!w.archived, delete: !!w.runs }; };
   function spacesDo(what, w) {
     w = spacesBy(w.id); if (!w) return;

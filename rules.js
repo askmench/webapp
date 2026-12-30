@@ -1,4 +1,4 @@
-// Rules: what the site decides by, said by intents on the ledger. What Mench is, in full: https://mench.com/about
+// Rules: what the site decides by, said by intents on Mench. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A rule is an intent that references the entity its kind goes by (@PaceRules: what Pace Report suggests by). Its title is its intention, and the words under it say why. Each
    line that begins with a reference is a link with a value, and says one thing:
@@ -12,8 +12,8 @@
    one more or takes one away changes what the site does from then on, and no word of theirs is read for it. A line that means nothing here is said (`odd`), and a rule with
    one holds nowhere: better no suggestion than one that left out a condition. Whose rules hold is for the caller to say (`by`): the site's own, and those of whoever may change any intent (rights.js), never
    those of whoever happens to write one. */
-const mench = require('./ledger');
-const { MENTION } = require('./ids'), { LEADS } = require('./ledgerorder');
+const mench = require('./interactions');
+const { MENTION } = require('./ids'), { LEADS } = require('./listorder');
 const N = Number;
 const COMPARED = /^(<=|>=|[<>=≤≥])\s*([-−]?\d{1,9}(?:\.\d{1,4})?)\s*%?$/, BY = /^([-+−])\s*(\d{1,4}(?:\.\d{1,2})?)\s*%$/, TO = /^(\d{1,9}(?:\.\d{1,2})?)\s*%?$/;
 const IS = { '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b, '=': (a, b) => a === b }, SAME = { '≤': '<=', '≥': '>=' };

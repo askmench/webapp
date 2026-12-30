@@ -1,9 +1,9 @@
 'use strict';
-// A workflow (workflow.js): what a step does and what it says, and, on a real ledger, its steps one after the other, a task, a message, a value, a yes, whose word a step is, and a server that stops
+// A workflow (workflow.js): what a step does and what it says, and, on a real database, its steps one after the other, a task, a message, a value, a yes, whose word a step is, and a server that stops
 const test = require('node:test'), assert = require('node:assert');
 const W = require('./workflow');
 
-if (process.env.MENCH_TEST_PG) test('on a real ledger: each step once, what acts as its writer would, what waits until it is told, and nothing lost on the way', () => whole(process.env.MENCH_TEST_PG));
+if (process.env.MENCH_TEST_PG) test('on a real database: each step once, what acts as its writer would, what waits until it is told, and nothing lost on the way', () => whole(process.env.MENCH_TEST_PG));
 
 const kinds = new Map([[10, 'task'], [11, 'message'], [12, 'value'], [13, 'yes']]);
 test('a step does what it references, whatever its words say: the first of them, and a yes beside it', () => {
@@ -25,7 +25,7 @@ test('a day is said as so many days after the run, or as it is', () => {
 
 async function whole(url) {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: url, max: 3, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}, P = {};
-  const add = async (by, type, c) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`, [by, type, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null, c.voids || null]))[0].id);
+  const add = async (by, type, c) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_replaces => $9) AS id`, [by, type, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null, c.replaces || null]))[0].id);
   const entity = async (h, name = h) => (U[h] = await add(1, 12274, { v: '@' + h + '\n\n' + name })), of = t => t.replace(/([@#])([A-Z]\w*)/g, (all, s, n) => s + ((s === '@' ? U : P)[n] || n));
   const intent = async (tag, words, { by = U.Me, up = 0, to = 0 } = {}) => { const body = of(words), id = P[tag] = await add(by, 12273, { v: '#' + tag + '\n' + body });
     for (const m of body.matchAll(/(?:^|[ ])([_;=]?)@(\d+)(?: (.*))?$/gm)) await add(by, 31835, { ui: N(m[2]), pi: id, v: m[3] }); if (up) await add(by, 4228, { pi: up, po: id }); if (to) await add(by, 31834, { pi: id, po: to }); return id; };
@@ -39,7 +39,7 @@ async function whole(url) {
     const works = {
       task: async (s, m, { text }) => { const id = await intent('Task' + ++nth, text.replace(/@([A-Z]\w*)/g, (a, h) => '@' + (U[h] || h)), { by: m.id }); state.set(id, 'Pending'); made.push({ id, by: m.id, flow: m.viaFlow, text }); return { id }; },
       message: async (s, m, { to, text }) => { const id = await intent('Message' + ++nth, text, { by: m.id }); made.push({ id, by: m.id, to: to.join(), text }); return { id }; },
-      value: async (s, m, id, key, to) => { if (key !== U.Fee || !values.has(id)) return null; if (to === undefined) return { name: 'Fee', was: values.get(id), pms }; if (!/^\d+$/.test(to)) throw new Error('Fee is a number'); values.set(id, to); return { chains: 1 }; },
+      value: async (s, m, id, key, to) => { if (key !== U.Fee || !values.has(id)) return null; if (to === undefined) return { name: 'Fee', was: values.get(id), pms }; if (!/^\d+$/.test(to)) throw new Error('Fee is a number'); values.set(id, to); return { interactions: 1 }; },
       states: async ids => new Map(ids.filter(id => state.has(id)).map(id => [id, state.get(id)])) };
     const ask = async (s, m, o) => { asked.push({ step: o.step.hashtag, said: o.also, loop: !!m.viaLoop }); if (hold) await hold; if (fails) return { why: 'no key' }; const tag = 'Answer' + ++nth, id = await intent(tag, 'Heater ' + asked.length + ' is broken\nIt is @Else, says #One\n@' + U.Me + ' asked', { by: U.Luna, to: o.input.id }); return { came: { id, hashtag: tag } }; };
     const stepsIn = async (m, w) => (await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.intent_in = $1 AND l.type = 4228 ORDER BY l.id`, [w.id])).map(r => ({ id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator) }));
@@ -78,7 +78,7 @@ async function whole(url) {
 
     // a step whose words somebody else wrote does nothing by itself, nor does any in a workflow somebody else changed
     made.length = 0; await flowOf('Six', [['Theirs', 'Pay them\n@MakeATask _@Else', 'Else']]); id = await run('Six'); r = await stands(id, 'waits'); assert.deepStrictEqual([made.length, r.steps[0].strange, (await flow.shown(site, me, r)).needs], [0, true, 'task']); await flow.act(site, me, { run: id, do: 'end' }); assert.strictEqual((await flow.read(me, id)).state, 'closed');
-    await flowOf('Seven', [['Mine', 'Mine\n@MakeATask']]); await add(U.Else, 12273, { pi: P.Seven, v: '#Seven\n' + of('Look after a home\n@AIWorkflow'), voids: P.Seven }); r = await stands(await run('Seven'), 'waits'); assert.strictEqual(made.length, 0);
+    await flowOf('Seven', [['Mine', 'Mine\n@MakeATask']]); await add(U.Else, 12273, { pi: P.Seven, v: '#Seven\n' + of('Look after a home\n@AIWorkflow'), replaces: P.Seven }); r = await stands(await run('Seven'), 'waits'); assert.strictEqual(made.length, 0);
 
     // a run a loop set off: it says so, reads through no connection, and ends where nobody is there to give a word; a newer one takes the place of what still waits
     await flowOf('Eight', [['Night', 'Look around'], ['Nod', 'Shall I?\n@WaitForAYes']]); asked.length = 0; const loop = { ...me, viaLoop: true }; id = await run('Eight', 'Eight', loop); r = await stands(id, 'waits'); assert.deepStrictEqual([r.by, asked[0].loop], [U.Loops, true]); const next = await run('Eight', 'Eight', loop); await stands(next, 'waits'); assert.match((await flow.read(me, id)).why, /newer/);

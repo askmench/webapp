@@ -1,17 +1,17 @@
 // @ts-check
 // The one way to read what Mench holds, and to write on it. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Mench holds entities, intents and the links between them, each written as a chain. Every module asks for them here and writes them here, in the
-   same few words; `node tools/ledger.js` says which file still asks the tables in words of its own, and ledger.test.js holds that no more do.
+/* Mench holds entities, intents and the links between them, each written as an interaction. Every module asks for them here and writes them here, in the
+   same few words; `node tools/interactions.js` says which file still asks the tables in words of its own, and interactions.test.js holds that no more do.
 
-     const mench = require('./ledger');
+     const mench = require('./interactions');
 
    Reading. `q` asks the database (server.js), or is the `run` of a change under way (together.js). Each gives the rows:
 
-     mench.entities(q, where, what, order, limit)       mench.intents(…)       mench.links(…)       mench.chains(…)
+     mench.entities(q, where, what, order, limit)       mench.intents(…)       mench.links(…)       mench.interactions(…)
 
      what       the columns, as SQL says them: 'id, handle'. Left out: all of them. A table's own letter stands before a column where two tables meet:
-                u an entity, p an intent, l a link, c a chain
+                u an entity, p an intent, l a link, c an interaction
      where      what each column is to be, all of it at once:
                   type: 5            it is that                        entity_in: [5, 6]          it is one of these
                   value: SOME        it holds something               value: NONE                it holds nothing
@@ -20,26 +20,26 @@
                   value: { like: 'a%' }, { match: '^[0-9]' }, { unlike }, { unmatch }      a text by its form
                 What is undefined or null finds nothing, as in SQL.
                   named: 'Ann'       by its handle or its hashtag, capitals aside; or one of these: ['Ann', 'Bo']
-                  alone: true        a link, or a chain, that ties two entities and no intent
+                  alone: true        a link, or an interaction, that ties two entities and no intent
                   with: { u: 'entity_out' }     who or what a link ties, read beside it: its columns are u.handle, in `what` and in `where`. 'u?': where there is one
                   if: 'sql'          a rule in SQL: what the lines above cannot say, or another module does (who may read: spaces.js, readers.js)
                   given: { me: 5 }   the values that `if`, `what` or `order` name as :me
                   by: 'l.entity_in'  one row for each of these, as GROUP BY has it
-     order      as SQL says it: 'id DESC', UNDER('l') (ledgerorder.js)
+     order      as SQL says it: 'id DESC', UNDER('l') (listorder.js)
 
-   Writing. Nothing is changed or taken away: a change is a new chain that says which one it replaces (`voids`). One at a time, or a list in its order:
+   Writing. Nothing is changed or taken away: a change is a new interaction that says which one it replaces (`replaces`). One at a time, or a list in its order:
 
-     mench.write(run, site, by, type, { entity_in, entity_out, intent_in, intent_out, num, value, voids })       → the id of the chain
+     mench.write(run, site, by, type, { entity_in, entity_out, intent_in, intent_out, num, value, replaces })       → the id of the interaction
      mench.writeAll(run, site, by, [{ type, … }, …])       → their ids
      mench.takeBack(run, site, by, id | [ids])       → how many links, entities or intents stand no more
-     mench.entityOf({ handle, cover, name, bio })       → the value of a chain that writes an entity */
-const { VOID } = require('./ids');
+     mench.entityOf({ handle, cover, name, bio })       → the value of an interaction that writes an entity */
+const { REMOVAL } = require('./ids');
 const SOME = Symbol('something'), NONE = Symbol('nothing');
-const TABLE = /** @type {Record<string, string>} */ ({ u: 'entities', p: 'intents', l: 'links', c: 'chains' }), NAME = /** @type {Record<string, string>} */ ({ u: 'handle', p: 'hashtag' });
+const TABLE = /** @type {Record<string, string>} */ ({ u: 'entities', p: 'intents', l: 'links', c: 'interactions' }), NAME = /** @type {Record<string, string>} */ ({ u: 'handle', p: 'hashtag' });
 const TEXT = new Set(['handle', 'hashtag', 'name', 'cover', 'bio', 'body', 'value']);
 const THAN = /** @type {Record<string, string>} */ ({ over: '>', from: '>=', under: '<', upto: '<=', like: 'LIKE', unlike: 'NOT LIKE', match: '~', unmatch: '!~' });
 
-// The types of link and chain are said in the statement itself: the indexes that hold a few types alone are found by them
+// The types of link and interaction are said in the statement itself: the indexes that hold a few types alone are found by them
 const kind = /** @param {any} v */ v => Number.isSafeInteger(v) ? ' = ' + v : Array.isArray(v) && v.length && v.length < 100 && v.every(Number.isSafeInteger) ? " = ANY('{" + v.join(',') + "}'::bigint[])" : '';
 // A rule with an OR of its own is held together, so that what is asked beside it is asked of all of it
 const whole = /** @param {string} v */ v => { let deep = 0; for (const [w] of v.matchAll(/[()]|\bOR\b/gi)) { if (w === '(') deep++; else if (w === ')') deep--; else if (!deep) return '(' + v + ')'; } return v; };
@@ -69,8 +69,8 @@ function asked(a, where, what, order = '', limit) {
 const read = a => (q, where = {}, what = '*', order = '', limit = undefined) => q(...asked(a, where, what, order, limit));
 
 /* ---------- writing ---------- */
-const FIELDS = ['entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'value', 'voids'];
-/** @typedef {{ entity_in?: any, entity_out?: any, intent_in?: any, intent_out?: any, num?: any, value?: any, voids?: any }} Says what a chain says beside its type */
+const FIELDS = ['entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'value', 'replaces'];
+/** @typedef {{ entity_in?: any, entity_out?: any, intent_in?: any, intent_out?: any, num?: any, value?: any, replaces?: any }} Says what an interaction says beside its type */
 /** @param {Mench.Query} run @param {Mench.Id} site @param {Mench.Id} by @param {Mench.Id} type @param {Says} [c] @returns {Promise<number>} */
 async function write(run, site, by, type, c = {}) {
   const says = /** @type {Record<string, any>} */ (c), has = FIELDS.filter(k => says[k] !== undefined && says[k] !== null);
@@ -80,15 +80,15 @@ async function write(run, site, by, type, c = {}) {
 /** @param {Mench.Query} run @param {Mench.Id} site @param {Mench.Id} by @param {(Says & { type: Mench.Id })[]} list @returns {Promise<number[]>} */
 async function writeAll(run, site, by, list) {
   if (!list.length) return [];
-  const [r] = await run(`SELECT array_agg(y.id ORDER BY y.i) AS ids FROM (SELECT x.i, mench.append($1, $2, x.type, p_entity_in => x.entity_in, p_entity_out => x.entity_out, p_intent_in => x.intent_in, p_intent_out => x.intent_out, p_num => x.num, p_value => x.value, p_voids => x.voids) AS id
-    FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, type bigint, entity_in bigint, entity_out bigint, intent_in bigint, intent_out bigint, num bigint, value text, voids bigint) ORDER BY i) x) y`, [site, by, JSON.stringify(list.map((c, i) => ({ ...c, i })))]);
+  const [r] = await run(`SELECT array_agg(y.id ORDER BY y.i) AS ids FROM (SELECT x.i, mench.append($1, $2, x.type, p_entity_in => x.entity_in, p_entity_out => x.entity_out, p_intent_in => x.intent_in, p_intent_out => x.intent_out, p_num => x.num, p_value => x.value, p_replaces => x.replaces) AS id
+    FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, type bigint, entity_in bigint, entity_out bigint, intent_in bigint, intent_out bigint, num bigint, value text, replaces bigint) ORDER BY i) x) y`, [site, by, JSON.stringify(list.map((c, i) => ({ ...c, i })))]);
   return r.ids.map(Number);
 }
 /** @param {Mench.Query} run @param {Mench.Id} site @param {Mench.Id} by @param {Mench.Id | Mench.Id[]} ids @returns {Promise<number>} */
 async function takeBack(run, site, by, ids) {
   const all = [...new Set((Array.isArray(ids) ? ids : [ids]).map(Number))].filter(Boolean).sort((a, b) => a - b);
-  if (all.length === 1) await run(`SELECT mench.append($1, $2, ${VOID}, p_voids => $3) AS id`, [site, by, all[0]]);
-  else if (all.length) await run(`SELECT count(mench.append($1, $2, ${VOID}, p_voids => x.id)) AS n FROM (SELECT unnest($3::bigint[]) AS id ORDER BY 1) x`, [site, by, all]);
+  if (all.length === 1) await run(`SELECT mench.append($1, $2, ${REMOVAL}, p_replaces => $3) AS id`, [site, by, all[0]]);
+  else if (all.length) await run(`SELECT count(mench.append($1, $2, ${REMOVAL}, p_replaces => x.id)) AS n FROM (SELECT unnest($3::bigint[]) AS id ORDER BY 1) x`, [site, by, all]);
   return all.length;
 }
 // An entity is read line by line: its handle, its picture, its name, and all that follows is its description
@@ -96,4 +96,4 @@ const line = /** @param {any} t */ t => String(t ?? '').replace(/\s*[\r\n]+\s*/g
 /** @param {{ handle: string, cover?: any, name?: any, bio?: any }} u */
 const entityOf = ({ handle, cover, name, bio }) => '@' + line(handle).replace(/^@/, '') + '\n' + line(cover) + '\n' + line(name) + (String(bio ?? '').trim() ? '\n' + String(bio).replace(/\r/g, '').trim() : '');
 
-module.exports = { entities: read('u'), intents: read('p'), links: read('l'), chains: read('c'), asked, SOME, NONE, write, writeAll, takeBack, entityOf };
+module.exports = { entities: read('u'), intents: read('p'), links: read('l'), interactions: read('c'), asked, SOME, NONE, write, writeAll, takeBack, entityOf };

@@ -69,7 +69,7 @@
     }
     if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
     if (does === 'sortFollowers') return sortFollowers(c.entity);
-    if (does === 'history') return go(appOn('ledger', c.link || c.intent || '@' + c.entity));
+    if (does === 'history') return go(appOn('history', c.link || c.intent || '@' + c.entity));
     const entry = entryOf(c.k, does);
     try {
       if (does === 'subscribe' || does === 'mute' || does === 'block') {
@@ -91,18 +91,18 @@
         const win = dialog(entry.name, coverIcon(entry.cover, 'circle'),
           fl('eh', W('entityhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
             Hx('SayLettersAndDigitsIntentsKeepPointingHereWhenI9sq8', "Letters and digits. {Intents} keep pointing here when it changes."))
-          + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
+          + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEGEND.nameMax || 233) + '" autocomplete="off">')
           + (ed.related ? relBox(ed.related) : '')
           + coverField('ec', u, u.pictures)
           + fl('eb', W('EntityBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="' + longest('about') + '">' + esc(u.bio) + '</textarea>')
-          + (l && l.intent ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainentitytype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.intent) + '</span><b>@' + esc(u.handle) + '</b></div>'
-            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + esc(Tx('SayPrivate', "Private")) + '" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
+          + (l && l.intent ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('interactiontype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.intent) + '</span><b>@' + esc(u.handle) + '</b></div>'
+            + fl('lv', W('interactionvalue'), l.kept ? '<input class="field" id="lv" value="' + esc(Tx('SayPrivate', "Private")) + '" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
               l.kept ? Hx('SayTheWordsOfALimitedIntentAndSoTheValuesOfItsL50hi', "The words of a limited {intent}, and so the values of its {links}, are read by its own readers alone.") : Hx('SayWhatSaysAfterOnTheLineThatReferencesItSaving2zcf', "What #{} says after @{} on the line that references it. Saving writes it into that {intent}.", esc(l.intent), esc(u.handle))) + '</fieldset>'
-          : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainentityinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainentityoutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
-            + fl('lt', W('chainentitytype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
-            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.hidden ? esc(Tx('SayPrivate', "Private")) : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
+          : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('interactionup')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('interactiondown')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
+            + fl('lt', W('interactiontype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
+            + fl('lv', W('interactionvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.hidden ? esc(Tx('SayPrivate', "Private")) : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
               l.hidden ? Hx('SayAPrivateValueItIsNotShownOrChangedHere0adi', "{A private value}: it is not shown or changed here.") : l.kept ? Hx('SayKeptInTheServersSettingsNotOnMench8y3n', "Kept in the server's settings, not on {Mench}.") : '')
-            + fl('ln', W('chainkey'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : Hx('SayAWholeNumberAListIsKeptInItsOrder4wyd', "A whole number. A list is kept in its order.")) + '</fieldset>')
+            + fl('ln', W('interactionnumber'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : Hx('SayAWholeNumberAListIsKeptInItsOrder4wyd', "A whole number. A list is kept in its order.")) + '</fieldset>')
           + dpHtml(ed.profile, c.open)
           + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
           { save: 'entity', id: u.id, link: l ? l.id : '', was: u.handle });

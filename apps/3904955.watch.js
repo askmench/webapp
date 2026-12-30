@@ -1,6 +1,6 @@
 // App 3904955 on mench.com: Test Cases (@TestCases). Who is told when one starts failing.
 //
-// A failure that stands in the log, on the ledger and in the menu's number alone is a failure nobody is told of. What is told, and when:
+// A failure that stands in the log, on Mench and in the menu's number alone is a failure nobody is told of. What is told, and when:
 //
 //   sure         a case that fails is looked at again five minutes later. One that fails both times is no hold-up
 //   one email    names everything that fails for sure at that moment. While something is still failing nothing more is sent, but
@@ -9,8 +9,8 @@
 //                twelve: ten days of deploys are 35 emails so, and would be 147 told at every change
 //   silence      a server too busy to look says nothing, which is how a bad day looks from outside. No look for forty minutes is
 //                told as well, with the address and the sender the last good look left in memory: no question to the database is needed
-//   on the ledger  what was told is said of @TestCases (@TestCasesTold, a private field: listed.js; its value the cases, its num 1, or 2
-//                once it was told that it grew), voided when all is well: so a new server does not tell it again
+//   on Mench  what was told is said of @TestCases (@TestCasesTold, a private field: listed.js; its value the cases, its num 1, or 2
+//                once it was told that it grew), taken back when all is well: so a new server does not tell it again
 //
 // Whoever administers Mench and keeps an email address is told, whatever they set for their notifications, unless they muted @TestCases.
 'use strict';
@@ -47,7 +47,7 @@ function letter(what, { site, total = 0, cases = [], since, until, at, link }) {
       '', ...names, '', Sx('SayOneMoreEmailComesWhenNothingHasFailedForAnHo5sgt', "One more email comes when nothing has failed for an hour."), ...foot] };
 }
 
-/* read(): what stands told on the ledger → { since, count, grew } or null. keep(open or null): writes it, or takes it back.
+/* read(): what stands told on Mench → { since, count, grew } or null. keep(open or null): writes it, or takes it back.
    ready(): the sender with everything it needs in memory → { to: how many are told, send(subject, text) }, asked for after every look.
    soon(ms): has the cases looked at again. site, link: whose test cases these are, and where they stand. */
 module.exports = ({ now = Date.now, read, keep, ready, soon = () => {}, site = 'Mench', link = '', log = () => {} }) => {
@@ -69,7 +69,7 @@ module.exports = ({ now = Date.now, read, keep, ready, soon = () => {}, site = '
     if (j.again) soon(j.again);
     if (silent && !j.tell && !by.size) await send('back', { since: silent, total: run.total });      // it was told that nobody could look: now somebody can, and nothing fails
     silent = 0;
-    if (j.tell) { await send(j.tell, { ...j, total: run.total }); await keep(s.open).catch(e => log('[testcases] what was told was not kept on the ledger: ' + String((e && e.message) || e).slice(0, 160))); }
+    if (j.tell) { await send(j.tell, { ...j, total: run.total }); await keep(s.open).catch(e => log('[testcases] what was told was not kept on Mench: ' + String((e && e.message) || e).slice(0, 160))); }
     return j;
   }
   // Once a minute, with nothing asked of the database: has nobody been able to look for too long?

@@ -2,7 +2,7 @@
 //
 // Two kinds of conversation stand in one list. A member's own, with a person, a few people, an AI model, a space or an app, are gathered in
 // 3541686.own.js. This file holds the ones a connection brought in, with a guest, by email or by text, and the list of both.
-// A conversation with a guest, an email thread and a guest's review are each a thread of intents on the ledger
+// A conversation with a guest, an email thread and a guest's review are each a thread of intents on Mench
 // (apps/3900164.pmsimport.js): the first intent starts it and stands for the whole, every later one answers that one, and each is
 // written in the name of whoever sent it. This file reads them back for a member, and is where a person says one is done.
 // Nothing here has a table of its own.
@@ -12,7 +12,7 @@
 //   its source        the connection its intents are limited to. Messages filters by it: two Guesty accounts and a mailbox
 //                     are three sources
 //   newest first      by its newest message: the reply to its first intent with the highest number, which is the second it was
-//                     sent (ledgerorder.js, NEWEST). A thread that gets a new message goes to the top
+//                     sent (listorder.js, NEWEST). A thread that gets a new message goes to the top
 //   pending or done   a thread is pending while whoever is on its other side spoke last, or asked for a booking, and nobody said it is done: a
 //                     guest for as many days as @DaysAGuestWaits says, a review since @ActionsThatCount came to be. Answered, it is done by itself.
 //                     Done by hand is a reference of its first intent to @PMSConversationDone, which goes when the other side writes again. Only a
@@ -34,19 +34,19 @@
 //                     (for a first intent) or its message (for a later one). An intent somebody else wrote to look like one,
 //                     or an answer a stranger tacked on, is not read
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
 const { wasPut } = require('../listed');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as the ledger has it
-const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as Mench has it
+const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const spaces = require('../spaces');                  // who opens a space, those above it among them
 const M = require('./3900164.pmsmodel');
 const lang = require('../lang');                    // which language a text is in, told here with no service asked
 const { means } = require('../theirwords');         // what a line of a PMS's log says happened
 const bookings = require('../bookings');            // whether a stay was confirmed
 const N = Number;
-const { MENTION, INCLUDES_ANY: ONLY, INCLUDE, PIN_ENTITY, VOID, REPLY, LISTED_INTENT: LISTED } = require('../ids');
+const { MENTION, INCLUDES_ANY: ONLY, INCLUDE, PIN_ENTITY, REMOVAL, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const WAYS = { '←': 'in', '→': 'out', '•': 'note' };
 const TURN = require('../named')({ assistant: 'AssistantAnswersHere', person: 'PersonAnswersHere' });      // who answers a conversation an assistant may answer, as whoever pressed it said
 
@@ -149,7 +149,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, creator, body')).map(p => [N(p.id), p])), deeper = [];
     for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), endOf([x], counts)); else deeper.push(r); }
     for (let i = 0; i < deeper.length; i += 200) { const part = deeper.slice(i, i + 200), of = new Map(part.map(r => [r.intent, []]));
-      for (const m of await q(`SELECT t.id AS thread, l.num, p.creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.links l WHERE l.intent_out = t.id AND l.type = ${REPLY} AND ${ledgerOrder.WHEN('l')} AND l.creator = ANY($2::bigint[])
+      for (const m of await q(`SELECT t.id AS thread, l.num, p.creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.links l WHERE l.intent_out = t.id AND l.type = ${REPLY} AND ${listOrder.WHEN('l')} AND l.creator = ANY($2::bigint[])
           ORDER BY l.num DESC, l.id DESC LIMIT ${DEEP}) l JOIN mench.intents p ON p.id = l.intent_in ORDER BY l.num DESC, l.id DESC`, [part.map(r => r.intent), [...trusted]])) of.get(N(m.thread)).push(item(m, N(m.num)));
       const firsts = new Map((await mench.intents(q, { id: part.map(r => r.intent) }, 'id, creator, body')).map(p => [N(p.id), p]));
       for (const r of part) { const list = of.get(r.intent), p = firsts.get(r.intent); if (p && list.length < DEEP) list.push(item(p, r.began)); ends.set(key(r), endOf(list, counts)); } }
@@ -208,7 +208,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const conns = sources.map(s => s.id), trusted = [...new Set(sources.flatMap(s => [s.id, ...s.kin]))], kinds = threadKinds.map(k => at.kind.get(k)).filter(Boolean), kindOf = new Map(threadKinds.map(k => [at.kind.get(k), k]));
     const rows = await q(`SELECT l.intent_in AS intent, l.entity_in AS kind,
         (SELECT o.entity_in FROM mench.links o WHERE o.intent_in = l.intent_in AND o.type = $3 AND o.entity_in = ANY($4::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL ORDER BY o.id DESC LIMIT 1) AS source,
-        ${ledgerOrder.NEWEST('l.intent_in', '$5', a => `${a}.num || ':' || ${a}.intent_in`)} AS act,
+        ${listOrder.NEWEST('l.intent_in', '$5', a => `${a}.num || ':' || ${a}.intent_in`)} AS act,
         (SELECT f.value FROM mench.links f WHERE f.intent_in = l.intent_in AND f.entity_in = $6 AND f.type = $2 AND f.entity_out IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS began,
         EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = l.intent_in AND d.entity_in = $7 AND d.type = $2 AND d.entity_out IS NULL AND d.intent_out IS NULL) AS done
       FROM mench.links l
@@ -411,14 +411,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       WHERE l.entity_out = ANY($1::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [about, list]) : [];
     await bookings.read(q); return { in: new Date(from).toISOString(), out: new Date(to).toISOString(), guests: N(f[2]) || undefined, sure: !!s && bookings.wasSure(s.name) };
   }
-  // Who of the team looked at a thread, and when: each reading is a mark of its own (@ConversationRead), and what the marks before the last said stays in the ledger's history. [{ who, at, upto: the second it was read at }]
+  // Who of the team looked at a thread, and when: each reading is a mark of its own (@ConversationRead), and what the marks before the last said stays in Mench's history. [{ who, at, upto: the second it was read at }]
   async function readsOf(me, f) {
     const k = await markIds(), who = await writersOf(me, f.ix.sources), had = new Map(); if (!k.ConversationRead) return [];
-    const rows = (await mench.chains(q, { intent_in: f.row.intent, creator: who, value: { match: '^[1-9][0-9]{8,11}$' }, if: wasPut('c', ':list::bigint[]'), given: { list: [k.ConversationRead] } }, 'c.creator, c.time, c.value', 'c.id')).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
+    const rows = (await mench.interactions(q, { intent_in: f.row.intent, creator: who, value: { match: '^[1-9][0-9]{8,11}$' }, if: wasPut('c', ':list::bigint[]'), given: { list: [k.ConversationRead] } }, 'c.creator, c.time, c.value', 'c.id')).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
     for (const u of rows.length ? await mench.entities(q, { id: [...new Set(rows.map(r => r.who))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []) had.set(N(u.id), { handle: u.handle, name: u.name, you: N(u.id) === me.id || undefined });
     return rows.filter(r => had.has(r.who)).map(r => ({ ...r, ...had.get(r.who) }));
   }
-  // One thread, opened: what it is about, and its items, the oldest first. A message says which way it went, who its service says sent it, and whose intent it is on the ledger; a line
+  // One thread, opened: what it is about, and its items, the oldest first. A message says which way it went, who its service says sent it, and whose intent it is on Mench; a line
   // of the log, the review, the check-in and the check-out stand among them as what happened (type 'act'). The newest two hundred messages; `before` goes further back.
   async function thread(site, me, tag, before, only = '') {
     if (!me) return null;
@@ -431,7 +431,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const intents = new Map((page.length ? await mench.intents(q, { id: [...page.map(r => r.id), ...reviews.map(r => r.intent)], body: mench.SOME }, 'id, hashtag, creator, body') : []).map(p => [N(p.id), p]));
     const entities = new Map(), who = [...new Set([...intents.values()].map(p => N(p.creator)))];
     // what the first intent names: the things the thread is about (a guest, a booking, a listing), and whom its messages are for
-    const refs = (await mench.links(q, { intent_in: [f.row.intent, ...page.map(r => r.id)], type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.intent_in, l.entity_in', ledgerOrder.LEADS('l')));
+    const refs = (await mench.links(q, { intent_in: [f.row.intent, ...page.map(r => r.id)], type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.intent_in, l.entity_in', listOrder.LEADS('l')));
     const about = [...new Set(refs.filter(l => N(l.intent_in) === f.row.intent).map(l => N(l.entity_in)))].filter(id => id !== at.done);
     for (const u of await mench.entities(q, { id: [...new Set([...who, ...about, ...refs.map(l => N(l.entity_in))])] }, `id, handle, name, coalesce(cover, '') AS cover`)) entities.set(N(u.id), u);
     const opaque = id => { const u = entities.get(id); return !!u && /^S[0-9a-f]{14}$/.test(u.handle); };
@@ -466,7 +466,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function asidesOf(me, f, newest) {
     const k = await markIds();
     if (!k.ConversationAside) return {};
-    const links = await mench.links(q, { type: LISTED, entity_out: k.ConversationAside, intent_out: f.row.intent, entity_in: [k.ConversationSummary, k.translation].filter(Boolean) }, 'l.intent_in, l.entity_in AS is, l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time', 'l.id DESC', 60);      // (where Genie AI's readings stand is said on this list too, apps/7704294.js: they are not asked for here)
+    const links = await mench.links(q, { type: LISTED, entity_out: k.ConversationAside, intent_out: f.row.intent, entity_in: [k.ConversationSummary, k.translation].filter(Boolean) }, 'l.intent_in, l.entity_in AS is, l.num, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time', 'l.id DESC', 60);      // (where Genie AI's readings stand is said on this list too, apps/7704294.js: they are not asked for here)
     const sum = links.find(l => N(l.is) === k.ConversationSummary), L = await pub.languages(q), langs = [...new Set(links.filter(l => N(l.is) === k.translation).map(l => (L.byId.get(N(l.num)) || {}).code).filter(Boolean))];
     let summary;
     if (sum) {
@@ -662,8 +662,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const { tags, talks } = named$(body), on = body.done !== false;
     if (!tags.length && !talks.length) throw new Say(Sx('SayChooseAConversation', "Choose {a conversation}"));
     forget(me);
-    const out = { ok: true, done: on, changed: 0, chains: 0 }, lost = () => { if (tags.length + talks.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); };
-    for (const key of talks) { const did = own() ? await own().act(site, me, key, on ? 'done' : 'pending') : null; if (did === null) lost(); else if (did) { out.changed++; out.chains++; } }
+    const out = { ok: true, done: on, changed: 0, interactions: 0 }, lost = () => { if (tags.length + talks.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); };
+    for (const key of talks) { const did = own() ? await own().act(site, me, key, on ? 'done' : 'pending') : null; if (did === null) lost(); else if (did) { out.changed++; out.interactions++; } }
     for (const tag of tags) {
       const f = await found(me, tag);
       if (!f) { lost(); continue; }
@@ -676,17 +676,17 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         if (k.ConversationRead && f.row.unreadBy) { await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: k.ConversationRead, intent_in: f.row.intent, value: String(Math.floor(now() / 1000)) }); n++; }
         return n;
       });
-      if (n) { out.changed++; out.chains += n; }
+      if (n) { out.changed++; out.interactions += n; }
     }
     forget(me); moved();
-    if (out.changed) log('[inbox] member ' + me.id + ' marked ' + out.changed + (out.changed === 1 ? ' conversation ' : ' conversations ') + (on ? 'done' : 'pending again') + ': ' + out.chains + ' chains');
+    if (out.changed) log('[inbox] member ' + me.id + ' marked ' + out.changed + (out.changed === 1 ? ' conversation ' : ' conversations ') + (on ? 'done' : 'pending again') + ': ' + out.interactions + ' interactions');
     return out;
   }
 
-  /* Since when a conversation is its assistant's to answer: the number of the last chain that gave it back, or that said it was done. What was written or passed on before that is over.
+  /* Since when a conversation is its assistant's to answer: the number of the last interaction that gave it back, or that said it was done. What was written or passed on before that is over.
      `person`: one of the team took it over since */
   async function turnOf(f) {
-    const at = await engine.ids(), [d] = at.done ? await mench.chains(q, { intent_in: f.row.intent, entity_in: at.done, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'max(c.id) AS id') : [], done = N(d && d.id) || 0, t = f.row.turn;
+    const at = await engine.ids(), [d] = at.done ? await mench.interactions(q, { intent_in: f.row.intent, entity_in: at.done, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'max(c.id) AS id') : [], done = N(d && d.id) || 0, t = f.row.turn;
     return { since: Math.max(done, t && t.who === 'assistant' ? t.no : 0), person: t && t.who === 'person' && t.no > done ? t.by : 0 };
   }
 

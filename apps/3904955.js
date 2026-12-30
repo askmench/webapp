@@ -1,19 +1,19 @@
 // App 3904955 on mench.com: Test Cases (@TestCases). Test Cases (@TestCases): an index of everything that has to hold for
-// Mench and its chain to work, and a check of all of it each time the app is opened. When every case passes the site is
+// Mench and its interaction to work, and a check of all of it each time the app is opened. When every case passes the site is
 // whole; when one does not, the page says which, and what it found, in words that can be handed to whoever (a person or an
 // AI) will put it right.
 //
-//   a case       one thing that has to be true ("Every chain follows the one before it"). It is an entity on the ledger,
+//   a case       one thing that has to be true ("Every interaction follows the one before it"). It is an entity on Mench,
 //                placed under its group: its name is the statement, its description says
-//                what is looked at. Rename it or reword it on the ledger and the page follows
-//   a group      the cases of one part of the site, in the ledger's order, placed under @TestCases
-//   the ledger's own lists as cases
-//                three groups have no cases of their own making. Their cases are entities the ledger already holds: every
+//                what is looked at. Rename it or reword it on Mench and the page follows
+//   a group      the cases of one part of the site, in Mench's order, placed under @TestCases
+//   Mench's own lists as cases
+//                three groups have no cases of their own making. Their cases are entities Mench already holds: every
 //                app that is a page (its address must answer a visitor, or lead them to sign in, and what the page asks
 //                the server for once it is open must be answered to the administrator who is looking), every endpoint
 //                of the API (it must answer, or refuse a caller with no key), every site (its home page must answer
 //                under its own address, as itself). A page added to @apps, an endpoint to @APIEndpoints or a site to
-//                the ledger is a case from then on
+//                Mench is a case from then on
 //   a run        every case is checked when an administrator opens the app, a few at a time, each given a few seconds.
 //                Nothing is written and nothing is sent: a case reads the database, asks this same server for a page
 //                or for what a page reads, or asks a service whether it is there. A run is kept for twenty seconds,
@@ -24,24 +24,24 @@
 //                answering its readers too: a page can take longer than it is given, a connection can be waited for. A
 //                case that passes when it is asked alone was held up, and is not broken; it says what it found the first
 //                time. When more than a few fail nothing is asked again: that is no moment's hold-up
-//   a start      for its first minutes a server reads the ledger and writes what the code names. Loops are looked at,
+//   a start      for its first minutes a server reads Mench and writes what the code names. Loops are looked at,
 //                the imports a restart cut short are taken up, and the run a deploy cut off is made again, as its
 //                start ends. Until then the cases that wait for that say so and pass; a start that does not end within
 //                ten minutes fails each of them
-//   the chain    is kept by the database itself: a guard refuses to change or delete a chain once it is written, and
-//                one function writes, one chain at a time. A run looks that both are in place
-//   who          the ledger says: the app sits under the Administration superpower, so administrators read the cases
+//   the interaction    is kept by the database itself: a guard refuses to change or delete an interaction once it is written, and
+//                one function writes, one interaction at a time. A run looks that both are in place
+//   who          Mench says: the app sits under the Administration superpower, so administrators read the cases
 //                and what each found. Everyone else is told how many pass, as /healthz tells whether the server is up
 //
 // This file holds the cases and how each is checked. What it needs to know of the server (the database, the site key, a
 // way to ask the server for a page) is handed in by server.js, so the cases can be tried without one (apps/3904955.test.js).
 'use strict';
-const mench = require('../ledger');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const warns = require('../warns');                            // what the rules on the ledger call late, or say asks for a task
+const mench = require('../interactions');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const warns = require('../warns');                            // what the rules on Mench call late, or say asks for a task
 const { SLOWLY } = require('../db/measure');
 
-// Three groups whose cases are a list the ledger already holds, after any of their own: its pages, its endpoints, its sites
+// Three groups whose cases are a list Mench already holds, after any of their own: its pages, its endpoints, its sites
 const LISTED = { testpages: 'apps', testapi: 'endpoints', testsites: 'sites' };
 
 const N = Number;
@@ -61,38 +61,38 @@ const within = (work, ms, list) => new Promise((done, stop) => { const t = setTi
 /* ---------- the cases, each as it is checked ---------- */
 // x: what server.js hands in. m: what this run has already read, so two cases do not ask the same thing twice.
 const RUN = {
-  async TestChainKept(x) {
-    const [g] = await x.q(`SELECT t.tgenabled AS on FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname = 'chains' AND t.tgname = 'chains_guard'`);
+  async TestInteractionsKept(x) {
+    const [g] = await x.q(`SELECT t.tgenabled AS on FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname = 'interactions' AND t.tgname = 'interactions_guard'`);
     return !g ? fail(Sx('SayTheGuardThatKeepsAWrittenInteractionFromBein76fg', "The guard that keeps a written {interaction} from being changed or deleted is not in the database")) : g.on === 'D' ? fail(Sx('SayTheGuardThatKeepsAWrittenInteractionFromBein7ep3', "The guard that keeps a written {interaction} from being changed or deleted is switched off"))
       : pass(Sx('SayTheGuardIsOnAnInteractionOnceWrittenIsNeverC36je', "The guard is on: {an interaction}, once written, is never changed or deleted"));
   },
-  async TestChainRead(x) {
-    const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id)) AS links,
-      (SELECT count(*) FROM (SELECT version FROM mench.entities ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version)) AS entities,
-      (SELECT count(*) FROM (SELECT version FROM mench.intents ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = p.version)) AS intents`);
+  async TestInteractionsRead(x) {
+    const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id)) AS links,
+      (SELECT count(*) FROM (SELECT version FROM mench.entities ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version)) AS entities,
+      (SELECT count(*) FROM (SELECT version FROM mench.intents ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = p.version)) AS intents`);
     const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.entities) && (N(r.entities) === 1 ? Sx('Say1Entity3xke', "1 {entity}") : Sx('SayEntities8fr6', "{} {entities}", N(r.entities))), N(r.intents) && (N(r.intents) === 1 ? Sx('Say1Intent2zao', "1 {intent}") : Sx('SayIntents0htp', "{} {intents}", N(r.intents)))].filter(Boolean);
     return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoInteract06kl', "Among the newest the pages read, {} go back to no {interaction}: what the pages show and what {Mench} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents0cka', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {interaction}"));
   },
-  // every chain says through which app it was written (applayer.js)
-  async TestChainsNameTheirApp(x) {
-    const [r] = await mench.chains(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.app = 0) AS none, max(c.id) FILTER (WHERE c.app = 0) AS last');
+  // every interaction says through which app it was written (applayer.js)
+  async TestInteractionsNameTheirApp(x) {
+    const [r] = await mench.interactions(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.app = 0) AS none, max(c.id) FILTER (WHERE c.app = 0) AS last');
     return N(r.none) ? fail(Sx('SayOfTheInteractionsOfTheLastHourDoNotSayThroug193t', "{} of the {} {interactions} of the last hour do not say through which {app} they were made. The last is {}", N(r.none), N(r.n), String(r.last))) : pass(Sx('SayEachOfTheInteractionsOfTheLastHourSaysThroug7b1v', "Each of the {} {interactions} of the last hour says through which {app} it was made", N(r.n)));
   },
-  async TestChainWriter(x) {
+  async TestInteractionWriter(x) {
     const [f] = await x.q(`SELECT (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname = ANY($1)) AS there,
-      (SELECT coalesce(max(extract(epoch FROM now() - a.xact_start)), 0) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.objid = 64167 AND l.granted) AS held`, [['append', 'takedown', 'chains_guard']]);
-    if (N(f.there) < 3) return fail(Sx('SayMenchsOwnFunctionsAreNotAllInTheDatabaseOfAp8wko', "{Mench}'s own functions are not all in the database: {} of append, takedown and chains_guard were found", f.there));
+      (SELECT coalesce(max(extract(epoch FROM now() - a.xact_start)), 0) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.objid = 64167 AND l.granted) AS held`, [['append', 'takedown', 'interactions_guard']]);
+    if (N(f.there) < 3) return fail(Sx('SayMenchsOwnFunctionsAreNotAllInTheDatabaseOfAp3fh7', "{Mench}'s own functions are not all in the database: {} of append, takedown and interactions_guard were found", f.there));
     return N(f.held) > 60 ? fail(Sx('SaySomethingHasBeenWritingOnMenchForSecondsNoth29r3', "Something has been writing on {Mench} for {} seconds. Nothing else can be written until it is done", (Math.round(N(f.held))))) : pass(N(f.held) > 0 ? Sx('SayTheFunctionIsThereAndTheWriterAtWorkHasHeldI5aal', "The function is there, and the writer at work has held its turn for {} seconds", N(f.held).toFixed(1)) : Sx('SayTheFunctionIsThereAndNoWriterHoldsItsTurn4wi2', "The function is there, and no writer holds its turn"));
   },
-  async TestChainNewest(x) {
-    const [a] = await mench.chains(x.q, {}, 'id, time', 'id DESC', 1), read = async () => { const got = await x.get('/api/stats'); return [got, got.data && got.data.last]; }; let [got, last] = await read();
+  async TestNewestInteraction(x) {
+    const [a] = await mench.interactions(x.q, {}, 'id, time', 'id DESC', 1), read = async () => { const got = await x.get('/api/stats'); return [got, got.data && got.data.last]; }; let [got, last] = await read();
     if (last && N(last.id) < N(a.id)) { await pause(x, 1500); [got, last] = await read(); }      // the count it has is given at once, while a new one is made (apps/33292.js): what comes a moment later is the new one
     if (got.status !== 200 || !last) return fail(Sx('SayMenchInNumbersWasNotAnswered6wb6', "{Mench} in numbers was not answered: {}", (got.status || got.error)));
-    // a chain written in the last few seconds may not be in the numbers yet: they are read again at most once a second
-    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayInteractionsTheNewestWritten8tsd', "{} {interactions}, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
+    // an interaction written in the last few seconds may not be in the numbers yet: they are read again at most once a second
+    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayInteractionsTheNewestWritten8tsd', "{} {interactions}, the newest written {}", got.data.interactions, (ago(last.time, x.now()))))
       : fail(Sx('SayEveryoneIsToldTheNewestInteractionIsAndMench439s', "Everyone is told the newest {interaction} is {}, and {Mench} holds {}, written {}: the pages are not being told when something is written", last.id, a.id, (ago(a.time, x.now()))));
   },
-  // Every number the site decides by is an entity on the ledger with a number on it (numbers.js). One that is not goes on as it last was, and is said here
+  // Every number the site decides by is an entity on Mench with a number on it (numbers.js). One that is not goes on as it last was, and is said here
   async TestNumbersThatDecide(x) {
     const n = await x.numbers(), off = [...n.lost, ...n.missing];
     return off.length ? fail(off.length === 1 ? Sx('SayHasNoNumberOnItsListTheSiteGoesOnWithTheLast2py3', "@{} has no number on its list. The {site} goes on with the last it had", off[0]) : Sx('SayHaveNoNumberOnTheirListsTheSiteGoesOnWithThe85v9', "{} have no number on their lists: {}. The {site} goes on with the last they had", off.length, list(off.map(h => '@' + h))))
@@ -102,15 +102,15 @@ const RUN = {
   async TestWhatLinksSay(x) {
     const n = await x.linksSay(); return n.missing.length ? fail(Sx('SayOfTheEntitiesThatLinksSaySomethingByAreNotOn382i', "{} of the {} {entities} that {links} say something by are not on {Mench}: {}", n.missing.length, n.asked, list(n.missing.map(h => '@' + h)))) : pass(Sx('SayAllEntitiesThatLinksSaySomethingByAreOnMench7dpv', "All {} {entities} that {links} say something by are on {Mench}", n.asked));
   },
-  // The locked copy of the whole ledger, made every night (copies.js): it is there, was read back, and is no older than a night
-  async TestChainCopied(x, m) {
+  // The locked copy of all of Mench, made every night (copies.js): it is there, was read back, and is no older than a night
+  async TestInteractionsCopied(x, m) {
     const c = await (m.copy = m.copy || x.copy()), n = c.night; if (!c.on) return pass(Sx('SayThisSiteKeepsNoFilesSoItKeepsNoCopyEither6r61', "This {site} keeps no files, so it keeps no copy either"));
     if (!n) return x.now() - x.started < 3 * 3600000 ? pass(Sx('SayTheFirstCopyIsOnItsWay', "The first copy is on its way")) : fail(Sx('SayThereIsNoCopyOfMenchInTheBucket1v62', "There is no copy of {Mench} in the bucket"));
-    const said = Sx('SayInteractionsLieLockedInFilesMadeAndReadBack6fcj', "{} {interactions} lie locked in {} files ({}), made {} and read back", n.chains.toLocaleString('en'), n.blocks.length, size(n.blocks.reduce((a, b) => a + b.bytes, 0)), ago(n.at, x.now()));
+    const said = Sx('SayInteractionsLieLockedInFilesMadeAndReadBack6fcj', "{} {interactions} lie locked in {} files ({}), made {} and read back", n.interactions.toLocaleString('en'), n.blocks.length, size(n.blocks.reduce((a, b) => a + b.bytes, 0)), ago(n.at, x.now()));
     return x.now() - Date.parse(n.at) > 30 * 3600000 ? fail(said + '. ' + Sx('SayACopyIsMadeEveryNightSoOneIsMissing542u', "A copy is made every night, so one is missing")) : pass(said);
   },
-  // ...and that night, everything the pages read was made again from every chain and compared, line by line (mench.compare)
-  async TestChainCaches(x, m) {
+  // ...and that night, everything the pages read was made again from every interaction and compared, line by line (mench.compare)
+  async TestInteractionCaches(x, m) {
     const c = await (m.copy = m.copy || x.copy()), k = c.night && c.night.caches; if (!k) return pass(Sx('SayNothingWasComparedYet', "Nothing was compared yet"));
     const off = k.rows.filter(r => N(r.held) !== N(r.same) || N(r.lacks) || N(r.extra) || N(r.differ)), held = name => N((k.rows.find(r => r.cache === name) || {}).held).toLocaleString('en');
     return off.length ? fail(Sx('SayWhatThePagesReadAndWhatWasWrittenHaveComeApa7rsr', "What the pages read and what was written have come apart, {}: {}", ago(k.at, x.now()), list(off.map(r => r.cache + ' ' + N(r.same).toLocaleString('en') + ' / ' + N(r.held).toLocaleString('en')))))
@@ -140,7 +140,7 @@ const RUN = {
   },
   async TestDatabaseQuick(x) {
     const rows = await x.q(`SELECT round(extract(epoch FROM now() - query_start)) AS s, left(regexp_replace(query, '\\s+', ' ', 'g'), 80) AS asks FROM pg_stat_activity
-      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND application_name <> $1 AND now() - query_start > interval '30 seconds' ORDER BY query_start LIMIT 5`, [SLOWLY]);      // but for a reading of the whole ledger, which takes its time and says so
+      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND application_name <> $1 AND now() - query_start > interval '30 seconds' ORDER BY query_start LIMIT 5`, [SLOWLY]);      // but for a reading of all of Mench, which takes its time and says so
     // only the opening words of a question are said: enough to find it, and it holds no value
     return rows.length ? fail((rows.length === 1 ? Sx('Say1QuestionHasBeenRunningForMoreThanHalfAMinut25sy', "1 question has been running for more than half a minute: {}", rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')) : Sx('SayQuestionsHaveBeenRunningForMoreThanHalfAMinu0voi', "{} questions have been running for more than half a minute: {}", rows.length, rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')))) : pass(Sx('SayNoneIsRunningForLong', "None is running for long"));
   },
@@ -236,7 +236,7 @@ const RUN = {
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },
   async TestPageData(x) {
-    const asked = ['/site.json', '/api/legend', '/api/apps', '/api/stats', '/ledger.json', '/api/search?q=mench'], bad = [];
+    const asked = ['/site.json', '/api/legend', '/api/apps', '/api/stats', '/numbers.json', '/api/search?q=mench'], bad = [];
     let slow = 0;
     for (const path of asked) { const got = await x.get(path); slow = Math.max(slow, got.ms || 0); if (got.status !== 200 || !got.data) bad.push(Sx('SayAnswered2639', "{} answered {}", path, (got.status || got.error))); }
     return bad.length ? fail(bad.join('; ')) : pass(Sx('SayAnsweredTheSlowestInMs54tx', "{} answered, the slowest in {} ms", asked.length, slow));
@@ -352,7 +352,7 @@ const RUN = {
     const l = x.lag(), now = x.now(), whole = x.whole ? x.whole() : x.started;
     if (!l.samples) return pass(Sx('SayNotMeasuredYetTheFirstMeasureComesTenSeconds5f4a', "Not measured yet: the first measure comes ten seconds after a start"));
     const said = Sx('SayAtMostMsLateInTheLastMinuteMsOnAverage7oqx', "at most {} ms late in the last minute, {} ms on average", l.max, l.mean);
-    // a start reads the whole ledger and writes what the code names: the server is held up by it, and that ends with the start
+    // a start reads all of Mench and writes what the code names: the server is held up by it, and that ends with the start
     if ((!whole || now - whole < 60000) && now - x.started < LASTS.start) return pass(Sx('SayTheServerIsStartingWhichHoldsItUp6v4s', "The server is starting, which holds it up: {}", said));
     return l.max > 5000 || l.mean > 250 ? fail(Sx('SayTheServerWasHeldUpByItsOwnWorkAndEveryPageWa91ig', "The server was held up by its own work, and every page waited meanwhile: {}", said)) : pass(said.charAt(0).toUpperCase() + said.slice(1));
   },
@@ -390,7 +390,7 @@ function shell(got, path) {
   return pass(Sx('SayAnsweredInMs3zux', "Answered in {} ms", got.ms));
 }
 
-/* ---------- the groups whose cases are entities the ledger already holds ---------- */
+/* ---------- the groups whose cases are entities Mench already holds ---------- */
 const ROWS = {
   // every app that is a page of its own: its address must answer
   // (most pages are for members, so what one reads is asked for as the administrator who opened Test Cases; a page that
@@ -448,9 +448,9 @@ const CHECK = new Map(Object.entries(RUN).map(([born, check]) => [born.toLowerCa
 // again: how many cases that did not pass are asked a second time (more than that failing is no moment's hold-up, and none
 // is asked again). within: how long the second asking of all of them may take.
 module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within: second = 25000 } = {}) => {
-  const kept = { run: null, tail: null };                    // the last run, and how far the chain has been checked since the start
+  const kept = { run: null, tail: null };                    // the last run, and how far the interaction has been checked since the start
   let under = null;                                          // a run that is going on: a second reader waits for it
-  // What is checked is what stands under @TestCases on the ledger: its groups, and under each its cases, in the order and
+  // What is checked is what stands under @TestCases on Mench: its groups, and under each its cases, in the order and
   // under the names they have there. The code holds how each is checked (RUN), by the handle the case was born with.
   async function once(me) {
     const began = x.now(), m = { me, room: x.room() }, root = await x.tree('TestCases', 2), kids = (root && root.kids) || [], of = h => kids.find(k => k.born === h) || null, jobs = [], groups = [];

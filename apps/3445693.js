@@ -1,25 +1,25 @@
 // App 3445693 on mench.com: History (@history).
-// The ledger itself, chain by chain, narrowed and ordered as its reader asks, and what it weighs (db/measure.js).
+// Mench itself, one interaction after another, narrowed and ordered as its reader asks, and what it weighs (db/measure.js).
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { LISTED_INTENT: LISTED } = require('../ids');
 const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
 const { may } = require('../rights'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
 
-module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, legend, limitedOf, loadSites,
+module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, legend, limitedOf, loadSites,
   lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }) => {
   // A read through those two connections. Its lists stop after one page of rows, so where a database compiles its plans
   // first that costs more than it saves: each connection is told so once. A reader who has waited eight seconds for a
-  // connection is told the ledger is busy, and the queue does not grow without end.
+  // connection is told Mench is busy, and the queue does not grow without end.
   const lq = async (sql, args = []) => {
-    const client = await slowPool.connect().catch(e => { throw Object.assign(new Error('The ledger is busy: ' + e.message), { status: 503, say: Sx('SayMenchIsBusyJustNowTryAgainInAMoment0s5k', "{Mench} is busy just now. Try again in a moment") }); });
+    const client = await slowPool.connect().catch(e => { throw Object.assign(new Error('Mench is busy: ' + e.message), { status: 503, say: Sx('SayMenchIsBusyJustNowTryAgainInAMoment0s5k', "{Mench} is busy just now. Try again in a moment") }); });
     try {
       if (!client.plain) { await client.query('SET jit = off').catch(() => {}); client.plain = true; }
       return (await client.query(sql, args)).rows;
     } finally { client.release(); }
   };
-  // Two readings of the whole ledger, for whoever may read the history (db/measure.js): `compare` and `measure`. Made on a connection of
+  // Two readings of all of Mench, for whoever may read the history (db/measure.js): `compare` and `measure`. Made on a connection of
   // its own with no time limit; what it said is kept until it is asked for again.
   const measures = require('../db/measure'), measured = {};
   function measureOf(name, again = false) {
@@ -28,25 +28,25 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       const t = Date.now();
       try { const said = await measures.slowly(pool, measures[name]);
         Object.assign(m, { at: new Date().toISOString(), took: Date.now() - t, said, error: '' });
-        console.log('[ledger] ' + name + ' in ' + Math.round(m.took / 1000) + ' s' + (name === 'compare' ? ', ' + said.chains + ' chains: ' + said.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; ') : ''));
+        console.log('[Mench] ' + name + ' in ' + Math.round(m.took / 1000) + ' s' + (name === 'compare' ? ', ' + said.interactions + ' interactions: ' + said.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; ') : ''));
       } catch (e) { m.error = quiet(e); } finally { m.busy = null; } })();
     return { reading: !!m.busy, at: m.at, took: m.took, ...m.said, error: m.error || undefined };
   }
-  // The History app: the ledger itself, chain by chain, for whoever may read it (@MayReadHistory). On the ledger @history sits under a
+  // The History app: Mench itself, one interaction after another, for whoever may read it (@MayReadHistory). On Mench @history sits under a
   // superpower, so anyone else is told the list is closed; they keep the numbers the page shows above it.
-  // The address says what is asked for, with a name for each field of a chain (the ledger lists the fields under @ideachains):
-  //   type= site= by= up= down= left= right=   the chain's type, its domain, its creator, the entity up or down, the intent left or right
-  //   app=                                     the app it was written through (its handle; 0 or none: the chains that name no app)
+  // The address says what is asked for, with a name for each field of an interaction (Mench lists the fields under @Interactions):
+  //   type= site= by= up= down= left= right=   the interaction's type, its domain, its creator, the entity up or down, the intent left or right
+  //   app=                                     the app it was written through (its handle; 0 or none: the interactions that name no app)
   //   entity= intent=                              this entity up or down, this intent left or right: everything that names one of them
   //   kind=                                    entity, intent, link, or one of the four kinds of link (follows, views, mentions, ideas)
-  //   not=                                     types to leave out, by id or handle, with commas between; an entity the ledger lists types
-  //                                            under (@HiddenTransaction) stands for all of them, read from the ledger when asked
-  //   from= to=  state=live|voided  q=  id=    its time, whether a later chain voided it, words in its value, one chain alone
+  //   not=                                     types to leave out, by id or handle, with commas between; an entity Mench lists types
+  //                                            under (@HiddenLinks) stands for all of them, read from Mench when asked
+  //   from= to=  state=live|archived  q=  id=    its time, whether a later interaction replaced or removed it, words in its value, one interaction alone
   //   order=new|old|late|early|long            by id or by time, either way, or the longest values first
-  // A batch is as long as the ledger says a page is (@ItemsPerPage). `more` is where the next one starts and `before` asks
+  // A batch is as long as Mench says a page is (@ItemsPerPage). `more` is where the next one starts and `before` asks
   // for it; `after` asks only for what was written since, which is how an open page stays current; `count=1` counts the list.
   // A private value, and anything under the email and phone fields, is only ever reported as hidden, here as everywhere.
-  async function chains(site, me, arg) {
+  async function interactions(site, me, arg) {
     if (!may(me, 'MayReadHistory')) return { locked: true };
     for (const what of ['compare', 'measure']) if (arg(what)) return measureOf(what, arg(what) === 'again');
     const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
@@ -64,10 +64,10 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     if (Object.hasOwn(SHAPE, kind)) { where.push(SHAPE[kind]); on.kind = kind; }
     else if (kinds.has(kind)) { where.push(`${SLOTS} >= 2 AND c.type = ANY(${put(kinds.get(kind).types.map(t => t.id))})`); on.kind = kind; }
     if (one.test(asked('type'))) { where.push(`c.type = ${put(asked('type'))}`); on.type = N(asked('type')); }
-    // types left out. Each name is a type of chain, or an entity the ledger lists types under, which then stands for every one of them
+    // types left out. Each name is a type of interaction, or an entity Mench lists types under, which then stands for every one of them
     const outs = [...new Set(asked('not').split(',').map(s => s.trim().replace(/^@/, '').slice(0, 120)).filter(Boolean))].slice(0, 12);
     if (outs.length) {
-      const gone = new Set(), plain = new Set([LEDGER.entities, LEDGER.intents, LEDGER.voided]);
+      const gone = new Set(), plain = new Set([LEGEND.entities, LEGEND.intents, LEGEND.removal]);
       on.not = [];
       for (const ref of outs) {
         const [u] = one.test(ref) ? await mench.entities(q, { id: ref }, 'id, handle, name') : await mench.entities(q, { named: ref }, 'id, handle, name');
@@ -78,15 +78,15 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       }
       if (gone.size) where.push(`c.type <> ALL(${put([...gone])}::bigint[])`);
     }
-    // an entity is named by handle and an intent by hashtag; a number names one that was removed since, or the site 0 of the oldest chains
+    // an entity is named by handle and an intent by hashtag; a number names one that was removed since, or the site 0 of the oldest interactions
     const find = async (v, sign) => {
       const s = v.replace(sign === '@' ? /^@/ : /^#/, '').slice(0, 120);
       if (!s) return undefined;
       const [x] = sign === '@' ? await mench.entities(q, { named: s }, 'id, handle AS name') : await mench.intents(q, { named: s }, 'id, hashtag AS name');
       return x ? { id: String(x.id), name: x.name } : one.test(s) ? { id: s, name: s } : (missing.push(sign + s), null);
     };
-    // the app a chain was written through: by its handle, or 0 for the chains that name none (every chain before then)
-    const appField = await born.idOf(q, 'ChainApp').catch(() => 0);
+    // the app an interaction was written through: by its handle, or 0 for the interactions that name none (every interaction before then)
+    const appField = await born.idOf(q, 'InteractionApp').catch(() => 0);
     if (/^(0|none)$/i.test(asked('app'))) { where.push('c.app = 0'); on.app = '0'; }
     for (const [key, sign, sql] of [...(!/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.app = ${x} AND c.app <> 0`]] : []), ['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.entity_in = ${x}`], ['down', '@', x => `c.entity_out = ${x}`],
       ['left', '#', x => `c.intent_in = ${x}`], ['right', '#', x => `c.intent_out = ${x}`], ['entity', '@', x => `(c.entity_in = ${x} OR c.entity_out = ${x})`], ['intent', '#', x => `(c.intent_in = ${x} OR c.intent_out = ${x})`]]) {
@@ -103,8 +103,8 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     const from = when('from'), to = when('to', true);
     if (from) { where.push(`c.time >= ${put(from)}`); on.from = from.toISOString(); }
     if (to) { where.push(`c.time < ${put(to)}`); on.to = to.toISOString(); }
-    const st = asked('state');                              // live: no later chain voids it. voided: one does
-    if (st === 'live' || st === 'voided') { where.push(`${st === 'live' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id)`); on.state = st; }
+    const st = asked('state');                              // live: no later interaction replaced or removed it. archived: one did
+    if (st === 'live' || st === 'archived') { where.push(`${st === 'live' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id)`); on.state = st; }
     const text = asked('q').slice(0, 80);
     if (text.length >= 3) {                                 // a value this list does not show is never matched
       // Everything one entity or one intent ever said is looked through. Elsewhere words are found in what stands today, by the indexes of the caches
@@ -115,55 +115,55 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       on.q = text;
     }
     if (one.test(asked('id'))) { where.push(`c.id = ${put(asked('id'))}`); on.id = N(asked('id')); }
-    // with dates set the list follows the time each chain carries, so it is read along the same index that finds its days
+    // with dates set the list follows the time each interaction carries, so it is read along the same index that finds its days
     const want = ['new', 'old', 'late', 'early', 'long'].includes(asked('order')) ? asked('order') : 'new';
     const order = (from || to) && want === 'new' ? 'late' : (from || to) && want === 'old' ? 'early' : want;
     const ORDER = { new: 'c.id DESC', old: 'c.id', late: 'c.time DESC, c.id DESC', early: 'c.time, c.id', long: 'octet_length(c.value) DESC, c.id DESC' }[order];
     if (order === 'long') where.push('c.value IS NOT NULL');
     if (one.test(asked('at')) && (order === 'new' || order === 'old')) { where.push(`c.id ${order === 'new' ? '<=' : '>='} ${put(asked('at'))}`); on.at = N(asked('at')); }
-    // The first batch also carries what the page is drawn with, all of it the ledger's own. The fields of a chain, in the
-    // order @ideachains lists them and under their own names (a ledger that lists none gets every column under its plain
+    // The first batch also carries what the page is drawn with, all of it Mench's own. The fields of an interaction, in the
+    // order @Interactions lists them and under their own names (a Mench that lists none gets every column under its plain
     // key). And for a list, what it can be narrowed to: the types that are not links (entities and intents in the order @nodes
-    // lists them, then the chains that only void another), the four kinds of link with their types, and the sites.
+    // lists them, then the interactions that only remove another), the four kinds of link with their types, and the sites.
     const offer = async res => {
       if (asked('before') || asked('after')) return res;
-      const listed = (await under(LEDGER.chains)).filter(x => CHAIN_FIELD.has(x.id) || (appField && x.id === appField)).map(x => ({ key: CHAIN_FIELD.get(x.id) || 'app', name: x.name, cover: x.cover, about: x.about }));
-      res.fields = listed.length ? listed : [...CHAIN_FIELD.values()].map(key => ({ key, name: key, cover: '', about: '' }));
+      const listed = (await under(LEGEND.interactions)).filter(x => INTERACTION_FIELD.has(x.id) || (appField && x.id === appField)).map(x => ({ key: INTERACTION_FIELD.get(x.id) || 'app', name: x.name, cover: x.cover, about: x.about }));
+      res.fields = listed.length ? listed : [...INTERACTION_FIELD.values()].map(key => ({ key, name: key, cover: '', about: '' }));
       if (on.id !== undefined) return res;
-      const nodes = (await under(LEDGER.nodes)).map(x => x.id), place = id => { const i = nodes.indexOf(id); return i < 0 ? nodes.length : i; };
+      const nodes = (await under(LEGEND.nodes)).map(x => x.id), place = id => { const i = nodes.indexOf(id); return i < 0 ? nodes.length : i; };
       const word = (key, id, w) => ({ key, id, name: words[w] ? words[w].name : w, cover: words[w] ? words[w].cover : '', about: words[w] ? words[w].about : '' });
-      res.nodes = [...[word('entity', LEDGER.entities, 'entities'), word('intent', LEDGER.intents, 'intents')].sort((a, b) => place(a.id) - place(b.id)), word('void', LEDGER.voided, 'chainvoid')];
+      res.nodes = [...[word('entity', LEGEND.entities, 'entities'), word('intent', LEGEND.intents, 'intents')].sort((a, b) => place(a.id) - place(b.id)), word('removal', LEGEND.removal, 'removal')];
       res.kinds = typeTree.kinds.map(k => ({ key: k.key, name: k.name, cover: k.cover, about: k.about, types: k.types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign })) }));
       res.sites = (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle })).sort((a, b) => a.name.localeCompare(b.name));
-      // and the lists of types the ledger keeps, each of which can be left out as one: today the types it hides (@HiddenTransaction)
-      const hid = words.hiddentransaction, held = hid ? (await under(hid.id)).map(x => x.id) : [];
+      // and the lists of types Mench keeps, each of which can be left out as one: today the types it hides (@HiddenLinks)
+      const hid = words.hiddenlinks, held = hid ? (await under(hid.id)).map(x => x.id) : [];
       res.lists = held.length ? [{ id: hid.id, name: hid.name, cover: hid.cover, about: hid.about, types: held }] : [];
       return res;
     };
-    if (asked('count')) return { total: missing.length ? 0 : where.length ? N((await lq(`SELECT count(*) AS n FROM mench.chains c WHERE ${where.join(' AND ')}`, args))[0].n) : (await api.ledger()).chains };
+    if (asked('count')) return { total: missing.length ? 0 : where.length ? N((await lq(`SELECT count(*) AS n FROM mench.interactions c WHERE ${where.join(' AND ')}`, args))[0].n) : (await api.numbers()).interactions };
     if (missing.length) return offer({ rows: [], more: null, on, order, missing });
 
-    // 2. where this batch starts: after the last chain of the batch before it, in whichever order is being read
+    // 2. where this batch starts: after the last interaction of the batch before it, in whichever order is being read
     const cur = /^(\d{1,18})(?:\.(\d{1,18}))?$/.exec(asked('before')), less = order === 'old' || order === 'early' ? '>' : '<';
     if (cur && (order === 'new' || order === 'old')) where.push(`c.id ${less} ${put(cur[1])}`);
     else if (cur && cur[2] && order === 'long') where.push(`(octet_length(c.value), c.id) < (${put(Math.min(N(cur[1]), 2147483647))}::int, ${put(cur[2])}::bigint)`);
     else if (cur && cur[2]) where.push(`(c.time, c.id) ${less} ('epoch'::timestamptz + ${put(cur[1])}::bigint * interval '1 microsecond', ${put(cur[2])}::bigint)`);
     if (one.test(asked('after'))) where.push(`c.id > ${put(asked('after'))}`);       // only what was written since
 
-    // 3. which chains make the batch, then everything about those and no others
+    // 3. which interactions make the batch, then everything about those and no others
     const picked = await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, coalesce(octet_length(c.value), 0) AS size
-      FROM mench.chains c${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${ORDER} LIMIT ${PER + 1}`, args);
+      FROM mench.interactions c${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${ORDER} LIMIT ${PER + 1}`, args);
     const last = picked[PER - 1], more = picked.length > PER ? (order === 'new' || order === 'old' ? String(last.id) : (order === 'long' ? last.size : last.us) + '.' + last.id) : null;
     const whole = on.id !== undefined, CUT = whole ? 20000 : 1200;
-    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.voids, c.app,
+    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.replaces, c.app,
         left(c.value, ${CUT + 1}) AS value, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
-        b.id AS before, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS voided_by${whole ? `,
-        (SELECT min(n.id) FROM mench.chains n WHERE n.id > c.id) AS next` : ''}
-      FROM unnest($1::bigint[]) WITH ORDINALITY x(id, place) JOIN mench.chains c ON c.id = x.id
-      LEFT JOIN LATERAL (SELECT p.id FROM mench.chains p WHERE p.id < c.id ORDER BY p.id DESC LIMIT 1) b ON true
+        b.id AS before, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS replaced_by${whole ? `,
+        (SELECT min(n.id) FROM mench.interactions n WHERE n.id > c.id) AS next` : ''}
+      FROM unnest($1::bigint[]) WITH ORDINALITY x(id, place) JOIN mench.interactions c ON c.id = x.id
+      LEFT JOIN LATERAL (SELECT p.id FROM mench.interactions p WHERE p.id < c.id ORDER BY p.id DESC LIMIT 1) b ON true
       ORDER BY x.place`, [picked.slice(0, PER).map(r => r.id)]) : [];
     // names for every id the batch shows, and for the references inside the intents among them
-    const shape = r => r.entity_in === null && r.entity_out === null && r.intent_in === null && r.intent_out === null ? 'void'
+    const shape = r => r.entity_in === null && r.entity_out === null && r.intent_in === null && r.intent_out === null ? 'removal'
       : r.entity_out === null && r.intent_out === null && (r.entity_in === null) !== (r.intent_in === null) ? (r.entity_in !== null ? 'entity' : 'intent') : 'link';
     const uids = new Set(), pids = new Set();
     for (const r of rows) {
@@ -187,11 +187,11 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       const is = shape(r), hid = shut(r), value = hid || r.value === null ? undefined : r.value.slice(0, CUT);
       const body = is === 'intent' && value !== undefined && value.includes('\n') ? readable(value.slice(value.indexOf('\n') + 1), names) : value !== undefined && tied(r) ? readable(value, names) : null;
       return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), app: N(r.app) || 0, type: N(r.type), ui: n(r.entity_in), uo: n(r.entity_out), pi: n(r.intent_in), po: n(r.intent_out),
-        num: r.num === null ? null : String(r.num), voids: n(r.voids), voidedBy: n(r.voided_by), before: n(r.before), next: whole ? n(r.next) : undefined, size: N(r.size),
-        value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'void' && is !== 'link' || undefined,
+        num: r.num === null ? null : String(r.num), replaces: n(r.replaces), replacedBy: n(r.replaced_by), before: n(r.before), next: whole ? n(r.next) : undefined, size: N(r.size),
+        value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'removal' && is !== 'link' || undefined,
         title: body ? body.title.slice(0, 200) : undefined, text: body ? body.text.slice(0, 280) : undefined };
     });
     return offer({ rows: out, more, on, order, entities, intents, types, gone, tip: Math.max(N(beat.last) || 0, ...out.map(r => r.id)) });
   }
-  return { chains };
+  return { interactions };
 };

@@ -1,5 +1,5 @@
 // App 3904406 on mench.com: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
-// What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
+// What they are called, how they look and their order are Mench's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
   // how a run of a loop stands, which are the filters of its views too. The two last are no filter: a run under way, and one that was cut off

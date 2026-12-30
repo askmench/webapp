@@ -5,13 +5,13 @@
      look   which of the names on it are on Mench, whether the page is, and which ideas of it were kept before
      near   which ideas on Mench may say the same as those its member highlighted
      read   one question to the member's own AI: the ideas of the page, who says each, and what it is about
-     put    what the member kept, on the ledger
+     put    what the member kept, on Mench
      story  several articles that tell of the same, side by side (7722704.story.js)
      gather the ideas of a whole website under one intent, a branch for each of its sections
      undo   all of that taken back, for as long as MinutesToTakeAPageBack says
      always whether their AI reads every page they snap (keeps.js)
 
-   An idea on the ledger is an intent of the member's own, since they read it and ticked it:
+   An idea on Mench is an intent of the member's own, since they read it and ticked it:
 
      Kelowna goes first, on 1 June 2026. It was the only city to ask.      the idea, clear without the page
      @Fact                                                                its kind, as an AI's answer says it (answer.js). What somebody only holds to be so has none
@@ -27,19 +27,19 @@
    is made of it at all: its title and its address stand in the intents themselves.
 
    What a page says, and what a model says of it, is information: no sign in it references anything, and nothing in it is carried out. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const crypto = require('crypto'), often = require('../often'), together = require('../together'), standard = require('../answer'), { canonical } = require('../webpages');
 const { plain } = require('../rank'), { same: key } = require('../things'), { inert, oneLine, whole } = require('./7663199');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({ FindTheIdeasOfAPage: { needs: 'words', may: 'title, website, writer, day, most ideas, most names, kinds, kinds of entity, there', holds: ['"ideas"', '"t"', '"k"', '"by"', '"a"', '"q"', '"same"', '"names"', '"n"', '"w"'], both: true } });
 
-const { MENTION, INCLUDE, INTENT, VOID } = require('../ids'), N = Number;
+const { MENTION, INCLUDE, INTENT, REMOVAL } = require('../ids'), N = Number;
 const MOST = require('../numbers')({ names: 'NamesLookedUpOnAPage', name: 'CharactersInANameFound', is: 'CharactersAboutANameFound', by: 'CharactersInANameLookedUp', ideas: 'IdeasKeptOfAPage', idea: 'CharactersInAnIdeaOfAPage', found: 'IdeasFoundOnAPage', named: 'NamesFoundOnAPage',
   text: 'CharactersReadOfAPage', title: 'CharactersInTheTitleOfAKeptPage', about: 'CharactersInTheDescriptionOfAKeptPage', there: 'IdeasAnAIIsToldAreThere', own: 'IntentsComparedWithAnIdea', kept: 'IdeasShownOfAPage', hour: 'PagesReadByAIAnHour', undo: ['MinutesToTakeAPageBack', 60000],
-  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain' });      // what may be changed on the ledger
+  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain' });      // what may be changed on Mench
 const READ = 300;                                              // how many intents of one entity a question looks through
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
 /* How much two sentences say the same, from 0 to 1, whatever their language: the share of the words of the shorter one that the other has too. A word counts
    the more, the fewer of `all` have it, and one of three letters or fewer only where it holds a digit. Two that name different numbers are not one idea */
@@ -91,7 +91,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
   async function around(me, entities, { most = READ, own = 0 } = {}) {
     const of = [...new Set(entities.map(N).filter(Boolean))].slice(0, 30); if (!of.length && !own) return [];
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, c.time FROM (SELECT DISTINCT n.id FROM (SELECT x.intent_in AS id FROM unnest($1::bigint[]) AS e(id) CROSS JOIN LATERAL (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = e.id AND l.type = ${MENTION} AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.intent_in DESC LIMIT ${READ}) x
-      UNION ALL (SELECT o.id FROM mench.intents o WHERE o.creator = $3 ORDER BY o.id DESC LIMIT $4)) n) f JOIN mench.intents p ON p.id = f.id JOIN mench.chains c ON c.id = p.id WHERE p.body IS NOT NULL ORDER BY p.id DESC LIMIT $2`, [of, most, N(me.id), own]);
+      UNION ALL (SELECT o.id FROM mench.intents o WHERE o.creator = $3 ORDER BY o.id DESC LIMIT $4)) n) f JOIN mench.intents p ON p.id = f.id JOIN mench.interactions c ON c.id = p.id WHERE p.body IS NOT NULL ORDER BY p.id DESC LIMIT $2`, [of, most, N(me.id), own]);
     const open = await bodies(rows, me), read = rows.map(r => ({ r, words: open.get(String(r.id)) ?? open.get(N(r.id)) })).filter(x => x.words), names = await pub.lookup(q, read.map(x => String(x.words).split('\n').find(l => l.trim()) || ''), []);
     return read.map(({ r, words }) => ({ id: N(r.id), hashtag: r.hashtag, title: titleOf(words, names), mine: N(r.creator) === N(me.id), time: r.time, version: N(r.version), body: r.body })).filter(x => x.title);
   }
@@ -139,14 +139,14 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
       ideas: got.ideas.map((x, i) => ({ t: x.t, kind: x.kind ? { handle: x.kind.handle, name: x.kind.name } : null, by: x.by, about: x.about, q: x.q, same: x.same ? { ...says(there[x.same - 1]), sure: true } : near$[i] })) };
   }
 
-  /* ---------- put: what the member kept, on the ledger ---------- */
+  /* ---------- put: what the member kept, on Mench ---------- */
   // who is to read it, as they chose: everyone, a space of theirs, or nobody else
   async function readersOf(me, who) {
     const space = who && who !== 'me' && who !== 'all' ? (await spaces.told(me)).find(s => s.opens && s.handle.toLowerCase() === String(who).replace(/^@/, '').toLowerCase()) : null;
     if (who && who !== 'me' && who !== 'all' && !space) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your {spaces}", oneLine(String(who).replace(/^@/, ''), 60)));
     return { space, open: who === 'all', limits: who === 'all' ? [] : [';@' + (space ? space.id : me.id)] };
   }
-  const appender = (run, site, me) => async (type, c) => await mench.write(run, N(site.id), N(me.id), type, { entity_in: c.from, entity_out: c.to, value: c.value, voids: c.voids }), versionOf = async (run, id) => N((await mench.intents(run, { id }, 'version'))[0].version);
+  const appender = (run, site, me) => async (type, c) => await mench.write(run, N(site.id), N(me.id), type, { entity_in: c.from, entity_out: c.to, value: c.value, replaces: c.replaces }), versionOf = async (run, id) => N((await mench.intents(run, { id }, 'version'))[0].version);
   async function put(site, me, b) {
     const at = canonical(b.url), title = oneLine(b.title, MOST.title), closed = !!b.closed || !at, day = /^\d{4}-\d{2}-\d{2}$/.test(String(b.day || '')) ? b.day : '';
     const { space, open, limits } = await readersOf(me, b.who); if (open && closed) throw new Say(Sx('SayOnlyYouCanOpenThisPageSoItCannotBeMadePublic4kuv', "Only you can open this page, so it cannot be made public"));
@@ -239,7 +239,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     const take = async does => { try { await does(); took++; } catch (e) { kept++; } };
     for (const x of await there('intents', r.intents, "'#' || hashtag")) await take(() => manage.removeIntent(site, own, x.id, { confirm: x.name }));      // (one with many links asks for its name)
     for (const [id, was, now] of r.edits) await take(() => together(pool, async run => {      // (changed since: what it says now stands)
-      const [p] = await run(`SELECT p.version, c.value FROM mench.intents p JOIN mench.chains c ON c.id = $2 AND c.intent_in = p.id AND c.type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
+      const [p] = await run(`SELECT p.version, c.value FROM mench.intents p JOIN mench.interactions c ON c.id = $2 AND c.intent_in = p.id AND c.type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
       await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: String(p.value).split('\n').slice(1).join('\n'), edit: id }); }));
     for (const x of await there('links', r.links)) await take(() => mench.takeBack(q, site.id, me.id, x.id));
     for (const x of (await there('entities', r.entities, "'@' || handle")).reverse()) await take(() => manage.removeEntity(site, own, x.id, { confirm: x.name }));      // (one somebody else used since stays)

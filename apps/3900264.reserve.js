@@ -8,7 +8,7 @@
 //
 //   a new booking      a guest's stay on a listing: the nights, how many stay, who the guest is (one the connection already
 //                      keeps, or a new one), the state it is made in, and optionally what it costs
-//   a duplicate        the same, started from a booking the ledger holds: its listing, its guest, how many stayed and what
+//   a duplicate        the same, started from a booking Mench holds: its listing, its guest, how many stayed and what
 //                      it cost are filled in, and the nights are chosen anew
 //   an owner's stay    the owner of the listing, or their friends and family, confirmed at once and without a price
 //
@@ -17,11 +17,11 @@
 // kind, and an existing connection stays at Read until its member says otherwise.
 //
 // Nothing is sent before it was read back to the member: the first call answers with what would be made (the listing, the
-// nights, the guest, the bookings the ledger already holds on those nights) and sends nothing; the same call with
+// nights, the guest, the bookings Mench already holds on those nights) and sends nothing; the same call with
 // `confirm` makes it. A request that got no answer is never sent again. What was made is then read from the PMS and
-// written onto the ledger as any booking it brings in (apps/3900164.js, readSoon), so it shows in Reservations by itself.
+// written onto Mench as any booking it brings in (apps/3900164.js, readSoon), so it shows in Reservations by itself.
 //
-// This file keeps nothing and opens no credential: apps/3900164.js hands it a way to ask, portfolio.js what the ledger holds.
+// This file keeps nothing and opens no credential: apps/3900164.js hands it a way to ask, portfolio.js what Mench holds.
 'use strict';
 const often = require('../often');
 const Sx = require('../say');
@@ -142,7 +142,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
 
   // body: { kind: 'guest' | 'owner' | 'family', listing, in, out, guests: { adults, children, infants, pets }, guest: a guest's handle or
   //         { first, last, email, phone }, status, fare, cleaning, skip: { calendar, terms }, owner, note, from, confirm }
-  // Without `confirm`: what would be made, and nothing is sent. With it: made at the app, and read back onto the ledger.
+  // Without `confirm`: what would be made, and nothing is sent. With it: made at the app, and read back onto Mench.
   async function make(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const { kind, way, want, seen } = await read(me, body);

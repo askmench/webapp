@@ -2,7 +2,7 @@
 'use strict';
 // Knowledge: "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
 //
-// On the ledger, and nowhere else. Nothing new is written there for this app but its place among the apps:
+// On Mench, and nowhere else. Nothing new is written there for this app but its place among the apps:
 //   a document     an intent that references the entity it was added to (its member, a project, a home), and leads to its parts. It is
 //                  context of that entity as any intent about it is (context.js): where there is no room for all of it, the parts that
 //                  share words with what is asked.
@@ -21,12 +21,12 @@
 // A repository or a folder of a Drive, of a connection its member made, is kept in step by itself: apps/7694820.step.js. A page
 // from a web address is read again when its member presses for it. A scan is not read: it holds pictures of pages, and reading
 // those takes a model.
-const mench = require('../ledger');
+const mench = require('../interactions');
 const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
 const { made } = require('../memory');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { idsOf } = require('../born');
 const lib = require('./7663199.browser.js');                   // My Data's reader: tags as lines, a long text as pieces
 const reader = require('./7694820.browser.js');                // a page of HTML as its title and its words
@@ -40,7 +40,7 @@ const MOST = Object.assign(require('../numbers')({ hour: 'AddressesReadAnHour', 
   address: 'CharactersInTheAddressOfADocument', docs: 'DocumentsListed', page: ['LargestWebPageInMB', 1048576],
   body: 'CharactersInOneRequestOfKnowledge', hops: 'TimesAPageLeadsElsewhere', sample: 'CharactersOfASample' }), { parts: reader.MOST.parts, each: reader.MOST.each });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 const markOf = parts => crypto.createHash('sha256').update(parts.join('\n\n')).digest('hex').slice(0, 16);
 // The value of a document's reference to the app, and the same read back: { kind: 'f' | 'w', mark, name }
 const { SOURCE } = step, sourceValue = (kind, mark, name) => SOURCE.say(kind, mark, oneLine(name, kind === 'w' ? MOST.address : MOST.name).replace(/@/g, '%40').replace(/#/g, ''));
@@ -69,7 +69,7 @@ function addressOf(typed) {
 
 module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => null, claims = null, context = null, about = { list: async _me => [], id: async me => N(me.id) }, log = () => {} }) => {
   const { Say } = pub;
-  async function write(work) {                               // one change, under the ledger's writer lock
+  async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
   }
   const known = () => made('the entities of Knowledge', async () => {
@@ -137,22 +137,22 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   const saidOf = (src, n) => src.kind === 'w' ? Sx('SayReadFromOnWithKnowledgeParts8r54', "Read from {} on {}, with {Knowledge}: {} parts.", src.name, new Date().toISOString().slice(0, 10), n) : Sx('SayFromTheFileWithKnowledgeParts8e2h', "From the file {}, with {Knowledge}: {} parts.", src.name, n);
 
   /* A text as a document, within one change: its parts as intents, then the intent that leads to them. What is kept to somebody is never written in the open by mistake: the whole
-     change is taken back. Distill keeps what it was given this way too (`app`, `value`: whose it is, and where it came from): { id, intent, parts, chains } */
+     change is taken back. Distill keeps what it was given this way too (`app`, `value`: whose it is, and where it came from): { id, intent, parts, interactions } */
   async function written(run, site, me, { only, title, about: of = 0, app, value, parts, said }) {
-    const ids = [], by = { site: { id: N(site.id) }, me: { id: me.id, admin: false } }; let chains = 0;
+    const ids = [], by = { site: { id: N(site.id) }, me: { id: me.id, admin: false } }; let interactions = 0;
     for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { ...by, text: partText(only, partName(title, i), parts[i]) });
-      if (only && !res.limited) throw new Error('A part of a document was not limited to its member'); ids.push(res.id); chains += res.chains; }
+      if (only && !res.limited) throw new Error('A part of a document was not limited to its member'); ids.push(res.id); interactions += res.interactions; }
     const res = await pub.writeOne(run, { ...by, text: rootText({ only, title, about: of, app, value, leads: ids, said }) });
     if (only && !res.limited) throw new Error('A document was not limited to its member');
-    return { id: N(res.id), intent: res.hashtag, parts: ids.length, chains: chains + res.chains };
+    return { id: N(res.id), intent: res.hashtag, parts: ids.length, interactions: interactions + res.interactions };
   }
-  // words as the parts of a document, at most as many as one holds; and a document of a member's taken off with its parts: how many chains
+  // words as the parts of a document, at most as many as one holds; and a document of a member's taken off with its parts: how many interactions
   const cut = text => reader.partsOf(lib.tidy(text), lib).parts;
   async function dropped(site, me, id) {
-    let chains = 0; const own = { id: me.id, admin: false };
+    let interactions = 0; const own = { id: me.id, admin: false };
     for (const p of await mench.intents(q, { creator: me.id, body: mench.SOME, if: '(p.id = :id OR p.id IN (SELECT n.intent_out FROM mench.links n WHERE n.intent_in = :id AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL))', given: { id: N(id), ext: NEXT } }, 'p.id, p.hashtag', 'p.id = :id, p.id'))
-      chains += (await manage.removeIntent(site, own, String(p.id), { confirm: '#' + p.hashtag })).chains;
-    return chains;
+      interactions += (await manage.removeIntent(site, own, String(p.id), { confirm: '#' + p.hashtag })).interactions;
+    return interactions;
   }
 
   // Add a document: its parts as intents, then the intent that leads to them. body: { title, parts, alone, file: { name } | url }
@@ -219,9 +219,9 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIModelsAreToldNone1sa5', "Remove {} and its documents? Your {AI models} are told none of it after that, and it is followed no longer. Nothing is touched where they were read from.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
     const d = await mine(me, k, body.intent);
     if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIModelsAreToldNoneOfIt6w99', "Remove {} and its {} parts? Your {AI models} are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
-    const chains = await dropped(site, me, d.id);
+    const interactions = await dropped(site, me, d.id);
     log('member ' + me.id + ' removed a document of ' + d.leads.length + ' parts');
-    return { ok: true, removed: true, parts: d.leads.length, chains };
+    return { ok: true, removed: true, parts: d.leads.length, interactions };
   }
   const said = async work => { try { return await work(); } catch (e) { throw e && e.kind && !(e instanceof Say) ? new Say(e.message) : e; } };      // what a connection's app answers, as something to tell the member
   async function act(site, me, body) {

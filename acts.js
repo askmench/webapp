@@ -35,11 +35,11 @@
 //                  only to read. It is offered where nobody but that member reads the answer. An intent that names one of those apps is
 //                  told at once what may be looked up; any other may open it, as it may open a connection it does not name. The one part of this
 //                  that a loop may use too
-//   what a model is told   is on the ledger, each instruction a skill (skills.js): the rules for acting, what a connection
+//   what a model is told   is on Mench, each instruction a skill (skills.js): the rules for acting, what a connection
 //                  holds and offers, what an action came to, and what each action does and needs, one skill for one action
 'use strict';
-const mench = require('./ledger');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const mench = require('./interactions');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./apps/43017');
 const skill = require('./skills').reads({
   TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, space?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
@@ -94,7 +94,7 @@ function lineText(member, list, { more = 0, outside = false, reads = false, keys
 module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (lookin.js); beside: more actions of an app, by the name its adapter was born with (hostacts.js)
   const Say = pub.Say;                                       // something to tell the member, not a fault
   const theirs = new Set(Object.values(beside).flat()), ofGuests = { has: a => !!a.guests || theirs.has(a) }, held = c => Sx('SayWhatHoldsIsAboutYourGuestsSoItIsLookedAtAndC1zch', "What @{} holds is about your {guests}, so it is looked at and changed only in {an intent} that not everybody reads. Choose who may read this one, and ask again", c.conn.handle);
-  const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${a}.id)`;
+  const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = ${a}.id)`;
   const deciding = new Set();                                // the proposals being carried out right now: one is carried out once
   const actsOf = adapter => (adapter ? [...(Array.isArray(adapter.acts) ? adapter.acts : []), ...(beside[adapter.born] || [])] : []);
   const entity = async id => (await mench.entities(q, { id: N(id) }, 'id, handle, name'))[0] || null;

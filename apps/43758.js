@@ -6,7 +6,7 @@
 // "Whenever they complete that subset of the tree that's about invoice generation, that part of it, then the invoice
 // needs to be auto-generated."
 //
-// The old platform kept all of this on the ledger already, and it is read as it stands:
+// The old platform kept all of this on Mench already, and it is read as it stands:
 //
 //   @PayPalInvoice (43758)        an intent that references it starts the part of a tree an invoice is made from: that intent
 //                                 and everything it leads to. It may reference a currency (an entity under @PaymentCurrency,
@@ -36,8 +36,8 @@
 // does and sends nothing: an invoice goes out under the account's own name.
 //
 // Nothing is sent twice: an invoice for the same lines stands, and two presses in one moment are one after the other. Answers changed before it is paid cancel it at PayPal and
-// send the new one; once paid, or partly, it is left as it is. The invoice is on the ledger before PayPal is asked to send it, so
-// a server that stops in between finds it again and sends no second one. A price changed on the ledger changes no invoice that
+// send the new one; once paid, or partly, it is left as it is. The invoice is on Mench before PayPal is asked to send it, so
+// a server that stops in between finds it again and sends no second one. A price changed on Mench changes no invoice that
 // was sent: whoever chose the same things keeps the price they were told. And PayPal's own sum is compared with ours before it goes.
 //
 // Paid: PayPal calls the moment an invoice is paid, refunded or cancelled (apps/6290.js,
@@ -50,16 +50,16 @@
 // sells it again (sellAgain), which makes the intent the start of a part of its own. @MaxperCart and @MinperCart are how many
 // one member may take, and @TotalAvailable how many there are: the ones on invoices that stand are gone.
 'use strict';
-const mench = require('../ledger'), warns = require('../warns'), answers = require('../answers');
+const mench = require('../interactions'), warns = require('../warns'), answers = require('../answers');
 const { may } = require('../rights');
 const often = require('../often');
-const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, VOID } = ID;
+const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, REMOVAL } = ID;
 const together = require('../together');
 const pub = require('../publish');                            // a title's ids, named
 const Sx = require('../say');
 const born = require('../born'), { made } = require('../memory');
 const zones = require('../zones');
-const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const crypto = require('crypto');
 
 const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE, invoice: ID.INVOICED, paid: ID.PAID };
@@ -107,14 +107,14 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     const rows = await mench.intents(q, { id: ids }, 'id, hashtag, creator, body');
     const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names entities and intents by id: the names they go by now
     const intents = new Map(rows.map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: pub.named(titleOf(p.body), names), next: [], marks: new Map(), currency: '' }]));
-    for (const e of await mench.links(q, { type: TYPE.next, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', ledgerOrder.LEADS(''))) {
+    for (const e of await mench.links(q, { type: TYPE.next, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', listOrder.LEADS(''))) {
       const a = intents.get(String(e.intent_in)), b = String(e.intent_out);
       if (a && intents.has(b) && !a.next.includes(b)) a.next.push(b);
     }
     for (const m of await mench.links(q, { type: TYPE.mention, intent_in: ids, entity_in: [INVOICE, PRICE, DUE, MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MAX, LEAST, STOCK, ...[rule.tax, rule.after, ...rule.by.keys()].filter(Boolean)], intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
       const p = intents.get(String(m.intent_in)); if (p) p.marks.set(N(m.entity_in), String(m.value ?? '').trim());
     }
-    // the currency an intent names: an entity the ledger lists under @PaymentCurrency, whose place there says its code (CAD)
+    // the currency an intent names: an entity Mench lists under @PaymentCurrency, whose place there says its code (CAD)
     for (const c of await q(`SELECT m.intent_in, upper(btrim(c.value)) AS code FROM mench.links m JOIN mench.links c ON c.entity_in = $3 AND c.entity_out = m.entity_in AND c.type = $4 AND c.intent_in IS NULL AND c.intent_out IS NULL
         WHERE m.type = $1 AND m.intent_in = ANY($2::bigint[]) AND m.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' ORDER BY m.id`, [TYPE.mention, ids, CURRENCIES, INCLUDE])) {
       const p = intents.get(String(c.intent_in)); if (p && !p.currency) p.currency = c.code;
@@ -205,13 +205,13 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     const [l] = await mench.links(q, { type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'id, value, creator', 'id + 0 DESC', 1), v = l ? read(l) : null;
     return v ? { ...v, conn: N(l.creator) } : null;                     // conn: the PayPal connection it went out through
   }
-  // Every invoice the ledger holds, or the one PayPal calls by this id: { id, creator, entity_in: who owes it, intent_in: the part, intent_out: the tree, value, site }
-  const all = (id = '') => mench.chains(q, { with: { l: 'id' }, type: TYPE.invoice, 'l.type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time', 'l.id DESC', 5000);
+  // Every invoice Mench holds, or the one PayPal calls by this id: { id, creator, entity_in: who owes it, intent_in: the part, intent_out: the tree, value, site }
+  const all = (id = '') => mench.interactions(q, { with: { l: 'id' }, type: TYPE.invoice, 'l.type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time', 'l.id DESC', 5000);
   // at: { site, by, who, start, root }. What is written of an invoice: how it stands now, over what stood before, and a payment, once
-  async function keep(at, v, voids, paid) {
+  async function keep(at, v, replaces, paid) {
     return together(pool, async run => {
-      if (voids && !(await mench.links(run, { id: voids }, '1')).length) return false;      // another server kept it a moment ago
-      if (voids) await mench.takeBack(run, at.site, at.by, voids);
+      if (replaces && !(await mench.links(run, { id: replaces }, '1')).length) return false;      // another server kept it a moment ago
+      if (replaces) await mench.takeBack(run, at.site, at.by, replaces);
       const now = v ? await mench.write(run, at.site, at.by, TYPE.invoice, { entity_in: at.who, intent_in: at.start, intent_out: at.root, value: valueOf(v) }) : 0;
       if (paid) await mench.write(run, at.site, at.by, TYPE.paid, { entity_in: at.who, intent_in: at.start, intent_out: at.root, value: paid });
       return now || true;
@@ -400,7 +400,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   }
 
   /* ---------- the app's own page ---------- */
-  // How an invoice stands, in the four lists of the page: owed, late (as the rules on the ledger call one, by how many days its day has passed by the site's clock), paid, and over (cancelled or refunded)
+  // How an invoice stands, in the four lists of the page: owed, late (as the rules on Mench call one, by how many days its day has passed by the site's clock), paid, and over (cancelled or refunded)
   const listOf = (v, day) => whole(v.status) || stateOf(v.status) === 'pending' ? 'paid' : over(v.status) ? 'over' : warns.of('InvoiceDueDate').says({ past: warns.past(v.due, day) }).includes('late') ? 'late' : 'owed';
   const add = (sum, currency, amount) => { if (currency) sum[currency] = Math.round(((sum[currency] || 0) + N(amount || 0)) * 100) / 100; };
   // The invoices this reader may see: their own, the ones of a part they wrote, the ones sent through a PayPal connection of

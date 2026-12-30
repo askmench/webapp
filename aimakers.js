@@ -1,7 +1,7 @@
 // How each AI maker is asked, and what comes back: a model's answer, a picture, a video, the list of what a key can use. What Mench is, in full: https://mench.com/about
 'use strict';
 /* One service for each maker (SERVICES), and one for any address that speaks as OpenAI does (compatible, ownAddress): where it is asked, how a question is put to it,
-   what its answer, its count of tokens and its refusals look like. Nothing here reads the ledger, and nobody's key is kept here: whoever asks hands it over.
+   what its answer, its count of tokens and its refusals look like. Nothing here reads Mench, and nobody's key is kept here: whoever asks hands it over.
 
      askWhole(service, key, model, system, parts, opts)    an answer, gone on with where it was cut off    { text, used, … } or { error, kind }. One that looked things up has its words as its maker sent them too (`raw`):
                                                            in `text` the pages it cites are marks (webpages.js)
@@ -154,17 +154,17 @@ const b64url = p => 'data:' + p.type + ';base64,' + p.b64;
 // Pictures an AI makes for its answer. A service that draws offers its own picture models in its list of models; the
 // best of those the key can use is found once in ten minutes (by a fingerprint of the key, never the key itself) and
 // asked with the words the answer gave for the picture. What comes back is bytes: the server keeps them as a file of
-// its own, written on the ledger by the version that answered. { bytes } or { error }.
+// its own, written on Mench by the version that answered. { bytes } or { error }.
 const drawMemo = new Map(), ring = key => require('crypto').createHash('sha256').update(String(key)).digest('hex').slice(0, 24);
-// The model is the first on the app's list on the ledger (@GrokImageModels, @GeminiAIVideoModels...) that the key can
+// The model is the first on the app's list on Mench (@GrokImageModels, @GeminiAIVideoModels...) that the key can
 // use; when the key offers none of those, the best of its own list that does it (`kind`); when even that finds none, the first on
-// the ledger's list, for the service to accept or refuse. A key's list that did not arrive says nothing about the key:
-// the ledger's first model is tried then too, and the service says itself what is wrong if something is. That choice
+// Mench's list, for the service to accept or refuse. A key's list that did not arrive says nothing about the key:
+// Mench's first model is tried then too, and the service says itself what is wrong if something is. That choice
 // is not remembered, so the list is asked for again the next time.
-async function drawModel(who, maker, kind, key, list, ledger = []) {
-  const k = who + ':' + kind + ':' + ring(key) + ':' + ledger.join(','), had = drawMemo.get(k);
+async function drawModel(who, maker, kind, key, list, listed = []) {
+  const k = who + ':' + kind + ':' + ring(key) + ':' + listed.join(','), had = drawMemo.get(k);
   if (had && Date.now() - had.at < 600000) return had.model;
-  const ids = await list(), model = ids ? (ledger.find(m => has(ids, m)) || best(ids.filter(id => does(maker, id) === kind))[0] || ledger[0] || '') : ledger[0] || '';
+  const ids = await list(), model = ids ? (listed.find(m => has(ids, m)) || best(ids.filter(id => does(maker, id) === kind))[0] || listed[0] || '') : listed[0] || '';
   if (drawMemo.size > 2000) drawMemo.clear();
   if (ids) drawMemo.set(k, { at: Date.now(), model });
   return model;
@@ -259,11 +259,11 @@ async function lookUp(who, root, key, model, system, parts, opts, include = '') 
 const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = false, batches = false, draws = false, films = false, bytes: inBytes = false, edits = '', looks = '', shows = '' } = {}) => ({
   who, video: false, url: true, draws, films, web: !!looks,
   mute: id => mute(maker, id),               // whether a model of this service plainly answers no intent
-  // the model a key makes pictures or video with: the ledger's list first (see drawModel)
-  async pickMedia(key, kind, ledger) {
+  // the model a key makes pictures or video with: Mench's list first (see drawModel)
+  async pickMedia(key, kind, listed) {
     if (!(kind === 'video' ? films : draws)) return '';
     const list = async () => { const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } }); return r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)) : null; };
-    return drawModel(who, maker, kind, key, list, ledger);
+    return drawModel(who, maker, kind, key, list, listed);
   },
   /* one picture: { bytes, model, used } (used: the tokens, from a model priced by the token) or { error }. `of`: one there is, to
      change: { kind, bytes, type, change }. Each maker takes it in its own way (`edits`: OpenAI a list of addresses, xAI one
@@ -388,7 +388,7 @@ const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = f
   }
 });
 
-// Each AI app the code can speak to, by its id on the ledger. An app listed under @AIApps that is not here can be
+// Each AI app the code can speak to, by its id on Mench. An app listed under @AIApps that is not here can be
 // followed but not connected yet. `url`: whether it fetches a photo by its address; `video`: whether it watches one. What else a maker
 // takes, and where a key of it is made, stand on its entity (@AIAppProfile; ai.js, makers). Where it is asked stays here: whoever changed that
 // address would be handed the keys of members
@@ -490,9 +490,9 @@ const SERVICES = {
   muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', 'muse', 'max_completion_tokens', { draws: true, edits: 'file', looks: 'responses' }) },
   // @OpenRouter: the models of every maker through one key, by OpenRouter, which speaks OpenAI's Chat Completions. Its
   // list of models is the same for every key and names each model's prices, so a key is tried where OpenRouter says
-  // whose it is (GET /key), and what an answer cost is what OpenRouter says it charged for it (usage.cost). `open`: the
-  // ledger does not mirror its list. A member chooses the model their connection answers with, and a model becomes a
-  // version on the ledger, with its prices, the first time it answers.
+  // whose it is (GET /key), and what an answer cost is what OpenRouter says it charged for it (usage.cost). `open`:
+  // Mench does not mirror its list. A member chooses the model their connection answers with, and a model becomes a
+  // version on Mench, with its prices, the first time it answers.
   openrouter: (() => {
     const root = () => base('AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1'), auth = key => ({ authorization: 'Bearer ' + key });
     const svc = openaiLike(Sx.late(() => Sx('SayOpenRouter8gl4', "{OpenRouter}")), 'AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1', '', 'max_tokens', { exact: true, looks: 'openrouter:web_search' });
@@ -538,10 +538,10 @@ const SERVICES = {
     },
     async gone(key, id) { return (await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(id), { headers: { 'x-goog-api-key': key } })).status === 404; },
     draws: true, films: true,
-    async pickMedia(key, kind, ledger) {
+    async pickMedia(key, kind, listed) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
       const list = async () => { const r = await call(root + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }); return r.status === 200 && r.data && Array.isArray(r.data.models) ? r.data.models.map(m => String(m.name).replace(/^models\//, '')) : null; };
-      return drawModel('Google', ID.GEMINI, kind, key, list, ledger);
+      return drawModel('Google', ID.GEMINI, kind, key, list, listed);
     },
     async draw(key, prompt, model, of = null) {              // of: a picture there is, to change: it goes with the words
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
@@ -644,13 +644,13 @@ const connsOf = v => { let j = null; try { j = JSON.parse(v); } catch (e) { retu
   if (!j) return [];
   if (Array.isArray(j.c)) return j.c.filter(c => c && c.k).map((c, n) => ({ i: String(c.i || n + 1), k: String(c.k), m: String(c.m || ''), n: String(c.n || ''), t: Number(c.t) || 0 }));
   return j.k ? [{ i: '1', k: String(j.k), m: String(j.m || ''), n: '', t: 0 }] : []; };
-/* ---------- an AI app the ledger gives an address ----------
-   Any service that speaks OpenAI's Chat Completions is an AI app once the ledger says where it is: an entity under @AIApps
+/* ---------- an AI app Mench gives an address ----------
+   Any service that speaks OpenAI's Chat Completions is an AI app once Mench says where it is: an entity under @AIApps
    whose link under @AIEndpoint holds its address (a field of the profile every AI app takes, typed by an administrator in
    that app's editor). Nothing here names such a service: adding one is adding an entity. Where the app is placed under
    @AIEndpointOwn instead, each member gives the address of a service of their own when they connect, and it is kept with
    their key, as one private value. Either way the address is asked through outbound.js, which asks no address inside this
-   site's own network. Like @OpenRouter these are `open`: the ledger does not mirror their list of models.
+   site's own network. Like @OpenRouter these are `open`: Mench does not mirror their list of models.
    In a test, AI_BASE_ENDPOINTS names a stand-in for an address: "https://the.address/v1=http://127.0.0.1:4011/compat/v1". */
 const standIns = () => String(process.env.AI_BASE_ENDPOINTS || '').split(',').map(x => x.trim().split('=')).filter(x => x.length === 2 && x[0] && x[1]).map(([a, b]) => [a.replace(/\/+$/, ''), b.replace(/\/+$/, '')]);
 const toEndpoint = (url, opts) => { for (const [from, to] of standIns()) if (url === from || url.startsWith(from + '/') || url.startsWith(from + '?')) return call(to + url.slice(from.length), opts); return outbound.call(url, opts); };

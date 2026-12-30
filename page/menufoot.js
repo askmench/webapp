@@ -12,7 +12,7 @@
   }
   const sugRow = x => { const on = sug.done.has(x.handle); return '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + '</small></span></a>'
     + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '"' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
-  // the list at the foot of the menu is an entry of the ledger's list of the menu too (marked foot): named and pictured by that entity, and gone where the list has no such entry
+  // the list at the foot of the menu is an entry of Mench's list of the menu too (marked foot): named and pictured by that entity, and gone where the list has no such entry
   const sugHtml = () => { const foot = chromeMenu.foot; if (!sug.all || !sug.all.length || !foot) return '';
     return '<h2><a href="' + esc(foot.href) + '">' + coverIcon(foot.cover, 'user') + '<span>' + esc(foot.name) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>'; };
   const sugLoaded = () => { late('sugLoad').catch(() => {}); };      // (read by the app itself: apps/3895642.page.js)
@@ -23,12 +23,12 @@
     box.setAttribute('aria-label', (chromeMenu.foot || {}).name || ''); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
-  /* The widgets under the menu: the ones the ledger lists under @LeftMenuWidgets, each on or off for this member on this
+  /* The widgets under the menu: the ones Mench lists under @LeftMenuWidgets, each on or off for this member on this
      site. AI Chats, Recently Created and Who to Follow are drawn as they were, when they are on; the others are read
      here, a few lines each, after everything else in the menu. */
   const wdg = { at: '', list: null, read: null };      // `read`: the widgets on their way, for a page that says which are on
-  /* The lists at the foot, and the numbers their titles begin with, follow the ledger as the menu's own numbers do (page/menucount.js): they are read
-     again as a page is drawn, at once where the member did something (nums.mark), and else every twenty seconds at the most while the ledger moves.
+  /* The lists at the foot, and the numbers their titles begin with, follow Mench as the menu's own numbers do (page/menucount.js): they are read
+     again as a page is drawn, at once where the member did something (nums.mark), and else every twenty seconds at the most while Mench moves.
      Only while they are on screen, and only what reads differently is drawn, never under a pointer that is down. */
   const foot = { at: 0, mark: '' }, footKey = () => (ME ? ME.handle : '') + ':' + nums.mark + ':' + pulseSeen, footPut = (box, html) => { if (box.said !== html && !pressed) { box.said = html; box.innerHTML = html; } box.hidden = !html; };
   function footAgain() {

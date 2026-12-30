@@ -7,7 +7,7 @@
 // connection ... 4.5% if they connect through ... Airbnb or Booking accounts directly, and they don't have a PMS ...
 // a forecast of the last month, the current month, and the next month."
 //
-// This file is the arithmetic, with nothing of the ledger or of Stripe in it (apps/5733853.js has those):
+// This file is the arithmetic, with nothing of Mench or of Stripe in it (apps/5733853.js has those):
 //   a property      a listing Genie was on for, that is not a unit of one Genie was on for too: a multi-unit's units
 //                   earn for it
 //   its income      the stays booked at it (and at its units), before taxes, each night counted in the month it falls
@@ -20,9 +20,9 @@
 //                   and fees), before channel fees and expenses
 //   its fee         rate × share × income, in the currency its stays were paid in
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const zones = require('../zones');                             // a month begins at midnight where the company works
-const { titles } = require('../ledgerorder');
+const { titles } = require('../listorder');
 
 const N = v => Number(v) || 0;
 const r2 = x => Math.round(x * 100) / 100;
@@ -63,9 +63,9 @@ function nights(checkIn, checkOut, ym) {
 const incomeIn = (stay, ym) => { const nt = nights(stay.in, stay.out, ym); return nt.all ? stay.gross * nt.inMonth / nt.all : 0; };
 
 /* ---------- the rate ---------- */
-// The commission in percent, the same for every property: what the ledger says (@GenieCommissionRate). Where it says none, none is charged
+// The commission in percent, the same for every property: what Mench says (@GenieCommissionRate). Where it says none, none is charged
 const rateOf = rates => r2(N((rates && rates.commission) || 0));
-// A rate as the ledger writes it ("2.5%", "2.5 %", "2,5%"): the percent, or null where it says none
+// A rate as Mench writes it ("2.5%", "2.5 %", "2,5%"): the percent, or null where it says none
 const percentOf = v => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v ?? '')); if (!m) return null; const x = parseFloat(m[1].replace(',', '.')); return Number.isFinite(x) && x >= 0 && x <= 100 ? x : null; };
 
 /* ---------- a month, added up ----------

@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin'), named = require('../named'), make = require('./7970737'), MENU = require('./7970737.menus'), { possible, chosen, left, nightOf, titleOf } = make; let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-class Say extends Error {} const { INCLUDE, MENTION, LISTED_INTENT: LISTED, VOID, INCLUDES_ANY: ONLY } = require('../ids'), own = o => Object.fromEntries(Object.entries(o).filter(([k]) => k !== '_'));
+class Say extends Error {} const { INCLUDE, MENTION, LISTED_INTENT: LISTED, REMOVAL, INCLUDES_ANY: ONLY } = require('../ids'), own = o => Object.fromEntries(Object.entries(o).filter(([k]) => k !== '_'));
 const OFFER = named(own(MENU.UpsellOffers)), STATE = named(own(MENU.UpsellStates)), SAYS = named({ app: 'Upsells', price: 'UpsellPrice', paid: 'UpsellPayment', account: 'UpsellAccount', arrive: 'PMSCheckInDate', leave: 'PMSCheckOutDate' });
 const SPACE = 500, STAY = 6, LISTING = 5, GUEST = 9, CONN = 10, BANK = 20, H = 'S00000000000006', LH = 'S00000000000005', ME = { id: 1 }, SITE = { id: 3 }, NOW = Date.parse('2026-12-28T12:00:00Z');
 const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, e.stack); assert.match(e.message, re); return; } assert.fail('it went through'); };
@@ -16,7 +16,7 @@ function world({ b = {}, offers = ALL, bank = true, runs = true, ch = 'Manual' }
   for (const [k, o] of offers) put({ type: INCLUDE, entity_in: OFFER.id(k), entity_out: SPACE, num: o.cents ?? o.off, value: o.at || null }); if (bank) put({ type: INCLUDE, entity_in: SAYS.id('account'), entity_out: BANK });
   const handles = new Map([[STAY, H], [LISTING, LH], [GUEST, 'S00000000000009'], [1, 'Shervin'], [SPACE, 'Rentals']]), byHandle = h => [...handles].find(([, x]) => x === h)?.[0] || [OFFER, STATE, SAYS].flatMap(n => n.keys().map(k => [n.handle(k), n.id(k)])).find(([x]) => x === h)?.[1];
   const q = async (sql, a = []) => {
-    const wrote = writes(sql, a, c => { const at = links.findIndex(l => l.id === c.voids); if (at >= 0) links.splice(at, 1); return c.type === VOID ? ++next : put({ ...c, creator: c.by }); }); if (wrote) return wrote;
+    const wrote = writes(sql, a, c => { const at = links.findIndex(l => l.id === c.replaces); if (at >= 0) links.splice(at, 1); return c.type === REMOVAL ? ++next : put({ ...c, creator: c.by }); }); if (wrote) return wrote;
     if (/FROM mench\.entities u WHERE/.test(sql)) return [...handles].map(([id, handle]) => ({ id, handle, name: handle })).filter(u => a[0].map ? a[0].map(Number).includes(u.id) : u.id === Number(a[0]));
     if (/JOIN mench\.intents p ON/.test(sql)) return intents.filter(p => p.creator === GUEST && p.kept === SPACE && (!/:stay|b\.entity_in/.test(sql) || p.names.includes(STAY))).reverse().map(p => ({ id: p.id, hashtag: p.hashtag, creator: p.creator, time: p.time }));
     if (/FROM mench\.links l/.test(sql)) return links.filter(fits(sql, a)).filter(l => !/split_part\(l\.value/.test(sql) || a.flat().includes(String(l.value).split(' ')[0])).filter(l => !/c\.time > /.test(sql) || Date.parse(l.time) > a.find(x => x instanceof Date).getTime()).sort((x, y) => (/DESC/.test(sql) ? y.id - x.id : x.id - y.id)).map(l => ({ ...l, handle: handles.get(/JOIN mench\.entities u ON u\.id = l\.entity_in/.test(sql) ? l.entity_in : l.entity_out) }));

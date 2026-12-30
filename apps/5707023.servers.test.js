@@ -1,9 +1,9 @@
-// The apps with a server of their own (apps/5707023.servers.js): how somebody gets in at each, asked of the server itself, and what is kept of it. The network, the ledger and
+// The apps with a server of their own (apps/5707023.servers.js): how somebody gets in at each, asked of the server itself, and what is kept of it. The network, Mench and
 // the clock are stood in for. Run: node apps/5707023.servers.test.js. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert');
 const { fits, writes } = require('../tools/standin');
-const { INCLUDE, VOID } = require('../ids'), HOUR = 3600000, T0 = Math.floor(Date.parse('2026-12-28T10:00:00Z') / HOUR) * HOUR, HOME = 2738, OWNER = 1, LIST = 900, CONNS = 901;
+const { INCLUDE, REMOVAL } = require('../ids'), HOUR = 3600000, T0 = Math.floor(Date.parse('2026-12-28T10:00:00Z') / HOUR) * HOUR, HOME = 2738, OWNER = 1, LIST = 900, CONNS = 901;
 const born = require('../born'); born.idOf = async (q, h) => (h === born.OWNER ? OWNER : h === 'PMSConnections' ? CONNS : 0);      // (before it is read by what is tested here)
 const mcp = require('./5707023'), servers = require('./5707023.servers'); require('../acts'); require('../skills').stub();
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n' + (e && e.stack)); process.exitCode = 1; } };
@@ -26,12 +26,12 @@ function network(hosts) {
 }
 const adapterOf = net => mcp({ call: net.call, gap: 0, sleep: async () => {} });
 
-// a ledger that holds the list, with the links given: [app, address, way, who wrote it]
+// a Mench that holds the list, with the links given: [app, address, way, who wrote it]
 function stand(hosts, rows, { connected = [] } = {}) {
   const w = { t: T0, links: [], said: [], moved: 0, ids: 5000, waited: 0, net: network(hosts) };
   for (const [app, address, way = '', creator = HOME] of rows) w.links.push({ id: ++w.ids, entity_in: LIST, entity_out: app, type: INCLUDE, value: way ? servers.WAY.say(way, address) : address, creator });
   for (const app of connected) w.links.push({ id: ++w.ids, entity_in: app, entity_out: 7000 + app, type: INCLUDE, creator: 5 });
-  const q = async (sql, args) => writes(sql, args, c => { const id = ++w.ids; if (c.voids) w.links = w.links.filter(l => l.id !== c.voids); if (c.type !== VOID) w.links.push({ ...c, id, creator: c.by }); return id; }) || w.links.filter(fits(sql, args)).map(l => ({ ...l }));
+  const q = async (sql, args) => writes(sql, args, c => { const id = ++w.ids; if (c.replaces) w.links = w.links.filter(l => l.id !== c.replaces); if (c.type !== REMOVAL) w.links.push({ ...c, id, creator: c.by }); return id; }) || w.links.filter(fits(sql, args)).map(l => ({ ...l }));
   const asks = (adapter, more = {}) => servers({ q, adapter, write: f => f(q), home: () => HOME, listOf: async () => LIST, moved: () => { w.moved++; }, now: () => w.t, sleep: async ms => { w.waited += ms; }, log: m => w.said.push(m), ...more });
   const held = async () => Object.fromEntries([...await servers.read(q, LIST, HOME)].map(([app, x]) => [app, x.way]));
   return Object.assign(w, { held, asks, s: asks(adapterOf(w.net)) });
@@ -44,7 +44,7 @@ const at = host => 'https://' + host + '/mcp';
     for (const h of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) ways.push(await a.wayIn(at(h + '.dev')));
     assert.deepStrictEqual(ways, ['signin', 'signin', 'own', 'token', 'open', '', '']); assert.ok(!net.asked.some(x => /register|\/token|\/in$/.test(x)), net.asked.join(', '));
   });
-  await test('an app is asked for what its server asks for and no more, at the address the ledger says', async () => {
+  await test('an app is asked for what its server asks for and no more, at the address Mench says', async () => {
     const a = adapterOf(network({})), keys = way => a.served('Notes', at('a.dev'), way).asks.map(x => x.key + (x.set ? '=' + x.set : '') + (x.optional ? '?' : ''));
     assert.deepStrictEqual(['signin', 'open', 'own', 'token', ''].map(w => keys(w).join(' ')), ['address=https://a.dev/mcp', 'address=https://a.dev/mcp', 'address=https://a.dev/mcp clientId clientSecret?', 'address=https://a.dev/mcp token', 'address=https://a.dev/mcp token? clientId? clientSecret?']);
     const s = a.served('Notes', at('a.dev'), 'signin'); assert.deepStrictEqual([s.born, s.who, s.example, s.own], ['MCPServer', 'Notes', 'Notes', 'signin']); assert.strictEqual(s.actsFor, a.actsFor); assert.ok(/You sign in at Notes itself/.test(s.where), s.where);

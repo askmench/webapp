@@ -1,8 +1,6 @@
 // @ts-check
-// The app layer: "Apps are used for everything on Mench. Every single view that loads needs to be an app ... any
-// transaction that gets logged on the Menchain could also be mapped to a specific app that triggered that transaction or
-// initiated it. For example, loops, which represent cron jobs, might be the app that initiates certain transactions every
-// time it runs a loop."
+// The app layer: every view that loads is an app, and every interaction names the app it was made through. What runs by the
+// clock has one too: Loops is the app of all that a loop does.
 //
 // Three things live here, and nothing else in the code has to think about them:
 //
@@ -13,17 +11,17 @@
 //      Kept with AsyncLocalStorage, so no function passes it to the next.
 //
 //   2. The stamp: every `mench.append(...)` the server sends to the database goes out as `mench.append_via(<app>, ...)`
-//      (db/schema.sql), so each chain says the app it was written through. No writer has to remember to say it and none
+//      (db/schema.sql), so each interaction says the app it was written through. No writer has to remember to say it and none
 //      can forget: it is done where statements leave for the database (track), whatever module wrote them. What no app
-//      started is the server's own doing (stands): its start, the words of the site, a timer. So no chain is without one.
+//      started is the server's own doing (stands): its start, the words of the site, a timer. So no interaction is without one.
 //
 //   3. The directory: the entities placed under @apps, and @apps itself (the app that lists them), found by the handle
 //      each was born with or the one it has today.
 //
-// The app says where a chain came from. It is never a reason to refuse one, and it opens nothing: what a member may do
+// The app says where an interaction came from. It is never a reason to refuse one, and it opens nothing: what a member may do
 // is decided as it always was, by who they are. A page can say any app it likes; one that is not an app counts as none.
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { made } = require('./memory'), { BORN } = require('./born');
 
@@ -46,7 +44,7 @@ const CALL = /\bmench\.append\s*\(/g;
 // a statement as it leaves: each append in it names the app. One that already goes through append_via is left as it is.
 function stamp(text, app) {
   const id = idOf(app);
-  return id && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, 'mench.append_via(' + id + ', ') : text;
+  return id && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, 'mench.append_via(' + id + '::bigint, ') : text;
 }
 const MARK = Symbol('mench.app');
 let wrote = () => {};                                       // told of every statement that is not a reading (memory.js: what a page has read before it writes is read again after)
@@ -75,7 +73,7 @@ function track(pool, told) {
 }
 
 /* ---------- 3. the directory ---------- */
-// { q, home, include }: how to ask the ledger, the id of @apps, and the type that places an entity under another
+// { q, home, include }: how to ask Mench, the id of @apps, and the type that places an entity under another
 function directory({ q, home, include }) {
   const read = () => made('the apps, by name', async () => {
     const rows = await mench.entities(q, { if: '(u.id = :home OR EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = :home AND l.entity_out = u.id AND l.type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL))', given: { home, include } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born`, 'u.id');

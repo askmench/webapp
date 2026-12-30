@@ -3,13 +3,13 @@
 /* A guest who pays the host themselves is asked for it where whoever runs the space says so. Nothing is charged as they leave the card, and nothing is held on it.
 
      how much      `num` of the Include from @GuestStayDeposit to the space, in hundredths of the currency of the stay
-     the card      is entered on Stripe's own page, which says how much may be charged, for what and until when, and is kept there for a customer made for this stay alone. The ledger holds, in an Include from @GuestStayDeposit
+     the card      is entered on Stripe's own page, which says how much may be charged, for what and until when, and is kept there for a customer made for this stay alone. Mench holds, in an Include from @GuestStayDeposit
                    to the stay written as the guest, that customer, the most they agreed to and, once there is a card, its brand, its last four digits and what Stripe calls it. `num`: the connection
      a charge      is made by whoever runs the space, confirmed, with what it is for: from the day the guest arrives until their page closes, and all of them together no more than the guest agreed to. Each is said of the stay
                    (@GuestStayCharge: `num` how much, the value the payment at Stripe and what it was for), and the guest reads it on their page. Where an answer of Stripe was lost, Stripe is asked first whether the charge was taken
-     the end       as their page closes, and once the stay is called off, the card is taken off that customer, and what the ledger says of it is taken back (drop) */
-const mench = require('../ledger'), born = require('../born'), { unitsOf, centsOf } = require('./20326');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+     the end       as their page closes, and once the stay is called off, the card is taken off that customer, and what Mench says of it is taken back (drop) */
+const mench = require('../interactions'), born = require('../born'), { unitsOf, centsOf } = require('./20326');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE } = require('../ids'), N = Number;
 // what a link says of a card: { cus, most, brand, last4, pm, next: the most they agree to with the card they are leaving now }, those of the card '' while there is none; null where it says none
 const cardOf = value => { const [cus, most, brand = '', last4 = '', pm = '', next] = String(value || '').split(' '); return /^cus_\w+$/.test(cus) ? { cus, most: N(most) || 0, brand, last4, pm, next: N(next) || 0 } : null; };

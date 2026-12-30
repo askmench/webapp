@@ -1,5 +1,5 @@
 // Tests for apps/3900264.change.js and apps/43017.change.js. Run: node apps/3900264.change.test.js
-// The ledger (portfolio.js), the connection (apps/3900164.js) and Guesty are stood in for: what is tested is whose bookings can be changed and by whom, that nothing is sent until it is
+// Mench (portfolio.js), the connection (apps/3900164.js) and Guesty are stood in for: what is tested is whose bookings can be changed and by whom, that nothing is sent until it is
 // confirmed, that a taken night is never passed over, what is said where Guesty does not answer, and what Guesty is told in the end. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert');

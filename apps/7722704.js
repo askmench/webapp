@@ -13,7 +13,7 @@
 //   a browser connection   A member signed in on the site presses Connect on the app's page (/menchforchrome), which the
 //                          extension opened with a word of its own (?pair=); the page hands the browser a key of its own
 //                          (menchx_ and 43 characters). The key is never written: its link, from @BrowserConnections to
-//                          the member, keeps a fingerprint of it (as an API key's does, apiv1.js), and Disconnect voids it.
+//                          the member, keeps a fingerprint of it (as an API key's does, apiv1.js), and Disconnect takes it back.
 //                          It opens /api/ext/ alone. It is not an API key: no other address of the site reads it, and an
 //                          API key never opens these.
 //   the vault              The member's own (apps/5840354.keep.js), handed over as they locked it and taken back the same way:
@@ -21,7 +21,7 @@
 //                          already, is told there too (extension/site.js):
 //   a page                 The search the site has, for the words a page is about, and the page itself as an entity: an entity
 //                          under @WebPages whose description opens with the page's address, written once per address.
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
@@ -215,7 +215,7 @@ module.exports = function browserExt(d) {
     try {
       if (post && !/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { ok: false, error: Sx('SaySendJSON175d', "Send JSON") }); }
       const body = post ? await readJson(req, sub === 'vault' ? 4000000 : sub === 'snap' ? 200000 : sub === 'entities' ? 60000 : 20000) : {};
-      if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says(), ...(await policy()) });      // the version this site hands out, for anyone: an installed one older than it is told so; and what the ledger calls the extension's texts
+      if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says(), ...(await policy()) });      // the version this site hands out, for anyone: an installed one older than it is told so; and what Mench calls the extension's texts
       if (sub === 'pair' || sub === 'browsers' || sub === 'forget') {                  // on the app's page, signed in on the site
         if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") });
         if (post && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return json(res, 403, { ok: false, error: Sx('SayConnectABrowserFromThisSite', "Connect a browser from this {site}") });
@@ -249,7 +249,7 @@ module.exports = function browserExt(d) {
   }
 
   // The extension as one zip, for the address it is downloaded from: the browser talks to the site it came from. With `store`, as the Chrome Web Store takes it. Its name, what
-  // it says of itself and every text of its windows go in as the ledger has them that day
+  // it says of itself and every text of its windows go in as Mench has them that day
   const zips = new Map();
   async function download(origin, store = false) {
     const own = await says(), [app] = await mench.entities(q, { id: Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0 }, 'name');

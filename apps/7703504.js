@@ -16,7 +16,7 @@
    What it shows, of every payroll the member sees something of: their own, each with how it stands and the payroll that has it; for whoever runs the project everybody's. What is still pending, and what is settled only
    where that is asked for. */
 const Sx = require('../say');
-const mench = require('../ledger'), { IMAGE } = require('../ids'), spaces = require('../spaces');
+const mench = require('../interactions'), { IMAGE } = require('../ids'), spaces = require('../spaces');
 const { may } = require('../rights'), { amountOf } = require('./7687070'), { inert } = require('./7687070.items');
 const N = Number, low = v => String(v || '').replace(/^@/, '').trim().toLowerCase(), cents = v => Math.round(v * 100) / 100;
 const PAYS = require('../numbers')({ most: 'LargestExpense', shown: 'ExpensesShown', words: 'CharactersInWhatAnExpenseWasFor', files: 'FilesAtAStepOfAForm' });          // the largest expense, as Payroll's own, and how many are listed

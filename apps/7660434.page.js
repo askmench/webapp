@@ -1,5 +1,5 @@
   /* Agreements: the intents of the member that ask for a signature, with every signature collected on each, and what the
-     member signed themselves, read from the ledger (apps/7660434.js). An intent that asks for a signature says so under its
+     member signed themselves, read from Mench (apps/7660434.js). An intent that asks for a signature says so under its
      words: signed or not for its reader, and how many signed for who manages it. */
   const agrWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
   const agrBar = p => { const a = p.agreement; if (!a) return '';

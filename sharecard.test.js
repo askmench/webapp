@@ -1,5 +1,5 @@
 'use strict';
-// What a link to Mench says where it is pasted, and what a phone needs to keep a site as an app (sharecard.js), against a stand-in for the ledger.
+// What a link to Mench says where it is pasted, and what a phone needs to keep a site as an app (sharecard.js), against a stand-in for Mench.
 const assert = require('assert'), of = require('./sharecard');
 const ENTITIES = { shervin: { id: 1, handle: 'Shervin', name: 'Shervin E', cover: 'https://res.cloudinary.com/x/image/upload/c_crop,g_custom/v1/me.png', bio: '\nBuilds Mench.\nMore.' }, secret: { id: 2, handle: 'Secret', name: 'photo', cover: 'https://files.example/s.jpg', bio: '' },
   tasks: { id: 3, handle: 'tasks', name: 'Tasks', cover: 'far fa-check', bio: 'What there is to do.' }, bare: { id: 4, handle: 'Bare', name: 'Bare', cover: '', bio: '' } };

@@ -2,15 +2,15 @@
 // Run: node apps/6172865.kept.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), mench = require('../ledger'), { ENTITY, INTENT, MENTION, INCLUDE, MENTIONS, VIEWS, FOLLOWS } = require('../ids');
+const assert = require('assert'), fs = require('fs'), path = require('path'), mench = require('../interactions'), { ENTITY, INTENT, MENTION, INCLUDE, MENTIONS, VIEWS, FOLLOWS } = require('../ids');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 (async () => {
-  const url = process.env.MENCH_TEST_PG; if (!url) return console.log('own loops: no MENCH_TEST_PG, nothing was tried on a ledger');
+  const url = process.env.MENCH_TEST_PG; if (!url) return console.log('own loops: no MENCH_TEST_PG, nothing was tried on a Mench');
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
-  await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.chains_id_seq', 50000)`);
+  await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.interactions_id_seq', 50000)`);
   const HOME = { id: 1 }, write = (by, type, c) => mench.write(q, 1, by, type, c), at = { Mention: MENTION };
   await q(`SELECT mench.append(1, 1, $1, p_id => $2, p_value => E'@Mention\\n\\nMention')`, [ENTITY, MENTION]); await write(ENTITY, INCLUDE, { entity_in: MENTIONS, entity_out: MENTION });
   for (const h of ['Loops', 'BackgroundJobs', 'LoopRun', 'LoopPaused', 'JobRun', 'LoopViewsFound', 'LoopViewsTrouble', 'JobLoops', 'JobSweep', 'JobStart', 'Ada']) at[h] = N(await write(1, ENTITY, { value: '@' + h + '\nfar fa-x\nThe ' + h }));
@@ -29,8 +29,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       assert.deepStrictEqual([...await own.pace()], [['JobLoops', 20000]], 'what is done at a start has no pace');
       assert.deepStrictEqual((await run.loopNamed()).map(l => [l.hashtag, l.why]).sort(), [['AtAStart', 'ours'], ['EveryMorning', ''], ['MineToo', ''], ['RunThem', 'ours']]);
     });
-    await test('its number is changed on the ledger, and followed', async () => {
-      await write(1, MENTION, { intent_in: at.RunThem, entity_in: at.Loops, value: '45', voids: at.RunThemLine }); assert.strictEqual((await own.pace()).get('JobLoops'), 20000, 'asked again a quarter of a minute later');
+    await test('its number is changed on Mench, and followed', async () => {
+      await write(1, MENTION, { intent_in: at.RunThem, entity_in: at.Loops, value: '45', replaces: at.RunThemLine }); assert.strictEqual((await own.pace()).get('JobLoops'), 20000, 'asked again a quarter of a minute later');
       later(); assert.strictEqual((await own.pace()).get('JobLoops'), 45000);
     });
     await test('a turn worth keeping is a run of the loop, by Loops or by who started it', async () => {
@@ -41,7 +41,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     });
     await test('whoever may run them pauses one, runs one now and sees them among the loops; a member is told that it is not among theirs', async () => {
       assert.deepStrictEqual(await run.loopPause(HOME, boss, { hashtag: 'RunThem' }), { ok: true, paused: true }); assert.deepStrictEqual([...(await own.paused()).keys()], ['JobLoops']);
-      assert.deepStrictEqual((await own.list()).map(l => [l.key, l.hashtag, l.state, l.name]), [['JobSweep', '', 'ok', 'The JobSweep'], ['JobLoops', 'RunThem', 'paused', 'The JobLoops'], ['JobStart', 'AtAStart', 'ok', 'The JobStart']], 'in the order the ledger gives their works');
+      assert.deepStrictEqual((await own.list()).map(l => [l.key, l.hashtag, l.state, l.name]), [['JobSweep', '', 'ok', 'The JobSweep'], ['JobLoops', 'RunThem', 'paused', 'The JobLoops'], ['JobStart', 'AtAStart', 'ok', 'The JobStart']], 'in the order Mench gives their works');
       await run.loopPause(HOME, boss, { hashtag: 'RunThem', pause: false }); assert.strictEqual((await own.paused()).size, 0);
       await assert.rejects(run.loopPause(HOME, boss, { hashtag: 'AtAStart' }), /not paused from here/); await assert.rejects(run.loopNow(boss, { hashtag: 'AtAStart' }), /not run from here/);
       assert.deepStrictEqual(await run.loopNow(boss, { hashtag: '#RunThem' }), { ok: true, asked: [], said: 'swept', state: 'found' }); assert.deepStrictEqual(ran.pop(), ['JobLoops', 'Ada']);

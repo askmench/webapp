@@ -8,9 +8,9 @@ test('one kind is what is said without what differs from one time to the next, a
   same('[ratings] the reading for member 1 failed: x is not a function', '[ratings] the reading for member 9182 failed: x is not a function');
   same('[mail] ana@example.com was not written to: 550 "no such box"', '[mail] ben.k+x@mail.org was not written to: 550 "gone"');
   same('[pms] @GuestyCanada: https://open.guesty.com/v1/a?b=1 answered 502', '[pms] @HostawayTwo: https://api.hostaway.com/ answered 502');
-  same('[ai] #ANote was not read (chain 7890123)', '[ai] #Other.x was not read (chain 12)');
+  same('[ai] #ANote was not read (interaction 7890123)', '[ai] #Other.x was not read (interaction 12)');
   assert.notStrictEqual(errors.kindOf('[ratings] the reading failed'), errors.kindOf('[mail] the reading failed'));
-  assert.ok(!/ana|9182|550|7890123/.test(errors.kindOf('[mail] ana@example.com, member 9182: 550 (chain 7890123)')));
+  assert.ok(!/ana|9182|550|7890123/.test(errors.kindOf('[mail] ana@example.com, member 9182: 550 (interaction 7890123)')));
   assert.strictEqual(errors.kindOf('one\n    at two (three.js:4:5)'), 'one', 'where it came from is in the log');
 });
 test('a kind that comes as often within a day as the number says is named, and no more once it stayed away', () => {

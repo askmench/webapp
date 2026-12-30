@@ -3,10 +3,10 @@
      that is already here: one intent fills the screen, a swipe up (or ↓, or the button) goes on, a swipe down goes back.
      An intent that asks something is answered where it stands. The way through follows the answers: a choice leads to what
      was picked, and what the other intents lead to waits its turn, in the author's order. A member's steps and answers are
-     written to the ledger as they go (see apps/44328.js); at the end the reader is back on the page they started from.
+     written to Mench as they go (see apps/44328.js); at the end the reader is back on the page they started from.
 
      Several apps show a walk, each in its own way: Discover, below, a step on the page's own ground with its one picture beside it; Slide its photos and videos over the whole screen, with everything else on
-     top of them (apps/44172.page.js). What is read, answered, saved, signed and bought is this one code, so a walk goes on in the other app at the step where it stands. Which one opens is a choice the ledger
+     top of them (apps/44172.page.js). What is read, answered, saved, signed and bought is this one code, so a walk goes on in the other app at the step where it stands. Which one opens is a choice Mench
      keeps (discoveryapps.js). Each has an address that opens a tree in it, whatever that choice is: /slide/Hashtag.
 
      How an app shows a walk is what it hands over (`fx.look`; Discover's own is fxPlain):
@@ -26,7 +26,7 @@
   const fxTyped = p => ['text', 'number', 'date', 'url'].includes(p.input);
   /* An intent of several forms: "the same intent can be a starting intent ... but it could also collect text, and it could collect a
      URL. If all of those options are selected, the entity would only complete that form when they submit all those answers
-     together." Such an intent says every form it asks in `inputs`; each is answered on the one slide and they go to the ledger
+     together." Such an intent says every form it asks in `inputs`; each is answered on the one slide and they go to Mench
      in one step, kept together in the value of that step (answers.js). */
   const FX_WRITTEN = ['text', 'date', 'number', 'url'];
   const fxKinds = p => p.inputs && p.inputs.length ? p.inputs : p.input ? [p.input] : [];
@@ -38,7 +38,7 @@
     given: k === 'single' || k === 'multi' ? a.picks.length > 0 : k === 'file' ? !!a.file : k === 'sign' ? fxSigned(a) : !!String(a.vals[k] || '').trim() })); };
   const fxAnswered = p => { const a = fxAns(p.hashtag); if (fxStep(p.hashtag).kind === 'counts') return Object.values(a.vals).some(fxTold); if (fxMulti(p)) return fxParts(p).every(x => x.given);      // (how many of each: one of them is an answer)
     return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : p.input === 'sign' ? fxSigned(a) : fxTyped(p) ? !!a.value.trim() : true; };
-  // what a step sends to the ledger: the picks, the words, the file, or the signature (the full name, the drawing where there is one, the terms agreed to)
+  // what a step sends to Mench: the picks, the words, the file, or the signature (the full name, the drawing where there is one, the terms agreed to)
   const fxBody = tag => { const p = fxIntent(tag), a = fxAns(tag), kinds = fxKinds(p), sign = kinds.includes('sign');
     if (fxMulti(p)) { const values = {}; for (const k of kinds) if (FX_WRITTEN.includes(k)) values[k] = String(a.vals[k] || '');
       return { root: fx.data.root, intent: tag, picks: fxChoice(p) ? a.picks : undefined, values, value: sign ? a.value : undefined, file: kinds.includes('file') ? a.file : undefined, drawn: sign ? (a.mode === 'draw' ? a.drawn : '') : undefined, agree: sign ? !!a.agree : undefined }; }
@@ -150,7 +150,7 @@
   const SIG = { w: 600, h: 200, most: 4400, strokes: [], pen: null };
   const sigParse = v => { const t = String(v || ''), at = t.indexOf('\n'), rest = at < 0 ? '' : t.slice(at + 1).trim(); return { name: (at < 0 ? t : t.slice(0, at)).trim(), drawn: SIG_OK.test(rest) ? rest : '' }; };
   const sigStrokes = path => (String(path || '').match(/M[^M]+/g) || []).map(st => (st.match(/\d{1,3} \d{1,3}/g) || []).map(x => x.split(' ').map(Number)));
-  // the strokes as one line of pen moves, thinned until it fits what the ledger keeps
+  // the strokes as one line of pen moves, thinned until it fits what Mench keeps
   const sigPath = strokes => { for (let gap = 2; gap < 40; gap += 2) {
     const out = strokes.slice(0, 200).map(st => { const keep = []; for (const pt of st) { const l = keep[keep.length - 1]; if (!l || Math.hypot(pt[0] - l[0], pt[1] - l[1]) >= gap || pt === st[st.length - 1]) keep.push(pt); } return keep.map((pt, i) => (i ? 'L' : 'M') + pt[0] + ' ' + pt[1]).join(''); }).join('');
     if (out.length <= SIG.most) return out; } return ''; };
@@ -318,7 +318,7 @@
     const typing = el.querySelector('#fxv, [data-fxk]');
     if (typing && window.matchMedia('(pointer: fine)').matches) setTimeout(() => typing.focus({ preventScroll: true }), calm ? 0 : 310); else el.focus({ preventScroll: true });
   }
-  function fxSave(tag) {                                     // what the member left at a step, to the ledger, one after another and without making them wait
+  function fxSave(tag) {                                     // what the member left at a step, to Mench, one after another and without making them wait
     if (!fx.data.signed || fxApp()) return;
     const body = fxBody(tag), key = JSON.stringify(body);
     if (fx.sent[tag] === key) return;

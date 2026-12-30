@@ -5,7 +5,7 @@
    supported, ranked by total score; their latency and cost per task from Artificial Analysis, with its Intelligence Index, and
    their Arena score. Publicly available and indexable."
 
-   Every version of every AI app on the ledger is a row. What is known of it is kept on the ledger as links to the
+   Every version of every AI app on Mench is a row. What is known of it is kept on Mench as links to the
    version's entity, the way its prices already are (@InputPrice, @OutputPrice), each from an entity that names the measure:
      @ReleasedOn          the day it came out: from Artificial Analysis, else the day its maker's list says it was made
      @IntelligenceIndex   Artificial Analysis's Intelligence Index (0 to 100)
@@ -13,7 +13,7 @@
      @Latency             seconds to the first token, the mean Artificial Analysis measured (its latency)
      @OutputSpeed         output tokens a second, the mean Artificial Analysis measured
      @ArenaScore          its score on Arena's text leaderboard, with style control (arena.ai)
-     @ModelPromo          a free period or a promotion, in words: written by hand on the ledger, or "Free" where a
+     @ModelPromo          a free period or a promotion, in words: written by hand on Mench, or "Free" where a
                           source lists both its prices at nothing
    A price is written only where the version has none yet (from Artificial Analysis's list price); one set by hand stays.
    Read once a day by the loop that adds new models (server.js, as the owner), and once at the start when nothing was ever read.
@@ -26,13 +26,13 @@
 
    Total score: each of the Intelligence Index and the Arena score taken as a share of the best on the list (the Arena
    score from 1000 up), then the mean of the two; a version with one of them has that one. */
-const mench = require('../ledger'), sitekey = require('../sitekey');
+const mench = require('../interactions'), sitekey = require('../sitekey');
 const { may, needs } = require('../rights');
 const together = require('../together');
 const born = require('../born'), retirement = require('./3895802.retired'), { means } = require('../theirwords');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const N = x => Number(x) || 0;
-const { INCLUDE, VOID, FOLLOW } = require('../ids');
+const { INCLUDE, REMOVAL, FOLLOW } = require('../ids');
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const FACTS = ['ReleasedOn', 'IntelligenceIndex', 'CostPerTask', 'TimePerTask', 'FirstTokenSeconds', 'OutputSpeed', 'ArenaScore', 'ModelPromo'];
 const AA = process.env.MODELS_AA_URL || 'https://artificialanalysis.ai/api/v2/language/models/free',      // (each read from a stand-in on the local test site only)
@@ -129,7 +129,7 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
   // a version's row of a source: by its model id, then by its name
   const meet = (m, v) => m.get(keyOf(v.model)) || m.get(keyOf(v.name)) || null;
 
-  // Every chat version of every AI app, with what the ledger holds on it now
+  // Every chat version of every AI app, with what Mench holds on it now
   async function rows() {
     const at = await ids(), out = [];
     for (const app of await ai.apps()) {
@@ -168,13 +168,13 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
       if (a && a.input === 0 && a.output === 0 && !v.facts.ModelPromo) set('ModelPromo', Sx('SayFreeArtificialAnalysisListsBothItsPricesAtNo54yp', "Free: {Artificial Analysis} lists both its prices at nothing"));
     }
     if (want.length) await write(async run => {
-      for (const w of want) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: at[w.h.toLowerCase()], entity_out: w.v, value: w.value, voids: w.old });
+      for (const w of want) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: at[w.h.toLowerCase()], entity_out: w.v, value: w.value, replaces: w.old });
     });
     log('[models] the index read as member ' + me.id + ': Artificial Analysis ' + (said.aa.error ? '(' + said.aa.error + ')' : said.aa.read + ' rows, ' + said.aa.met + ' versions met') + '; Arena ' + (said.arena.error ? '(' + said.arena.error + ')' : said.arena.read + ' rows, ' + said.arena.met + ' versions met') + '; ' + want.length + ' facts written');
     return { ...said, wrote: want.length };
   }
 
-  // the day each of these versions came out, as the ledger has it: version id → 'YYYY-MM-DD'
+  // the day each of these versions came out, as Mench has it: version id → 'YYYY-MM-DD'
   async function released(ids) {
     const at = await born.idsOf(q, ['ReleasedOn']), out = new Map();
     if (!at.releasedon || !ids.length) return out;

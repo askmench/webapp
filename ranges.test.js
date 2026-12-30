@@ -7,7 +7,7 @@ const ranges = require('./ranges');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-// A ledger that holds the list as the code asks for it, and a database that knows two time zones
+// A Mench that holds the list as the code asks for it, and a database that knows two time zones
 const born = { idOf: async () => 7 };
 const rows = [['RangeToday', 'Today', 'today'], ['RangeYesterday', 'Yesterday', 'yesterday'], ['RangeLast7Days', 'Last 7 days', 'last 7'], ['RangeLast30Days', 'Last 30 days', 'last 30, default'], ['RangeAllTime', 'All time', 'all'], ['RangeCustom', 'Custom range', 'custom']]
   .map(([handle, name, value]) => ({ handle, name, cover: 'far fa-calendar', about: '', value }));
@@ -34,7 +34,7 @@ const q = async (sql, params) => { asked.push(sql);
     for (const v of ['', null, undefined, 'default', 'last', 'last 0', 'last 99999', 'last -3', 'last 7 days', 'this month', '7', 'today; DROP']) assert.strictEqual(ranges.says(v), null, JSON.stringify(v));
   });
 
-  await test('asked for nothing, a page opens on the choice the ledger marks: the last 30 days, today included', async () => {
+  await test('asked for nothing, a page opens on the choice Mench marks: the last 30 days, today included', async () => {
     const r = await ranges.resolve(q, born, { tz: 'America/Vancouver' });
     assert.ok(r.ok && r.options.length === 6);
     assert.deepStrictEqual([r.range.handle, r.range.kind, r.range.since, r.range.until, r.range.to, r.range.tz], ['RangeLast30Days', 'last', '2026-11-10', '2026-12-09', null, 'America/Vancouver']);
@@ -71,7 +71,7 @@ const q = async (sql, params) => { asked.push(sql);
     assert.strictEqual(await ranges.zoneOf(q, 'America/Vancouver'), 'America/Vancouver');
   });
 
-  await test('a ledger without the list offers no choices and answers with everything', async () => {
+  await test('a Mench without the list offers no choices and answers with everything', async () => {
     const r = await ranges.resolve(q, { idOf: async () => 0 }, {});
     assert.deepStrictEqual([r.ok, r.options, r.range.kind, r.range.from], [true, [], 'all', null]);
   });

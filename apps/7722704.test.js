@@ -70,11 +70,11 @@ function unzip(buf) {
     }
   });
 
-  // the addresses, with a ledger in memory
+  // the addresses, with a Mench in memory
   const links = [], entities = [{ id: 1, handle: 'ada', name: 'Ada', cover: '' }, { id: 2, handle: 'ben', name: 'Ben', cover: '' }];
   let next = 100;
   const q = async (sql, args) => {
-    const wrote = writes(sql, args, c => { if (c.voids) links.splice(links.findIndex(l => String(l.id) === String(c.voids)), 1); else links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;
+    const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => String(l.id) === String(c.replaces)), 1); else links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;
     if (/FROM mench\.links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ id: l.id, value: l.value, time: l.time, member: l.entity_out }));
     if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
     if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
@@ -83,7 +83,7 @@ function unzip(buf) {
   class Say extends Error {}
   let policyIs = 0; const born = { intentsOf: async () => new Map(policyIs ? [['privacypolicy', policyIs]] : []), idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
   let said = {}; const told = [];
-  const b = ext({ q, said: async () => said, pool: null, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
+  const b = ext({ q, said: async () => said, pool: null, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, REMOVAL: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
     vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, owner: 1, ways: [], rows: [] }; }, act: async (site, me, body) => ({ ok: true, ids: (body.put || []).map(() => '1') }) }, told: (site, me, what, name) => told.push(what + ' ' + name) });
   const call = (method, url, { body, cookie, bearer, fetchSite, signed } = {}) => new Promise(resolve => {
@@ -111,7 +111,7 @@ function unzip(buf) {
     const { newer } = await import('data:text/javascript,' + encodeURIComponent(src));
     assert.ok(newer('1.0.10', '1.0.9')); assert.ok(newer('1.1', '1.0.9')); assert.ok(!newer('1.0.0', '1.0.0')); assert.ok(!newer('', '1.0.0')); assert.ok(!newer('1.0.0', '1.0.1'));
   });
-  await test('every text of its windows is an entity on the ledger, and what the ledger calls it goes out with the version and the download', async () => {
+  await test('every text of its windows is an entity on Mench, and what Mench calls it goes out with the version and the download', async () => {
     const h = require('../words').handleOf, here = { [h('Save to Mench')]: 'Keep in Mench', [h('Snap this page to Mench')]: 'Snap it' };
     said = { ...here, SayOpenTheChat: 'a text of the site, not of the extension' }; require('../say').told(said);
     const v = await call('GET', '/api/ext/version'); assert.deepStrictEqual(v.data.words, here);
@@ -124,7 +124,7 @@ function unzip(buf) {
     const says = fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8'), page = fs.readFileSync(path.join(__dirname, '7722704.page.js'), 'utf8'); for (const [where, text] of [['the window', says], ['the page', page]]) assert.ok(/"Agree and connect"/.test(text) && /and the ideas you pick go to \{Mench\}\./.test(text) && /and can open none\./.test(text), where);
     assert.strictEqual(v.data.policy, undefined); policyIs = 77; assert.strictEqual((await call('GET', '/api/ext/version')).data.policy, '/HowMenchKeepsYourData'); policyIs = 0;
     said = {}; require('../say').told({});
-    // what words.js says: the ledger's words where it has others, a value as it is given, and the words made safe inside HTML
+    // what words.js says: Mench's words where it has others, a value as it is given, and the words made safe inside HTML
     global.chrome = { storage: { local: { get: async () => ({ latest: { words: { SayA: 'Now <b>{}</b> of {}' } } }) } }, runtime: { getURL: x => x } };
     const w = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(EXT, 'words.js'), 'utf8'))); await w.ready(); delete global.chrome;
     assert.deepStrictEqual([w.Tx('SayA', 'Was {}', 1, 2), w.Hx('SayA', 'Was {}', '<i>1</i>', 2), w.Mx('SayA', 'Was {}', 1, 2), w.Tx('SayB', 'Was {}', 1), w.Hx('SayB', 'It\'s {}')], ['Now <b>1</b> of 2', 'Now &lt;b&gt;<i>1</i>&lt;/b&gt; of 2', 'Now <b>1</b> of 2', 'Was 1', 'It&#39;s ']);
@@ -146,11 +146,11 @@ function unzip(buf) {
     const lines = fs.readFileSync(path.join(EXT, 'content.js'), 'utf8').split('\n'), from = lines.findIndex(l => /^  const plain = /.test(l)), esc = s => String(s).replace(/</g, '&lt;');
     const page = new Function('now', 'esc', lines.slice(from, from + 3).join('\n') + '\n  return { Tx, Hx };'), win = await import('../extension/words.js');
     for (const w of [page({}, esc), win]) {
-      assert.strictEqual(w.Tx('NotOnTheLedger', 'Saved for {}', 'admin.example.net'), 'Saved for admin.example.net');
-      assert.strictEqual(w.Hx('NotOnTheLedger', '{} < {}', 'a', 'b'), 'a &lt; b');
+      assert.strictEqual(w.Tx('NotOnMenchYet', 'Saved for {}', 'admin.example.net'), 'Saved for admin.example.net');
+      assert.strictEqual(w.Hx('NotOnMenchYet', '{} < {}', 'a', 'b'), 'a &lt; b');
     }
-    assert.strictEqual(page({ X: '{}, kept' }, esc).Tx('X', 'Saved for {}', 'a'), 'a, kept', 'and in the words the ledger has today');
-    assert.strictEqual(page({}, esc).Tx('NotOnTheLedger', 'That {credential} is for {}', '{another}'), 'That credential is for {another}', 'a term is said without its braces, and a value is left as it is');
+    assert.strictEqual(page({ X: '{}, kept' }, esc).Tx('X', 'Saved for {}', 'a'), 'a, kept', 'and in the words Mench has today');
+    assert.strictEqual(page({}, esc).Tx('NotOnMenchYet', 'That {credential} is for {}', '{another}'), 'That credential is for {another}', 'a term is said without its braces, and a value is left as it is');
   });
   await test('every other address takes the browser\'s key alone', async () => {
     assert.deepStrictEqual((await call('GET', '/api/ext/me', { cookie: ada })).code, 401, 'a cookie opens nothing here');

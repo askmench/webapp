@@ -1,11 +1,11 @@
 // Tests for apps/3541686.messaging.js. Run: node apps/3541686.messaging.test.js
-// The ledger's side (apps/3900164.js, apps/3541686.js, ai.js) and the two services are stood in for by a small world that keeps what it
+// Mench's side (apps/3900164.js, apps/3541686.js, ai.js) and the two services are stood in for by a small world that keeps what it
 // was handed; time only moves when a test runs the timers.
 'use strict';
 const assert = require('assert');
 const crypto = require('crypto');
 const messaging = require('./3541686.messaging');
-require('../skills').stub();                                   // what a model is told is on the ledger; here each skill is the bare list of what it holds
+require('../skills').stub();                                   // what a model is told is on Mench; here each skill is the bare list of what it holds
 require('../spaces').stub([{ id: 77, handle: 'AtlasStays', people: { 1: 'admin' } }]); require('../zones').stub({ site: 'America/Vancouver' });
 const T = require('./42935'), W = require('./20382');
 const { PmsError } = require('./43017');
@@ -42,7 +42,7 @@ function world(opts = {}) {
     clientFor: async id => clients[id],
     mine: async (me, handle) => { const c = [...conns.values()].find(x => x.handle.toLowerCase() === String(handle).toLowerCase()); if (!me || !c || c.creator !== me.id) throw new Say('That is not one of your connections'); return { at: {}, conn: c, own: { id: 5 } }; },
     readable: async () => [...conns.values()].map(c => ({ id: c.id, handle: c.handle, name: c.handle, cover: '', kin: [] })),
-    take: async (id, born, recs) => { took.push([id, born, recs]); return opts.seen ? { intents: 0, chains: 0 } : { intents: recs[0].msgs.length, chains: 5 }; },
+    take: async (id, born, recs) => { took.push([id, born, recs]); return opts.seen ? { intents: 0, interactions: 0 } : { intents: recs[0].msgs.length, interactions: 5 }; },
     permOf: async (id, born) => opts.perms ? opts.perms[born] || 'none' : 'write',
     busy: () => false };
   const inbox = { forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => { w.opened = (w.opened || 0) + 1; return { items: w.messages.map((m, i) => ({ type: 'msg', no: i + 1, ...m })) }; }, turnOf: async () => ({ since: 0, person: 0 }),      // (as Messages opens one: `items`, each a message or something that happened)
@@ -178,7 +178,7 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     const long = world(); long.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); long.messages = Array.from({ length: 90 }, (_, i) => ({ way: i % 2 ? 'in' : 'out', by: i % 2 ? null : { handle: 'ClaudeX' }, text: 'line ' + i + ' ' + 'x'.repeat(900) }));
     await long.m.hooked(WORD2, '', 'POST', ...mk('wamid.Z', 'Hi'), {}); await long.run(); assert.ok(/words = line 0 /.test(long.asked[0].text) && /words = line 89 x{900};/.test(long.asked[0].text) && /turns: gap = \d+;/.test(long.asked[0].text)); assert.ok(long.asked[0].text.length < 30000);
     const gone = world({ noAgent: true }); gone.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); gone.messages = w.messages; await gone.m.hooked(WORD2, '', 'POST', ...mk('wamid.G', 'Hi'), {}); await gone.run(); assert.strictEqual(gone.asked.length, 0);
-    // what Meta sends a second time is on the ledger already: it is not answered again
+    // what Meta sends a second time is on Mench already: it is not answered again
     const again = world({ seen: true }); again.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); again.messages = w.messages;
     await again.m.hooked(WORD2, '', 'POST', ...mk('wamid.A', 'Hi there'), {}); await again.run(); assert.strictEqual(again.asked.length, 0);
     // a person has answered since, or the person only said stop: left alone

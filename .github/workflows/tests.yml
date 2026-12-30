@@ -2,7 +2,7 @@
 #
 # These are the three checks a person runs before pushing (AGENTS.md): every test of the repository, no text of the
 # site written bare, and the type notes of the sources that begin with // @ts-check. Here the tests have a database of
-# their own as well (MENCH_TEST_PG), so the ledger's own rules, a merge and the teams are tried as they run for real.
+# their own as well (MENCH_TEST_PG), so Mench's own rules, a merge and the teams are tried as they run for real.
 # The host can be told to deploy only once this has passed (on Render: Auto-Deploy, "After CI Checks Pass").
 name: tests
 on:

@@ -21,7 +21,7 @@
     e.preventDefault(); const btn = f.querySelector('button.btn:not(.line)'), msg = f.querySelector('[data-msg]'); if (btn.disabled) return; btn.disabled = true; msg.textContent = '';
     const r = await post('/api/loops/notebook', { hashtag: f.dataset.loopnsave, app: f.dataset.app, text: f.elements.text.value }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
-    const d = f.closest('dialog'); if (d && d.open) d.close(); toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); loopFill();
+    const d = f.closest('dialog'); if (d && d.open) d.close(); toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); loopFill();
   });
   // how a run stands, by the name of the entity its view names (@LoopViewKinds); what was found is said by its own words
   const loopStands = v => v.state === 'open' ? menuSay('LoopViewKinds', 'open') : v.cut ? menuSay('LoopViewKinds', 'cut') : v.state === 'trouble' ? menuSay('LoopViewKinds', 'trouble') : '';

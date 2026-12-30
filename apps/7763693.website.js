@@ -1,7 +1,7 @@
 // App 7763693 on mench.com: Domains (@Domains).
 // A domain its owner connects by hand: the record that proves it is theirs, looked for in the DNS and on the site.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const often = require('../often');
 const together = require('../together');
 const dns = require('dns').promises, https = require('https'), net = require('net');
@@ -9,7 +9,7 @@ const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
 const HOUR = require('../numbers')({ checks: 'WebsiteChecksAnHour' });
-module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
+module.exports = ({ DEV, LEGEND, beat, pool, q, sign }) => {
   const domainOf = v => { const d = String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[\/?#].*$/, '').replace(/^www\./, '').replace(/\.$/, ''); return d.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(d) ? d : ''; };
   const websiteToken = async (uid, domain) => 'mench-verify=' + (await sign('website:' + uid + ':' + domain)).replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
   const privateIp = ip => { const v4 = net.isIPv4(ip) ? ip : (/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip) || [])[1];
@@ -43,7 +43,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
     const mineNow = async run => mench.links(run, { entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id, value');
     const write = async work => { const out = await together(pool, work);
       beat.at = 0; return out; };
-    if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await mench.takeBack(run, site.id, me.id, h.id); return { ok: true, website: '', chains: had.length }; });
+    if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await mench.takeBack(run, site.id, me.id, h.id); return { ok: true, website: '', interactions: had.length }; });
     const domain = domainOf(body.domain);
     if (!domain) throw new pub.Say(Sx('SayEnterADomainSuchAsExampleCom6s2y', "Enter {a domain}, such as example.com"));
     const token = await websiteToken(me.id, domain), how = { ok: true, domain, token, file: 'https://' + domain + '/.well-known/mench-verify.txt', website: await websiteOf(me.id) };

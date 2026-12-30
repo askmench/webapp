@@ -16,10 +16,10 @@
                              where that one gives it
 
    Every address in it is one a server named, so each is asked as an address somebody typed is: https, a public host, no redirect (outbound.js).
-   Nothing here knows the ledger. What has to be held until the member is back (`waits`), and what the token is renewed with afterwards (`keep`), is handed
+   Nothing here knows Mench. What has to be held until the member is back (`waits`), and what the token is renewed with afterwards (`keep`), is handed
    to apps/3900164.js, which keeps both on the connection as private values. */
 const crypto = require('crypto');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017');
 const outbound = require('../outbound');
 

@@ -4,7 +4,7 @@ const { SAID } = require('./tally');      // what stands beside whoever asked
 const test = require('node:test'), assert = require('node:assert');
 const A = require('./agree');
 
-if (process.env.MENCH_TEST_PG) test('on a real ledger: the newest answer of each model, its ideas however deep, and one press that is asked once', () => whole(process.env.MENCH_TEST_PG));
+if (process.env.MENCH_TEST_PG) test('on a real database: the newest answer of each model, its ideas however deep, and one press that is asked once', () => whole(process.env.MENCH_TEST_PG));
 const by = (ranked, ...names) => ({ ranked, named: names.map((n, i) => (typeof n === 'number' ? { id: n, name: '' } : { id: 0, name: n })) });
 
 test('things several answers name stand by how many name them, then by their average place; what one alone names is only counted', () => {

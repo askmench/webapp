@@ -1,9 +1,9 @@
 // App 13790 on mench.com: Sheet (@sheet).
 // The sheet of an intent: a row for each member who answered it or each intent that answers, a column for each thing they say.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
-const answersOf = require('../answers'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const answersOf = require('../answers'), leftmenu = require('../leftmenu'), listOrder = require('../listorder'), pub = require('../publish');
 const ID = require('../ids');
 
 const SHOWS = require('../numbers')({ rows: 'RowsInASheet', columns: 'ColumnsInASheet' });
@@ -23,7 +23,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
     if (!p) return null;
     if (N(p.creator) !== me.id && !all && !(await tasks.adminOf(me, p))) return { locked: true, hashtag: p.hashtag };      // (a task's admins, the members it names with _@, read who went through it as its author does)
     const intent = N(p.id);
-    // what the ledger itself lists under each of those groups
+    // what Mench itself lists under each of those groups
     const listed = await mench.links(q, { entity_in: [T.interactions, T.adds, T.domains, T.apps, T.sheetIntents, T.sheetEntities], entity_out: mench.SOME, alone: true, type: pub.INCLUDE }, 'entity_in AS grp, entity_out AS id');
     const under = g => listed.filter(r => N(r.grp) === g).map(r => N(r.id));
     const went = under(T.interactions), sites = new Set(under(T.domains)), apps = new Set(under(T.apps));
@@ -54,14 +54,14 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
     const typeTree = await typesNow();
     const mentionTypes = typeTree.kinds.find(k => k.key === 'mentions').types.map(x => x.id);
     // (a left menu an intent is pinned in is no group of it)
-    const by = (await mench.links(q, { type: T.pin, intent_out: intent, entity_in: mench.SOME }, 'entity_in', ledgerOrder.LEADS(''))).map(r => N(r.entity_in)).filter(g => !sites.has(g)), menus = by.length ? await leftmenu.entities(q) : new Set(), pins = by.filter(g => !menus.has(g));
+    const by = (await mench.links(q, { type: T.pin, intent_out: intent, entity_in: mench.SOME }, 'entity_in', listOrder.LEADS(''))).map(r => N(r.entity_in)).filter(g => !sites.has(g)), menus = by.length ? await leftmenu.entities(q) : new Set(), pins = by.filter(g => !menus.has(g));
     let cols = [];                                         // ['u', id] or ['p', id], in the order they are shown
     if (pins.length) {
-      const us = await mench.links(q, { entity_in: pins, entity_out: mench.SOME, alone: true, type: pub.INCLUDE, given: { pins } }, 'l.entity_out AS id', `array_position(:pins::bigint[], l.entity_in), ${ledgerOrder.UNDER('l')}`);
+      const us = await mench.links(q, { entity_in: pins, entity_out: mench.SOME, alone: true, type: pub.INCLUDE, given: { pins } }, 'l.entity_out AS id', `array_position(:pins::bigint[], l.entity_in), ${listOrder.UNDER('l')}`);
       const ps = await mench.intents(q, { id: { not: intent }, if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = ANY(:pins) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.type = ANY(:mentionTypes))', given: { pins, mentionTypes } }, 'p.id', 'p.hashtag');
       cols = [...us.map(r => ['u', N(r.id)]), ...ps.map(r => ['p', N(r.id)])];
     } else {
-      const own = await mench.links(q, { intent_in: intent, entity_out: mench.NONE, if: '((l.type = ANY(:x) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL) OR (l.type = ANY(:x2) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL AND NOT l.entity_in = ANY(:x3)))', given: { x: under(T.sheetIntents), x2: under(T.sheetEntities), x3: [T.single, T.multi, T.text, T.required, T.startEntity] } }, 'l.type, l.entity_in, l.intent_out', ledgerOrder.LEADS('l'));
+      const own = await mench.links(q, { intent_in: intent, entity_out: mench.NONE, if: '((l.type = ANY(:x) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL) OR (l.type = ANY(:x2) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL AND NOT l.entity_in = ANY(:x3)))', given: { x: under(T.sheetIntents), x2: under(T.sheetEntities), x3: [T.single, T.multi, T.text, T.required, T.startEntity] } }, 'l.type, l.entity_in, l.intent_out', listOrder.LEADS('l'));
       cols = own.map(l => l.intent_out ? ['p', N(l.intent_out)] : ['u', N(l.entity_in)]);
     }
     const once = new Set(); cols = cols.filter(([k, id]) => !once.has(k + id) && once.add(k + id));

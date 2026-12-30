@@ -1,8 +1,8 @@
-// Distill (apps/7694817.js): the rules that need no ledger, what a model is and is not asked, and that it is wired where it must be.
+// Distill (apps/7694817.js): the rules that need no database, what a model is and is not asked, and that it is wired where it must be.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const D = require('./7694817'), W = require('./7694817.about');
-require('../skills').stub();                                   // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
+require('../skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
@@ -83,7 +83,7 @@ test('a model is asked once, at a press, for its member alone: never through a k
     if (/mench\.append/.test(sql)) { appended.push(args); return [{}]; }
     return [];
   };
-  const ai = { chainUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async (row, me) => row.id === 2 ? null : row.body, resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'm-1', handle: 'Claude', name: 'Claude', how: 'default' }), modelChoices: async () => [],
+  const ai = { pathUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async (row, me) => row.id === 2 ? null : row.body, resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'm-1', handle: 'Claude', name: 'Claude', how: 'default' }), modelChoices: async () => [],
     aside: async (site, me, o) => { asked.push(o); const said = o.reshape('{"pieces":[{"k":"f","t":"Open words are open."}]}'); return { id: 77, hashtag: 'Distilled1', by: { handle: 'ClaudeX', name: 'Claude X' }, text: said }; } };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /^(BEGIN|COMMIT|ROLLBACK|SELECT pg_)/.test(sql) ? [] : await q(sql, args) }), release() {} }) };
   const d = D({ pool, q, pub: { Say }, ai, knowledge: { fetched: async () => { throw new Say('no network in a test'); } }, LIMITS: [27984] }), me = { id: 5, handle: 'ann' }, site = { id: 1 };
@@ -102,7 +102,7 @@ test('a model is asked once, at a press, for its member alone: never through a k
   let n = 0; for (let i = 0; i < D.MOST.hour + 4; i++) if (asked[0].may()) n++;
   assert.strictEqual(n, D.MOST.hour, 'so many an hour for one member, and no more');
 });
-// what was pasted, and the page that was read, kept on a ledger (a scratch database named in MENCH_TEST_PG)
+// what was pasted, and the page that was read, kept on a Mench (a scratch database named in MENCH_TEST_PG)
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, ids = require('../ids'), born = require('../born'), pub = require('../publish'), db = f => fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8');
   try {
@@ -113,7 +113,7 @@ async function whole(url) {
     const me = { id: U.Me, handle: 'Me' }, site = { id: U.Me }, freeHandle = async (r, h) => h, outbound = { call: async () => ({ status: 200, headers: { 'content-type': 'text/html' }, text: '<html><head><title>Bylaw 12</title></head><body><p>' + 'Rentals under thirty days need a licence. '.repeat(3) + '</p></body></html>' }) };
     const manage = require('../manage')({ pool, q, pub, limits: [ids.INCLUDES_ANY], under: async () => [], legend: async () => ({}), freeHandle }), knowledge = require('./7694820')({ pool, q, pub, manage, outbound, LIMITS: [ids.INCLUDES_ANY] }), webPages = require('../webpages')({ q, born, freeHandle });
     let answer = '{"pieces":[{"k":"f","t":"The gate is broken."},{"k":"f","t":"Sam fixes it."}]}';
-    const ai = { resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'm', handle: 'Claude', name: 'Claude' }), modelChoices: async () => [], readAs: async r => r.body, chainUp: async id => [id],
+    const ai = { resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'm', handle: 'Claude', name: 'Claude' }), modelChoices: async () => [], readAs: async r => r.body, pathUp: async id => [id],
       aside: async (at, who, o) => { const said = o.reshape(answer), r = await pub.publish(pool, q, { site: at, me: { id: U.Claude }, text: [o.title, ...o.limits, said, ...o.refs.map(h => '@' + h)].join('\n') }); return { id: r.id, hashtag: r.hashtag, by: { handle: 'Claude', name: 'Claude' } }; } };
     const d = D({ pool, q, pub, ai, knowledge, webPages, about: { list: async () => [], id: async () => U.Me }, LIMITS: [ids.INCLUDES_ANY], things: { idOf: async () => null }, freeHandle }), body = async tag => (await q(`SELECT id, body FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]))[0], count = async () => Number((await q('SELECT count(*) AS n FROM mench.intents'))[0].n);
     const pasted = 'Notes of the @gate meeting\n\n' + 'The gate is broken and Sam fixes it on Monday. '.repeat(60), one = await d.act(site, me, { do: 'distill', from: pasted }), [first] = (await d.page(site, me)).list;
@@ -133,5 +133,5 @@ async function whole(url) {
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 (async () => { for (const t of tests) await t();
-  if (process.env.MENCH_TEST_PG) try { await whole(process.env.MENCH_TEST_PG); passed++; } catch (e) { console.error('FAILED: on a real ledger\n  ' + (e && e.stack || e)); process.exitCode = 1; }
+  if (process.env.MENCH_TEST_PG) try { await whole(process.env.MENCH_TEST_PG); passed++; } catch (e) { console.error('FAILED: on a real database\n  ' + (e && e.stack || e)); process.exitCode = 1; }
   if (!process.exitCode) console.log('distill: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to keep what was read)')); })();

@@ -1,5 +1,5 @@
   /* Forms: an intent that references @Start is a form, and the tree it leads to is the form. This page is the form as it
-     stands now, read from the ledger each time: its steps in the order the tree is read, what each asks (a choice,
+     stands now, read from Mench each time: its steps in the order the tree is read, what each asks (a choice,
      several, words, or nothing but reading), which are required, and how far this member has come. The button fills it in,
      step by step; which step comes next follows what is picked, so the form changes with its tree. The answers are the
      form's sheet; those of a form of an app are what that app lists (forms.js on the server), and its page asks the same

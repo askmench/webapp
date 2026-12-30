@@ -1,11 +1,11 @@
 // App 20326 on mench.com: Stripe (@Stripe).
 // Stripe, the first payment app Connectors speaks to (apps/3900164.js). Like apps/5700030.js, this file knows how to ask one
-// service and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
+// service and nothing about Mench: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
 //
 //   What it is     the payment account a business charges its own customers through. Genie Billing (apps/5733853.js)
 //                  uses the account TalkToGenie connects: each company Genie works for is a customer of it, its cards
 //                  are kept at Stripe, and its monthly invoice is charged to them
-//   What is read   onto the ledger: the account itself (its name, country, currency and whether it can take charges),
+//   What is read   onto Mench: the account itself (its name, country, currency and whether it can take charges),
 //                  as Guesty's account is; and, where its member lets it read them, the payments guests made through it,
 //                  for Reconciliation (apps/7930782.js): each charge that was taken, less what was given back, of the last
 //                  @DaysOfPaymentsRead days. Of who paid it keeps nothing but what tells one payer from another. Customers
@@ -39,7 +39,7 @@
 //   GET  /v1/checkout/sessions/{id}?expand[]=payment_intent.latest_charge  { status: open, complete or expired, payment_intent: { id, status: requires_capture, succeeded or canceled, amount, latest_charge: { payment_method_details: { card: { brand, last4, capture_before } } } } }
 //   POST /v1/payment_intents/{id}/capture              takes what is held; /cancel lets it go. Stripe lets a hold go by itself when capture_before is past, 7 days on for most cards
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
 const { PmsError } = require('./43017'), bank = require('./7930782.words');
 const LOOKS = require('../numbers')({ back: 'DaysOfPaymentsRead' });

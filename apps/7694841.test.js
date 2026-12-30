@@ -1,5 +1,5 @@
 // Context Server (apps/7694841.js): what an app outside Mench is given, by whom that is set, and the lines it sends back, which wait.
-// Run: node apps/7694841.test.js   With a scratch PostgreSQL database named in MENCH_TEST_PG (it is emptied) all of it is asked of a real ledger.
+// Run: node apps/7694841.test.js   With a scratch PostgreSQL database named in MENCH_TEST_PG (it is emptied) all of it is asked of a real database.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -24,8 +24,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     for (const who of [{ id: 5, handle: 'ann', viaKey: true, scope: 'write' }, { id: 5, handle: 'ann', viaLoop: true }, null]) for (const body of [{ do: 'set', of: 'ann', on: true }, { do: 'own', key: '1', on: true }, { do: 'yes', intent: 'X' }, { do: 'no', intent: 'X' }, { do: 'file' }]) await assert.rejects(c.act(site, who, body), Say);
     await assert.rejects(c.remember(site, { id: 5, handle: 'ann', viaKey: true, scope: 'read' }, { text: 'A line to keep' }), Say, 'a key that only reads sends nothing back'); await assert.rejects(c.give(site, { id: 5, viaLoop: true }, { for: 'x' }), Say); await assert.rejects(c.act(site, { id: 5, handle: 'ann' }, { do: 'other' }), Say);
   });
-  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
-  if (!process.exitCode) console.log('Context Server: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a ledger)'));
+  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real database\n', e); process.exitCode = 1; });
+  if (!process.exitCode) console.log('Context Server: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a Mench)'));
 })();
 
 async function whole(url) {
@@ -52,14 +52,14 @@ async function whole(url) {
       const r = await c.give(site, key, asked); assert.deepStrictEqual(r.entities.map(x => [x.handle, x.intents]), [['Ann', 1], ['Heron', 1]]); assert.ok(/slate/.test(r.text) && /plain words/.test(r.text) && !/9,000|ladder|cat|Bo may|another project/i.test(r.text), r.text); assert.strictEqual(r.connections, 0); assert.ok(!(await c.give(site, key, { for: 'Hello' })).entities.some(x => x.handle === 'Heron'), 'what it does not name it is not given');
     });
     await test('turned on: their own intents, a project with those under it and no other, and their connections; masked as their guardrails mask', async () => {
-      assert.strictEqual((await c.act(site, me, { do: 'set', of: 'Ann', on: true })).chains, 1); assert.strictEqual((await c.act(site, me, { do: 'set', of: 'Ann', on: true })).chains, 0, 'as it is already: nothing written');
+      assert.strictEqual((await c.act(site, me, { do: 'set', of: 'Ann', on: true })).interactions, 1); assert.strictEqual((await c.act(site, me, { do: 'set', of: 'Ann', on: true })).interactions, 0, 'as it is already: nothing written');
       let r = await c.give(site, key, asked); assert.ok(/9,000/.test(r.text) && /call …/.test(r.text) && !/0100|ladder|mends|Bo may/i.test(r.text), 'kept to them alone, and none that somebody else reads too: ' + r.text);
       await c.act(site, me, { do: 'set', of: '@Crew', on: true }); await c.act(site, me, { do: 'set', of: 'AIConnectionsLine', on: true }); r = await c.give(site, key, asked); assert.ok(/mends/.test(r.text) && /ladder/.test(r.text) && !/Another project/.test(r.text) && r.connections === 1 && /Drive: may read/.test(r.text), r.text);
       await assert.rejects(c.act(site, me, { do: 'set', of: 'Heron', on: true }), Say, 'an entity that is neither them nor a project of theirs');
     });
     await test('an app may have settings of its own, which begin as every app\'s and end with one press', async () => {
       await assert.rejects(c.act(site, me, { do: 'set', of: 'Crew', on: false, key: '55' }), Say); await assert.rejects(c.act(site, me, { do: 'own', key: '99', on: true }), Say, 'an app they do not have');
-      assert.strictEqual((await c.act(site, me, { do: 'own', key: '55', on: true })).chains, 4); await c.act(site, me, { do: 'set', of: 'Crew', on: false, key: '55' }); assert.ok(!/mends/.test((await c.give(site, key, asked)).text) && /mends/.test((await c.give(site, other, asked)).text)); assert.ok(!/mends/.test((await c.act(site, me, { do: 'give', ...asked, key: '55' })).text), 'its member sees what that app is given');
+      assert.strictEqual((await c.act(site, me, { do: 'own', key: '55', on: true })).interactions, 4); await c.act(site, me, { do: 'set', of: 'Crew', on: false, key: '55' }); assert.ok(!/mends/.test((await c.give(site, key, asked)).text) && /mends/.test((await c.give(site, other, asked)).text)); assert.ok(!/mends/.test((await c.act(site, me, { do: 'give', ...asked, key: '55' })).text), 'its member sees what that app is given');
       const p = await c.page(site, me, { key: '55' }); assert.deepStrictEqual([p.at, p.own, p.apps[0].own, p.gives.map(x => [x.handle, x.on, x.under])], ['55', true, true, [['Ann', true, 0], ['Crew', false, 1], ['Shift', false, 0], ['Other', false, 0], ['AIConnectionsLine', true, 0]]]); await c.act(site, me, { do: 'own', key: '55', on: false }); assert.ok(/mends/.test((await c.give(site, key, asked)).text));
     });
     await test('a line sent back waits: told to nobody until its member says yes; no takes it away, asked twice', async () => {

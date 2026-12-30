@@ -15,7 +15,7 @@ t('a link between the two is taken back; one the kept entity has already is not 
   const p = plan(A, B, aLinks, bLinks);
   assert.deepStrictEqual(p.between, [30], 'B followed A: it would be B following itself');
   assert.deepStrictEqual(p.twice, [20], 'both under @Guests: once is enough');
-  assert.deepStrictEqual(p.voids, [30, 20]);
+  assert.deepStrictEqual(p.replaces, [30, 20]);
 });
 t('as many copies as the one that had most; views are never taken back', () => {
   const A = 2, B = 1, VIEW = 70;
@@ -24,8 +24,8 @@ t('as many copies as the one that had most; views are never taken back', () => {
   const p = plan(A, B, aLinks, bLinks, new Set([VIEW]));
   assert.deepStrictEqual(p.twice, [7, 6], 'three against two: two of the merged entity\'s go, the newest first');
   assert.deepStrictEqual(p.between, []);
-  assert.ok(!p.voids.includes(8), 'a view stays');
-  assert.ok(!p.voids.includes(9), 'a different value is a different link');
+  assert.ok(!p.replaces.includes(8), 'a view stays');
+  assert.ok(!p.replaces.includes(9), 'a different value is a different link');
 });
 t('the writer counts: the same link written by the merged entity and by the kept one is one', () => {
   const A = 2, B = 1;
@@ -40,9 +40,9 @@ t('the code\'s own names: an entity born with one is not merged away', () => {
 
 const waits = [(async () => {
   // where an id leads: followed to the live entity, two merges on
-  const chains = [{ id: 100, into: 101 }, { id: 101, into: 102 }], live = new Set([102, 7]);
+  const interactions = [{ id: 100, into: 101 }, { id: 101, into: 102 }], live = new Set([102, 7]);
   const q = async (sql, args) => {
-    if (/FROM mench\.chains c JOIN mench\.chains c2/.test(sql)) return chains.filter(c => args[0].includes(c.id)).map(c => ({ id: c.id, into: c.into }));
+    if (/FROM mench\.interactions c JOIN mench\.interactions c2/.test(sql)) return interactions.filter(c => args[0].includes(c.id)).map(c => ({ id: c.id, into: c.into }));
     if (/SELECT id FROM mench\.entities/.test(sql)) return args[0].filter(id => live.has(id)).map(id => ({ id }));
     throw new Error(sql);
   };
@@ -60,9 +60,9 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE');
     for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
-    const N = Number, ENTITY = 12274, INTENT = 12273, VOID = 44395, INCLUDE = 4230;
-    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_voids => $8, p_num => $9) AS id`,
-      [creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.voids ?? null, o.num ?? null]))[0].id);
+    const N = Number, ENTITY = 12274, INTENT = 12273, REMOVAL = 44395, INCLUDE = 4230;
+    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_replaces => $8, p_num => $9) AS id`,
+      [creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.replaces ?? null, o.num ?? null]))[0].id);
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
     const typed = async (h, kind) => { const id = await entity(h); await add(ENTITY, INCLUDE, { ui: kind, uo: id }); return id; };      // a type of link: an entity under one of the four kinds
     const FOLLOWS = 32292, MENTION = await typed('Mention', 13550), FOLLOW = await typed('Follow', FOLLOWS), VIEW = await typed('ViewUser', 31777);
@@ -81,7 +81,7 @@ async function whole(url) {
     await add(cy, INCLUDE, { ui: Rate, uo: bo, num: anna, v: '30' }); await add(cy, INCLUDE, { ui: Rate, uo: cy, num: anna, v: '20' }); await add(cy, INCLUDE, { ui: Rate, uo: cy, num: ana, v: '25' }); await add(bo, LIST, { ui: bo, uo: Kept, pi: intent, num: anna });
     class Say extends Error {} class Refuse extends Say {}
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const m = make({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll: async id => id === boss, superAdmin: async who => !!who.admin });
+    const m = make({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll: async id => id === boss, superAdmin: async who => !!who.admin });
     const site = { id: ENTITY }, me = { id: ana, admin: true }, other = { id: bo, admin: true };
 
     // what the window shows
@@ -122,26 +122,26 @@ async function whole(url) {
     // once merged, never again
     assert.ok((await m.preview(site, other, 'cy', 'ana')).into, 'another merge into @ana can be planned');
     assert.strictEqual(await m.preview(site, other, 'anna', 'ana'), null, '@anna is no entity any more');
-    // no chain names @anna any more; a follow of her is taken back, and her dog's link changed, as @ana's
+    // no interaction names @anna any more; a follow of her is taken back, and her dog's link changed, as @ana's
     await assert.rejects(add(bo, FOLLOW, { ui: anna, uo: bo }), new RegExp('entity ' + anna + ' does not exist'));
     const link = async (type, ui, uo) => N((await q(`SELECT id FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3`, [type, ui, uo]))[0].id), counted = async () => (await q(`SELECT stats FROM mench.entities WHERE id = $1`, [ana]))[0].stats;
-    await add(cy, VOID, { voids: await link(FOLLOW, ana, cy) }); assert.deepStrictEqual(await counted(), { [FOLLOW]: 1, [INCLUDE]: 1, [VIEW]: 2 });
-    await add(ana, INCLUDE, { ui: ana, uo: dog, v: 'our dog', voids: await link(INCLUDE, ana, dog) }); assert.deepStrictEqual((await q(`SELECT value FROM mench.links WHERE entity_out = $1`, [dog])).map(r => r.value), ['our dog']);
-    // the caches come back the same from the chains
+    await add(cy, REMOVAL, { replaces: await link(FOLLOW, ana, cy) }); assert.deepStrictEqual(await counted(), { [FOLLOW]: 1, [INCLUDE]: 1, [VIEW]: 2 });
+    await add(ana, INCLUDE, { ui: ana, uo: dog, v: 'our dog', replaces: await link(INCLUDE, ana, dog) }); assert.deepStrictEqual((await q(`SELECT value FROM mench.links WHERE entity_out = $1`, [dog])).map(r => r.value), ['our dog']);
+    // the caches come back the same from the interactions
     const snap = async () => JSON.stringify(await q(`SELECT (SELECT json_agg(u ORDER BY id) FROM mench.entities u) AS u, (SELECT json_agg(p ORDER BY id) FROM mench.intents p) AS p, (SELECT json_agg(l ORDER BY id) FROM mench.links l) AS l`));
     const before = await snap();
     await q('SELECT mench.rebuild()');
     assert.strictEqual(await snap(), before, 'a rebuild comes to the same');
-    // a merge is never undone: with its chain voided the entity merged away is as gone as before, and its id still leads to the one kept
-    const [{ id: was }] = await q(`SELECT id FROM mench.chains WHERE entity_in = $1 AND entity_out = $2 AND voids IS NOT NULL ORDER BY id DESC LIMIT 1`, [anna, ana]);
-    await add(ana, VOID, { voids: N(was) }); assert.strictEqual(await snap(), before); assert.deepStrictEqual([...await m.mergedInto([anna])], [[anna, ana]]);
+    // a merge is never undone: with its interaction removed the entity merged away is as gone as before, and its id still leads to the one kept
+    const [{ id: was }] = await q(`SELECT id FROM mench.interactions WHERE entity_in = $1 AND entity_out = $2 AND replaces IS NOT NULL ORDER BY id DESC LIMIT 1`, [anna, ana]);
+    await add(ana, REMOVAL, { replaces: N(was) }); assert.strictEqual(await snap(), before); assert.deepStrictEqual([...await m.mergedInto([anna])], [[anna, ana]]);
     await q('SELECT mench.rebuild()'); assert.strictEqual(await snap(), before);
     // two entities that share an email, one merged into the other as an app of the site asks for it (Duplicate Contacts,
     // apps/7704966.js): the kept entity holds the email once; a member who holds the superpower is refused, by name
     const EMAIL = await entity('EmailAddress'), dee = await entity('dee'), dee2 = await add(ENTITY, ENTITY, { v: '@dee2\n\nDee\nthe same Dee' });
     await add(ENTITY, INCLUDE, { ui: EMAIL, uo: dee, v: 'Dee@Example.com' }); await add(dee2, INCLUDE, { ui: EMAIL, uo: dee2, v: ' dee@example.com ' });
     await add(bo, FOLLOW, { ui: dee, uo: bo });
-    const mg = make({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll: async id => id === boss, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([EMAIL]) });
+    const mg = make({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll: async id => id === boss, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([EMAIL]) });
     await assert.rejects(mg.into(site, { ...other, admin: false }, 'dee2', 'dee'), e => e instanceof Refuse, 'only an administrator');
     const r = await mg.into(site, other, 'dee2', 'dee');
     assert.strictEqual(r.into, 'dee');

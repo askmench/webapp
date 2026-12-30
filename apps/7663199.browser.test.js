@@ -103,11 +103,11 @@ test('Grok: both ways its file is written, its times as MongoDB writes them', ()
 });
 test('Gemini: a prompt and its answer a record, a day of them one conversation; a line about a setting is no prompt', () => {
   const rec = (title, time, html) => ({ header: 'Gemini Apps', title, time, products: ['Gemini Apps'], ...(html ? { safeHtmlItem: [{ html }] } : {}) });
-  const list = [rec('Prompted What is a ledger?', '2026-01-05T18:00:00.000Z', '<p>A <b>ledger</b> is a record.</p><ul><li>append-only</li><li>ordered &amp; signed</li></ul><pre><code>a &lt; b</code></pre>'),
+  const list = [rec('Prompted What is a Mench?', '2026-01-05T18:00:00.000Z', '<p>A <b>Mench</b> is a record.</p><ul><li>append-only</li><li>ordered &amp; signed</li></ul><pre><code>a &lt; b</code></pre>'),
     rec('Prompted Late at night', '2026-01-06T07:30:00.000Z', '<p>Still the fifth in Vancouver.</p>'), rec('Prompted and the next morning', '2026-01-06T17:00:00.000Z', '<p>The sixth.</p>'), rec('Used an Assistant feature', '2026-01-06T17:01:00.000Z'), { header: 'Search', title: 'Searched for x', time: '2026-01-06T17:02:00Z' }];
   assert.strictEqual(D.kindOf(list[0]), 'gemini');
   const recs = list.map(D.geminiRecord); assert.deepStrictEqual(recs.map(r => !!r), [true, true, true, false, false]);
-  assert.strictEqual(recs[0].answer, 'A ledger is a record.\n\n- append-only\n- ordered & signed\n\n```\na < b\n```');
+  assert.strictEqual(recs[0].answer, 'A Mench is a record.\n\n- append-only\n- ordered & signed\n\n```\na < b\n```');
   const days = D.geminiDays(recs.filter(Boolean), -480);
   assert.deepStrictEqual(days.map(d => [d.id, d.messages.length]), [['day:2026-01-05', 4], ['day:2026-01-06', 2]], 'a day is the member\'s own day');
   assert.deepStrictEqual(days[0].messages.map(m => m.r).join(''), 'uaua');
@@ -170,7 +170,7 @@ test('a Claude export: its conversations, its projects with their documents, and
 test('a Claude export as it comes since autumn 2026: a zip for each part, chosen together, and what is left out is said', async () => {
   const id = 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb', note = '---\nname: food\ndescription: What the household eats, and where it shops\nsources: [chat]\n---\n\n- [stated] Buys most things at Costco\n- [inferred] Watches the price';
   const files = [named(zipPacked([{ name: 'conversations.json', text: JSON.stringify([claude]) }]), 'conversations-000.zip'),
-    named(zipPacked([{ name: 'projects/' + id + '.json', text: JSON.stringify({ uuid: id, name: 'Mench', description: '', prompt_template: 'Keep the ledger the source of truth.', docs: [{ uuid: 'd', filename: 'plan.md', content: 'One.' }] }) }]), 'projects-000.zip'),
+    named(zipPacked([{ name: 'projects/' + id + '.json', text: JSON.stringify({ uuid: id, name: 'Mench', description: '', prompt_template: 'Keep Mench the source of truth.', docs: [{ uuid: 'd', filename: 'plan.md', content: 'One.' }] }) }]), 'projects-000.zip'),
     named(zipPacked([{ name: 'memories/acc.json', text: JSON.stringify({ account_uuid: 'acc', conversations_memory: '**Work**\n\nRuns short-term rentals.', project_memories: { [id]: '- Deploys to Render' },
       memory_files: [{ path: '/topics/food.md', content: note, updated_at: '2026-11-02T10:00:00Z' }, { path: '/projects/' + id + '/areas/mench-teams.md', content: '- [stated] Five levels at the most', updated_at: '2026-12-22T10:00:00Z' }] }) }]), 'memories-000.zip'),
     named(zipPacked([{ name: 'artifacts/one/artifact.json', text: '{}' }, { name: 'artifacts/one/page.md', text: 'x' }, { name: 'artifacts/two/artifact.json', text: '{}' }]), 'frames-000.zip'),
@@ -179,7 +179,7 @@ test('a Claude export as it comes since autumn 2026: a zip for each part, chosen
   const o = await D.open(files); assert.deepStrictEqual(o.sources.map(s => s.role), ['projects', 'memories', 'chats'], 'the names of the projects are known before what is kept for them is read');
   assert.deepStrictEqual(o.left.map(l => [l.kind, l.n]).sort(), [['account', 2], ['artifacts', 2], ['other', 1], ['recaps', 1], ['routines', 1]]); assert.deepStrictEqual(o.left.find(l => l.kind === 'other').names, ['chats.json']);
   const projs = [], mems = []; const r = await D.scan(o, { project: async p => { projs.push([p.id, p.name, p.instructions, p.docs.length]); }, memory: async m => { mems.push([m.project, m.path, m.name, m.about, m.at ? new Date(m.at).toISOString().slice(0, 10) : '', m.sections.map(s => [s.title, s.lines.map(l => l.t + (l.guess ? ' (guess)' : ''))])]); } });
-  assert.deepStrictEqual([r.provider, r.conversations, projs], ['claude', 1, [[id, 'Mench', 'Keep the ledger the source of truth.', 1]]]);
+  assert.deepStrictEqual([r.provider, r.conversations, projs], ['claude', 1, [[id, 'Mench', 'Keep Mench the source of truth.', 1]]]);
   assert.deepStrictEqual(mems, [['', '', '', '', '', [['Work', ['Runs short-term rentals.']]]], [id, '', '', '', '', [['', ['Deploys to Render']]]], ['', 'topics/food.md', 'food', 'What the household eats, and where it shops', '2026-11-02', [['', ['Buys most things at Costco', 'Watches the price (guess)']]]],
     [id, 'areas/mench-teams.md', 'mench teams', '', '2026-12-22', [['', ['Five levels at the most']]]]]);
   assert.strictEqual(await D.print(files), await D.print([...files].reverse()), 'the same files are the same, in whatever order they were chosen'); assert.ok(/^\d+:[0-9a-f]{64}$/.test(await D.print(files)) && await D.print(files) !== await D.print(files.slice(1)));

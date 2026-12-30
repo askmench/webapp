@@ -14,7 +14,7 @@
                          skills as they were written; what an import writes from now on references @Skill
 
    What a skill says is its intent's words: its first line the name, the lines up to the first empty line when it applies,
-   the rest what to say or do. A line that only references (the kind, a property, the space) is the ledger's, not the
+   the rest what to say or do. A line that only references (the kind, a property, the space) is Mench's, not the
    skill's, and is left out of its words.
 
    How it is constrained is said by what it references, and by who wrote it:
@@ -49,22 +49,22 @@
    site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops
    (forSpace). It is listed like any other, under its tags. */
 'use strict';
-const mench = require('../ledger');
+const mench = require('../interactions');
 const { may } = require('../rights');
 const { made } = require('../memory');
 const together = require('../together');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const spaces = require('../spaces');                    // who ran a space when a skill was written
 
 const N = Number;
 const BORN = ['Skill', 'Skills'];                              // the entities a skill references, by the handles they were born with: the app's own first
 const SAID = { yes: 'ApprovedSkills', no: 'DeclinedSkills' };      // the lists whoever runs a space puts a skill on that somebody else wrote for it
-const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE, LISTED_INTENT: LISTED, VOID } = require('../ids');             // a reference to an entity; an intent leading to another; ;@ (Includes Any); an intent on a list
+const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE, LISTED_INTENT: LISTED, REMOVAL } = require('../ids');             // a reference to an entity; an intent leading to another; ;@ (Includes Any); an intent on a list
 const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', when: 'CharactersInWhenASkillApplies', how: 'CharactersInHowASkillAnswers', listings: 'ListingsOfOneSkill',
   intents: 'SkillsRead' });
 const LISTING_HANDLE = /^S[0-9a-f]{14}$/;                      // the handle an import gives what it brings in
 
-/* ---------- the rules: pure, no ledger ---------- */
+/* ---------- the rules: pure: no database ---------- */
 // a line that only references: an entity with what follows it as the link's value, or an intent it leads to
 const REF_LINE = /^[ \t]*[-+!?:;.,|=_~^*]?(@[A-Za-z0-9_.]+([ \t].*)?|#[A-Za-z0-9]+[ \t]*)$/;
 const tidy = s => String(s ?? '').replace(/[​⁠]/g, '').replace(/[ \t]+$/gm, '');
@@ -128,7 +128,7 @@ function tagsOf(s, fields = new Set()) {
 // does a skill apply to this property? (its scope, as scopeOf gives it)
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
 
-/* ---------- the ledger ---------- */
+/* ---------- Mench ---------- */
 // (`tell`: somebody's phone is told. `decided`: what the engine itself works by changed)
 module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), tell = () => {}, decided = async () => {}, page = async () => '', log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
@@ -176,14 +176,14 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return !at ? [...theirs, core] : theirs.map(p => (p !== at ? p : { ...p, runs: p.runs || core.runs, runners: new Set([...p.runners, ...core.runners]), wrote: (who, when) => core.runners.has(who) || p.wrote(who, when) }));
   }
 
-  /* Every intent that is a skill, as the ledger holds it, with what it references: [{ id, hashtag, body, creator, time,
+  /* Every intent that is a skill, as Mench holds it, with what it references: [{ id, hashtag, body, creator, time,
      names: [every entity it references], limits: [the entities it is limited to with ;@], limited (it carries a limit),
      listings: [the listings it references plainly] }], newest first. Nothing is opened here: who may read which is the
      caller's to say. */
   async function all() {
     const K = await kinds();
     if (!K.ids.length) return [];
-    const rows = await mench.intents(q, { body: mench.SOME, if: `p.id IN (SELECT k.intent_in FROM mench.links k WHERE k.entity_in = ANY(:ids::bigint[]) AND k.type = :mention AND k.intent_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
+    const rows = await mench.intents(q, { body: mench.SOME, if: `p.id IN (SELECT k.intent_in FROM mench.links k WHERE k.entity_in = ANY(:ids::bigint[]) AND k.type = :mention AND k.intent_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
     if (!rows.length) return [];
     const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [], answers: [] }]));
     const { yes, no } = await listsOf(); if (yes) for (const l of await mench.links(q, { type: LISTED, entity_out: [yes, no].filter(Boolean), intent_in: [...by.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.num, l.creator', 'l.id')) by.get(N(l.intent_in)).answers.push({ id: N(l.id), space: N(l.entity_in), yes: N(l.entity_out) === yes, version: N(l.num), by: N(l.creator) });
@@ -318,8 +318,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (why === 'other') throw new Say(Sx('SayThatIsNoSkillOf9kq6', "That is no {skill} of {}", p.name)); if (!why && !said.some(a => a.yes && a.version === s.version)) throw new Say(Sx('SayItIsInPlaceAlreadyWhoeverWroteItRuns2ihw', "It is in place already: whoever wrote it runs {}", p.name));
     if (N(body.version) !== s.version) throw new Say(Sx('SayItWasChangedSinceYouReadItReadItOnceMore6xe0', "It was changed since you read it. Read it once more"));
     await together(pool, async run => {
-      const had = (await mench.links(run, { type: LISTED, entity_out: [at.yes, at.no], entity_in: p.id, intent_in: s.id }, 'l.id', 'l.id')).map(r => N(r.id)); await mench.write(run, site.id, me.id, LISTED, { entity_in: p.id, entity_out: body.yes ? at.yes : at.no, intent_in: s.id, num: s.version, voids: had.pop() || null });
-      for (const id of had) await mench.write(run, site.id, me.id, VOID, { voids: id });
+      const had = (await mench.links(run, { type: LISTED, entity_out: [at.yes, at.no], entity_in: p.id, intent_in: s.id }, 'l.id', 'l.id')).map(r => N(r.id)); await mench.write(run, site.id, me.id, LISTED, { entity_in: p.id, entity_out: body.yes ? at.yes : at.no, intent_in: s.id, num: s.version, replaces: had.pop() || null });
+      for (const id of had) await mench.write(run, site.id, me.id, REMOVAL, { replaces: id });
     });
     log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to #' + s.hashtag + ' for space ' + p.id); if (p.core) await decided(s.id);
     if (s.creator !== me.id) tell(s.creator, { title: body.yes ? Sx('SayYourSkillWasApproved', "Your {skill} was approved") : Sx('SayYourSkillWasDeclined', "Your {skill} was declined"), body: parse((await wordsOf([s])).get(s.id)).name + ' · ' + p.name, to: '/' + s.hashtag, tag: 'skill' + s.id });

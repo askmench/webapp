@@ -6,7 +6,7 @@
 // be unique values per entity, and they cannot be overlapping. Later on, any other data field that follows 'unique per
 // entity' would also inherit the same characteristics."
 //
-// On the ledger: the entity @UniquePerEntity, and a Follow of it by each field whose values no two entities may share
+// On Mench: the entity @UniquePerEntity, and a Follow of it by each field whose values no two entities may share
 // (@EmailAddress and @Phone to begin with). Nothing else: which fields are unique is read from those follows, so a field
 // that follows it later is unique from then on, and one that stops following it is not.
 //
@@ -16,10 +16,10 @@
 // entities that overlap in this way, so I can approve their merger into their most prominent entity that has the most links").
 //
 // An entity set apart (Duplicate Contacts): one who shares an email or a phone number with somebody else and is a different
-// person, such as two guests booked through one office line. On the ledger it is a Block of @UniquePerEntity by that entity,
+// person, such as two guests booked through one office line. On Mench it is a Block of @UniquePerEntity by that entity,
 // written by the administrator who said so: exclusion by blocking, as everywhere on Mench. An entity set apart is left out
 // of the overlaps, so it is never offered for a merge again; take the block back and it is counted again.
-const mench = require('./ledger'), sitekey = require('./sitekey');
+const mench = require('./interactions'), sitekey = require('./sitekey');
 const together = require('./together');
 const Sx = require('./say');
 const { made } = require('./memory');
@@ -27,7 +27,7 @@ const { made } = require('./memory');
 const { FOLLOW, BLOCK, PHONE, EMAIL } = require('./ids');
 const N = Number;
 
-// the one form a value is compared in, however it is typed, and the same of one on the ledger: an email and a phone are kept there in the plain form of sitekey.js
+// the one form a value is compared in, however it is typed, and the same of one on Mench: an email and a phone are kept there in the plain form of sitekey.js
 const PLAIN = { [EMAIL]: sitekey.email, [PHONE]: sitekey.phone }, KEY = v => `lower(btrim(${v}))`;
 const keyOf = (field, value) => { const v = String(value ?? '').trim(); return ((PLAIN[N(field)] && PLAIN[N(field)](v)) || v).toLowerCase(); };
 const LIVE = l => `${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.value IS NOT NULL`;

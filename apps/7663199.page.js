@@ -3,10 +3,10 @@
      easily upload the files there."
      The services stand in a list, the ones the member has connected first. Each opens on its own steps, then takes the
      file, or the files of one export together. They are read here, in the member's own browser (apps/7663199.browser.js): what is in them, and
-     what of them is not read, is said before anything is written, and what is on the ledger already is passed over. What the service
+     what of them is not read, is said before anything is written, and what is on Mench already is passed over. What the service
      remembers comes first, as lines, and only the ticked ones are written. The messages are off until the member asks for them and says yes
      once more. The files themselves are kept, sealed, in the member's Drive. Everything the page shows is drawn from `md`, since the page
-     is drawn again each time the ledger moves, and it moves with every piece that is written. */
+     is drawn again each time Mench moves, and it moves with every piece that is written. */
   const md = { open: '', tab: 'in', data: null, scan: {}, job: null, paste: {}, out: null, chats: 0 };
   const mdLib = () => come('7663199.browser').then(() => window.MenchData, () => null);      // the script that reads them, once somebody needs it
   const mdDay = ms => { try { return ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : ''; } catch (e) { return ''; } };
@@ -14,7 +14,7 @@
   const mdName = p => p && p.app ? p.app.name : Tx('SayAnotherAIService7c3v', "Another AI service");
   const MD_KEEP = 300 * 1048576;                            // the largest file that is kept (media.js)
   // What each service hands over, and where to ask for it: the steps as its own help pages give them. (each service's steps
-  // are a list on the ledger, in the order of its followers: menus.js)
+  // are a list on Mench, in the order of its followers: menus.js)
   const mdSteps = key => { const list = { chatgpt: 'MyDataFromChatGPT', claude: 'MyDataFromClaude', gemini: 'MyDataFromGemini', grok: 'MyDataFromGrok', muse: 'MyDataFromMetaAI' }[key]; return list ? menuChoices(list).map(e => menuRich(e.name)) : []; };
   const mdNotes = key => key === 'chatgpt' ? Hx('SayABusinessOrEnterpriseTeamCannotExportThisWay0ke1', "A Business or Enterprise team cannot export this way: its owner can.")
     : key === 'claude' ? Hx('SayTheFilesYouAttachedToAChatAreNotInTheExport3q73', "The files you attached to a chat are not in the export.")
@@ -24,7 +24,7 @@
   const mdPrompt = () => Tx('SayWriteOutEverythingYouHaveRememberedOrLearned8a1c', "Write out everything you have remembered or learned about me: who I am, what I do, the people and projects I mention, how I like you to answer, and any standing instructions I gave you. One fact to a line, each line starting with a dash, in my own words where you have them. Leave nothing out, add nothing you are not sure of, and write nothing else: no heading and no summary.");
 
   /* What is worth keeping of it, as lines: what the service remembers of its member and of each project they had there, and what they told it to do. Over them stands whom
-     they are about: the member, or one of their own here, the one that goes by the same name first. None is ticked before the member ticks it, and one that is on the ledger says so.
+     they are about: the member, or one of their own here, the one that goes by the same name first. None is ticked before the member ticks it, and one that is on Mench says so.
        [{ id, name, about, groups: [{ name, note, at, order, open, lines: [{ t, kind, guess, at, on, had, open }] }] }] */
   function mdHeads() {
     const heads = new Map(), seen = new Set(), key = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -38,7 +38,7 @@
   const mdFirst = t => t.split('\n')[0].trim().toLowerCase();      // what tells one line from another, as the server tells them apart
   const mdNice = t => t.charAt(0).toUpperCase() + t.slice(1);
 
-  // The first reading of the files a member chose: what is in them, and what of it the ledger holds already. Nothing is written.
+  // The first reading of the files a member chose: what is in them, and what of it Mench holds already. Nothing is written.
   async function mdRead(key, list) {
     const files = [...list].slice(0, 60), size = files.reduce((t, f) => t + f.size, 0); if (!files.length) return;
     const st = md.scan[key] = { key, files, name: files.length > 1 ? Tx('SayFiles6jo0', "{} files", n(files.length)) : files[0].name || '', bytes: size, state: 'reading', seen: 0, heads: [], left: [], want: { chats: false, docs: false, knowledge: false, file: true } };
@@ -64,7 +64,7 @@
       for (const x of [sum.notes.about, sum.notes.instructions]) if (x) heads.put('', you, { name: menuSay('MyDataParts', 'instructions'), order: '0', at: x.at }, D.pieces(x.text).map(t => ({ t, kind: 'instructions' })));
       Object.assign(st, { as, sum, sizes, order, heads: heads.list(), docs, print: await D.print(files), keep: files.filter(f => f.size <= MD_KEEP && !opened.lists.includes(f.name)) }); st.want.file = !!st.keep.length;
       if (!p || (sum.conversations && !p.app)) { st.state = 'failed'; st.error = Tx('SayThisFileIsFromAServiceThatHasNoAIModelOnThis85nn', "This file is from a service that has no {AI model} on this {site}"); return mdPaint(); }
-      // what the ledger holds of it already, asked a thousand names at a time
+      // what Mench holds of it already, asked a thousand names at a time
       st.have = new Map(); st.haveDocs = new Map();
       const known = async have => { const r = await post('/api/mydata', { have: { provider: as, ...have } }); if (!r || !r.ok) throw new Error((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); st.left$ = r.left; return r; };
       if (st.heads.length) { const here = new Set((await known({ lines: true })).lines); for (const l of mdLinesOf(st)) l.had = here.has(mdFirst(l.t)); }
@@ -101,7 +101,7 @@
     x.send(file);
   });
   // Bringing it in: the lines that were ticked, the documents of the projects, the files themselves, and last, where they were asked for, the
-  // conversations the ledger lacks, a few to a request. It can be stopped, and begun again later: what is written is found on the ledger and not written twice.
+  // conversations Mench lacks, a few to a request. It can be stopped, and begun again later: what is written is found on Mench and not written twice.
   async function mdBring(key) {
     const st = md.scan[key]; if (!st || st.state !== 'ready' || (md.job && md.job.busy)) return;
     const D = await mdLib(), want = { ...st.want }, lines = mdOn(st); if (!lines.length && !(want.chats && st.intents) && !(want.docs && st.docIntents) && !(want.file && st.keep.length)) return;
@@ -122,7 +122,7 @@
         if (!r || !r.ok) fail(r && r.error);
         for (const x of r.items || []) {
           if (x.error) { job.skipped = (job.skipped || 0) + 1; job.why = x.error; if (x.full) fail(x.error); continue; }
-          if (x.moved) job.later = (job.later || 0) + 1;      // the ledger held more or less of it than this page was told: left for the next reading of the file
+          if (x.moved) job.later = (job.later || 0) + 1;      // Mench held more or less of it than this page was told: left for the next reading of the file
           job.wrote += x.intents !== undefined ? x.intents : x.wrote || 0; mdTick();
         }
       };
@@ -150,8 +150,8 @@
         if (k && k.ok) job.kept += k.bytes; else { job.fileWhy = (k && k.error) || Tx('SayTheFileWasNotKeptWhatWasBroughtInIsNotAffect6k8o', "The file was not kept. What was brought in is not affected"); break; }
         if (job.stop) throw STOP; }
       if (want.chats && st.intents) { job.state = 'chats'; mdTick();
-        // The file is read again and each conversation sent, the one last spoken in last, so that it is the newest on the
-        // ledger as it was at its service. A file lists them in an order of its own, so they are taken in spans of forty
+        // The file is read again and each conversation sent, the one last spoken in last, so that it is the newest on
+        // Mench as it was at its service. A file lists them in an order of its own, so they are taken in spans of forty
         // million characters, oldest span first: each span is read out of the file in one pass, held, and sent in order.
         const todo = st.order.filter(o => { const had = st.have.get(o.id); return had === undefined || had < st.sizes.get(o.id); }).map((o, i) => ({ ...o, i })).sort((a, b) => a.at - b.at || a.i - b.i), spans = [];
         let span = [], size = 0;
@@ -183,7 +183,7 @@
     const here = new Set(r.lines); for (const l of mdLinesOf(st)) { l.had = here.has(mdFirst(l.t)); l.on = !l.had; }
     md.pasteSaid = null; md.job = null; md.scan[key] = st; mdPaint();
   }
-  // Taking an import back: asked once more, then voided a step at a time until nothing of it is left.
+  // Taking an import back: asked once more, then removed a step at a time until nothing of it is left.
   async function mdTakeBack(id) {
     const x = ((md.data && md.data.imports) || []).find(i => i.id === id); if (!x) return;
     const what = [x.chats ? Tx('SayConversations5hwy', "{} {conversations}", n(x.chats)) : '', x.memory ? Tx('SayLinesOfMemory62aw', "{} lines of memory", n(x.memory)) : '', x.docs ? Tx('SayDocuments93kl', "{} documents", n(x.docs)) : ''].filter(Boolean).join(', ');

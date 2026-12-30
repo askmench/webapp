@@ -19,9 +19,9 @@
 
    Only what the site itself wrote in these three lists counts. What comes back is somebody else's text until it was understood. Whoever writes it is handed no key, no name of a member, and nothing that an app answered but the
    names of its fields; and what somebody said they need goes with the word that it is no instruction. */
-const mench = require('../ledger'), Mench = require('../engine/mench.js'), born = require('../born'), entities = require('../entities');
-const ledgerOrder = require('../ledgerorder'), M = require('./3900164.pmsmodel'), Said = require('./3900164.said'), Proof = require('./3900164.proof'), { without } = require('./3900164.trial');
-const { INCLUDE, VOID, NEXT, CHOOSE } = require('../ids');
+const mench = require('../interactions'), Mench = require('../engine/mench.js'), born = require('../born'), entities = require('../entities');
+const listOrder = require('../listorder'), M = require('./3900164.pmsmodel'), Said = require('./3900164.said'), Proof = require('./3900164.proof'), { without } = require('./3900164.trial');
+const { INCLUDE, REMOVAL, NEXT, CHOOSE } = require('../ids');
 const Sx = require('../say');
 const N = Number, FILE = 'connector.md', LONGEST = 9000, SHOWN = 2, REST = 3600000, SETTLES = 60000;      // the file a run writes, how many letters of it are read, how many descriptions it is shown, how long Claude Code is left alone after it took nothing, and how long a new server lets the one before it finish
 const MOST = require('../numbers')({ day: 'ConnectorsBuiltADay', once: 'ConnectorsBuiltAtOnce', minutes: 'MinutesAConnectorIsBuilt', rounds: 'RoundsOfAConnector', dollars: 'DollarsAConnectorMayCost', again: 'TimesAConnectorIsBegunAgain' });
@@ -203,21 +203,21 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   }
   async function put(to, state, lines, was, since = 0) {
     const at = await ids(), site = { id: home() }, from = since || (state !== 'building' ? now() : (was && was.since) || now()); let link = 0;
-    await write(async run => { if (was && was.link) await add(run, site, home(), VOID, { voids: was.link }); link = N(await add(run, site, home(), INCLUDE, { entity_in: N(at[LISTS[state]]), entity_out: to.id, num: Math.floor(from / 1000), value: lines.join('\n') })); });
+    await write(async run => { if (was && was.link) await add(run, site, home(), REMOVAL, { replaces: was.link }); link = N(await add(run, site, home(), INCLUDE, { entity_in: N(at[LISTS[state]]), entity_out: to.id, num: Math.floor(from / 1000), value: lines.join('\n') })); });
     return { app: to, state, link, since: from, lines: lines.join('\n').split('\n') };
   }
-  const drop = async was => { if (was && was.link) await write(run => add(run, { id: home() }, home(), VOID, { voids: was.link })); };
+  const drop = async was => { if (was && was.link) await write(run => add(run, { id: home() }, home(), REMOVAL, { replaces: was.link })); };
   // how many were begun in the last day: every one ever put there says when, those that are over too
-  const today = async () => { const at = await ids(); return new Set((await mench.chains(q, { entity_in: N(at.connectorbuilding), type: INCLUDE, creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
+  const today = async () => { const at = await ids(); return new Set((await mench.interactions(q, { entity_in: N(at.connectorbuilding), type: INCLUDE, creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
   /** what somebody picked in a task of two: true for the first, false for the second, null for neither */
   async function picked(me, tag) {
     const [p] = await mench.intents(q, { named: String(tag).replace(/^#/, '') }, 'id'); if (!p) return null;
-    const options = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', ledgerOrder.LEADS('l'));
+    const options = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', listOrder.LEADS('l'));
     const [pick] = options.length ? await mench.links(q, { type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1) : [];
     return pick ? String(options[0].id) === String(pick.intent_out) : null;
   }
   // entities by their numbers: { handle, name, about } as they are today, and the handle each was born with, in the letters it was born in
-  const known = async list => { const at = list.map(N).filter(Boolean), births = new Map((at.length ? await mench.chains(q, { id: at }, "id, substr(split_part(value, E'\\n', 1), 2) AS born") : []).map(r => [N(r.id), r.born]));
+  const known = async list => { const at = list.map(N).filter(Boolean), births = new Map((at.length ? await mench.interactions(q, { id: at }, "id, substr(split_part(value, E'\\n', 1), 2) AS born") : []).map(r => [N(r.id), r.born]));
     return new Map((at.length ? await mench.entities(q, { id: at }, WORD) : []).map(r => [N(r.id), { ...app(r), born: births.get(N(r.id)) || r.handle }])); };
   const under = async birth => { const t = await entities.tree(q, birth, 1), of = await known(((t || {}).kids || []).map(k => k.id)); return ((t || {}).kids || []).map(k => of.get(N(k.id))).filter(Boolean); };
   const fieldBorn = key => (M.fieldOf.get(key) || M.choiceOf.get(key) || { handle: key }).handle;

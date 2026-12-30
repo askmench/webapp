@@ -1,4 +1,4 @@
-// Pace Report (apps/7930787.js): how a window stood on a day, what a goal needs by now, what is measured of a home, what the rules make of it, and what is written. On a stand-in ledger.
+// Pace Report (apps/7930787.js): how a window stood on a day, what a goal needs by now, what is measured of a home, what the rules make of it, and what is written. On a stand-in Mench.
 // Run: node apps/7930787.test.js. What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), { writes } = require('../tools/standin'), app = require('./7930787'), P = require('./7930787.pace'), rules = require('../rules'), MENU = require('./7930787.menus');
@@ -48,7 +48,7 @@ const measure = (units, more = {}) => P.measured({ units, goal: 75, curve: null,
     assert.deepStrictEqual(days('soon'), [[2, 0], [3, 0]]); assert.deepStrictEqual(days('gapNights'), [[2, 2], [3, 2]]); assert.deepStrictEqual(days('weekendNights').map(([d]) => new Date((T + d) * 864e5).getUTCDay()), [5, 6], 'the one weekend that is open'); assert.deepStrictEqual(days('nothing'), []);
   });
 
-  /* ---------- on a ledger ---------- */
+  /* ---------- on a Mench ---------- */
   class Say extends Error {} class Refuse extends Error {}
   const SITE = { id: 9 }, ME = { id: 7 }, ID = {}; let next = 100; const idOf = h => ID[h.toLowerCase()] || (ID[h.toLowerCase()] = ++next);
   // a house with two rooms that are priced together, a loft with a price of its own, one that gets the loft's prices, and one that is off
@@ -56,9 +56,9 @@ const measure = (units, more = {}) => P.measured({ units, goal: 75, curve: null,
   const booked = (listing, a, nights, b, more = {}) => ({ listing, h: 'S', a: P.dayOf(T + a), z: P.dayOf(T + a + nights), b: P.dayOf(T + b), c: '', fare: nights * 100, cur: 'CAD', ch: 'Airbnb', ...more }), PAST = [11, 12, 20, 21, 30].flatMap(l => Array.from({ length: 50 }, (_, i) => booked(l, -7 * (i + 1), 4, -7 * (i + 1) - 10)));
   function world({ intents = [], mine = true } = {}) {
     const links = [], times = new Map(), sent = []; let id = 1000, market = new Map([[10, { next30: 90, rate: 210 }]]);
-    const live = () => links.filter(l => !l.gone), run = async (sql, a) => ({ rows: writes(sql, a, c => { if (c.voids) links.find(l => l.id === c.voids).gone = true; if (c.entity_out) links.push({ id: ++id, by: c.by, of: c.entity_in, listing: c.entity_out, num: c.num, value: c.value }); return id; }) || [] });
+    const live = () => links.filter(l => !l.gone), run = async (sql, a) => ({ rows: writes(sql, a, c => { if (c.replaces) links.find(l => l.id === c.replaces).gone = true; if (c.entity_out) links.push({ id: ++id, by: c.by, of: c.entity_in, listing: c.entity_out, num: c.num, value: c.value }); return id; }) || [] });
     const lines = intents.flatMap(p => p.lines.map(([h, value]) => ({ intent_in: p.id, entity_in: idOf(h), value })));
-    const q = async (sql, a = []) => /FROM mench\.links l JOIN/.test(sql) ? intents.filter(p => a[1].includes(p.by)).map(p => ({ id: p.id, hashtag: 'R' + p.id, body: p.body })) : /intent_in = ANY/.test(sql) ? lines.filter(l => a[0].includes(l.intent_in)) : /FROM mench\.chains/.test(sql) ? a[0].map(x => ({ id: x, time: times.get(x) || '2026-12-28T00:00:00Z' }))
+    const q = async (sql, a = []) => /FROM mench\.links l JOIN/.test(sql) ? intents.filter(p => a[1].includes(p.by)).map(p => ({ id: p.id, hashtag: 'R' + p.id, body: p.body })) : /intent_in = ANY/.test(sql) ? lines.filter(l => a[0].includes(l.intent_in)) : /FROM mench\.interactions/.test(sql) ? a[0].map(x => ({ id: x, time: times.get(x) || '2026-12-28T00:00:00Z' }))
       : live().filter(l => [].concat(a[0]).includes(l.of) && a[1].includes(l.listing)).map(l => ({ id: l.id, entity_in: l.of, entity_out: l.listing, value: l.value }));
     const prices = new Map([[10, { conn: 'PL', app: 'PriceLabs', mine, base: 200, min: 100, max: 400, recommended: 200, sync: true, sent: P.dayOf(T), cur: 'CAD' }], [20, { conn: 'PL', app: 'PriceLabs', mine, base: 300, min: 100, max: 600, sync: true, sent: P.dayOf(T), cur: 'CAD' }], [21, { conn: 'PL', app: 'PriceLabs', mine, base: 300, sync: true, cur: 'CAD' }]]);
     const at = app({ q, pool: { connect: async () => ({ query: run, release() {} }) }, pub: { Say, Refuse }, byWhom: async () => [9], born: { idsOf: async (_, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), idOf(h)])) },
@@ -74,7 +74,7 @@ const measure = (units, more = {}) => P.measured({ units, goal: 75, curve: null,
   });
   await test('a goal is of one listing or of all of them, is written over the last one, and is taken back when it is left empty', async () => {
     const w = world(), goals = async () => { const r = await w.at.page(ME); return [r.goal, ...r.lines.map(l => l.goal)]; }; assert.deepStrictEqual(await goals(), [75, 75, 75, 75, 75]);
-    await w.at.act(SITE, ME, { do: 'goal', value: '80' }); await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '60%' }); assert.deepStrictEqual(await goals(), [80, 60, 80, 80, 80]); assert.strictEqual((await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '60' })).chains, 0, 'the same again writes nothing');
+    await w.at.act(SITE, ME, { do: 'goal', value: '80' }); await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '60%' }); assert.deepStrictEqual(await goals(), [80, 60, 80, 80, 80]); assert.strictEqual((await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '60' })).interactions, 0, 'the same again writes nothing');
     await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '65' }); assert.deepStrictEqual(w.live().map(l => [l.listing, l.value, l.by]), [[500, '80', 7], [10, '65', 7]]); await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '' }); assert.deepStrictEqual(await goals(), [80, 80, 80, 80, 80]);
     for (const v of ['0', '101', 'a lot', '-5']) await assert.rejects(w.at.act(SITE, ME, { do: 'goal', value: v }), Say, v); await assert.rejects(w.at.act(SITE, ME, { do: 'goal', listing: 'Other', value: '50' }), Refuse); await assert.rejects(w.at.act(SITE, { id: 7, viaKey: true }, { do: 'goal', value: '50' }), Refuse);
   });

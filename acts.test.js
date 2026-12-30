@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const acts = require('./acts');
-require('./skills').stub();                                   // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
+require('./skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 const { PmsError } = require('./apps/43017');
 
 let passed = 0;
@@ -11,7 +11,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 class Say extends Error {}
 const refused = async (work, like) => { try { await work(); } catch (e) { assert.ok(e instanceof Say, 'said to the member, not a fault: ' + e.message); assert.ok(like.test(e.message), e.message); return e; } assert.fail('it was not refused'); };
 
-// A pretend ledger and connection code: member 1 made connection 50 (@Host, read and write) and connection 51 (@Code, read);
+// A pretend Mench and connection code: member 1 made connection 50 (@Host, read and write) and connection 51 (@Code, read);
 // member 2 made connection 60. Intent 900 names all three, and thing 70, which connection 50 keeps.
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
 // MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps.
@@ -258,7 +258,7 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     const ro = await A.lineFor(me, { readOnly: true });
     assert.ok(!/proposes = /.test(ro.text.replace(/reads or proposes = /g, ''))); has(ro.text, 'Host', 'reads = Things', 'nothing to change = true');
     assert.ok(!/secret|token|password|https?:/i.test(plain.text.replace(/Never write one[^\n]*/g, '')), 'nothing of a credential or an address');
-    assert.strictEqual(await world().A.lineFor(me), null, 'a ledger whose connections cannot be listed tells no line');
+    assert.strictEqual(await world().A.lineFor(me), null, 'a Mench whose connections cannot be listed tells no line');
     assert.strictEqual(await A.lineFor(null), null);
   });
   await test('a connection the intent does not name is opened only in an intent its writer alone reads, then told and acted through', async () => {

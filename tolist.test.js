@@ -6,7 +6,7 @@ const make = require('./tolist'), mail = require('./mail');
 const T = { senttolist: 1, senttomember: 2, pmsaddress: 3, emailbounced: 4, emailreported: 5 }, EMAIL = 3288, PHONE = 4783, OFF = 26583;
 
 const WAY = require('./named')(require('./menus').births('SendToListWays'));
-// A small ledger of links, and the few questions tolist.js asks of it
+// A small Mench of links, and the few questions tolist.js asks of it
 function world({ people = 5, keeps = true, way = '', email = async () => '', ...more } = {}) {
   const W = { links: [], n: 100, time: 0, mails: [], texts: [], gone: new Set(), held: new Map(), silent: new Set() };
   const add = o => { const l = { id: ++W.n, time: new Date(W.time), site: 9, ...o }; W.links.push(l); return l.id; };
@@ -21,7 +21,7 @@ function world({ people = 5, keeps = true, way = '', email = async () => '', ...
     if (/FROM mench\.links l/.test(sql)) return L.filter(fits(sql, a)).reverse();
     return [];
   };
-  const client = { query: async (sql, a) => ({ rows: writes(sql, a, ({ by: creator, voids, ...c }) => { if (voids) { W.links.splice(W.links.findIndex(l => l.id === voids), 1); if (c.type === 44395) return 0; } return add({ creator, ...c }); }) || [] }), release() {} };
+  const client = { query: async (sql, a) => ({ rows: writes(sql, a, ({ by: creator, replaces, ...c }) => { if (replaces) { W.links.splice(W.links.findIndex(l => l.id === replaces), 1); if (c.type === 44395) return 0; } return add({ creator, ...c }); }) || [] }), release() {} };
   W.list = make({ q: async (sql, a) => run(sql, a), pool: { connect: async () => client }, born: { idsOf: async () => T }, spaces: { now: async () => ({ byId: new Map() }), of: async () => ({ runs: new Set() }) }, Say: class extends Error {}, home: 9,
     reach: { WHY: { off: 'off', all: 'all', kind: 'kind', one: 'one', nomail: 'nomail', noaddress: 'noaddress' }, heldOf: async () => W.held, gone: async () => W.gone, silent: async () => W.silent },
     audience: async (me, id) => id === 7 ? Array.from({ length: people }, (x, i) => i + 1) : null, intentOf: async () => ({ hashtag: 'News', title: 'The camp opens', words: 'Bring water.', photos: [], on: [] }), quiet: () => ({ [OFF]: 0 }),

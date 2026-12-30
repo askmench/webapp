@@ -5,7 +5,7 @@
 
      the link         /gueststay#<stay>.<word>. No browser sends a server what stands after #. The word is the stay and the mark of its newest link, signed with the site key: it is kept nowhere and in no log, nobody
                       can work it out, and whoever looks after the stay can be shown it again
-     on the ledger    @GuestPages → a space: every guest with a confirmed stay in one of its homes has a page. @GuestPages → a stay, its value a mark: a new link was made, and the one before opens nothing
+     on Mench    @GuestPages → a space: every guest with a confirmed stay in one of its homes has a page. @GuestPages → a stay, its value a mark: a new link was made, and the one before opens nothing
      how long         from the day the stay is confirmed until some days after it ends (@DaysAGuestPageLasts). One that was called off opens nothing, nor does one of a home Genie is off for. Why a link opens nothing
                       is not said, and whoever tries many is not listened to for an hour
      the steps        what a space asks of its guests: each an entity under @GuestStaySteps, said of the space by whoever runs it (an Include). The agreement is an intent, on the list @GuestStayAgreement for the space.
@@ -20,10 +20,10 @@
 
    Whoever reads a stay is given its link in the window of the reservation, and the list of the stays to come has every link. Whoever runs the space turns the pages on, says what is asked, and makes a new link. Nothing here
    sends a link to a guest. */
-const mench = require('../ledger');
+const mench = require('../interactions');
 const crypto = require('crypto');
 const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), { cardOf } = Deposit, MENU = require('./7966811.menus'), { siteOf } = require('../bookings');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
@@ -113,7 +113,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   }
   const did = async (s, x) => (await didOf(new Map([[s.id, x.who]]))).get(s.id);
   // written as the guest, in place of what they said before
-  const put = (site, s, x, key, value, num) => together(pool, async run => { const at = { type: INCLUDE, entity_in: STEP.id(key), entity_out: s.id }, had = (await mench.links(run, { ...at, alone: true, creator: x.who }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, x.who, had); await mench.write(run, site.id, x.who, INCLUDE, { entity_in: at.entity_in, entity_out: s.id, value, num, voids: last }); });
+  const put = (site, s, x, key, value, num) => together(pool, async run => { const at = { type: INCLUDE, entity_in: STEP.id(key), entity_out: s.id }, had = (await mench.links(run, { ...at, alone: true, creator: x.who }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, x.who, had); await mench.write(run, site.id, x.who, INCLUDE, { entity_in: at.entity_in, entity_out: s.id, value, num, replaces: last }); });
   // the deposit: a card they leave (7966811.deposit.js)
   const deposit = Deposit({ q, pub, step: () => STEP.id('deposit'), account: p => (extras ? extras.accountOf(p) : null), askAt: id => extras.askAt(id), put: (site, s, x, value, num) => put(site, s, x, 'deposit', value, num), log, now });
   // the agreement as it reads now: { id, tag, title, words: with everything it leads to, version: its newest change }, or null
@@ -231,7 +231,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   /* POST /api/gueststay/set { do: 'pages', space, on, confirmed } the pages of a space; { do: 'step', space, step, on } what it asks, the agreement with `intent`, a hashtag, the deposit with `price`, how much; { do: 'first', space, on } how to get in waits for the steps;
      { do: 'link', stay, confirmed } a new link in place of the one there is; { do: 'charge', stay, price, why, confirmed } a charge of the deposit of a stay */
   async function set(site, me, body = {}) {
-    person(me); const at = await field(), said = (what, id, value, off = false, num = undefined) => together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: what, entity_out: id, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = off ? undefined : had.pop(); await mench.takeBack(run, site.id, me.id, had); if (!off) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: what, entity_out: id, value, num, voids: last }); }), cents = Math.round(N(body.price) * 100);
+    person(me); const at = await field(), said = (what, id, value, off = false, num = undefined) => together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: what, entity_out: id, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = off ? undefined : had.pop(); await mench.takeBack(run, site.id, me.id, had); if (!off) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: what, entity_out: id, value, num, replaces: last }); }), cents = Math.round(N(body.price) * 100);
     if (body.do === 'link' || body.do === 'charge') {
       const s = await stayAt(String(body.stay || '')); if (!at || !s || !(await portfolio.genieFacts(me, { reservation: s.h }) || {}).stay) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (!(await runs(me, s.p.id))) throw new Say(body.do === 'link' ? Sx('SayOnlyWhoeverRunsMakesANewLink9ela', "Only whoever runs {} makes a new link", s.p.name) : Sx('SayOnlyWhoeverRunsChargesADeposit9ynw', "Only whoever runs {} charges a deposit", s.p.name));
       if (body.do === 'charge') {
@@ -246,7 +246,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     else if (body.do === 'step' && STEP.keys().includes(body.step)) {
       if (body.step === 'agreement' && on) {
         const tag = String(body.intent || '').trim().replace(/^.*\//, '').replace(/^#/, ''), [i] = tag ? await mench.intents(q, { named: tag, body: mench.SOME }, 'id') : [], a = i && await agreementOf(me, N(i.id)); if (!a) throw new Say(Sx('SayNameTheAgreementByItsHashtagAnIntentYouCanRe6akn', "Name the {agreement} by its {hashtag}: {an intent} you can read"));
-        const list = { type: LISTED, entity_out: STEP.id('agreement'), entity_in: p.id, intent_out: mench.NONE }; await together(pool, async run => { const had = (await mench.links(run, { ...list, intent_in: mench.SOME }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, me.id, had); await mench.write(run, site.id, me.id, LISTED, { entity_out: list.entity_out, entity_in: p.id, intent_in: a.id, voids: last }); });
+        const list = { type: LISTED, entity_out: STEP.id('agreement'), entity_in: p.id, intent_out: mench.NONE }; await together(pool, async run => { const had = (await mench.links(run, { ...list, intent_in: mench.SOME }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, me.id, had); await mench.write(run, site.id, me.id, LISTED, { entity_out: list.entity_out, entity_in: p.id, intent_in: a.id, replaces: last }); });
       }
       if (body.step === 'deposit' && on && (!(cents >= 100 && cents <= 1e6))) throw new Say(Sx('SaySayHowMuchBetween1And100000bua', "Say how much, between 1 and 10,000"));
       await said(STEP.id(body.step), p.id, undefined, !on, body.step === 'deposit' && on ? cents : undefined);

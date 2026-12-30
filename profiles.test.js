@@ -1,4 +1,4 @@
-// Dynamic profiles: whether a value fits its data type. (What the ledger lists is read live, so it is checked against a database, not here.)
+// Dynamic profiles: whether a value fits its data type. (What Mench lists is read live, so it is checked against a database, not here.)
 'use strict';
 const assert = require('assert');
 class Say extends Error {}
@@ -12,11 +12,11 @@ for (const [t, v] of bad) assert.ok(/^It is /.test(fits(t, v, 'It')), v + ' shou
 console.log((good.length + bad.length) + ' profile checks passed');
 
 // A site's left menu (a field whose data type is @DataMenuApps): the profile says how much it holds and who may change it, and
-// changes nothing of it: it has a window of its own (leftmenu.js). A fake ledger answers the questions asked
+// changes nothing of it: it has a window of its own (leftmenu.js). A fake Mench answers the questions asked
 (async () => {
   const INCLUDE = 4230, SITE_KIND = 14870, PROFILE = 42775, FIELD = 900, MENU_TYPE = 901, wrote = [];
   const run = async sql => {
-    if (/SELECT DISTINCT ON \(d\.entity_out\)/.test(sql)) return [{ id: SITE_KIND, handle: 'chaindomain', name: 'Chain Domain' }];
+    if (/SELECT DISTINCT ON \(d\.entity_out\)/.test(sql)) return [{ id: SITE_KIND, handle: 'interactiondomain', name: 'Interaction Domain' }];
     if (/SELECT p\.entity_in AS id, p\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: SITE_KIND, type: INCLUDE, handle: 'WebsiteSettings', name: 'Website Settings', cover: '', bio: '', num: 1, place: 1 }];
     if (/SELECT l\.entity_in AS profile, l\.entity_out AS id/.test(sql)) return [{ profile: PROFILE, id: FIELD, handle: 'DefaultLeftMenu', name: 'Default Left Menu', cover: '', bio: 'The apps in the left menu.' }];
     if (/SELECT l\.entity_out AS field, l\.entity_in AS type/.test(sql)) return [{ field: FIELD, type: MENU_TYPE, value: '', handle: 'DataMenuApps', name: 'Menu Apps' }];
@@ -36,9 +36,9 @@ console.log((good.length + bad.length) + ' profile checks passed');
 // The start-up survey counts a Default Left Menu as shown, not as a field with an unknown data type
 (async () => {
   const q = async (sql) => /SELECT l\.entity_out AS id FROM mench\.links l WHERE l\.entity_in = ANY/.test(sql) ? [{ id: 901 }]
-    : /AS dynamic/.test(sql) ? [{ profile: 'WebsiteSettings', handle: 'chaindomain', id: 14870, dynamic: true, field: false, types: null },
+    : /AS dynamic/.test(sql) ? [{ profile: 'WebsiteSettings', handle: 'interactiondomain', id: 14870, dynamic: true, field: false, types: null },
       { profile: 'WebsiteSettings', handle: 'DefaultLeftMenu', id: 900, dynamic: false, field: true, types: 'DataMenuApps:901' }] : [];
   const lines = await require('./profiles.js')({ q, pub: { Say }, under: async () => [], menu: { type: async () => 901, of: async () => null } }).survey();
-  assert.deepStrictEqual(lines, ['@WebsiteSettings for @chaindomain: @DefaultLeftMenu (DataMenuApps)']);
+  assert.deepStrictEqual(lines, ['@WebsiteSettings for @interactiondomain: @DefaultLeftMenu (DataMenuApps)']);
   console.log('the survey counts the Default Left Menu as shown');
 })().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });

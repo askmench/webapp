@@ -17,23 +17,23 @@
 //   to everyone. A context intent with a limit on it is never led to and never copied: it is counted, and said.
 // Making words that not everyone can read today readable by more people is asked once more before it is done.
 //
-// On the ledger:
+// On Mench:
 //   the copy          an intent by its member that references @ShareResults, limited to whom they chose (`;@` each)
 //   @SharedCopy       a list (listed.js): the copy stands on it for its member. Its number is the intent the copy was made
 //                     from, its value whom it was shared with (me, space, people, link, everyone) and whether with context.
 //   @SharedLink       a list: while the copy stands on it, whoever has its address reads the copy with no account,
 //                     and may keep it as a Word file or a PDF (apps/7694844.outside.js). A copy shared by a link alone is
 //                     limited to its member: nobody finds it on the site
-const mench = require('../ledger');
+const mench = require('../interactions');
 const together = require('../together');
 const { made } = require('../memory');
 const { ANSWERS } = require('../readers');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { idsOf } = require('../born');
 const { inert, oneLine } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const { wordsOf } = require('./7694832');                      // an answer's own words, without the lines at its foot that only reference
 
-const { NEXT, VOID, LISTED_INTENT: LISTED } = require('../ids');
+const { NEXT, REMOVAL, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, REPLIES = ANSWERS;
 const outsideOf = require('./7694844.outside');
 const BORN = { app: 'ShareResults', copies: 'SharedCopy', told: 'AITold', link: 'SharedLink' };
@@ -44,7 +44,7 @@ const MOST = require('../numbers')({ intents: 'IntentsSharedAtOnce', each: 'Char
   sample: 'CharactersShownBeforeSharing', files: 'PicturesInASharedCopy', shown: 'PicturesShownBeforeSharing',
   photo: ['LargestPictureToShareInMB', 1000000], embed: ['LargestPictureKeptAsItIsInMB', 1000000], photos: ['AllPicturesToShareInMB', 1000000] });
 
-/* ---------- what needs no ledger ---------- */
+/* ---------- what needs no database ---------- */
 // An intent's words as they are copied: an answer without its accounting, and no line that is only a reference (what it replies to, whom it is limited to, what it leads to)
 const shownWords = text => wordsOf(text).split('\n').filter(l => !/^[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+$/.test(l.trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 // The same with the files the intent shows, each marked where it stands; one it names inside a sentence stands under the words
@@ -60,7 +60,7 @@ const valueRead = v => { const [to, more, ...rest] = String(v || '').split(':');
 
 module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = [], sign = async () => '', files = { among: async () => new Map(), read: async () => null, shrink: async () => null, send: null }, log = () => {} }) => {
   const { Say } = pub;
-  async function write(work) {                               // one change, under the ledger's writer lock
+  async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
   }
   const known = () => made('the entities of Share Results', async () => {
@@ -89,7 +89,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     if (!/^[A-Za-z0-9]{1,60}$/.test(tag)) throw new Say(Sx('SayPointItAtAnIntentByItsHashtag4j7n', "Point it at {an intent} by its #{hashtag}"));
     const [p] = await mench.intents(q, { named: tag }, 'id');
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", tag));
-    const chain = scope === 'chat' ? await ai.chainUp(N(p.id)) : [N(p.id)], root = chain[chain.length - 1], order = [root], seen = new Set(order);
+    const path = scope === 'chat' ? await ai.pathUp(N(p.id)) : [N(p.id)], root = path[path.length - 1], order = [root], seen = new Set(order);
     if (scope !== 'intent') for (let i = 0; i < order.length && order.length < MOST.intents; i++) {
       const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
         UNION ALL SELECT l.intent_out AS x, l.id FROM mench.links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
@@ -245,7 +245,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     if (body.confirmed !== true) return { ok: false, ask: Sx('SayTakeBackTheCopyIsRemovedForEverybodyWhoCould0u4m', "Take {} back? The copy is removed for everybody who could read it. What it was made from stays as it is.", d.title) };
     const r = await manage.removeIntent(site, { id: me.id, admin: false }, String(d.id), { confirm: '#' + d.intent });
     log('member ' + me.id + ' took a shared copy back');
-    return { ok: true, removed: true, chains: r.chains };
+    return { ok: true, removed: true, interactions: r.interactions };
   }
   async function act(site, me, body) {
     mayUse(me); body = body && typeof body === 'object' ? body : {};

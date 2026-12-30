@@ -1,5 +1,5 @@
 // @ts-check
-// What the words of other services mean here, as the ledger says it. What Mench is, in full: https://mench.com/about
+// What the words of other services mean here, as Mench says it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A booking system, an AI maker or somebody on WhatsApp says a thing in words of their own: "NOT_LISTED", "insufficient_quota",
    "STOP". What each means here, one intent says for all, the skill #KnowWhatOtherServicesMean, a line for each meaning. A service
@@ -18,7 +18,7 @@ const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not 
   wanted: 'a booking is asked for', booked: 'a booking is made', dates: 'the dates of a booking change', guests: 'how many guests come changes', status: 'the status of a booking changes', hush: 'no reply is needed', silent: 'a message has no words', robot: 'a machine sent it', hidden: 'a caller hides their number', stands: 'a license stands',
   looks: 'an address only looks for something', finished: 'a task is finished', dropped: 'a task is off', begun: 'a task is under way' };
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(Object.values(MEANS).map(k => [k, ''])) } });
-/** In a test, which has no ledger, the words of a skill stand in as they were on the day each was written @param {string} key @param {() => { words: string, refs?: Record<string, any[]> }} [words] where a file of its own has them */
+/** In a test, which has no database, the words of a skill stand in as they were on the day each was written @param {string} key @param {() => { words: string, refs?: Record<string, any[]> }} [words] where a file of its own has them */
 const stand = (key, words = () => require('./theirwords.test.json')[key]) => { const t = /\.test\.js$/.test(process.argv[1] || '') ? words() : null; if (t) require('./skills').put(key, t.words, t.refs, true); };
 stand(KEY);
 let read = { said: '', at: new Map() };

@@ -8,7 +8,7 @@ const KEY = 'SuggestAnIconForAName', NONE = 'no picture';
 const skill = require('./skills').reads({ [KEY]: { lines: { [NONE]: '' } } });
 require('./theirwords').stand(KEY);
 let read = { said: '', none: new Set(), icons: /** @type {{ icon: string, re: RegExp | null }[]} */ ([]) };
-// the lines as the ledger has them now, made into patterns once for each change of the skill
+// the lines as Mench has them now, made into patterns once for each change of the skill
 function lists() {
   const said = skill.has(KEY) ? skill(KEY) : ''; if (said === read.said) return read;
   const lines = [...skill.entries(KEY)]; read = { said, none: new Set(lines.filter(([k]) => k === NONE).flatMap(([, l]) => listOf(l.words))), icons: lines.filter(([k]) => k !== NONE).map(([icon, l]) => ({ icon, re: pattern(listOf(l.words)) })) };

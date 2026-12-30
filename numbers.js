@@ -1,11 +1,11 @@
 // @ts-check
 // The numbers Mench decides by: how often, how many, how long, how large. What Mench is, in full: https://mench.com/about
 'use strict';
-/* None is typed where it decides. Each is an entity on the ledger, in one of the lists under @NumbersThatDecide, and how much it is, is the
+/* None is typed where it decides. Each is an entity on Mench, in one of the lists under @NumbersThatDecide, and how much it is, is the
    value of the link that places it there. Whoever changes it there changes what the site does, on every server, a moment later.
 
      const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer', wait: ['MinutesAnAnswerMayTake', 60000] });
-     MOST.title                 the number, as the ledger has it now. Read it where it is needed, never once as a file is loaded
+     MOST.title                 the number, as Mench has it now. Read it where it is needed, never once as a file is loaded
      ['Handle', times]          a number is kept as a person says it (minutes, MB, percent) and handed over so many times that (milliseconds, bytes, a share)
      often(() => MOST.hour)     where a function takes a number once, it is given what reads it
      numbers.live(module.exports, { get MOST() { return MAY.moved; } })      a file that hands one on: Object.assign, and it is still read each time
@@ -14,14 +14,14 @@
    A choice may stand for a number too: "30 Seconds" under @AIResponseDelay, "Every Day" under @PMSUpdateSchedule. It is the value of the link that places the
    choice in its list, so whoever places another there with its number offers one more:
 
-     const DELAYS = require('./numbers').choices('AIResponseDelay');      DELAYS()        [{ id, born, n, first }], in the ledger's order; `first`: it holds where nothing was chosen ("7, default")
+     const DELAYS = require('./numbers').choices('AIResponseDelay');      DELAYS()        [{ id, born, n, first }], in Mench's order; `first`: it holds where nothing was chosen ("7, default")
                                                                           DELAYS.of(born) the number of the one born with that handle
 
    A new one is laid in tray.js, with its number, and stands from the first start. One that is taken off its list, or no longer written as a number, goes on as
-   the last the ledger had for it: a slip of the hand opens no door. Test Cases says which (@TestNumbersThatDecide). A test, which has no ledger, reads
+   the last Mench had for it: a slip of the hand opens no door. Test Cases says which (@TestNumbersThatDecide). A test, which has no database, reads
    numbers.test.json: what they were on the day each was written. So does a copy to develop on (MENCH_DEV) that is older than a number. */
-const mench = require('./ledger');
-const born = require('./born'), { made } = require('./memory'), { INCLUDE } = require('./ids'), { UNDER } = require('./ledgerorder');
+const mench = require('./interactions');
+const born = require('./born'), { made } = require('./memory'), { INCLUDE } = require('./ids'), { UNDER } = require('./listorder');
 
 const LIST = 'NumbersThatDecide', N = Number, low = (/** @type {string} */ h) => String(h).toLowerCase();
 /** @type {Map<string, string>} */ const asked = new Map();        // every number the code asks for, by the handle it was born with
@@ -45,7 +45,7 @@ const inTray = () => { const out = new Map(); for (const u of require('./tray').
 /** @param {string} handle @returns {any} a number, or a list of them */
 function of(handle) {
   const n = read.now.get(low(handle)); if (n !== undefined) return n;
-  throw new Error('the ledger holds no number for @' + handle);
+  throw new Error('Mench holds no number for @' + handle);
 }
 /** @param {Record<string, string | [string, number]>} which @returns {any} */
 function numbers(which) {
@@ -59,7 +59,7 @@ function choices(list) {
   return Object.assign(all, { of: (/** @type {string} */ h) => (all().find(x => x.born === low(h)) || { n: undefined }).n });
 }
 
-/** What the ledger says each of them is: everything on the lists, since a file may be loaded, and ask, later. @param {Mench.Query} q @returns {Promise<Read>} */
+/** What Mench says each of them is: everything on the lists, since a file may be loaded, and ask, later. @param {Mench.Query} q @returns {Promise<Read>} */
 async function ask(q) {
   const at = await born.idsOf(q, [LIST, ...lists.values()]), list = at[low(LIST)] || 0, now = new Map(), lost = [], missing = [], listAt = new Map([...lists.keys()].filter(h => at[h]).map(h => [N(at[h]), h]));
   /** @type {Map<string, Choice[]>} */ const of = new Map([...lists.keys()].map(h => [h, []]));
@@ -77,15 +77,15 @@ async function ask(q) {
     WHERE g.entity_in = $1 AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [list]) : [];
   for (const r of rows) { const n = readOf(r.value); if (n !== null) now.set(low(r.born), n); }
   const without = [...asked.keys()].filter(h => !now.has(h));
-  if (without.length) {                                        // the last the ledger ever had for one that has none today
+  if (without.length) {                                        // the last Mench ever had for one that has none today
     const ids = await born.idsOf(q, without), handleOf = new Map(without.filter(h => ids[h]).map(h => [ids[h], h]));
-    if (handleOf.size) for (const r of await mench.chains(q, { type: INCLUDE, entity_out: [...handleOf.keys()], alone: true, value: { match: '^\\s*[0-9]' } }, 'c.entity_out AS id, c.value', 'c.id')) {
+    if (handleOf.size) for (const r of await mench.interactions(q, { type: INCLUDE, entity_out: [...handleOf.keys()], alone: true, value: { match: '^\\s*[0-9]' } }, 'c.entity_out AS id, c.value', 'c.id')) {
       const h = handleOf.get(N(r.id)) || '', n = readOf(r.value); if (n === null) continue; if (!now.has(h)) lost.push(asked.get(h) || h); now.set(h, n); }
     const laid = new Map([...(process.env.MENCH_DEV ? held() : []), ...inTray()]); for (const h of without) if (!now.has(h)) { if (laid.has(h)) now.set(h, laid.get(h)); else missing.push(asked.get(h) || h); }
   }
   return { now, of, lost, missing };
 }
-/** Read them, or take them as they are kept: asked of the database again only once a chain changed one of them. @param {Mench.Query} q */
+/** Read them, or take them as they are kept: asked of the database again only once an interaction changed one of them. @param {Mench.Query} q */
 async function look(q) { read = await made('the numbers the site decides by', () => ask(q)); return state(); }
 const state = () => ({ asked: asked.size + lists.size, held: asked.size + lists.size - read.lost.length - read.missing.length, lost: read.lost, missing: read.missing });
 

@@ -1,6 +1,6 @@
 // Tests for Spaces: its server side (apps/5734145.js) and its page (apps/5734145.page.js). Run: node apps/5734145.test.js
 // Who is in a space and what that opens is spaces.test.js. With a scratch PostgreSQL database named in MENCH_TEST_PG, what is
-// written is written on a real ledger too.
+// written is written on a real database too.
 'use strict';
 const assert = require('assert'), { writes } = require('../tools/standin'), fs = require('fs'), path = require('path');
 const spaces = require('../spaces'), make = require('./5734145'), { CURRENCIES } = require('../ids');
@@ -19,12 +19,12 @@ const company = () => spaces.stub([
   { id: 3, handle: 'Cleaning', up: 2, hung: { id: 202, num: 1000 }, people: { 56: 'member' }, asking: [57] },
   { id: 4, handle: 'HR', up: 1, hung: { id: 203, num: 2000 }, closed: true, people: { 53: 'admin' } },
   { id: 5, handle: 'USA', people: { 54: 'admin' }, place: { id: 5, num: 0 } }], { admins: [99] });
-/* The app over a ledger that says who somebody is, keeps what is written, and knows nothing else */
+/* The app over a Mench that says who somebody is, keeps what is written, and knows nothing else */
 function app(more = {}) {
   company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907 };
   let last = 5000;
   const run = async (sql, args = []) => {
-    const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, voids: c.voids ?? null }); return ++last; }); if (wrote1) return wrote1;
+    const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, replaces: c.replaces ?? null }); return ++last; }); if (wrote1) return wrote1;
     if (/FROM mench\.entities u WHERE lower\(u\.handle\) = \$1/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
     if (/^SELECT id, handle, .* FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
     if (/SELECT name, cover, bio FROM mench\.entities/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
@@ -72,16 +72,16 @@ test('nobody in a space above does anything in a closed space, and somebody alwa
 test('whoever is added to a space and is placed in spaces under it is asked about first: how many, which, and what goes with them', async () => {
   const spread = () => spaces.stub([{ id: 1, handle: 'Ops', people: { 51: 'admin' } }, { id: 2, handle: 'Canada', up: 1, hung: { id: 201, num: 1000 }, people: { 52: 'admin', 56: 'admin' } }, { id: 3, handle: 'Cleaning', up: 2, hung: { id: 202, num: 1000 }, creator: 56, people: { 56: 'member' } },
     { id: 4, handle: 'HR', up: 1, hung: { id: 203, num: 2000 }, closed: true, people: { 53: 'admin', 56: 'member' } }, { id: 5, handle: 'USA', up: 1, hung: { id: 204, num: 3000 }, people: { 54: 'admin' } }], { admins: [99] });
-  const go = async (body, who = 'fay') => { const a = app({ paying: async ids => new Set(ids.filter(id => id === 3)) }); spread(); const r = await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'add', space: 'Ops', ...body }).catch(e => e); return [r, a.wrote.map(w => [w.type, w.from, w.to, w.value, w.voids])]; };
+  const go = async (body, who = 'fay') => { const a = app({ paying: async ids => new Set(ids.filter(id => id === 3)) }); spread(); const r = await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'add', space: 'Ops', ...body }).catch(e => e); return [r, a.wrote.map(w => [w.type, w.from, w.to, w.value, w.replaces])]; };
   const [ask, none] = await go({ member: 'dee' }); assert.deepStrictEqual([ask.ok, none, ask.name], [false, [], 'dee'], 'nothing is written until it is answered');
   assert.deepStrictEqual(ask.places.map(x => [x.handle, x.role, x.shut || false, x.pays || false]), [['Canada', 'admin', false, false], ['Cleaning', 'member', false, true], ['HR', 'member', true, false]], 'every level under it; the closed one apart, since Ops does not open it; and which has a payroll');
   assert.match(ask.ask, /dee is placed in 2 spaces under Ops/);
-  const { INCLUDE: IN, BLOCK, VOID } = require('../ids'); assert.deepStrictEqual((await go({ member: 'dee', below: 'keep' })), [{ ok: true, name: 'dee', still: undefined, out: undefined }, [[IN, 1, P.dee, spaces.ROLE.member, 4000]]], 'no: added, and their places stay');
+  const { INCLUDE: IN, BLOCK, REMOVAL } = require('../ids'); assert.deepStrictEqual((await go({ member: 'dee', below: 'keep' })), [{ ok: true, name: 'dee', still: undefined, out: undefined }, [[IN, 1, P.dee, spaces.ROLE.member, 4000]]], 'no: added, and their places stay');
   const [yes, wrote] = await go({ member: 'dee', below: 'out' }); assert.strictEqual(yes.out, 2);
-  assert.deepStrictEqual(wrote, [[IN, 1, P.dee, spaces.ROLE.member, 4000], [VOID, null, null, null, 4000], [BLOCK, 3, P.dee, null, 4000]], 'yes: out of Canada; blocked from Cleaning, which they made, or it would be theirs again; and HR is not touched');
+  assert.deepStrictEqual(wrote, [[IN, 1, P.dee, spaces.ROLE.member, 4000], [REMOVAL, null, null, null, 4000], [BLOCK, 3, P.dee, null, 4000]], 'yes: out of Canada; blocked from Cleaning, which they made, or it would be theirs again; and HR is not touched');
   assert.deepStrictEqual((await go({ member: 'uma' }))[0].places.map(x => x.handle), ['USA']); assert.strictEqual((await go({ member: 'gil' }))[0].ok, true, 'only in a closed space: there is nothing to ask'); assert.strictEqual((await go({ member: 'cal' }))[0].ok, true);
   // a place kept then, taken off later: somebody who is in the space already
-  const a = app(); spread(); spaces.held().byId.get(1).people.set(P.uma, 'member'); const [r, w] = [await a.act({ id: 1 }, { id: P.fay, handle: 'fay' }, { do: 'add', space: 'Ops', member: 'uma', role: 'member', below: 'out' }), a.wrote.map(x => [x.type, x.voids])]; assert.deepStrictEqual([r.out, w], [1, [[VOID, 4000]]], 'their place in the space itself is not written again');
+  const a = app(); spread(); spaces.held().byId.get(1).people.set(P.uma, 'member'); const [r, w] = [await a.act({ id: 1 }, { id: P.fay, handle: 'fay' }, { do: 'add', space: 'Ops', member: 'uma', role: 'member', below: 'out' }), a.wrote.map(x => [x.type, x.replaces])]; assert.deepStrictEqual([r.out, w], [1, [[REMOVAL, 4000]]], 'their place in the space itself is not written again');
 });
 // 6:21 pm: "show me who is able to access that team because they already have access to the parent team. Also, show me who doesn't have access to that team that belongs to a child team"
 test('a space shows who has access from a space above it, and who is only in a space under it and has none', async () => {
@@ -110,7 +110,7 @@ test('several spaces go together or not at all, and nobody gives a space up with
   const go = async (who, body) => { const a = app(), r = await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'move', ...body }).catch(e => e); return [r instanceof Error ? r.message : r, a.wrote]; };
   const [no, none] = await go('fay', { steps: [{ space: 'Cleaning', under: 'Ops' }, { space: 'USA', under: 'Ops' }] }); assert.match(no, /Only an administrator of USA/); assert.strictEqual(none.length, 0, 'the first was written though the second may not be');
   const [ask, kept] = await go('fay', { space: 'Canada', under: '' }); assert.deepStrictEqual([ask.ok, kept.length], [false, 0]); assert.match(ask.ask, /Canada is run by its own administrators alone. You no longer open it/, 'fay is not in Canada: at the top it is out of her hands');
-  const [yes, wrote] = await go('fay', { space: 'Canada', under: '', confirmed: true }); assert.strictEqual(yes.ok, true); assert.deepStrictEqual(wrote.map(w => [w.type, w.voids]), [[44395, 4102]], 'the one link that put it under Ops is taken back, and nothing else is written');
+  const [yes, wrote] = await go('fay', { space: 'Canada', under: '', confirmed: true }); assert.strictEqual(yes.ok, true); assert.deepStrictEqual(wrote.map(w => [w.type, w.replaces]), [[44395, 4102]], 'the one link that put it under Ops is taken back, and nothing else is written');
   // each step stands on the ones before it: two put one before the other
   const [, two] = await go('fay', { steps: [{ space: 'Cleaning', under: 'Ops', before: 'HR' }, { space: 'Canada', before: 'HR' }] }); assert.deepStrictEqual(two.map(w => [w.from, w.to, w.num]), [[1, 2, 1750], [1, 3, 1500]], 'HR stands at 2000, Canada stood at 1000: Cleaning between them, then Canada between Cleaning and HR');
 });
@@ -165,13 +165,13 @@ test('every address of Spaces asks this file, and nothing of it is left in Conne
   assert.ok(!/['"]\/api\/tasks\/(space|member)/.test(main + page), 'Tasks has an address of its own for spaces again');
 });
 
-/* On a real ledger: a company made, sorted, moved, closed and left, each step by who does it, and read again as the page is */
+/* On a real database: a company made, sorted, moved, closed and left, each step by who does it, and read again as the page is */
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
-    const IN = spaces.IN, ENTITY = 12274; await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.chains_id_seq', 50000)`);
-    const add = async (by, type, c = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [1, by, type, c.in ?? null, c.out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+    const IN = spaces.IN, ENTITY = 12274; await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.interactions_id_seq', 50000)`);
+    const add = async (by, type, c = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_replaces => $8) AS id`, [1, by, type, c.in ?? null, c.out ?? null, c.num ?? null, c.value ?? null, c.replaces ?? null]))[0].id);
     const entity = async (handle, by) => { const id = await add(by, ENTITY, { value: '@' + handle + '\n\n' + handle }); return id; };
     const L = {}; for (const h of ['Workspaces', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'PMSCompanyOf', 'PMSConnections', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'Active']) L[h.toLowerCase()] = await entity(h, 1);
     const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await entity(h, 1); who[h] = { id, handle: h }; await add(id, IN, { in: L.active, out: id }); }
@@ -241,5 +241,5 @@ async function whole(url) {
 (async () => {
   for (const [name, fn] of list) { try { await fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } }
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);
-  console.log('spaces: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a ledger)'));
+  console.log('spaces: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a Mench)'));
 })().catch(e => { console.error(e); process.exit(1); });

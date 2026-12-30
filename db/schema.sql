@@ -1,105 +1,105 @@
 -- ============================================================================
--- Mench ledger: the append-only chain and its three caches     PostgreSQL 14+ (tested on 16)
+-- Mench: the append-only list of interactions and its three caches     PostgreSQL 14+ (tested on 16)
 --
---   mench.chains     the ledger           13 columns   append-only, the only source of truth
---   mench.entities   cache of @entities    8 columns   live entities only
---   mench.intents    cache of #intents     6 columns   live intents only
---   mench.links      cache of links        9 columns   live links only
+--   mench.interactions   all that ever happened   13 columns   append-only, the only source of truth
+--   mench.entities       cache of @entities        8 columns   live entities only
+--   mench.intents        cache of #intents         6 columns   live intents only
+--   mench.links          cache of links            9 columns   live links only
 --
 -- The one secret, the site key, is not in the database: it is the setting MENCH_SITE_KEY (sitekey.js).
 --
 -- Every value is written as it reads: nothing is encrypted and nothing is hashed. The
 -- database is private to whoever runs it; it is not published, so there is nothing to prove to anyone.
 --
--- A chain is one of four things. Its slots show which, and its type has to say the same (mench.typed):
+-- An interaction is one of four things. Its slots show which, and its type has to say the same (mench.typed):
 --
---   no slots, voids set ............ a void        type 44395 (Void)
+--   no slots, replaces set ......... a removal     type 44395 (Removals)
 --   entity_in only, value '@...' ..... an entity (new, or a new version)      type 12274 (Entities)
 --   intent_in only, value '#...' ..... an intent (new, or a new version)      type 12273 (Intents)
 --   two or more slots .............. a link        a type that stands under one of the four kinds of link:
 --                                                  32292 (Follows), 31777 (Views), 13550 (Mentions), 4486 (Ideas)
---   entity_in and entity_out only, voids the entity_in's own version .... that entity merged into the other (see mench.project)
+--   entity_in and entity_out only, replaces the entity_in's own version .... that entity merged into the other (see mench.project)
 --
--- Nothing else is written, and a type is neither removed nor taken out of its kind while a chain of it stands: what stands
--- of it is voided first. What a type means, its limits and its settings are read from the type tree by the application.
+-- Nothing else is written, and a type is neither removed nor taken out of its kind while an interaction of it stands: what stands
+-- of it is removed first. What a type means, its limits and its settings are read from the type tree by the application.
 --
--- Everything is written through mench.append(), or mench.append_via() which also names the app a chain
--- was written through. The caches can be dropped and rebuilt from the ledger at any time with mench.rebuild().
+-- Everything is written through mench.append(), or mench.append_via() which also names the app an interaction
+-- was written through. The caches can be dropped and rebuilt from the interactions at any time with mench.rebuild().
 -- ============================================================================
 
 CREATE SCHEMA mench;
 
 -- ---------------------------------------------------------------------------
--- 1. THE LEDGER
+-- 1. THE INTERACTIONS
 -- ---------------------------------------------------------------------------
 -- Fixed-width columns first, so rows carry no padding.
-CREATE TABLE mench.chains (
-  id        bigint       PRIMARY KEY,      -- chainid
-  time      timestamptz  NOT NULL,         -- chaintime, now UTC to the microsecond
-  domain    bigint       NOT NULL,         -- chainuserdomain
-  creator   bigint       NOT NULL,         -- chainusercreator
-  type      bigint       NOT NULL,         -- chainusertype
-  entity_in   bigint,                        -- chainuserinput
-  entity_out  bigint,                        -- chainuseroutput
-  intent_in   bigint,                        -- chainpostinput
-  intent_out  bigint,                        -- chainpostoutput
-  num       bigint,                        -- chainkey
-  voids     bigint,                        -- chainvoid, written once on the NEW chain: the chain it replaces or cancels
-  value     text,                          -- chainvalue, the only content column, as it reads
-  app       bigint       NOT NULL DEFAULT 0,  -- chainapp: the app the chain was written through, an entity under @apps: the page or the window
-                                           -- its writer was in, or the job that ran. 0: none, or a chain older than this column
+CREATE TABLE mench.interactions (
+  id          bigint       PRIMARY KEY,        -- its number (@InteractionID)
+  time        timestamptz  NOT NULL,           -- UTC, to the microsecond
+  domain      bigint       NOT NULL,           -- the site it was made on
+  creator     bigint       NOT NULL,           -- the entity that made it
+  type        bigint       NOT NULL,           -- an entity, an intent, a removal, or the type of the link
+  entity_in   bigint,                          -- up
+  entity_out  bigint,                          -- down
+  intent_in   bigint,                          -- left
+  intent_out  bigint,                          -- right
+  num         bigint,                          -- a number it carries, such as a place in a list
+  replaces    bigint,                          -- written once, on the NEW interaction: the one it takes the place of, or takes away
+  value       text,                            -- the only content column, as it reads
+  app         bigint       NOT NULL DEFAULT 0, -- the app it was made through, an entity under @apps: the page or the window its writer
+                                               -- was in, or the job that ran. 0: none, or one older than this column
 
-  CONSTRAINT chains_shape CHECK (
-       (num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 0 AND voids IS NOT NULL)
+  CONSTRAINT interactions_shape CHECK (
+       (num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 0 AND replaces IS NOT NULL)
     OR (num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1 AND entity_in IS NOT NULL AND left(value, 1) = '@')
     OR (num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1 AND intent_in IS NOT NULL AND left(value, 1) = '#')
     OR  num_nonnulls(entity_in, entity_out, intent_in, intent_out) >= 2)
 );
-CREATE SEQUENCE mench.chains_id_seq OWNED BY mench.chains.id;
+CREATE SEQUENCE mench.interactions_id_seq OWNED BY mench.interactions.id;
 
--- The site's pages read the caches, not the ledger, so for them it carries three small partial indexes.
-CREATE INDEX chains_voids ON mench.chains (voids) WHERE voids IS NOT NULL;                                    -- what replaced or cancelled a chain
-CREATE INDEX chains_entity  ON mench.chains (entity_in, id) WHERE entity_out IS NULL AND intent_in IS NULL;           -- every version of an entity
-CREATE INDEX chains_intent  ON mench.chains (intent_in, id) WHERE entity_in IS NULL AND intent_out IS NULL;           -- every version of an intent
--- One page does read the ledger itself: /history lists every chain for administrators, newest first, narrowed as they ask.
--- A list narrowed by type, creator, domain or time is read from an index that ends with the chain id, already in order,
--- however rare or old its chains are. The four places where a chain names an entity or an intent have a plain index each:
--- those chains are gathered first and put in order after. Words are looked for in what stands today (the indexes of the caches, below), and
+-- The site's pages read the caches and not this table, so for them it carries three small partial indexes.
+CREATE INDEX interactions_replaces ON mench.interactions (replaces) WHERE replaces IS NOT NULL;                              -- what took the place of one, or took it away
+CREATE INDEX interactions_entity  ON mench.interactions (entity_in, id) WHERE entity_out IS NULL AND intent_in IS NULL;           -- every version of an entity
+CREATE INDEX interactions_intent  ON mench.interactions (intent_in, id) WHERE entity_in IS NULL AND intent_out IS NULL;           -- every version of an intent
+-- One page does read the table itself: /history lists every interaction for administrators, newest first, narrowed as they ask.
+-- A list narrowed by type, creator, domain or time is read from an index that ends with the interaction id, already in order,
+-- however rare or old its interactions are. The four places where an interaction names an entity or an intent have a plain index each:
+-- those interactions are gathered first and put in order after. Words are looked for in what stands today (the indexes of the caches, below), and
 -- not in every version there ever was. What a database lacks of all these indexes is made at the server's start (db/keep.js).
-CREATE INDEX chains_type     ON mench.chains (type, id);
-CREATE INDEX chains_creator  ON mench.chains (creator, id);
-CREATE INDEX chains_domain   ON mench.chains (domain, id);
-CREATE INDEX chains_time     ON mench.chains (time, id);
-CREATE INDEX chains_entity_in  ON mench.chains (entity_in)  WHERE entity_in  IS NOT NULL;
-CREATE INDEX chains_entity_out ON mench.chains (entity_out) WHERE entity_out IS NOT NULL;
-CREATE INDEX chains_intent_in  ON mench.chains (intent_in)  WHERE intent_in  IS NOT NULL;
-CREATE INDEX chains_intent_out ON mench.chains (intent_out) WHERE intent_out IS NOT NULL;
-CREATE INDEX chains_app      ON mench.chains (app, id) WHERE app <> 0;                                         -- the chains written through an app, in order: its views, and what was done in it
-CREATE INDEX chains_old_name ON mench.chains (lower(left(split_part(value, E'\n', 1), 130))) WHERE type IN (12273, 12274);   -- the name each chain of an entity or an intent was written under: an old handle or hashtag still leads to it
+CREATE INDEX interactions_type     ON mench.interactions (type, id);
+CREATE INDEX interactions_creator  ON mench.interactions (creator, id);
+CREATE INDEX interactions_domain   ON mench.interactions (domain, id);
+CREATE INDEX interactions_time     ON mench.interactions (time, id);
+CREATE INDEX interactions_entity_in  ON mench.interactions (entity_in)  WHERE entity_in  IS NOT NULL;
+CREATE INDEX interactions_entity_out ON mench.interactions (entity_out) WHERE entity_out IS NOT NULL;
+CREATE INDEX interactions_intent_in  ON mench.interactions (intent_in)  WHERE intent_in  IS NOT NULL;
+CREATE INDEX interactions_intent_out ON mench.interactions (intent_out) WHERE intent_out IS NOT NULL;
+CREATE INDEX interactions_app      ON mench.interactions (app, id) WHERE app <> 0;                                         -- the interactions written through an app, in order: its views, and what was done in it
+CREATE INDEX interactions_old_name ON mench.interactions (lower(left(split_part(value, E'\n', 1), 130))) WHERE type IN (12273, 12274);   -- the name each interaction of an entity or an intent was written under: an old handle or hashtag still leads to it
 
 -- Append-only. One edit is sanctioned, and it changes the value alone: blanking it (mench.takedown).
-CREATE FUNCTION mench.chains_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION mench.interactions_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'UPDATE' AND (to_jsonb(NEW) - 'value') = (to_jsonb(OLD) - 'value')
      AND NEW.value IS NULL THEN RETURN NEW; END IF;
-  RAISE EXCEPTION 'mench.chains is append-only';
+  RAISE EXCEPTION 'mench.interactions is append-only';
 END $$;
-CREATE TRIGGER chains_guard BEFORE UPDATE OR DELETE ON mench.chains FOR EACH ROW EXECUTE FUNCTION mench.chains_guard();
+CREATE TRIGGER interactions_guard BEFORE UPDATE OR DELETE ON mench.interactions FOR EACH ROW EXECUTE FUNCTION mench.interactions_guard();
 
--- A chain inserted with no word of its app has none
-CREATE FUNCTION mench.chains_app() RETURNS trigger LANGUAGE plpgsql AS $$
+-- An interaction inserted with no word of its app has none
+CREATE FUNCTION mench.interactions_app() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   NEW.app := 0;
   RETURN NEW;
 END $$;
-CREATE TRIGGER chains_app BEFORE INSERT ON mench.chains FOR EACH ROW WHEN (NEW.app IS NULL) EXECUTE FUNCTION mench.chains_app();
+CREATE TRIGGER interactions_app BEFORE INSERT ON mench.interactions FOR EACH ROW WHEN (NEW.app IS NULL) EXECUTE FUNCTION mench.interactions_app();
 
 -- ---------------------------------------------------------------------------
--- 2. THE THREE CACHES   (live rows only: a voided entity, intent or link is deleted)
+-- 2. THE THREE CACHES   (live rows only: a removed entity, intent or link is deleted)
 -- ---------------------------------------------------------------------------
 CREATE TABLE mench.entities (
-  id       bigint PRIMARY KEY,            -- the chain that created the entity
-  version  bigint NOT NULL,               -- the chain holding the current version
+  id       bigint PRIMARY KEY,            -- the interaction that created the entity
+  version  bigint NOT NULL,               -- the interaction holding the current version
   creator  bigint NOT NULL,
   handle   varchar(120),                  -- 'shervin' on Mench, or 'Instagram.shervin' for an entity of another platform
   name     text,                          -- the title line
@@ -123,7 +123,7 @@ CREATE UNIQUE INDEX intents_hashtag ON mench.intents (lower(hashtag));
 CREATE INDEX intents_creator ON mench.intents (creator, id DESC);                              -- a profile's intents, newest first
 
 CREATE TABLE mench.links (
-  id        bigint PRIMARY KEY,           -- = chains.id
+  id        bigint PRIMARY KEY,           -- = interactions.id
   type      bigint NOT NULL,
   creator   bigint NOT NULL,
   entity_in   bigint,
@@ -166,7 +166,7 @@ DO $do$ DECLARE at text; BEGIN
 END $do$;
 
 -- ---------------------------------------------------------------------------
--- 3. PROJECTION: ledger -> caches
+-- 3. PROJECTION: interactions -> caches
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION mench.bump(stats jsonb, type bigint, delta int) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN coalesce((stats ->> type::text)::bigint, 0) + delta > 0
@@ -174,7 +174,7 @@ CREATE FUNCTION mench.bump(stats jsonb, type bigint, delta int) RETURNS jsonb LA
               ELSE stats - type::text END
 $$;
 -- a link is counted on the node it points at: the entity above, the intent viewed or mentioned in, the intent replied to
-CREATE FUNCTION mench.count_link(l mench.chains, delta int) RETURNS void LANGUAGE plpgsql AS $$
+CREATE FUNCTION mench.count_link(l mench.interactions, delta int) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   IF l.intent_in IS NULL AND l.intent_out IS NULL THEN
     UPDATE mench.entities SET stats = mench.bump(stats, l.type, delta) WHERE id = l.entity_in;
@@ -185,26 +185,26 @@ BEGIN
   END IF;
 END $$;
 
--- The emails (29399) and the texts (27676) the platform before this one sent: links of these two types stand on the ledger alone, and in no
--- cache. Nobody writes one any more, and no page reads one but the history, which reads the chains
+-- The emails (29399) and the texts (27676) the platform before this one sent: links of these two types stand among the interactions alone, and in no
+-- cache. Nobody writes one any more, and no page reads one but the history, which reads the interactions
 CREATE FUNCTION mench.rests(t bigint) RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
   SELECT $1 IN (29399, 27676)
 $$;
 
-CREATE FUNCTION mench.project(c mench.chains) RETURNS void LANGUAGE plpgsql AS $$
+CREATE FUNCTION mench.project(c mench.interactions) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
-  t     mench.chains;                                   -- the chain this one voids, if any
+  t     mench.interactions;                             -- the interaction this one replaces, if any
   l     mench.links;                                    -- the link it took away, as the cache held it
   slots int := num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out);
   live  boolean := coalesce(current_setting('mench.bulk', true), '') <> 'on';
   lines text[];
   merged boolean := false;
 BEGIN
-  IF c.voids IS NOT NULL THEN
-    SELECT * INTO STRICT t FROM mench.chains WHERE id = c.voids;
+  IF c.replaces IS NOT NULL THEN
+    SELECT * INTO STRICT t FROM mench.interactions WHERE id = c.replaces;
     IF num_nonnulls(t.entity_in, t.entity_out, t.intent_in, t.intent_out) >= 2 THEN
       DELETE FROM mench.links WHERE id = t.id RETURNING * INTO l;
-      -- counted off the node it names in the cache, which a merge may have changed since the chain was written
+      -- counted off the node it names in the cache, which a merge may have changed since the interaction was written
       IF FOUND AND live THEN
         t.type := l.type; t.entity_in := l.entity_in; t.entity_out := l.entity_out; t.intent_in := l.intent_in; t.intent_out := l.intent_out;
         PERFORM mench.count_link(t, -1);
@@ -212,9 +212,9 @@ BEGIN
     ELSIF slots = 0 AND t.entity_in IS NOT NULL THEN DELETE FROM mench.entities WHERE id = t.entity_in AND version = t.id;
     ELSIF slots = 0 AND t.intent_in IS NOT NULL THEN DELETE FROM mench.intents WHERE id = t.intent_in AND version = t.id;
     -- An entity merged into another: a link from the entity to another entity, and nothing else, that
-    -- voids the entity's own version. The entity ends there, and the other one is what it was: every entity, intent and link it
-    -- wrote reads as written by the other, and every link that named it names the other. The chains keep what they said;
-    -- the caches say who it is now, and mench.rebuild() comes to the same by reading this chain in its place.
+    -- replaces the entity's own version. The entity ends there, and the other one is what it was: every entity, intent and link it
+    -- wrote reads as written by the other, and every link that named it names the other. The interactions keep what they said;
+    -- the caches say who it is now, and mench.rebuild() comes to the same by reading this interaction in its place.
     ELSIF slots = 2 AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.entity_in = t.entity_in AND c.entity_out <> c.entity_in
           AND num_nonnulls(t.entity_in, t.entity_out, t.intent_in, t.intent_out) = 1 AND t.entity_in IS NOT NULL THEN
       merged := true;
@@ -240,7 +240,7 @@ BEGIN
     INSERT INTO mench.intents (id, version, creator, hashtag, body)
     VALUES (c.intent_in, c.id, c.creator, substr(split_part(c.value, E'\n', 1), 2), nullif(substr(c.value, strpos(c.value, E'\n') + 1), c.value))
     ON CONFLICT (id) DO UPDATE SET version = excluded.version, hashtag = excluded.hashtag, body = excluded.body;
-  ELSIF slots >= 2 AND NOT merged AND NOT mench.rests(c.type) THEN      -- a merge is a record on the ledger, not a link of the caches
+  ELSIF slots >= 2 AND NOT merged AND NOT mench.rests(c.type) THEN      -- a merge is an interaction, not a link of the caches
     INSERT INTO mench.links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value)
     VALUES (c.id, c.type, c.creator, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.value);
     IF live THEN PERFORM mench.count_link(c, 1); END IF;
@@ -267,73 +267,72 @@ $$;
 CREATE FUNCTION mench.kinded(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS (SELECT 1 FROM mench.links WHERE entity_out = $1 AND entity_in IN (32292, 31777, 13550, 4486) AND type = 4230 AND intent_in IS NULL AND intent_out IS NULL)
 $$;
--- Whether a chain's type says what the chain is. The first link of a ledger is the one that places Include itself
-CREATE FUNCTION mench.typed(c mench.chains) RETURNS boolean LANGUAGE sql STABLE AS $$
+-- Whether an interaction's type says what the interaction is. The first link of a Mench is the one that places Include itself
+CREATE FUNCTION mench.typed(c mench.interactions) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT CASE num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)
     WHEN 0 THEN c.type = 44395
     WHEN 1 THEN c.type = CASE WHEN c.entity_in IS NULL THEN 12273 ELSE 12274 END
     ELSE mench.kinded(c.type) OR (c.type = 4230 AND c.entity_in = 32292 AND c.entity_out = 4230) END
 $$;
--- Whether a chain of this type stands: one that nothing voids. Looked for from the newest back, which finds one at once
+-- Whether an interaction of this type stands: one that nothing replaces or removes. Looked for from the newest back, which finds one at once
 CREATE FUNCTION mench.carried(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT EXISTS (SELECT 1 FROM (SELECT c.id FROM mench.chains c WHERE c.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id) ORDER BY c.id DESC LIMIT 1) x)
+  SELECT EXISTS (SELECT 1 FROM (SELECT c.id FROM mench.interactions c WHERE c.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id) ORDER BY c.id DESC LIMIT 1) x)
 $$;
 -- Every type that a link that stands is of, and whether it stands under one of the four kinds, as each of them has to. The
--- types are read one after the other from the index, never chain by chain
+-- types are read one after the other from the index, and not by going through the interactions
 CREATE FUNCTION mench.types_carried() RETURNS TABLE (type bigint, ok boolean) LANGUAGE sql STABLE AS $$
-  WITH RECURSIVE t AS (SELECT min(c.type) AS type FROM mench.chains c
-    UNION ALL SELECT (SELECT min(c.type) FROM mench.chains c WHERE c.type > t.type) FROM t WHERE t.type IS NOT NULL)
+  WITH RECURSIVE t AS (SELECT min(c.type) AS type FROM mench.interactions c
+    UNION ALL SELECT (SELECT min(c.type) FROM mench.interactions c WHERE c.type > t.type) FROM t WHERE t.type IS NOT NULL)
   SELECT t.type, mench.kinded(t.type) FROM t WHERE t.type NOT IN (12273, 12274, 44395) AND mench.carried(t.type)
 $$;
 
 -- New entity or intent:  append(domain, creator, type, p_value => '@handle...' or '#hashtag...')
--- Edit one:          the same, with its id in p_entity_in or p_intent_in and p_voids => its current version
+-- Edit one:          the same, with its id in p_entity_in or p_intent_in and p_replaces => its current version
 -- New link:          append(domain, creator, type, two or more slots, p_num, p_value)
--- Change a link:     the new link with p_voids => the old one
--- Remove anything:   append(domain, creator, <void type>, p_voids => the chain)
--- Replaying today's ledger: pass p_id and p_time in id order, SET mench.bulk = 'on', finish with mench.recount().
+-- Change a link:     the new link with p_replaces => the old one
+-- Remove anything:   append(domain, creator, <removal type>, p_replaces => the interaction)
+-- Replaying what Mench holds today: pass p_id and p_time in id order, SET mench.bulk = 'on', finish with mench.recount().
 --
--- Through an app:    append_via(app, domain, creator, type, ...) is every one of the above, and the chain also says which
+-- Through an app:    append_via(app, domain, creator, type, ...) is every one of the above, and the interaction also says which
 --                    app it was written through: an entity under @apps. The server sends every append this way, with the app
 --                    in hand (applayer.js). append() itself is append_via() with no app, so a caller that names none
---                    writes a chain whose app is 0. The app comes first and has a name of its own, so the build that ran
---                    before the column existed can put its twelve-place append() back without the two being confused.
+--                    writes an interaction whose app is 0.
 CREATE FUNCTION mench.append_via(
   p_app     bigint,
   p_domain  bigint, p_creator bigint, p_type bigint,
   p_entity_in bigint DEFAULT NULL, p_entity_out bigint DEFAULT NULL,
   p_intent_in bigint DEFAULT NULL, p_intent_out bigint DEFAULT NULL,
-  p_num     bigint DEFAULT NULL, p_value    text   DEFAULT NULL, p_voids bigint DEFAULT NULL,
+  p_num     bigint DEFAULT NULL, p_value    text   DEFAULT NULL, p_replaces bigint DEFAULT NULL,
   p_id      bigint DEFAULT NULL, p_time timestamptz DEFAULT NULL
 ) RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE
-  c mench.chains;
+  c mench.interactions;
 BEGIN
-  PERFORM pg_advisory_xact_lock(64167);                 -- one writer at a time, held until commit: chains are numbered in the order they are written
+  PERFORM pg_advisory_xact_lock(64167);                 -- one writer at a time, held until commit: interactions are numbered in the order they are written
 
-  c.id   := coalesce(p_id, nextval('mench.chains_id_seq'));
+  c.id   := coalesce(p_id, nextval('mench.interactions_id_seq'));
   c.time := date_trunc('microseconds', coalesce(p_time, clock_timestamp()));
   c.domain := p_domain; c.creator := p_creator; c.type := p_type;
   c.entity_in := p_entity_in; c.entity_out := p_entity_out; c.intent_in := p_intent_in; c.intent_out := p_intent_out;
-  c.num := p_num; c.voids := p_voids; c.value := p_value;
+  c.num := p_num; c.replaces := p_replaces; c.value := p_value;
   c.app := coalesce(p_app, 0);
 
   -- a new node points at itself, so nothing is ever patched after insert
-  IF num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) = 0 AND c.voids IS NULL THEN
+  IF num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) = 0 AND c.replaces IS NULL THEN
     IF left(c.value, 1) = '@' THEN c.entity_in := c.id; ELSIF left(c.value, 1) = '#' THEN c.intent_in := c.id; END IF;
   END IF;
 
-  -- everything a live chain names must exist (the first chain names itself)
+  -- everything a live interaction names must exist (the first interaction names itself)
   IF coalesce(current_setting('mench.bulk', true), '') <> 'on' THEN
     IF c.type <> c.id AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.type) THEN RAISE EXCEPTION 'type % is not an entity', c.type; END IF;
-    IF NOT mench.typed(c) THEN RAISE EXCEPTION 'type % is not one a chain like this can have', c.type USING ERRCODE = 'MT001', HINT = 'A chain writes an entity, writes an intent, voids a chain, or is a link of a type that stands under Follows, Views, Mentions or Ideas'; END IF;
+    IF NOT mench.typed(c) THEN RAISE EXCEPTION 'type % is not one an interaction like this can have', c.type USING ERRCODE = 'MT001', HINT = 'An interaction writes an entity, writes an intent, takes an earlier one away, or is a link of a type that stands under Follows, Views, Mentions or Ideas'; END IF;
     IF c.creator <> c.id AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.creator) THEN RAISE EXCEPTION 'creator % is not an entity', c.creator; END IF;
     IF c.entity_in  IS NOT NULL AND c.entity_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.entity_in)  THEN RAISE EXCEPTION 'entity % does not exist', c.entity_in;  END IF;
     IF c.entity_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.entity_out) THEN RAISE EXCEPTION 'entity % does not exist', c.entity_out; END IF;
     IF c.intent_in  IS NOT NULL AND c.intent_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.intents WHERE id = c.intent_in)  THEN RAISE EXCEPTION 'intent % does not exist', c.intent_in;  END IF;
     IF c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.intents WHERE id = c.intent_out) THEN RAISE EXCEPTION 'intent % does not exist', c.intent_out; END IF;
-    IF c.voids    IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.chains WHERE id = c.voids)   THEN RAISE EXCEPTION 'chain % does not exist', c.voids;   END IF;
-    -- the app says where a chain came from and is never a reason to refuse it: one that is not an entity is written as none
+    IF c.replaces   IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.interactions WHERE id = c.replaces)   THEN RAISE EXCEPTION 'interaction % does not exist', c.replaces; END IF;
+    -- the app says where an interaction came from and is never a reason to refuse it: one that is not an entity is written as none
     IF c.app <> 0 AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.app) THEN c.app := 0; END IF;
   END IF;
 
@@ -343,15 +342,15 @@ BEGIN
     RAISE EXCEPTION 'entity % is no type of link, and only whoever made the kinds of link adds one', c.entity_out USING ERRCODE = 'MT003', HINT = 'Say it with a type there is, and with the entity the link names';
   END IF;
 
-  INSERT INTO mench.chains SELECT c.*;
+  INSERT INTO mench.interactions SELECT c.*;
   PERFORM mench.project(c);
 
-  -- a type is not taken off the ledger, nor out of its kind, while a chain of it stands
-  IF c.voids IS NOT NULL AND coalesce(current_setting('mench.bulk', true), '') <> 'on' AND EXISTS (
-      SELECT 1 FROM mench.chains t WHERE t.id = c.voids AND t.intent_in IS NULL AND t.intent_out IS NULL AND CASE
+  -- a type is not taken off Mench, nor out of its kind, while an interaction of it stands
+  IF c.replaces IS NOT NULL AND coalesce(current_setting('mench.bulk', true), '') <> 'on' AND EXISTS (
+      SELECT 1 FROM mench.interactions t WHERE t.id = c.replaces AND t.intent_in IS NULL AND t.intent_out IS NULL AND CASE
         WHEN t.entity_out IS NULL THEN NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = t.entity_in) AND mench.carried(t.entity_in)
         ELSE t.type = 4230 AND t.entity_in IN (32292, 31777, 13550, 4486) AND NOT mench.kinded(t.entity_out) AND mench.carried(t.entity_out) END) THEN
-    RAISE EXCEPTION 'chain % holds a type that chains on the ledger carry, so it stays', c.voids USING ERRCODE = 'MT002', HINT = 'Void the chains of that type first';
+    RAISE EXCEPTION 'interaction % holds a type that others still have, so it stays', c.replaces USING ERRCODE = 'MT002', HINT = 'Take back the interactions of that type first';
   END IF;
   RETURN c.id;
 END $$;
@@ -360,28 +359,28 @@ CREATE FUNCTION mench.append(
   p_domain  bigint, p_creator bigint, p_type bigint,
   p_entity_in bigint DEFAULT NULL, p_entity_out bigint DEFAULT NULL,
   p_intent_in bigint DEFAULT NULL, p_intent_out bigint DEFAULT NULL,
-  p_num     bigint DEFAULT NULL, p_value    text   DEFAULT NULL, p_voids bigint DEFAULT NULL,
+  p_num     bigint DEFAULT NULL, p_value    text   DEFAULT NULL, p_replaces bigint DEFAULT NULL,
   p_id      bigint DEFAULT NULL, p_time timestamptz DEFAULT NULL
 ) RETURNS bigint LANGUAGE plpgsql AS $$
 BEGIN
-  RETURN mench.append_via(NULL, p_domain, p_creator, p_type, p_entity_in, p_entity_out, p_intent_in, p_intent_out, p_num, p_value, p_voids, p_id, p_time);
+  RETURN mench.append_via(NULL::bigint, p_domain, p_creator, p_type, p_entity_in, p_entity_out, p_intent_in, p_intent_out, p_num, p_value, p_replaces, p_id, p_time);
 END $$;
 
--- Remove content: a receipt chain says who took it down and why, then the value is blanked.
+-- Remove content: an interaction that is the receipt says who took it down and why, then the value is blanked.
 -- A live entity or intent keeps its name: an emptied version is appended first.
-CREATE FUNCTION mench.takedown(p_chain bigint, p_creator bigint, p_type bigint, p_reason text DEFAULT NULL)
+CREATE FUNCTION mench.takedown(p_interaction bigint, p_creator bigint, p_type bigint, p_reason text DEFAULT NULL)
 RETURNS bigint LANGUAGE plpgsql AS $$
-DECLARE t mench.chains; receipt bigint;
+DECLARE t mench.interactions; receipt bigint;
 BEGIN
-  SELECT * INTO STRICT t FROM mench.chains WHERE id = p_chain;
+  SELECT * INTO STRICT t FROM mench.interactions WHERE id = p_interaction;
   IF t.value IS NULL THEN RETURN NULL; END IF;
   IF EXISTS (SELECT 1 FROM mench.intents WHERE version = t.id) THEN
-    PERFORM mench.append(t.domain, t.creator, t.type, p_intent_in => t.intent_in, p_voids => t.id, p_value => split_part(t.value, E'\n', 1));
+    PERFORM mench.append(t.domain, t.creator, t.type, p_intent_in => t.intent_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
   ELSIF EXISTS (SELECT 1 FROM mench.entities WHERE version = t.id) THEN
-    PERFORM mench.append(t.domain, t.creator, t.type, p_entity_in => t.entity_in, p_voids => t.id, p_value => split_part(t.value, E'\n', 1));
+    PERFORM mench.append(t.domain, t.creator, t.type, p_entity_in => t.entity_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
   END IF;
-  receipt := mench.append(t.domain, p_creator, p_type, p_voids => t.id, p_value => p_reason);
-  UPDATE mench.chains SET value = NULL WHERE id = t.id;
+  receipt := mench.append(t.domain, p_creator, p_type, p_replaces => t.id, p_value => p_reason);
+  UPDATE mench.interactions SET value = NULL WHERE id = t.id;
   RETURN receipt;
 END $$;
 
@@ -401,56 +400,50 @@ RETURNS TABLE (id bigint, parent bigint, depth int, num bigint) LANGUAGE sql STA
   SELECT id, parent, depth, num FROM t
 $$;
 
--- The ledger as a person reads it. Ids are the names of things and never change, so they have gaps:
--- position counts every chain from 1.
-CREATE VIEW mench.ledger AS
-  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, entity_in, entity_out, intent_in, intent_out, num, voids, value, app
-    FROM mench.chains;
-
 -- ---------------------------------------------------------------------------
--- 6. THE CACHES, FROM THE LEDGER ALONE
+-- 6. THE CACHES, FROM THE INTERACTIONS ALONE
 -- ---------------------------------------------------------------------------
--- What the three caches hold when they are made of nothing but the chains: three temporary tables, now_entities, now_intents and
--- now_links. It comes to what mench.project() comes to chain by chain, but reads the ledger all at once. So a handle that
+-- What the three caches hold when they are made of nothing but the interactions: three temporary tables, now_entities, now_intents and
+-- now_links. It comes to what mench.project() comes to one after the other, but reads them all at once. So a handle that
 -- two entities held for a while, as the earlier platform allowed, is no trouble: only who holds it at the end counts.
 CREATE FUNCTION mench.replay() RETURNS void LANGUAGE plpgsql SET work_mem = '256MB' AS $$
 BEGIN
   DROP TABLE IF EXISTS now_merges, now_nodes, now_links, now_entities, now_intents;
-  -- each merge, and who that entity is today, should the other have been merged too. It holds for the chains between the merge
+  -- each merge, and who that entity is today, should the other have been merged too. It holds for the interactions between the merge
   -- of that entity before it (since) and itself
   CREATE TEMP TABLE now_merges ON COMMIT DROP AS
   WITH RECURSIVE m AS (
     SELECT c.id, c.entity_in AS was, c.entity_out AS other, coalesce(lag(c.id) OVER (PARTITION BY c.entity_in ORDER BY c.id), 0) AS since
-      FROM mench.chains c JOIN mench.chains t ON t.id = c.voids
-     WHERE c.voids IS NOT NULL AND c.entity_in IS NOT NULL AND c.entity_out <> c.entity_in AND c.intent_in IS NULL AND c.intent_out IS NULL
+      FROM mench.interactions c JOIN mench.interactions t ON t.id = c.replaces
+     WHERE c.replaces IS NOT NULL AND c.entity_in IS NOT NULL AND c.entity_out <> c.entity_in AND c.intent_in IS NULL AND c.intent_out IS NULL
        AND t.entity_in = c.entity_in AND num_nonnulls(t.entity_out, t.intent_in, t.intent_out) = 0),
   w AS (SELECT id, was, since, other AS now, id AS at FROM m
         UNION ALL SELECT w.id, w.was, w.since, n.other, n.id FROM w JOIN m n ON n.was = w.now AND n.since < w.at AND n.id > w.at)
   SELECT DISTINCT ON (id) id, was, since, now FROM w ORDER BY id, at DESC;
 
   -- each entity and intent that stands: its last version, and the first of its present life, whose creator is its own. A life
-  -- ends where the version that stood then was voided, or where the entity was merged
+  -- ends where the version that stood then was removed, or where the entity was merged
   CREATE TEMP TABLE now_nodes ON COMMIT DROP AS
   WITH v AS (SELECT id, coalesce(entity_in, intent_in) AS node, entity_in IS NOT NULL AS is_entity, creator, lead(id) OVER (PARTITION BY coalesce(entity_in, intent_in) ORDER BY id) AS next
-               FROM mench.chains WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1),
-  ends AS (SELECT v.node, d.id FROM v JOIN mench.chains d ON d.voids = v.id AND num_nonnulls(d.entity_in, d.entity_out, d.intent_in, d.intent_out) = 0 AND (v.next IS NULL OR d.id < v.next)
+               FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1),
+  ends AS (SELECT v.node, d.id FROM v JOIN mench.interactions d ON d.replaces = v.id AND num_nonnulls(d.entity_in, d.entity_out, d.intent_in, d.intent_out) = 0 AND (v.next IS NULL OR d.id < v.next)
            UNION ALL SELECT was, id FROM now_merges),
   stands AS (SELECT l.node, l.is_entity, l.id AS version, coalesce(max(e.id), 0) AS after FROM v l LEFT JOIN ends e ON e.node = l.node WHERE l.next IS NULL GROUP BY 1, 2, 3 HAVING coalesce(max(e.id), 0) < l.id)
   SELECT DISTINCT ON (s.node) s.node, s.is_entity, s.version, v.id AS born, v.creator FROM stands s JOIN v ON v.node = s.node AND v.id > s.after ORDER BY s.node, v.id;
 
-  -- each link nothing voids, naming whom its entities are today. A merge is a record on the ledger, not a link of the caches, and what rests is in none
+  -- each link nothing replaces or removes, naming whom its entities are today. A merge is an interaction, not a link of the caches, and what rests is in none
   CREATE TEMP TABLE now_links ON COMMIT DROP AS
   SELECT c.id, c.type, coalesce(mc.now, c.creator) AS creator, coalesce(mi.now, c.entity_in) AS entity_in, coalesce(mo.now, c.entity_out) AS entity_out, c.intent_in, c.intent_out, c.num, c.value
-    FROM mench.chains c
+    FROM mench.interactions c
     LEFT JOIN now_merges mc ON mc.was = c.creator  AND c.id < mc.id AND c.id > mc.since
     LEFT JOIN now_merges mi ON mi.was = c.entity_in  AND c.id < mi.id AND c.id > mi.since
     LEFT JOIN now_merges mo ON mo.was = c.entity_out AND c.id < mo.id AND c.id > mo.since
    WHERE num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) >= 2 AND NOT mench.rests(c.type)
-     AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id) AND NOT EXISTS (SELECT 1 FROM now_merges m WHERE m.id = c.id);
+     AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id) AND NOT EXISTS (SELECT 1 FROM now_merges m WHERE m.id = c.id);
 
   CREATE TEMP TABLE now_entities ON COMMIT DROP AS
   SELECT n.node AS id, n.version, coalesce(m.now, n.creator) AS creator, substr(l.lines[1], 2) AS handle, l.lines[3] AS name, l.lines[2] AS cover, nullif(array_to_string(l.lines[4:], E'\n'), '') AS bio, coalesce(s.stats, '{}') AS stats
-    FROM now_nodes n JOIN mench.chains c ON c.id = n.version CROSS JOIN LATERAL (SELECT string_to_array(c.value, E'\n') AS lines) l
+    FROM now_nodes n JOIN mench.interactions c ON c.id = n.version CROSS JOIN LATERAL (SELECT string_to_array(c.value, E'\n') AS lines) l
     LEFT JOIN now_merges m ON m.was = n.creator AND n.born < m.id AND n.born > m.since
     LEFT JOIN (SELECT node, jsonb_object_agg(type::text, k) AS stats FROM (
         SELECT entity_in AS node, type, count(*) AS k FROM now_links WHERE intent_in IS NULL AND intent_out IS NULL GROUP BY 1, 2) x GROUP BY 1) s ON s.node = n.node
@@ -458,7 +451,7 @@ BEGIN
 
   CREATE TEMP TABLE now_intents ON COMMIT DROP AS
   SELECT n.node AS id, n.version, coalesce(m.now, n.creator) AS creator, substr(split_part(c.value, E'\n', 1), 2) AS hashtag, nullif(substr(c.value, strpos(c.value, E'\n') + 1), c.value) AS body, coalesce(s.stats, '{}') AS stats
-    FROM now_nodes n JOIN mench.chains c ON c.id = n.version
+    FROM now_nodes n JOIN mench.interactions c ON c.id = n.version
     LEFT JOIN now_merges m ON m.was = n.creator AND n.born < m.id AND n.born > m.since
     LEFT JOIN (SELECT node, jsonb_object_agg(type::text, k) AS stats FROM (
         SELECT CASE WHEN entity_in IS NULL AND entity_out IS NULL THEN intent_out ELSE coalesce(intent_in, intent_out) END AS node, type, count(*) AS k
@@ -466,9 +459,9 @@ BEGIN
    WHERE NOT n.is_entity;
 END $$;
 
--- Whether the caches hold what the ledger alone says. It changes nothing. Asked in a transaction that is REPEATABLE READ it
--- reads one moment of the ledger, and nobody waits for it. For each cache: how many rows it holds, how many are the same in
--- the replay, how many the cache lacks, how many it has that the ledger does not say, and how many differ; then the counters.
+-- Whether the caches hold what the interactions alone say. It changes nothing. Asked in a transaction that is REPEATABLE READ it
+-- reads one moment of Mench, and nobody waits for it. For each cache: how many rows it holds, how many are the same in
+-- the replay, how many the cache lacks, how many it has that the interactions do not say, and how many differ; then the counters.
 CREATE FUNCTION mench.compare() RETURNS TABLE (cache text, held bigint, same bigint, lacks bigint, extra bigint, differ bigint) LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM mench.replay();
@@ -487,7 +480,7 @@ BEGIN
   RETURN QUERY SELECT 'types of links', count(*), count(*) FILTER (WHERE x.ok), 0::bigint, count(*) FILTER (WHERE NOT x.ok), 0::bigint FROM mench.types_carried() x;
 END $$;
 
--- Empty the three caches and fill them from the ledger alone. Nothing is written or read meanwhile.
+-- Empty the three caches and fill them from the interactions alone. Nothing is written or read meanwhile.
 CREATE FUNCTION mench.rebuild() RETURNS bigint LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM pg_advisory_xact_lock(64167);
@@ -496,12 +489,12 @@ BEGIN
   INSERT INTO mench.entities (id, version, creator, handle, name, cover, bio, stats) SELECT id, version, creator, handle, name, cover, bio, stats FROM now_entities ORDER BY id;
   INSERT INTO mench.intents (id, version, creator, hashtag, body, stats) SELECT id, version, creator, hashtag, body, stats FROM now_intents ORDER BY id;
   INSERT INTO mench.links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value) SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM now_links ORDER BY id;
-  RETURN (SELECT count(*) FROM mench.chains);
+  RETURN (SELECT count(*) FROM mench.interactions);
 END $$;
 
 -- ---------------------------------------------------------------------------
 -- 7. THE SITE KEY
 -- ---------------------------------------------------------------------------
 -- Not here. It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the
--- files of limited intents in the public file store; it protects no value on the ledger. It is the setting MENCH_SITE_KEY,
+-- files of limited intents in the public file store; it protects no value on Mench. It is the setting MENCH_SITE_KEY,
 -- outside the database, so that no change to the database can lose it and no copy of it carries it. See sitekey.js.

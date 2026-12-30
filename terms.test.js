@@ -5,12 +5,12 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const terms = require('./terms'), words = require('./words');
 let passed = 0, failed = 0;
 const test = (what, fn) => { try { fn(); passed++; } catch (e) { failed++; console.error('FAILED: ' + what + '\n ' + String(e.message).split('\n').slice(0, 14).join('\n ')); } };
-// the keys of these texts as the ledger would have them if each entity here were called this: { the handle it was born with: its name }
+// the keys of these texts as Mench would have them if each entity here were called this: { the handle it was born with: its name }
 const said = (text, names, handles = {}) => { const now = {}; for (const k of terms.keysIn(text)) { const v = terms.say(k, h => names[h], h => handles[h]); if (v !== k) now[k] = v; } return terms.fill(text, now); };
 
 test('nothing renamed: a text reads as it was written, and nothing is sent to the page', () => {
-  const t = 'Nobody else is in this {space}. {An intent} of {AI models}, {an app} and {the ledger} {}';
-  assert.strictEqual(terms.plain(t), 'Nobody else is in this space. An intent of AI models, an app and the ledger {}');
+  const t = 'Nobody else is in this {space}. {An intent} of {AI models}, {an app} and {Mench} {}';
+  assert.strictEqual(terms.plain(t), 'Nobody else is in this space. An intent of AI models, an app and Mench {}');
   for (const [k, born] of [['space', 'Spaces'], ['a space', 'Spaces'], ['Spaces', 'Spaces'], ['AI model', 'AI Models'], ['models', 'AI Models'], ['an app', 'Apps']]) assert.strictEqual(terms.say(k, () => born), k);
 });
 test('one entity renamed: one and several, small and capital, with the article the new word needs', () => {

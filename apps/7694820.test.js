@@ -1,5 +1,5 @@
 // Knowledge (apps/7694820.js, apps/7694820.browser.js): a file's words read by fixed rules, the rules that need no
-// ledger, a web address read through a stand-in for the network, and that it is wired where it must be.
+// database, a web address read through a stand-in for the network, and that it is wired where it must be.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const K = require('./7694820.browser.js'), lib = require('./7663199.browser.js'), S = require('./7694820'), outbound = require('../outbound');
@@ -175,7 +175,7 @@ test('a path and its mark as the value of a reference, and which documents are m
   const intent = R.intentText({ title: '# Uses @x', only: 7, refs: ['@5'], leads: [9], words: '#Rules @Shervin' }).split('\n'); assert.deepStrictEqual(intent.slice(1, 5), [';@7', '@5', '#9', '']); assert.ok(!/[@#](?=[A-Za-z0-9])/.test(intent[0] + intent[5]));
   assert.strictEqual(R.saying('A title\n;@7\n@5\n\nWords.'), R.saying('A title\n;@7\n\nWords.\n@4321'), 'a reference alone on a line is not what it says');
 });
-// On a real ledger, with a repository, a connection and the writing of an intent stood in for
+// On a real database, with a repository, a connection and the writing of an intent stood in for
 async function whole(url) {
   const { Pool } = require('pg'), born = require('../born'), pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}; class Say extends Error {}
   try {
@@ -186,9 +186,9 @@ async function whole(url) {
     await link(U.Hub, 4230, { ui: U.PMSRepositories, uo: U.Repo, v: '99\nabc' }); for (const [f, v] of [['PMSTitle', 'ask/web'], ['PMSBranch', 'main'], ['PMSVisibility', 'Private']]) await link(U.Hub, 4230, { ui: U[f], uo: U.Repo, v });
     // an intent written: its lines that reference become links, as publish.js makes them
     let intents = 0; const writeOne = async (run, { me, text, edit, hashtag }) => { const [was] = edit ? await run('SELECT version, hashtag, creator FROM mench.intents WHERE id = $1', [edit]) : []; assert.ok(!was || N(was.creator) === me.id, 'an intent is written again by whoever wrote it'); intents++;
-      const add = async (c, p) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`, [U.MENCH, me.id, c.type, c.ui || null, p || null, c.po || null, c.num || null, c.v || null, c.voids || null]))[0].id);
-      const tag = was ? was.hashtag : hashtag || 'S' + intents, id = await add({ type: 12273, v: '#' + tag + '\n' + text, voids: was ? was.version : null }, edit), intent = edit || id; let num = 0;
-      if (edit) for (const l of await run('SELECT id FROM mench.links WHERE intent_in = $1', [intent])) await add({ type: 44395, voids: l.id });
+      const add = async (c, p) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_replaces => $9) AS id`, [U.MENCH, me.id, c.type, c.ui || null, p || null, c.po || null, c.num || null, c.v || null, c.replaces || null]))[0].id);
+      const tag = was ? was.hashtag : hashtag || 'S' + intents, id = await add({ type: 12273, v: '#' + tag + '\n' + text, replaces: was ? was.version : null }, edit), intent = edit || id; let num = 0;
+      if (edit) for (const l of await run('SELECT id FROM mench.links WHERE intent_in = $1', [intent])) await add({ type: 44395, replaces: l.id });
       for (const l of text.split('\n')) { const m = /^(;?)([@#])(\d+)(?: (.+))?$/.exec(l); if (m) await add({ type: m[2] === '#' ? 4228 : m[1] ? 27984 : 31835, ui: m[2] === '@' ? m[3] : null, po: m[2] === '#' ? m[3] : null, num: ++num, v: m[4] }, intent); }
       return { id: intent, hashtag: tag, limited: /^;@\d+$/m.test(text) || undefined }; };
     let at = 1, asked = [], fails = 0, reach = true; const files = new Map([['README.md', '# Web\n\nWhat it is.'], ['docs/long.md', '# Long\n\n' + ['One', 'Two', 'Three'].map(h => '## ' + h + '\n\n' + (h + ' is said here at some length. ').repeat(40)).join('\n\n')], ['docs/old.md', '# Old\n\nIt goes.'], ['app.js', 'x()']]), sha = t => require('crypto').createHash('sha1').update(t).digest('hex');
@@ -223,5 +223,5 @@ async function whole(url) {
     assert.ok((await all()).some(x => /Three at the most/.test(x.body))); await link(U.Drive, 4230, { ui: U.PMSTitle, uo: U.Handbook, v: 'Manual' }); t += 300000; await k.follow(site); [r] = await k.roots(await known()); assert.deepStrictEqual([r.name, r.mark === R.NONE, (await k.said(r)).files], ['Manual/Rules/', false, 1], 'by its new name, in the same folder of it'); passed++;
   } finally { born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
-(async () => { for (const t of tests) await t(); if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: a repository on a real ledger\n', e); process.exitCode = 1; });
+(async () => { for (const t of tests) await t(); if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: a repository on a real database\n', e); process.exitCode = 1; });
   if (!process.exitCode) console.log('knowledge: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database for a repository kept in step)')); })();

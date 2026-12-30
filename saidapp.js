@@ -1,11 +1,11 @@
-// An app that has no code of its own: what its page shows is said by an intent on the ledger. What Mench is, in full: https://mench.com/about
+// An app that has no code of its own: what its page shows is said by an intent on Mench. What Mench is, in full: https://mench.com/about
 'use strict';
 /* An intent that references @AppPage, with an app on the same line, says what the page of that app shows. Each line of it that opens with one of the entities under @AppPage is a part of the page:
 
      @AppPage @OrderSupply            the app: an entity that stands under @apps, which gives the page its name, its picture and its address
      @AppForm #SupplyOrderForm        a form: a tree of intents, each asking what it references asks. What a member fills in there becomes one intent of theirs
      @AppLists @Repair                what it lists: the intents that reference this. Left out, it lists what was written with its form
-     @AppColumns #AStep Home, @X      what is said of each line: what was given at a step of the form, what the line says of an entity, who wrote it (@ChainUserCreator) and when (@ChainTime).
+     @AppColumns #AStep Home, @X      what is said of each line: what was given at a step of the form, what the line says of an entity, who wrote it (@InteractionCreator) and when (@InteractionTime).
                                       The words after one are what its column is called. What is said of an entity is the value after it; or those under it that the line references; or, of a list of
                                       states (@TaskStatus), the one the line is in; or, of the link that gives a task to somebody (given.js), whoever it is given to
                                       A line opens with what was given at the first step of the form, where that is its first column, and otherwise with its title
@@ -47,10 +47,10 @@
    Where it is a task (@AppAdds @todo), what was written in at the first step of words that is @Required says what is to be done, in the member's own words: the title is <what was picked>: <its first line>, and the rest stands
    under it. What was answered at a step of the form is no step of the task, to be checked off (asked). It lists what is still open, and what is closed (@CompletedTasks) only where that is asked for; the number beside the
    app counts what is open. Such an app is a tab of Operations: its page lists, and its form stands in a window, opened there or from a task about a home. */
-const mench = require('./ledger');
+const mench = require('./interactions');
 const { may } = require('./rights');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const Mench = require('./engine/mench.js'), spaces = require('./spaces'), zones = require('./zones'), entities = require('./entities'), { clean } = require('./apps/44328'), { inDays } = require('./workflow'), { LEADS, UNDER } = require('./ledgerorder'), gives = require('./given');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
+const Mench = require('./engine/mench.js'), spaces = require('./spaces'), zones = require('./zones'), entities = require('./entities'), { clean } = require('./apps/44328'), { inDays } = require('./workflow'), { LEADS, UNDER } = require('./listorder'), gives = require('./given');
 const ID = require('./ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('./listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
 const SHOWS = require('./numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm' });
 const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes' };      // what a line says, by the handle its first entity was born with
@@ -69,9 +69,9 @@ function titled(v) {
   const lines = String(v || '').split('\n').map(inert).filter(Boolean), [top = '', ...rest] = lines; if (top.length <= LONG) return { title: top, rest };
   const cut = top.slice(0, LONG - 10), at = cut.lastIndexOf(' '); return { title: (at > 40 ? cut.slice(0, at) : cut).replace(/[\s,;:.\-]+$/, '') + '…', rest: lines };
 }
-// an intent's words without the lines that only reference (what it asks, what that is added to, where it leads, who reads it): those the ledger says it references, with a mark before them or without
+// an intent's words without the lines that only reference (what it asks, what that is added to, where it leads, who reads it): those Mench says it references, with a mark before them or without
 const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).split(' ')[0].toLowerCase())); return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].replace(/^[^@#A-Za-z0-9]{1,2}(?=[@#])/, '').toLowerCase())).join('\n').trim(); };
-/** What an intent says of an app's page, from its words as the ledger keeps them (references by number): { app, form, lists, columns, buttons, adds, goes, words }, each thing it names { sign, id, mark, words }
+/** What an intent says of an app's page, from its words as Mench keeps them (references by number): { app, form, lists, columns, buttons, adds, goes, words }, each thing it names { sign, id, mark, words }
     @param {any} body @param {Map<number, string>} parts an entity's number → what its line says */
 function readPage(body, parts) {
   const out = { app: 0, form: 0, lists: [], columns: [], buttons: [], adds: [], goes: [], words: '' }, words = [];
@@ -84,7 +84,7 @@ function readPage(body, parts) {
   }
   out.words = words.join('\n').trim(); return out;
 }
-/** What was given at each step of a form, from the words of a line as the ledger keeps them: an intent's number → what stands after it, where it opens a line. (An entity keeps what is said of it on its
+/** What was given at each step of a form, from the words of a line as Mench keeps them: an intent's number → what stands after it, where it opens a line. (An entity keeps what is said of it on its
     link; after an intent it is only words) @param {any} body */
 function givenOf(body) {
   const out = new Map(); for (const ln of Mench.tokenize(String(body || ''))) { const s = ln.segs.find(x => x.ref || (x.text || '').trim()); if (s && s.ref && s.sign === '#' && !s.prefix && !out.has(N(s.name))) out.set(N(s.name), ln.raw.slice(s.start + 1 + s.name.length).trim()); }
@@ -114,7 +114,7 @@ const ASKED = new Set(['pick', 'picks', 'counts', 'choice', 'several', 'number',
 module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, byWhom, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
-  /* ---------- the apps that are said on the ledger ---------- */
+  /* ---------- the apps that are said on Mench ---------- */
   // Read again a few seconds after it was, behind whoever asks: `now` is what is known of them at once, by the handle each app's entity was born with
   const held = { at: 0, all: new Map(), pages: [], text: '', run: null }, forms = new Map();
   async function look(fresh = false) {
@@ -128,7 +128,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
       const limits = new Map(); for (const l of pages.length ? await mench.links(q, { type: LIMITS, intent_in: pages.map(p => p.id) }, 'intent_in, entity_in, type') : []) limits.set(N(l.intent_in), [...(limits.get(N(l.intent_in)) || []), { id: N(l.entity_in), any: N(l.type) === ID.INCLUDES_ANY }]);
       for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, limits: limits.get(p.id) || null }); }
       const text = JSON.stringify([...out].map(([b, d]) => [b, d.app.handle])); Object.assign(held, { at: Date.now(), all: out, pages: ids });      // (pages: every intent that says a page, one that no longer counts too)
-      if (text !== held.text) { const first = !held.text; held.text = text; if (!first) moved(); log('[apps] said on the ledger: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
+      if (text !== held.text) { const first = !held.text; held.text = text; if (!first) moved(); log('[apps] said on Mench: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
       return out;
     })().finally(() => { held.run = null; });
   }
@@ -190,12 +190,12 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
       given: { lim: LIMITS, me: me ? me.id : 0, mention: MENTION, next: NEXT, by, steps, before: 0, ...(more.given || {}) } }; };
   // Its columns, each with what it is called and how it is read
   async function columnsOf(d, f, me) {
-    const work = givesWork(d, await at()), says = work && f ? f.steps.find(s => s.kind === 'text' && s.need) : null, want = d.columns.length ? d.columns : [{ sign: '@', id: ID.CHAIN_CREATOR, words: '' }, { sign: '@', id: ID.CHAIN_TIME, words: '' }], t = await pub.types(q), of$ = sign => want.filter(c => c.sign === sign).map(c => c.id), named = await pub.lookup(q, of$('#').map(id => '#' + id), of$('@')), kids = await entities.lists(q, of$('@')), out = [];
+    const work = givesWork(d, await at()), says = work && f ? f.steps.find(s => s.kind === 'text' && s.need) : null, want = d.columns.length ? d.columns : [{ sign: '@', id: ID.INTERACTION_CREATOR, words: '' }, { sign: '@', id: ID.INTERACTION_TIME, words: '' }], t = await pub.types(q), of$ = sign => want.filter(c => c.sign === sign).map(c => c.id), named = await pub.lookup(q, of$('#').map(id => '#' + id), of$('@')), kids = await entities.lists(q, of$('@')), out = [];
     const below = [...new Set([...kids.values()].flat().map(x => x.id))], lists = new Set((below.length ? await q(`SELECT x.id FROM unnest($1::bigint[]) AS x(id) WHERE EXISTS (SELECT 1 FROM mench.links l WHERE ${onList('l', 'x.id')} AND l.intent_in IS NOT NULL)`, [below]) : []).map(r => N(r.id)));      // the states among them: lists that intents stand on
     const es = new Map((await mench.entities(q, { id: of$('@') }, "id, coalesce(nullif(name, ''), handle) AS name")).map(u => [N(u.id), u]));
     for (const c of want) {
-      const s = c.sign === '#' && f ? f.steps.find(x => x.id === c.id) : null, tag = c.sign === '#' ? named.pn.get(c.id) : '', u = es.get(c.id); if (!s && !tag && !u) continue;      // (what is gone from the ledger is no column any more)
-      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? ['intro', 'words', 'counts'].includes(s.kind) ? 'sum' : s.kind === 'pick' || s.kind === 'picks' ? 'entity' : s.options ? 'choice' : s === says ? 'title' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : gives.TYPES().includes(c.id) ? 'given' : t.byId.has(c.id) ? 'linked' : under.some(id => lists.has(id)) ? 'state' : under.length ? 'entity' : 'said';
+      const s = c.sign === '#' && f ? f.steps.find(x => x.id === c.id) : null, tag = c.sign === '#' ? named.pn.get(c.id) : '', u = es.get(c.id); if (!s && !tag && !u) continue;      // (what is gone from Mench is no column any more)
+      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? ['intro', 'words', 'counts'].includes(s.kind) ? 'sum' : s.kind === 'pick' || s.kind === 'picks' ? 'entity' : s.options ? 'choice' : s === says ? 'title' : s.kind : 'given') : c.id === ID.INTERACTION_TIME ? 'time' : c.id === ID.INTERACTION_CREATOR ? 'by' : gives.TYPES().includes(c.id) ? 'given' : t.byId.has(c.id) ? 'linked' : under.some(id => lists.has(id)) ? 'state' : under.length ? 'entity' : 'said';
       out.push({ ...c, key: c.sign + c.id, step: s, how, under, states: how === 'state' ? kids.get(c.id) : undefined, name: c.words || (s ? s.title : u ? u.name : tag ? '#' + tag : '') });
     }
     if (!out.length || !out[0].step) out.unshift({ sign: '', id: 0, words: '', key: 'title', step: null, how: 'title', under: [], name: Sx('SayTitle', "Title") });      // a line opens with what was given at the first step of its form, and otherwise with its title

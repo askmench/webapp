@@ -1,8 +1,8 @@
 // @ts-check
-// What the server says in its own words, as entities on the ledger (see words.js).
+// What the server says in its own words, as entities on Mench (see words.js).
 //
 // The rule: the site invents no names. A text the server writes itself, a refusal, a note under a report, a line of
-// an email, is an entity on the ledger like every text of the page: born with that text as its name, written by the
+// an email, is an entity on Mench like every text of the page: born with that text as its name, written by the
 // site, listed under @Words by the part of the site that says it. Rename it there and the server says the new words,
 // with no deploy.
 //
@@ -17,10 +17,10 @@
 // What Mench calls a thing stands in braces, "Nobody else is in this {space}", and is said as its own entity is called today
 // (terms.js).
 //
-// The server reads the ledger for the texts that were renamed, and for the terms (server.js, saidNow and meantNow), and tells
-// this file, whenever the ledger moves. Until it has, and for every text nobody renamed, a text is said as the source has it. A call must be
+// The server reads Mench for the texts that were renamed, and for the terms (server.js, saidNow and meantNow), and tells
+// this file, whenever Mench moves. Until it has, and for every text nobody renamed, a text is said as the source has it. A call must be
 // made when the text is needed, not once when a file is loaded: a text kept in a table from the start would never
-// follow the ledger. tools/words.js says so when it finds one.
+// follow Mench. tools/words.js says so when it finds one.
 'use strict';
 
 const terms = require('./terms');
@@ -28,10 +28,10 @@ const terms = require('./terms');
 let SAID = Object.create(null);                               // the handle of a text's entity → what it says now, for the texts that were renamed
 let MEANT = Object.create(null);                              // what stands in braces → what its entity is called now, for those called something else than the text has it
 
-// The text as the ledger has it today, its values where its {} stand. A value with no place left is left out, and a
+// The text as Mench has it today, its values where its {} stand. A value with no place left is left out, and a
 // place with no value stays empty, as on the page.
 /**
- * @param {string} handle the handle of the text's entity on the ledger ('' until tools/words.js --fix has named it)
+ * @param {string} handle the handle of the text's entity on Mench ('' until tools/words.js --fix has named it)
  * @param {string} text the text as the source has it, each {} a place for a value
  * @param {...any} values what stands in the places, in their order
  * @returns {string}
@@ -41,12 +41,12 @@ function Sx(handle, text, ...values) {
   let i = 0;
   return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < values.length ? String(values[i++]) : '');
 }
-// What the ledger says today: { handle: text } for the texts whose entity says something else than the source.
+// What Mench says today: { handle: text } for the texts whose entity says something else than the source.
 Sx.told = said => { const next = Object.create(null); for (const [handle, text] of Object.entries(said || {})) if (typeof text === 'string' && text) next[handle] = text; SAID = next; };
 Sx.changed = () => Object.keys(SAID).length;
 // ...and what the terms are called: { space: 'project' }. Asked with nothing, it says what it was told.
 Sx.meant = meant => (meant ? (MEANT = Object.assign(Object.create(null), meant)) : MEANT);
-// A text that must carry something to be of any use (a sign-in code): said as the ledger has it while it still does, and
+// A text that must carry something to be of any use (a sign-in code): said as Mench has it while it still does, and
 // as it is written in the source once a renamed text has lost its place for it. Nobody is locked out by a rename.
 Sx.carrying = (said, written, ...must) => must.every(m => String(said).includes(String(m))) ? said : written;
 

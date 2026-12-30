@@ -2,7 +2,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* A line is a listing, a column something its PMS keeps of it. Which listings: the ones whose settings the member may change (settable in portfolio.js), kept by a connection whose PMS takes such a
-   change (`writes` of its adapter). What is changed goes the way every change to a PMS goes (record in apps/3900164.js): written on the ledger as its member's, sent, and read back from the PMS. Here it is
+   change (`writes` of its adapter). What is changed goes the way every change to a PMS goes (record in apps/3900164.js): written on Mench as its member's, sent, and read back from the PMS. Here it is
    only looked at, unless the member saves it (`confirmed`).
 
    The sheets are the choices of the menu @EditorParts, one shown at a time:
@@ -12,9 +12,9 @@
      Custom fields   what whoever runs it added to its PMS
 
    The last two are kinds of their own at a connection, with a None, Read, or Read and write each: its custom fields, its amenities and its tags. */
-const mench = require('../ledger');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE } = require('../ids'), { UNDER, names } = require('../ledgerorder');
+const mench = require('../interactions');
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
+const { INCLUDE } = require('../ids'), { UNDER, names } = require('../listorder');
 const M = require('./3900164.pmsmodel'), { marksIn } = require('./3900164');
 const MOST = require('../numbers')({ title: 'CharactersInTheTitleOfAListing', changes: 'ListingChangesAtOnce', body: ['LargestListingChangesInMB', 1048576] });
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
@@ -29,7 +29,7 @@ module.exports = ({ q, pub, pms, portfolio, born }) => {
     const conns = await pms.editing(me), rows = got.listings.map(l => ({ ...l, c: conns.findIndex(c => l.keepers.includes(c.id)) })).filter(l => l.c >= 0);
     return { got, conns, rows };
   }
-  // The columns of Content: the fields and the choices of a listing that stand under @ListingContent, in the ledger's order; where none does, the fields these connections take a change of
+  // The columns of Content: the fields and the choices of a listing that stand under @ListingContent, in Mench's order; where none does, the fields these connections take a change of
   async function contentOf(conns) {
     const { field, choice } = await E.ids(), keys = new Map([...field, ...choice].map(([k, id]) => [N(id), k])), at = await born.idOf(q, 'ListingContent').catch(() => 0);
     const list = (at ? await mench.links(q, { entity_in: N(at), type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l')) : []).map(r => ({ id: N(r.id), key: keys.get(N(r.id)) })).filter(f => f.key);
@@ -47,7 +47,7 @@ module.exports = ({ q, pub, pms, portfolio, born }) => {
     return { fields, held };
   }
 
-  /* What the tab shows of one sheet: the connections (`perm` what each may do with a kind, `can` the kinds the member changes here); the columns, each with its kind (`p`), Content in the order of the ledger, and a custom field, an
+  /* What the tab shows of one sheet: the connections (`perm` what each may do with a kind, `can` the kinds the member changes here); the columns, each with its kind (`p`), Content in the order of Mench, and a custom field, an
      amenity or a tag by how many of these listings have it; and every listing, with what it holds (`v`, by column; of the Checklist, the columns it has) where it is among those asked for (`genie`: on, off or either;
      `active`: active, inactive or either), and what of it waits to be sent, was refused, or asks which of two values stands (`w`) */
   async function page(me, { part = '', genie = '', active = '' } = {}) {

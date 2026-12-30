@@ -17,7 +17,7 @@
    that says nothing for this home is named as missing, and then no answer goes by itself. What stands in double braces in a saved reply, such as {{checkin_time}}, is a
    fact by another name: #KnowWhichFactAPlaceholderStandsFor says which. */
 'use strict';
-const mench = require('../ledger'), { made } = require('../memory');
+const mench = require('../interactions'), { made } = require('../memory');
 const Sx = require('../say');
 const { MENTION, NEXT, REPLY, INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed');
 const { parse } = require('./7704290'), { rank } = require('../context');
@@ -25,7 +25,7 @@ const N = Number, BORN = { wants: 'GuestWants', answers: 'AnswersWhatAGuestWants
 const HOLDS = require('../theirwords').of('KnowWhichFactAPlaceholderStandsFor', { which: { fact: 'a placeholder is', first: 'the first word of' } });
 const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' });
 
-/* ---------- the rules: pure, no ledger ---------- */
+/* ---------- the rules: pure: no database ---------- */
 /* The tree, in its order. rows: [{ id, tag, name, says }], in theirs; ups: [{ up, id }], which stands under which, the first word on each counts; `first`: the ids at the top
    in the order somebody led to them. [{ ...row, up (0 at the top), n (its place: '2.4'), depth }] */
 function treeOf(rows, ups, first = []) {
@@ -56,7 +56,7 @@ function filled(words, { facts, names, holds = () => null }) {
   return { how, missing };
 }
 
-/* ---------- the ledger ---------- */
+/* ---------- Mench ---------- */
 module.exports = ({ q, pub, born, skills, limits = [], byWhom, tells = async () => [], log = () => {} }) => {
   const Say = pub.Say;
   const ids = () => made('the entities of what guests want', async () => { const at = await born.idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); });
@@ -83,7 +83,7 @@ module.exports = ({ q, pub, born, skills, limits = [], byWhom, tells = async () 
   }
 
   /* ---------- the facts ---------- */
-  // the fields a skill may work with that are nobody's yet: those under @SkillFacts, [{ id, handle, name, cover, about }], in the ledger's order
+  // the fields a skill may work with that are nobody's yet: those under @SkillFacts, [{ id, handle, name, cover, about }], in Mench's order
   const fields = () => made('the facts a skill works with', async () => { const K = await ids(); if (!K.facts) return [];
     return (await mench.links(q, { with: { u: 'entity_out' }, entity_in: K.facts, type: INCLUDE, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`, 'l.num NULLS LAST, l.id')).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, about: u.about })); });
   // the handles a skill can reference a fact by, in small letters: those, and what Genie may tell a guest of a home and a stay
@@ -151,7 +151,7 @@ module.exports = ({ q, pub, born, skills, limits = [], byWhom, tells = async () 
     if (value.length > MOST.value) throw new Say(Sx('SayAFactIsCharactersAtMost27gm', "A fact is {} characters at most", MOST.value));
     const had = await mench.links(q, { type: INCLUDE, entity_in: f.id, entity_out: N(p.id), alone: true, creator: [...p.runners].map(N) }, 'l.id, l.value', 'l.id DESC');
     if (value && had[0] && had[0].value === value) return { ok: true };
-    if (value) await mench.write(q, site.id, me.id, INCLUDE, { entity_in: f.id, entity_out: N(p.id), value, voids: had.length ? N(had[0].id) : undefined }); else if (had.length) await mench.takeBack(q, site.id, me.id, had.map(l => N(l.id)));
+    if (value) await mench.write(q, site.id, me.id, INCLUDE, { entity_in: f.id, entity_out: N(p.id), value, replaces: had.length ? N(had[0].id) : undefined }); else if (had.length) await mench.takeBack(q, site.id, me.id, had.map(l => N(l.id)));
     log('[genie] member ' + me.id + ' set @' + f.handle + ' for space ' + p.id); return { ok: true };
   }
   return { tree, linked, inWords, fields, names, values, page, fits, put, fact, ids };

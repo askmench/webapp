@@ -10,9 +10,9 @@
       if (mine !== turn || !b.isConnected) return;           // the reader has moved on
       if (!u) throw new Error('no answer');
       if (u.locked) return render();                        // the reader was signed out meanwhile: the page is drawn again as it now is for them
-      const more = u.list ? u.list.more : u.more;           // an intent's list of links, or a profile's, the home feed's or the ledger's
-      const chains = Array.isArray(u.rows) && u.tip !== undefined;      // a batch of chains, on the ledger page
-      const html = chains ? await late('chainRows', u) : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.intents.map(homeCard).join('') : listOf(u);
+      const more = u.list ? u.list.more : u.more;           // an intent's list of links, or a profile's, the home feed's or Mench's
+      const interactions = Array.isArray(u.rows) && u.tip !== undefined;      // a batch of interactions, on History
+      const html = interactions ? await late('interactionRows', u) : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.intents.map(homeCard).join('') : listOf(u);
       const into = b.dataset.into && $(b.dataset.into);
       if (into) into.insertAdjacentHTML('beforeend', html); else b.parentElement.insertAdjacentHTML('beforebegin', html);
       grown = true;
@@ -45,7 +45,7 @@
         // until it has loaded: the button gone, replaced, enabled again or changed
         for (let t = 0; t < 80 && b.isConnected && (b.disabled || b.outerHTML === before); t++) await new Promise(r => setTimeout(r, 200));
         if (b.isConnected && b.outerHTML === before && !b.disabled) break;      // nothing came: left for a scroll or a press
-        grown = true;                                         // the list has grown: the ledger moving does not draw it back to its first part under the reader
+        grown = true;                                         // the list has grown: Mench moving does not draw it back to its first part under the reader
       }
     } finally { delete b.dataset.pumping; }
   }

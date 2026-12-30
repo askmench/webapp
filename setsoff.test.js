@@ -1,4 +1,4 @@
-/* What a change sets off (setsoff.js): the ledger's list decides, and nothing is written without a word about what follows. */
+/* What a change sets off (setsoff.js): Mench's list decides, and nothing is written without a word about what follows. */
 'use strict';
 const assert = require('assert'), fs = require('fs'), cp = require('child_process'), path = require('path');
 const entities = require('./entities'), setsOff = require('./setsoff');
@@ -22,8 +22,8 @@ const SILENT = {
 const ASKS = { 'server.js': 1, 'ai.js': 1, 'apps/3904406.run.js': 'a loop at its time asks the models it names', 'apps/5707369.a2aout.js': 'it is how an agent is asked' };
 
 (async () => {
-  const ledger = lists => { const was = entities.tree; entities.tree = async () => (lists ? { kids: Object.entries(lists).map(([born, kids]) => ({ born, kids: kids.map(b => ({ born: b })) })) } : null); return () => { entities.tree = was; }; };
-  const world = (lists, works) => { const errors = [], back = ledger(lists); const s = setsOff({ q: async () => [], made: (w, f) => f(), works, error: l => errors.push(l) }); return { ...s, errors, back }; };
+  const stand = lists => { const was = entities.tree; entities.tree = async () => (lists ? { kids: Object.entries(lists).map(([born, kids]) => ({ born, kids: kids.map(b => ({ born: b })) })) } : null); return () => { entities.tree = was; }; };
+  const world = (lists, works) => { const errors = [], back = stand(lists); const s = setsOff({ q: async () => [], made: (w, f) => f(), works, error: l => errors.push(l) }); return { ...s, errors, back }; };
   await test('the works of a list are done in its order, and give back what they did', async () => {
     const did = [], w = world({ whenithappens: ['second', 'first', 'unknownhere'] }, { First: { needs: ['a'], does: x => { did.push('first ' + x.a); return 1; } }, Second: { needs: [], does: () => { did.push('second'); } } });
     assert.deepStrictEqual(await w.after('WhenItHappens', { a: 7 }), { Second: undefined, First: 1 }); assert.deepStrictEqual(did, ['second', 'first 7']); w.back();
@@ -36,7 +36,7 @@ const ASKS = { 'server.js': 1, 'ai.js': 1, 'apps/3904406.run.js': 'a loop at its
     const w = world({ x: ['bad', 'good'] }, { Bad: { needs: [], does: () => { throw new Error('no answer for ann@example.com'); } }, Good: { needs: [], does: () => 'did' } });
     assert.deepStrictEqual(await w.after('X', {}), { Good: 'did' }); assert.strictEqual(w.errors.length, 1); assert.ok(!/example\.com/.test(w.errors[0])); w.back();
   });
-  await test('a ledger that cannot be read undoes nothing that was written', async () => { const w = world(null, {}); assert.deepStrictEqual(await w.after('X', {}), {}); assert.strictEqual(w.errors.length, 1); w.back(); });
+  await test('a Mench that cannot be read undoes nothing that was written', async () => { const w = world(null, {}); assert.deepStrictEqual(await w.after('X', {}), {}); assert.strictEqual(w.errors.length, 1); w.back(); });
 
   const files = cp.execSync('git ls-files "*.js"; git ls-files -o --exclude-standard "*.js"', { cwd: __dirname }).toString().trim().split('\n').filter(f => !/\.test\.js$|^(tools|page|extension|web|db)\/|\.page/.test(f) && fs.existsSync(path.join(__dirname, f)));
   const code = new Map(files.map(f => [f, fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')]));

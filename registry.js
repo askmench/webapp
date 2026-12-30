@@ -1,33 +1,33 @@
 // @ts-check
-// Writing on the ledger what the code needs and the ledger does not hold yet (tray.js): entities, and where they stand. And
+// Writing on Mench what the code needs and Mench does not hold yet (tray.js): entities, and where they stand. And
 // taking off it the texts the site says no more (words.js).
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const together = require('./together');
 const { idsOf, heard, OWNER } = require('./born');
-const { FOLLOW, ENTITY, INCLUDE, VOID, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
+const { FOLLOW, ENTITY, INCLUDE, REMOVAL, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
 const N = Number, low = h => String(h).toLowerCase();
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // an entity is read line by line, so no part of it may hold a line break
-// The handles of these that were ever written on the ledger, whatever became of who held them: none is written again. With
-// `again`, one whose entity has left the ledger is: a text of the site that is said again
-const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c${again ? ' JOIN mench.entities u ON u.id = c.entity_in' : ''} WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL`;
+// The handles of these that were ever written on Mench, whatever became of who held them: none is written again. With
+// `again`, one whose entity has left Mench is: a text of the site that is said again
+const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.interactions c${again ? ' JOIN mench.entities u ON u.id = c.entity_in' : ''} WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL`;
 // The placements of these that were ever made: the last time each was, and whether it stands now
-const EVER = `SELECT c.entity_in || ':' || c.entity_out AS k, max(c.id) AS last, bool_or(l.id IS NOT NULL) AS live FROM mench.chains c LEFT JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND c.entity_in = ANY($2::bigint[]) AND c.entity_out = ANY($3::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL GROUP BY 1`;
+const EVER = `SELECT c.entity_in || ':' || c.entity_out AS k, max(c.id) AS last, bool_or(l.id IS NOT NULL) AS live FROM mench.interactions c LEFT JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND c.entity_in = ANY($2::bigint[]) AND c.entity_out = ANY($3::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL GROUP BY 1`;
 
 /* entities   [{ handle, name, cover, bio, under: [[parent, place, value]], named }]: each written once, as `by` (the site itself where it names nobody), under those.
              `named`: the entity its name comes from (New: Intent), which it follows: a Follow whose value references @NamedAfter (listed.js)
-   links     [[parent, child, place, value, by, since]]: each placed once; in the name of the site itself where the fifth is ''. `since`: the number of a chain. Two that were
+   links     [[parent, child, place, value, by, since]]: each placed once; in the name of the site itself where the fifth is ''. `since`: the number of an interaction. Two that were
              placed before it, and taken apart, are placed again, once: for what comes back to a list it had left
    changes   [{ handle, was, now, to, from }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the entity
-             still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do. `was` ending
+             still says them: what somebody changed on Mench since stands, and once it says the new ones there is nothing to do. `was` ending
              in … is those words and all that follows them. `to`: the handle it goes by from then on, where nobody has it. The old one leads to it. A line
              with that alone gives the new handle to what still goes by the one it was born with, or by `from`
    apart     [[parent, child, type]]: two that a change of the code takes apart, where the one stands under the other still, or is tied to it by a link of that type (ids.js).
              Once: a pair that somebody parted, and placed again since, stays
-   A parent or a child is the handle an entity was born with, or an id (one this ledger does not hold is passed over, and said). A handle the ledger ever held is not written again, and
-   a placement it ever held, even one taken back since, is not made again, so what is changed on the ledger stands. Everything
-   is looked up before the ledger's one writer is locked, and nothing is locked where nothing is missing. */
+   A parent or a child is the handle an entity was born with, or an id (one this Mench does not hold is passed over, and said). A handle Mench ever held is not written again, and
+   a placement it ever held, even one taken back since, is not made again, so what is changed on Mench stands. Everything
+   is looked up before Mench's one writer is locked, and nothing is locked where nothing is missing. */
 /** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was?: string, now?: string, to?: string, from?: string }[], apart?: any[][], again?: boolean, log?: (line: string) => void }} Wanted */
 /** @param {string} text @param {{ was: string, now: string }} c */
 const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
@@ -47,7 +47,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   // sentence: where the new words stand already, the old ones among them are not said anew at every start)
   const untrue = async run => (changes.length ? await mench.entities(run, { id: changes.map(c => idOf(c.handle)).filter(Boolean) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [])
     .map(u => { const its = changes.filter(c => idOf(c.handle) === N(u.id)), now = its.find(c => c.to); return { ...u, says: /** @type {{ was: string, now: string }[]} */ (its.filter(c => c.was)).reduce(anew, u.name + '\n' + u.bio), to: now && now.to, only: !!now && !now.was && low(u.handle) === low(now.from || now.handle) }; }).filter(u => u.only || u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
-  const holding = async run => { const out = []; for (const [p, c, type = INCLUDE] of apart) { const pair = { type, entity_in: idOf(p), entity_out: idOf(c), alone: true }, now = pair.entity_in && pair.entity_out ? await mench.links(run, pair, 'id') : []; if (now.length && !(await mench.chains(run, { type: VOID, voids: (await mench.chains(run, pair, 'id')).map(x => N(x.id)) }, 'id', '', 1)).length) out.push(...now.map(x => N(x.id))); } return out; };
+  const holding = async run => { const out = []; for (const [p, c, type = INCLUDE] of apart) { const pair = { type, entity_in: idOf(p), entity_out: idOf(c), alone: true }, now = pair.entity_in && pair.entity_out ? await mench.links(run, pair, 'id') : []; if (now.length && !(await mench.interactions(run, { type: REMOVAL, replaces: (await mench.interactions(run, pair, 'id')).map(x => N(x.id)) }, 'id', '', 1)).length) out.push(...now.map(x => N(x.id))); } return out; };
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
   if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !held(there, x, idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length && !(await holding(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
@@ -67,14 +67,14 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
     const ever = await everOf(run, pairs());
     for (const x of [...later, ...placed]) {
       const p = idOf(x.p), c = idOf(x.c);
-      if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': the ledger holds no such entity');
+      if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': Mench holds no such entity');
       else if (!held(ever, x, p + ':' + c)) { await place(p, c, x.num, x.value, x.own); ever.set(p + ':' + c, { live: true }); }
     }
     for (const id of await holding(run)) made.links += await mench.takeBack(run, domain, author, id);
     const old = await untrue(run), asked = old.filter(u => u.to && low(u.to) !== low(u.handle)).map(u => u.to), taken = new Set(asked.length ? [...await mench.entities(run, { named: asked }, 'handle AS h'), ...await mench.intents(run, { named: asked }, 'hashtag AS h')].map(r => low(r.h)) : []);
     for (const u of old) {
       const handle = u.to && !(taken.has(low(u.to)) && low(u.to) !== low(u.handle)) ? u.to : u.handle; if (u.to && handle !== u.to) log('@' + u.handle + ' keeps its handle: @' + u.to + ' is taken');
-      await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + handle + '\n' + u.cover + '\n' + u.says.trim(), voids: u.version }); made.changes++;
+      await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + handle + '\n' + u.cover + '\n' + u.says.trim(), replaces: u.version }); made.changes++;
     }
   });
   for (const u of entities) heard(u.handle);
@@ -85,7 +85,7 @@ const KINDS = ['follows', 'views', 'mentions', 'ideas'], isKind = h => KINDS.inc
 const newTypes = tray => [...(tray.entities || []).flatMap(u => (u.under || []).filter(x => isKind(x[0])).map(() => u.handle)), ...[...(tray.links || []), ...(tray.his || [])].filter(x => isKind(x[0])).map(x => x[1])];
 
 /* What entities the site wrote itself are called, said anew: `texts` is [{ id, name, bio }]. A hundred at a time, so that nobody waits long for
-   the ledger's one writer. Gives how many. */
+   Mench's one writer. Gives how many. */
 /** @param {any} pool @param {{ domain: number, creator: number, by?: string, texts: { id: number, name: string, bio?: string }[] }} which */
 async function say(pool, { domain, creator, by = '', texts }) {
   const author = (by && (await idsOf(async (sql, args) => (await pool.query(sql, args)).rows, [by]))[low(by)]) || creator;
@@ -94,14 +94,14 @@ async function say(pool, { domain, creator, by = '', texts }) {
     const some = texts.slice(i, i + 100), to = new Map(some.map(t => [N(t.id), t]));
     said += await together(pool, async run => { let n = 0;
       for (const u of await mench.entities(run, { id: some.map(t => t.id) }, `id, version, handle, coalesce(cover, '') AS cover`, 'id')) { const t = to.get(N(u.id));
-        await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + u.cover + '\n' + line(t.name) + (t.bio ? '\n' + t.bio : ''), voids: u.version }); n++; }
+        await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + u.cover + '\n' + line(t.name) + (t.bio ? '\n' + t.bio : ''), replaces: u.version }); n++; }
       return n; });
   }
   return said;
 }
 
 // A write of the start that meets a database that is away (restarting, being moved to another plan) waits for it and is tried
-// again, instead of being left unwritten until the next deploy. It writes only what the ledger lacks, so nothing is written twice
+// again, instead of being left unwritten until the next deploy. It writes only what Mench lacks, so nothing is written twice
 const AWAY = ['57P01', '57P02', '57P03', '08000', '08001', '08003', '08006', 'ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT'];
 const away = e => !!e && (AWAY.includes(e.code) || /shutting down|starting up|in recovery mode|terminating connection|Connection terminated|connection timeout|ECONNREFUSED|ECONNRESET/i.test(String(e.message || '')));
 /** @param {any} pool @param {Wanted} opts */
@@ -112,9 +112,9 @@ async function write(pool, opts) {
   }
 }
 
-/* What the site says no more leaves the ledger: each entity whose handle is like `named`, that stands under `root` or under a list `root` holds,
+/* What the site says no more leaves Mench: each entity whose handle is like `named`, that stands under `root` or under a list `root` holds,
    and is none of `keep`: the texts first, then each list they leave empty. One that anything else is linked to stays; who looked at it (`views`,
-   kinds of link) does not count. A hundred at a time, so that nobody waits long for the ledger's one writer. Gives how many left. */
+   kinds of link) does not count. A hundred at a time, so that nobody waits long for Mench's one writer. Gives how many left. */
 /** @param {any} pool @param {{ domain: number, creator: number, named: string, root: number, keep: number[], views?: number[] }} which */
 async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
   const ITS = 'l.entity_in = u.id OR l.entity_out = u.id', PLACED = `l.entity_out = u.id AND l.type = ${INCLUDE} AND l.entity_in IN (SELECT id FROM lists)`;
@@ -125,7 +125,7 @@ async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
     if (!(await pool.query(FIND, [root, keep, views, named])).rows.length) return left;
     const found = await together(pool, async run => {
       const found = (await run(FIND, [root, keep, views, named]));
-      await mench.writeAll(run, domain, creator, found.flatMap(u => [...u.links, u.version]).map(id => ({ type: VOID, voids: id })));
+      await mench.writeAll(run, domain, creator, found.flatMap(u => [...u.links, u.version]).map(id => ({ type: REMOVAL, replaces: id })));
       return found;
     });
     left += found.length;

@@ -109,7 +109,7 @@
     if (part === 'attention') return list.length ? stSquares(list, part) : empty(Tx('SayNothingNeedsYou', "Nothing needs you"), Tx('SayEachConnectionYouMadeWorks2lcf', "Each {connection} you made works."));
     if (part === 'active') return whole(Hx('SayConnected', "Connected"), list.filter(stInUse)) + whole(Hx('SayInYourLeftMenu', "In your {left menu}"), list.filter(x => !stInUse(x))) || empty(Tx('SayNothingInUseYet', "Nothing in use yet"), Tx('SayConnectAnAppOrAddAViewToYourLeftMenuAndItIsH53hj', "Connect {an app}, or add {a view} to your {left menu}, and it is here."));
     const top = list.filter(x => x.featured && stOpen(x)).sort((a, b) => a.featured - b.featured), first = !top.length ? '' : stSec(esc(W('FeaturedApps')), top.length, stSquares(top, 'views'));
-    if (part === 'views') {                                  // an administrator sees where each stands: the groups are the ledger's (@AppStoreGroups), each with the first line of its description
+    if (part === 'views') {                                  // an administrator sees where each stands: the groups are Mench's (@AppStoreGroups), each with the first line of its description
       const rest = list.filter(x => !top.includes(x)), hidden = r.all.filter(x => x.hidden).length;
       return (r.admin ? '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveViewsOnlyAreHiddenBlockedFr8hgs', "{Members} see the live {views} only. {} are hidden, blocked from {}.", n(hidden), '<a class="u" href="/@' + esc(H('apps')) + '?tab=' + esc(H('Followers')) + '&type=' + r.blocks + '">@' + esc(H('apps')) + '</a>') + '</p>' : '') + first
         + (r.admin ? menuChoices('AppStoreGroups').map(e => whole(esc(e.name), rest.filter(x => x.status === e.key), { line: esc(e.about) })).join('') : whole(Hx('SayMoreViews', "More {views}"), rest));
@@ -126,13 +126,13 @@
   /* ---------- the page of a connector or a view ---------- */
   const onApp = () => route()[0] === 'apps' && !!route()[1];      // whether the page in front is one: what changes it draws it again
   const stTo = x => x.href || (x.tab ? '/' + low(x.handle) : '');      // where a view opens by itself; one that is a tab of another app has an address too, which leads to its tab
-  // Its facts, one after another as the ledger lists them (@AppFacts), each where there is something to say
+  // Its facts, one after another as Mench lists them (@AppFacts), each where there is something to say
   function stFacts(r) {
     const x = r.app, ref = (h, name) => '<a href="/@' + esc(h) + '" data-glance="@' + esc(h) + '">' + esc(name) + '</a>', view = x.does.includes('view'), to = view ? stTo(x) || (/^\//.test(x.open || '') ? x.open.replace(/\{\w+\}/g, '…') : '') : stOn(x);
     const said = { does: x.does.map(d => esc(stOne(d))).join(', '), group: r.group ? '<a href="' + esc(x.does.includes('agent') ? partUrl('apps', menuEntry('AppsTabs', 'agent')) : urlOf('pms') + '&group=' + plainly(r.group.handle)) + '">' + esc(r.group.name) + '</a>' : '', address: to ? (view && !stTo(x) ? '<span>' + esc(location.host + to) + '</span>' : '<a href="' + esc(to) + '">' + esc(location.host + to) + '</a>') : '',
       takes: !x.inputs ? '' : x.inputs === 'intent|entity' ? Hx('SayAnIntentOrAnEntity', "{An intent} or {an entity}") : x.inputs === 'intent' ? Hx('SayAnIntent', "{An intent}") : x.inputs === 'entity' ? Hx('SayAnEntity', "{An entity}") : Hx('SayAnIntentAndAnEntity', "{An intent} and {an entity}"),
       who: r.open.kind === 'power' ? Hx('SayWhoeverWasGiven7ay9', "Whoever was given {}", esc(r.open.name)) : r.open.kind === 'members' ? Hx('SayMembers', "{Members}") : Hx('SayEveryone', "Everyone"),
-      by: r.by ? ref(r.by.handle, r.by.name) : '', since: r.since ? esc(new Date(r.since).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })) : '', ledger: ref(x.handle, '@' + x.handle) };
+      by: r.by ? ref(r.by.handle, r.by.name) : '', since: r.since ? esc(new Date(r.since).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })) : '', mench: ref(x.handle, '@' + x.handle) };
     return '<dl class="apxl">' + menuChoices('AppFacts').filter(e => said[e.key]).map(e => '<div><dt>' + esc(e.name) + '</dt><dd>' + said[e.key] + '</dd></div>').join('') + '</dl>';
   }
   async function stApp(arg) {
@@ -165,7 +165,7 @@
   // a picture that does not load (a maker's icon is fetched from the maker's own address): its first letter stands in, as for an app with no picture
   document.addEventListener('error', e => { const t = e.target, at = t && t.tagName === 'IMG' && t.classList.contains('cvi') ? t.closest('.app, .apxh') : null; if (!at) return; const b = at.querySelector('b, h1'); t.outerHTML = avatar({ cover: '', name: b ? b.textContent : '' }); }, true);
   /* ---------- an app that works on an intent or an entity asks for it first ----------
-     The ledger says what each app takes (@AppInputs): an entity, an intent, both, or either. Opening such an app from its square
+     Mench says what each app takes (@AppInputs): an entity, an intent, both, or either. Opening such an app from its square
      opens this window: one search box for each thing it takes, and the app opens once each has been chosen. */
   let appShelf = new Map(), ain = { turn: 0, got: {} };
   function appEnter(x) {

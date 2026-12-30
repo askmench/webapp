@@ -1,19 +1,19 @@
 // Context (apps/7723776.js): the context of an entity and of an intent as a page shows it, and Optimize Context. (The rule itself: context.test.js.)
-// The ledger and the AI are stood in for. With a scratch PostgreSQL database named in MENCH_TEST_PG the page is read from a real ledger too.
+// Mench and the AI are stood in for. With a scratch PostgreSQL database named in MENCH_TEST_PG the page is read from a real database too.
 // Run: node apps/7723776.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const C = require('./7723776'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 require('../ai'); require('../context');                      // each names the skills it reads
-const S = require('../skills'); S.stub(); for (const id of [110, 111, 112, 113, 114]) S.put(id, 'Do this.');      // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds, and one is about each option
+const S = require('../skills'); S.stub(); for (const id of [110, 111, 112, 113, 114]) S.put(id, 'Do this.');      // what a model is told is on Mench: here each skill stands in as the bare list of what it holds, and one is about each option
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.stack); process.exitCode = 1; } })());
 class Say extends Error {}
 const WJ = '\u2060';
 
-// A ledger stood in for: a few entities and intents, answered by what each query asks
-function ledger() {
+// A Mench stood in for: a few entities and intents, answered by what each query asks
+function world() {
   const entities = { 1: { id: 1, handle: 'Shervin', name: 'Shervin' }, 2: { id: 2, handle: 'Grumo', name: 'Grumo' }, 10: { id: 10, handle: 'R201', name: 'Unit 201' }, 100: { id: 100, handle: 'Context', name: 'Context' }, 101: { id: 101, handle: 'OptimizeContext', name: 'Optimize Context' }, 110: { id: 110, handle: 'OptimizeSummarize', name: 'Summarize' } };
   const born = Object.fromEntries(Object.values(entities).map(u => [u.handle.toLowerCase(), u.id])), intents = { 501: ['DeepClean', 'Deep clean at @10 every Friday', 2], 503: ['MyNote', 'Deep clean takes four hours\n@10\n;@1', 1] };      // id: [hashtag, body, creator]
   const q = async (sql, args = []) => {
@@ -27,7 +27,7 @@ function ledger() {
 const named = (text, map) => String(text).replace(/@(\d+)/g, (m, id) => '@' + (map[id] || id));
 function app(L, over = {}) {
   const published = [], asked = [];
-  const pub = { Say, lookup: async () => null, named: t => named(t, Object.fromEntries(Object.values(L.entities).map(u => [u.id, u.handle]))), publish: async (pool, q, o) => { published.push(o); return { chains: 2 }; } };
+  const pub = { Say, lookup: async () => null, named: t => named(t, Object.fromEntries(Object.values(L.entities).map(u => [u.id, u.handle]))), publish: async (pool, q, o) => { published.push(o); return { interactions: 2 }; } };
   const ai = { readAs: async (row, me) => pub.named(row.body), resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'claude-x', handle: 'ClaudeOpus55', name: 'Claude Opus 5.5' }), modelChoices: async () => [],
     aside: async (site, me, o) => { asked.push(o); const said = o.reshape(over.answer || 'Deep clean on Fridays at @R201 with @Someone, see #Elsewhere'); return { text: said, hashtag: 'Draft1', id: 900, by: { handle: 'ClaudeOpus55', name: 'Claude Opus 5.5' } }; } };
   const m = C({ pool: null, q: L.q, pub, ai, context: { readEntities: async ids => ids.map(id => L.entities[id]).filter(Boolean) }, readers: {}, under: async id => id === 101 ? [{ id: 110, handle: 'OptimizeSummarize', name: 'Summarize', bio: 'Short' }] : [] });
@@ -35,11 +35,11 @@ function app(L, over = {}) {
 }
 const me = { id: 1, handle: 'Shervin', name: 'Shervin' };
 
-test('an intent is split into what may be rewritten and the lines of the ledger, which stay as they are', () => {
+test('an intent is split into what may be rewritten and the lines of Mench, which stay as they are', () => {
   const s = C.split('Deep clean takes four hours\nand needs two people\n@AIMemory\n;@Shervin\n@Status Done\n#Parking\n\nEnd line');
   assert.strictEqual(s.prose, 'Deep clean takes four hours\nand needs two people\n\nEnd line');
-  assert.deepStrictEqual(s.ledger, ['@AIMemory', ';@Shervin', '@Status Done', '#Parking']);
-  assert.strictEqual(C.split('Ask @R201 today').ledger.length, 0, 'a reference inside a line of words is part of the words');
+  assert.deepStrictEqual(s.refs, ['@AIMemory', ';@Shervin', '@Status Done', '#Parking']);
+  assert.strictEqual(C.split('Ask @R201 today').refs.length, 0, 'a reference inside a line of words is part of the words');
 });
 
 test('what comes back can make no new link: references the intent made stand, any other is inert, a line that begins with one is inert', () => {
@@ -53,13 +53,13 @@ test('what comes back can make no new link: references the intent made stand, an
 });
 
 test('Optimize Context: only the member\'s own intent, its words alone sent, the draft by their model and limited to them', async () => {
-  const L = ledger(), { m, asked } = app(L);
+  const L = world(), { m, asked } = app(L);
   await assert.rejects(m.act({ id: 1 }, { ...me, viaKey: true }, { do: 'make', intent: 'MyNote', option: 110 }), Say);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'make', intent: 'DeepClean', option: 110 }), /only the intents you wrote/i);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'make', intent: 'MyNote', option: 999 }), Say);
   const r = await m.act({ id: 1 }, me, { do: 'make', intent: 'MyNote', option: 110, entity: 'R201' });
   assert.strictEqual(asked.length, 1);
-  assert.ok(/^words = Deep clean takes four hours\nabout = R201$/m.test(asked[0].text) && /^to do = /m.test(asked[0].text), 'the ledger\'s lines are never sent');
+  assert.ok(/^words = Deep clean takes four hours\nabout = R201$/m.test(asked[0].text) && /^to do = /m.test(asked[0].text), 'Mench\'s lines are never sent');
   assert.deepStrictEqual(asked[0].limits, [';@1']); assert.deepStrictEqual(asked[0].refs, ['OptimizeContext']); assert.deepStrictEqual(asked[0].more, ['#MyNote']);
   assert.strictEqual(r.before, 'Deep clean takes four hours');
   assert.deepStrictEqual(r.kept, ['@R201', ';@Shervin']);
@@ -68,7 +68,7 @@ test('Optimize Context: only the member\'s own intent, its words alone sent, the
 });
 
 test('a new version is saved only as the member read it, with the intent\'s own lines put back, and not over a newer change', async () => {
-  const L = ledger(), { m, published } = app(L);
+  const L = world(), { m, published } = app(L);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'save', intent: 'MyNote', text: 'Four hours', version: 1 }), /changed since/i);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'save', intent: 'MyNote', text: 'Four hours\n@Grumo too', version: 9503 }), /begins with a reference/i);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'save', intent: 'DeepClean', text: 'x y', version: 9501 }), /only the intents you wrote/i);
@@ -77,14 +77,14 @@ test('a new version is saved only as the member read it, with the intent\'s own 
   const r = await m.act({ id: 1 }, me, { do: 'save', intent: 'MyNote', text: 'A deep clean takes four hours.', version: 9503 });
   assert.strictEqual(published.length, 1); assert.strictEqual(published[0].edit, 503);
   assert.strictEqual(published[0].text, 'A deep clean takes four hours.\n@R201\n;@Shervin');
-  assert.strictEqual(r.chains, 2);
+  assert.strictEqual(r.interactions, 2);
 });
 
 test('the page chooses nothing itself and writes nothing but a new version: what brings which context is said in one place', () => {
   const own = read('apps/7723776.js'); assert.ok(!/UPDATE |DELETE |mench\.append\(/.test(own)); assert.ok(!/31835|34513/.test(own), 'it asks context.js which intents, and looks for none itself');
 });
 
-// The page on a real ledger: a home with intents some may read and some may not, an intent with a tree, and an answer
+// The page on a real database: a home with intents some may read and some may not, an intent with a tree, and an answer
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, spaces = require('../spaces'), born = require('../born'), N = Number;
   const src = read('server.js'), ids = src.indexOf('const ID = '), cut = src.slice(ids, src.indexOf(';', ids) + 1) + '\n' + src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(n => require(path.join('..', n)));
@@ -115,4 +115,4 @@ async function whole(url) {
   } finally { spaces.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 
-Promise.all(waits).then(async () => { if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG); console.log('Context: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to read a ledger)')); }).catch(e => { console.error(e); process.exit(1); });
+Promise.all(waits).then(async () => { if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG); console.log('Context: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to read a Mench)')); }).catch(e => { console.error(e); process.exit(1); });

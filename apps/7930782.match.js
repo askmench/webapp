@@ -1,4 +1,4 @@
-// App 7930782 on mench.com: Reconciliation (@Reconciliation). Its arithmetic: which money pays for which stay, and nothing of the ledger. What Mench is, in full: https://mench.com/about
+// App 7930782 on mench.com: Reconciliation (@Reconciliation). Its arithmetic: which money pays for which stay, and nothing of Mench. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Money is in cents and a day is a number, so nothing is rounded.
 

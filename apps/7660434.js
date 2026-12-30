@@ -7,40 +7,40 @@
 // that intent would be accessible in the Agreements app for that entity (who's the creator or the administrator of that intent), so
 // they can view their agreements and manage all the signatures they collected."
 //
-// On the ledger, and nowhere else:
+// On Mench, and nowhere else:
 //   @AgreementSign   a form, listed with the others under @HumanReplies: an intent that references it asks whoever walks through
 //                    it to sign. Signing is never passed: the walk goes on only once it is signed.
 //   a signature      is the link the walk has always written for an answer (apps/44328.js): Next, by the member, at the intent,
 //                    from the intent they started at. Its value is the full name they signed with; where they drew the
 //                    signature, the drawing follows on a second line, as the strokes of the pen (M x y L x y ...) on a
 //                    600 by 200 sheet. Its time is when they signed. Nothing is kept beside it: no picture, no file.
-//   taken back       a signature the intent's author, or whoever may remove any intent, takes back is voided, like any link, and the member
-//                    can sign again. A member who signs again voids their own earlier one the same way.
+//   taken back       a signature the intent's author, or whoever may remove any intent, takes back is removed, like any link, and the member
+//                    can sign again. A member who signs again replaces their own earlier one the same way.
 //   the agreement    is the whole tree after the intent that asks for the signature: "the entire
 //                    tree after that would be part of that agreement. And once that whole agreement is discovered, that
 //                    agreement essentially would be ready and complete and finalized". A member's agreement is complete
 //                    once they have signed and gone through every intent their way through the tree leads to, to its end
 //                    (a choice leads to what was picked). That moment is written once as the member's Drive shortcut at
 //                    the intent, its number @Agreements (apps/5990204.js, keep): the agreement is then in their Drive, and marked
-//                    complete in Agreements. Taking the signature back voids it.
+//                    complete in Agreements. Taking the signature back removes it.
 //   @Agreements      the app: the intents that ask for a signature which the member wrote or administers, with every
 //                    signature collected on each, and the agreements the member signed themselves.
 // The terms of signing are a text of the site (an entity under @Words), shown in the box and agreed to before the signature is
 // taken: no signature is written without that agreement.
-const mench = require('../ledger'); const { may } = require('../rights');
+const mench = require('../interactions'); const { may } = require('../rights');
 const together = require('../together');
 const { made } = require('../memory');
 const { onList } = require('../listed');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { idsOf } = require('../born');
 const answers = require('../answers');                         // an intent that asks for a signature and for other things: the signature is what the link says that its member went through, each of the others a link of its own
 
-const { MENTION, VOID, WENT, GRANT, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
+const { MENTION, REMOVAL, WENT, GRANT, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
 const N = Number;
 
 const SIGNS = require('../numbers')({ name: 'CharactersInASignature', drawn: 'CharactersOfADrawnSignature' });
-// ----- the signature as the ledger keeps it: one value, the name, and the drawing after it where there is one -----
+// ----- the signature as Mench keeps it: one value, the name, and the drawing after it where there is one -----
 const SHEET = { w: 600, h: 200 };
 const DRAWN = /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})*){1,200}$/;
 // what a member sent, made ready to be kept, or why it is not a signature
@@ -56,7 +56,7 @@ function compose(body) {
   if (pts.length < 8 || pts.some(([x, y]) => x > SHEET.w || y > SHEET.h)) return { bad: Sx('SayDrawYourWholeSignatureInTheBoxOrWriteYourNam4flj', "Draw your whole signature in the box, or write your name instead") };
   return { v: name + '\n' + drawn };
 }
-// what the ledger keeps, read back: { name, drawn }
+// what Mench keeps, read back: { name, drawn }
 function parse(value) {
   const v = answers.unpack(value) ? answers.partOf(value, 'sign') : String(value || ''), at = v.indexOf('\n'), name = (at < 0 ? v : v.slice(0, at)).trim(), rest = at < 0 ? '' : v.slice(at + 1).trim();
   return { name, drawn: DRAWN.test(rest) ? rest : '' };
@@ -91,12 +91,12 @@ function wayOf(walk) {
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, manages = async () => false, walkOf = async () => null, drive = () => null, log = () => {} }) => {
   const { Refuse } = pub;
-  async function write(work) {                               // one change, under the ledger's writer lock
+  async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
   }
   const IS_OPEN = OPEN.replace('$L', '$2');
 
-  // The app and the form, as the ledger has them now.
+  // The app and the form, as Mench has them now.
   const known = () => made('the entities of signatures', async () => {
     const at = await idsOf(q, [BORN.app, BORN.form]), v = { app: N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, form: N(at[BORN.form.toLowerCase()] || at[BORN.form]) || 0 };
     return v;
@@ -111,7 +111,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   async function signaturesOf(intentIds) {
     const out = new Map(intentIds.map(id => [String(id), []]));
     if (!intentIds.length) return out;
-    const rows = await mench.links(q, { with: { u: 'entity_in' }, intent_in: intentIds, if: SIGNED }, 'DISTINCT ON (l.intent_in, l.entity_in) l.id, l.intent_in, l.entity_in, l.value, u.handle, u.name AS uname, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at', 'l.intent_in, l.entity_in, l.id DESC');
+    const rows = await mench.links(q, { with: { u: 'entity_in' }, intent_in: intentIds, if: SIGNED }, 'DISTINCT ON (l.intent_in, l.entity_in) l.id, l.intent_in, l.entity_in, l.value, u.handle, u.name AS uname, u.cover, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at', 'l.intent_in, l.entity_in, l.id DESC');
     for (const r of rows) if (isSigned(r.value)) out.get(String(r.intent_in)).push(lineOf(r));
     for (const list of out.values()) list.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
     return out;
@@ -123,7 +123,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     if (!form || !(await mench.links(q, { intent_in: p.id, type: MENTION, entity_in: form, intent_out: mench.NONE }, '1', '', 1)).length) return null;
     const out = { asks: true };
     if (!me) return out;
-    const [own] = await mench.links(q, { intent_in: p.id, entity_in: me.id, if: SIGNED }, 'l.id, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at', 'l.id + 0 DESC', 1);
+    const [own] = await mench.links(q, { intent_in: p.id, entity_in: me.id, if: SIGNED }, 'l.id, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at', 'l.id + 0 DESC', 1);
     if (own && isSigned(own.value)) { out.signed = own.at; const kept = drive() ? await drive().keptAt('agreements', [p.id], [me.id]).catch(() => new Map()) : new Map(); if (kept.size) out.complete = [...kept.values()][0]; }
     if (N(p.creator) === me.id || may(me, 'MayReadPrivateValues') || await manages(me, p)) { out.manage = true; out.count = (await signaturesOf([p.id])).get(String(p.id)).length; }
     return out;
@@ -131,7 +131,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // The agreements that name this member, written by somebody else, which they have not signed: [{ intent, at }]
   async function waiting(me) {
     const k = await known(); if (!k.form || !me || !me.id) return [];
-    return (await q(`SELECT p.id AS intent, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS at FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in WHERE s.entity_in = $2 AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.body IS NOT NULL AND p.creator <> $1
+    return (await q(`SELECT p.id AS intent, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS at FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in WHERE s.entity_in = $2 AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.body IS NOT NULL AND p.creator <> $1
       AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = $1 AND w.entity_out IS NULL AND w.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED}) ORDER BY p.id DESC LIMIT 20`, [me.id, k.form])).map(r => ({ intent: N(r.intent), at: new Date(r.at).getTime() }));
   }
 
@@ -155,15 +155,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     let rows = [];
     if (want === 'collected') {
       const intents = every
-        ? await mench.intents(q, { body: mench.SOME, if: `${ASKS('p', k.form)} AND (:from::bigint = 0 OR p.id < :from)`, given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1)
-        : await mench.intents(q, { id: own, if: '(:from::bigint = 0 OR p.id < :from)', given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1);
+        ? await mench.intents(q, { body: mench.SOME, if: `${ASKS('p', k.form)} AND (:from::bigint = 0 OR p.id < :from)`, given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1)
+        : await mench.intents(q, { id: own, if: '(:from::bigint = 0 OR p.id < :from)', given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1);
       const page = await pub.titled(q, intents.slice(0, most)), sigs = await signaturesOf(page.map(p => p.id)), kept = drive() ? await drive().keptAt('agreements', page.map(p => p.id), null) : new Map();
       rows = page.map(p => { const list = sigs.get(String(p.id)) || [], changed = p.changed ? Date.parse(p.changed) : 0;
         return { id: String(p.id), hashtag: p.hashtag, title: p.title || '#' + p.hashtag, mine: N(p.creator) === me.id, changed: p.changed,
           signatures: list.map(s => ({ ...s, complete: kept.get(p.id + ':' + s.uid) || undefined, uid: undefined, before: changed && Date.parse(s.at) < changed || undefined })) }; });      // before: signed before the intent's words last changed
       return { ok: true, tab: want, tabs, total: tabs[0].n + tabs[1].n, admin, all: every || undefined, rows, more: intents.length > most ? String(page[page.length - 1].id) : null };
     }
-    const signed = await q(`SELECT * FROM (SELECT DISTINCT ON (l.intent_in) l.id, l.value, p.id AS pid, p.hashtag, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed,
+    const signed = await q(`SELECT * FROM (SELECT DISTINCT ON (l.intent_in) l.id, l.value, p.id AS pid, p.hashtag, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed,
         a.handle, a.name AS uname, a.cover, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted, p.creator
         FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities a ON a.id = p.creator WHERE l.entity_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)} ORDER BY l.intent_in, l.id DESC) x
       WHERE ($3::bigint = 0 OR x.id < $3) ORDER BY x.id DESC LIMIT $4`, [me.id, LIMITS, from, most + 1]);
@@ -186,7 +186,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     const FROM = `FROM mench.intents p WHERE p.body IS NOT NULL AND p.id IN (SELECT s.intent_in FROM mench.links s WHERE s.entity_in = ${N(k.form)} AND s.type = ${MENTION} AND s.intent_in IS NOT NULL AND s.intent_out IS NULL) AND (p.creator = $1 OR ${OWN_SIGN} OR ${NAMES})`;
     const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${FROM}`, [me.id, LIMITS]);
     if (!most || !c.n) return { n: c.n, own: c.own, rows: [] };
-    const rows = await pub.titled(q, await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at ${FROM} AND ($3::bigint = 0 OR p.id < $3) ORDER BY p.id DESC LIMIT $4`, [me.id, LIMITS, N(from) || 0, most]));
+    const rows = await pub.titled(q, await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at ${FROM} AND ($3::bigint = 0 OR p.id < $3) ORDER BY p.id DESC LIMIT $4`, [me.id, LIMITS, N(from) || 0, most]));
     const ids = rows.map(r => r.id), sigs = await signaturesOf(ids), kept = drive() ? await drive().keptAt('agreements', ids, [me.id]).catch(() => new Map()) : new Map();
     return { n: c.n, own: c.own, rows: rows.map(r => { const all = sigs.get(String(r.id)) || [], own = N(r.creator) === me.id, mineToo = all.some(s => s.uid === String(me.id));
       return { id: String(r.id), hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, own, signatures: own ? all.length : undefined,
@@ -198,7 +198,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     const walk = await walkOf(site, tag, { id: N(member) }).catch(() => null);
     // Signed on the way through a larger tree (a form that starts earlier and reaches this intent): the signature stands here
     // as it does there, and the tree after this intent is the agreement. The walk reads a first intent only from its own
-    // start, so the member's signature at this intent is read from the ledger itself.
+    // start, so the member's signature at this intent is read from Mench itself.
     if (walk && walk.intents && walk.intents[walk.root] && !isSigned(((walk.done || {})[walk.root] || {}).value)) {
       const [r] = await mench.links(q, { entity_in: N(member), intent_in: walk.intents[walk.root].id, if: SIGNED }, `${answers.SAID('l')} AS value`, 'l.id + 0 DESC', 1);
       if (r && isSigned(r.value)) { const u = answers.unpack(r.value); walk.done = { ...(walk.done || {}), [walk.root]: { ...((walk.done || {})[walk.root] || {}), value: r.value, values: u || undefined, skipped: false, elsewhere: true } }; }
@@ -206,7 +206,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     return { walk, ...wayOf(walk) };
   }
   // The agreements a member signed that are not kept as whole yet: each is looked at, and kept the moment it is whole.
-  // Called after a step of a walk and when Agreements is read; with nothing waiting it is one short question to the ledger.
+  // Called after a step of a walk and when Agreements is read; with nothing waiting it is one short question to Mench.
   async function settle(site, me) {
     const k = await known(), d = drive(), dk = d ? await d.known() : null, app = dk ? dk.byKey.get('agreements') : null;
     if (!k.form || !app || !dk.list || !me) return 0;
@@ -221,7 +221,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // intent for any of its signers (`by`, a handle).
   async function one(site, me, tag, by = '') {
     const form = await formId();
-    const [p] = form ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME, if: ASKS('p', form) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed`) : [];
+    const [p] = form ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME, if: ASKS('p', form) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed`) : [];
     if (!p) return null;
     await pub.titled(q, [p]);
     await settle(site, me).catch(() => 0);
@@ -244,7 +244,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
           picks: d.picks && x.options ? x.options.filter(o => d.picks.includes(o.hashtag)).map(o => o.title) : undefined }; }) };
   }
 
-  // Taking a signature back: the author of the intent, or whoever may remove any, voids it, and so may the member who signed.
+  // Taking a signature back: the author of the intent, or whoever may remove any, removes it, and so may the member who signed.
   // Every Next of that member at that intent that carries a name goes with it, so an earlier signature does not stand in its place.
   async function remove(site, me, id) {
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -257,7 +257,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
       const all = await mench.links(run, { intent_in: l.intent_in, entity_in: l.entity_in, if: SIGNED }, 'l.id', 'l.id');
       for (const x of all) await mench.takeBack(run, site.id, me.id, x.id);
       const gone = drive() ? await drive().unkeep(site, me.id, N(l.entity_in), l.intent_in, 'agreements', run) : 0;      // and it is no longer a whole agreement in their Drive
-      return { ok: true, chains: all.length + gone };
+      return { ok: true, interactions: all.length + gone };
     });
   }
 

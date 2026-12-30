@@ -9,7 +9,7 @@
 
    Who: whoever may change the settings of a listing, as in the other tabs (settable, portfolio.js): whoever made the connection that brings it in, and whoever runs a space it is shared with. */
 const { inDollars, USD } = require('../rates');
-const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const PARTS = ['total', 'owner', 'cleaning', 'taxes'], HOW = require('../numbers')({ rows: 'ReservationsOnAPage' });
 const low = s => String(s ?? '').trim().toLowerCase(), cents = v => (v === null || v === undefined ? null : Math.round(v * 100)), none = () => ({ total: 0, owner: 0, cleaning: 0, taxes: 0 });
 const add = (to, of) => { for (const k of PARTS) to[k] += of[k] || 0; return to; };

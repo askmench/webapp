@@ -1,6 +1,6 @@
 // The left menus of Mench: what each holds, whose it is, and who may change it. What Mench is, in full: https://mench.com/about
 //
-// A menu is one entity on the ledger. What stands under it, in the order of its numbers, is the menu: apps, intents and entities
+// A menu is one entity on Mench. What stands under it, in the order of its numbers, is the menu: apps, intents and entities
 // in one list, and after them its widgets. Nothing else adds to it or takes from it.
 //
 //     @LeftMenu              everyone's menu
@@ -38,17 +38,17 @@
 // cleaners four entries is not left with four.
 //
 // An entry is an app with a view, something of its own to open: a connector, a skill or a loop alone stands in no menu, and an app that
-// became a tab of another is that other. Who is shown an entry is the ledger's to say as well: a visitor none that it keeps for members
+// became a tab of another is that other. Who is shown an entry is Mench's to say as well: a visitor none that it keeps for members
 // (@ForSignedInMembersOnly), nobody one under a superpower they were not given (rights.js), and nobody an intent they may not open.
 // Everyone's own list is not held to the superpower (@apps itself sits under one).
 'use strict';
-const mench = require('./ledger');
+const mench = require('./interactions');
 const born = require('./born');
 const { made } = require('./memory'), { opens: given } = require('./rights');
-const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 const spaces = require('./spaces'), terms = require('./terms'), { calledBy } = require('./naming');
 const together = require('./together');
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, FOLLOW, BLOCK, PIN, ENTITY, MENTION, APPS, EMAIL, PHONE } = require('./ids');
 const MAY = require('./numbers')({ entries: 'EntriesInALeftMenu', pins: 'PinsOfAMember' });      // apps in one menu; intents and entities in one
 const N = Number, LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
@@ -62,10 +62,10 @@ const FRAME = { profile: 'LeftMenuFrameProfile', button: 'LeftMenuFrameButton', 
 
 /* ---------- everyone's menu, its frame, and the widgets there are ---------- */
 const FACE = `u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`;
-// (asked again each time, never kept: a change to the ledger asks it too, from inside)
+// (asked again each time, never kept: a change to Mench asks it too, from inside)
 const widgetIds = async run => new Set((await mench.links(run, { entity_in: N(await born.idOf(run, WIDGETS)) || 0, type: INCLUDE, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
 // what stands under a few lists, in their order, each with where it stands (`at`)
-const under$ = async (q, ids) => (ids.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, type: INCLUDE, alone: true }, FACE + ', l.entity_in AS at, l.value', ledgerOrder.UNDER('l')) : []);
+const under$ = async (q, ids) => (ids.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, type: INCLUDE, alone: true }, FACE + ', l.entity_in AS at, l.value', listOrder.UNDER('l')) : []);
 /* The widgets: the entities under @LeftMenuWidgets, in the order they are drawn: { id, born, handle, name, one (its name where it counts a single one: AI Chat), cover,
    about, on: whether everyone's menu has it }. An app is a page one opens; a widget is a few lines of one, under the menu, and always after its entries. What each shows
    is read by server.js, which knows who may open what. */
@@ -73,7 +73,7 @@ const widgets = q => made('the widgets', async () => {
   const at = await born.idsOf(q, [WIDGETS, LIST]), hold = N(at[WIDGETS.toLowerCase()]) || 0; if (!hold) return [];
   const rows = await under$(q, [hold]), has = new Set((await mench.links(q, { entity_in: N(at[LIST.toLowerCase()]) || 0, type: INCLUDE, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
   return rows.map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name, one: r.name.replace(/\S+$/, terms.one), cover: r.cover, about: r.about, on: has.has(N(r.id)) })); });
-/* The menu as the ledger lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated }]: everyone's entries, then the frame, then the widgets. `says`: what part it is
+/* The menu as Mench lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated }]: everyone's entries, then the frame, then the widgets. `says`: what part it is
    of the page ({} is an entry). `members`: placed under @ForSignedInMembersOnly. `gated`: the handle it was born with, where it is placed under a superpower (rights.js opens). */
 async function list(q) {
   const at = await born.idsOf(q, [LIST, 'RequireMemberApps', ...Object.values(FRAME)]), id = h => N(at[h.toLowerCase()]) || 0; if (!id(LIST)) return [];
@@ -91,12 +91,12 @@ function layered(every, layers) {
 }
 
 /* ---------- what can stand in one ---------- */
-// every app the ledger lists, by its number, with the handle it was born with: what stands under @apps, and in the groups of @ConnectorGroups. A person placed there is none
+// every app Mench lists, by its number, with the handle it was born with: what stands under @apps, and in the groups of @ConnectorGroups. A person placed there is none
 const listed = q => made('every app, by its number', async () => {
   const under = lists => mench.entities(q, { if: `u.id IN (SELECT l.entity_out FROM mench.links l WHERE l.entity_in = ANY(:lists::bigint[]) AND l.type = :include AND ${LIVE('l')}) AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = u.id AND c.entity_in = ANY(:x::bigint[]))`, given: { lists, include: INCLUDE, x: [EMAIL, PHONE] } }, `u.id, ${born.BORN('u')} AS born, u.handle`);
   const groups = N(await born.idOf(q, 'ConnectorGroups').catch(() => 0));
   return new Map((await under([APPS, ...(groups ? await under([groups]) : []).map(r => N(r.id))])).map(r => [N(r.id), { born: r.born, handle: r.handle }])); });
-/* Which of these are apps with no view: entities (`kind`) the ledger lists as apps, and intents that are a skill (they reference @Skill, or @Skills as they once did) or a loop (they
+/* Which of these are apps with no view: entities (`kind`) Mench lists as apps, and intents that are a skill (they reference @Skill, or @Skills as they once did) or a loop (they
    reference @Loops with when it runs). None of them stands in a menu as the entity or the intent it is. Everything else is no app, and can. `view`: whether one has a view, by
    the handle it was born with (server.js hasView). */
 async function viewless(q, kind, ids, view) {
@@ -110,7 +110,7 @@ const viewlessHandles = async (q, view) => [...(await listed(q)).values()].filte
 const viewlessWords = q => made('the marks of a skill and of a loop', async () => { const at = await born.idsOf(q, ['Skill', 'Skills', 'Loops']), skills = [at.skill, at.skills].filter(Boolean).map(N).join('|');
   const is = new RegExp((skills ? '@(?:' + skills + ')(?![A-Za-z0-9])' : '(?!)') + (at.loops ? '|(?:^|\\n)[ \\t]*@' + N(at.loops) + '[ \\t]+\\S' : '')); return body => is.test(String(body || '')); });
 
-/* ---------- a menu as the ledger keeps it ----------
+/* ---------- a menu as Mench keeps it ----------
    One entry of a menu: { link, what: 'app' | 'entity' | 'intent', of, by: the app that opens it or 0, num, says: '' | 'place' | 'out' } */
 const numOf = r => r.num === null || r.num === undefined ? null : N(r.num);
 const valueOf = (r, sorted) => [r.by, r.says === 'place' && sorted].filter(Boolean).map(id => '@' + N(id)).join(' ') || null;
@@ -126,7 +126,7 @@ const inPlace = l => l.map((r, i) => ({ r, i })).sort((a, b) => (a.r.num ?? 1e9)
 async function under(run, ids) {
   const out = new Map(ids.map(id => [id, { rows: [], widgets: new Map() }])); if (!ids.length) return out;
   const sorted = await sortedId(run), every = await widgetIds(run);
-  for (const l of await mench.links(run, { entity_in: ids, type: [INCLUDE, PIN, BLOCK], entity_out: mench.SOME, alone: true }, 'l.id, l.type, l.entity_in, l.entity_out, l.num, l.value', ledgerOrder.UNDER('l'))) {
+  for (const l of await mench.links(run, { entity_in: ids, type: [INCLUDE, PIN, BLOCK], entity_out: mench.SOME, alone: true }, 'l.id, l.type, l.entity_in, l.entity_out, l.num, l.value', listOrder.UNDER('l'))) {
     const m = out.get(N(l.entity_in)), r = entryOf(l, sorted);
     if (r.what === 'app' && every.has(r.of)) { if (!m.widgets.has(r.of)) m.widgets.set(r.of, { link: r.link, on: r.says !== 'out', num: r.num }); }
     else if (!m.rows.some(x => same(x, r))) m.rows.push(r);
@@ -134,7 +134,7 @@ async function under(run, ids) {
   return out;
 }
 // the intents in one menu, as links: for who writes it
-const intentsUnder = async (run, id) => { const sorted = await sortedId(run); return (await mench.links(run, { entity_in: id, type: [PIN, BLOCK], intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE }, 'l.id, l.type, l.intent_out, l.num, l.value', ledgerOrder.LEADS('l'))).map(l => entryOf(l, sorted)); };
+const intentsUnder = async (run, id) => { const sorted = await sortedId(run); return (await mench.links(run, { entity_in: id, type: [PIN, BLOCK], intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE }, 'l.id, l.type, l.intent_out, l.num, l.value', listOrder.LEADS('l'))).map(l => entryOf(l, sorted)); };
 // Every menu a site has, for all there and for its spaces: { site: a menu or null, spaces: Map(space → a menu) }, a menu being
 // { entity: { id, handle, name }, rows, widgets }, and a space's saying which `space`. Of two for the same (two sites merged into one), the one saved last
 async function onSite(run, siteId) {
@@ -192,26 +192,26 @@ const titleOf = (kind, site, whose) => (kind === 'site' ? Sx('SayLeftMenuOf61ov'
 const aboutOf = (kind, site, whose) => kind === 'own' ? Sx('SayWhatPinnedAndSortedInTheLeftMenuOnOverTheMen2ulo', "What @{} pinned and sorted in the {left menu} on {}, over the menu everyone has there. Changed from the cog at the foot of the menu.", whose.handle, clean(site.host || site.name))
   : kind === 'site' ? Sx('SayTheLeftMenuOfForEveryoneThereWithNoMenuClose6uue', "The {left menu} of {}, for everyone there with no menu closer to them: what stands under it, in the order of its numbers, is the menu. Changed from the cog at the foot of the menu.", clean(site.name || site.handle))
   : Sx('SayTheLeftMenuOfOnWhatStandsUnderItInTheOrderOf05za', "The {left menu} of @{} on {}: what stands under it, in the order of its numbers, is the menu. Changed from the cog at the foot of the menu.", whose.handle, clean(site.host || site.name));
-// the menu as it is kept at this moment, its intents too, read inside a change to the ledger: { kind: the list it stands under, entity, rows, widgets }
+// the menu as it is kept at this moment, its intents too, read inside a change to Mench: { kind: the list it stands under, entity, rows, widgets }
 async function keptNow(run, kind, site, whose) {
   const at = kind === 'own' ? null : await onSite(run, site.id);
   const m = at ? { entity: null, rows: [], widgets: new Map(), ...(kind === 'site' ? at.site : at.spaces.get(N(whose.id))), kind: at.kinds[kind === 'site' ? 0 : 1] } : await ofMember(run, site.id, whose.id);
   return m.entity ? { ...m, rows: [...m.rows, ...await intentsUnder(run, m.entity.id)] } : m;
 }
-/* One menu, written inside the caller's own change to the ledger: made the first time, and after that only what differs.
+/* One menu, written inside the caller's own change to Mench: made the first time, and after that only what differs.
      rows     every entry in its order: [{ what, of, by, num, says }], one without `num` at its place in the list; null leaves them as they are
      states   every widget in its order: [{ id, on }]; null leaves them. `every`: how each is without this menu. One is written
               here once it differs from that, and from then on
-   An entry that keeps its place is left as it is, one that changes is written over its old link, one that is gone is voided. */
+   An entry that keeps its place is left as it is, one that changes is written over its old link, one that is gone is taken back. */
 async function write(run, { domain, by, kind, site, whose = null, rows = null, states = null, every = [], freeHandle, now = null }) {
-  let chains = 0; const sorted = await sortedId(run), add = (type, c) => { chains++; return mench.write(run, N(domain), N(by), type, c); };
+  let interactions = 0; const sorted = await sortedId(run), add = (type, c) => { interactions++; return mench.write(run, N(domain), N(by), type, c); };
   now = now || await keptNow(run, kind, site, whose);
-  if (!now.kind || !sorted) return { chains: 0, entity: null };             // its list, or what its links say, is not on this ledger yet: it waits for the next start
+  if (!now.kind || !sorted) return { interactions: 0, entity: null };             // its list, or what its links say, is not on this Mench yet: it waits for the next start
   const base = new Map(every.map((w, i) => [w.id, { on: w.on, num: WIDGETS_FROM + i }]));
   const turned = (states || []).map((w, i) => ({ id: N(w.id), on: !!w.on, num: WIDGETS_FROM + i, had: now.widgets.get(N(w.id)) })).filter(w => { const was = w.had || base.get(w.id); return !was || was.on !== w.on || was.num !== w.num; });
   let entity = now.entity;
   if (!entity) {
-    if (!(rows && rows.length) && !turned.length) return { chains: 0, entity: null };
+    if (!(rows && rows.length) && !turned.length) return { interactions: 0, entity: null };
     const name = titleOf(kind, site, whose), handle = await freeHandle(run, name);
     const id = await add(ENTITY, { value: mench.entityOf({ handle, cover: 'far fa-bars', name, bio: aboutOf(kind, site, whose) }) });
     await add(INCLUDE, { entity_in: now.kind, entity_out: id, value: kind === 'own' ? '@' + N(site.id) : null });
@@ -226,12 +226,12 @@ async function write(run, { domain, by, kind, site, whose = null, rows = null, s
       const w = rows[i], num = w.num === undefined ? i + 1 : w.num, value = valueOf(w, sorted), out = w.says === 'out', was = now.rows.find(r => !left.has(r.link) && same(r, w));
       if (was) { left.add(was.link); if (was.num === num && valueOf(was, sorted) === value && (was.says === 'out') === out) continue; }
       // (the page of an app that is a widget as well is pinned: placed, it would be that widget)
-      await add(out ? BLOCK : w.what === 'app' && kind !== 'own' && !widget.has(N(w.of)) ? INCLUDE : PIN, { entity_in: entity.id, [w.what === 'intent' ? 'intent_out' : 'entity_out']: N(w.of), num, value, voids: was && was.link });
+      await add(out ? BLOCK : w.what === 'app' && kind !== 'own' && !widget.has(N(w.of)) ? INCLUDE : PIN, { entity_in: entity.id, [w.what === 'intent' ? 'intent_out' : 'entity_out']: N(w.of), num, value, replaces: was && was.link });
     }
     gone.push(...now.rows.filter(r => !left.has(r.link)).map(r => r.link));
   }
-  for (const w of turned) await add(w.on ? INCLUDE : BLOCK, { entity_in: entity.id, entity_out: w.id, num: w.num, voids: w.had && w.had.link });
-  return { chains: chains + await mench.takeBack(run, N(domain), N(by), gone), entity, made: !now.entity || undefined };
+  for (const w of turned) await add(w.on ? INCLUDE : BLOCK, { entity_in: entity.id, entity_out: w.id, num: w.num, replaces: w.had && w.had.link });
+  return { interactions: interactions + await mench.takeBack(run, N(domain), N(by), gone), entity, made: !now.entity || undefined };
 }
 // Reset: everything under a menu is taken back, and its entity stays, ready for the next
 const empty = async (run, { domain, by, menu }) => (menu && menu.entity ? mench.takeBack(run, N(domain), N(by), [...menu.rows, ...menu.widgets.values()].map(r => r.link)) : 0);
@@ -239,7 +239,7 @@ const empty = async (run, { domain, by, menu }) => (menu && menu.entity ? mench.
 async function copy(run, { domain, by, from, to, freeHandle }) {
   const had = await keptNow(run, 'site', { id: from }, null); if (!had.entity) return 0;
   const states = [...had.widgets].sort((a, b) => a[1].num - b[1].num).map(([id, w]) => ({ id, on: w.on }));
-  return (await write(run, { domain, by, kind: 'site', site: to, rows: inPlace(had.rows).map(({ num, ...r }) => r), states, freeHandle })).chains;
+  return (await write(run, { domain, by, kind: 'site', site: to, rows: inPlace(had.rows).map(({ num, ...r }) => r), states, freeHandle })).interactions;
 }
 
 /* ---------- which one somebody has ---------- */
@@ -275,14 +275,14 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   // whether somebody is shown an app. `me`: null for a visitor; 'all' where the page it goes to leaves out what its reader is not shown. `shut`: shutTo
   const shows = (a, me, shut) => !shut.has(a.id) && (me === 'all' || ((!a.members || !!me) && (!a.gated || opensTo(me, a.gated))));
   /* The entries of a menu as they are drawn, in order: the apps the reader is shown, and the intents and entities among them. `row`: what each is on
-     the ledger; `key`: what the window calls it, "@handle", "#hashtag", and either with the app that opens it, "#about @Documents" */
+     Mench; `key`: what the window calls it, "@handle", "#hashtag", and either with the app that opens it, "#about @Documents" */
   async function drawn(rows, me) {
     const apps = await byId(), shut = await shutTo(me), rest = await pins.drawn(rows.filter(r => r.what !== 'app'), me);
     return rows.flatMap(row => { const a = row.what === 'app' ? apps.get(row.of) : null; if (row.what !== 'app') return rest.has(row) ? [{ ...rest.get(row), row }] : [];
       return a && shows(a, me, shut) ? [{ key: '@' + a.handle, born: a.born, handle: a.handle, name: a.name, cover: a.cover, href: a.href, members: a.members || undefined, gated: a.gated || undefined, row }] : []; });
   }
   const sent = ({ key, row, self, ...e }) => e;                    // an entry as a page is sent it
-  // rows as the ledger has them, where an entity that is an app of the menus is that app, however it came there, and a tab of another app is that other, once
+  // rows as Mench has them, where an entity that is an app of the menus is that app, however it came there, and a tab of another app is that other, once
   const known = async rows => { if (!rows.some(r => r.what !== 'intent' && !r.by)) return rows; const apps = await byId(), into = await stands(); return joined([rows.map(r => { const of = into.get(r.of) || r.of; return r.what !== 'intent' && !r.by && apps.has(of) ? { ...r, of, what: 'app' } : r; })]); };
   const nowOf = async (run, kind, site, whose) => { const m = await keptNow(run, kind, site, whose); return { ...m, rows: await known(m.rows) }; };
   // these menus with their intents, each in its place, as this reader may open them: asked each time. `told`: one that says its intents already
@@ -346,17 +346,17 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     if (!me || me.viaKey) throw SIGN_IN();
     const add = !!body.add, x = await named(me, add ? body.add : body.remove), r = await rights(site, me), h = await has(site, { me, how: await stand(me), own: r.own }), stands$ = (await drawn(h.rows, me)).some(e => same(e.row, x)), put = /^\d{1,3}$/.test(String(body.num ?? '')) ? N(body.num) || null : null; let was = null;
     if (add) await opens(x, me);
-    const chains = await together(pool, async run => {
+    const interactions = await together(pool, async run => {
       const now = await nowOf(run, 'own', site, me), had = now.rows.find(y => same(y, x)), rest = now.rows.filter(y => y !== had), kind = y => (y.what === 'app') === (x.what === 'app'), most = x.what === 'app' ? MAY.entries : MAY.pins; if (!now.kind) throw NOT_YET();
       if (add) { if ((had && !had.says) || (stands$ && (!had || had.says === 'place'))) return 0;
         if (!stands$ && rest.filter(y => !y.says && kind(y)).length >= most) throw TOO_MANY(x, most); }
       else if (had && had.says === 'out' ? true : stands$ && r.own ? false : !had || had.says) return 0;
       if (had) was = had.num;
       const one = say => [{ what: x.what, of: x.of, by: x.by, says: say, num: add ? put : null }], next = add ? (stands$ ? [] : one('')) : stands$ && r.own ? one('out') : [];
-      return (await write(run, { domain: site.id, by: me.id, kind: 'own', site, whose: me, rows: [...rest, ...next], freeHandle, now })).chains;
+      return (await write(run, { domain: site.id, by: me.id, kind: 'own', site, whose: me, rows: [...rest, ...next], freeHandle, now })).interactions;
     });
-    if (chains) moved();
-    return { ok: true, chains, name: x.app ? x.app.name : x.name, num: add ? undefined : was, menu: await ofMine(site, me) };
+    if (interactions) moved();
+    return { ok: true, interactions, name: x.app ? x.app.name : x.name, num: add ? undefined : was, menu: await ofMine(site, me) };
   }
 
   /* ---------- the window that changes one (page/leftmenueditor.js) ---------- */
@@ -383,8 +383,8 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     if (kind === 'site') return { from: 'everyone', rows: await everyone(), widgets: await widgets(q) };
     const h = await has(site, { me: { id: 0 }, how: { in: new Map(spaces.above(p, whose.id).slice(0, 1).map(id => [id, 'member'])) } }); return { ...h, space: h.given.length ? p.byId.get(h.given[0].space) : null };
   }
-  // the kinds the window lists the apps by, as the ledger has them (@AppKinds), each with its apps in order
-  const kinds = () => made('the kinds of apps', async () => { const id = await born.idOf(q, 'AppKinds').catch(() => 0); return !id ? [] : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ARRAY(SELECT a.entity_out FROM mench.links a WHERE a.entity_in = u.id AND a.type = ${INCLUDE} AND a.entity_out IS NOT NULL AND ${LIVE('a')} ORDER BY ${ledgerOrder.UNDER('a')}) AS apps`, ledgerOrder.UNDER('l'))).map(k => ({ ...k, apps: (k.apps || []).map(N) })); });
+  // the kinds the window lists the apps by, as Mench has them (@AppKinds), each with its apps in order
+  const kinds = () => made('the kinds of apps', async () => { const id = await born.idOf(q, 'AppKinds').catch(() => 0); return !id ? [] : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ARRAY(SELECT a.entity_out FROM mench.links a WHERE a.entity_in = u.id AND a.type = ${INCLUDE} AND a.entity_out IS NOT NULL AND ${LIVE('a')} ORDER BY ${listOrder.UNDER('a')}) AS apps`, listOrder.UNDER('l'))).map(k => ({ ...k, apps: (k.apps || []).map(N) })); });
   // an entry as the window has it. `app`: the handle of the app that opens it, `in`: what that app is called, `self`: the picture of what it opens
   const one = e => ({ key: e.key, name: e.name, cover: e.cover, pin: e.pin, app: e.app, in: e.by, self: e.self, own: e.own });
   // What the window opens with, and turns to when another menu is chosen in it
@@ -436,15 +436,15 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     const by = { domain: site.id, by: me.id }, read = new Set((await whole([at.menu], me))[0].rows.map(x => x.link));
     const done = await together(pool, async run => {
       const now = await nowOf(run, kind, site, own ? me : whose); if (!now.kind) throw NOT_YET();
-      if (!want) return { chains: await empty(run, { ...by, menu: now }), entity: now.entity };
+      if (!want) return { interactions: await empty(run, { ...by, menu: now }), entity: now.entity };
       const alike = !now.rows.length && want.rows.length === next.rows.length && want.rows.every((x, i) => same(x, next.rows[i]) && (x.by || 0) === (next.rows[i].by || 0));
       const still = now.rows.filter(x => x.what === 'intent' && !read.has(x.link) && !want.rows.some(y => same(y, x)));      // what they are not shown
       const rows = own ? [...kept(want.rows, base, now.rows, want.outs), ...still] : alike ? null : still.reduce((l, x) => { l.splice(Math.min((x.num || 1e9) - 1, l.length), 0, { what: x.what, of: x.of, by: x.by, says: '' }); return l; }, want.rows.slice());
       return write(run, { ...by, kind, site, whose: own ? me : whose, rows, states: want.states, every: next.widgets, freeHandle, now });
     });
     moved();
-    if (done.chains) log('[menu] @' + me.handle + ' ' + (want ? (done.made ? 'made' : 'changed') : 'reset') + ' ' + (own ? 'their own left menu' : 'the left menu of ' + (kind === 'site' ? 'everyone' : '@' + whose.handle)) + ' on ' + (site.host || site.name) + (done.entity ? ' (@' + done.entity.handle + ')' : '') + ', ' + done.chains + ' chains');
-    return { ok: true, chains: done.chains, entity: done.entity ? done.entity.handle : undefined, menu: own ? await ofMine(site, me) : undefined };
+    if (done.interactions) log('[menu] @' + me.handle + ' ' + (want ? (done.made ? 'made' : 'changed') : 'reset') + ' ' + (own ? 'their own left menu' : 'the left menu of ' + (kind === 'site' ? 'everyone' : '@' + whose.handle)) + ' on ' + (site.host || site.name) + (done.entity ? ' (@' + done.entity.handle + ')' : '') + ', ' + done.interactions + ' interactions');
+    return { ok: true, interactions: done.interactions, entity: done.entity ? done.entity.handle : undefined, menu: own ? await ofMine(site, me) : undefined };
   }
   /* "See it as": the menu somebody would have with what stands in the window, a site's or a space's, before it is saved. body.as: "visitor", "member",
      "space:handle" (somebody in that space and in no other), or "@handle", a person: whose menu that is, is for whoever may change any to
@@ -466,7 +466,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   /* A site's first menu (Domains, apps/7763693.js): everyone's entries without `out`, with the apps of its kind before the last one, which is Apps.
      `begin` writes it, as its maker, inside the making of the site; `first` is the same as its maker sees it before that. */
   const start = async (add, out = []) => { const all = (await everyone()).filter(r => !out.map(N).includes(r.of)); return numbered(joined([all.slice(0, -1), add.map(id => ({ what: 'app', of: N(id), by: 0, says: '' })), all.slice(-1)])); };
-  const begin = async (run, { domain, by, site, add, out = [] }) => (add.length || out.length ? (await write(run, { domain, by, kind: 'site', site, rows: await start(add, out), freeHandle })).chains : 0);
+  const begin = async (run, { domain, by, site, add, out = [] }) => (add.length || out.length ? (await write(run, { domain, by, kind: 'site', site, rows: await start(add, out), freeHandle })).interactions : 0);
   const first = async (add, out) => (await drawn(await start(add, out), { id: 0 })).map(sent);
 
   // the apps that can open an intent or an entity a member names, by their handles

@@ -31,7 +31,7 @@ const SMALL = require('./theirwords').of('TellALanguageByItsSmallWords', { which
 const CODES = new Map(), named = new Intl.DisplayNames(['en'], { type: 'language' }), AZ = [...'abcdefghijklmnopqrstuvwxyz'];
 for (const a of AZ) for (const b of AZ) { const code = a + b, name = Intl.getCanonicalLocales(code)[0] === code ? named.of(code) : code; if (name && name !== code) CODES.set(name.toLowerCase().replace(/[^a-z]/g, ''), code); }
 let read = { of: null, words: [] };
-// [[its code, its words]], as the ledger has them now; none while they are not read yet
+// [[its code, its words]], as Mench has them now; none while they are not read yet
 function wordsNow() {
   let of = null; try { of = SMALL.all('in'); } catch (e) { return []; }
   if (of !== read.of) read = { of, words: of.map(l => [CODES.get(l.born) || '', new Set(l.words.toLowerCase().split(/[,\s]+/).filter(Boolean))]).filter(x => x[0]) };

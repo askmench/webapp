@@ -1,4 +1,4 @@
-// Turns (harness.js): what many AI answers do to the ledger at once is done by a few at a time, in the order they came.
+// Turns (harness.js): what many AI answers do to Mench at once is done by a few at a time, in the order they came.
 // What Mench is, in full: https://mench.com/about. Run: node harness.turns.test.js
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -40,7 +40,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const ms = t.longest(); assert.ok(ms >= 15, 'it waited ' + ms + ' ms'); assert.strictEqual(t.longest(), 0);
     g();
   });
-  // every chain says the app its work belongs to (applayer.js), which is kept by AsyncLocalStorage: work that waited for
+  // every interaction says the app its work belongs to (applayer.js), which is kept by AsyncLocalStorage: work that waited for
   // its turn must still be in its own context, although the turn was given to it from inside another's
   await test('work that waited in line runs in its own context, not in that of whoever gave it the turn', async () => {
     const { AsyncLocalStorage } = require('async_hooks'), store = new AsyncLocalStorage(), t = turns(1), seen = [];

@@ -1,5 +1,5 @@
 // @ts-check
-// Where a booking stands, how a listing is built and which booking site a channel is, by what the ledger says of the words a
+// Where a booking stands, how a listing is built and which booking site a channel is, by what Mench says of the words a
 // PMS has for them. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A PMS says how a booking stands in a word of its own, and each such status is an entity under @PMSReservationStatus, made as it
@@ -11,7 +11,7 @@
    A status that stands under none is `held`: a word nobody has placed yet frees no night and tells a guest nothing.
 
    The stores of bookings keep a status by its name, as it was called when they were read. So it is known here by every name it
-   was ever called, and a status renamed on the ledger is the same one from then on. How a listing is built (one place, one
+   was ever called, and a status renamed on Mench is the same one from then on. How a listing is built (one place, one
    with units, a unit) is known the same way, by the entity and not by its name; and so is which booking site a channel is,
    since three of them are asked for things of their own: a listing's page there, and its license. */
 const { made } = require('./memory'), entities = require('./entities');
@@ -23,19 +23,19 @@ const key = name => String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
 let at = { stage: new Map(), built: new Map() }, put = false;
 /** @type {Map<string, string>} */ const sites = new Map();      // a channel by every name it was ever called, without its marks → what the code calls it
 
-/** What the ledger says of them, kept until something in it changes (memory.js) @param {Mench.Query} q */
+/** What Mench says of them, kept until something in it changes (memory.js) @param {Mench.Query} q */
 const look = q => made('where a booking stands', async () => {
   const [list, kinds] = await Promise.all([entities.tree(q, 'BookingStages', 2), entities.tree(q, 'PMSListingType', 1)]);
   const stage = new Map(((list || {}).kids || []).flatMap(s => (s.kids || []).map(x => [x.id, STAGES[s.born]]))), built = new Map(((kinds || {}).kids || []).map(x => [x.id, BUILT[x.born]]));
   const names = await entities.called(q, [...stage.keys(), ...built.keys()]), by = of => new Map([...of].flatMap(([id, what]) => what ? (names.get(id) || []).map(n => [key(n), what]) : []));
   return { stage: by(stage), built: by(built) };
 });
-/** Read before any booking is judged. Where the ledger does not say yet (the first seconds of a server that brings the stages)
+/** Read before any booking is judged. Where Mench does not say yet (the first seconds of a server that brings the stages)
     it waits, since a cancelled booking would hold its nights until then @param {Mench.Query} q */
 async function read(q) {
   for (let n = 0; !put; n++) {
     const got = await look(q); if (got.stage.size) return at = got;
-    if (n > 40) throw new Error('the ledger does not say where a booking stands: nothing is under @BookingStages');
+    if (n > 40) throw new Error('Mench does not say where a booking stands: nothing is under @BookingStages');
     await new Promise(done => setTimeout(done, 500));
   }
   return at;
@@ -47,7 +47,7 @@ async function readSites(q, ids) {
   // ('direct' is the import's own word for a booking made on the listing's own website, whatever its entity is called since)
   for (const [id, all] of names) for (const n of all) if (SITES[id] || !known.has(sites.get(bare(n)) || '')) sites.set(bare(n), SITES[id] || (all.some(x => bare(x) === 'direct') ? 'direct' : 'c' + id));
 }
-/** a test's own, in place of a ledger's: { stage: { confirmed: 'sure' }, built: { 'multi-unit': 'multi' } } @param {any} says */
+/** a test's own, in place of a Mench's: { stage: { confirmed: 'sure' }, built: { 'multi-unit': 'multi' } } @param {any} says */
 const say = says => { put = true; at = { stage: new Map(Object.entries(says.stage || {})), built: new Map(Object.entries(says.built || {})) }; };
 
 /** @param {string} status */ const stageOf = status => at.stage.get(key(status)) || 'held';

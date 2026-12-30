@@ -6,7 +6,7 @@
   const cvWaits = d => !d.waits.length ? '' : '<section class="agnew"><h2 class="sec"><span>' + Hx('SayWaitForYourYes', "Wait for your yes") + '</span><b>' + n(d.waits.length) + '</b></h2><ul class="ctxl">'
     + d.waits.map(w => '<li class="ctxr"><span class="ctxt"><a href="/' + esc(w.intent) + '">' + esc(w.text) + '</a><small class="dim">' + (w.of ? Hx('SayAbout4p3r', "about {}", '<a class="u" href="/@' + esc(w.of.handle) + '">' + esc(w.of.name) + '</a>') : Hx('SayAboutAnEntityThatIsGone4tb1', "about {an entity} that is gone")) + '</small></span>'
       + '<span class="cvyn">' + (w.of ? '<button type="button" class="btn small" data-cvyes="' + esc(w.intent) + '">' + Hx('SayKeep', "Keep") + '</button>' : '') + '<button type="button" class="btn small line" data-cvno="' + esc(w.intent) + '">' + Hx('SayNo', "No") + '</button></span></li>').join('') + '</ul></section>';
-  /* How an app outside Mench is connected: the steps are intents on the ledger, one for each app (apps/3467947.js). What stands beside each is what the server saw: nobody signed in from there yet,
+  /* How an app outside Mench is connected: the steps are intents on Mench, one for each app (apps/3467947.js). What stands beside each is what the server saw: nobody signed in from there yet,
      somebody did, or the app asked Mench something, which is when it works. The page says so by itself (page/current.js) */
   const cvTest = () => Tx('SayWhatDoesMenchSayAbout2kgo', "What does {Mench} say about @{}?", ME.handle);
   function cvConnect(d, mcp) {
@@ -21,7 +21,7 @@
       + '<p class="cvaddr"><code>' + esc(mcp) + '</code> ' + copy(mcp, Hx('SayCopy', "Copy")) + '</p>' + d.outside.apps.map(a => row(a.handle, avatar(a, 's'), a.steps, a.connections, a.name)).join('') + (d.outside.other ? row('other', icon('robot'), d.outside.other, d.outside.loose, d.outside.loose.length ? d.outside.loose[0].name : '') : '')
       + '<p class="hint">' + Hx('SayKeysAndWhatEachMayDoAreIn0syf', "Keys, and what each may do, are in {}.", '<a class="u" href="' + urlOf('api') + '">' + esc(W('API')) + '</a>') + '</p></div>';
   }
-  // a question asked is a view on the ledger, for which no page is read again: while one is waited for, this one asks for it
+  // a question asked is a view on Mench, for which no page is read again: while one is waited for, this one asks for it
   async function cvWatch() {
     if (cv.watch) return; cv.watch = true;
     try { for (let el = document.querySelector('[data-cvwait]'); el; el = document.querySelector('[data-cvwait]')) { await new Promise(r => setTimeout(r, 3000)); if (document.hidden) continue;

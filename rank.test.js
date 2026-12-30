@@ -1,4 +1,4 @@
-// A ranking (rank.js): what an intent asks, what a model listed, the order it gave, and the table of every order. Pure: no ledger.
+// A ranking (rank.js): what an intent asks, what a model listed, the order it gave, and the table of every order. Pure: no database.
 'use strict';
 const assert = require('assert');
 const rank = require('./rank'), { MOST, plain, key, handleFor, factsFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = rank;
@@ -131,7 +131,7 @@ test('an average is said with one decimal, so it is never read as a place', () =
   assert.strictEqual(meanSays(1.75), '1.8');
   assert.strictEqual(placeOf(meanSays(3)), null);
 });
-test('what the ledger says of a ranking never reads as a reference, and a place the sum-up writes is not a place a model gave', () => {
+test('what Mench says of a ranking never reads as a reference, and a place the sum-up writes is not a place a model gave', () => {
   const says = [harness.rankListSays(8, 6, 2), harness.rankListSays(8, 8, 0), harness.rankListSays(3, 0, 3), harness.rankLeadSays('named', '@Claude #Fable', ''), harness.rankLeadSays('chosen', 'Claude Fable 5.2', 'AI Orchestrator'),
     harness.rankLeadSays('best', 'GPT-6.2 Astra', 5), harness.rankLeadSays('only', 'Grok 4.7', ''), harness.rankSays(8, 8, '#EightVacuums'), harness.rankSays(6, 8, 'EightVacuums'), harness.rankNoneSays('EightVacuums'),
     harness.rankSumSays(5, 8, 'EightVacuums'), harness.rankPlaceSays(1, 8, '1.6', 5), harness.rankNothingSays()];

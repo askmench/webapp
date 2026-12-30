@@ -1,5 +1,5 @@
 // Inventory (apps/7929284.js): what is a number and a name, who sees and who changes what a listing has, what is written, and a check, asked for or begun by whoever makes it, to the numbers it
-// leaves. What is written is tried on a ledger of its own, where MENCH_TEST_PG names a scratch database. Run: node apps/7929284.test.js
+// leaves. What is written is tried on a Mench of its own, where MENCH_TEST_PG names a scratch database. Run: node apps/7929284.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), app = require('./7929284'), spaces = require('../spaces'), { INCLUDE, ENTITY, INTENT, MENTION, REPLY, FOLLOWS, MENTIONS, IDEAS } = require('../ids');
@@ -12,7 +12,7 @@ const LISTINGS = ['House', 'RoomA', 'RoomB', 'Loft', 'LoftB'];
 async function world(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
-  await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.chains_id_seq', 50000)`);
+  await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.interactions_id_seq', 50000)`);
   const add = async (by, type, c = {}) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_id => $8) AS id`, [by, type, c.in ?? null, c.out ?? null, c.of ?? null, c.to ?? null, c.value ?? null, c.id ?? null]))[0].id);
   const entity = (handle, by = 1, name = handle, id) => add(by, ENTITY, { value: '@' + handle + '\n\n' + name, id }), L = {};
   for (const [handle, id, kind] of [['Mention', MENTION, MENTIONS], ['Reply', REPLY, IDEAS]]) { await entity(handle, 1, handle, id); await add(12274, INCLUDE, { in: kind, out: id }); }
@@ -49,7 +49,7 @@ async function world(url) {
     for (const bad of ['a few', '-1', '1.234', '1e3', '100000', '12 or 13']) assert.strictEqual(app.numberOf(bad), undefined, bad);
     assert.deepStrictEqual(['  Bath \n towels ', '@Soap', '# Lamps', ''].map(app.nameOf), ['Bath towels', 'Soap', 'Lamps', '']);
   });
-  const url = process.env.MENCH_TEST_PG; if (!url) return console.log('inventory: ' + passed + ' tests passed (no MENCH_TEST_PG: nothing was tried on a ledger)');
+  const url = process.env.MENCH_TEST_PG; if (!url) return console.log('inventory: ' + passed + ' tests passed (no MENCH_TEST_PG: nothing was tried on a Mench)');
   const w = await world(url);
   try {
     await test('an item is an entity of its own, made once, and kept track of in the listings that were chosen: a home once, whichever of its listings', async () => {
@@ -61,9 +61,9 @@ async function world(url) {
       assert.deepStrictEqual([p.may, p.reads, p.people.map(u => u.handle)], [true, true, ['Ada', 'Bo', 'Cy']]); assert.deepStrictEqual([await w.a.count(w.who.Ada), await w.a.count(w.who.Di), await w.a.takes(w.who.Cy, { id: w.at.Loft }), await w.a.takes(w.who.Di, { id: w.at.Loft })], [0, null, true, false], 'no report is open, and whoever has nothing to do with it has no number');
       const kinds = await w.q(`SELECT DISTINCT type FROM mench.links WHERE entity_in = ANY($1::bigint[]) OR entity_out = ANY($1::bigint[])`, [[w.at.RoomA, w.at.RoomB, w.at.Loft]]); assert.deepStrictEqual(kinds.map(k => Number(k.type)), [INCLUDE], 'no type of link but the one there is');
     });
-    await test('a number is written over the one before it, which stays on the ledger; the same again writes nothing; an empty one takes it back', async () => {
-      const set = (value, what = 'now') => w.act('Ada', { do: 'set', listing: 'LoftB', item: 'Bathtowels', what, value }), chains = async () => Number((await w.q(`SELECT count(*) AS n FROM mench.chains WHERE entity_in = $1`, [w.at.Loft]))[0].n);
-      await set('3'); assert.deepStrictEqual(await w.has('Ada', 'Loft'), ['Bath towels 3/6']); const before = await chains(); assert.strictEqual((await set('3')).chains, 0); await set('5'); assert.deepStrictEqual([await w.has('Ada', 'Loft'), await chains()], [['Bath towels 5/6'], before + 1]);
+    await test('a number is written over the one before it, which stays on Mench; the same again writes nothing; an empty one takes it back', async () => {
+      const set = (value, what = 'now') => w.act('Ada', { do: 'set', listing: 'LoftB', item: 'Bathtowels', what, value }), interactions = async () => Number((await w.q(`SELECT count(*) AS n FROM mench.interactions WHERE entity_in = $1`, [w.at.Loft]))[0].n);
+      await set('3'); assert.deepStrictEqual(await w.has('Ada', 'Loft'), ['Bath towels 3/6']); const before = await interactions(); assert.strictEqual((await set('3')).interactions, 0); await set('5'); assert.deepStrictEqual([await w.has('Ada', 'Loft'), await interactions()], [['Bath towels 5/6'], before + 1]);
       await set('8', 'should'); await set(''); assert.deepStrictEqual(await w.has('Ada', 'Loft'), ['Bath towels –/8']); await set('4'); await set('', 'should'); assert.deepStrictEqual(await w.has('Ada', 'Loft'), ['Bath towels 4/–'], 'with no number it should be, it is kept track of all the same');
       const [i] = (await w.a.page(w.who.Ada)).homes.find(x => x.h === 'Loft').items; assert.ok(i.at && i.by === 'Ada', 'when, and by whom');
     });

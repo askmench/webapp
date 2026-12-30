@@ -1,5 +1,5 @@
 'use strict';
-// The forms of the apps (forms.js): which step of a tree each part of what is sent is answered at, that every form names what the ledger holds, and, on a real ledger, which trees are forms, and for whom
+// The forms of the apps (forms.js): which step of a tree each part of what is sent is answered at, that every form names what Mench holds, and, on a real database, which trees are forms, and for whom
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const F = require('./forms'), ID = require('./ids'), { MENUS, births } = require('./menus');
 
@@ -16,7 +16,7 @@ test('every form of an app with code says where it is sent, names menus there ar
   for (const [key, x] of Object.entries(F.CODED)) { assert.ok(new RegExp("[ {']" + x.to.replace('/', '\\/') + "'?: (?:(?:async )?\\(site, me, body|\\w+,)").test(server), key + ' is sent to /api/' + x.to + ', which nothing answers'); for (const at of Object.values(x.fields)) if (Array.isArray(at)) assert.ok(MENUS[at[0]], key + ' names a menu there is none of: ' + at[0]); }
 });
 
-if (process.env.MENCH_TEST_PG) test('on a real ledger: a tree is a form where its first intent references @Start and the app, by the hand of an administrator; whoever reads that intent is asked in its words, and nobody else', async () => {
+if (process.env.MENCH_TEST_PG) test('on a real database: a tree is a form where its first intent references @Start and the app, by the hand of an administrator; whoever reads that intent is asked in its words, and nobody else', async () => {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}, P = {}, born = require('./born');
   const add = async (by, type, c) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_intent_in => $4, p_value => $5, p_id => $6) AS id`, [by, type, c.ui || null, c.pi || null, c.v || null, c.id || null]))[0].id);
   try {

@@ -71,7 +71,7 @@
     tk.add.due = value; taskAddSync();
   }
   // names offered while @ or # is typed: first who and what is close by (the people of the task's space, the member's
-  // own open tasks), then everyone and everything else on the ledger
+  // own open tasks), then everyone and everything else on Mench
   const tsg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
   function taskSugClose() { tsg.open = false; tsg.items = []; tsg.seq++; clearTimeout(tsg.timer); const box = $('tsug'); if (box) { box.hidden = true; box.innerHTML = ''; } }
   function taskSugShow(items, note) {

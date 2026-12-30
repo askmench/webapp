@@ -2,11 +2,11 @@
   let forkLast = null;      // the fork just made, kept so the page still says it when it draws itself again
   const forkDone = r => '<div class="forkdone"><b>' + Hx('SayTheForkIsMade3qvz', "The {fork} {} is made", esc(r.postfix)) + '</b>'
       + '<ul><li>' + Hx('SayTables065b', "Tables: {}", '<code>' + esc(r.tables.join(', ')) + '</code>') + '</li>'
-      + '<li>' + Hx('SayInteractionsEntitiesLinksIntentsSitesWithThe22w0', "{} {interactions}: {} {entities}, {} {links}, {} {intents}. {} {sites} with their {domains}.", n(r.chains), n(r.entities), n(r.links), n(r.intents), n(r.sites)) + '</li>'
+      + '<li>' + Hx('SayInteractionsEntitiesLinksIntentsSitesWithThe22w0', "{} {interactions}: {} {entities}, {} {links}, {} {intents}. {} {sites} with their {domains}.", n(r.interactions), n(r.entities), n(r.links), n(r.intents), n(r.sites)) + '</li>'
       + '<li>' + Hx('SayLaunchesOnTheSite9e68', "Launches on {}, the {site} {}.", '<b>' + esc(r.domain) + '</b>', esc(r.site.name)) + '</li>'
       + '<li>' + Hx('SayFirstAdministratorMemberUnderSuperpowerOfIde9h75', "First {administrator}: @{}, {member} {}, under {@SuperpowerOfIdeation}. They sign in with the email or the phone you gave.", esc(r.admin.handle), esc(r.admin.id)) + '</li>'
       + '<li>' + Hx('SayInteractionIdsRunFromTo5x29', "{Interaction} ids run from {} to {}.", esc(r.lowest), esc(r.highest)) + '</li></ul></div>';
-  const forkRows = list => (list || []).map(f => '<li><b>' + esc(f.postfix) + '</b><span class="dim">' + Hx('SayInteractionsEntitiesLinksIntents9jop', "{} {interactions}, {} {entities}, {} {links}, {} {intents}", n(f.chains), n(f.entities), n(f.links), n(f.intents)) + '</span><code>' + esc(f.tables.join(' ')) + '</code></li>').join('') || '<li class="dim">' + Hx('SayNoneYet39id', "None yet.") + '</li>';
+  const forkRows = list => (list || []).map(f => '<li><b>' + esc(f.postfix) + '</b><span class="dim">' + Hx('SayInteractionsEntitiesLinksIntents9jop', "{} {interactions}, {} {entities}, {} {links}, {} {intents}", n(f.interactions), n(f.entities), n(f.links), n(f.intents)) + '</span><code>' + esc(f.tables.join(' ')) + '</code></li>').join('') || '<li class="dim">' + Hx('SayNoneYet39id', "None yet.") + '</li>';
   document.addEventListener('submit', async e => {
     const f = e.target.closest('#forkform'); if (!f) return; e.preventDefault();
     const v = k => f.elements[k].value.trim(), msg = f.querySelector('[data-forkmsg]'), b = f.querySelector('button[type=submit]'); msg.textContent = '';
@@ -21,12 +21,12 @@
     document.title = W('fork') + ' | ' + SITE.name;
     const r = await get('/api/fork').catch(() => null);
     const code = t => '<pre class="forkcode"><code>' + esc(t) + '</code></pre>', file = r && r.ok ? r.file : 'mench-basic.sql';
-    const facts = r && r.ok ? '<p class="hint">' + Hx('SayEntitiesAndLinksInInteractionsKBMadeFromThis8pi7', "{} {entities} and {} {links}, in {} {interactions} ({} KB). Made from this {Mench} {}, again at most every six hours.", r.entities.toLocaleString(), r.links.toLocaleString(), r.chains.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
+    const facts = r && r.ok ? '<p class="hint">' + Hx('SayEntitiesAndLinksInInteractionsKBMadeFromThis8pi7', "{} {entities} and {} {links}, in {} {interactions} ({} KB). Made from this {Mench} {}, again at most every six hours.", r.entities.toLocaleString(), r.links.toLocaleString(), r.interactions.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
       : '<p class="err">' + esc((r && r.error) || Tx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute")) + '</p>';
     // A fork inside this database: an administrator names a postfix, the domain it launches on and its first administrator,
-    // and four tables are made under that postfix beside this ledger's own.
+    // and four tables are made under that postfix beside this Mench's own.
     const inside = !(r && r.domains) ? '' : '<section class="forkin"><h2>' + Hx('SayAForkInsideThisDatabase', "{A fork} inside this database") + '</h2>'
-      + '<p>' + Hx('SayMakesFourTablesBesideThisMenchsOwnNamedWithY33ok', "Makes four tables beside this {Mench}'s own, named with your postfix: mench.chains_postfix, mench.users_postfix, mench.posts_postfix and mench.links_postfix. They start with the basic {entities} every {Mench} needs, every {domain} this {Mench} serves, and the {fork}'s first {administrator}. No {member}, no {intent} and no {private value} of this {Mench} goes in.") + '</p>'
+      + '<p>' + Hx('SayMakesFourTablesBesideThisMenchsOwnNamedWithY72of', "Makes four tables beside this {Mench}'s own, named with your postfix: mench.interactions_postfix, mench.entities_postfix, mench.intents_postfix and mench.links_postfix. They start with the basic {entities} every {Mench} needs, every {domain} this {Mench} serves, and the {fork}'s first {administrator}. No {member}, no {intent} and no {private value} of this {Mench} goes in.") + '</p>'
       + '<form class="forkform" id="forkform" autocomplete="off">'
       + '<label><span>' + Hx('SayPostfix', "Postfix") + '</span><input class="field" name="postfix" required pattern="[A-Za-z][A-Za-z0-9]{1,15}" maxlength="16" placeholder="' + Hx('SayGenie1gi5', "genie") + '" spellcheck="false"><small class="dim">' + Hx('SayRequired2To16LettersAndDigitsStartingWithALe1v4v', "Required. 2 to 16 letters and digits, starting with a letter.") + '</small></label>'
       + '<label><span>' + Hx('SayDomainItLaunchesOn', "{Domain} it launches on") + '</span><select class="field" name="domain" required><option value="">' + Hx('SayChooseADomain', "Choose {a domain}") + '</option>' + r.domains.map(d => '<option value="' + esc(d.host) + '">' + esc(d.host) + ' · ' + esc(d.site) + '</option>').join('') + '</select></label>'

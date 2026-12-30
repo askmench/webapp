@@ -1,4 +1,4 @@
-// A request to an address somebody typed: the endpoint of an AI app that an administrator named on the ledger
+// A request to an address somebody typed: the endpoint of an AI app that an administrator named on Mench
 // (@AIEndpoint), or that a member gave for a service of their own (ai.js).
 //
 // An address of this site's own network must never be asked because somebody named it. So:

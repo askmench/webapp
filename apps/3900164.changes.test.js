@@ -1,7 +1,7 @@
 // Connectors: what a member changed of something a connection keeps, each value a link of its own, and read back as one change (3900164.changes.js). With MENCH_TEST_PG it is written to a real database (it is emptied).
 // Run: node apps/3900164.changes.test.js      What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), mench = require('../ledger'), Changes = require('./3900164.changes'), named = require('../named');
+const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), mench = require('../interactions'), Changes = require('./3900164.changes'), named = require('../named');
 const { STATE, LIST, said, linksOf, changesIn } = Changes, N = Number;
 const E = { field: new Map([['Title', 41], ['MinNights', 42], ['Notes', 43]]), kind: new Map([['Listings', 60], ['ListingTags', 61], ['ListingCustomFields', 62]]), choice: new Map([['ReservationStatus', 50]]) }, at = { pmschanges: 80, pmschangedfrom: 81, pmsholdsinstead: 82, pmssaidofachange: 83 };
 let n = 0; const rows = (list, creator = 1) => list.map(l => ({ ...l, id: ++n, creator })), back = list => changesIn(E, at, list).map(({ links, ...ch }) => ch), says = l => [l.entity_in, l.value];
@@ -29,7 +29,7 @@ assert.strictEqual(Changes.fieldId(E, 'ReservationStatus'), 50); assert.strictEq
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (text, args) => (await pool.query(text, args)).rows, sql = f => fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'), SITE = 12274;
   try {
-    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(sql(f)); await q(`SELECT setval('mench.chains_id_seq', 9000000)`); require('../born').told(null);
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(sql(f)); await q(`SELECT setval('mench.interactions_id_seq', 9000000)`); require('../born').told(null);
     const entity = async h => N((await q('SELECT mench.append($1, $1, $2, p_value => $3) AS id', [SITE, ID.ENTITY, '@' + h + '\n\n' + h]))[0].id), $ = {}; for (const h of ['Ann', 'Ben', 'Guesty', 'Loft', 'Title', 'MinNights', 'Listings', ...Changes.LISTS, 'ChangeWaits', 'ChangeWasSent', 'ChangeNotTaken', 'ChangeAsksWhichStands', 'ChangeTaken', 'ChangeAdds', 'ChangeTakesOff']) $[h] = await entity(h);
     if (!(await q('SELECT 1 FROM mench.entities WHERE id = $1', [ID.LISTED_INTENT])).length) await q('SELECT mench.append($1, $1, $2, p_value => $3, p_id => $4)', [SITE, ID.ENTITY, '@ListIntent\n\nList Intent', ID.LISTED_INTENT]); if (!(await q('SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2', [ID.VIEWS, ID.LISTED_INTENT])).length) await q('SELECT mench.append($1, $1, $2, p_entity_in => $3, p_entity_out => $4)', [SITE, ID.INCLUDE, ID.VIEWS, ID.LISTED_INTENT]);
     named.use(new Map(Object.entries($).map(([h, id]) => [h.toLowerCase(), { id, handle: h, name: h }])));

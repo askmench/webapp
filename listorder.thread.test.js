@@ -1,10 +1,10 @@
 'use strict';
-// The messages of a thread: each answers the first one, and the number on that link is the second it was sent (ledgerorder.js, WHEN). With a scratch
+// The messages of a thread: each answers the first one, and the number on that link is the second it was sent (listorder.js, WHEN). With a scratch
 // PostgreSQL database named in MENCH_TEST_PG: which is the newest, and what stands above a message.  What Mench is, in full: https://mench.com/about
-const fs = require('fs'), path = require('path'), assert = require('assert'), { NEWEST, sent } = require('./ledgerorder'), { up } = require('./conversation'), Mench = require('./engine/mench.js');
+const fs = require('fs'), path = require('path'), assert = require('assert'), { NEWEST, sent } = require('./listorder'), { up } = require('./conversation'), Mench = require('./engine/mench.js');
 
 // written in the text of a message, "+#Thread 1766690400.52188": after a #reference only a moment is its value, and other words stay words
-const ledger = { entities: new Map(), intents: new Map([[5, { id: 5 }]]), entity: () => null, intent: () => null }, value = line => Mench.read(ledger, line).refs[0].value;
+const names = { entities: new Map(), intents: new Map([[5, { id: 5 }]]), entity: () => null, intent: () => null }, value = line => Mench.read(names, line).refs[0].value;
 assert.deepStrictEqual([value('+#5 1766690400.52188'), value('+#5 1766690400'), value('+#5 I agree'), value('+#5 12.5'), value('see +#5 1766690400')], ['1766690400.52188', '1766690400', null, null, null]);
 assert.deepStrictEqual([sent('1766690400.52188'), sent('1766690400'), sent('12.5'), sent(null)], [1766690400, 1766690400, 0, 0]);
 

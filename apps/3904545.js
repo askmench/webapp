@@ -5,18 +5,18 @@
 //
 //   What it is     a pricing tool prices the listings of a PMS. It has no listings of its own: each one it holds is a
 //                  listing of Guesty, of Hostaway, and so on, named by that PMS and by the id the PMS gave it. So
-//                  nothing it holds becomes a new entity on the ledger. `adopts` says so: apps/3900164.pmsimport.js finds the listing
+//                  nothing it holds becomes a new entity on Mench. `adopts` says so: apps/3900164.pmsimport.js finds the listing
 //                  a PMS connection of the same company already brought in, and writes this connection's values on it.
 //                  A listing no PMS connection has brought in is left out, and said
 //   What is linked the listings that were mapped to one another at PriceLabs, which then have one price: which of them is
-//                  the parent, whose prices the others get (`ties`). Read for the ledger, and changed at PriceLabs alone
+//                  the parent, whose prices the others get (`ties`). Read for Mench, and changed at PriceLabs alone
 //   What is asked  how booked each listing is over the next 30 days, beside its market, with its tags and whether it is
 //                  syncing (`performance`): read from the same list each time Occupancy is opened, and never written.
-//                  For Pace Report (apps/7930787.js), how booked its market is over more days (`market`), read once a day and kept on the
-//                  ledger, and what each coming night costs (`nightly`), read as a listing is opened there
+//                  For Pace Report (apps/7930787.js), how booked its market is over more days (`market`), read once a day and kept on
+//                  Mench, and what each coming night costs (`nightly`), read as a listing is opened there
 //   What is sent   a change of base, minimum or maximum price, or of the sync, for one listing: POST /v1/listings.
 //                  apps/3900164.js sends it only after an administrator has read the change and confirmed it, then reads the
-//                  listing again, so the ledger holds what PriceLabs holds and not what was asked for. Or a change of single nights:
+//                  listing again, so Mench holds what PriceLabs holds and not what was asked for. Or a change of single nights:
 //                  so much less or more than its own price, or a shortest stay, for each (`override`), confirmed the same way. A night that has
 //                  a price or a rule of its own there is left as it is
 //   The account    PriceLabs does not say whose key it is, so an account is told apart by a digest of its key. The
@@ -37,7 +37,7 @@
 //   GET  /v1/listings/{id}/overrides?pms=&start_date=&end_date=   { overrides: [{ date, price, price_type, min_stay, ... }] }
 //   POST /v1/listings/{id}/overrides   { pms, overrides: [{ date, price, price_type: "percent", min_stay, reason }] }: all of them or none
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017');
 const N = Number;
 
@@ -49,17 +49,17 @@ const price = v => { const n = typeof v === 'string' && v.trim() !== '' ? N(v) :
 const flag = v => v === true || v === 'true' ? true : v === false || v === 'false' ? false : undefined;
 const when = v => { if (v === undefined || v === null || v === '') return undefined; const t = typeof v === 'string' && /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(v.trim()) ? v.trim().replace(' ', 'T') + 'Z' : v;
   const d = new Date(typeof t === 'number' && t < 1e11 ? t * 1000 : t); return isNaN(d) ? undefined : d.toISOString(); };
-// What PriceLabs calls a listing's PMS, and a name a PMS goes by on the ledger, brought to the same letters: "Guesty",
+// What PriceLabs calls a listing's PMS, and a name a PMS goes by on Mench, brought to the same letters: "Guesty",
 // "guesty" and "guesty_v2" would not all meet, but the first two do, and that is what the two are called today
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-// The id of its record, as the ledger keeps it: the PMS's name and the PMS's id; and the two back from it.
+// The id of its record, as Mench keeps it: the PMS's name and the PMS's id; and the two back from it.
 function recordOf(l) { return (text(l.pms) || '-') + ' ' + text(l.id); }
 const whereOf = id => { const s = String(id ?? ''), i = s.indexOf(' '); return i < 0 ? null : { pms: s.slice(0, i) === '-' ? '' : s.slice(0, i), id: s.slice(i + 1) }; };
 
 /* ---------- how booked a listing is: read when it is asked for, never written ----------
    PriceLabs' list of listings carries, besides the key settings, its own reading of each listing: the share of the next
    nights that are booked (`occupancy_next_30`), the same for its market (`market_occupancy_next_30`), its tags, whether it
-   is syncing, when it was last booked. These change every day, so they are not brought onto the ledger: Connectors reads
+   is syncing, when it was last booked. These change every day, so they are not brought onto Mench: Connectors reads
    them from PriceLabs each time they are asked for (apps/3900164.js, occupancy) and shows them beside the listing a PMS brought in.
    An account set to count blocked nights out gives the `adjusted_…` figures instead; the one it gives is said. */
 // A share of nights, in percent: "45 %", "45%", "45" and 45 are 45. A fraction (0.45) is turned to a percent by `performance`,

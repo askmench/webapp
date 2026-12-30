@@ -1,6 +1,6 @@
 'use strict';
 // Photos and videos. A member sends a file; it is checked for what it really is, stripped of what a camera wrote into it,
-// named by the SHA-256 of its bytes, and kept in an S3 bucket. The server then writes an entity on the ledger that stands for
+// named by the SHA-256 of its bytes, and kept in an S3 bucket. The server then writes an entity on Mench that stands for
 // the file (server.js, fileEntity), and intents reference that entity. The name is the file's own hash, so the same bytes are
 // always the same file and the same entity, and anyone can check that a file is the one its entity says it is.
 //
@@ -8,7 +8,7 @@
 // read from the server's settings, and nothing here logs a key.
 //   MEDIA_PREFIX   the folder inside it (default "m/")
 //   MEDIA_DIR      development only: keep files in this local folder instead, served at the address of the app @Media
-const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 
 const MB = 1024 * 1024;
@@ -143,7 +143,7 @@ function orientedSideways(b) { const at = b.indexOf(Buffer.from('Exif\0\0', 'lat
 module.exports = ({ env = process.env, log = () => {}, store: given = null } = {}) => {
   const prefix = env.MEDIA_PREFIX === undefined ? 'm/' : env.MEDIA_PREFIX, dir = env.MEDIA_DIR || '';
   // Where files are kept (the AWS key is a connection, not a setting): the bucket of the AWS connection the home site
-  // uses, which server.js reads from the ledger and hands in as `store`, a function answering { bucket, region,
+  // uses, which server.js reads from Mench and hands in as `store`, a function answering { bucket, region,
   // credentials: { accessKeyId, secretAccessKey }, via: the connection's handle } or null. Without one, nothing is kept:
   // no key or bucket is read from the server's settings. Asked each time, so a site set to use another connection keeps
   // its files there from the next upload on. The files already kept stay in the bucket they are in: a connection should
@@ -322,7 +322,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     return { to: await getSignedUrl(client(), new GetObjectCommand({ Bucket: at().bucket, Key: prefix + name }), { expiresIn: 3600 }), age: 3000 };
   }
 
-  // Files that are no intent's: the locked copies of the ledger (copies.js). They lie in the same bucket, outside the folder whose files are handed to
+  // Files that are no intent's: the locked copies of Mench (copies.js). They lie in the same bucket, outside the folder whose files are handed to
   // everyone; where the key may write only inside that folder, they go there, locked as they are and under a name nobody can guess.
   let room = '';
   const gone = e => !!(e && e.$metadata && (e.$metadata.httpStatusCode === 404 || e.$metadata.httpStatusCode === 403));
@@ -357,7 +357,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     if (!isOn()) throw new Error(none());
     await (dir ? fs.promises.rm(path.join(dir, name), { force: true }) : away(prefix + name).catch(shut));
   }
-  // Does it take a file away again, as it has to for whoever is erased, and for a copy of the ledger that is too old? '' where it does, else why not
+  // Does it take a file away again, as it has to for whoever is erased, and for a copy of Mench that is too old? '' where it does, else why not
   const DOT = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), none = () => Sx('SayNoBucketIsConnectedSoNoFileCanBeDeleted2dcv', "No bucket is connected, so no file can be deleted");
   const undeletable = async () => (isOn() ? apart.put('copies/trial', DOT).then(() => apart.drop('copies/trial')).then(() => '', e => e.message || e.name) : none());
 

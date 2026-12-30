@@ -3,7 +3,7 @@
      open questions, with the people, places and things they are about. It is asked only at their press: what would be read,
      about how many tokens that is and which model is asked are shown first. All of it is theirs to tick: a piece kept is an
      intent of theirs, a name kept is an entity that is on Mench already or one of their own, and what is kept references the
-     entities it is about. Everything the page shows is drawn from `ds`, since the page is drawn again each time the ledger
+     entities it is about. Everything the page shows is drawn from `ds`, since the page is drawn again each time Mench
      moves. */
   const ds = { data: null, pre: null, one: null, busy: '', said: '', from: '', to: '' };
   const dsKind = k => k === 'fact' ? Tx('SayFact', "Fact") : k === 'decision' ? Tx('SayDecision', "Decision") : k === 'task' ? Tx('SayTask', "{Task}") : Tx('SayOpenQuestion', "Open question");

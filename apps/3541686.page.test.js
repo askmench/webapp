@@ -42,7 +42,7 @@ function messages({ at = '/messages/@Ana', before = '', list = true, me = { hand
   const box = { ME: me, SITE: { name: 'Mench' }, W: x => x, Hx: (h, t) => t, Tx: (h, t) => t, empty: (a, b) => a + b, kit: true, turn: 1, drawnPage: 'messages/@ana', document: { title: '', querySelector: () => cols }, window: { scrollTo: () => did.push('THE PAGE SCROLLED') },
     msgSide: { at, before, icons, y: 90 }, chatState: { bottom: false }, partAt: () => part, chatKey: a => (a ? a.replace(/^@/, '') : ''), chatHref: k => '/messages/@' + k, beforeAt: () => now, rowMark: () => did.push('marked'), msgRedraw: () => did.push('list read again'), msgNone: () => 'none open',
     talkBox: () => right, threadOf: async k => 'talk with ' + k, ready: () => did.push('shown'), watchMore: () => {} };
-  vm.createContext(box); vm.runInContext(cut('  function msgOpen(', '  // Messages read again as the ledger moves') + ';this.msgOpen = msgOpen;', box);
+  vm.createContext(box); vm.runInContext(cut('  function msgOpen(', '  // Messages read again as Mench moves') + ';this.msgOpen = msgOpen;', box);
   return { box, did, right, side, open: arg => box.msgOpen(arg, 1, 'messages/' + (arg || '').toLowerCase()) };
 }
 

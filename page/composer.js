@@ -2,7 +2,7 @@
      A new intent, a reply and a change to an intent are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
   const replyMark = (as = draft.as) => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };      // as: 'CommunityNotes', an intent that says another is not right
-  // What a reply is called: the ledger's name for it, Public Reply, where everyone will read it; a reply to a limited intent is kept to
+  // What a reply is called: Mench's name for it, Public Reply, where everyone will read it; a reply to a limited intent is kept to
   // that intent's readers (readers.js), so it is not called public
   const replyWord = limited => limited ? Tx('SayReply', "{Reply}") : W('PublicReply');
   const replyIs = () => draft.as ? W(draft.as) : replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
@@ -78,7 +78,7 @@
     const further = r && (r.under || r.signed || w.only) && !(draft.reply && draft.keep && draft.keep.stop), html = !r ? '' : '<span>' + esc(reachSay(w.ps, r)) + '</span>' + (further ? '<button type="button" class="pfchip' + (w.only ? ' on' : '') + '" data-whoonly aria-pressed="' + w.only + '">' + (w.only ? icon('check') : '') + (w.ps.length > 1 ? Hx('SayOnlyTheseSpaces', "Only these {spaces}") : esc(W('OnlyThisTeam'))) + '</button>' : '');
     if (el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } el.hidden = !html; el.classList.toggle('much', !!r && r.n > 2 && r.n - r.in > r.in);
   }
-  /* What was chosen for the last new intent is where the next one starts. It is a link of the member's on the ledger, so it
+  /* What was chosen for the last new intent is where the next one starts. It is a link of the member's on Mench, so it
      is there on every device (apps/44403.js), and comes with who they are.
        applied    to a new intent only. The button says it as the window opens, and the line is written under the first words
                   they type (whoDue): an empty intent holds no line of its own, so closing it asks nothing
@@ -199,7 +199,7 @@
   const tagNone = shut => shut ? Tx('SayMadeAtRandom0p0c', "made at random") : Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line");
   const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "{Hashtag}") + '" value="' + esc(draft.hashtag) + '" placeholder="' + esc(tagNone(false)) + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
   const pubWord = () => draft.edit ? Tx('SaySave', "Save") : draft.reply && !draft.as ? replyIs() : Tx('SayPublish', "Publish");
-  // the hashtag in the box, checked against every hashtag on the ledger while it is typed
+  // the hashtag in the box, checked against every hashtag on Mench while it is typed
   let tagWait = 0, tagTurn = 0;
   function tagCheck(now) {
     const box = $('tag'), out = $('tagsay'), btn = $('pub'); if (!box || !out) return;
@@ -328,8 +328,8 @@
     if (!t || !t.ok) return { error: (t && t.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment.") };
     return { lines: [...t.handles.map(h => '@' + h), ...tags] };
   }
-  /* Drafts and scheduling. A new intent can be kept for later or given a time to be published. Both are kept on the
-     ledger, read by their writer alone; the list opens under the writing bar. */
+  /* Drafts and scheduling. A new intent can be kept for later or given a time to be published. Both are kept on
+     Mench, read by their writer alone; the list opens under the writing bar. */
   composer = windowOnce(composer, o => !!(o && o.edit));    // an intent to change is read before the window opens (page/onewindow.js)
   async function composer(o = {}) {
     if (!ME) return go(loginFor());
@@ -373,7 +373,7 @@
     pickSync(aiRefs(ta.value)); hearsSync(aiRefs(ta.value));      // what Reply and Space say, where the words reference some already (an intent being changed); and who answers a reply
     wwatch();                        // the bar is kept where it is while one of its menus is open, and in view while its writer works from it (writing.js)
     { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }
-    if (ME && (LEDGER.lists || {}).spaces) spaceData().then(() => { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }, () => {});      // the member's spaces: the button that says who reads the intent names one of them
+    if (ME && (LEGEND.lists || {}).spaces) spaceData().then(() => { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }, () => {});      // the member's spaces: the button that says who reads the intent names one of them
     refData();      // the kinds of link the plus menu lists, read while the member starts to write, so they open at once
 
   }

@@ -73,7 +73,7 @@
     setsSync(); spvButton();
   }
   /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
-     Every entry is read from the ledger: the marks from its type tree, the forms and the AI apps from its own lists. */
+     Every entry is read from Mench: the marks from its type tree, the forms and the AI apps from its own lists. */
   let refRead = null, refHeld = null;
   // What the menus list is kept in this browser as well, so they open at once from the first press, and read afresh behind them
   // each time the page is loaded: only the marks and the forms' settings, nothing of the member's own. It is one light read,
@@ -98,7 +98,7 @@
   // the pictures the menus show (an AI app's logo, a form's picture), loaded ahead so a menu opens with them drawn
   const refPicsHeld = new Map();
   function refPics() {
-    const L = LEDGER.lists || {}, covers = [];
+    const L = LEGEND.lists || {}, covers = [];
     for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { covers.push(l.cover); for (const u of l.items || []) { covers.push(u.cover); for (const v of u.versions || []) covers.push(v.cover); } }
     for (const c of covers) { const u = String(c || '').trim(); if (/^(https:\/\/|\/)\S+$/.test(u) && !refPicsHeld.has(u) && refPicsHeld.size < 400) { const i = new Image(); i.decoding = 'async'; i.src = u; refPicsHeld.set(u, i); } }
   }
@@ -107,14 +107,14 @@
      to it ... 'reply' ... [then] 'project' and then a downwards arrow."
        +          what is added to an intent, a line each: an upload, the lock (Locked to you), a link to an entity and a link to
                   an intent (each opens its kinds of link beside it, on the pointer resting on it or on a press), an emoji
-       Reply      the replies the intent asks for, two lists side by side: from people (the forms, which the ledger names
+       Reply      the replies the intent asks for, two lists side by side: from people (the forms, which Mench names
                   Human Replies) and from AI (the AI apps, each with its versions under it). What the intent references of
                   them is said on the button itself, with commas between several
        Space    for a member who is in one space or more: one of them, said on the button by its name once chosen
      The AI commands are no list of a menu: they stand in the line of the AI they change, as a form's settings stand in
      the form's (aiAsked). Everything listed is read from
-     the ledger: the marks from its type tree, the forms and the AI apps from its own lists, the spaces as the member's. */
-  const wLists = () => LEDGER.lists || {};
+     Mench: the marks from its type tree, the forms and the AI apps from its own lists, the spaces as the member's. */
+  const wLists = () => LEGEND.lists || {};
   // everything of the AI list an intent can ask: the apps, each of their versions, and the entries that ask several of them
   const aiEntries = () => { const l = wLists().ai; return l ? l.items.flatMap(u => [u, ...(u.versions || [])]) : []; };
   // the member's own spaces, read when the window opens so its button and its menu are there at once, and again after five minutes
@@ -130,24 +130,24 @@
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Space
   const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisIntentAsksFor52ri', "The {replies} this {intent} asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisIntentAsksForFromPeopleOrFromA7ara', "The {replies} this {intent} asks for: from people or from AI");
-  /* The bar and its menus are a tree on the ledger (menus.js): @NewMenu, the entries placed under it, and what is placed
+  /* The bar and its menus are a tree on Mench (menus.js): @NewMenu, the entries placed under it, and what is placed
      under each of those. Every button, every line of a menu and every headline is an entity there: it says that entity's name, wears
-     its cover, and stands where it stands among its parent's followers. Renamed, sorted, unlinked or added to on the ledger, the
+     its cover, and stands where it stands among its parent's followers. Renamed, sorted, unlinked or added to on Mench, the
      bar follows (menuKids, start.js). What this code keeps is what a press does, for the entries it knows by the handle they
      were born with:
        NewNoteAdd      the plus. Under it NewNoteUpload opens the file chooser and NewNoteEmoji the emoji list; an entry
-                       that holds the ledger's list of the links to an entity (@Mentions) or to an intent (@Ideas) opens those
+                       that holds Mench's list of the links to an entity (@Mentions) or to an intent (@Ideas) opens those
                        kinds of link one level further
-       NewNoteReply    a list for each entry under it, side by side: the forms (@HumanReplies, which the ledger names Human
+       NewNoteReply    a list for each entry under it, side by side: the forms (@HumanReplies, which Mench names Human
                        Replies) and the AI (the entry that holds @AIApps), each with its versions
        NewNoteWho      who reads the intent: NewNotePublic, NewNoteJustMe, and the writer's own spaces where @Spaces stands
-     An entry somebody placed on the ledger since is drawn too: pressed, it is referenced in the intent on a line of its own,
+     An entry somebody placed on Mench since is drawn too: pressed, it is referenced in the intent on a line of its own,
      and one that has entities under it opens them (a button of its own in the bar, a second level in the plus, a list in Reply). */
   const barAdd = e => '<button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(e.name) + '" title="' + esc(e.name) + '">' + coverIcon(e.cover, 'plus') + '</button>';
   const replyBtn = e => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) || e.kids.some(k => !k.k && k.kids.length) ? wpick('reply', 'wreplyl', e.name, replySays()) : ''; };
   // who can read the intent: Public until it is limited to its writer or to a space (composer.js, lockSync says it as the words change)
   const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisEveryone2y0o', "Who can read this: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for spaces)
-  // an entry of the bar the ledger gained since: a button that says its name, and opens the entities placed under it
+  // an entry of the bar Mench gained since: a button that says its name, and opens the entities placed under it
   const barMore = e => e.kids.length ? wpick('n' + e.id, 'wnl' + e.id, e.name, e.about || e.name) : '';
   const barBtn = e => e.k === 'newnoteadd' ? barAdd(e) : e.k === 'newnotereply' ? replyBtn(e) : e.k === 'newnotewho' ? whoBtn() : barMore(e);
   // (they stand together and give way to one another: what Reply and the last one say is cut short with an ellipsis before Publish is pushed to a line of its own)
@@ -166,7 +166,7 @@
   // right, which says it in a line or two (the entity's description, never the whole card): on the pointer over that button,
   // and on a press, so a phone has it too.
   // How long a model has been out, on the left of the information icon, with the exact date it was released on hovering
-  // over it. In days, counted from the day the ledger keeps (@ReleasedOn, UTC).
+  // over it. In days, counted from the day Mench keeps (@ReleasedOn, UTC).
   const wage = v => { if (!v.released) return ''; const t = Date.parse(v.released + 'T00:00:00Z'); if (isNaN(t)) return '';
     // in days, months and years: "New" on its first day, then 1D, 2D, 3D, then 1M, 2M from a month on, then 1Y, 2Y from a
     // year on. Months and years are counted on the calendar, in UTC, as the day is kept.
@@ -324,8 +324,8 @@
      Choice, a list of answers stands under the words: each is new words, which become an intent of their own, or the
      #hashtag of an intent that exists. When the reference leaves the words the list goes with it, and comes back as it was
      if the reference does. Which of the two forms it is says one or several. */
-  // the two forms that pick among answers, as the ledger's list of forms has them today (by their ids, so a rename is followed)
-  const choiceForm = multi => formsOf().find(u => Number(u.id) === LEDGER.ids[multi ? 'MULTI' : 'SINGLE']) || { handle: multi ? 'MultipleChoice' : 'SingleChoice', name: multi ? Tx('SayMultipleChoice4fdi', "Multiple Choice") : Tx('SaySingleChoice2153', "Single Choice"), cover: '' };
+  // the two forms that pick among answers, as Mench's list of forms has them today (by their ids, so a rename is followed)
+  const choiceForm = multi => formsOf().find(u => Number(u.id) === LEGEND.ids[multi ? 'MULTI' : 'SINGLE']) || { handle: multi ? 'MultipleChoice' : 'SingleChoice', name: multi ? Tx('SayMultipleChoice4fdi', "Multiple Choice") : Tx('SaySingleChoice2153', "Single Choice"), cover: '' };
   function choiceSync(on) {
     if (draft.edit) return;
     const one = choiceForm(false).handle.toLowerCase(), many = choiceForm(true).handle.toLowerCase(), kind = on.has(one) ? 'single' : on.has(many) ? 'multi' : '';
@@ -359,7 +359,7 @@
   }
   const namesOf = list => list.length < 2 ? list.join('') : Tx('SayAnd8uyy', "{} and {}", list.slice(0, -1).join(', '), list[list.length - 1]);
   async function aiPick(b) {
-    const ta = $('ta'), L = (LEDGER.lists || {}).ai; if (!ta || !L) return;
+    const ta = $('ta'), L = (LEGEND.lists || {}).ai; if (!ta || !L) return;
     const h = b.dataset.insline.slice(1).trim(), low = h.toLowerCase(), on = aiRefs(ta.value), has = u => !!u && on.has(u.handle.toLowerCase());
     const all = L.items.find(u => u.role === 'all'), every = L.items.find(u => u.role === 'every'), agents = L.items.filter(u => u.role === 'agent'), models = agents.flatMap(u => u.versions || []);
     const me0 = [...L.items, ...models].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
@@ -397,24 +397,24 @@
   const wmore = () => '<span class="wmore">' + icon('chevron-right') + '</span>';
   const wsubOf = (kind, e) => wline('data-wsub="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wsub' + kind + '"', coverIcon(e.cover, kind === 'intent' ? 'hashtag' : 'at'), e.name, wmore())
     + '<div class="wsub" id="wsub' + kind + '" role="menu" aria-label="' + esc(e.name) + '" hidden></div>';
-  // what a line of the plus opens one level further: the ledger's kinds of link to an entity or to an intent, for the entry born
-  // for that or one that holds that list; the entities placed under it, for an entry the ledger gained since; nothing otherwise
+  // what a line of the plus opens one level further: Mench's kinds of link to an entity or to an intent, for the entry born
+  // for that or one that holds that list; the entities placed under it, for an entry Mench gained since; nothing otherwise
   const subKind = e => e.k === 'newnotetosource' || menuHolds(e, 'Mentions') ? 'entity' : e.k === 'newnotetonote' || menuHolds(e, 'Ideas') ? 'intent' : !e.k && e.kids.length ? 'n' + e.id : '';
-  // a line of the plus, as its entry on the ledger says it: its name, its cover, and what a press does
+  // a line of the plus, as its entry on Mench says it: its name, its cover, and what a press does
   const addLine = e => e.k === 'newnoteupload' ? (SITE.uploads ? wline('data-upload title="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '"', coverIcon(e.cover, 'image'), e.name) : '')
     : e.k === 'newnoteemoji' ? wline('data-emoji', coverIcon(e.cover, 'face-smile'), e.name)
     : e.k === 'newnotegif' ? (SITE.gifs ? wline('data-gifs', coverIcon(e.cover, 'image'), e.name) : '')      // where a GIPHY connection serves the site (apps/6293.page.js)
     : subKind(e) ? wsubOf(subKind(e), e)
-    : e.k ? '' : wline('data-insline="@' + esc(e.handle) + '" title="' + esc(e.about || '') + '"', coverIcon(e.cover, 'at'), e.name);      // placed on the ledger since: referenced in the intent
+    : e.k ? '' : wline('data-insline="@' + esc(e.handle) + '" title="' + esc(e.about || '') + '"', coverIcon(e.cover, 'at'), e.name);      // placed on Mench since: referenced in the intent
   const addMenu = () => '<div class="wadd" id="wadd">' + menuKids('NewNoteAdd').map(addLine).join('') + '</div>';
-  // the menu of a button the ledger added to the bar: the entities placed under its entry, a line each, referenced once pressed
+  // the menu of a button Mench added to the bar: the entities placed under its entry, a line each, referenced once pressed
   const moreMenu = kind => { const e = menuKids('NewNoteMenu').find(x => 'n' + x.id === kind);
     return '<div class="wadd">' + (e ? e.kids.map(u => wline('data-insline="@' + esc(u.handle) + '" title="' + esc(u.about || '') + '"', coverIcon(u.cover, 'at'), u.name)).join('') : '') + '</div>'; };
-  // The replies an intent asks for, side by side: from people on the left (the forms, under the name the ledger gives their
+  // The replies an intent asks for, side by side: from people on the left (the forms, under the name Mench gives their
   // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too: styles.css, .wcols.
   function replyMenu() {
-    const L = wLists(), pollH = H('Poll'), pay = u => LEDGER.ids.pays.includes(Number(u.id));
-    // the forms, headed by their list's own name on the ledger
+    const L = wLists(), pollH = H('Poll'), pay = u => LEGEND.ids.pays.includes(Number(u.id));
+    // the forms, headed by their list's own name on Mench
     const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own; until then it says how
@@ -425,7 +425,7 @@
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The {versions} of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
         + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')) : '';
-    // a list the ledger gained since: the entities placed under its entry, each referenced on a line of its own once pressed
+    // a list Mench gained since: the entities placed under its entry, each referenced on a line of its own once pressed
     const any = e => e.kids.length ? wcol(e, 'wgrpn' + e.id, e.kids.map(u => wrow('data-wany data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')) : '';
     const col = e => e.k === 'posttype' ? forms(e) : e.k === 'newnoteaireplies' || e.k === 'aiapps' || menuHolds(e, 'AIApps') ? ai(e) : e.k ? '' : any(e);
     return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + menuKids('NewNoteReply').map(col).join('') + '</div>';
@@ -481,7 +481,7 @@
     const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], lines = menuKids('NewNoteWho'), turn = lines.find(e => e.k === 'newnoteforteam');
     // a reply to a limited intent: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = whoKeeps(w), lim = w.others.length > 0 && !kept, free = !lim && !kept, pub = whoPub(w);
-    // each as its entry on the ledger says it, in the order of @NewWho's followers: its name, its cover, and its description when the pointer rests on it
+    // each as its entry on Mench says it, in the order of @NewWho's followers: its name, its cover, and its description when the pointer rests on it
     const line = e => e.k === 'newnoteasanswered' ? (draft.keep ? whoOne('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
       : e.k === 'newnotepublic' ? whoOne('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)
       : e === turn && list.length ? whoRow('role="menuitem" class="wopen' + (pub.length ? ' on' : '') + '" data-whopage="wforspace" aria-haspopup="true" aria-controls="wforspace"', coverIcon(e.cover, 'users'), e.name, e.about, pub.length > 0, whoFor(w), wmore())
@@ -500,7 +500,7 @@
     clearTimeout(wsub.t); wsub.open = '';
     if (box.hidden) wkeep0();                                // the window stands where it stood before the menu opened
     box.classList.toggle('wide', kind === 'reply');          // the Reply menu takes the whole width of the window: two lists side by side (wcol)
-    const more = /^n\d+$/.test(kind);                         // a button the ledger added to the bar
+    const more = /^n\d+$/.test(kind);                         // a button Mench added to the bar
     box.classList.toggle('fit', kind === 'add' || more);     // the plus menu is as wide as its lines, and as those beside them once a second level is open
     box.innerHTML = kind === 'add' ? addMenu() : kind === 'reply' ? replyMenu() : more ? moreMenu(kind) : whoMenu(mine);
     box.dataset.kind = kind; box.hidden = false; setsShut();
@@ -517,8 +517,8 @@
   // the menu stands right under its button, as far as the row lets it
   const wplace = btn => { const box = $('wdrop'), row = btn && btn.closest('.row'); if (!box || !row) return; box.style.marginLeft = '0px';
     box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px'; };
-  /* The second level of the plus menu. To an entity and To an intent each open the kinds of link there are (the marks of the
-     ledger's type tree), beside the lines where the window has room for both and under their own line where it has not. On a
+  /* The second level of the plus menu. To an entity and To an intent each open the kinds of link there are (the marks of
+     Mench's type tree), beside the lines where the window has room for both and under their own line where it has not. On a
      screen with a pointer, resting on the line opens it and resting on a line that opens nothing closes it; a press opens and
      closes it anywhere, so a phone and a keyboard have it too. One at a time. */
   const wsub = { t: 0, open: '' }, WSUBW = 236;
@@ -531,7 +531,7 @@
     const list = $('wsub' + kind), d = await refData(), par = add.querySelector('[data-wsub="' + kind + '"]');
     if (!list || !document.contains(list) || !par || wsub.open !== kind) return;      // closed, or another opened, meanwhile
     if (!list.dataset.filled) {
-      // an entry the ledger gained since opens the entities placed under it; To an entity and To an intent, the ledger's kinds of link
+      // an entry Mench gained since opens the entities placed under it; To an entity and To an intent, Mench's kinds of link
       const own = /^n\d+$/.test(kind) ? ((menuKids('NewNoteAdd').find(x => 'n' + x.id === kind) || {}).kids || []) : null;
       const types = own ? [] : d ? ((d.s.kinds.find(k => k.key === (kind === 'entity' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark) : [];
       list.innerHTML = own ? own.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)).join('')
@@ -571,7 +571,7 @@
                            panel, with OK and Cancel. Only OK adds the setting, whole, as "@Setting value" on a line of
                            its own. Pressed again it shows its value, to change it or to remove the setting.
      How an AI answers is a panel of the same make (aiAsked, below). */
-  const formsOf = () => (((LEDGER.lists || {}).forms || {}).items || []), setsOf = id => refHeld && refHeld.fs ? (refHeld.fs.forms || {})[String(id)] || [] : [];
+  const formsOf = () => (((LEGEND.lists || {}).forms || {}).items || []), setsOf = id => refHeld && refHeld.fs ? (refHeld.fs.forms || {})[String(id)] || [] : [];
   const lineOf = (text, handle) => { const m = new RegExp('^[ \\t]*@' + String(handle).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])[ \\t]*(.*)$', 'im').exec(String(text || '')); return m ? m[1].trim() : null; };
   // whole lines that begin with one of these references, taken out of the words
   const linesTake = handles => { const ta = $('ta'); if (!ta || !handles.length) return; const at = ta.selectionStart, low = handles.map(h => String(h).toLowerCase());
@@ -625,8 +625,8 @@
        where         in the line of the first AI the intent names, and it holds for every AI the intent names: the panel says
                      which. A command with no AI beside it is answered by the writer's Default AI, and then the panel
                      stands in the line of that command
-       in groups     the menu @AICommandGroups on the ledger, a button for each, which says what is chosen in it. One is
-                     open at a time, and says what each of its commands does. A command the ledger places in no group
+       in groups     the menu @AICommandGroups on Mench, a button for each, which says what is chosen in it. One is
+                     open at a time, and says what each of its commands does. A command Mench places in no group
                      stands in the last
        one of two    of two commands that cannot both hold (`of`: two lengths, say), choosing one takes out the other */
   const aiSetsOf = () => { const held = refHeld && refHeld.fs && Array.isArray(refHeld.fs.ai) && refHeld.fs.ai.length ? refHeld.fs.ai : null, l = (wLists().ai || {}).commands; return held || (l && l.items) || []; };
@@ -774,7 +774,7 @@
       return;
     }
     // an intent asks to pick one, or any that apply, never both: the other one leaves the intent
-    const PICKS = [LEDGER.ids.SINGLE, LEDGER.ids.MULTI], twin = u && PICKS.includes(Number(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(Number(x.id)) && on.has(x.handle.toLowerCase())) : null;
+    const PICKS = [LEGEND.ids.SINGLE, LEGEND.ids.MULTI], twin = u && PICKS.includes(Number(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(Number(x.id)) && on.has(x.handle.toLowerCase())) : null;
     if (twin) refTake([twin.handle]);
     insLine('@' + h);                                       // (its settings show with it: setsSync, as the words change)
     if (twin) aiNote(Tx('SayAnIntentAsksToPickOneOrToPickSeveralNotBothS38c1', "{An intent} asks to pick one or to pick several, not both. So {} left your {intent}.", twin.name));
