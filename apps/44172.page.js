@@ -8,7 +8,7 @@
 
      A press on a photo shows it alone and whole, and one more brings the words back; a press on a video holds it, and lets it go on. A video plays while its slide is in front, over and over, and without its sound
      until its reader turns the sound on, which then holds for the rest of the walk. */
-  const sl = { next: null, at: new Map(), got: new Set(), films: new Map(), sound: false, drag: null, y: 0, moved: null, wait: 0, wheel: { last: 0, sum: 0, done: false }, hears: false };
+  const sl = { next: null, for: '', at: new Map(), got: new Set(), films: new Map(), sound: false, drag: null, y: 0, moved: null, wait: 0, wheel: { last: 0, sum: 0, done: false }, hears: false };
   const slOn = () => !!fx.data && fx.box.dataset.app === 'slide' && fx.look.app === 'slide', slCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const slBox = el => el && el.querySelector('.slpics'), slMany = el => (slBox(el) ? slBox(el).children.length : 0), slFront = el => { const box = slBox(el); return box ? box.children[Number(box.dataset.at) || 0] : null; };      // the photos of a slide, how many, and the one of them in front
   const slFilm = () => { const f = slFront(fxNow()); return f ? f.querySelector('video') : null; };                                      // the video in front, where that is one
@@ -57,7 +57,7 @@
   // The slide that comes next, drawn and laid under the one in front, out of sight, with its photos ready to be shown. Drawn anew where an answer leads somewhere else
   function slAhead() {
     if (!slOn() || sl.drag || fx.moving) return; const to = fxPeek(1), had = sl.next; if (!to || !had || had.html !== to.html) { if (had) had.el.remove(); sl.next = null; if (to) sl.next = slLay(to, 1); }
-    slFetch();
+    const at = fxCur().tag + ' ' + (to ? to.tag : ''); if (sl.for !== at) { sl.for = at; slFetch(); }      // (not at every letter that is typed: a tree can have a thousand intents)
   }
   function slLay(to, dir) { const el = slDraw(to.html); el.classList.add('out'); el.inert = true; el.style.transform = 'translateY(' + dir * 100 + '%)'; fx.box.querySelector('.fxstage').appendChild(el); slRoom(el); return { ...to, el }; }
 
@@ -169,7 +169,7 @@
     ahead() { clearTimeout(sl.wait); sl.wait = setTimeout(slAhead, 40); },
     foot() { slShow.ahead(); const say = fx.box.querySelector('.fxsay'); if (fx.path.length === 1 && !fx.done && !fx.check && !say.textContent && window.matchMedia('(pointer: coarse)').matches) say.textContent = Tx('SaySwipeUp', "Swipe up"); },
     sized() { fx.box.querySelectorAll('.fxslide').forEach(slRoom); },
-    left() { slStop(); fx.box.classList.remove('reads'); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, drag: null, y: 0 }); sl.films.clear(); sl.at.clear(); sl.got.clear(); }
+    left() { slStop(); fx.box.classList.remove('reads'); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, for: '', drag: null, y: 0 }); sl.films.clear(); sl.at.clear(); sl.got.clear(); }
   };
   function slideLook() { slHear(fx.box); return slShow; }
   views.slide = on => fxPage('slide', on);

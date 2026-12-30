@@ -43,11 +43,9 @@ module.exports = {
     { handle: 'PixelsOfAPhotoMadeWhole', name: 'Pixels of a Photo Made Whole', cover: 'far fa-image', under: [['FileLimits', 7, '1400']], bio: 'How many pixels wide or high a photo is at the most that takes the place of the small square the earlier platform cut of it.' },
   ],
   /** @type {any[][]} */ links: [
-    // Slide is back in the App Store, first among the featured: it had left both before it had a page of its own
-    ['apps', 'slide', null, null, undefined, 7989084], ['FeaturedApps', 'slide', 1, null, undefined, 7989084],
     ['CountInteractions', 'stats', 1],
   ],
-  /** @type {any[][]} */ apart: [['apps', 'tree', ID.BLOCK], ['AppsWithoutANumber', 'stats']],      // Discover has an address, so the App Store shows it to everybody; the left menu has a number for Stats
+  /** @type {any[][]} */ apart: [['AppsWithoutANumber', 'stats']],      // the left menu has a number for Stats
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
