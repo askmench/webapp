@@ -91,6 +91,9 @@ function lineText(member, list, { more = 0, outside = false, reads = false, keys
       : { ...one, waiting: !c.ready, 'only brings in': c.ready && !c.acts, 'of another': c.ready && c.acts && !c.own }; }) });
 }
 
+// An error nobody counted on goes to the log by its kind, and to a model as "it did not answer": its words may hold what a service sent
+const kindOf = e => String((e && (e.code || e.name)) || 'Error').slice(0, 40);
+
 module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (apps/5699954.lookin.js); beside: more actions of an app, by the name its adapter was born with (apps/5699954.hosts.js)
   const Say = pub.Say;                                       // something to tell the member, not a fault
   const theirs = new Set(Object.values(beside).flat()), ofGuests = { has: a => !!a.guests || theirs.has(a) }, held = c => Sx('SayWhatHoldsIsAboutYourGuestsSoItIsLookedAtAndC1zch', "What @{} holds is about your {guests}, so it is looked at and changed only in {an intent} that not everybody reads. Choose who may read this one, and ask again", c.conn.handle);
@@ -197,7 +200,7 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
       c.only = only;
       return await c.adapter.actsFor(client, { only });
     } catch (e) {
-      if (!(e instanceof PmsError) && !(e instanceof Say)) log('[acts] the actions of connection ' + c.conn.id + ' could not be read: ' + String(e && e.message).slice(0, 160));
+      if (!(e instanceof PmsError) && !(e instanceof Say)) log('[acts] the actions of connection ' + c.conn.id + ' could not be read: ' + kindOf(e));
       c.failed = e instanceof PmsError || e instanceof Say ? e.message : came('not reached');
       return [];
     }
@@ -223,7 +226,7 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
       if (everybody && !c.failed && (c.acts || []).some(a => ofGuests.has(a))) c.failed = held(c);
       if (c.failed) return skill('ShowWhatAConnectionHolds', { ...of, failed: String(c.failed).slice(0, 300) });
       let holds = [];
-      try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = [came('not read', { why: String(e.message).slice(0, 160) })]; }
+      try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = [came('not read', { why: e instanceof PmsError || e instanceof Say ? e.message : came('not reached') })]; }
       const can = offer(c);
       return skill('ShowWhatAConnectionHolds', { ...of, holds: holds.map(h => '  ' + h).join('\n'), actions: can.map(a => told1(c, a)), 'read only': (c.acts || []).some(a => a.changes) && !can.some(a => a.changes) });
     };
@@ -260,7 +263,7 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
           }
           if (!c) { const shut = others.find(x => x.conn.handle.toLowerCase() === w.on);
             found.push({ ...note, found: shut ? problem('open it first', { name: shut.conn.handle }) : problem('not named', { member: me.handle, name: w.on || '', others: listed(conns) }) }); continue; }
-          if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known && everybody && ofGuests.has(known) ? JSON.stringify({ problem: held(c) }) : known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offered(c).map(a => a.key).join(', ') }) }); continue; }
+          if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known && everybody && ofGuests.has(known) ? JSON.stringify({ problem: held(c) }) : known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offer(c).map(a => a.key).join(', ') }) }); continue; }
           try {
             const client = c.client || await pms.clientFor(c.conn.id);
             if (!act.changes) { found.push({ ...note, read: c, found: cut(await act.run(client, w.with, { me, site, conn: c.conn })) }); continue; }
@@ -269,7 +272,7 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
             proposed.push({ conn: c.conn.id, own: c.own, app: c.adapter.born, who: c.adapter.who, on: String(plan.on || '').slice(0, 200), handle: c.conn.handle, act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, 300), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, 320)) })), with: plan.with });
             found.push({ ...note, found: JSON.stringify({ proposed: plan.says, mind: came('proposed', { member: me.handle }) }) });
           } catch (e) {
-            if (!(e instanceof PmsError)) log('[acts] ' + w.do + ' through connection ' + c.conn.id + ' failed: ' + String(e && e.message).slice(0, 160));
+            if (!(e instanceof PmsError)) log('[acts] ' + act.key + ' through connection ' + c.conn.id + ' failed: ' + kindOf(e));
             found.push({ ...note, found: e instanceof PmsError ? JSON.stringify({ problem: e.said ? Sx('SaySaid3pxy', "{} ({} said: {})", e.message, c.adapter.who, String(e.said).slice(0, 200)) : e.message }) : problem('not done') });
           }
         }
@@ -298,7 +301,7 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
         for (const p of proposed) {
           n++;
           try { await pms.note(p.own, N(by.id), p.conn, LIST, 'intent:' + answer.id, JSON.stringify({ v: 1, i: n, s: STATE.waiting, intent: N(answer.id), member: N(me.id), model: N(by.id), app: p.app, who: p.who, act: p.act, on: p.on, says: p.says, shows: p.shows, with: p.with, at: now() })); }
-          catch (e) { log('[acts] a proposal of intent ' + answer.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); }
+          catch (e) { log('[acts] a proposal of intent ' + answer.id + ' was not kept: ' + kindOf(e)); }
         }
         if (n) log('[acts] ' + n + (n === 1 ? ' proposal is' : ' proposals are') + ' kept for member ' + me.id + ' on intent ' + answer.id + ', by entity ' + by.id);
         return n;

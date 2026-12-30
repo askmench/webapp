@@ -109,6 +109,11 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.ok(logs.some(l => /ModelX acted for member 1 on intent 900, round 1: look, change, change, dance, look, look$/.test(l)) && !logs.some(l => /blue|"what"/.test(l)), 'the log names the actions and nothing they were given');
   });
 
+  await test('an error nobody counted on goes to the log by its kind alone, and to the model as one that did not answer; what is offered is what may be done', async () => {
+    const w = world(), secret = () => { throw Object.assign(new Error('connect to 10.0.0.7 with secret-detail'), { code: 'ECONNRESET' }); }; w.conns[50].adapter.holds = secret; const t = await w.A.acting(me, intent, { model: 'ModelX' });
+    assert.ok(/not reached/.test(t.rules) && !/secret-detail|10\.0\.0\.7/.test(t.rules)); await t.round([{ do: 'look', on: 'host', with: { what: 'fault' } }]); assert.ok(!/secret-detail/.test(t.said() + w.logs.join('\n')) && w.logs.some(l => /look through connection 50 failed: Error$/.test(l)), w.logs.join('\n'));
+    const only = await world().A.acting(me, intent, { model: 'ModelX', readOnly: true }); await only.round([{ do: 'dance', on: 'host', with: {} }]); assert.ok(/\(no such action\) others = look;/.test(only.said()), only.said());
+  });
   await test('what went wrong is said to the model in words, and a fault says nothing of itself', async () => {
     const { A } = world(), t = await A.acting(me, intent);
     await t.round([{ do: 'look', on: 'host', with: { what: 'boom' } }, { do: 'look', on: 'host', with: { what: 'fault' } }, { do: 'change', on: 'host', with: {} }]);

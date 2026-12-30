@@ -40,8 +40,7 @@ function tableOf(answers) {
     .sort((a, b) => b.count - a.count || (a.mean === null) - (b.mean === null) || (a.mean ?? 0) - (b.mean ?? 0) || a.at - b.at);
   const things = rows.filter(t => t.count > 1).slice(0, MOST.things), like = (a, b) => a.count === b.count && a.mean === b.mean;
   things.forEach((t, i) => { t.place = i && like(things[i - 1], t) ? things[i - 1].place : i + 1; });
-  const ordered = answers.filter(a => a.ranked && a.named.length > 0), first = new Map(); for (const a of ordered) { const k = a.named[0].id || key(a.named[0].name); first.set(k, (first.get(k) || 0) + 1); }
-  return { things, ones: rows.length - things.length, of: ordered.length, first: things.map((t, at) => ({ at, n: first.get(t.id || key(t.name)) || 0 })).filter(x => x.n).sort((a, b) => b.n - a.n) };
+  return { things, ones: rows.length - things.length, of: answers.filter(a => a.ranked && a.named.length).length, first: things.map((t, at) => ({ at, n: t.ranks.filter(n => n === 1).length })).filter(x => x.n).sort((a, b) => b.n - a.n) };
 }
 const shortest = titles => titles.slice().sort((a, b) => a.length - b.length)[0] || '';      // of several that say the same, the one that says it in the fewest letters
 // What the model said, read: the groups of lines that say the same, each line in one group at the most: [[place in the list]]
@@ -84,7 +83,7 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
     const { kinds, names, answers, ideas } = got, t = ranking ? { things: [], ones: 0, of: 0, first: [] } : tableOf(answers), at = new Map(ideas.map((x, i) => [x.id, i])), line = await last(me, id), placed = new Map(t.things.map((x, i) => [x.id || key(x.name), i]));
     const about = x => (!x.about ? undefined : { ...face(names, x.about), at: placed.get(x.about.id || key(x.about.name)) });
     if (!t.things.length && !line && ideas.length < 3) return null;
-    const newer = line ? answers.filter(a => a.id > line.id).length : 0, press = mine && !me.viaKey && ideas.length > 2 && (!line || newer) ? await ai.smallest(me, asks(got).length, false).catch(() => null) : null;
+    const newer = line ? answers.filter(a => a.id > line.id).length : 0, press = mine && !me.viaKey && !me.viaLoop && ideas.length > 2 && (!line || newer) ? await ai.smallest(me, asks(got).length, false).catch(() => null) : null;
     return { columns: answers.map(a => ({ hashtag: a.hashtag, ...face(names, { id: a.by }) })), things: t.things.map(({ id: of, name, says, at: from, ...x }) => ({ ...face(names, { id: of, name }), ...x, mean: x.mean === null ? null : meanSays(x.mean) })), ones: t.ones || undefined, first: t.first, of: t.of,
       kinds: kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover })), ideas: ideas.map(x => ({ hashtag: x.hashtag, title: pub.named(x.title, names).trim(), kind: x.kind, by: x.by, about: about(x), lead: x.lead || undefined })),
       same: line ? { hashtag: line.hashtag, ...face(await pub.lookup(q, [], [line.by]), { id: line.by }), newer, groups: line.groups.map(g => g.map(x => at.get(x)).filter(i => i !== undefined)).filter(g => g.length > 1) } : undefined,
@@ -104,10 +103,10 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
       const lines = asks(got), who = await ai.smallest(me, lines.length, true); if (!who) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItReadsTh7hb4', "Connect {an AI model} with your own key first: it reads the titles"));
       const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()], [mark] = type ? await mench.entities(q, { id: type }, 'handle') : [], count = Math.min(got.ideas.length, MOST.asked); let groups = [];
       const told = skill.both('LineUpWhatAnswersSay', { answers: got.answers.length, question: pub.named(String(p.body || '').split('\n').find(l => l.trim()) || '', await pub.lookup(q, [p.body], [])), lines });
-      const done = await ai.aside(site, me, { system: told.system, text: told.text, app: who.app.handle, model: who.h.model, title: Sx('SayTheSameThoughtsInAnswers8zcd', "The same thoughts in {} answers", got.answers.length), limits: await ai.keeps(me, p),
-        reshape: raw => { groups = groupsOf(raw, count) || []; return groupsOf(raw, count) === null ? '' : groups.map(g => Sx('SayOf8xj0', "{} of {}: {}", new Set(g.map(i => got.ideas[i].by)).size, got.answers.length, shortest(g.map(i => pub.named(got.ideas[i].title, got.names).trim())))).join('\n') || Sx('SayNoTwoAnswersSayTheSameThing1wkp', "No two answers say the same thing."); },
+      await ai.aside(site, me, { system: told.system, text: told.text, app: who.app.handle, model: who.h.model, title: Sx('SayTheSameThoughtsInAnswers8zcd', "The same thoughts in {} answers", got.answers.length), limits: await ai.keeps(me, p),
+        reshape: raw => { const said = groupsOf(raw, count); groups = said || []; return !said ? '' : groups.map(g => Sx('SayOf8xj0', "{} of {}: {}", new Set(g.map(i => got.ideas[i].by)).size, got.answers.length, shortest(g.map(i => pub.named(got.ideas[i].title, got.names).trim())))).join('\n') || Sx('SayNoTwoAnswersSayTheSameThing1wkp', "No two answers say the same thing."); },
         more: () => (mark ? [[p.id], ...groups.map(g => g.map(i => got.ideas[i].id))].map(ids => '@' + mark.handle + ' ' + ids.join(' ')) : []) });
-      log('[agree] the ' + got.answers.length + ' answers to #' + p.hashtag + ' were lined up by @' + who.app.handle + ' (' + who.h.model + ') as #' + done.hashtag + ': ' + groups.length + ' thoughts in more than one, for member ' + me.id);
+      log('[agree] ' + got.answers.length + ' answers were lined up for member ' + me.id + ' by ' + who.h.model + ': ' + groups.length + ' thoughts in more than one');
     }
     return { ok: true, agree: await of(me, N(p.id), { ranking: table, mine: true }) || undefined };
   }

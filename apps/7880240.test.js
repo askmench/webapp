@@ -18,6 +18,10 @@ test('an answer that lists without an order names a thing and gives it no place;
   assert.deepStrictEqual(A.tableOf([by(false, 1), by(false, 1)]).things.map(x => [x.mean, x.place]), [[null, 1]]); assert.deepStrictEqual(A.tableOf([by(true), by(true)]), { things: [], ones: 0, of: 0, first: [] });
   assert.deepStrictEqual(A.tableOf([by(true, 1, 2), by(true, 2, 1)]).things.map(x => x.place), [1, 1], 'two that come out the same share the place');
 });
+test('who is put first is counted once for each answer that has an order', () => {
+  const t = A.tableOf([by(true, 1, 1, 2), by(true, 2, 1), by(true, 1, 2), by(false, 2, 1), by(true)]);
+  assert.strictEqual(t.of, 3); assert.deepStrictEqual(t.first.map(x => [t.things[x.at].id, x.n]), [[1, 2], [2, 1]]);
+});
 test('a name that is no entity is the same as one that says the same words, whatever small ones stand between', () => {
   require('../skills').put(require('./7697939').KEY, 'leave out: a, the, that, for, one');
   const t = A.tableOf([by(true, 'Cleaning schedule that follows the bookings', 'Smart locks', 'One shared inbox'), by(true, 'Smart locks', 'a cleaning schedule that follows bookings', 'The shared inbox'), by(true, 'Smart lock', 'Pixel 9 Pro')]);
