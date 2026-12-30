@@ -3392,7 +3392,7 @@ const READS = new Map(Object.entries({
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !may(me, 'MayChangeEntities') ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
       const sign = arg('sign') === '#' ? '#' : '@', apart = sign === '#' ? await social.unheard(me) : await social.unmet(me, 'u', arg('q'));      // (whom they blocked, and who blocked them)
-      return pub.suggest(q, sign, arg('q'), me, OPEN, LIMITS, { among: (sign === '#' ? '' : among) + apart, skip: quietEntities('u', arg('q'), me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS) }); },
+      return pub.suggest(q, sign, arg('q'), me, OPEN, LIMITS, { among: (sign === '#' ? '' : among) + apart, skip: quietEntities('u', arg('q'), me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS), after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined }); },      // (after: a skill of an app, behind what people wrote)
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '', ...iconFor(String(arg('name') || '').slice(0, 233)) }),      // a handle made from a name, free on Mench, and an icon its words ask for: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),

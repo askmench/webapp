@@ -2,10 +2,15 @@
 // What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
 const mench = require('../interactions'); const { may } = require('../rights');
-const { LISTED_INTENT: LISTED } = require('../ids');
+const { LISTED_INTENT: LISTED, MENCH } = require('../ids');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
 
+// The skills of apps are written by the site itself, by the thousand (3900164.catalogue.js), each a reference to @Skills (born @Skill) and to its app, on two lines of their own.
+// They come after what people wrote, unless the hashtag or the number of one is what was typed (tier 100 and up).
+const BROUGHT = skill => (Number(skill) ? `(p.creator = ${MENCH} AND p.body LIKE E'%\\n@${Number(skill)}\\n@%')` : 'false');
+/** Each in the tier it is ranked in: what the site brought in, under all the rest. Pure @param {any[]} rows */
+const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r, tier: Number(r.tier) / 100 } : r));
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
   homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social }) => {
@@ -116,14 +121,14 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
     // (nobody the reader blocked or who blocked them, but by their whole handle; and nothing written by whom they muted or blocked)
-    const unmet = await social.unmet(me, 'u', raw), unheard = await social.unheard(me);
+    const unmet = await social.unmet(me, 'u', raw), unheard = await social.unheard(me), brought = BROUGHT(await born.idOf(q, 'Skill'));
     const entities = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
       const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.entities u WHERE (${where})${n.sql}${quietEntities('u', raw, me)}${unmet} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
       if (rows.length >= L) capped.u = true;
       return rows; };
     const intents = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
-      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')}) AS may
-      FROM (SELECT p.id, ${tier} AS tier FROM mench.intents p WHERE (${where})${n.sql}${unheard} ORDER BY ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
+      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')}) AS may
+      FROM (SELECT p.id, ${tier} AS tier, ${brought} AS brought FROM mench.intents p WHERE (${where})${n.sql}${unheard} ORDER BY brought, ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
       if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };
     if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
@@ -204,7 +209,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // the people's counts and the intents' cards, side by side
     const countsSoon = full ? countsOf(out.entities.map(u => u.id), personal) : null;
     if (countsSoon) countsSoon.catch(() => {});
-    const rankedP = best(out.intents, views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
+    const rankedP = best(after(out.intents), views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
     if (served) for (const r of chosen) served.p.add(String(r.id));
     const byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
     lap('counts');
@@ -346,3 +351,4 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   }
   return { IMPORTED, importedNames, searchReady, search, searchGuide };
 };
+Object.assign(module.exports, { BROUGHT, after });

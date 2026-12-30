@@ -427,7 +427,7 @@ const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weig
 // begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
 // (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
 // last: SQL that is true of the entities that come after all others, those an AI model made and no person has used)
-async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '' } = {}) {
+async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '', after = 'false' } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
   if (!s) return [];
   const begins = s.replace(/_/g, '\\_') + '%', holds = '%' + begins;
@@ -439,8 +439,8 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
     return rows.slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
-  const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact FROM mench.intents p WHERE ${where} ORDER BY exact DESC, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.weighed}) p
-      WHERE (${openSql.replace('$L', '$2')} OR p.creator = $3)${among} ORDER BY p.exact DESC, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.shown}`, [s, limits, me ? me.id : 0, ...args]);
+  const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.intents p WHERE ${where} ORDER BY exact DESC, later, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.weighed}) p
+      WHERE (${openSql.replace('$L', '$2')} OR p.creator = $3)${among} ORDER BY p.exact DESC, p.later, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.shown}`, [s, limits, me ? me.id : 0, ...args]);
   const rows = await find(`lower(p.hashtag) LIKE $4`, [begins]);
   if (rows.length < SUGGESTS.shown && s.length >= 2) rows.push(...await find(`to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $4)
       AND lower(${TITLE('p.body')}) LIKE $5 AND NOT lower(p.hashtag) LIKE $6`, [s + ':*', holds, begins]));
