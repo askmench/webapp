@@ -83,16 +83,16 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 
 - **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect.
 - **Email** (@EmailConnectors): The email services Connectors lists, in order: Google Workspace and Gmail, Microsoft 365 and Outlook.com, and any mailbox reached by IMAP and SMTP. A connected mailbox brings its email onto Mench as intents.
-- **Hospitality Finance** (@FinanceConnectors): The pricing, accounting and payment services Connectors lists, in order.
+- **Hospitality Finance** (@FinanceConnectors): Books, owner payouts and card payments of homes and hotels.
 - **Messaging** (@MessagingConnectors): The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number. What comes to a number is answered by you, or by the assistant you switch on for it. What is said through a connected number is read and answered in Messages.
 - **DevOps** (@DevOpsConnectors): The services that run and deploy software, in order: Render first. A connected account brings its services onto Mench, and an AI model you ask in an intent that names one can read how it stands and propose a deploy, a restart or a rollback, carried out once you approve it.
 - **Coding** (@CodingConnectors): The services that keep code, in order: GitHub first. A connected account brings its repositories onto Mench, and an AI model you ask in an intent that names one can read its code and propose a commit or a pull request, made once you approve it.
 - **AI Tools** (@AIToolConnectors): What Mench reaches through an open protocol, in order. Any MCP server: a connected server brings its tools onto Mench, and an AI model you ask in an intent that names it calls them, at once where the server says a tool only reads, and once you approve it for every other. And any A2A agent: a connected agent brings its skills onto Mench, and an intent you write that names it is sent to it, its answer published under the intent.
-- **Booking Channels** (@BookingChannels): The sites guests book on, and the systems that feed them: reservations, guest messages and reviews at their source.
+- **Booking Channels** (@BookingChannels): The sites guests book on: their reservations, guest messages and reviews at the source.
 - **Pricing & Revenue** (@RevenueConnectors): The tools that set nightly prices and say how a market is doing.
 - **Cleaning & Maintenance** (@OperationsConnectors): The tools that schedule cleans, inspections and repairs, and the staff who do them.
 - **Locks & Access** (@AccessConnectors): Smart locks and key services: a door code for every reservation, and a record of who came and went.
-- **Sensors & Smart Home** (@SmartHomeConnectors): Noise, occupancy and climate sensors, thermostats and guest Wi-Fi.
+- **Sensors & Smart Home** (@SmartHomeConnectors): Sensors for noise, occupancy, leaks and climate, thermostats, cameras and panic buttons.
 - **Screening & Protection** (@ScreeningConnectors): Guest verification, damage protection and insurance claims.
 - **Guest Experience** (@GuestExperienceConnectors): Guest apps, online check-in, guidebooks and upsells.
 - **Reviews & Reputation** (@ReviewConnectors): Where guest reviews from every site are gathered and answered.
@@ -107,17 +107,27 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Staffing** (@StaffingConnectors): Shifts, time clocks, payroll and hiring.
 - **Website & Commerce** (@WebsiteConnectors): Direct booking sites, online stores and the sites behind them.
 - **Travel & Lifestyle** (@LifestyleConnectors): Flights, music and fitness: what a person, more than a business, connects.
-- **Dining, Events & Activities** (@DiningConnectors): Restaurant tills and reservations, event sales and venues, tours and activities.
+- **Events & Tickets** (@TicketConnectors): Where tickets to concerts, games, classes and other events are sold and checked.
 - **Accounting & ERP** (@AccountingConnectors): Books, invoices, taxes and the systems a whole company runs on.
+- **Channel Managers** (@ChannelConnectors): What keeps one calendar and one price on every booking site, and brings their bookings together.
 - **Payments & Banking** (@BankingConnectors): Taking payments, subscriptions, transfers and bank accounts.
+- **Direct Booking & Loyalty** (@DirectBookingConnectors): Booking websites, offers and rewards that bring guests back without a booking site.
 - **Markets & Investing** (@MarketConnectors): Share prices, exchange rates, company filings and private markets.
+- **Guest Messaging & AI Reception** (@GuestMessagingConnectors): Where guests write and call, and the assistants that answer them at any hour.
 - **Crypto & Web3** (@CryptoConnectors): Coins, wallets, tokens and what is traded with them.
+- **Wi-Fi, TV & Phones** (@GuestWifiConnectors): Guest internet, TVs and tablets in the rooms, and phone systems.
 - **Sales & Leads** (@SalesConnectors): Finding companies and people, and writing to them first.
+- **Supplies & Laundry** (@SupplyConnectors): Where linens, soaps, furniture and parts are bought, and laundry is sent.
 - **Social Media** (@SocialConnectors): Social networks, and the tools that schedule, publish and measure there.
+- **Licenses & Lodging Tax** (@LodgingTaxConnectors): Licenses for short-term rentals, lodging tax, and the guest reports a government asks for.
 - **Ads & SEO** (@AdvertisingConnectors): Advertising, search rankings and affiliate programs.
+- **Restaurants & Bars** (@RestaurantConnectors): Tills, table reservations, delivery and food costs of whoever serves food and drink.
 - **Online Stores** (@CommerceConnectors): Shops, marketplaces, tills and what is known of their products.
+- **Groups, Weddings & Events** (@EventConnectors): Room blocks, meetings and weddings, from the first request to the signed contract.
 - **Inventory & Shipping** (@LogisticsConnectors): Stock, parcels, routes and printed mail.
+- **Tours, Spa & Golf** (@TourConnectors): Bookings of what guests do during a stay: tours, treatments, rentals and tee times.
 - **HR & Recruiting** (@HRConnectors): Employee records, leave, job boards and hiring.
+- **Rides, Parking & Guest Services** (@GuestServiceConnectors): How guests get around, and what they rent or order for a stay: cars, parking, baby gear, a chef.
 - **Contracts & Legal** (@LegalConnectors): Signatures, proposals, contracts, law firms and the law itself.
 - **Health & Fitness** (@HealthConnectors): Workouts, sleep, wearables and medical data.
 - **Education** (@EducationConnectors): Courses, classrooms, quizzes and certificates.
