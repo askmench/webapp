@@ -201,6 +201,8 @@ async function whole(url) {
     T.get(mine).text = T.get(mine).text.replace(/^_@Dina\n_@Eli$/m, '_@Cora'); L[0].group = '@CleanEast @Dina'; const r3 = await open$(); assert.deepStrictEqual([given(mine), r3.byhand.map(x => x.hashtag).includes(mine), r3.regiven.length], ['_@Cora', true, 0]);
     // and where it was the loop that wrote those names, the field has the last word
     await interaction(12273, { pi: intent, v: '#' + mine + '\nClean it\n_@' + U.Eli }); T.get(mine).text = T.get(mine).text.replace(/^_@Cora$/m, '_@Eli'); await open$(); assert.strictEqual(given(mine), '_@Dina');
+    // one left for a look (its guest was moved off once they could be in) is still the cleaning of its room: it follows the field too
+    B.rn.in = '2026-12-25'; B.rn.listing = U.Bare; L[0].group = '@CleanEast @Eli'; const r4 = await open$(); assert.deepStrictEqual([r4.left.some(x => x.hashtag === mine), given(mine), r4.regiven.filter(x => x.hashtag === mine).map(x => x.to.join())], [true, '_@Eli', ['Eli']]);
     passed++;
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

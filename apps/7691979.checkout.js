@@ -308,7 +308,16 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const asSaid = async (t, x) => {
       const own = listingOf.get(t.listing), c = own ? await one(t) : null; if (!c) return; const at = { hashtag: t.hashtag, listing: own.title, day: t.day }, title = titleOf(x, own, minutesIn(c.text));
       if (String(c.title || '').trim() !== title && !(await byHand(t.hashtag)) && await entitle(t.hashtag, title)) report.retitled.push(at);
-      const src = await sourceOf(site, me, t.hashtag), lean = without(src, sites, heads()); if (src !== null && lean !== src && (dry || await rewrite(site, me, t.hashtag, lean))) report.leaner.push(at);
+      const src = await sourceOf(site, me, t.hashtag); if (src === null) return;
+      const lean = without(src, sites, heads()), whose = await followed(t.hashtag, lean, own, t.state === 'Pending' && String(c.due || '') > there(own.id).at);
+      if (whose.byHand) report.byhand.push(at);
+      if (whose.text !== src && (dry || await rewrite(site, me, t.hashtag, whose.text))) { if (lean !== src) report.leaner.push(at); if (whose.to) report.regiven.push({ ...at, ...whose.to }); }
+    };
+    // whose a cleaning is follows the field of its room while it is open (not begun, its time ahead), unless somebody gave it to someone on a screen: that stays theirs
+    const followed = async (tag, text, l, open) => {
+      const g = open ? await groupFor(l) : null, anew = g ? regiven(text, g.handle, [...groups.values()].filter(Boolean).map(x => x.handle), whoCleans(g)) : text;
+      if (anew === text) return { text };
+      return await byHand(tag, true) ? { text, byHand: true } : { text: anew, to: { to: whoCleans(g), space: g.handle } };
     };
     const roomDay = b => data.home(b.listing) + ' ' + b.out, dayTask = new Map();      // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
     for (const [t, xs] of of) if (t.state !== 'Cancelled') dayTask.set(roomDay(xs[0].b), t.hashtag);
@@ -345,11 +354,11 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       let given = false;
       if (src !== null) { const filled = fillNames(after ? handedOn(src, after.map(id => stays.find(s => s.b.id === id).b), last.b) : src, namesOf(xs[0], l)), lean = without(filled, sites, heads()), had = new Set(src.split('\n').map(handleIn).filter(Boolean)), add = steps.filter(st => !had.has(handleIn(st)));
         let next = add.length ? lean.replace(/\s+$/, '') + '\n' + add.join('\n') : lean;
-        // whose it is follows the listing's field, until it is begun or its time has passed
-        const g = (again || t.state === 'Pending') && last.due > there(last.b.listing).at ? await groupFor(l) : null;
-        const anew = g ? regiven(next, g.handle, [...groups.values()].filter(Boolean).map(x => x.handle), whoCleans(g)) : next;
-        if (anew !== next) { if (await byHand(task.hashtag, true)) report.byhand.push(at); else { next = anew; given = true; } }
-        if (next !== src && (dry || await rewrite(site, me, task.hashtag, next))) { if (add.length) report.stepped.push({ ...at, steps: add.length }); if (filled !== src && !after) report.filled.push(at); if (lean !== filled) report.leaner.push(at); if (given) report.regiven.push({ ...at, to: whoCleans(g), space: g.handle }); } }
+        // whose it is follows the listing's field
+        const whose = await followed(task.hashtag, next, l, (again || t.state === 'Pending') && last.due > there(last.b.listing).at);
+        if (whose.byHand) report.byhand.push(at);
+        next = whose.text; given = !!whose.to;
+        if (next !== src && (dry || await rewrite(site, me, task.hashtag, next))) { if (add.length) report.stepped.push({ ...at, steps: add.length }); if (filled !== src && !after) report.filled.push(at); if (lean !== filled) report.leaner.push(at); if (given) report.regiven.push({ ...at, ...whose.to }); } }
       const was = { start: String(task.start || ''), due: String(task.due || '') }, same = was.start === last.start && was.due === last.due, moved = was.start.slice(0, 10) && was.start.slice(0, 10) !== last.b.out;
       if (!same && !dry) await tasks.edit(site, me, { task: task.hashtag, start: last.start, due: last.due });
       if (again) { await tell(task.hashtag, Sx('SayItsReservationIsBookedAgainThisCleaningIsNee2srs', "Its {reservation} is booked again: this cleaning is needed after all, from {} to {} on {}.", last.start.slice(11), last.due.slice(11), dayName(last.b.out))); report.reopened.push({ ...at, start: last.start.slice(11) }); continue; }
