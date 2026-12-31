@@ -63,7 +63,9 @@ Shervin, 22 December 2026: "the title of the note is the intention behind that n
 Whenever something new has to be kept.
 
 There is no new table and no new column. A thing is an entity or an intent. What happens between them is a link: one intent leading to another, an entity named in an intent with the rest of the line as its value, a member's view of an intent, one entity following another. A setting is a field of a profile. A new kind of event is an entity that a link names, never a new type of link.
+How to choose: who or what is an entity, such as a person, a company, a home or a product. Why somebody says, asks or does something is an intent, such as a message, a task, an order or an invoice. What happens between two of them is a link. A link says one fact, and where a fact joins two things the link joins them: its text never stands in for one of them. What a server remembers is a copy of Mench that follows it, and nothing else.
 Shervin, 10 December 2026: "The Mench tables are the only data structure you have to store stuff."
+Shervin, 31 December 2026: "The entire knowledge in the world can be communicated as intents or entities, or the links between them, and there's nothing else to it."
 
 #KeepEverythingInTheMenchTables @Skills @MENCH @Marketplace
 
@@ -231,6 +233,16 @@ One file of the code says so (spaces.js), and every screen and every check asks 
 Shervin, 22 December 2026: "access control is also transferred through hierarchies"
 
 #LetAccessGoDown @Skills @MENCH @Projects
+
+### Keep on a phone only what its member may read, and stop showing it once Mench has not been reached for days
+
+Whenever a phone app keeps something, so that it works without signal.
+
+A phone app holds a copy of a few intents and entities, with the links between them: what its member needs these days, and may read. The copy can be thrown away and made again, so Mench stays the one place where anything is kept. The phone keeps no setting, no list and no word that Mench does not hold.
+What is done on the phone is written on Mench through the same code as on the site, as the member, with the rights they have at that moment, and with the time it was done.
+A right that is taken back ends on the phone as well. A copy that has not reached Mench for as many days as @DaysAPhoneShowsItsCopy says is not shown any more, and signing out takes it off the phone.
+
+#KeepOnAPhoneOnlyWhatItsMemberMayRead @Skills @MENCH @API
 
 ## Speak in words Mench holds, and call each thing by one name
 
