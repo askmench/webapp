@@ -4,8 +4,8 @@ import UserNotifications
 
 /// A page over the menu
 enum Page: Hashable { case task(Int), form(String, Int), chat([Int]), newChat }
-struct Shots: Identifiable { let id = UUID(), most: Int, had: [String], done: ([String]) -> Void }
-struct Viewed: Identifiable { let id = UUID(), url: String }
+struct Shots: Identifiable { let id = UUID(); let most: Int, had: [String], done: ([String]) -> Void }
+struct Viewed: Identifiable { let url: String; var id: String { url } }
 
 /// Where somebody is: the app of the menu, and what was opened over it
 @MainActor @Observable final class Way {
