@@ -1,7 +1,7 @@
 // The three tables of what stands get their names of today, wherever the code names one: mench.entities → mench.active_entities, mench.intents → mench.active_intents,
 // mench.links → mench.active_links, and their indexes and rules with them. What Mench is, in full: https://mench.com/about
 //
-//   node toactive.js <the folder of the repository>        says how many files it changed. Run twice, it changes nothing the second time
+//   node toactive.js <the folder of the repository>        says which files it changed. Run twice, it changes nothing the second time
 //
 // It touches the words of a text (SQL), of a regular expression and of a comment, and never the code itself: mench.entities(q, …), mench.intents(…) and mench.links(…) are the
 // words the code asks in (interactions.js), and stay.
