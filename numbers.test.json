@@ -820,5 +820,6 @@
   "PercentOfMemoryThatIsALot": 90,
   "MillisecondsAServerMayBeHeld": 5000,
   "MillisecondsAServerMayBeHeldOnAverage": 250,
-  "ChecksThatAreMany": 10
+  "ChecksThatAreMany": 10,
+  "LinksRemovedWithAConnection": 500000
 }

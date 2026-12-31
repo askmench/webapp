@@ -16,6 +16,16 @@ const mench = require('../interactions'), spaces = require('../spaces'), M = req
 const { INCLUDE, MENTION, REMOVAL } = require('../ids'), { LIMITS } = require('../limits');
 const N = Number, FEW = 40, SLICE = 150, REST = 4, WORDS = "'[^[:space:]][[:space:]]+[[:alpha:]]'";      // FEW: intents in one change, at most. SLICE: how long one may take, in milliseconds. REST: how many times as long is rested after it. WORDS: a value that says something in words, and is no number, day or key
 
+/** What is left of something is done so many at a time that no change takes longer than SLICE, one to begin with, and with a rest several times as long after each. `one(most)`: does up to so many, and gives how many it did and how long the change took; 0 once
+    nothing is left. `on`: whether it is still asked for. Gives how many were done, and whether it was called off
+    @param {(most: number) => Promise<[number, number]>} one @param {{ on?: () => Promise<boolean>, rest: (ms: number) => Promise<any>, few?: number }} how */
+async function gently(one, { on = async () => true, rest, few = FEW }) {
+  for (let n = 0, most = 1; ;) {
+    if (!(await on())) return { n, off: true };
+    const [did, ms] = await one(most); if (!did) return { n, off: false };
+    const took = Math.max(1, ms); n += did; most = Math.max(1, Math.min(few, most * 2, Math.floor(did * SLICE / took))); await rest(Math.max(20, took * REST));
+  }
+}
 /** Whether what a connection brings in of a kind can be deleted by itself @param {string} born */
 const drops = born => { const k = /** @type {any} */ (M.KINDS)[born]; return !!k && k.as === 'intent' && !k.thread; };
 
@@ -63,12 +73,9 @@ module.exports = ({ q, write, at, kinds, makers, over = () => {}, rest = ms => n
     const left = await list(), born = new Map([...await kinds()].map(([k, id]) => [N(id), k])); let n = 0;
     for (const l of left ? await mench.links(q, { entity_in: left, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS conn, l.entity_creator AS by, l.num', 'l.id') : []) {
       const m = await makers(N(l.conn)), kind = N(l.num), k = born.get(kind); if (!m || !k || !drops(k)) continue;
-      let of = 0, most = 1, on = true; const asked = async () => (await mench.links(q, { id: N(l.id) }, 'id')).length > 0;
-      for (let some = await theirs(kind, m.all, most); some.length && (on = await asked()); some = await theirs(kind, m.all, most)) {
-        const began = now(); of += await few(m.site, N(l.by), some, m.all); const took = Math.max(1, now() - began);
-        most = Math.max(1, Math.min(FEW, most * 2, Math.floor(some.length * SLICE / took))); await rest(Math.max(20, took * REST));
-      }
-      n += of; if (!on) { log('[pms] ' + of + ' ' + k + ' that connection ' + N(l.conn) + ' brought in were deleted, and the rest stays: it was called off'); continue; }
+      const { n: of, off } = await gently(async most => { const some = await theirs(kind, m.all, most); if (!some.length) return [0, 0]; const began = now(); return [await few(m.site, N(l.by), some, m.all), now() - began]; },
+        { on: async () => (await mench.links(q, { id: N(l.id) }, 'id')).length > 0, rest });
+      n += of; if (off) { log('[pms] ' + of + ' ' + k + ' that connection ' + N(l.conn) + ' brought in were deleted, and the rest stays: it was called off'); continue; }
       if (/** @type {any} */ (M.KINDS)[k].task) await project(m.site, N(l.by), m.all);
       await write(run => mench.takeBack(run, m.site, N(l.by), l.id)); over(N(l.conn));
       log('[pms] ' + of + ' ' + k + ' that connection ' + N(l.conn) + ' brought in were deleted, as member ' + N(l.by) + ' asked');
@@ -77,4 +84,4 @@ module.exports = ({ q, write, at, kinds, makers, over = () => {}, rest = ms => n
   })().finally(() => { busy = null; }));
   return { ask, count, go, under };
 };
-Object.assign(module.exports, { drops });
+Object.assign(module.exports, { drops, gently });

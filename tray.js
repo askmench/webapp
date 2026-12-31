@@ -45,6 +45,9 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'LinksRemovedWithAConnection', name: 'Links Removed With a Connection', cover: 'far fa-hashtag', under: [['HospitalityLimits', 143, '500,000']], bio: 'How many links {a connection} can have brought in, at the most, to be removed together with them. One that brought in more is removed alone.' },
+    // what a connection brought in goes with it, where whoever removes it says so (apps/3900164.leaves.js)
+    { handle: 'LeavesWithAllOfIt', name: '{Connections} Leaving With All They Brought In', cover: 'far fa-broom', under: [['PMSImporter', 48], ['SaysOfTwo']], bio: 'Whoever kept each of these removed it together with what it brought in, which {Mench} takes away in the background. The number of the link is who asked for it. Once nothing is left, the {connection} leaves this list. Written by the {site} itself, and only then.' },
     // the last numbers the code held itself (numbers.js): what counts, for how long, and from where on something is marked as good or low
     { handle: 'MinutesAViewCountsOnce', name: 'Minutes a View Counts Once', cover: 'far fa-hashtag', under: [['MemberLimits', 60, '30']], bio: 'Whoever opens the same {intent} or {entity} again within this many minutes has viewed it once.' },
     { handle: 'HoursAViewInAListCountsOnce', name: 'Hours a View in a List Counts Once', cover: 'far fa-hashtag', under: [['MemberLimits', 61, '24']], bio: 'Whoever meets the same {entity} in a list again within this many hours is counted once.' },
@@ -257,6 +260,7 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    { intent: 'ConnectAServiceAndSetItsLimits', was: '- Removing a connection takes its keys away. What it brought in stays.', now: '- Removing {a connection} takes its keys away. What it brought in stays, unless you say that it goes too: its {listings}, {reservations}, {guests} and {messages} then leave {Mench} in the background. What another {connection} brought in as well, and what you and others wrote yourselves, stays.' },
     // a number the page decides by is read there by its handle (decides, page/start.js)
     { intent: 'GiveANumberThatDecidesItsEntity', by: '', was: 'hand over what reads it: `often(() => MAY.intents)`.', now: "hand over what reads it: `often(() => MAY.intents)`. The page's own code reads one by its handle, written out there: `decides('RatingThatIsGood')`. The server tells the page of it because it is written there." },
     // a new Mench starts itself at a host, begins with the open intents its apps work by, and says the code of its first member in its log (apps/5705313.js, tools/begin.js)

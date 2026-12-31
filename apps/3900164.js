@@ -84,7 +84,7 @@ const crypto = require('crypto');
 const N = Number;
 const ID = require('../ids'), { INCLUDE, REMOVAL, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = ID;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'Workspaces', 'PMSCallsWaiting', ...require('./3900164.doing').LISTS, 'LeftToDelete', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'PMSTrouble', 'ConnectorAddress', 'ConnectorBuilding', 'ConnectorDrafted', 'ConnectorNotBuilt', 'WhatAnyAppGives', 'SiteOfItsMaker', 'NeverTakenByWhatIsBuilt'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'Workspaces', 'PMSCallsWaiting', ...require('./3900164.doing').LISTS, 'LeftToDelete', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'LeavesWithAllOfIt', 'PMSTrouble', 'ConnectorAddress', 'ConnectorBuilding', 'ConnectorDrafted', 'ConnectorNotBuilt', 'WhatAnyAppGives', 'SiteOfItsMaker', 'NeverTakenByWhatIsBuilt'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets Mench's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -151,7 +151,7 @@ const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how 
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
   lost: 'MissingRecordsAskedForAtOnce' });
 const ROOM = require('../numbers')({ call: ['LargestCallOfAConnectionInMB', 1048576] }), MAIL = require('../numbers')({ back: ['DaysOfEmailReadBack', 86400000] });
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null, limits = [] }) => {
   const { Say, Refuse } = pub;
   const begins = often(Infinity, { now });                   // sign-ins begun an hour by one member: each may ask an app's maker for a place among its applications
   const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
@@ -163,10 +163,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const Drop = require('./3900164.drop'), dropping = Drop({ q, write: work => write(work), at: () => ids(), kinds: async () => (await engine.ids()).kind, now, log, over: id => { forget(broughtIn(id)); moved(); },      // what a connection brought in of one kind, deleted because its member asked
     makers: async id => { const at = await ids(), conn = await connById(at, id); return conn ? { site: N(conn.site), all: [conn.id, ...await kinOf({ id: conn.creator }, at, conn)].map(N) } : null; } });
   const sayValue = require('./3900164.pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
-  // The member's earlier connections to the same account as this one, removed since: found by the account's blind index, which stays on a removed connection.
+  const leaving = require('./3900164.leaves')({ q, write: work => write(work), home: () => N(home), limits, kinds: async () => [...(await engine.ids()).kind.values()], log });      // what goes with a connection that was removed
+  // The member's earlier connections to the same account as this one, removed since: found by the account's blind index, which stays on a removed connection. One whose things are on their way out is met no more.
   const kinOfEach = async (at, conns) => { const out = new Map(conns.map(c => [N(c.id), []]));
     if (at.pmsaccount && conns.length) for (const r of await q(`SELECT DISTINCT m.id AS conn, c.id FROM unnest($2::bigint[], $4::bigint[]) m(id, maker) JOIN mench.active_links mine ON mine.entity_in = $1 AND mine.entity_out = m.id AND mine.entity_type = $3 AND mine.num IS NOT NULL AND ${LIVE('mine')}
-      JOIN mench.active_links a ON a.entity_in = mine.entity_in AND a.num = mine.num AND a.entity_type = $3 AND ${LIVE('a')} AND a.entity_out <> m.id JOIN mench.active_entities c ON c.id = a.entity_out AND c.entity_creator = m.maker ORDER BY 1, 2`, [at.pmsaccount, conns.map(c => N(c.id)), INCLUDE, conns.map(c => N(c.maker || c.creator))])) out.get(N(r.conn)).push(N(r.id));
+      JOIN mench.active_links a ON a.entity_in = mine.entity_in AND a.num = mine.num AND a.entity_type = $3 AND ${LIVE('a')} AND a.entity_out <> m.id JOIN mench.active_entities c ON c.id = a.entity_out AND c.entity_creator = m.maker
+      WHERE NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = $5 AND x.entity_out = c.id AND x.entity_type = $3 AND ${LIVE('x')}) ORDER BY 1, 2`, [at.pmsaccount, conns.map(c => N(c.id)), INCLUDE, conns.map(c => N(c.maker || c.creator)), at.leaveswithallofit || 0])) out.get(N(r.conn)).push(N(r.id));
     return out; };
   const kinOf = async (me, at, conn) => (await kinOfEach(at, [{ id: conn.id, creator: conn.maker || me.id }])).get(N(conn.id));
   // what a connection brought in, counted on Mench. (An import writes thousands of them: what was counted last is given meanwhile. `whole`: once it is over, it is counted for whoever asks)
@@ -974,13 +976,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const sayHosts = async (run, site, me, at, id, pms) => { const hosts = pms.adapter.hosts; if (!hosts || !at.connectoraddress) return; const had = await hostsSaid(run, at, { id });
     for (const l of had) if (!hosts.includes(l.value)) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); for (const value of hosts) if (!had.some(l => l.value === value)) await add(run, site, me.id, INCLUDE, { entity_in: at.connectoraddress, entity_out: id, value }); };
 
-  // Remove a connection: off the lists, its credentials and token taken back. What it imported stays, and so does the entity
-  // that wrote it. Asked once more before it is done, as every removal is.
+  // Remove a connection: off the lists, its credentials and token taken back. What it brought in stays, unless whoever removes it says that it goes too (`all`, 3900164.leaves.js);
+  // the entity that wrote it stays in any case. Asked once more before it is done, as every removal is.
   async function remove(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(r.what === 'import' ? Sx('SayStopItsImportFirst', "Stop its import first") : Sx('SayWaitForItsPreviewToFinishFirst', "Wait for its preview to finish first"));
     if (body.confirmed !== true) throw new Say(Sx('SayRemovingAConnectionHasToBeConfirmed', "Removing {a connection} has to be confirmed"));
+    const goes = body.all === true ? [conn.id, ...await kinOf(me, at, conn)] : [];
+    if (goes.length) {
+      if (me.viaKey || !at.leaveswithallofit) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
+      if (await leaving.weigh(goes) > leaving.most) throw new Say(Sx('SayItBroughtInMoreThanOneRemovalMayTakeWithItLi5nqi', "It brought in more than one removal may take with it ({} {links}). Remove it alone, and what it brought in stays", leaving.most.toLocaleString('en')));
+    }
     if (conn.pms && conn.pms.adapter && conn.pms.adapter.hooks && !me.viaKey) await live(site, me, { connection: conn.handle, on: false }).catch(e => log('[pms] the calls of connection ' + conn.id + ' were not switched off at its app: ' + String(e && e.message).slice(0, 120)));
     const places = [...optionsOf(at).keys(), ...(await toldLinks(conn)).choices.filter(Boolean), ...(at.pmswebhook ? [at.pmswebhook] : []), ...(at.pmslines ? [at.pmslines] : []), ...(at.connectoraddress ? [at.connectoraddress] : []), at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : []), me.id];      // what it brought in stays under its site and its company; the connection itself leaves them
     const takenBack = await write(async run => {
@@ -990,11 +997,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       // and one of the member's follows of the PMS: the newest, one for each connection
       const [f] = conn.pms ? await mench.links(run, { entity_in: conn.pms.id, entity_out: me.id, entity_creator: me.id, entity_type: FOLLOW, alone: true }, 'l.id', 'l.id + 0 DESC', 1) : [];
       if (f) await add(run, own, me.id, REMOVAL, { replaces: N(f.id) });
+      if (goes.length) await leaving.begin(run, at, goes, me.id);
       return links.length;
     });
     runs.delete(conn.id);
-    log('[pms] member ' + me.id + ' removed connection @' + conn.handle + ' (entity ' + conn.id + '): ' + takenBack + ' links removed, what it imported stays');
-    return { ok: true, removed: conn.handle, takenBack };
+    log('[pms] member ' + me.id + ' removed connection @' + conn.handle + ' (entity ' + conn.id + '): ' + takenBack + ' links removed, what it brought in ' + (goes.length ? 'goes too' : 'stays'));
+    if (goes.length) leaving.go(at).catch(e => log('[pms] what connection ' + conn.id + ' brought in was not taken away, and is tried again in a minute: ' + String(e && e.message).slice(0, 160)));
+    return { ok: true, removed: conn.handle, takenBack, leaving: goes.length || undefined };
   }
 
   /* ---------- the preview ---------- */
@@ -1509,7 +1518,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     looking = true;
     let n = 0;
     try {
-      const at = await ids();
+      const at = await ids(); leaving.go(at).catch(e => log('[pms] what goes with a removed connection was not taken away, and is tried again in a minute: ' + String(e && e.message).slice(0, 160)));
       if (!at.pmsimporter || !at.pmsconnections || optionsOf(at).size < 3) return 0;
       const all = await pmss(at), apps = all.filter(p => p.adapter);
       if (!apps.length) return 0;

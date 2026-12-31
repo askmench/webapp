@@ -558,10 +558,12 @@
     const every = e.target.closest('[data-pmsall]');
     if (every) { for (const i of every.closest('form').querySelectorAll('input[name=kind]')) i.checked = every.dataset.pmsall === '1'; pmsChosen(every.closest('form')); return; }
     if (rm) {
-      if (!(await sure(Tx('SayRemove0tja', "Remove {}?", rm.dataset.name), W('PMSRemove'), Tx('SayItStopsSyncingAndItsCredentialsAndTokenAreRe4v35', "It stops syncing, and its {credentials} and token are removed. What it brought in stays on {Mench}.")))) return;
-      const r = await post('/api/pms/remove', { connection: rm.dataset.pmsremove, confirmed: true }).catch(() => null);
+      const c = pmsSeen && pmsSeen.connections.find(x => x.handle === rm.dataset.pmsremove), held = ((c && c.totals && c.totals.kinds) || []).map(k => n(k.n) + ' ' + k.name).join(', ');      // what it brought in goes with it where that is ticked, and is asked about once more
+      const so = await sure(Tx('SayRemove0tja', "Remove {}?", rm.dataset.name), W('PMSRemove'), Tx('SayItStopsSyncingAndItsCredentialsAndTokenAreRe4v35', "It stops syncing, and its {credentials} and token are removed. What it brought in stays on {Mench}."), false, held && Tx('SayRemoveWhatItBroughtInAsWell', "Remove what it brought in as well"));
+      if (!so || (so === 'also' && !(await sure(Tx('SayRemoveWhatItBroughtInAsWell7x4q', "Remove what it brought in as well?"), Tx('SayRemoveAllOfIt', "Remove all of it"), Tx('SayItBroughtInWhatYouAndOthersWroteAboutThemSta6i40', "It brought in: {}. What you and others wrote about them stays, without their names. This cannot be undone.", held))))) return;
+      const r = await post('/api/pms/remove', { connection: rm.dataset.pmsremove, confirmed: true, all: so === 'also' || undefined }).catch(() => null);
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayItWasNotRemoved', "It was not removed"));
-      toast(Tx('SayWasRemoved6f33', "{} was removed", rm.dataset.name)); render();
+      toast(r.leaving ? Tx('SayWasRemovedWhatItBroughtInGoesTooWhichCanTake5ejy', "{} was removed. What it brought in goes too, which can take a while", rm.dataset.name) : Tx('SayWasRemoved6f33', "{} was removed", rm.dataset.name)); render();
     }
   });
 

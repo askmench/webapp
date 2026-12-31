@@ -765,6 +765,7 @@ dialog.sheet { white-space: normal; margin: auto auto 0; width: min(100vw, 460px
 dialog.sheet::backdrop { background: rgba(0, 0, 0, .4); }
 dialog.sheet .q { margin: 0 0 4px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 dialog.sheet .dim { margin: 0; }
+dialog.sheet .also { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; cursor: pointer; } dialog.sheet .also input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
 dialog.sheet .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 dialog.sheet .btn { min-height: 46px; justify-content: center; }
 dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: var(--red); }

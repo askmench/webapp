@@ -534,13 +534,13 @@
     shownOver(began);
   }
   // Taking something back is asked first, in a sheet at the foot of the window: the question, a button that does it, and
-  // a way out. Answers true only for the button; Escape, the backdrop and Cancel all mean no.
-  function sure(question, doIt, note, calm = false) {      // calm: nothing is taken back, so its button is as any
+  // a way out. Answers true only for the button; Escape, the backdrop and Cancel all mean no. `also`: something more it can do, ticked by whoever wants it, and the answer is 'also' then.
+  function sure(question, doIt, note, calm = false, also = '') {      // calm: nothing is taken back, so its button is as any
     return new Promise(done => {
       const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', question);
-      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button type="button" class="btn' + (calm ? '' : ' danger') + '" data-yes>' + esc(doIt) + '</button></div>';
+      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + (also ? '<label class="also"><input type="checkbox" data-also><span>' + esc(also) + '</span></label>' : '') + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button type="button" class="btn' + (calm ? '' : ' danger') + '" data-yes>' + esc(doIt) + '</button></div>';
       let said = false; const end = yes => { if (said) return; said = true; d.close(); d.remove(); done(yes); };
-      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(false); else if (e.target.closest('[data-yes]')) end(true); });
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(false); else if (e.target.closest('[data-yes]')) end(also && d.querySelector('[data-also]').checked ? 'also' : true); });
       d.addEventListener('cancel', e => { e.preventDefault(); end(false); });
       document.body.appendChild(d); d.showModal(); d.querySelector('[data-no]').focus();
     });
