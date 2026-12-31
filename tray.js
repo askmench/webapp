@@ -43,6 +43,10 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // an agent that was given an AI model answers whoever asks it (apps/7694826.js)
+    { handle: 'DollarsAnAgentSpendsOnOthers', name: 'Dollars an Agent Spends on Others', cover: 'far fa-hashtag', under: [['AgentLimits', 31, '50']], bio: 'What others ask of {an agent} may cost whoever gave it {an AI model} this much in any 30 days, in US dollars. They may choose another amount on the page of the {agent}.' },
+    { handle: 'MayPayForAgents', name: 'Pay for an Agent', cover: 'far fa-hand-holding-dollar', under: [['KeyActions', 37]], bio: 'Give an {agent} an {AI model} of theirs, so that it answers whoever asks it and nobody needs one of their own: an {agent} they made, or, for whoever may change any {intent}, one everybody may ask. They set the most that may cost them in 30 days, and can read what was asked and what it answered.' },
+    { handle: 'AnswersADayFromAnAgent', name: 'Answers a Person Gets a Day From an Agent', cover: 'far fa-hashtag', under: [['AgentLimits', 32, '30']], bio: 'How many answers one person gets in 24 hours from {an agent} that somebody else pays for, so that nobody uses it up for everybody else.' },
     // Leads: the agents that find them, whom they found, and the three pages that bring them in with no account (apps/5699101.found.js, apps/5699101.pages.js)
     { handle: 'LeadAgents', name: 'Finding {leads}', cover: 'far fa-bullseye', under: [['AgentGroups', 14], ['Leads', 1], ['AppsForHospitality', 220]], named: 'Leads', bio: 'People to work with, homes to look after and {guests} who book direct. These {agents} stand in {Leads} too, in this order: the link of each says which kind of {lead} it looks for. One that says none looks after the {leads} there are.' },
     { handle: 'LeadsFound', name: 'Leads that were found', cover: 'far fa-magnifying-glass', under: [['Leads', 2], ['PrivateValues', 204]], named: 'Leads', bio: 'Whom an answer of {an AI model} found, until whoever asked brings them in or leaves them out. {A private value}, for that {member} alone.' },
@@ -102,6 +106,12 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // the agent of Talk To Genie goes by the name it is called by, and answers whoever asks it with an AI model it was given (apps/7694826.js)
+    { handle: 'GenieAgent', to: 'TalkToGenie' },
+    { handle: 'AskedWithSharedKey', was: 'one shared with {a space}.', now: 'one shared with {a space} or given to {an agent}.' },
+    { handle: 'AIBudgetMonthly', was: 'Left empty, there is no limit.', now: 'Left empty, there is no limit. Said of {an agent}, it is the most that what others ask of it may cost whoever pays for it.' },
+    { intent: 'KnowWhatAnAIModelIsShown', was: 'and to whoever pays for it with a key they share.', now: 'and to whoever pays for it, with a key they share with {a space} of yours or gave to the {agent} that answers.' },
+    { intent: 'LetMembersBringTheirOwnAI', by: '', was: 'Every question to an AI is asked with the key of the member it is asked for.', now: "Every question to an AI is asked with the key of the {member} it is asked for, or with one that another {member} shares with their {space} or gave to the {agent} that answers. It is never the site's own." },
     // of what Marketplace holds, these three say how many skills they have
     { intent: 'OpenTheAppsYouNeed', was: '- Each of them says how many {skills} it has', now: '- Each {app}, {connector} and {agent} says how many {skills} it has' },
     // what somebody sends a company through one of the pages that need no account

@@ -10,7 +10,7 @@ const skill = require('../skills').reads({
   FindWhatADraftNames: { needs: 'words, files', may: 'most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"'], both: true }
 });
 module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers, context, mine, features, featuresOf, guardOf, harnessOf, fields, budgetOf, featureDoer,
-  seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer,
+  seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer, nobodySays,
   writersOf, agentsOut, spacesAmong, held, offered, latest, versions, candidates, titles, spentSays, broughtBy, talkTold, agentRules, lineFor, askedSays,
   askedRule, shapeOf, picksOf, listPrice, agentPast, overLimit }) => {
   const { Say, Refuse } = pub;
@@ -211,14 +211,15 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
       if (dfltApp) { const dv = await features.defaultOf(me).catch(() => null);
         if (dv) add(dv.app.id, dv.model || LATEST, 'default'); else say(dfltApp.handle, Sx('SayYouHaveNoDefaultAIModelYetConnectAnAIModelWi36jw', "You have no default {AI model} yet: connect {an AI model} with your own key and it becomes your default")); } }
     if (all.some(a => (a.asks === 'review' || a.asks === 'consensus') && refs.includes(a.id))) { drop(); if (!want.size) { const dv = await features.defaultOf(me).catch(() => null); if (dv) add(dv.app.id, dv.model || LATEST, 'default'); } }
-    let agent = null;
+    let agent = null, gave = null;
     { const made = await agents.usable(me).catch(() => []);
       let ag = made.find(a => refs.includes(a.id)) || null;
       if (!ag && made.length && d.asking.length && followUps) { const [r] = await mench.links(q, { intent_in: [...d.asking, ...await wholesOf(d.asking, true)], entity_in: made.map(a => a.id), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.entity_in', 'l.id', 1); ag = r ? made.find(a => a.id === N(r.entity_in)) || null : null; }
       if (ag) { const dv = await agentDoer(me, ag).catch(() => null);
         if (!refs.includes(ag.id) || replied.length) drop();
-        if (dv) { add(dv.app.id, dv.model || LATEST, 'agent'); agent = dv.spaces ? { ...ag, spaces: dv.spaces } : ag; }
-        else say(ag.handle, Sx('SayHasNoModelToAnswerWithConnectAnAIModelWithYo8qdr', "@{} has no {model} to answer with: connect {an AI model} with your own key first", ag.handle)); }
+        if (dv && dv.how === 'given') { agent = { ...ag, spaces: [] }; gave = dv; }      // (with what it was given: for the agent alone, as wakeApps has it)
+        else if (dv) { add(dv.app.id, dv.model || LATEST, 'agent'); agent = dv.spaces ? { ...ag, spaces: dv.spaces } : ag; }
+        else say(ag.handle, await nobodySays(me, ag)); }
       // a command with no AI beside it: the writer's Default AI, as wakeApps has it
       if (!ag && !want.size && commands.alone(all, d.mentions)) { const others = [...d.mentions, ...replied].filter(id => !all.some(a => a.id === id));
         const theirs = (await writersOf(others, all).catch(() => [])).length > 0 || (agentsOut ? (await agentsOut.agentsAmong(me, others).catch(() => [])).length > 0 : false), dv = theirs ? null : await features.defaultOf(me).catch(() => null);
@@ -248,6 +249,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
         else list.set(m, why); }
       for (const [model, why] of list) ready.push({ app, h: { key: h.key, model, conn: h.conn, ...(h.shared ? { shared: h.shared } : {}) }, how: why });
     }
+    if (gave) ready.push({ app: gave.app, h: { key: gave.h.key, model: gave.model || await latest(me, gave.app, gave.h), conn: gave.h.conn, shared: gave.h.shared }, how: 'agent' });
     const boxApp = all.find(a => a.sandbox && refs.includes(a.id)), auto = all.find(a => a.auto && refs.includes(a.id)) || (boxApp && !ready.length && !runs.length ? boxApp : undefined);
     const makes = more.length > 0 && all.some(a => a.makes && refs.includes(a.id));
     if (!ready.length && !auto && !runs.length && !makes) return { ...blank, none: true, held: unasked };
@@ -265,13 +267,14 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     }
     if (asks.unread.length) return { ...out, stop: commands.unreadSays(asks.unread[0]) };      // a value one of its commands cannot be read by: nobody would be asked
     const b = await budgetOf(me, f, set);
-    if (b.state === 'spent' && set.over === 'stop') return { ...out, stop: await spentSays(b) };
+    const lent = b.state === 'spent' && gave ? ready.filter(r => r.h.shared && r.h.shared.space.by) : [];      // (their own budget is spent, and none of it goes to an agent that was given an AI model)
+    if (b.state === 'spent' && set.over === 'stop' && !lent.length) return { ...out, stop: await spentSays(b) };
     // what the question is put together from
     const { them, tree, over, files } = await broughtBy(me, d), heard = await talkTold(null, over), aboveIds = new Set(over.ids);
     const above = heard.intents.map(n => ({ intent: n.hashtag, by: n.by, title: n.words.split('\n')[0].replace(/[@#]/g, '').slice(0, 120), short: n.short || undefined }));
     const book = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? await agents.roleOf(agent, notebook, me) : '';
     // the entities it references, and what an answer would be told of each (apps/7723776.context.js), and its member's connections
-    const got = await context.of({ me, p: { id: 0 }, text, said: heard.text, them, also: [...over.ids, ...tree.ids], over: over.ids, drafted: d.links, agent: await agents.told(agent, me), depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length ? null : await lineFor(me, { them, spaces, agent, never });
+    const got = await context.of({ me, p: { id: 0 }, text, said: heard.text, them, also: [...over.ids, ...tree.ids], over: over.ids, drafted: d.links, agent: await agents.told(agent, me), depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length || (gave && agents.makerPays(agent, gave.h.shared.owner.id, me)) ? null : await lineFor(me, { them, spaces, agent, never });
     const tells = runs.length ? [] : askedSays(asks, (ready[0] || {}).app || { service: {} }, me);      // what its commands say to the model, by the first that would answer
     const parts = [
       ...(role ? [{ key: 'agent', chars: role.length, name: agent.name }] : []),
@@ -291,8 +294,8 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     let note = '';
     if (!runs.length) {
       if (b.state === 'spent') {
-        const r0 = route.choose(await candidates(me, f, new Set(), shared), { policy: 'lowest', weight: s.w.weight, need: s.need, est: s.est, cap: set.answer });
-        note = await spentSays(b); ready = r0 && r0.pick ? [{ app: r0.pick.the, h: r0.pick.h, how: 'lowest' }] : [];
+        const r0 = set.over === 'stop' || (lent.length === ready.length && !auto) ? null : route.choose(await candidates(me, f, new Set(), shared), { policy: 'lowest', weight: s.w.weight, need: s.need, est: s.est, cap: set.answer });
+        note = lent.length === ready.length && !auto ? '' : await spentSays(b); ready = [...(r0 && r0.pick ? [{ app: r0.pick.the, h: r0.pick.h, how: 'lowest' }] : []), ...lent];
         if (!ready.length) return { ...out, stop: note };
       } else if (auto) {
         const mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(pub.intentTag(words, parsed.title).base)) : null;
@@ -306,7 +309,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     const list = [];
     for (const r of ready.slice(0, 60)) {
       const v = (await versions(r.app)).find(x => x.model === r.h.model) || await twinOf(r.app, r.h.model).catch(() => null), price = v ? await listPrice(f, v.id) : null, title = await titleOf(r.app, r.h.model).catch(() => r.h.model);
-      const row = { app: flag(r.app), model: r.h.model, title, how: r.how, agent: r.how === 'agent' && agent ? { handle: agent.handle, name: agent.name } : undefined, shared: r.h.shared ? r.h.shared.space.name : undefined,
+      const row = { app: flag(r.app), model: r.h.model, title, how: r.how, agent: r.how === 'agent' && agent ? { handle: agent.handle, name: agent.name } : undefined, shared: r.h.shared && !r.h.shared.space.by ? r.h.shared.space.name : undefined, given: r.h.shared && r.h.shared.space.by ? r.h.shared.owner.name : undefined,
         tokens: { input: route.reads(price, est), output: route.writes(price, est) }, base: price && price.base, cost: route.costOf(price, est), stop: r.how === 'agent' && agent ? await agentPast(agent, me).catch(() => '') : '' };
       if (!row.stop && !r.h.shared && v) { const over = await overLimit(me, f, r.app.id, v.id).catch(() => null);
         if (over) { const B = harness.BORN, born = over.kind === 'app' ? B.appBudget : B.modelBudget; row.stop = harness.limitSays(over.kind === 'app' ? r.app.name : title, over.spent, over.cap, (await titles([born]))[born] || ''); } }

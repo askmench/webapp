@@ -308,6 +308,10 @@
     const me0 = [...L.items, ...models].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
     aiNote('');
     if (on.has(low)) return refTake([h]);                    // pressed again: out of the intent
+    if (me0.role === 'given') {                              // one agent answers an intent: the one chosen last
+      const gone = L.items.filter(u => u.role === 'given' && has(u)); if (gone.length) refTake(gone.map(u => u.handle)); insLine('@' + h);
+      return gone.length ? aiNote(Tx('SayOneAgentAnswersAnIntent8u9u', "One {agent} answers {an intent}.") + ' ' + Tx('SaySoLeftYourIntent9geo', "So {} left your {intent}.", namesOf(gone.map(u => u.name)))) : undefined;
+    }
     const what = u => u === every ? Tx('SayAsksEveryVersionOfEveryAIModelYouHaveConnect79hd', "{} asks every {version} of every {AI model} you have connected.", u.name) : Tx('SayAsksEveryAIModelYouHaveConnectedEachWithItsN2gn5', "{} asks every {AI model} you have connected, each with its newest {version}.", u.name);
     if (me0 === all || me0 === every) {
       // the wider one is chosen: what it covers leaves the intent, and the member is told
@@ -607,6 +611,7 @@
     const shut = !!draft.keep && !!draft.pub;      // a reply made public under an intent that is not: no AI is told what everyone who reads the answer may not read (apps/7723776.conversation.js)
     const say = who.length ? (h.intents > 1 && !shut ? (who.length > 1 ? Tx('SayAnswerEachToldThisConversationFromItsFirstIn1vpe', "{} answer, each told this {conversation} from its first {intent} on.", namesOf(who)) : Tx('SayAnswersToldThisConversationFromItsFirstInten9ot7', "{} answers, told this {conversation} from its first {intent} on.", who[0]))
         : who.length > 1 ? Tx('SayAnswerYourReply0dp3', "{} answer your {reply}.", namesOf(who)) : Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", who[0])) + (shut ? ' ' + Tx('SayYourReplyIsPublicAndTheIntentsAboveItAreNotS26di', "Your {reply} is public and the {intents} above it are not, so their words are not told.") : '')
+      : h.not && h.not.why && !hasRef(on, h.none) ? h.not.why
       : h.not && !hasRef(on, h.none) ? Tx('SayWroteThatIntentConnectItWithYourOwnKeyAndItA4d1j', "{} wrote that {intent}. Connect it with your own key, and it answers your {reply}.", h.not.name) : Tx('SayNoAIAnswersThisReply9d8o', "No AI answers this {reply}.");
     const out = el.querySelector('.rewsay span'); if (out.textContent !== say) out.textContent = say;
     const how = el.querySelector('[data-rehow]'); how.hidden = !hearsBy(on) || !aiSetsOf().length || aiEntries().some(u => hasRef(on, u.handle)); how.setAttribute('aria-expanded', String(!!draft.how));

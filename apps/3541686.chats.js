@@ -206,5 +206,7 @@ module.exports = ({ after, CARD, GRANTED, greet = null, LIMITS, NAMED, OPEN, T, 
   const unmarked = text => { const { folk, own } = spaces.held().marks, lines = new Set([folk, own].filter(Boolean).map(l => l.toLowerCase())); return !lines.size ? String(text || '') : String(text || '').split('\n').filter(l => !lines.has(l.trim().toLowerCase())).join('\n'); };
   // The entities that stand for AI versions, whose answers in a chat belong to it
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
-  return { conversations, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, agentSays, siteAgent, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
+  // what keeps an agent that answers with an AI model it was given from answering this member now, or ''
+  const whyNot = (me, id) => ai.agents.whyNot(me, id).catch(() => '');
+  return { conversations, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, siteAgent, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

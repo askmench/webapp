@@ -71,20 +71,33 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   const spacesAmong = async (me, ids) => { const p = await spaces.now(), { opens } = await spaces.of(me); return [...new Set(ids.map(N))].filter(id => opens.has(id)).sort((a, b) => a - b).slice(0, 4).map(id => p.byId.get(id)).map(t => ({ id: t.id, handle: t.handle, name: t.name })); };
   // those an intent names
   const spacesFor = async (me, intentId) => (me ? spacesAmong(me, (await mench.links(q, { intent_in: intentId, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in')).map(r => r.entity_in)) : []);
-  // the connections shared with those spaces: app id → { key, model, conn, handle, name, shared: { owner: { id, handle }, space: { id, handle, name } } }.
+  /* An agent is given one the same way, to answer whoever asks it with (apps/7694826.js): it is placed under the connection. Whoever pays for an agent reads what
+     it is asked, so only whoever may speak for it gives it one: `by`, their ids, stands beside the agent wherever it takes the place of a space here. */
+  // the connections shared with those spaces: app id → { key, model, conn, handle, name, shared: { owner: { id, handle, name }, space: { id, handle, name, by } } }.
   // The member's own shared connection comes first, then the oldest share.
   async function sharedFor(me, spaces) {
     const out = new Map(), a = await at(), all = (await apps()).filter(x => x.service);
     if (!me || !spaces.length || !a.pmsconnections || !a.aiapikey || !all.length) return out;
-    const rows = await q(`SELECT s.entity_out AS wid, c.id, c.handle, c.name, c.creator, o.handle AS oh, p.entity_in AS app, p.value AS model, k.value AS key
+    const rows = await q(`SELECT s.entity_out AS wid, c.id, c.handle, c.name, c.creator, o.handle AS oh, coalesce(nullif(o.name, ''), o.handle) AS oname, p.entity_in AS app, p.value AS model, k.value AS key
       FROM mench.active_links s JOIN mench.active_entities c ON c.id = s.entity_in AND s.creator = c.creator
         JOIN mench.active_links cl ON cl.entity_in = $2 AND cl.entity_out = c.id AND cl.type = $3 AND cl.intent_in IS NULL AND cl.intent_out IS NULL
         JOIN mench.active_links p ON p.entity_out = c.id AND p.entity_in = ANY($4::bigint[]) AND p.type = $3 AND p.intent_in IS NULL AND p.intent_out IS NULL
         JOIN mench.active_links k ON k.entity_out = c.id AND k.entity_in = $5 AND k.type = $3 AND k.intent_in IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') <> ''
         JOIN mench.active_entities o ON o.id = c.creator
       WHERE s.entity_out = ANY($1::bigint[]) AND s.type = $3 AND s.intent_in IS NULL AND s.intent_out IS NULL ORDER BY (c.creator = $6) DESC, s.id, k.id DESC`, [spaces.map(w => w.id), a.pmsconnections, INCLUDE, all.map(x => x.id), a.aiapikey, me.id]);
-    for (const r of rows) { const key = out.has(N(r.app)) ? null : await opened(r.id, r.key); if (key === null) continue; const w = spaces.find(x => x.id === N(r.wid));
-      out.set(N(r.app), { key, model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh }, space: { id: w.id, handle: w.handle, name: w.name } } }); }
+    for (const r of rows) { const w = spaces.find(x => x.id === N(r.wid)), key = out.has(N(r.app)) || (w.by && !w.by.includes(N(r.creator))) ? null : await opened(r.id, r.key); if (key === null) continue;
+      out.set(N(r.app), { key, model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh, name: r.oname }, space: { id: w.id, handle: w.handle, name: w.name, ...(w.by ? { by: w.by } : {}) } } }); }
+    return out;
+  }
+  // which AI models each of these agents ([{ id, by }]) was given, without a key being opened: Map(agent → [{ app, conn, owner: { id, handle, name } }])
+  async function givenTo(agents) {
+    const out = new Map(), a = await at(), all = (await apps()).filter(x => x.service); if (!agents.length || !a.pmsconnections || !a.aiapikey || !all.length) return out;
+    const rows = await q(`SELECT s.entity_out AS agent, c.id AS conn, c.creator, o.handle, coalesce(nullif(o.name, ''), o.handle) AS name, p.entity_in AS app FROM mench.active_links s JOIN mench.active_entities c ON c.id = s.entity_in AND s.creator = c.creator JOIN mench.active_entities o ON o.id = c.creator
+        JOIN mench.active_links p ON p.entity_out = c.id AND p.entity_in = ANY($4::bigint[]) AND p.type = $3 AND p.intent_in IS NULL AND p.intent_out IS NULL
+      WHERE s.entity_out = ANY($1::bigint[]) AND s.type = $3 AND s.intent_in IS NULL AND s.intent_out IS NULL
+        AND EXISTS (SELECT 1 FROM mench.active_links cl WHERE cl.entity_in = $2 AND cl.entity_out = c.id AND cl.type = $3 AND cl.intent_in IS NULL AND cl.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = $5 AND k.entity_out = c.id AND k.type = $3 AND k.intent_in IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') <> '') ORDER BY s.id`, [agents.map(x => N(x.id)), a.pmsconnections, INCLUDE, all.map(x => x.id), a.aiapikey]);
+    for (const r of rows) { const x = agents.find(y => N(y.id) === N(r.agent)); if (!x.by.includes(N(r.creator))) continue; out.set(N(x.id), [...(out.get(N(x.id)) || []), { app: N(r.app), conn: N(r.conn), owner: { id: N(r.creator), handle: r.handle, name: r.name } }]); }
     return out;
   }
   // the spaces a member may share a connection with (those they open), each with whether this connection is shared with it
@@ -479,7 +492,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       return { id: N(id), handle };
     });
   }
-  return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, shares, share, billedOf, peopleLines, payerOf, stopMemo, stoppedFor,
+  return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, givenTo, shares, share, billedOf, peopleLines, payerOf, stopMemo, stoppedFor,
     state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong, modelsUnder,
     broughtBy, titleOf, twinOf, modelEntity };
 };

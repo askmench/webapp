@@ -96,8 +96,8 @@
   };
   const ctxFrom = () => onOf(route()[1]).entity;      // the entity whose Context a page was opened from
   const ctxNs = (k, of = k) => k < of ? Hx('SayOfIntents7gid', "{} of {} {intents}", n(k), n(of)) : k === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(k)), ctxPics = k => k === 1 ? Hx('Say1PictureOrVideo0lhe', "1 picture or video") : Hx('SayPicturesAndVideos5skj', "{} pictures and videos", n(k));      // how many of them, in words
-  // who writes: the AI model that is asked where nothing is chosen, each AI app a member connected, and each of its versions
-  const agModel = (to, choices, label) => '<select class="field aifby agm" ' + label + '><option value=""' + (to ? '' : ' selected') + '>' + esc(W('DefaultAI') === 'DefaultAI' ? Tx('SayYourDefaultAIModel85vz', "Your default {AI model}") : W('DefaultAI')) + '</option>'
+  // who writes: the AI model that is asked where nothing is chosen (`first`: what that is, where it is not their default), each AI app a member connected, and each of its versions
+  const agModel = (to, choices, label, first = '') => '<select class="field aifby agm" ' + label + '><option value=""' + (to ? '' : ' selected') + '>' + esc(first || (W('DefaultAI') === 'DefaultAI' ? Tx('SayYourDefaultAIModel85vz', "Your default {AI model}") : W('DefaultAI'))) + '</option>'
     + choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (String(to).toLowerCase() === c.app.handle.toLowerCase() ? ' selected' : '') + '>' + Hx('SayWhicheverModelItAnswersWith3zvd', "{}, whichever {model} it answers with", esc(c.app.name)) + '</option>'
       + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (String(to).toLowerCase() === String(v.handle).toLowerCase() ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
   // which entity something added is about: the member, a project of theirs, or the entity whose Context it was opened from (`list`: as the server says them)

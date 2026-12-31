@@ -19,6 +19,8 @@
 //                      asks it, their connections to the apps its intents name, and those they allow it here besides
 //   @AIAgentBudget     says of an agent, by its maker, the most the answers written as it may cost in any 30 days, in US dollars,
 //                      whoever asked and whoever paid: that is its value. Past it, it answers nobody. Of an agent everybody may ask each member says it for themselves
+//   a connection       to an AI model, which its maker placed the agent under as a space is placed there to share one (of one everybody may ask, whoever runs Mench may too): the agent then answers
+//                      whoever asks it with that, and nobody needs an AI model of their own. @AIBudgetMonthly (AI Budget for 30 Days) says of the agent, by whoever gave it one, how much that may cost them
 //   a space            placed under the agent by its maker, as a space is under a connection that is shared with it. Whoever opens
 //                      that space, or one under it, may ask the agent: answered by an AI model they connected themselves, or by one
 //                      shared with the space, and told of its context what everybody who reads the answer may read. Each has a
@@ -43,15 +45,15 @@
 'use strict';
 const mench = require('../interactions'), skills = require('./7704290'), doing = require('./5699954.doing'), cron = require('./3904406.cron');
 const Sx = require('../say');
-const spaces = require('../spaces');
+const spaces = require('../spaces'), { may, needs } = require('../rights');
 const skill = require('../skills').reads({ KeepTheNotebookOfALoop: { needs: 'most', may: 'notebook', holds: ['"notebook"'] }, AnswerAsAnAgent: { needs: 'agent, about, keeps, notebook', may: 'name, maker, most, store, member, runs, works in, missing', holds: ['"notebook"'] } });      // what a model is told, as Mench has it
 const { SAID } = require('./3895805.tally');
 const ID = require('../ids'), { INCLUDE, REPLY, LISTED_INTENT: LISTED } = ID;
 const N = Number;
 
-const BORN = { list: 'customagents', model: 'agentmodel', notebooks: 'agentnotebooks', uses: 'agentconnections', limit: 'aiagentbudget', connections: 'pmsconnections' };
+const BORN = { list: 'customagents', model: 'agentmodel', notebooks: 'agentnotebooks', uses: 'agentconnections', limit: 'aiagentbudget', connections: 'pmsconnections', gives: 'aibudgetmonthly' };
 const MOST = Object.assign(require('../numbers')({ agents: 'AgentsOfAMember', name: 'CharactersInTheNameOfAnAgent', about: 'CharactersInWhatAnAgentIsFor', notebook: 'CharactersAnAgentWritesDown',
-  told: 'CharactersToldOfANotebook', days: 'DaysAViewIsInUse' }), { skills: 16000, space: 6000 });      // in characters, but for agents. (skills, space: what it is told of each when it answers outside Mench)
+  told: 'CharactersToldOfANotebook', days: 'DaysAViewIsInUse', gives: 'DollarsAnAgentSpendsOnOthers', aday: 'AnswersADayFromAnAgent' }), { skills: 16000, space: 6000 });      // in characters, but for agents. (skills, space: what it is told of each when it answers outside Mench)
 
 /* What the model is told when it answers as an agent, before the intent (pure). notebook: { on, text }; `me`: whoever asks. `store`: it is one everybody may ask, and is told how all of them work;
    `agent.missing`: what its intents name that this member has not connected, and `agent.runs` and `agent.worksIn` where they stand (roleOf) */
@@ -75,10 +77,12 @@ const nameOf = typed => String(typed ?? '').replace(/[\r\n@#]+/g, ' ').replace(/
      paidAs(agent's id, member's id)    what the answers written as an agent cost in the last 30 days, in US dollars; of one member's alone, where one is named
      makers()                           whose words are those of an agent everybody may ask (apps/7694826.store.js)
      doer(me, agent)                    who answers as an agent for a member, one that somebody shared with a space of theirs among them (agentDoer, apps/3467924.js)
+     stops(me, agent)                   why what an agent was given does not answer this member now, or '' (givenStop, apps/3467924.js)
+     models                             the AI models a member connected, and those an agent was given: { mine(me): [{ app: { id, handle, name, cover }, conn }], given(agents), billed(agent): what others asked of it cost in 30 days, asked(agent): { answers, people } }
      publish(site, me, text)            an intent of the member's own
      context                            the one rule of what a model is told (apps/7723776.context.js)
      ENTITY, REMOVAL, Say, Refuse */
-const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], numbersOf = () => '', kindIds = async () => [], connections = async () => [], paidAs = async () => 0, makers = async () => [], doer = null, LIMITS = [], ENTITY = ID.ENTITY, REMOVAL = ID.REMOVAL, Say, Refuse, log = () => {} }) => {
+const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], numbersOf = () => '', kindIds = async () => [], connections = async () => [], paidAs = async () => 0, makers = async () => [], doer = null, stops = null, models = null, LIMITS = [], ENTITY = ID.ENTITY, REMOVAL = ID.REMOVAL, Say, Refuse, log = () => {} }) => {
   const ids = () => idsOf(q, Object.values(BORN)), store = require('./7694826.store')({ q, makers, LIMITS });
   const wordsOf = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+(?: [0-9 ]+)?$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
 
@@ -100,7 +104,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   }
   // whom a member may ask: their own first, then those shared with a space of theirs, then those everybody may ask
   const near = async me => { const [own, shared] = await Promise.all([mine(me), theirs(me)]); return [...own, ...shared]; };
-  const usable = async me => { const [own, all] = me ? await Promise.all([near(me), store.held()]) : [[], { of: new Map() }], has = new Set(own.map(a => a.id)); return [...own, ...[...all.of.values()].filter(a => !has.has(a.id))]; };
+  const usable = async me => { const [own, all] = me ? await Promise.all([near(me), store.held()]) : [[], { of: new Map() }]; return [...own, ...[...all.of.values()].filter(a => !own.some(x => x.id === a.id))]; };
   // the agent an intent asks: one its writer may ask that it references, or one that the answer it replies to was written as
   // (`wholes`: the answers whose ideas it replies to, since an idea does not name the agent)
   async function asked(me, intentId, refs, wholes = []) {
@@ -110,10 +114,19 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       OR m.intent_in IN (SELECT l.intent_out FROM mench.active_links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) AND ${SAID.is('m.value', 'agent')} ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [REPLY], wholes]);      // (a community note asks nobody)
     return r ? all.find(a => a.id === N(r.entity_in)) || null : null;
   }
-  // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker. 0 where nobody chose
-  async function chosen(me, agent) {
-    const at = await ids(), [l] = at[BORN.model] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agent.id, creator: [me.id, agent.makerId || me.id], num: mench.SOME, given: { me: me.id } }, 'l.num', '(l.creator = :me) DESC, l.id DESC', 1) : [];
+  // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker (`alone`: by this member and nobody else). 0 where nobody chose
+  async function chosen(me, agent, alone = false) {
+    const at = await ids(), [l] = at[BORN.model] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agent.id, creator: alone ? [me.id] : [me.id, agent.makerId || me.id], num: mench.SOME, given: { me: me.id } }, 'l.num', '(l.creator = :me) DESC, l.id DESC', 1) : [];
     return l ? N(l.num) : 0;
+  }
+  /* An AI model of its own. Who may give it one: whoever made it, and of one everybody may ask whoever runs Mench. It stands in the place of a space where a connection is shared (sharedFor, apps/3900164.aimodels.js) */
+  const asGiven = async agent => ({ id: agent.id, handle: agent.handle, name: agent.name, by: [...new Set([N(agent.makerId), ...(agent.store ? (await makers()).map(N) : [])])].filter(Boolean) });
+  // whether whoever made an agent pays for what this member asks of it, and is one of the members: its answers are theirs to read, and what it goes by is theirs to write, so it is told nothing the member connected and looks nothing up for them
+  const makerPays = (agent, payer, me) => !!agent && (!agent.store || !!agent.since) && N(payer) === N(agent.makerId) && N(payer) !== N(me && me.id);
+  // the most that what others ask of an agent may cost somebody who gave it one, in any 30 days, in US dollars: what they say of it, else what Mench holds for every agent. There is always one
+  async function givesMost(agent, by) {
+    const at = await ids(), [l] = at[BORN.gives] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.gives], alone: true, entity_out: agent.id, creator: N(by) }, 'l.value', 'l.id DESC', 1) : [], v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : 0;
+    return Number.isFinite(v) && v > 0 ? v : MOST.gives;
   }
   // who answers as an agent: what was chosen while whoever asks has it connected, else their Default AI. Null where they connected no AI app
   const modelOf = async (me, agent) => features.resolve(me, await chosen(me, agent));
@@ -247,14 +260,21 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     return gone.length || more.length ? write(async run => { for (const l of gone) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); for (const w of more) await add(run, site, me.id, INCLUDE, w); return gone.length + more.length; }) : 0;
   }
 
+  /* What whoever may give an agent an AI model of its own (asGiven, and @MayPayForAgents) is shown of that, and nobody else: { models: [{ handle, name, cover, on: it has theirs }], cap: the most that may cost them in 30 days, spent, answers, people: how many asked it so, aday: how
+     often one person may } */
+  async function givesOf(me, a) {
+    const g = models && may(me, 'MayPayForAgents') ? await asGiven(a) : null; if (!g || !g.by.includes(N(me.id))) return undefined;
+    const [mine$, given, spent, did, cap] = await Promise.all([models.mine(me), models.given([g]), models.billed(a), models.asked(a), givesMost(a, me.id)]), on = new Set((given.get(a.id) || []).filter(x => x.owner.id === N(me.id)).map(x => x.conn));
+    return { models: mine$.map(x => ({ handle: x.app.handle, name: x.app.name, cover: x.app.cover || '', on: on.has(N(x.conn)) })), cap, spent: Math.round(spent * 1e4) / 1e4, ...did, aday: MOST.aday };
+  }
   /* An agent as its page says it to this member: who answers as it, its notebook, how many skills it has, and of one of their own, or one everybody may ask, what it may use and spend: of the latter for them alone. Of one of their own the
      spaces it is shared with, of somebody else's who made it. `chose`: what it may use was chosen here, and nothing else is */
   async function row(me, a, { conns, opens, kinds }) {
-    const own = a.makerId === N(me.id) && !a.store, m = await modelOf(me, a).catch(() => null), nb = await notebookOf(me, a), lent = m || own || !doer ? null : await doer(me, a).catch(() => null);      // (lent: who answers with a key that somebody shared with a space of theirs)
+    const own = a.makerId === N(me.id) && !a.store, m = await modelOf(me, a).catch(() => null), nb = await notebookOf(me, a), does = own || !doer ? null : await doer(me, a).catch(() => null), lent = does && does.by ? does : null, gave = !!lent && lent.how === 'given', no = !own && !does && stops ? await stops(me, a).catch(() => '') : '';      // (lent: who answers with a key of somebody else's: the agent's own (`gave`), or one shared with a space of theirs)
     // its skills: their intents that name it and reference @Skill on a line of its own
     const [c] = a.store ? [{ n: (await reach(a, me)).own.length }] : kinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: a.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': a.makerId, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:kinds::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { kinds } }, 'count(DISTINCT p.id)::int AS n') : [];
     const mayUse = own || a.store, uses = mayUse ? await usesOf(a, me) : null, cap = mayUse ? await limitOf(a, me) : null, shared = own && opens.length ? new Set((await mench.links(q, { entity_in: a.id, type: INCLUDE, creator: me.id, entity_out: opens.map(t => N(t.id)), alone: true }, 'entity_out')).map(r => N(r.entity_out))) : new Set();
-    return { handle: a.handle, name: a.name, cover: a.cover, about: a.about, model: m ? { to: m.how === 'chosen' ? m.handle : '', name: m.name, handle: m.handle } : null, ...(lent && lent.spaces ? { lent: { name: lent.name, by: lent.spaces[0].name } } : {}),
+    return { handle: a.handle, name: a.name, cover: a.cover, about: a.about, model: m ? { to: m.how === 'chosen' && !gave ? m.handle : '', name: m.name, handle: m.handle } : null, ...(lent ? { lent: { name: lent.name, by: lent.by, own: gave || undefined, aday: gave ? MOST.aday : undefined } } : {}), stops: no || undefined, gives: await givesOf(me, a),
       notebook: { on: nb.on, text: nb.text, chars: nb.text.length, mine: nb.mine, intent: nb.hashtag }, intents: c ? c.n : 0,
       ...(mayUse ? { uses: uses ? conns.filter(x => uses.has(N(x.id))).map(x => x.handle) : null, limit: { cap, spent: Math.round(await paidAs(a.id, a.store ? me.id : 0).catch(() => 0) * 1e4) / 1e4 } } : {}),
       ...(own ? { spaces: opens.filter(t => shared.has(N(t.id))).map(t => ({ handle: t.handle, name: t.name, cover: t.cover || '' })) } : a.store ? { store: true, chose: await choseOf(a, me) } : { maker: a.maker, spaces: a.spaces.map(t => ({ handle: t.handle, name: t.name })) }) };
@@ -276,6 +296,8 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   const says = async (me, id) => { const a = (await usable(me)).find(x => x.id === N(id)); return a ? { about: store.short(a), asks: (await reach(a, me)).asks.slice(0, 4) } : null; };
   // who answers as an agent for this member, one they may ask: null where nobody does
   const ready = async (me, id) => { const a = (await usable(me)).find(x => x.id === N(id)); return a ? (doer || modelOf)(me, a) : null; };
+  // why one they may ask does not answer them now with what it was given: its budget, or how often one person may ask it in a day. '' where that is not what keeps it
+  const whyNot = async (me, id) => { const a = stops ? (await usable(me)).find(x => x.id === N(id)) : null; return a ? stops(me, a) : ''; };
   // Which of these agents a member asked in the last days (@DaysAViewIsInUse): an intent of theirs names it. One that says what an agent is (it references @Skill) asks nothing
   async function lately(me, list) {
     const kinds = await kindIds().catch(() => []); if (!me || !list.length) return new Set();
@@ -310,7 +332,8 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   const found = (all, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(); return all.find(x => x.handle.toLowerCase() === want) || null; };
   const own = async (me, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(), a = (await mine(me)).find(x => x.handle.toLowerCase() === want); if (!a) throw new Say(Sx('SayThatIsNotAnAgentOfYours', "That is not {an agent} of yours")); return a; };
   // What a member does: { do: 'new', name, about, to } | { do: 'model', agent, to } | { do: 'notebook', agent, on } | { do: 'intents', agent, text } | { do: 'remove', agent, confirmed }
-  //   | { do: 'uses', agent, only, connections: [handles] } | { do: 'limit', agent, value } | { do: 'space', agent, space, on }. An agent somebody else shares: its model and its notebook, for themselves. One everybody may ask: what it may use
+  //   | { do: 'uses', agent, only, connections: [handles] } | { do: 'limit', agent, value } | { do: 'space', agent, space, on }
+  //   | { do: 'gives', agent, model: an AI model they connected, on } | { do: 'givesmost', agent, value }, for whoever may give it one (asGiven). An agent somebody else shares: its model and its notebook, for themselves. One everybody may ask: what it may use
   //   and spend too, each member for themselves alone. { do: 'loop', agent, loop: the hashtag of one it could run, clock: how many minutes their clock is behind UTC } starts it for whoever asks
   async function act(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -336,7 +359,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       log('member ' + me.id + ' made an agent (entity ' + made.id + ')');
       return { ok: true, agent: made.handle };
     }
-    const any = found(await usable(me), body.agent), agent = any && (['model', 'notebook', 'intents', 'loop'].includes(does) || (any.store && ['uses', 'limit'].includes(does))) ? any : await own(me, body.agent);
+    const any = found(await usable(me), body.agent), gives = ['gives', 'givesmost'].includes(does) && !!any && (await asGiven(any)).by.includes(N(me.id)), agent = any && (['model', 'notebook', 'intents', 'loop'].includes(does) || (any.store && ['uses', 'limit'].includes(does)) || gives) ? any : await own(me, body.agent);
     const says = async (what, of) => await mench.links(q, { type: INCLUDE, entity_in: what, alone: true, entity_out: of, creator: me.id }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id');      // what they said of it
     if (does === 'uses') {                                   // the connections it may use: whichever its member may, or those chosen and no others
       if (!at[BORN.uses] || !at[BORN.connections]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
@@ -347,6 +370,16 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       if (!at[BORN.limit]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
       const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), v = typed === '' ? null : Number(typed); if (v !== null && !(Number.isFinite(v) && v > 0 && v < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
       return { ok: true, agent: agent.handle, interactions: await linksSet(site, me, await says(at[BORN.limit], agent.id), v === null ? [] : [{ entity_in: at[BORN.limit], entity_out: agent.id, value: String(Math.round(v * 100) / 100) }]) };
+    }
+    if (gives) needs(me, 'MayPayForAgents');
+    if (gives && does === 'gives') {                         // an AI model of theirs, for whoever asks it: the agent stands under that connection, or no longer does
+      const c = (await models.mine(me)).find(x => x.app.handle.toLowerCase() === String(body.model || '').replace(/^@/, '').toLowerCase()); if (!c) throw new Say(Sx('SayConnectThatAIModelFirst5o7h', "Connect that {AI model} first"));
+      const n = await linksSet(site, me, await says(c.conn, agent.id), body.on ? [{ entity_in: c.conn, entity_out: agent.id }] : []); if (n) log('member ' + me.id + (body.on ? ' gives' : ' no longer gives') + ' agent ' + agent.id + ' their connection to @' + c.app.handle);
+      return { ok: true, agent: agent.handle, interactions: n };
+    }
+    if (gives) {                                              // the most that may cost them in 30 days. Emptied, it is what Mench holds for every agent
+      const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), v = typed === '' ? null : Number(typed); if (v !== null && !(Number.isFinite(v) && v > 0 && v < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
+      return { ok: true, agent: agent.handle, interactions: await linksSet(site, me, await says(at[BORN.gives], agent.id), v === null ? [] : [{ entity_in: at[BORN.gives], entity_out: agent.id, value: String(Math.round(v * 100) / 100) }]) };
     }
     if (does === 'space') {                                   // a space they are in: its members may ask the agent
       const t = spaces.find(await spaces.now(), body.space), opens = t && (await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false); if (!opens) throw new Say(Sx('SayShareAnAgentWithASpaceYouAreIn', "Share {an agent} with {a space} you are in"));
@@ -376,7 +409,10 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     throw new Say(Sx('SayThatIsNotSomethingAnAgentDoesHere', "That is not something {an agent} does here"));
   }
   const count = async me => (await mine(me)).length;
-  return { shelf, one, lately, faces, ready, says, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
+  /* The agents that answer whoever asks them with an AI model they were given, for the menu of the New window (server.js, aiList): those whoever runs Mench made, in the order they stand in. One a member made is found in Marketplace and by
+     its handle, since a model its maker gives it is no reason to stand in everybody's window. [{ id, handle, name, cover, about }] */
+  const answering = async (most = 6) => { const all = models ? [...(await store.held()).of.values()].filter(a => !a.since) : [], given = all.length ? await models.given(await Promise.all(all.map(asGiven))) : new Map(); return all.filter(a => given.has(a.id)).slice(0, most).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: store.short(a) })); };
+  return { shelf, one, lately, faces, ready, whyNot, says, asGiven, givesMost, makerPays, answering, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
 };
 
 module.exports = Object.assign(agentsOf, { BORN, MOST, roleText, loopText, intentOf, nameOf });

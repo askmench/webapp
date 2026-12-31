@@ -8,6 +8,7 @@ dialog.cxtdlg .fl small { display: block; }
 .agspend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agr .agspace { width: auto; max-width: 240px; }
 .agu details { flex: 1 1 260px; min-width: 0; }
+.agr .agsay { flex: 1 1 100%; line-height: 1.45; }
 .agu summary { cursor: pointer; min-height: 24px; }
 .agt { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .agcs { margin: 0 0 8px 4px; }

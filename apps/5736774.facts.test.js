@@ -20,5 +20,7 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: a place says where it is and wh
     assert.deepStrictEqual(await facts.told(q, van), [{ field: 'Locate Entity', value: '@Earth, @Canada, @BritishColumbia' }, { field: 'Population', value: '662248' }, { field: 'Area', value: '115.18 km²' }]);
     // what is suggested after an @: what everybody knows first, then whoever is there, then what fewer know
     await entity('Vanessa'); const known = await entity('Vantaa'); await put(cities, known, ID.INCLUDE, { num: 50000 }); const rank = await facts.rank(q, 'u'), names = async typed => (await pub.suggest(q, '@', typed, null, { rank })).map(x => x.name); assert.deepStrictEqual(await names('van'), ['Vancouver', 'VancouverWA', 'Vanessa', 'Vantaa']);
+    // and whoever is called just what was typed comes before those whose handle only begins so: right after the one that goes by it, and once
+    for (const h of ['GenieAI', 'GenieHome', 'GenieTells']) await entity(h, h.replace(/^Genie/, 'Genie ')); await entity('TalkToGenie', 'Genie'); assert.deepStrictEqual([await names('genie'), await names('Genie '), await names('talk')], [['TalkToGenie', 'GenieAI', 'GenieHome', 'GenieTells'], ['TalkToGenie', 'GenieAI', 'GenieHome', 'GenieTells'], ['TalkToGenie']]); assert.deepStrictEqual(await names('vancouver'), ['Vancouver', 'VancouverWA']);
   } finally { await pool.end(); }
 });

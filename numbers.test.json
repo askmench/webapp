@@ -490,6 +490,8 @@
  "LoopsOfAMember": 30,
  "HoursALoopWaitsForAnAnswer": 3,
   "HoursATalkGoesOn": 12,
+  "DollarsAnAgentSpendsOnOthers": 50,
+  "AnswersADayFromAnAgent": 30,
  "EmailsOfOneRun": 200,
  "RunsOnAPage": 30,
  "HoursAMissedRunIsMadeUp": 24,

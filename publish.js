@@ -425,9 +425,9 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
 
 const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weighed: 'NamesWeighedWhileTyping', known: 'RankOfWhatEverybodyKnows' });
 /* ---------- suggestions while typing @ or # ---------- */
-// The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all: most of the time
-// they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
-// begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
+// The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all, and right after that
+// one whoever is called just what was typed, whatever their handle: most of the time they are eight, and the names and titles are not looked
+// through any further. Then the ones whose name holds it, or whose title has a word that begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
 // An intent with a limit comes last by its title, and only to who wrote it or whom it names.
 // (reads: SQL that is true of the intents this reader may read; names: the types of link that name a reader; among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
 // last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is, the smaller the better, apps/5736774.facts.js)
@@ -440,10 +440,11 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
     // (starts: a word of its name begins so, which comes before a name that has it somewhere inside a word: Nina before Dining)
     const find = (where, args, of = last && ' AND NOT ' + last, starts = 'false') => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, (${starts}) AS starts, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.active_intents p WHERE p.creator = u.id) AS wrote
         FROM mench.active_entities u WHERE ${where}${among}) u ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.weighed}) u WHERE true${skip}${of} ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.shown}`, args);
-    const rows = await find(`lower(u.handle) LIKE $2`, [s, begins]);
+    const called = String(text || '').trim().toLowerCase().slice(0, 120).replace(/[\\%_]/g, '\\$&'), half = Math.ceil(SUGGESTS.shown / 2), just = u => u.handle.toLowerCase() === s;
+    const [begun, so] = await Promise.all([find(`lower(u.handle) LIKE $2`, [s, begins]), s ? find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) = $1`, [s, called]) : []]), rows = [...begun.filter(just), ...so.slice(0, half), ...begun.filter(u => !just(u))];
     if (rows.length < SUGGESTS.shown) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins], undefined, `$3 <> '' AND (lower(coalesce(u.name, '')) LIKE $3 OR lower(coalesce(u.name, '')) LIKE '% ' || $3)`));
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
-    return rows.slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
+    return rows.filter((u, i) => rows.findIndex(x => x.handle === u.handle) === i).slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
   const find = (where, args, order = 'length(p.hashtag), p.hashtag') => q(`SELECT p.hashtag, ${TITLE_PLAIN('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.active_intents p WHERE ${where} ORDER BY exact DESC, later, ${order} LIMIT ${SUGGESTS.weighed}) p
       WHERE ${reads}${among} ORDER BY p.exact DESC, p.later, ${order} LIMIT ${SUGGESTS.shown}`, [s, ...args]);

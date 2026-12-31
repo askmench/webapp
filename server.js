@@ -293,6 +293,8 @@ async function aiList() {
     const out = await models.released(vs.map(v => v.id)).catch(() => new Map());
     u.versions = vs.map((v, i) => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, released: out.get(v.id) || undefined, i }))
       .sort((a, b) => String(b.released || '').localeCompare(String(a.released || '')) || a.i - b.i).map(({ i, ...v }) => v); }
+  // before them the agents that answer whoever asks with an AI model they were given (given): nobody needs one connected for those (apps/7694826.js)
+  if (l) l.items.unshift(...(await ai.agents.answering().catch(e => { console.error('[agents] ' + e.message); return []; })).map(a => ({ ...a, role: 'given' })));
   return l;
 }
 // The settings of each form, read from Mench: an entity placed under a form (an entity under @HumanReplies) that is also placed
@@ -2172,7 +2174,7 @@ const sets = require('./apps/7931624')({ q, made, works: {
   WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) },
   TellWhoCouldTakeIt: { needs: ['me', 'task'], does: x => { freeTasks.stepped(x.me, x.task).catch(e => console.error('[tasks] nobody was told that task ' + x.task + ' is free: ' + quiet(e))); } }      // (never waited for)
 } });
-const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, byWhom,
+const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, byWhom, apart: me => social.apart(me),
   // what a step of a workflow does in its member's name, each as they would by hand (apps/5706747.js)
   works: { task: (site, me, body) => tasks.create(site, me, body), message: (site, me, body) => sendMessage(site, me, body), value: (site, me, id, key, to) => { if (to !== undefined && !may(me, 'MayGoPastLimits') && !mayEdit(me.id)) throw manyChanges(); return manage.field(site, me, id, key, to); }, states: async ids => new Map([...await tasks.states(ids)].map(([id, s]) => [id, s.state])) },
   freeHandle, webPages, home: () => HOME, log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),

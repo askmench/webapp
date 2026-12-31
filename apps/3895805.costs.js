@@ -344,6 +344,12 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
         AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = g.intent_in AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3) AND ($4 = 0 OR k.entity_in = $4))`, [N(agentId), usd, PAYS(), N(memberId)]);
     return (r ? N(r.v) || 0 : 0) + (flying.get(memberId ? N(agentId) + ':' + N(memberId) : N(agentId)) || 0);
   }
+  /* How often an agent answered with an AI model it was given, one somebody else pays for: { answers, people }. In the last 30 days, or, of one person, in the last 24 hours. Only the intent an answer begins with says who it is billed to */
+  async function askedOf(agentId, memberId = 0) {
+    const [r] = await q(`SELECT count(DISTINCT b.intent_in)::int AS answers, count(DISTINCT a.entity_in)::int AS people FROM mench.active_links b JOIN mench.interactions c ON c.id = b.intent_in JOIN mench.active_links a ON a.intent_in = b.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value = ANY($3)
+      WHERE b.entity_in = $1 AND b.intent_in IS NOT NULL AND b.entity_out IS NULL AND b.intent_out IS NULL AND b.value = ANY($2) AND c.time > now() - make_interval(hours => $5) AND ($4 = 0 OR a.entity_in = $4)`, [N(agentId), SAID.all('billed'), SAID.all('shared'), N(memberId), memberId ? 24 : 720]);
+    return { answers: r ? N(r.answers) : 0, people: r ? N(r.people) : 0 };
+  }
   // what is said where an agent's limit is reached, or ''
   async function agentPast(agent, me = null) { const past = await agents.over(agent, me); if (!past) return ''; const born = agentRules.BORN.limit; return harness.limitSays(agent.name, past.spent, past.cap, (await titles([born]))[born] || ''); }
   // whether a limit the member set stops this app or this model: { kind: 'app' | 'model', id, spent, cap }, or null
@@ -451,6 +457,6 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     return v >= 1 && v <= 8 ? v : null;
   }
   return { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, paid, flying,
-    paidBy, titles, POLICY, spentSays, budgetOf, eachPaid, limitsOf, paidEach, paidAs, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf,
+    paidBy, titles, POLICY, spentSays, budgetOf, eachPaid, limitsOf, paidEach, paidAs, askedOf, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf,
     perToken };
 };

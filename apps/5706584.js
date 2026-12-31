@@ -23,17 +23,17 @@ const RANK_RULE = {
   rank: () => skill.both('RankTheSameThings', {}).system, sum: () => skill.both('SumUpEveryRanking', {}).system };
 module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, settings, OPEN, GRANTED, LIMITS, budgetOf, harnessOf, turnOf, guardOf, treeOf, toldFor, shapeOf,
   askedBy, picksOf, candidates, keepOf, failedAt, titles, POLICY, answer, last, apps, held, latest, manySays, write, add, protocol, standsNow, marks,
-  spacesFor, sharedFor, asked, writersOf, fields, spentSays }) => {
+  spacesFor, sharedFor, asked, writersOf, fields, spentSays, agents, askedOf }) => {
   const { Say } = pub;
   // A key shared with a space answers only while two budgets hold: its owner's own (everything their keys pay for) and
   // the space's (everything billed to it), each read from that entity's @AIHarness profile. '' when it may answer, else what to say.
-  async function sharedStop(h, f) {
+  // An agent that was given one (`by`, apps/7694826.js) has a budget as a space has, and always one; and one person gets so many answers of it a day, so that nobody uses it up for everybody else.
+  async function sharedStop(h, f, me = null) {
     if (!h || !h.shared) return '';
-    const { owner, space } = h.shared;
-    const bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(space, f, await harnessOf(space), false, SAID.all('billed'));
-    if (bw.state === 'spent') return harness.sharedSpentSays(space.name, bw);
-    if (bo.state === 'spent') return harness.sharedOwnerSays(space.name);
-    return '';
+    const { owner, space } = h.shared, agent = !!space.by, bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(space, f, agent ? { month: await agents.givesMost(space, owner.id) } : await harnessOf(space), false, SAID.all('billed'));
+    if (bw.state === 'spent') return agent ? harness.givenSpentSays(space.name, bw) : harness.sharedSpentSays(space.name, bw);
+    if (bo.state === 'spent') return agent ? harness.givenOwnerSays(space.name) : harness.sharedOwnerSays(space.name);
+    return agent && me && me.id !== owner.id && (await askedOf(space.id, me.id)).answers >= agents.MOST.aday ? harness.givenDaySays(space.name, agents.MOST.aday) : '';
   }
 
   /* ---------- a team: @AITeam ----------
