@@ -259,7 +259,7 @@
     const typed = k => { const v = several ? String(a.vals[k] || '') : a.value, id = several ? 'data-fxk="' + k + '"' : 'id="fxv"';
       return '<label class="fxfield"><span class="fxhow">' + (p.most ? Hx('SayHowManyFromTo5p09', "How many, from {} to {}", Math.max(1, p.least || 1), Math.min(p.most, p.left === undefined ? p.most : p.left)) : esc(menuSay('FormFields', k)) + mark) + '</span>'
         + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="' + longest('CharactersInAWrittenAnswer') + '">' + esc(v) + '</textarea>'
-          : '<input ' + id + ' enterkeyhint="next" ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
+          : '<input ' + id + ' enterkeyhint="next" ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : webBox()) + ' value="' + esc(v) + '">') + '</label>'; };
     let ask = fxFills(p, a); if (ask) ask = (must ? '<p class="fxhow">' + must + '</p>' : '') + ask;
     else if (p.unsold) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisIsNotOnSaleNow29gx', "This is not on sale now.") + (p.unsold === 'mine' ? ' <button type="button" class="u" data-sellagain="' + esc(p.hashtag) + '" data-name="' + esc(p.title || '#' + p.hashtag) + '">' + Hx('SaySellItAgain', "Sell it again") + '</button>' : '') + '</span></p>';
     else if (p.left === 0) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SaySoldOut18kh', "Sold out.") + '</span></p>';

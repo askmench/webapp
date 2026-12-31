@@ -56,7 +56,7 @@ const entities = require('../entities');
 const spaces = require('../spaces');      // which spaces there are, who is in each and what they open
 const given = require('../given');      // who has the work of an intent, +@, and who are its administrators, _@
 const time = require('./3898243');      // the time somebody spent on a task: a link for each stretch
-const { units } = require('./4592');      // what a number counts: minutes, or money in a currency
+const { units, web } = require('./4592');      // what a number counts: minutes, or money in a currency
 const { onList } = require('../listed');      // an intent on a list: a task on that of its state, or put away
 // a line that is one reference to an entity, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
 const refOf = line => { const m = /^\s*([;:_.,!+|=?~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
@@ -1021,10 +1021,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // words, or a number, of the step's own
     const written = a.inputs.find(x => x === 'text' || x === 'number' || x === 'date' || x === 'url');
     if (written) {
-      const v = words(body.value).slice(0, 4000);
+      let v = words(body.value).slice(0, 4000);
       if (!v && a.required) throw new Say(Sx('SayThisStepAsksForAnAnswer', "This {step} asks for an answer"));
       if (v && written === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) throw new Say(Sx('SayThisStepAsksForANumber', "This {step} asks for a number"));
-      if (v && written === 'url' && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) throw new Say(Sx('SayThisStepAsksForAWebAddressThatStartsWithHttp2lye', "This {step} asks for a web address that starts with https://"));
+      if (v && written === 'url') { v = web(v); if (!v) throw new Say(Sx('SayThisStepAsksForAWebAddressSuchAsExampleCom7v63', "This {step} asks for a web address, such as example.com")); }
       if (v) lines.push(v);
     }
     const text = [...lines, ...(files.length ? ['', ...files.map(h => '@' + h)] : []), '', ...refs].join('\n');

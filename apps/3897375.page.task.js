@@ -277,7 +277,7 @@
       return '<label class="tansopt"><input type="' + (pick === 'multi' ? 'checkbox' : 'radio') + '" name="tans_' + esc(s.hashtag) + '" value="' + esc(o.hashtag) + '" data-tanspick' + (p ? ' checked' : '') + '><span>' + esc(o.title) + '</span></label>'
         + (o.details ? '<textarea class="tansdet" rows="2" data-tansdet="' + esc(o.hashtag) + '" placeholder="' + esc(o.required ? Tx('SayWhatHappenedWriteItHereNeeded1i0w', "What happened? Write it here (needed)") : Tx('SayWhatHappened7tcf', "What happened?")) + '"' + (p ? '' : ' hidden') + '>' + esc(st.details[o.hashtag] || '') + '</textarea>' : ''); }).join('') + '</div>'
       + (pick === 'multi' && !a.required ? '<p class="hint">' + Hx('SayNothingToReportSendItWithNoneChecked6vym', "Nothing to report? Send it with none checked.") + '</p>' : '');
-    if (written) h += written === 'text' ? '<textarea class="tansval" rows="3" data-tansval>' + esc(st.value) + '</textarea>' : '<input class="tansval" type="' + (written === 'number' ? 'number' : written === 'date' ? 'date' : 'url') + '" data-tansval value="' + esc(st.value) + '">';
+    if (written) h += written === 'text' ? '<textarea class="tansval" rows="3" data-tansval>' + esc(st.value) + '</textarea>' : '<input class="tansval"' + (written === 'url' ? webBox() : ' type="' + (written === 'number' ? 'number' : 'date') + '"') + ' data-tansval value="' + esc(st.value) + '">';
     return h + '<div class="tansfoot"><button type="submit" class="btn small">' + Hx('SaySend', "Send") + '</button><span class="err" data-tanserr role="alert"></span></div></form>';
   }
   // a step's answer, as it is made: photos sent one by one as they are chosen, choices and words kept as they change

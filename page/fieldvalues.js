@@ -50,11 +50,13 @@
     return picks ? line(press('fv of', '<span>' + esc(F.slice(2).join(' ')) + '</span>' + icon('chevron-down'), 'menu')) : got && !got.to ? line(press('fv', '<span>' + valueHtml(got) + '</span>' + icon('pen')))
       : line('<span class="fvt">' + (got ? valueHtml(got) : esc(v)) + '</span> ' + press('fvx', '<span class="vh">' + esc(say) + '</span>' + icon('pen'))).replace('"fvl"', '"fvl words"');      // (words, and an address, are read as the text around them is: what changes them stands behind them)
   }
+  /* A box for a web address, typed as people write one, with https:// or without. The server makes it whole, and says no to what is none (web, apps/4592.js) */
+  const webBox = () => ' type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" pattern="\\s*([hH][tT][tT][pP][sS]?:\\/\\/)?[^\\s\\/@]+\\.[^\\s\\/@]{2,}(\\/\\S*)?\\s*" placeholder="' + Hx('SayExampleCom8car', "example.com") + '"';
   // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
   const SET_KINDS = {
     decimal: { type: 'text', mode: 'decimal', ok: v => /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number"), put: v => v.replace(/,/g, '') },
     percent: { type: 'text', mode: 'decimal', ok: v => /^\d+(\.\d+)?%?$/.test(v) && parseFloat(v) <= 100, bad: () => Tx('SayEnterAPercentageFrom0To1002pcl', "Enter a percentage, from 0 to 100"), put: v => v.replace(/%$/, '') },
-    url: { type: 'url', hold: 'https://', ok: v => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), bad: () => Tx('SayEnterAWebAddressThatStartsWithHttps31or', "Enter a web address that starts with https://") },
+    url: { type: 'text', mode: 'url', get hold() { return Tx('SayExampleCom8car', "example.com"); }, ok: v => /^(https?:\/\/)?[^\s\/@]+\.[^\s\/@]{2,}(\/\S*)?$/i.test(v), bad: () => Tx('SayEnterAWebAddressSuchAsExampleCom0x8i', "Enter a web address, such as example.com"), put: v => /^https?:\/\//i.test(v) ? v : 'https://' + v },
     email: { type: 'email', ok: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), bad: () => Tx('SayEnterAnEmailAddress', "Enter an email address") },
     phone: { type: 'tel', ok: v => /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7, bad: () => Tx('SayEnterAPhoneNumber', "Enter a phone number") },
     date: { type: 'date', ok: v => /^\d{4}-\d{2}-\d{2}$/.test(v), bad: () => Tx('SayChooseADay', "Choose a day") },

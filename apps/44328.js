@@ -37,6 +37,7 @@ const BOTH = { [ID.FILE_AND_TEXT]: ['file', 'text'] };
 const WRITTEN = ['text', 'date', 'number', 'url'];            // the forms answered in writing
 const MARKS = [...Object.keys(ASKS).map(Number), ...Object.keys(BOTH).map(Number), ...PAY, INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK];
 const whole = v => { const m = /^\s*(\d{1,3})\s*$/.exec(String(v ?? '')); return m ? Number(m[1]) : 0; };
+const { web } = require('./4592');                          // what a web address is, however it was typed
 const MAY = require('../numbers')({ steps: 'StepsAnHour', answer: 'CharactersInAWrittenAnswer' });
 const N = Number;                // the longest written answer
 
@@ -71,7 +72,7 @@ const clean = (input, raw) => {
   if (v.length > MAY.answer) return { bad: Sx('SayThatAnswerIsTooLongCharactersAtMost8u4c', "That answer is too long: {} characters at most", MAY.answer.toLocaleString()) };
   if (input === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) return { bad: Sx('SayThisStepAsksForANumber', "This {step} asks for a number") };
   if (input === 'date' && !(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?$/.test(v) && !isNaN(Date.parse(v.replace(' ', 'T'))))) return { bad: Sx('SayThisStepAsksForADate', "This {step} asks for a date") };
-  if (input === 'url' && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) return { bad: Sx('SayThisStepAsksForAWebAddressThatStartsWithHttp2lye', "This {step} asks for a web address that starts with https://") };
+  if (input === 'url') { const at = web(v); return at ? { v: at } : { bad: Sx('SayThisStepAsksForAWebAddressSuchAsExampleCom7v63', "This {step} asks for a web address, such as example.com") }; }
   return { v };
 };
 

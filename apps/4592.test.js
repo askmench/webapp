@@ -5,6 +5,13 @@ const assert = require('assert'), make = require('./4592'), { fits, told, withou
 let passed = 0; const waiting = [], test = (name, fn) => waiting.push([name, fn]);
 const got = (kind, v, was, more) => { const r = fits({ kind, ...more }, v, 'It', was); return r.no ? '! ' + r.no : r.value; };
 
+test('a web address is taken as people type it, and what is none is told', () => {
+  const { web } = make;
+  assert.deepStrictEqual(['instagram.com/ana', 'www.example.com', 'Example.com/@ana?x=1', '//example.com', 'example.com:8080/a', 'https://example.com/a', 'http://10.0.0.1/a', 'm\u00fcnchen.de/x', 'https://ana@example.com/'].map(web),
+    ['https://instagram.com/ana', 'https://www.example.com', 'https://Example.com/@ana?x=1', 'https://example.com', 'https://example.com:8080/a', 'https://example.com/a', 'http://10.0.0.1/a', 'https://m\u00fcnchen.de/x', 'https://ana@example.com/']);
+  assert.deepStrictEqual(['', 'yes', 'ana@example.com', '3.5', 'my page. Look', 'ftp://example.com', 'javascript:alert(1)', 'mailto:ana@example.com', 'https://', 'https://example', '@ana', null].map(web), Array(12).fill(''));
+  assert.deepStrictEqual([require('./44328').clean('url', ' instagram.com/ana '), Object.keys(require('./44328').clean('url', 'ana'))], [{ v: 'https://instagram.com/ana' }, ['bad']], 'a step of a walk asks the same way');
+});
 test('a day is a day there is, with an hour only where one may follow it', () => {
   assert.deepStrictEqual(['2026-12-31', ' 2028-02-29 ', ''].map(v => got('date', v)), ['2026-12-31', '2028-02-29', '']);
   assert.deepStrictEqual(['2026-02-30', '2026-13-01', '31.12.2026', 'next Friday', '2026-12-31 17:00', '0026-12-31'].map(v => got('date', v)), Array(6).fill('! It is a day, as 2026-12-31'));
@@ -19,8 +26,9 @@ test('a number is kept without the commas between its thousands, and everything 
   assert.deepStrictEqual(['1,095', '1,234,567.50', '-3', '.5', '1,09', 'two hours', '1e3'].map(v => got('decimal', v)), ['1095', '1234567.50', '-3', '.5', ...Array(3).fill('! It is a number')]);
   assert.deepStrictEqual(['45%', '45', '101', '-1'].map(v => got('percent', v)), ['45', '45', ...Array(2).fill('! It is a number from 0 to 100')]);
   assert.deepStrictEqual([got('boolean', 'Yes'), got('phone', '+1 (604) 555-0123'), got('email', 'ana@example.com'), got('url', 'https://example.com/a b'), got('url', 'https://example.com/a'), got('text', ' two\n lines ')],
-    ['yes', '+1 (604) 555-0123', 'ana@example.com', '! It is a web address, starting with https://', 'https://example.com/a', 'two lines']);
-  for (const [kind, v] of [['boolean', 'maybe'], ['phone', '555'], ['email', 'ana'], ['url', 'ftp://example.com'], ['url', 'example.com']]) assert.ok(got(kind, v).startsWith('! It is '), kind);
+    ['yes', '+1 (604) 555-0123', 'ana@example.com', '! It is a web address, such as example.com', 'https://example.com/a', 'two lines']);
+  assert.strictEqual(got('url', 'instagram.com/ana'), 'https://instagram.com/ana', 'https:// is put in front of it');
+  for (const [kind, v] of [['boolean', 'maybe'], ['phone', '555'], ['email', 'ana'], ['url', 'ftp://example.com'], ['url', 'example']]) assert.ok(got(kind, v).startsWith('! It is '), kind);
 });
 const F = { of: new Map([[1, { kind: 'date', hour: true }], [2, { kind: 'decimal', unit: 'money' }], [3, { kind: 'decimal', unit: 'min' }], [4, { kind: 'one', of: 9, code: 'CAD' }], [5, { kind: 'one', of: 9, code: 'USD' }], [6, { kind: 'on' }], [7, { kind: 'text' }]]), names: new Map([[9, 'Currency Currency']]) };
 test('the page is told what each line holds, and a choice, a switch and plain words only to whoever may change them', () => {

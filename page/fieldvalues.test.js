@@ -4,7 +4,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const cut = (src, from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a + from.length); assert.ok(a >= 0 && b > a, from + ' is not there'); return src.slice(a, b); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), low = s => String(s || '').toLowerCase(), Tx = (h, t, ...a) => { let k = 0; return t.replace(/\{\}/g, () => a[k++]); }, n = (v, d) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-const V = new Function('esc', 'low', 'icon', 'Tx', 'Hx', 'menuSay', 'termSays', read('fieldvalues.js') + '\nreturn { fieldOf, whenOf, whenSays, whenFar, whenBoth, numberSays, valueSays, valueHtml, fieldLine, turned, turnedIn, editsOf };')(esc, low, () => '', Tx, Tx, (m, k) => ({ yes: 'Yes', no: 'No' })[k], t => t.value + ' ' + t.unit);
+const V = new Function('esc', 'low', 'icon', 'Tx', 'Hx', 'menuSay', 'termSays', read('fieldvalues.js') + '\nreturn { fieldOf, whenOf, whenSays, whenFar, whenBoth, numberSays, valueSays, valueHtml, fieldLine, turned, turnedIn, editsOf, webBox, SET_KINDS };')(esc, low, () => '', Tx, Tx, (m, k) => ({ yes: 'Yes', no: 'No' })[k], t => t.value + ' ' + t.unit);
 let passed = 0; const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 const known = says => { const out = new Set(), at = new Map(); for (const k of says) { const [name] = k.split(' ', 1); out.add(name).add(low(name)); if (k.length > name.length) at.set(low(name), k.slice(name.length + 1)); } out.at = at; return out; };
 const bare = h => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(), day = add => { const d = new Date(); d.setDate(d.getDate() + add); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -12,6 +12,11 @@ const bare = h => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(), day = a
 test('what a field holds stands behind its name, and the address of a page there is no field', () => {
   const k = known(['@DueDate :date hour', '@Price :decimal CAD', '@Page https://example.com', '@Ana']);
   assert.deepStrictEqual(['DueDate', 'duedate', 'Price', 'Page', 'Ana'].map(h => V.fieldOf(k, h)), [['date', 'hour'], ['date', 'hour'], ['decimal', 'CAD'], null, null]); assert.strictEqual(V.fieldOf(null, 'DueDate'), null);
+});
+test('the box for a web address takes what the server takes, with https:// or without', () => {
+  const { web } = require('../apps/4592'), like = new RegExp('^(?:' + /pattern="([^"]+)"/.exec(V.webBox())[1] + ')$', 'v'), { url } = V.SET_KINDS;
+  for (const v of ['instagram.com/ana', 'www.example.com', 'example.com/@ana?x=1', 'example.com:8080/a', 'https://example.com/a', 'HTTP://example.com']) { assert.ok(like.test(v) && url.ok(v), v); assert.strictEqual(url.put(v), web(v)); }
+  for (const v of ['yes', 'ana@example.com', 'my page. Look', 'https://', '@ana', 'ftp://example.com']) assert.ok(!like.test(v) && !url.ok(v) && !web(v), v);
 });
 test('a day is said by its weekday, its hour where it has one, and how far away it is', () => {
   const says = v => { const w = V.whenOf(v); return w && V.whenSays(w); };

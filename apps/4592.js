@@ -49,6 +49,13 @@ async function units(q) {
 
 /* ---------- pure ---------- */
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/, real = (/** @type {string} */ d) => { const m = DAY.exec(d), at = m ? new Date(d + 'T00:00:00Z') : null; return !!at && !isNaN(+at) && at.toISOString().slice(0, 10) === d && d >= '1000-01-01'; };
+/** A web address as people write one, with https:// in front of it or without: whole, or '' where it is none, as an email address, a number or a word is none
+    @param {any} given @returns {string} */
+function web(given) {
+  const v = String(given ?? '').trim(), said = /^https?:\/\//i.test(v), at = said ? v : 'https://' + v.replace(/^\/\//, '');
+  if (!v || /[\s<>"]/.test(v) || (!said && /^[^/?#]*@/.test(v))) return '';
+  try { const { hostname } = new URL(at); return (said ? /\./ : /\.(xn--[a-z0-9-]+|[a-z]{2,})$/i).test(hostname) ? at : ''; } catch (e) { return ''; }
+}
 /** A value as its field keeps it: { value }, or { no } with the words that say what is missing. Empty stays empty.
     @param {Field} f @param {any} given @param {string} name what the field is called @param {string} [was] what it said before: a day and an hour go on being written as they were
     @returns {{ value: string, no?: undefined } | { no: string, value?: undefined }} */
@@ -63,7 +70,7 @@ function fits(f, given, name, was = '') {
   if (f.kind === 'boolean') return /^(yes|no)$/i.test(v) ? { value: v.toLowerCase() } : { no: Sx('SayIsYesOrNo25h3', "{} is yes or no", name) };
   if (f.kind === 'phone') { const d = v.replace(/\D/g, ''); return /^\+?[\d\s().-]+$/.test(v) && d.length >= 7 && d.length <= 15 ? { value: v } : { no: Sx('SayIsAPhoneNumber5ih0', "{} is a phone number", name) }; }
   if (f.kind === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? { value: v } : { no: Sx('SayIsAnEmailAddress6wac', "{} is an email address", name) };
-  if (f.kind === 'url') { let ok = false; try { ok = /^https?:$/.test(new URL(v).protocol) && !/\s/.test(v); } catch (e) { /* no address */ } return ok ? { value: v } : { no: Sx('SayIsAWebAddressStartingWithHttps160q', "{} is a web address, starting with https://", name) }; }
+  if (f.kind === 'url') { const at = web(v); return at ? { value: at } : { no: Sx('SayIsAWebAddressSuchAsExampleCom8mex', "{} is a web address, such as example.com", name) }; }
   return { value: v };
 }
 /** The fields the words of an intent give something, as the page is told them: a field's number → what stands behind its name
@@ -204,4 +211,4 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
   }
   return { known, run, theirs, options, change, writes, add };
 };
-Object.assign(module.exports, { KIND, MONEY, units, fits, told, without });
+Object.assign(module.exports, { KIND, MONEY, units, fits, told, without, web });

@@ -30,7 +30,7 @@
 'use strict';
 const mench = require('../interactions'); const { may, mayAll } = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { made } = require('../memory'), entities = require('../entities');
+const { made } = require('../memory'), entities = require('../entities'), { web } = require('./4592');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const N = Number;
 // Several names said as one: "A", "A and B", "A, B and C". The word that joins the last two is a text like any other, so
@@ -180,7 +180,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // Whether a value fits its data type: said in words when it does not.
   function fits(type, value, name) {
     const digits = value.replace(/\D/g, '');
-    if (type === TYPE.url) { let ok = false; try { ok = /^https?:$/.test(new URL(value).protocol); } catch (e) { /* not an address */ } if (!ok) return Sx('SayIsAWebAddressStartingWithHttps160q', "{} is a web address, starting with https://", name); }
+    if (type === TYPE.url) { if (!web(value)) return Sx('SayIsAWebAddressSuchAsExampleCom8mex', "{} is a web address, such as example.com", name); }
     else if (type === TYPE.decimal && !/^-?(\d+\.?\d*|\.\d+)$/.test(value)) return Sx('SayIsANumber1eec', "{} is a number", name);
     else if (type === TYPE.percent && !(/^(\d+\.?\d*|\.\d+)$/.test(value) && N(value) >= 0 && N(value) <= 1)) return Sx('SayIsANumberFrom0To15l01', "{} is a number from 0 to 1", name);
     else if (type === TYPE.phone && (digits.length < 10 || digits.length > 14)) return Sx('SayIsAPhoneNumberOf10To14DigitsWithItsCountryCo8003', "{} is a phone number of 10 to 14 digits, with its country code", name);
@@ -224,6 +224,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
           const was = v.link ? f.values.find(x => x.link === v.link) : null;
           if (v.link && !was) continue;                        // not a link of this field and this entity
           if (was && was.fixed) continue;
+          if (v.value && Number(f.type.id) === TYPE.url) v.value = web(v.value) || v.value;      // kept whole, however it was typed
           if (v.value) { const no = fits(f.type.id, v.value, f.name) || await wrong(f.id, v.value, f.name); if (no) throw new Say(no); }
           if (was && v.value === was.value) continue;
           if (was && !v.value) { gone.push(was.link); lost.push(f.name + ': ' + was.value.slice(0, 60)); left.delete(was.value); }
