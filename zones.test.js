@@ -19,6 +19,10 @@ test('a day begins when its wall says so, on the days the clocks change too', ()
   for (const z of [VAN, LA, 'America/Havana', 'Europe/Paris', 'Pacific/Auckland', 'Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'UTC']) for (let t = at('2026-01-01T12:00:00Z'); t < at('2028-01-01T00:00:00Z'); t += 86400000) {
     const d = new Date(t).toISOString().slice(0, 10), from = zones.startOf(d, z); assert.ok(zones.dayIn(z, from) === d && zones.dayIn(z, from - 1000) < d, z + ' ' + d); }
 });
+test('whoever sees no clock is told the day by its name and the hour, as the site\'s wall says them, and not as another place\'s does', async () => {
+  zones.stub({ site: VAN }); const t = at('2026-12-31T00:02:00Z'); assert.deepStrictEqual(await zones.tell(async () => [], t), { day: 'Wednesday 2026-12-30', hour: '17:00', zone: VAN });
+  zones.stub({}); assert.deepStrictEqual(await zones.tell(async () => [], t), { day: 'Thursday 2026-12-31', hour: '00:00', zone: 'UTC' }); zones.stub(null);
+});
 test('a name nobody knows is no zone', () => {
   assert.deepStrictEqual([VAN, 'UTC', ' America/Cancun ', 'Nowhere/Land', '', null, '7', '-08:00'].map(zones.ok), [true, true, true, false, false, false, false, false]);
   assert.strictEqual(zones.dayIn('Nowhere/Land', at('2026-12-25T23:00:00Z')), '2026-12-25', 'and is read as UTC, not as a mistake');

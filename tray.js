@@ -77,7 +77,9 @@ module.exports = {
     { handle: 'LargestListInMB', name: 'Largest List in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 124, '10']], bio: 'How large a file may be that a list is read from.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
-  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4]],
+  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
+    // what OpenAI takes for input it read from its cache, and for what it wrote there, a million tokens (https://developers.openai.com/api/docs/pricing, 30 December 2026)
+    ['CachedInputPrice', 5710083, null, '0.4', ''], ['CacheWritePrice', 5710083, null, '10', ''], ['CachedInputPrice', 3895840, null, '0.05', ''], ['CacheWritePrice', 3895840, null, '1.25', ''], ['CachedInputPrice', 3895858, null, '0.01', ''], ['CacheWritePrice', 3895858, null, '0.125', '']],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
@@ -86,6 +88,10 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // what an agent is told of the day, and when it asks another one: each takes a minute and more, and its member pays for it
+    { intent: 'ActThroughAConnection', by: '', was: 'Acting for @{{member}} through the apps they connected.', now: 'Acting for @{{member}} through the apps they connected.{{if day}}\n\nIt is {{day}}, {{hour}} or a little later by the clock that what you look up goes by ({{zone}}). That day is today, whatever else says what day it is: tonight, tomorrow, this week and late are said of it.{{end}}' },
+    { intent: 'AnswerAsAnAgent', by: '', was: 'What belongs to another agent you ask it, or name it (', now: 'What belongs to another agent you leave to it. Ask it yourself only where you cannot answer without it, since that takes a minute and more and @{{member}} pays for it. Else name it (' },
+    { intent: 'RunAHospitalityBusinessWithGenie', by: '', was: 'What belongs to one field and needs real work goes to the agent of that field: ask it, and pass on what it found, with its name.', now: 'One or two rounds of looking are enough for most questions: stop as soon as you can answer, and say what you did not look at.\n\nAsk another agent only when they want a piece of work that is its own, such as prices for every home, a month to be closed or an owner to be won back, and never to check what you looked up yourself. Pass on what it found, with its name.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'and to whoever wrote them down.', now: 'and to whoever wrote them down.\n- {Leads} holds whoever you would like as a teammate, {a home owner} or {a guest} next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The {spaces} you keep them to read them, and nobody else.' },
     // the kind of person People calls Users again: every text that names it says it by its entity (@TeamUsers), and so do these

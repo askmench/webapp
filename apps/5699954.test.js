@@ -15,7 +15,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 // member 2 made connection 60. Intent 900 names all three, and thing 70, which connection 50 keeps.
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
 // MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps.
-function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null, beside } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
+function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null, beside, clock } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
   const ran = [], notes = [], logs = [], asked = []; let link = 1000;
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
     { key: 'poke', name: 'poke', kind: 'PMSTools', changes: true, takes: { at: 'what to poke' }, tells: 'Poke something.', plan: async (client, given) => ({ on: 'Poke', with: { args: given }, says: 'Call Poke with ' + JSON.stringify(given), shows: [{ path: 'poke', what: 'given', lines: ['{}'] }] }), run: async (client, w) => { ran.push(['poke', w]); return { said: 'Poked' }; } }];
@@ -43,7 +43,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n })),
     engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && objId === 71 ? 'peek' : '') }
   };
-  const pub = { Say }, A = acts({ q, pms, pub, beside, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
+  const pub = { Say }, A = acts({ clock, q, pms, pub, beside, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
   return { A, ran, notes, logs, conns, asked };
 }
 // what the next question says of all that was found, as one text
@@ -109,6 +109,11 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.ok(/\(read only\)/.test(said) && /\(no such action\) others = look, change;/.test(said) && /\(not named\) member = Shervin; name = nobody; others = @Host, @Code;/.test(said));
     assert.ok(/\(act again\)$/.test(said));
     assert.ok(logs.some(l => /ModelX acted for member 1 on intent 900, round 1: look, change, change, dance, look, look$/.test(l)) && !logs.some(l => /blue|"what"/.test(l)), 'the log names the actions and nothing they were given');
+  });
+
+  await test('a model is told what day it is, by the clock that what it looks up goes by', async () => {
+    const { A } = world({ clock: async () => ({ day: 'Wednesday 2026-12-30', hour: '17:00', zone: 'America/Vancouver' }) }), { rules } = await A.acting(me, intent); assert.ok(/day = Wednesday 2026-12-30/.test(rules) && /hour = 17:00/.test(rules) && /zone = America\/Vancouver/.test(rules), rules);
+    const none = await world({ clock: async () => { throw new Error('no clock'); } }).A.acting(me, intent); assert.ok(none && !/day = /.test(none.rules), 'one that cannot be read holds no answer back');
   });
 
   await test('each round of what was found is a part of its own, and what one question held stands in the next as it was: a maker reads it from what it kept', async () => {

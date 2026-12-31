@@ -1953,7 +1953,7 @@ async function usesSaid(site, me) {
 }
 // AI actions: an AI app a member asks in an intent acts through the connections that intent names. It reads at once, and what would
 // change something waits on the answer for that member to approve it, signed in on the site (apps/5699954.js).
-const acts = require('./apps/5699954')({ q, pms, pub, log: m => console.log(m),
+const acts = require('./apps/5699954')({ q, pms, pub, clock: () => zones.tell(q), log: m => console.log(m),
   beside: require('./apps/5699954.hosts')({ q, pms, Say: pub.Say, Refuse: pub.Refuse, portfolio: { forBooking: (...a) => portfolio.forBooking(...a), reservations: (...a) => portfolio.reservations(...a), reservation: (...a) => portfolio.reservation(...a), people: (...a) => portfolio.people(...a) },      // what it may propose at Guesty, PriceLabs and Twilio
     rebook: { change: (...a) => rebook.change(...a), nights: (...a) => rebook.nights(...a), held: (...a) => rebook.held(...a), form: (...a) => rebook.form(...a), may: (...a) => rebook.may(...a) }, reserve: { make: (...a) => reserve.make(...a) }, editor: { act: (...a) => listingEditor.act(...a) }, inbox: { about: (...a) => inbox.about(...a) }, messaging: { send: (...a) => messaging.send(...a), about: (...a) => messaging.about(...a), froms: (...a) => messaging.froms(...a) } }),
   ours: require('./apps/5699954.lookin')({ portfolio: { reservations: (...a) => portfolio.reservations(...a), listings: (...a) => portfolio.listings(...a), people: (...a) => portfolio.people(...a), keepersOf: (...a) => portfolio.keepersOf(...a) },

@@ -47,7 +47,7 @@ const Sx = require('../say');                                  // what the serve
 const { PmsError } = require('./43017');
 const skill = require('../skills').reads({
   TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, space?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
-  ActThroughAConnection: { needs: 'member, connections, may open', may: 'several, most actions, most rounds, most opened', holds: ['"actions"', '"do"', '"on"', '"with"', '"open"'] },
+  ActThroughAConnection: { needs: 'member, connections, may open', may: 'several, most actions, most rounds, most opened, day, hour, zone', holds: ['"actions"', '"do"', '"on"', '"with"', '"open"'] },
   ShowWhatAConnectionHolds: { needs: 'connection, failed, holds', may: 'service, member, read only', lists: { actions: 'action, changes, does', 'actions.takes': 'what, optional, means' } },
   KeepTheWebAndAppsApart: { lines: { 'web first': 'member', 'apps first': 'member' } },
   SayWhatAnActionCameTo: { lines: { 'found so far': 'dropped?', 'one action': 'round?, action, connection, given?', 'act again': '', 'last round': '', 'cut short': 'most?', 'not reached': '', 'not read': 'why', 'open already': '', 'none to open': 'member?, name, others?', 'opened enough': 'most?', 'not opened': '',
@@ -102,7 +102,7 @@ function lineText(member, list, { more = 0, outside = false, reads = false, keys
 // An error nobody counted on goes to the log by its kind, and to a model as "it did not answer": its words may hold what a service sent
 const kindOf = e => String((e && (e.code || e.name)) || 'Error').slice(0, 40);
 
-module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (apps/5699954.lookin.js); beside: more actions of an app, by the name its adapter was born with (apps/5699954.hosts.js)
+module.exports = ({ q, pms, pub, ours = null, beside = {}, clock = async () => ({}), log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (apps/5699954.lookin.js); clock: the day, the hour and the zone that what is looked up goes by (zones.js, tell); beside: more actions of an app, by the name its adapter was born with (apps/5699954.hosts.js)
   const Say = pub.Say;                                       // something to tell the member, not a fault
   const theirs = new Set(Object.values(beside).flat()), ofGuests = { has: a => !!a.guests || theirs.has(a) }, held = c => Sx('SayWhatHoldsIsAboutYourGuestsSoItIsLookedAtAndC1zch', "What @{} holds is about your {guests}, so it is looked at and changed only in {an intent} that not everybody reads. Choose who may read this one, and ask again", c.conn.handle);
   const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = ${a}.id)`;
@@ -245,7 +245,9 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
     };
     for (const c of conns) told.push(await describe(c));
     const listed = l => l.map(c => '@' + c.conn.handle).join(', ');
-    const rules = skill('ActThroughAConnection', { member: me.handle, connections: told.join('\n\n'), several: conns.length > 1 ? conns.length : '', 'most actions': MOST.each, 'most rounds': MOST.rounds, 'may open': listed(others), 'most opened': MOST.opened });
+    // (a model knows of no clock but its maker's, for which it is tomorrow already while the evening's guests arrive)
+    const { day = '', hour = '', zone = '' } = await clock().catch(() => ({}));
+    const rules = skill('ActThroughAConnection', { member: me.handle, day, hour, zone, connections: told.join('\n\n'), several: conns.length > 1 ? conns.length : '', 'most actions': MOST.each, 'most rounds': MOST.rounds, 'may open': listed(others), 'most opened': MOST.opened });
     const byHandle = h => conns.length === 1 && !h ? conns[0] : conns.find(c => c.conn.handle.toLowerCase() === h) || null;
     let round = 0, over = false, opened = 0, shut = false;      // shut: it read the web, so nothing is opened or done through a connection any more in this answer (apps/3467924.js)
     return {
