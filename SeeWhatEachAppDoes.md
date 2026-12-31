@@ -62,10 +62,11 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
-- Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. You can mark it unread again, flag it, star it, or give it to somebody.
+- Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
-- Filters narrows the list by project, whom you talk with, day, listing, kind, or who has it, and groups it the same ways. Choose several conversations to change them at once.
-- Press the plus beside the tabs to make a view of your own: a name, and what it shows, such as one project or what is unread. It is a tab from then on, on every device, for you alone.
+- Filters narrows the list by project, one person or one group, where a guest writes, day, listing, kind, or who has it, and groups it the same ways. Which filters there are is a list on Mench: @MessagesFilters. Choose several conversations to change them at once.
+- A guest is called by name, with a sign of where they write: a booking site, WhatsApp, an email or a text.
+- Press the plus beside the tabs to make a view: a name, and what it shows, such as one project, one person, or what is unread. It is a tab from then on, on every device, for you alone, or for everybody in a project you run. A view is an intent: open it to read what it says, or name it to an agent that reads your conversations.
 - A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
 - An assistant can answer a number by itself: texts, WhatsApp, and calls nobody picks up. Genie AI does, with the skills of your project, or an agent you made. It says that it is a machine, and writes to nobody first.
 - It knows a guest by their number: which home, and which days. How to get in, the address and what was paid wait until they gave the code of their reservation, and are never said aloud on a call.
@@ -153,14 +154,14 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 
 #GiveWorkAndSeeItDone @tasks
 
-#### Say what is late, what ends soon and what to look at, by these rules
+#### Say what is late, what ends soon, what is pending and what to look at, by these rules
 
 Each is an intent that references @AttentionRules.
 
-- One line names what it is about, such as tasks or licenses.
+- A line names what it is about, such as tasks, licenses, or conversations with guests. One rule can be about several.
 - A line that names one of the entities under @AttentionMeasures with a number, such as more than 30, says when it holds. It holds where all of these lines do.
 - A line that names one of the entities under @AttentionSays says what follows.
-- Change a number in one and what is called late changes within a minute. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
+- Change a number in one, and what is called late or pending changes at once. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
 
 #CallThingsLateByTheseRules
 
@@ -236,6 +237,56 @@ What kept a stay from a 10 is worth a step, however small. One without words ask
 - @RatingOutOfTen < 10
 
 #SuggestATaskForARatingBelowTen @SuggestATask @AttentionRules @Reviews
+
+##### Call a conversation pending until whoever wrote last is answered
+
+With a person or a few people, by email, by text or on WhatsApp: what somebody wrote waits until it is answered, or said to be done.
+
+- @NotAnsweredYet >= 1
+
+#CallAConversationPendingUntilItIsAnswered @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @PMSEmails @TextsAndCalls @WhatsAppChats
+
+##### Call a guest pending until they are answered, for as long as an answer still helps them
+
+A question from months ago needs no answer any more. After as many days as this rule says its conversation counts as done, until the guest writes again.
+
+- @NotAnsweredYet >= 1
+- @DaysNotAnswered <= 30
+
+#CallAGuestPendingUntilTheyAreAnswered @MessagesPending @AttentionRules @Conversations
+
+##### Call what an AI model or the group of a project said pending until you looked at it
+
+An answer you asked for, and what is written to everybody in a project, asks for nothing more once you read it.
+
+- @NotAnsweredYet >= 1
+- @NotLookedAtYet >= 1
+
+#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithSpaces
+
+##### Call a message that names you pending until you answer it
+
+Most of what is written in the group of a project asks nobody in particular. What names you asks you.
+
+- @NamesYouThere >= 1
+
+#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithSpaces
+
+##### Call a conversation pending while something in it asks for you
+
+A task you were given, somebody who wants to join, a question of an AI model, a review: which of these ask for you is said by a list of its own, @ActionsThatCount. Each waits until it was seen to, or until you say that the conversation is done.
+
+- @ThingsThatAskForYou >= 1
+
+#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @GuestReviews
+
+##### Call a conversation pending when somebody said so
+
+Marked as pending or as unread by hand, or snoozed until a time that came, it waits until it is answered or done.
+
+- @SaidToBePending >= 1
+
+#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
 
 ### Put people and their work together in one project
 

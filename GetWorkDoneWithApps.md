@@ -26,14 +26,14 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 
 #GiveWorkAndSeeItDone @tasks
 
-### Say what is late, what ends soon and what to look at, by these rules
+### Say what is late, what ends soon, what is pending and what to look at, by these rules
 
 Each is an intent that references @AttentionRules.
 
-- One line names what it is about, such as tasks or licenses.
+- A line names what it is about, such as tasks, licenses, or conversations with guests. One rule can be about several.
 - A line that names one of the entities under @AttentionMeasures with a number, such as more than 30, says when it holds. It holds where all of these lines do.
 - A line that names one of the entities under @AttentionSays says what follows.
-- Change a number in one and what is called late changes within a minute. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
+- Change a number in one, and what is called late or pending changes at once. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
 
 #CallThingsLateByTheseRules
 
@@ -109,6 +109,56 @@ What kept a stay from a 10 is worth a step, however small. One without words ask
 - @RatingOutOfTen < 10
 
 #SuggestATaskForARatingBelowTen @SuggestATask @AttentionRules @Reviews
+
+#### Call a conversation pending until whoever wrote last is answered
+
+With a person or a few people, by email, by text or on WhatsApp: what somebody wrote waits until it is answered, or said to be done.
+
+- @NotAnsweredYet >= 1
+
+#CallAConversationPendingUntilItIsAnswered @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @PMSEmails @TextsAndCalls @WhatsAppChats
+
+#### Call a guest pending until they are answered, for as long as an answer still helps them
+
+A question from months ago needs no answer any more. After as many days as this rule says its conversation counts as done, until the guest writes again.
+
+- @NotAnsweredYet >= 1
+- @DaysNotAnswered <= 30
+
+#CallAGuestPendingUntilTheyAreAnswered @MessagesPending @AttentionRules @Conversations
+
+#### Call what an AI model or the group of a project said pending until you looked at it
+
+An answer you asked for, and what is written to everybody in a project, asks for nothing more once you read it.
+
+- @NotAnsweredYet >= 1
+- @NotLookedAtYet >= 1
+
+#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithSpaces
+
+#### Call a message that names you pending until you answer it
+
+Most of what is written in the group of a project asks nobody in particular. What names you asks you.
+
+- @NamesYouThere >= 1
+
+#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithSpaces
+
+#### Call a conversation pending while something in it asks for you
+
+A task you were given, somebody who wants to join, a question of an AI model, a review: which of these ask for you is said by a list of its own, @ActionsThatCount. Each waits until it was seen to, or until you say that the conversation is done.
+
+- @ThingsThatAskForYou >= 1
+
+#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @GuestReviews
+
+#### Call a conversation pending when somebody said so
+
+Marked as pending or as unread by hand, or snoozed until a time that came, it waits until it is answered or done.
+
+- @SaidToBePending >= 1
+
+#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
 
 ## Put people and their work together in one project
 
