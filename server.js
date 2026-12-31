@@ -114,9 +114,7 @@ const claimsOf = require('./apps/6172865.claims');
 const claims = claimsOf({ log: line => console.log('[claims] ' + line), open: async () => {
   const { Client } = require('pg'), url = process.env.DATABASE_URL; if (!url) throw new Error('there is no database');
   const c = new Client({ connectionString: url, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 8000, keepAlive: true, application_name: 'mench claims' });
-  await c.connect();
-  await c.query('SELECT pg_try_advisory_lock_shared(64168)');      // a server of before that starts again while the older names answer (db/rename.js) finds the lock it asks for taken, and leaves the database's functions as they are
-  return c; } });
+  await c.connect(); return c; } });
 const pub = require('./publish');
 const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on Mench, kept in memory. What a loop's agent is told is one
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { saidApps.changed(id); engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
@@ -2908,9 +2906,6 @@ async function start() {
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
   try {
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
-    // a database made under older names takes those of today before anything is asked of it, and one that has them loses what still answered to the older ones (db/rename.js)
-    const names = require('./db/rename'), said = line => console.log('[start] ' + line);
-    if (!(await names.rename(pool, said))) await names.older(pool, said).catch(failed('start', 'the older names stay until the next start: '));
     state.mench = true;
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
     console.log('[start] Mench: latest interaction ' + last.id);

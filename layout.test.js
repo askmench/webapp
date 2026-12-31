@@ -90,7 +90,7 @@ test('an interaction has one name, in the code, in the database and in these not
 // The three caches are mench.active_entities, mench.active_intents and mench.active_links in SQL. In the code mench.entities(q, …), mench.intents(…) and mench.links(…) ask them, and stay
 test('SQL calls each table by its name: what is active stands in mench.active_entities, mench.active_intents and mench.active_links', () => {
   const OLDER = /\b(?:FROM|JOIN|INTO|UPDATE|TABLE|TRUNCATE|ONLY|ON) +mench\\?\.(?:entities|intents|links)\b(?!\(q\b)|, *mench\\?\.(?:entities|intents|links) +[a-z]\w?\b/, odd = [];
-  for (const f of [...sources, 'db/schema.sql', 'db/first.sql']) if (!/^(layout|db\/rename)\.test\.js$/.test(f)) read(f).split('\n').forEach((l, i) => { if (OLDER.test(l)) odd.push(f + ':' + (i + 1)); });
+  for (const f of [...sources, 'db/schema.sql', 'db/first.sql']) if (f !== 'layout.test.js') read(f).split('\n').forEach((l, i) => { if (OLDER.test(l)) odd.push(f + ':' + (i + 1)); });
   assert.deepStrictEqual(odd, [], 'say mench.active_entities, mench.active_intents or mench.active_links in ' + odd.slice(0, 20).join(', '));
 });
 
