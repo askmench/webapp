@@ -2,9 +2,15 @@
 .slsays { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
 .slpics { display: flex; width: 100%; height: 100%; will-change: transform; }
 .slpic, .slground { position: relative; flex: 0 0 100%; width: 100%; height: 100%; margin: 0; overflow: hidden; }
-.slpic img, .slpic video, .slpic canvas, .slground img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
-.slpic.whole > img:not(.slsoft), .slpic.whole > video { object-fit: contain; object-position: 50% 30%; }
-.alone .slpic > img:not(.slsoft), .alone .slpic > video { object-fit: contain; object-position: 50% 50%; }
+.slpic img, .slpic video, .slpic canvas, .slground > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+.slpic.whole > img:not(.slsoft), .slpic.whole > video { --at: calc((100% - var(--high, 100%)) * .3); object-fit: contain; object-position: 50% 30%; mask-image: linear-gradient(to bottom, transparent var(--at), #000 calc(var(--at) + 48px), #000 calc(var(--at) + var(--high, 100%) - 48px), transparent calc(var(--at) + var(--high, 100%))); }
+@media not all and (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .tight .slpic > .slsoft { display: block; }
+  .tight .slpic > img:not(.slsoft), .tight .slpic > video { height: calc(var(--room) * 1.6); object-position: 50% 20%; mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+  .tight .slpic.slim > img:not(.slsoft), .tight .slpic.slim > video { top: 34px; left: calc((100% - var(--slim)) / 2); width: var(--slim); mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 56%, transparent), linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent); mask-composite: intersect; }
+  .tight .slpic.whole > img:not(.slsoft), .tight .slpic.whole > video { height: calc(var(--room) + 16px); object-position: 50% 60%; mask-image: none; }
+}
+.alone .slpic > img:not(.slsoft), .alone .slpic > video { top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 50%; mask-image: none; }
 .slpic > .slsoft { display: none; }
 .slpic.whole > .slsoft, .alone .slpic > .slsoft { display: block; }
 .slsoft { filter: blur(26px) brightness(.62) saturate(1.2); transform: scale(1.16); }
@@ -38,10 +44,11 @@
 .reads .slside, .reads .slsays, .typing .slside, .typing .slsays { opacity: 0; visibility: hidden; }
 @media (hover: hover) and (pointer: fine) { .slstep { display: grid; } }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .slsoft { filter: blur(64px) brightness(.36) saturate(1.2); transform: scale(1.3); }
   .slover { padding: 96px var(--side) var(--foot); }
   .slover > .fxin::before { right: -340px; opacity: .8; mask-image: linear-gradient(to right, #000 calc(100% - 380px), transparent); }
   .slshade { background: linear-gradient(to bottom, rgba(0, 0, 0, .45), transparent 120px), linear-gradient(to right, rgba(0, 0, 0, .74), rgba(0, 0, 0, .46) 38%, transparent 68%), linear-gradient(to top, rgba(0, 0, 0, .5), transparent 46%); }
-  .slpic.whole > img:not(.slsoft), .slpic.whole > video { object-position: 82% 50%; }
+  .slpic.whole > img:not(.slsoft), .slpic.whole > video { --at: calc((100% - var(--wide, 100%)) * .82); object-position: 82% 50%; mask-image: linear-gradient(to right, transparent var(--at), #000 calc(var(--at) + 72px), #000 calc(var(--at) + var(--wide, 100%) - 72px), transparent calc(var(--at) + var(--wide, 100%))); }
   .slsays { left: var(--side); } .slstep.back { left: 14px; } .sldots { left: auto; right: 0; width: 40%; bottom: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .slover, .slshade, .sldots i { transition: none; } }

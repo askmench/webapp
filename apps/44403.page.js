@@ -766,3 +766,6 @@
     const at = items.indexOf(e.target.closest('[role^="menuitem"]')); if (at < 0 || !items.length) return;
     e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
   }, true);
+
+  // A member's first tree, just made of what they said in its form (apps/44403.first.js): they go through it at once, as whoever opens it will
+  const firstWalked = (body, r) => go(appOn('slide', r.hashtag));

@@ -4,6 +4,7 @@ const assert = require('assert'), of = require('./7763693.sharecard');
 const ENTITIES = { shervin: { id: 1, handle: 'Shervin', name: 'Shervin E', cover: 'https://res.cloudinary.com/x/image/upload/c_crop,g_custom/v1/me.png', bio: '\nBuilds Mench.\nMore.' }, secret: { id: 2, handle: 'Secret', name: 'photo', cover: 'https://files.example/s.jpg', bio: '' },
   tasks: { id: 3, handle: 'tasks', name: 'Tasks', cover: 'far fa-check', bio: 'What there is to do.' }, bare: { id: 4, handle: 'Bare', name: 'Bare', cover: '', bio: '' } };
 const INTENTS = { grindthebeans: { id: 51, hashtag: 'GrindTheBeans', title: 'Grind the beans', text: '@Image1\nFine for espresso, coarse for a press.\n:@Members\n#NextStep', files: [{ kind: 'photo', url: 'https://res.cloudinary.com/x/image/upload/c_fill,h_377,w_377/v9/beans.jpg' }], author: { name: 'Shervin E' }, time: '2026-12-22T00:00:00Z' },
+  marked: { hashtag: 'Marked', title: 'Marked', text: 'Four tables.\n- **interactions** is the first one.', files: [], author: { name: '', handle: 'Shervin' } },
   plain: { hashtag: 'Plain', title: 'Only a title', text: '', files: [], author: { name: '', handle: 'Shervin' } } };
 const q = async (sql, [v]) => { const list = Object.values(ENTITIES); return /lower\(u\.handle\)/.test(sql) ? list.filter(u => u.handle.toLowerCase() === String(v).toLowerCase()) : list.filter(u => u.id === Number(v)); };
 const card = of({ q, intent: async t => INTENTS[t.toLowerCase()] || null, shut: async id => id === 2, appOf: async w => (w === 'tasks' ? 3 : 0), pathOf: async b => '/' + b.toLowerCase(), home: async id => (id === 51 || id === 1 ? 'https://beans.example' : at) });
@@ -18,6 +19,7 @@ const say = (p, s = site) => card.link(s, p, at), esc = v => String(v).replace(/
   assert.strictEqual(l.image.url, 'https://res.cloudinary.com/x/image/upload/c_fill,g_auto,w_1200,h_630,q_auto,f_jpg/v9/beans.jpg', 'its first photo, wide');
   assert(l.image.wide && l.kind === 'article' && l.md === '/GrindTheBeans.md');
   assert.strictEqual((await say('/tree/GrindTheBeans')).title, 'Grind the beans', 'an intent opened in an app says the intent');
+  assert.strictEqual((await say('/Marked')).about, 'Four tables. interactions is the first one.', 'without the marks of its Markdown');
   l = await say('/Plain');
   assert.strictEqual(l.about, 'An intent by Shervin on MENCH'); assert.strictEqual(l.image.url, site.background, 'an intent without a photo shows the site\'s picture');
   l = await say('/@shervin');

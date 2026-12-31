@@ -13,7 +13,7 @@
     const hint = ofItself('HomeTree'), more = word('LearnMore');
     return '<section class="grove' + (ME ? ' brief' : '') + '" id="grove">'
       + '<div class="hero"><div>' + siteLogo('l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts()
-      + '<div class="go">' + (more && LEGEND.about ? '<a class="btn" href="' + appOn('doc', LEGEND.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>' + heroLaw() + '</div></div>'
+      + '<div class="go">' + (more && LEGEND.about ? '<a class="btn" href="' + appOn('slide', LEGEND.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>' + heroLaw() + '</div></div>'
       + '<div class="trail" id="trail" aria-live="polite"></div>'
       + '<div class="canopy" id="canopy" role="group" aria-label="' + esc(hint || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div>'
       + '<a class="down" href="#feed" data-down aria-label="' + esc(W('intents')) + '">' + icon('chevron-down') + '</a></section>';

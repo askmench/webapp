@@ -198,10 +198,11 @@
   // a moment later has its answer already, or has it on the way. Taken once, within ten seconds, for that very address;
   // otherwise the page asks as ever. Never on a connection that asks to save data.
   const early = new Map();
-  const earlyAsk = path => {
+  const earlyGet = (path, app) => fetch(path, { headers: { accept: 'application/json', 'x-mench-app': app } }).then(async r => ({ status: r.status, ok: r.ok, text: await r.text() })).catch(() => null);
+  const earlyAsk = (path, app = 'Profile') => {
     if (early.has(path) || (navigator.connection && navigator.connection.saveData)) return;
     if (early.size > 8) early.clear();
-    early.set(path, { at: Date.now(), answer: fetch(path, { headers: { accept: 'application/json', 'x-mench-app': 'Profile' } }).then(async r => ({ status: r.status, ok: r.ok, text: await r.text() })).catch(() => null) });
+    early.set(path, { at: Date.now(), answer: earlyGet(path, app) });
   };
   // the answer asked early, as get() would give it (null: no such entity), or undefined when there is none to take
   const earlyTake = async path => {
@@ -213,6 +214,11 @@
     if (heard) heard.push(path + ' ' + got.text);
     return JSON.parse(got.text);
   };
+  /* The tree a walk goes through (GET /api/discover) is asked early too, and may wait five minutes for its walk: by the head of the page, where the address opens one (earlyOf in server.js), and by a page whose button
+     starts one (walkSoon), with the code that shows it. So the walk is there as the button is pressed. walkTake gives it: null, there is no such tree; undefined, it could not be read */
+  const walkAt = tag => '/api/discover/' + encodeURIComponent(String(tag).toLowerCase()); if (window.MENCH_WALK) early.set(window.MENCH_WALK.path, { at: Date.now(), answer: window.MENCH_WALK.answer });
+  const walkSoon = tag => setTimeout(() => { const path = walkAt(tag), had = early.get(path); if (document.hidden) return; if (had && Date.now() - had.at > 5000) early.delete(path); earlyAsk(path, Tx('SaySlide', "Slide")); bring('slideLook', true).catch(() => { /* it comes as it is asked for */ }); }, 200);
+  const walkTake = async tag => { const path = walkAt(tag), e = early.get(path); early.delete(path); const r = (e && Date.now() - e.at < 300000 && await e.answer) || await earlyGet(path, Tx('SaySlide', "Slide")); return !r || (!r.ok && r.status !== 404) ? undefined : r.ok ? JSON.parse(r.text) : null; };
   const earlyOf = a => {
     if (!a || a.target === '_blank' || a.hasAttribute('download')) return '';
     let url; try { url = new URL(a.href, location.href); } catch (e) { return ''; }

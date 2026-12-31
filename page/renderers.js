@@ -65,6 +65,8 @@
     const shown = items.slice(0, 4);
     return '<div class="media mgrid n' + shown.length + '"' + data + '>' + shown.map((f, i) => cell(f, i, i === 3 && items.length > 4 ? items.length - 4 : 0)).join('') + '</div>';
   }
+  // one that is taller than it is wide is whole as well: it stands at its own width, and nothing of it is cut off to fill the column
+  for (const kind of ['load', 'loadedmetadata']) document.addEventListener(kind, e => { const m = e.target, fig = m.closest && m.closest('.media.one'); if (fig) fig.classList.toggle('tall', (m.videoHeight || m.naturalHeight || 0) > (m.videoWidth || m.naturalWidth || 0)); }, true);
   // the ones an intent's text did not place (cut short on a card, or never referenced in its words): together, under it
   const mediaOf = (p, rest) => mediaBlock(rest || p.files || []);
   // one of them, large: the others a press or an arrow key away, with what its intent says about it and the entity it is

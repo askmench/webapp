@@ -3,12 +3,12 @@
      stay where they are. A swipe up goes on and a swipe down goes back, and the next slide follows the finger. The walk itself, what is answered and kept and where the way leads, is that of apps/44328.page.js:
      this is only how Slide shows it (`slideLook`, what a look hands over is said there).
 
-     An intent without a photo stands on the last one that was on the way, out of focus, and before there was one, on the picture behind the site's home page.
+     An intent without a photo or a video stands on the last one that was on the way, out of focus, and before there was one, on the picture behind the site's home page.
      Everything is there before it is asked for: the next slide is drawn already, the photos of the tree are fetched from the nearest on, and the next videos are loaded.
 
      A press on a photo shows it alone and whole, and one more brings the words back; a press on a video holds it, and lets it go on. A video plays while its slide is in front, over and over, and without its sound
      until its reader turns the sound on, which then holds for the rest of the walk. */
-  const sl = { next: null, for: '', at: new Map(), got: new Set(), films: new Map(), sound: false, drag: null, y: 0, moved: null, wait: 0, wheel: { last: 0, sum: 0, done: false }, hears: false };
+  const sl = { next: null, for: '', at: new Map(), got: new Set(), films: new Map(), frames: new Map(), sound: false, drag: null, y: 0, moved: null, wait: 0, wheel: { last: 0, sum: 0, done: false }, hears: false };
   const slOn = () => !!fx.data && fx.box.dataset.app === 'slide' && fx.look.app === 'slide', slCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const slBox = el => el && el.querySelector('.slpics'), slMany = el => (slBox(el) ? slBox(el).children.length : 0), slFront = el => { const box = slBox(el); return box ? box.children[Number(box.dataset.at) || 0] : null; };      // the photos of a slide, how many, and the one of them in front
   const slFilm = () => { const f = slFront(fxNow()); return f ? f.querySelector('video') : null; };                                      // the video in front, where that is one
@@ -16,9 +16,9 @@
   // ---- a slide
   const slPic = f => '<figure class="slpic">' + (f.kind === 'video' ? '<canvas class="slsoft" width="32" height="18" aria-hidden="true"></canvas><video data-film="' + esc(f.url) + '" aria-label="' + esc(f.says || Tx('SayVideo4m90', "video")) + '"></video><span class="slheld">' + icon('play') + '</span>'
     : '<img class="slsoft" src="' + esc(f.url) + '" alt="" aria-hidden="true"><img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" draggable="false">') + '</figure>';
-  // what an intent without a photo stands on: the last photo on the way to it, else the site's own picture
+  // what an intent without a photo stands on: the last photo on the way to it, or a frame of the last video (slUnder), else the site's own picture
   function slGround() {
-    for (let i = fx.path.length - 1; i >= 0; i--) { const f = fxPics(fxIntent(fx.path[i].tag)).find(x => x.kind !== 'video'); if (f) return '<div class="slground"><img class="slsoft" src="' + esc(f.url) + '" alt="" aria-hidden="true"></div>'; }
+    for (let i = fx.path.length - 1; i >= 0; i--) { const [f] = fxPics(fxIntent(fx.path[i].tag)); if (f) return '<div class="slground">' + (f.kind === 'video' ? '<canvas class="slsoft" width="32" height="18" data-frame="' + esc(f.url) + '" aria-hidden="true"></canvas>' : '<img class="slsoft" src="' + esc(f.url) + '" alt="" aria-hidden="true">') + '</div>'; }
     return '<div class="slground">' + (SITE.background && !isVideo(SITE.background) ? '<img src="' + esc(SITE.background) + '" alt="" aria-hidden="true">' : '') + '</div>';
   }
   function slFrame(html, { p, took = [], cls = '' } = {}) {
@@ -31,24 +31,30 @@
   // A photo covers the screen, and what does not fit is cut off at its sides. One that would keep next to nothing of itself, and a video, which is there to be seen, is shown whole, over a soft copy of itself
   function slFit(fig) {
     const m = fig.lastElementChild.matches('img') ? fig.lastElementChild : fig.querySelector('video'), w = m && (m.naturalWidth || m.videoWidth), h = m && (m.naturalHeight || m.videoHeight), s = fx.box.querySelector('.fxstage'); if (!w || !h || !s.clientHeight) return;
-    const screen = s.clientWidth / s.clientHeight, seen = Math.min(screen / (w / h), (w / h) / screen); fig.classList.toggle('whole', seen < (m.matches('video') || screen > 1 ? 0.55 : 0.25));
+    const screen = s.clientWidth / s.clientHeight, shape = w / h, seen = Math.min(screen / shape, shape / screen); fig.classList.toggle('whole', seen < (m.matches('video') || screen > 1 ? 0.55 : 0.25));
+    fig.style.setProperty('--wide', Math.min(100, 100 * shape / screen) + '%'); fig.style.setProperty('--high', Math.min(100, 100 * screen / shape) + '%');      // how much of the screen it fills where it is shown whole: there its edges fade into the copy behind it
+    const slide = fig.closest('.fxslide'), slim = shape < 0.8 && !!slide && slide.classList.contains('tight'), of = slim ? Math.min(1, parseFloat(slide.style.getPropertyValue('--room')) * 2.1 * shape / s.clientWidth) : 1;      // a tall one in a low room: as wide as leaves its upper half, where most of them show what they are about, above the words
+    fig.classList.toggle('slim', slim); fig.style.setProperty('--slim', 100 * of + '%'); fig.style.setProperty('--edge', of < 0.97 ? '10%' : '0%');
   }
-  // the soft copy of a video that is shown whole: a frame of it, taken anew every other second
-  function slTint(v) { const c = v.closest('.slpic') && v.closest('.slpic').querySelector('canvas'), now = Date.now(); if (!c || !v.videoWidth || now - (Number(c.dataset.at) || 0) < 2000) return; c.dataset.at = v.currentTime > 0.2 ? now : 0; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); }
-  const slRoom = el => { const over = el.querySelector('.slover'); if (!over) return; over.classList.remove('long'); if (over.scrollHeight > over.clientHeight + 4) over.classList.add('long'); };      // what is longer than the screen begins lower, so its photo is seen first
+  // the soft copy of a video that is shown whole: a frame of it, taken anew every other second. The last one of each is kept, for what stands on it after (slGround)
+  function slTint(v) { const c = v.closest('.slpic') && v.closest('.slpic').querySelector('canvas'), now = Date.now(); if (!c || !v.videoWidth || now - (Number(c.dataset.at) || 0) < 2000) return; c.dataset.at = v.currentTime > 0.2 ? now : 0; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); sl.frames.set(v.dataset.film, c); }
+  const slUnder = el => { for (const c of el.querySelectorAll('canvas[data-frame]')) { const was = sl.frames.get(c.dataset.frame); if (was) c.getContext('2d').drawImage(was, 0, 0); } };
+  // What is longer than the screen begins lower, so its photo is seen first. And where the words reach up past the middle of a phone, the photo moves into the room above them, so that what it shows does not lie behind them
+  const slRoom = el => { const over = el.querySelector('.slover'); if (!over) return; over.classList.remove('long'); if (over.scrollHeight > over.clientHeight + 4) over.classList.add('long');
+    const room = over.querySelector('.fxin').offsetTop; el.classList.toggle('tight', room < over.clientHeight * 0.5); el.style.setProperty('--room', Math.max(room, 200) + 'px'); el.querySelectorAll('.slpic').forEach(slFit); };
   function slDraw(html) {
     const el = document.createElement('article'); el.className = 'fxslide'; el.tabIndex = -1; el.innerHTML = html;
     for (const v of el.querySelectorAll('video[data-film]')) { const film = slLoad(v.dataset.film), its = film.closest('.fxslide') ? slMake(v.dataset.film) : film; its.setAttribute('aria-label', v.getAttribute('aria-label')); v.replaceWith(its); }
-    for (const fig of el.querySelectorAll('.slpic')) for (const m of fig.querySelectorAll('img:not(.slsoft), video')) { m.addEventListener(m.matches('img') ? 'load' : 'loadedmetadata', () => slFit(fig)); if (m.matches('img')) m.decode().catch(() => {}); slFit(fig); }      // (what was fetched ahead is there already)
-    return el;
+    for (const fig of el.querySelectorAll('.slpic')) for (const m of fig.querySelectorAll('img:not(.slsoft), video')) { m.addEventListener(m.matches('img') ? 'load' : 'loadedmetadata', () => slFit(fig)); if (m.matches('img')) m.decode().catch(() => {}); }
+    slUnder(el); return el;
   }
 
   // ---- what is fetched ahead
-  function slMake(url) { const v = document.createElement('video'); v.addEventListener('timeupdate', () => slTint(v)); v.addEventListener('loadeddata', () => slTint(v)); Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', src: url }); v.setAttribute('playsinline', ''); v.dataset.film = url; return v; }
+  function slMake(url) { const v = document.createElement('video'); v.addEventListener('timeupdate', () => { slTint(v); if (v === slFilm()) slSide(); }); v.addEventListener('loadeddata', () => slTint(v)); Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', src: url }); v.setAttribute('playsinline', ''); v.dataset.film = url; return v; }
   function slLoad(url) { if (!sl.films.has(url)) sl.films.set(url, slMake(url)); return sl.films.get(url); }
-  // The photos of the tree, sixty at a time from the step in front on, those that lead on from it first; and the next three videos. What is far behind is let go
+  // The photos of the tree, sixty at a time from the step in front on, those that lead on from it first, and of its answers the ones that were picked; and the next three videos. What is far behind is let go
   function slFetch() {
-    const c = fxCur(), line = [c.tag, ...fxIntent(c.tag).next, ...c.pending], seen = new Set(), films = []; let more = 60;
+    const c = fxCur(), picks = fxAns(c.tag).picks, line = [c.tag, ...picks, ...fxIntent(c.tag).next, ...c.pending], seen = new Set(), films = []; let more = 60;
     for (let i = 0; i < line.length; i++) { const p = fxIntent(line[i]); if (!p || seen.has(p.hashtag)) continue; seen.add(p.hashtag);
       for (const f of fxPics(p)) { if (f.kind === 'video') { if (films.length < 3 && !films.includes(f.url)) films.push(f.url); } else if (more > 0 && !sl.got.has(f.url)) { sl.got.add(f.url); more--; const im = new Image(); im.decoding = 'async'; if (more < 52) im.fetchPriority = 'low'; im.src = f.url; } }
       if (i < 3000) line.push(...p.next); }
@@ -57,7 +63,7 @@
   // The slide that comes next, drawn and laid under the one in front, out of sight, with its photos ready to be shown. Drawn anew where an answer leads somewhere else
   function slAhead() {
     if (!slOn() || sl.drag || fx.moving) return; const to = fxPeek(1), had = sl.next; if (!to || !had || had.html !== to.html) { if (had) had.el.remove(); sl.next = null; if (to) sl.next = slLay(to, 1); }
-    const at = fxCur().tag + ' ' + (to ? to.tag : ''); if (sl.for !== at) { sl.for = at; slFetch(); }      // (not at every letter that is typed: a tree can have a thousand intents)
+    const at = [fxCur().tag, ...fxAns(fxCur().tag).picks, '', to ? to.tag : ''].join(' '); if (sl.for !== at) { sl.for = at; slFetch(); }      // (not at every letter that is typed: a tree can have a thousand intents)
   }
   function slLay(to, dir) { const el = slDraw(to.html); el.classList.add('out'); el.inert = true; el.style.transform = 'translateY(' + dir * 100 + '%)'; fx.box.querySelector('.fxstage').appendChild(el); slRoom(el); return { ...to, el }; }
 
@@ -67,7 +73,7 @@
   function slPut(stage, old, html, dir) {
     slStop(); const el = sl.next && sl.next.html === html ? sl.next.el : slDraw(html), from = sl.y, h = stage.clientHeight; sl.next = null; sl.y = 0; slAlone(false);
     for (const x of stage.querySelectorAll('.fxslide')) if (x !== old && x !== el) x.remove();
-    el.classList.remove('out'); el.inert = false; if (!el.isConnected) stage.appendChild(el); slRoom(el); if (old) old.classList.add('out'); fx.box.classList.remove('reads');
+    el.classList.remove('out'); el.inert = false; slUnder(el); if (!el.isConnected) stage.appendChild(el); slRoom(el); if (old) old.classList.add('out'); fx.box.classList.remove('reads');
     const film = slFront(el) && slFront(el).querySelector('video'); if (film && film.currentTime) film.currentTime = 0;
     if (!dir || !old || slCalm()) { if (old) old.remove(); el.style.transform = ''; slPlay(); return el; }
     const left = h - Math.abs(from), ms = Math.max(140, Math.min(280, left * 0.45)), both = [slGo(old, from, -dir * h, ms), slGo(el, from + dir * h, 0, ms)]; fx.moving = true;
@@ -92,9 +98,10 @@
   // The photo alone, whole, without the words over it; a video then has the browser's own controls, to go to any part of it
   function slAlone(on) { fx.box.classList.toggle('alone', on); const v = slFilm(); for (const x of fx.box.querySelectorAll('.fxstage video[data-film]')) x.controls = on && x === v; slSide(); }
   function slHold() { const v = slFilm(); if (!v) return; if (v.paused) { v.closest('.slpic').classList.remove('held'); v.play().catch(() => v.closest('.slpic').classList.add('held')); } else { v.pause(); v.closest('.slpic').classList.add('held'); } }
+  const slSays = v => !!(v.mozHasAudio || v.webkitAudioDecodedByteCount || (v.audioTracks && v.audioTracks.length));      // whether a video has a sound at all, which a browser tells once it plays, each in its own way: only then is there a button for it
   function slSide() {
     const side = fx.box.querySelector('.slside'); if (!side) return; const v = slFilm(), pic = slFront(fxNow()), alone = fx.box.classList.contains('alone'), [sound, whole] = side.children;
-    sound.hidden = !v || alone; whole.hidden = !pic; const says = sl.sound ? Tx('SayTurnTheSoundOff', "Turn the sound off") : Tx('SayTurnTheSoundOn', "Turn the sound on"), word = alone ? Tx('SayShowTheWordsAgain', "Show the words again") : Tx('SayShowItWithoutTheWords', "Show it without the words");
+    sound.hidden = !v || alone || !slSays(v); whole.hidden = !pic; const says = sl.sound ? Tx('SayTurnTheSoundOff', "Turn the sound off") : Tx('SayTurnTheSoundOn', "Turn the sound on"), word = alone ? Tx('SayShowTheWordsAgain', "Show the words again") : Tx('SayShowItWithoutTheWords', "Show it without the words");
     for (const [b, sign, text] of [[sound, sl.sound ? 'volume-high' : 'volume-xmark', says], [whole, alone ? 'bars' : 'image', word]]) if (b.dataset.is !== sign) { b.dataset.is = sign; b.innerHTML = icon(sign); b.title = text; b.setAttribute('aria-label', text); }
   }
 
@@ -154,7 +161,7 @@
       w.sum += across ? e.deltaX : e.deltaY; if (Math.abs(w.sum) < 36) return; w.done = true; if (across) slTo((Number(slBox(fxNow()).dataset.at) || 0) + dir); else if (dir > 0) fxNext(); else fxBack();
     }, { passive: true });
     document.addEventListener('visibilitychange', () => { if (!slOn()) return; if (document.hidden) { const v = slFilm(); if (v) v.pause(); } else slPlay(); });
-    window.addEventListener('resize', () => { if (!slOn()) return; d.querySelectorAll('.slpic').forEach(slFit); d.querySelectorAll('.fxslide').forEach(slRoom); });
+    window.addEventListener('resize', () => { if (!slOn()) return; d.querySelectorAll('.fxslide').forEach(slRoom); });
   }
   // a key: ← and → among the photos of the slide, the space bar for its video, and up and down through words that are longer than the screen before they lead to another slide
   function slKey(e) {
@@ -165,11 +172,11 @@
     return false;
   }
   const slShow = {
-    app: 'slide', turns: true, takes: p => fxPics(p), frame: slFrame, put: slPut, key: slKey,
+    app: 'slide', turns: true, takes: p => fxPics(p), frame: slFrame, put: slPut, key: slKey, hurry: slStop,
     ahead() { clearTimeout(sl.wait); sl.wait = setTimeout(slAhead, 40); },
     foot() { slShow.ahead(); const say = fx.box.querySelector('.fxsay'); if (fx.path.length === 1 && !fx.done && !fx.check && !say.textContent && window.matchMedia('(pointer: coarse)').matches) say.textContent = Tx('SaySwipeUp', "Swipe up"); },
     sized() { fx.box.querySelectorAll('.fxslide').forEach(slRoom); },
-    left() { slStop(); fx.box.classList.remove('reads'); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, for: '', drag: null, y: 0 }); sl.films.clear(); sl.at.clear(); sl.got.clear(); }
+    left() { slStop(); fx.box.classList.remove('reads'); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, for: '', drag: null, y: 0 }); sl.films.clear(); sl.frames.clear(); sl.at.clear(); sl.got.clear(); }
   };
   function slideLook() { slHear(fx.box); return slShow; }
   views.slide = on => fxPage('slide', on);

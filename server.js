@@ -298,9 +298,9 @@ async function aiList() {
 // under @FormSettings (entity 42179) is a setting of that form, in the order the form lists them. What a setting takes is the
 // data type it is placed under (an entity under @DataTypes): a number, a date, a time, words. A setting under none is a switch,
 // on when it is referenced. The composer's guide shows a form's settings once that form is chosen.
-// How many intents an intent leads to, itself included: each intent is visited once, however many paths lead to it, so intents
+// How many intents an intent leads to on a line of their own (ON_A_LINE), itself included: each intent is visited once, however many paths lead to it, so intents
 // that lead back together cost no more than any others (following every path instead grows twice over at each such fork).
-const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ANY (ARRAY[$2]::bigint[]) AND l.intent_out IS NOT NULL) SELECT count(*) AS n FROM t`;
+const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ANY (ARRAY[$2]::bigint[]) AND l.intent_out IS NOT NULL JOIN mench.active_intents p ON p.id = t.id AND (chr(10) || p.body || chr(10)) ~ (chr(10) || '[[:blank:]]*#' || l.intent_out || '[[:blank:]]*' || chr(10))) SELECT count(*) AS n FROM t`;
 // Everything the writing window's menus hold that the legend does not, in one light read: the marks of the @ and # menus
 // (read from the type tree, where /api/stats counted all of Mench to give them), every form's settings, and what each
 // entry of every menu is, as its information button says it: the forms, the AI apps, their versions, the AI commands, the
@@ -947,7 +947,7 @@ const kindReader = async () => { const kinds = new Map((await standard.kindsOf(q
     const face = x => { const u = x.id ? names.un.get(x.id) : null; return x.id && !u ? null : { handle: u ? u.handle : '', name: u ? u.name || u.handle : x.name, cover: (u && u.cover) || '', says: x.says || undefined }; };
     return { handle: k.handle, name: k.name, cover: k.cover, ranked: k.ranked || undefined, bare: p.bare || undefined, about: p.about ? face(p.about) || undefined : undefined, named: p.about || !p.named.length ? undefined : p.named.map(face).filter(Boolean) }; },
     { its: col => ids.size ? `CASE WHEN ${col} ~ '\\n[ \\t]*@(${[...ids].join('|')})[ \\t\\r]*(\\n|$)' THEN ${col} END` : 'NULL' }); };
-async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: where they are read, for the views that show the intents an intent leads on to inside it (apps/7766231.js): 'page', 'only', 'else'
+async function present(rows, { embeds = '', deep = 0, lean = false } = {}) {      // embeds: where they are read, for the views that show the intents an intent leads on to inside it (apps/7766231.js): 'page', 'only', 'else'. lean: only what it says and shows and who wrote it, which is all that a tree of a thousand of them has use for
   await typesNow(); await quietIds();
   // a limited intent's words, for this reader where they may read them; an intent they may not open shows its hashtag alone
   const { bodies, limited, opened } = await readFor(rows);
@@ -967,6 +967,13 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
     else if (Number(f.kind) === pagesUnder) sites.set(String(f.intent_in), { ...sites.get(String(f.intent_in)), [f.handle]: f.at });
     else if (/^https:/.test(f.cover) && fileIds.add(Number(f.uid)))
       shows.set(String(f.intent_in), [...(shows.get(String(f.intent_in)) || []), { handle: f.handle, url: fileUrl(f.cover), kind: kindOfFile(f.kind), says: await valueOf(f.intent_in, f.value) }]);
+  const F = await fields.known(), card = (r, may$ = false) => {
+    const known = new Set(), id = String(r.id), { title, head, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {}, secret = limited.has(id), holds = new Map([...fieldLines.told(F, textOf(r), may$)].map(([f, says]) => ['@' + (names.un.get(f) || {}).handle, ':' + says]));
+    return { id: Number(r.id), hashtag: r.hashtag, title, head, text,
+      known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(id) || {})[k.slice(1)] || holds.get(k) : titled.get(k); return says ? k + ' ' + says : k; }),      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, after a field what it holds, and after a code what its intent says first
+      files: shows.get(id) || [], time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' }, limited: r.open === false, granted: r.granted === true || undefined, secret: secret || undefined, closed: secret && !opened.has(id) ? true : undefined };
+  };
+  if (lean) return rows.map(r => card(r));
   // the intents that are a starting point: they reference @start, and only they offer to be walked from the top; and what each says of the intents inside it
   const marked = await inside.marks(rows.map(r => r.id)), { starts } = marked;
   const saids = new Map(); for (const r of rows) if (r.said) saids.set(String(r.id) + ':' + r.link, await valueOf(r.id, r.said));
@@ -999,21 +1006,15 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const within = embeds ? await inside.of(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id))), embeds, marked, deep) : new Map();
   const isOf = await kindReader(), bareWords = await leftmenu.viewlessWords(q);
   // the lines that give a field its value, each told as what it is, and which of these intents their reader may change those of, where they stand (apps/4592.js)
-  const F = await fields.known(), ran = await fields.run(asker, rows, textOf), edits = await fields.theirs(asker, rows, textOf, limited, ran);
+  const ran = await fields.run(asker, rows, textOf), edits = await fields.theirs(asker, rows, textOf, limited, ran);
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
-    const known = new Set(), { title, head, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
-    const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
-    const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {}, may$ = edits.has(String(r.id)), holds = new Map([...fieldLines.told(F, textOf(r), may$)].map(([id, says]) => ['@' + (names.un.get(id) || {}).handle, ':' + says]));
-    return { id: Number(r.id), hashtag: r.hashtag, title, head, text, is: isOf(textOf(r), names),
-      known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] || holds.get(k) : titled.get(k); return says ? k + ' ' + says : k; }), edits: may$ || undefined, runs: ran.has(String(r.id)) || undefined,      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, after a field what it holds, and after a code what its intent says first
-      files: shows.get(String(r.id)) || [],
-      time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: reposted.get(String(r.id)) || 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), asked: asks.get(Number(r.id)), found: founds.get(Number(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
+    const id = String(r.id), said = r.said ? saids.get(id + ':' + r.link) : undefined, s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(id) || {}, may$ = edits.has(id);
+    return { ...card(r, may$), is: isOf(textOf(r), names), edits: may$ || undefined, runs: ran.has(id) || undefined,
+      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: reposted.get(id) || 0, quotes: quoted.get(id) || 0 }, poll: polls.get(id), asked: asks.get(Number(r.id)), found: founds.get(Number(r.id)), quoting: quoting.get(id), shape: shaped.has(id) ? shapeOut(shaped.get(id)) : undefined, lang: langOf(r.body), pinned: !!r.pinned,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
-      said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined,
-      secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined,
+      said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined, starts: starts.has(id) || undefined,
       answered: forReader.has(Number(r.id)) || undefined, offers: offered.get(Number(r.id)), edited: (r.version && Number(r.version) !== Number(r.id)) || undefined, view: bareWords(r.body) ? false : undefined,      // view: false, a skill or a loop, which stands in no left menu
       embeds: ins.list, opens: ins.how, more: ins.more || undefined, steps: ins.steps || undefined };
   });
@@ -1103,7 +1104,8 @@ const SHOWS = require('./numbers')({ tree: 'IntentsInOneTree', order: 'EntitiesS
 const ON_A_LINE = (l, p) => `(E'\\n' || ${p}.body || E'\\n') ~ (E'\\n[ \\t]*#' || ${l}.intent_out || E'[ \\t]*\\n')`;
 // How long each tree is to walk (apps/44328.shape.js): the fewest and the most intents, and choices, from an intent to the end of its
 // tree. An intent asks a choice when it mentions an entity Mench lists under @Choose; @MultipleChoice lets the reader take
-// any or all, every other one (@SingleChoice) one. Remembered per intent until the pulse moves.
+// any or all, every other one (@SingleChoice) one. An intent leads on to those on a line of their own, and not to one it names in a sentence: a walk, a document and
+// the steps that are told of a tree all go by that. Remembered per intent until the pulse moves.
 const shapeMemo = new Map();
 async function choosers() {
   const asks = discover.ASKS;
@@ -1115,7 +1117,7 @@ async function shapes(roots) {
     const kids = new Map(), met = new Set(want);
     let front = want;
     for (let level = 0; front.length && level < 1000 && met.size < SHOWS.tree * 10; level++) {
-      const rows = await mench.links(q, { entity_type: T.next, intent_in: front, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in AS parent, l.intent_out AS id', listOrder.LEADS('l'));
+      const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_type: T.next, intent_in: front, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE, if: ON_A_LINE('l', 'p') }, 'l.intent_in AS parent, l.intent_out AS id', listOrder.LEADS('l'));
       front = [];
       for (const r of rows) {
         const p = String(r.parent), id = String(r.id);
@@ -1315,7 +1317,7 @@ const api = {
   },
   // An intent and everything it leads to, each intent once, in reading order. One the reader may not open is named but not shown, and
   // nothing beyond it is followed. own: only the intents led to by a #hashtag on a line of its own, as a document has them
-  // (apps/44348.js); one named inside a sentence is not followed
+  // (apps/44348.js) and a walk goes through them; one named inside a sentence is not followed
   async tree(site, tag, me, { own = false } = {}) {
     const mine = me ? me.id : 0, any = opensAny(me);
     const [root] = await mench.intents(q, { named: tag }, 'p.id, p.hashtag');
@@ -1335,7 +1337,7 @@ const api = {
     }
     const ids = [...met];
     const rows = await mench.intents(q, { id: ids, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`);
-    const cards = new Map((await present(rows)).map(c => [String(c.id), c])), kids = new Map(), granted = new Set(rows.filter(r => r.granted).map(r => String(r.id)));
+    const cards = new Map((await present(rows, { lean: true })).map(c => [String(c.id), c])), kids = new Map(), granted = new Set(rows.filter(r => r.granted).map(r => String(r.id)));
     for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kids.has(k)) kids.set(k, []); if (!kids.get(k).includes(String(e.id))) kids.get(k).push(String(e.id)); }
     // what each intent asks, and how long the rest of the tree is from it: on the whole tree, read as it stands
     const who = await choosers(), kinds = new Map(), kidsAll = new Map();
@@ -1363,30 +1365,8 @@ const api = {
   // A whole tree, ready to be walked one intent at a time without asking again: every intent this reader may open, what
   // each asks (a choice, words, a number, a date, an address, a file), what it leads to in the author's order, and what
   // this member has already left in it. An intent behind a limit is left out, with everything only it leads to.
-  async discover(site, tag, me) {
-    const tree = await api.tree(site, tag, me);
-    if (!tree || !tree.intents.length || tree.intents[0].closed) return null;
-    const open = tree.intents.filter(p => !p.closed), by = new Map(open.map(p => [p.hashtag, p])), ids = open.map(p => String(p.id));
-    const marks = await discover.marksOf(ids), mine = await discover.mine(me, tree.intents[0].id, ids), tagOf = new Map(open.map(p => [String(p.id), p.hashtag]));
-    // a ticket is on sale where a part that makes an invoice leads to it (apps/43758.js); how many are left, where it says how many there are
-    const sale = new Set(), reach$ = h => { if (sale.has(h) || !by.has(h)) return; sale.add(h); by.get(h).next.forEach(reach$); }; for (const p of open) if ((marks.get(String(p.id)) || {}).invoice) reach$(p.hashtag);
-    const gone = [...marks.values()].some(m => m.stock !== undefined) ? await invoices.takenOf().catch(() => new Map()) : new Map();
-    const wait = await invoices.waiting(site, me, tree.intents[0].id).catch(e => { console.error('[invoice] what waits for a payment was not read: ' + quiet(e)); return new Map(); });      // the intents that open once the invoice before them is paid
-    const told = await invoices.told(tree.intents[0].id, site).catch(e => { console.error('[invoice] what a tree asks to be paid was not read: ' + quiet(e)); return { on: new Map(), words: t => t }; });      // each price, said before it is chosen
-    const intents = {};
-    for (const p of open) {
-      const m = marks.get(String(p.id)) || { input: null, required: false, pay: false }, next = p.next.filter(h => by.has(h));
-      // (an intent may ask several things at once: `inputs` lists them all where there is more than one, and `pick` says whether its choice is one or several)
-      const kinds = m.inputs && m.inputs.length ? m.inputs : m.input ? [m.input] : [], pick = kinds.find(k => k === 'single' || k === 'multi') || null;
-      intents[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: told.words(p.text), money: told.on.get(String(p.id)), known: p.known, files: p.files, author: p.author, input: m.input, inputs: kinds.length > 1 ? kinds : undefined, pick: pick || undefined, required: m.required, unsold: m.pay && !sale.has(p.hashtag) ? (me && (may(me, 'MayManageBilling') || p.author.handle === me.handle) ? 'mine' : true) : undefined, most: m.most, least: m.least, left: m.stock === undefined ? undefined : Math.max(0, m.stock - (gone.get(String(p.id)) || 0)), invoice: m.invoice || undefined, wait: wait.get(String(p.id)),
-        next, options: pick ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h, money: told.on.get(String(by.get(h).id)) })) : undefined, closed: p.next.length - next.length || undefined };
-    }
-    const done = {};
-    for (const [id, d] of Object.entries(mine.done)) if (tagOf.has(id)) done[tagOf.get(id)] = { ...d, picks: d.picks ? d.picks.map(x => tagOf.get(x)).filter(Boolean) : undefined };
-    const [st] = await mench.links(q, { intent_in: tree.intents[0].id, entity_type: T.mention, entity_in: T.startEntity, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1);      // an intent that references @Start is where a form begins
-    const app = st ? await forms.walk(me, tree.intents[0].id).catch(e => { console.error('[forms] what #' + tree.root + ' is a form of was not read: ' + quiet(e)); throw new pub.Say(Sx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again.")); }) : null;      // a form of an app is sent to it at its end (apps/6016312.trees.js)
-    return { root: tree.root, count: open.length, more: tree.more, signed: !!me, started: mine.started, form: !!st, app: app || undefined, done, intents };
-  },
+  // What a visitor is given is the same for every visitor: made once, and again when something in the tree changed
+  discover: (site, tag, me) => me ? walkable(site, tag, me) : made('the walk of #' + String(tag).toLowerCase() + ' on ' + site.id, () => walkable(site, tag, null), { of: d => d && Object.values(d.intents).map(p => p.id) }),
   // The home page of a site listed under @HomeTree: the intents its home opens on, and what each of those leads to, as a
   // visitor may read them. An intent behind a limit is left out, and so is everything after it.
   async forest(site) {
@@ -1411,6 +1391,32 @@ const api = {
     return data;
   },
 };
+
+// ---- a tree, to be walked (GET /api/discover/Hashtag; what of a walk is written: apps/44328.js)
+async function walkable(site, tag, me) {
+  const tree = await api.tree(site, tag, me, { own: true });
+  if (!tree || !tree.intents.length || tree.intents[0].closed) return null;
+  const root = tree.intents[0].id, open = tree.intents.filter(p => !p.closed), by = new Map(open.map(p => [p.hashtag, p])), ids = open.map(p => String(p.id)), tagOf = new Map(open.map(p => [String(p.id), p.hashtag])), lost = (what, had) => e => { console.error('[walk] ' + what + ': ' + quiet(e)); return had; };
+  const [marks, mine, wait, told, [st]] = await Promise.all([discover.marksOf(ids), discover.mine(me, root, ids),
+    invoices.waiting(site, me, root).catch(lost('what waits for a payment was not read', new Map())),      // the intents that open once the invoice before them is paid
+    invoices.told(root, site).catch(lost('what a tree asks to be paid was not read', { on: new Map(), words: t => t })),      // each price, said before it is chosen
+    mench.links(q, { intent_in: root, entity_type: T.mention, entity_in: T.startEntity, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)]);      // an intent that references @Start is where a form begins
+  // a ticket is on sale where a part that makes an invoice leads to it (apps/43758.js); how many are left, where it says how many there are
+  const sale = new Set(), reach$ = h => { if (sale.has(h) || !by.has(h)) return; sale.add(h); by.get(h).next.forEach(reach$); }; for (const p of open) if ((marks.get(String(p.id)) || {}).invoice) reach$(p.hashtag);
+  const gone = [...marks.values()].some(m => m.stock !== undefined) ? await invoices.takenOf().catch(() => new Map()) : new Map(), intents = {};
+  for (const p of open) {
+    const m = marks.get(String(p.id)) || { input: null, required: false, pay: false }, next = p.next.filter(h => by.has(h));
+    // (an intent may ask several things at once: `inputs` lists them all where there is more than one, and `pick` says whether its choice is one or several)
+    const kinds = m.inputs && m.inputs.length ? m.inputs : m.input ? [m.input] : [], pick = kinds.find(k => k === 'single' || k === 'multi') || null;
+    intents[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: told.words(p.text), money: told.on.get(String(p.id)), known: p.known, files: p.files, input: m.input, inputs: kinds.length > 1 ? kinds : undefined, pick: pick || undefined, required: m.required, unsold: m.pay && !sale.has(p.hashtag) ? (me && (may(me, 'MayManageBilling') || p.author.handle === me.handle) ? 'mine' : true) : undefined, most: m.most, least: m.least, left: m.stock === undefined ? undefined : Math.max(0, m.stock - (gone.get(String(p.id)) || 0)), invoice: m.invoice || undefined, wait: wait.get(String(p.id)),
+      next, options: pick ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h, money: told.on.get(String(by.get(h).id)) })) : undefined, closed: p.next.length - next.length || undefined };
+  }
+  const done = {};
+  for (const [id, d] of Object.entries(mine.done)) if (tagOf.has(id)) done[tagOf.get(id)] = { ...d, picks: d.picks ? d.picks.map(x => tagOf.get(x)).filter(Boolean) : undefined };
+  // a form of an app is sent to it at its end (apps/6016312.trees.js), by a member: a visitor signs in before they fill it in (`sends`)
+  const app = st && me ? await forms.walk(me, root).catch(e => { console.error('[forms] what #' + tree.root + ' is a form of was not read: ' + quiet(e)); throw new pub.Say(Sx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again.")); }) : null;
+  return { root: tree.root, count: open.length, more: tree.more, signed: !!me, started: mine.started, form: !!st, app: app || undefined, sends: (st && !me && (await forms.look().catch(() => new Map())).has(Number(root))) || undefined, mine: (me && tree.intents[0].author.handle === me.handle) || undefined, done, intents };
+}
 
 /* ---------- documents: an intent and all it leads to, as one page and as plain text ---------- */
 // The app @Documents (apps/44348.js). About is one of them: the intent born #about, which an entry of the left menu opens
@@ -2956,11 +2962,16 @@ const iconsV = () => { const key = stamp(ICONS); if (iconsHeld.key !== key) icon
 // The code of the app an address opens is on its way with the page, and its styles are there before anything is drawn (page/bring.js asks for it by the same address): the home page's, an entity's, an intent's, or an app's, by its own handle and by that
 // of the tab it is opened on; an app that is nothing but its tabs opens on the first of them, and one that is said on Mench has no code to send (apps/7938657.page.js draws it)
 let byHandle = { of: null, at: new Map() };
+const viewNamed = (h, legend) => {      // which app's page is at an address that begins with this, by the handle the app has now
+  const of = (legend && legend.words) || {}; if (byHandle.of !== of) { const said = new Set(((legend && legend.saidApps) || []).map(a => a.born)); byHandle = { of, at: new Map(Object.keys(of).map(b => [of[b].handle.toLowerCase(), pageparts.viewOf(b) || (said.has(b) ? b : '')])) }; }
+  return byHandle.at.get(String(h || '').toLowerCase());
+};
+const partsOf = u => { try { return decodeURIComponent(u.pathname).split('/').slice(1); } catch (e) { return ['']; } };      // (a broken % names nothing)
+/* An address that opens a tree (/slide/Hashtag): the tree is asked for before anything else, while the code that shows it is on its way, and the walk takes it from there (walkTake, page/start.js) */
+const earlyOf = (u, told) => { const [app, name = '', more] = partsOf(u), tag = name.toLowerCase(); return more === undefined && /^[a-z0-9]{1,55}$/.test(tag) && ['slide', 'discover'].includes(viewNamed(app, told && told.of)) ? '<script>window.MENCH_WALK = { path: "/api/discover/' + tag + '", answer: fetch("/api/discover/' + tag + '", { headers: { accept: "application/json" } }).then(async r => ({ status: r.status, ok: r.ok, text: await r.text() })).catch(() => null) };</script>\n' : ''; };
 function codeOf(u, told, site) {
-  const { views, v, needs } = pageparts.said(), legend = told && told.of, of = (legend && legend.words) || {}, all = new Set(), add = id => { if (id && v[id] && !all.has(id)) { all.add(id); (needs[id] || []).forEach(add); } };
-  let first = ''; try { first = decodeURIComponent(u.pathname).split('/')[1] || ''; } catch (e) { /* a broken % names nothing */ }
-  if (byHandle.of !== of) { const said = new Set(((legend && legend.saidApps) || []).map(a => a.born)); byHandle = { of, at: new Map(Object.keys(of).map(b => [of[b].handle.toLowerCase(), pageparts.viewOf(b) || (said.has(b) ? b : '')])) }; }
-  const view = h => byHandle.at.get(String(h || '').toLowerCase()), app = view(first), row = app && !views[app] && legend.tabs && legend.tree && legend.tree[String((legend.tabs.rows || {})[app]).toLowerCase()], tab = view(u.searchParams.get('tab')) || (row && row.s && row.s[0] && (pageparts.viewOf(row.s[0][0]) || row.s[0][0]));
+  const { views, v, needs } = pageparts.said(), legend = told && told.of, all = new Set(), add = id => { if (id && v[id] && !all.has(id)) { all.add(id); (needs[id] || []).forEach(add); } }, [first] = partsOf(u), view = h => viewNamed(h, legend);
+  const app = view(first), row = app && !views[app] && legend.tabs && legend.tree && legend.tree[String((legend.tabs.rows || {})[app]).toLowerCase()], tab = view(u.searchParams.get('tab')) || (row && row.s && row.s[0] && (pageparts.viewOf(row.s[0][0]) || row.s[0][0]));
   if (!first && site && site.homeKind === 'genie') add(views.geniehome);
   add(views[!first ? 'home' : first[0] === '@' ? 'entity' : !app ? 'intent' : views[tab] ? tab : app]);
   return [...all].map(x => (pageparts.said().css.includes(x) ? '<link rel="stylesheet" href="' + esc(sheetAt(x)) + '">\n' : '') + '<link rel="preload" as="script" href="' + esc(codeAt(x, told)) + '">\n').join('');
@@ -3293,6 +3304,7 @@ const DOORS = new Map(Object.entries({
     // AI, in windows of the site
     // a page saved from the browser: the intent that would keep it, for its writer to read first (apps/7722704.keep.js)
     'chromeextension/keep': async (site, me, body) => { const made = keepText({ ...body, me: me.handle }); if (!made) throw new pub.Say(Sx('SayThereIsNothingToSaveFromThatPageItNeedsAWebA6a95', "There is nothing to save from that page: it needs a web address and either a title or something selected")); return { ok: true, ...made }; },
+    firsttree: (site, me, body) => firstTree(site, me, body),      // a question, two answers and what follows each, as a member's first tree (apps/44403.first.js)
     'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.intent, body.sure), 'ai/check': (site, me, body) => ai.checkAnswer(site, me, body.intent), 'ai/half': (site, me, body) => ai.settleHalf(site, me, body.intent, body.publish === true), 'ai/job': (site, me, body) => ai.job.act(site, me, body), 'ai/flow': (site, me, body) => ai.flow.act(site, me, body), 'ai/lineup': (site, me, body) => agree.lineUp(site, me, body.intent, id => ai.rankingFor(me, id)), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, public: body.public }),
     genieai: (site, me, body) => genie.act(site, me, body), 'gueststay/set': (site, me, body) => guestStay.set(site, me, body), upsells: (site, me, body) => upsells.act(site, me, body), skills: (site, me, body) => skills.add(site, me, body), 'skills/decide': (site, me, body) => skills.decide(site, me, body),
     'inbox/act': async (site, me, body) => { const done = await inbox.act(site, me, body); if (done && done.ok && body.do === 'back') messaging.givenBack(site, me, [body.threads || body.thread].flat().slice(0, 100)).catch(e => console.error('[msg] what waits in a conversation that was given back was not answered: ' + quiet(e))); return done; }, 'inbox/view': (site, me, body) => inbox.view(site, me, body), 'inbox/summary': (site, me, body) => inbox.summarize(site, me, body), 'inbox/translate': (site, me, body) => inbox.translate(site, me, body), 'inbox/primary': (site, me, body) => inbox.setPrimary(site, me, body),
@@ -3327,7 +3339,7 @@ const DOORS = new Map(Object.entries({
 /* The app an address is the doing of, by the handle it was born with: an app that is closed, or kept to whoever was given it, is so with all it does and gives (appShut, apps/6287.js).
    Said by the first word of the address, or by the whole of it where that is another's. One that is not here is no single app's: writing, reading and changing intents and
    entities, signing in, a choice of who an intent is for. Or it says for itself who may, by what a connection was given (pms, which the rental apps read) */
-const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreements: 'agreements', drive: 'drive', invoices: 'paypalinvoice', paypalinvoice: 'paypalinvoice', work: 'atwork', phone: 'messages', tasks: 'tasks', 'tasks/checkoutsync': '', 'tasks/checkoutsetup': '',
+const DOING = { firsttree: 'newidea', messages: 'messages', inbox: 'messages', msg: 'messages', agreements: 'agreements', drive: 'drive', invoices: 'paypalinvoice', paypalinvoice: 'paypalinvoice', work: 'atwork', phone: 'messages', tasks: 'tasks', 'tasks/checkoutsync': '', 'tasks/checkoutsetup': '',
   loops: 'loops', background: 'backgroundview', testcases: 'testcases', 'ai/usage': 'aiusage', 'ai/limit': 'aiusage', 'ai/feature': 'aiusage', contextserver: 'contextserver', reservations: 'reservations', listings: 'listings', people: 'people', leadpage: 'people', listingchannels: 'listingchannels',
   licenses: 'licenses', homefile: 'homefile', listingstudio: 'listingstudio', geniescorecard: 'geniescorecard', gueststay: 'yourstay', upsells: 'upsells', unassign: 'unassign', directrentals: 'directrentals', pacereport: 'pacereport', hostreports: 'hostreports', reconciliation: 'reconciliation', financials: 'financials', channels: 'channels', geniebilling: 'geniebilling', genieai: 'genieai', skills: 'skill', multicalendar: 'multicalendar', taskmapper: 'taskmapper', today: 'today', customfields: 'customfields', goals: 'goals', businessmodel: 'businessmodel',
   payroll: 'payroll', domains: 'domains', calendar: 'calendar', inventory: 'inventory', expenses: 'expenses', forms: 'forms', keys: 'api', duplicateentities: 'sourceduplicates', allmodels: 'allmodels', chromeextension: 'chromeextension', signin: 'chromeextension', customagents: 'customagents', shareresults: 'shareresults',
@@ -3571,6 +3583,7 @@ async function writeIntent(site, me, body, how = {}) {
   }
   return { ok: true, ...done };
 }
+const firstTree = require('./apps/44403.first')({ q, write: writeIntent, one: pub.writeOne, Say: pub.Say });
 // a direct message to one or more members: an intent limited to them and its writer
 async function sendMessage(site, me, body) {
   if (!mayMessage(me.id)) throw tell(429, Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
@@ -3962,7 +3975,7 @@ const serve = async (req, res) => {
           const looks = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           // what a link to this page says where it is pasted (apps/7763693.sharecard.js). A member's own page needs none of it: the page names itself once it is drawn
           const says = pool && state.mench && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
-          const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
+          const fillIn = { early: earlyOf(u, told), name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : homeIs.logo),
             site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), legend: told ? '<script src="/words.js?v=' + told.every.v + '"></script>\n' : '', mark: told ? told.of.mark : '', v: iconsV(), sheet: sheet().v, bg: colors.of('bg'), bgdark: colors.of('bg', true), design: looks, pulse: beat.v, code: pageparts.shared(), parts: told ? told.parts : JSON.stringify(pageparts.said()), first: codeOf(u, told, site), law: pool && state.mench ? await homePage.law(site).catch(e => { console.error('[home] the links to the policy and the terms were not read: ' + quiet(e)); return ''; }) : '', home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
           let page$ = data.toString('utf8').replace(/\{\{([a-z]+)\}\}/g, (all, key) => key in fillIn ? fillIn[key] : all);

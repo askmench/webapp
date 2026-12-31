@@ -18,6 +18,7 @@
 const mench = require('../interactions');
 const Sx = require('../say');
 const colors = require('./7888518');                          // the colors of the site, as Mench says them
+const { bare } = require('../publish');
 
 const isUrl = v => /^https:\/\/\S+$/.test(v || '');
 const flat = (v, most) => { const t = String(v || '').replace(/\u200b/g, '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
@@ -25,8 +26,8 @@ const flat = (v, most) => { const t = String(v || '').replace(/\u200b/g, '').rep
 const sized = (url, w, h, as = 'jpg') => url.replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?:[a-z]{1,2}_[^/]*\/)*/, '$1c_fill,g_auto,w_' + w + ',h_' + h + ',q_auto,f_' + as + '/');
 // a value as an address may hold it: @ / : and , stand in one as they are, and are never written %40 (the page says the same: page/start.js, plainly)
 const plainly = v => encodeURIComponent(String(v)).replace(/%(40|2F|3A|2C)/g, decodeURIComponent);
-// the words of an intent, without the lines that only reference something
-const wordsOf = text => String(text || '').split('\n').map(l => l.trim()).filter(l => l && !/^[-+!?:;.,|=_~^*]*[@#][A-Za-z0-9_.]+(\s+\S{1,24})?$/.test(l)).join(' ');
+// the words of an intent, without the lines that only reference something, nor the marks of its Markdown
+const wordsOf = text => String(text || '').split('\n').map(l => bare(l.trim().replace(/^(?:[-*+•]|\d{1,3}[.)])[ \t]+/, ''))).filter(l => l && !/^[-+!?:;.,|=_~^*]*[@#][A-Za-z0-9_.]+(\s+\S{1,24})?$/.test(l)).join(' ');
 
 /* q          asks the database
    intent(tag)  an intent as a visitor reads it, as a card ({ title, text, files, author, time, hashtag }), or null

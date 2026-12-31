@@ -90,7 +90,7 @@ A site's home page is its name, its words, its background and the intents it pin
 
 - **Give a site this home, or take it away.** On `@HomeTree`'s profile, add the site under it or unlink it (see "Managing by hand"). The change shows at once.
 - **Grow the tree.** Pin intents to the site, or reference more intents from the ones in it. Nothing is drawn that is not an intent on Mench, and an intent behind a limit is left out with everything after it.
-- **The words.** The line under the site's name is the first line of `@HomeTree`'s description. The button to the document of `#about` says the name of `@LearnMore`. Rename either on Mench and the page follows.
+- **The words.** The line under the site's name is the first line of `@HomeTree`'s description. The button that opens the tree of `#about` in Slide says the name of `@LearnMore`. Rename either on Mench and the page follows.
 - `GET /api/forest` answers the tree for the site asked: `{ roots, intents: { hashtag: { title, text, by, next } } }`.
 
 A reader who asked their device for less motion gets the tree standing still.
@@ -125,10 +125,10 @@ The colors are the entities under `@Colors` (`apps/7888518.js`): each one's name
 
 ## The app a tree opens in
 
-A tree of intents is gone through one at a time, and more than one app shows it: Slide (`apps/44172.md`) and Discover (`apps/44328.md`). They stand under `@DiscoveryApps`, which is a field with one choice, asked of a site in its Website Settings and of a member in their Discovery Design (`apps/7989085.js`).
+A tree of intents is gone through one at a time, and an app shows it: Slide (`apps/44172.md`), over the photos and videos of each intent. The code knows a second one, Discover (`apps/44328.md`), on the page's own ground. Those that are open stand under `@DiscoveryApps`, which is a field with one choice, asked of a site in its Website Settings and of a member in their Discovery Design where there is more than one to choose from (`apps/7989085.js`).
 
 - **Whose choice it is.** The reader's own, on every site; where they chose none, the site's; where the site chose none, that of Mench's own site; and else the first app of the list. `/site.json` and `GET /api/me` carry the two (`discovers`), so a page that is open follows a choice as it is made.
-- **An address goes before it**: `/slide/Hashtag` opens Slide, and `/discoverytree/Hashtag` Discover, whatever was chosen. So does an entry of an intent's menu.
+- **An address goes before it**: `/slide/Hashtag` opens Slide, and `/discoverytree/Hashtag` Discover, whatever was chosen, as long as the app stands under `@DiscoveryApps`. The address of one that does not opens the one that does. So does an entry of an intent's menu.
 - **An app that is closed** (`apps/6287.js`) opens nothing, whoever chose it.
 
 ## The agent that welcomes

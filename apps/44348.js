@@ -18,6 +18,7 @@ const Sx = require('../say');
 const N = Number, low = s => String(s).toLowerCase(), LIST = 'SourceList';
 const REF = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]/, ALONE = /^[ \t]*@([A-Za-z0-9_.]+)[ \t]*$/;
 const plain = t => String(t || '').replace(/[\u200b\u2060]/g, '');      // a sign kept from being a reference by a character nobody sees is the sign alone, where nothing reads references
+const DEEP = 4;      // how far down an index goes
 const SHOWS = require('../numbers')({ list: 'EntitiesInAListOfADocument', keep: ['SecondsADocumentIsKept', 1000] });                              // the most entities one list shows; how long a visitor's reading is given again while Mench moves, in milliseconds
 
 /**
@@ -95,10 +96,11 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
   /** the whole of a document as Markdown: its intents, and last where the text of each entity they name is @param {any} d @param {string} [where] */
   const markdown = (d, where = '') => d.intents.filter(p => !p.closed).map(p => { const s = said(p, d, where); return '#'.repeat(Math.min(p.depth + 1, 6)) + ' ' + plain(p.title) + '\n\n' + [s.says, s.shows, s.refs].filter(Boolean).join('\n\n'); }).join('\n\n') + '\n'
     + (where ? '\n' + Sx('SayEachEntityNamedHereHasATextOfItsOwnAtHandleM3nh7', "Each {entity} named here has a text of its own at {}/@Handle.md, and each {intent} at {}/Hashtag.md.", where, where) + '\n' : '');
-  /** what a program reads first (/llms.txt): the intent at the top, and each it leads to with where its text is @param {any} d @param {string} name @param {string} where */
+  /** what a program reads first (/llms.txt): the intent at the top, and everything it leads to down to DEEP steps below it, each under the one that leads there, with where its text is. What is beyond that stands in the text of
+      the one above it. About leads its readers by what they choose, so its chapters stand a few steps down @param {any} d @param {string} name @param {string} where */
   const index = (d, name, where) => {
     const [top] = d.intents, first = p => said(p, d).says.split('\n').find(l => l.trim()) || '', at = p => '[' + plain(p.title).replace(/[[\]]/g, '') + '](' + where + '/' + p.hashtag + '.md)', line = p => '- ' + at(p) + (first(p) ? ': ' + first(p) : '');
-    return ['# ' + name, '> ' + first(top), line(top), ...d.intents.filter(p => !p.closed && p.depth === 1).flatMap(p => { const under = d.intents.filter(x => !x.closed && x.parent === p.hashtag); return ['## ' + plain(p.title), [line(p), ...under.map(line)].join('\n')]; })].join('\n\n') + '\n';
+    return ['# ' + name, '> ' + first(top), line(top), ...d.intents.filter(p => !p.closed && p.depth > 0 && p.depth <= DEEP).reduce((all, p) => { if (p.depth === 1) all.push(['## ' + plain(p.title), '', line(p)]); else all[all.length - 1].push('  '.repeat(p.depth - 2) + line(p)); return all; }, /** @type {string[][]} */ ([])).map(x => x.join('\n'))].join('\n\n') + '\n';
   };
   return { read, markdown, index, forget: () => kept.clear() };
 };
