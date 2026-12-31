@@ -75,11 +75,11 @@
     toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill(); beat();
   });
   /* A new loop: an intent with what makes it one in place, its first line left to its writer. It is a skill, it says when it runs, and it asks their default AI model. How often it runs is chosen under the words, by the clock of whoever
-     writes it (@LoopTimes): the line of the loop says it in UTC, as every loop's does, and is written anew with each choice (loopSpec), or, where their AI model wrote it out, the choice follows the line (loopWhenIs) */
-  async function loopAdd() {
+     writes it (@LoopTimes): the line of the loop says it in UTC, as every loop's does, and is written anew with each choice (loopSpec), or, where their AI model wrote it out, the choice follows the line (loopWhenIs). Another app begins one that does a work of its own: `says` is its first line, `mentions` what it references in place of that model, and `space` the one it is kept to */
+  async function loopAdd({ says = '', mentions = [H('DefaultAI')], space = '' } = {}) {
     const pick = (id, label, list) => '<select class="field" id="' + id + '" aria-label="' + esc(label) + '">' + list.map(([v, name]) => '<option value="' + esc(v) + '">' + esc(name) + '</option>').join('') + '</select>';
     const when = '<p class="lwhow">' + pick('lwhow', W('LoopTimes'), menuChoices('LoopTimes').map(e => [e.key, e.name])) + pick('lwday', W('DaysOfTheWeek'), [1, 2, 3, 4, 5, 6, 0].map(d => [String(d), menuSay('DaysOfTheWeek', d)])) + '<input class="field" id="lwat" type="time" value="09:00" aria-label="' + Hx('SayAtWhatTime', "At what time") + '"></p>';
-    const help = await late('adHelp', 'loop', when); await composer({ fresh: true, atStart: true, called: W('NewLoop'), help, text: '\n@' + H('Skill') + '\n@' + H('Loops') + ' ' + loopSpec('daily', '09:00', 1) + '\n@' + H('DefaultAI') }); loopShown();
+    const help = await late('adHelp', 'loop', when); await composer({ fresh: true, atStart: !says, called: W('NewLoop'), help, text: says + '\n@' + H('Skill') + '\n@' + H('Loops') + ' ' + loopSpec('daily', '09:00', 1) + mentions.map(h => '\n@' + h).join('') + (space ? '\n;@' + space : '') }); loopShown();
   }
   // five fields in UTC, of how often, the time and the day by the clock here. A day of the month stays, as an hour further off may be in the day before or after it: it then runs in the first or the last minute that day has in UTC
   function loopSpec(how, time, day, off = new Date().getTimezoneOffset()) {
