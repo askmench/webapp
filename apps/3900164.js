@@ -78,7 +78,7 @@ const spaces = require('../spaces'), { ROLE } = spaces;      // which spaces a m
 const { PmsError } = require('./43017');
 const entities = require('../entities');                // an option by every name it was ever called
 const M = require('./3900164.pmsmodel');
-const sides = require('./3900164.both'), Changes = require('./3900164.changes'), { marksIn, marksSaid } = Changes, { LOOK } = require('./3900164.instep'), servers$ = require('./5707023.servers'), Said = require('./3900164.said'), Builds = require('./3900164.builds'), { KEEPER } = require('./3900164.keeps');
+const sides = require('./3900164.both'), Changes = require('./3900164.changes'), { marksIn, marksSaid } = Changes, Waits = require('./3900164.waits'), { LOOK } = require('./3900164.instep'), servers$ = require('./5707023.servers'), Said = require('./3900164.said'), Builds = require('./3900164.builds'), { KEEPER } = require('./3900164.keeps');
 const crypto = require('crypto');
 const N = Number;
 const ID = require('../ids'), { INCLUDE, REMOVAL, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = ID;
@@ -1696,7 +1696,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const each = Math.min(...adapters.filter(a => a.poll && a.poll.every > 0).map(a => a.poll.every));
     if (isFinite(each)) { mailClock = setInterval(lookForMail, Math.max(1000, Math.min(every, each / (speed > 0 ? speed : 1)))); if (mailClock.unref) mailClock.unref(); }
     // in step by itself: every connection is looked at once a minute, and a few seconds after the server starts
-    if (syncs) { const look = () => { sync().catch(e => log('[pms] the connections were not looked at: ' + String(e && e.message).slice(0, 160))); };
+    if (syncs) { const look = () => { takeCalls().catch(e => log('[pms] the calls a server before this one kept were not looked for: ' + String(e && e.message).slice(0, 160))); sync().catch(e => log('[pms] the connections were not looked at: ' + String(e && e.message).slice(0, 160))); };
       syncClock = setInterval(look, Math.max(1000, 60000 / quick)); if (syncClock.unref) syncClock.unref(); const soon = setTimeout(look, 5000); if (soon.unref) soon.unref(); }
   }
   // What a connection brought in of one kind, opened for the member it belongs to, thirty at a time.
@@ -2218,33 +2218,6 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const [r] = await mench.links(q, { entity_in: at[list], num: sitekey.blind(await keys(), at[list], String(num)), entity_type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.entity_type = :include AND ${LIVE('c')})`, given: { pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.entity_out AS id', 'l.id DESC', 1);
     return r ? N(r.id) : 0;
   }
-  // An intent a connection keeps under one of this file's lists beside others like it, found again by a word
-  // (`mark`, kept as a blind index): what apps/5699954.js keeps of each change an AI app proposed, by the intent that proposed it.
-  // `by` writes it; `swap` is the intent it takes the place of. Gives the new intent's link.
-  async function note$(site, by, connId, list, mark, text, swap = 0) {
-    const at = await ids();
-    if (!at[list]) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
-    return write(async run => {
-      const k = await keys();
-      if (swap) await add(run, site, by, REMOVAL, { replaces: N(swap) });
-      return add(run, site, by, INCLUDE, { entity_in: at[list], entity_out: N(connId), num: sitekey.blind(k, at[list], String(mark)), value: String(text) });
-    });
-  }
-  // The intents kept under a list by any of these words, opened, oldest first: [{ link, conn, by, at, mark, text }].
-  // One whose connection is gone, or that does not open here, is left out. `self`: a member whose own entity keeps some too (what is proposed to be changed on Mench itself)
-  async function notesOf(list, marks, self = 0) {
-    const at = await ids(), words = [...new Set((marks || []).map(String))].slice(0, 400);
-    if (!at[list] || !at.pmsconnections || !words.length) return [];
-    const k = await keys(), blinds = new Map(words.map(w => [String(sitekey.blind(k, at[list], w)), w]));
-    const rows = await mench.links(q, { entity_in: at[list], num: [...blinds.keys()], entity_type: INCLUDE, alone: true, value: mench.SOME, if: `(l.entity_out = :self OR EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.entity_type = :include AND ${LIVE('c')}))`, given: { self: N(self), pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.id, l.entity_out AS conn, l.entity_creator AS creator, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time, l.num, l.value', 'l.id', 2000);
-    return rows.map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), mark: blinds.get(String(r.num)), text: r.value }));
-  }
-  // The intents kept under a list on the connections a member made, and on their own entity, by their marks' numbers left out: [{ link, conn, by, at, text }], the newest first
-  async function notesFor(list, member) {
-    const at = await ids(); if (!at[list] || !at.pmsconnections) return [];
-    return (await q(`SELECT l.id, l.entity_out AS conn, l.entity_creator AS creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out AND (u.entity_creator = $4 OR u.id = $4) WHERE l.entity_in = $1 AND l.entity_type = $2 AND ${LIVE('l')} AND l.value IS NOT NULL
-      AND (l.entity_out = $4 OR EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = $3 AND c.entity_out = l.entity_out AND c.entity_type = $2 AND ${LIVE('c')})) ORDER BY l.id DESC LIMIT 400`, [at[list], INCLUDE, at.pmsconnections, N(member)])).map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), text: r.value }));
-  }
   // What is being brought in at this moment for a member: [{ handle, at }] (a preview is waited for on the page that asked for it)
   const underWayOf = me => [...runs.values()].filter(r => r.state === 'running' && r.what === 'import' && N(r.by) === N(me.id)).map(r => ({ handle: r.connection, at: new Date(r.started).getTime() }));
   // Is a preview or an import of a connection under way?
@@ -2601,42 +2574,37 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (t.unref) t.unref();
   }
   // The calls that wait when the server is asked to stop (every push restarts it): those behind a run under way, the one being
-  // read, and those to be asked for again. Kept on their connection, a private value under @PMSCallsWaiting, written as its
-  // member, and taken up by the server that follows, which takes the link back.
+  // read, and those to be asked for again. Each is a link of its own from @PMSCallsWaiting to its connection, written as its member
+  // (apps/3900164.waits.js). The server that follows takes them up, and takes the links back: at its start, and once a minute after it,
+  // since the one before is asked to stop only when the next one answers already.
   async function keepCalls() {
     hookStop.at = now();
     const at = await ids();
     await doing.count(at, true).catch(e => log('[pms] how often the connections were called was not kept: ' + String(e && e.message).slice(0, 160)));
     if (!at.pmscallswaiting) return 0;
-    let n = 0;
+    let n = 0; const { kind } = await engine.ids();
     for (const [connId, line] of hookLine) {
       const items = [...(line.now ? [line.now] : []), ...line.items.values(), ...(line.later ? line.later.values() : [])].slice(0, 400)
-        .filter(w => !w.check && !w.raw)                        // (what a whole read left out is found again by the next one, and what a look brought by the next look)
-        .map(w => ({ born: w.born, id: w.id || '', hint: w.hint && Object.keys(w.hint).length ? w.hint : undefined, event: w.event || '', tries: w.tries || undefined, gone: w.gone || undefined, beside: w.beside || undefined }));
+        .filter(w => !w.check && !w.raw && kind.get(w.born));        // (what a whole read left out is found again by the next one, and what a look brought by the next look)
       if (!items.length) continue;
       const conn = await connById(at, connId);
       if (!conn) continue;
-      await write(run => add(run, { id: conn.site }, conn.creator, INCLUDE, { entity_in: at.pmscallswaiting, entity_out: conn.id, value: (JSON.stringify(items)) }));
+      await write(run => mench.writeAll(run, conn.site, conn.creator, items.map(w => ({ type: INCLUDE, entity_in: at.pmscallswaiting, entity_out: conn.id, value: Waits.said(N(kind.get(w.born)), w) }))));
       n += items.length; line.items.clear(); if (line.later) line.later.clear();
     }
     if (n) log('[pms] ' + n + ' calls that were waiting are kept for the server that follows');
     return n;
   }
   async function takeCalls() {
-    const at = await ids();
-    if (!at.pmscallswaiting) return 0;
-    let n = 0;
-    const waits = [];
-    for (const l of await mench.links(q, { entity_in: at.pmscallswaiting, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.entity_creator AS creator, l.value', 'l.id')) {
-      const conn = await connById(at, l.entity_out);
-      let items = []; try { items = JSON.parse(l.value); } catch (e) { items = []; }
-      await write(run => add(run, { id: conn ? conn.site : 0 }, N(l.creator), REMOVAL, { replaces: N(l.id) }));
-      if (!conn || !Array.isArray(items)) continue;
+    const at = await ids(), left = { entity_in: at.pmscallswaiting, entity_type: INCLUDE, alone: true }; if (!at.pmscallswaiting || hookStop.at) return 0;
+    const from = await mench.links(q, { ...left, entity_out: mench.SOME, by: 'l.entity_out' }, 'l.entity_out'); if (!from.length) return 0;
+    let n = 0; const waits = [], kinds = new Map([...(await engine.ids()).kind].map(([k, id]) => [N(id), k]));
+    for (const { entity_out: connId } of from) {
+      const conn = await connById(at, N(connId)), links = await write(async run => {      // (read and taken back in one change: of two servers, one has them)
+        const all = await mench.links(run, { ...left, entity_out: connId }, 'l.id, l.entity_creator AS creator, l.value', 'l.id'); if (all.length) await mench.takeBack(run, conn ? conn.site : 0, N(all[0].creator), all.map(l => N(l.id))); return all; });
+      if (!conn) continue;
       const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
-      for (const w of items) {
-        if (!w || !w.born || line.items.size >= 5000) continue;
-        line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { born: String(w.born), id: String(w.id || ''), hint: w.hint && typeof w.hint === 'object' ? w.hint : {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0, ...(w.gone === true ? { gone: true } : {}), ...(w.beside === true ? { beside: true } : {}) }); n++;
-      }
+      for (const w of links.flatMap(l => Waits.heard(kinds, l.value))) if (line.items.size < 5000) { line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint)), w); n++; }
       if (!line.busy) waits.push(drain(conn.id).catch(e => log('[pms] the calls kept for connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160))));
     }
     if (n) log('[pms] ' + n + ' calls the server before this one had kept are taken up');
@@ -2907,7 +2875,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, around, linked, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born),
     customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
-    mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
+    mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
 Object.assign(module.exports, { merged, marksIn, reported, unasked });

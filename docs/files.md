@@ -26,6 +26,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
   setting of it, or keeps anything else in a browser. The rule: `#KeepEverythingInTheMenchTables`.
 - `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, what a list leaves out, two entities joined by a type whose value names what for; and the 54 types of link there are.
 - `limits.js` what a type of link does to who may read an intent (closes it, lets in or keeps out, asks for one or for all of what it names), as three lists of Mench say it: Entity Filters, Intent Filters and List Exclusions. `LIMITS` is the one list of the types that close, which changes in place; `limits.of({ by, out, all })` and `limits.does(type)` say the rest.
+- `facts.js` whatever a program keeps of something, however deep it is, said one thing at a time: `facts({ service: { name: 'web' } })` is `['service.name: web']`, a link for each, and `given(those)` is the same thing again. No link keeps a text only a program reads.
 - `named.js` what a link says by naming an entity, in place of a word typed in the code: `const ROLE = require('./named')({ admin: 'TeamRolesAdministrator' })`, then `ROLE.admin` is what the link
   says and `ROLE.of(value)` reads it. How: `#SayWhatALinkIsAboutByAnEntity`.
 - `entities.js` an entity by its birth, what stands under it, and a tree of both, as Mench says them now.

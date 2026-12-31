@@ -203,7 +203,8 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
   const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
   const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.entity_creator AS creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.active_links k WHERE k.entity_in = $${state.of.length + 1}) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
   // of a skill whose lines stand for entities: what each of them is called today, and the handle it was born with
-  const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(lined.length ? (await mench.links(q, { with: { u: 'entity_in' }, intent_in: lined, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, `u.id, u.handle, u.name, ${born.BORN('u')} AS born`)).map(u => [String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }]) : []);
+  const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(), what = `u.id, u.handle, u.name, ${born.BORN('u')} AS born`;
+  const stand = (/** @type {any[]} */ us) => { for (const u of us) refs.set(String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }); }; if (lined.length) stand(await mench.links(q, { with: { u: 'entity_in' }, intent_in: lined, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, what));
   for (const [id, key] of byId) {
     const spec = declared.get(key), row = rows.find(r => N(r.id) === id), had = held.get(key);
     if (!row && spec.spared) { held.delete(key); continue; }      // somebody took it away: what it told is not offered any more
@@ -212,7 +213,8 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
       troubles.set(key, bad); words = '';
       for (const v of await mench.interactions(q, { intent_in: id, entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value', 'id DESC', 40)) {
         const body = String(v.value).split('\n').slice(1).join('\n'), t = told(body, x => pub.named(x, names)); if (wrong(spec, t)) continue;
-        const nm = await pub.lookup(q, [body], []); words = told(body, x => pub.named(x, nm)); version = N(v.id); break;
+        const nm = await pub.lookup(q, [body], []), whom = spec.kinds.length ? [...new Set([...body.matchAll(/@(\d+)/g)].map(m => N(m[1])))] : []; words = told(body, x => pub.named(x, nm)); version = N(v.id);
+        if (whom.length) stand(await mench.entities(q, { id: whom }, what)); break;      // (its lines may stand for entities the words of today no longer name)
       }
       if (!words) { if (!had && state.troubles.get(key) !== bad) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
     }

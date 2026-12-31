@@ -1,8 +1,10 @@
 // The invoice a walk comes to: which intents are on the member's way, when the part is complete, and what its lines are.
 // Run: node apps/43758.test.js
 'use strict';
-const assert = require('assert'), { writes } = require('../tools/standin');
-const make = require('./43758');
+const assert = require('assert'), { fits, writes } = require('../tools/standin');
+const make = require('./43758'), kept = require('./43758.kept'), born = require('../born'), { INVOICED, LISTED_INTENT: LISTED } = require('../ids');
+// the lists of what is known of an invoice
+const FIELD = Object.fromEntries(Object.keys(kept.LISTS).map((k, i) => [k, 8000 + i])), idsOf = born.idsOf; born.idsOf = async (q, names) => (names.includes('InvoiceStands') ? Object.fromEntries(Object.entries(kept.LISTS).map(([k, h]) => [h.toLowerCase(), FIELD[k]])) : idsOf(q, names));
 let passed = 0;
 const waits = [];
 const test = (name, fn) => { const bad = e => { console.error('FAILED: ' + name + '\n  ' + (e && e.message)); process.exitCode = 1; }; try { const r = fn(); if (r && r.then) waits.push(r.then(() => { passed++; }, bad)); else passed++; } catch (e) { bad(e); } };
@@ -126,31 +128,37 @@ test('a ticket that says how many one member may take is that many of it, as the
   t.intents.get('7').marks = new Map([[MAX, '4'], [PRICE, '45']]); assert.strictEqual(INV.invoiceOf(t, '3', w(''), all).lines[1].qty, 1, 'the word stands alone on an intent that is no ticket');
 });
 
-// How invoices stand: a small Mench of invoice links, and a PayPal that says how each stands
-function stand(says, rows) {
-  const wrote = [], asked = [], day = '2026-12-22'; let next = 1000;
-  const q = async (sql, args = []) => /c\.entity_type = \d+ AND l\.entity_type = \d+/.test(sql) ? rows.filter(r => !args[0] || String(r.value).startsWith(args[0])) : /FROM mench\.active_intents p WHERE p\.id = ANY/.test(sql) ? [{ id: 3, hashtag: 'Dues', creator: 5, body: 'Camp dues' }]
-    : /SELECT id FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql) ? (args[1] === 6 ? [{ id: 900 }] : []) : /handle, name, cover/.test(sql) ? args[0].map(id => ({ id, handle: 'm' + id, name: 'Member ' + id, cover: '' })) : /count\(\*\)/.test(sql) ? [{ n: 0 }] : [];
-  const run = async (sql, args = []) => { if (/^SELECT 1 FROM mench\.active_links/.test(sql)) return { rows: rows.some(r => r.id === args[0]) ? [{}] : [] };
-    const taken = c => { if (c.replaces) { rows.splice(rows.findIndex(r => r.id === c.replaces), 1); wrote.push('back ' + c.replaces); return 0; } const invoice = c.type === 44245; wrote.push((invoice ? 'invoice ' : 'paid ') + c.value.split('\n').slice(0, invoice ? 3 : 2).join(' ')); if (invoice) rows.unshift({ ...c, id: next, creator: c.by, time: day }); return next++; };
-    return { rows: writes(sql, args, taken) || [] }; };
-  const inv = make({ q, pool: { connect: async () => ({ query: run, release() {} }) }, bills: async () => [1], today: () => day, log: () => {}, clientFor: async id => { asked.push(id); if (id === 666) throw new Error('gone'); return { invoices: { get: async x => says[x] || null } }; } });
-  return { inv, wrote, asked, rows };
+// How invoices stand: a small Mench of invoices and of what is known of them, and a PayPal that says how each stands
+const STATE = { SENT: 'sent', PARTIALLY_PAID: 'partly', PAID: 'paid', REFUNDED: 'refunded', PARTIALLY_REFUNDED: 'partback', CANCELLED: 'cancelled', DRAFT: 'sent' };
+function stand(says, invoices) {
+  const asked = [], day = '2026-12-22', links = invoices.flat(); let next = 1000;
+  const taken = c => { if (c.replaces) links.splice(links.findIndex(r => r.id === Number(c.replaces)), 1); if (c.type === 44395) return 0; links.push({ ...c, id: next, creator: c.by, time: day }); return next++; };
+  const q = async (sql, args = []) => { const made = writes(sql, args, taken); if (made) return made; if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql)) return [];
+    if (/FROM mench\.interactions c JOIN mench\.active_links l/.test(sql)) return links.filter(l => l.type === INVOICED && fits(sql, args, 'l')(l)).sort((a, b) => b.id - a.id); if (/FROM mench\.active_links l/.test(sql) && !/m\.intent_in/.test(sql)) return links.filter(fits(sql, args)).sort((a, b) => a.id - b.id);
+    return /FROM mench\.active_intents p WHERE p\.id = ANY/.test(sql) ? [{ id: 3, hashtag: 'Dues', creator: 5, body: 'Camp dues' }] : /SELECT id FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql) ? (args[1] === 6 ? [{ id: 900 }] : [])
+      : /handle, name, cover/.test(sql) ? args[0].map(id => ({ id, handle: 'm' + id, name: 'Member ' + id, cover: '' })) : /count\(\*\)/.test(sql) ? [{ n: 0 }] : []; };
+  const inv = make({ q, pool: { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release() {} }) }, bills: async () => [1], today: () => day, log: () => {}, clientFor: async id => { asked.push(id); if (id === 666) throw new Error('gone'); return { invoices: { get: async x => says[x] || null } }; } });
+  // what is known of one, and the payments
+  const of = id => Object.fromEntries(Object.entries(FIELD).map(([k, f]) => [k, links.filter(l => l.type === LISTED && l.entity_out === f && l.num === id).map(l => (k === 'stands' ? kept.STATES.of(l.value) + ' ' + kept.STATES.rest(l.value) : k === 'holds' ? l.intent_out + 'x' + l.value : l.value)).join(' ')])), paid = () => links.filter(l => l.type === 26595).map(l => l.value.split('\n').slice(0, 2).join(' '));
+  return { inv, asked, links, of, paid };
 }
-const link = (id, inv, status, more = {}) => ({ id, creator: 900, entity_in: 7, intent_in: 3, intent_out: 1, site: 4, time: '2026-12-01T00:00:00Z', value: [inv, '1001', status, 'CAD 240.00', 'print', 'https://www.paypal.com/x', more.left || '240.00', more.due || '', '3x2', '2026-12-01T00:00:00.000Z'].join('\n'), ...more.row });
+// one invoice as Mench holds it: its link, and one for each thing known of it
+const link = (id, inv, status, more = {}) => { const at = { site: 4, by: 900, who: 7, start: 3, root: 1, ...more.at }, own = { id, type: INVOICED, creator: at.by, entity_in: at.who, intent_in: at.start, intent_out: at.root, site: at.site, time: '2026-12-01T00:00:00Z', value: inv || null }; if (!inv) return [own];
+  return [own, ...kept.factsOf(FIELD, at, id, { number: '1001', status, total: '240.00', currency: 'CAD', print: 'print', url: 'https://www.paypal.com/x', left: more.left || '240.00', due: more.due || '', holds: [['3', 2]] }, w => STATE[w]).filter(f => !f.off).map((f, i) => ({ ...f, id: id * 100 + i, creator: at.by, time: own.time }))]; };
 test('PayPal says one is paid: it is kept, with one payment, however often it is told', async () => {
   const s = stand({ 'INV2-A': { status: 'PAID', due: '0.00' } }, [link(10, 'INV2-A', 'SENT'), link(11, 'INV2-B', 'SENT')]);
-  assert.strictEqual(await s.inv.changed({ id: 900 }, 'INV2-A'), 1); await s.inv.changed({ id: 900 }, 'INV2-A');
-  assert.deepStrictEqual(s.wrote, ['back 10', 'invoice INV2-A 1001 PAID', 'paid CAD 240.00 INV2-A']);
+  const was = s.of(10); assert.deepStrictEqual(was, { number: '1001', stands: 'sent SENT', total: 'CAD 240.00', left: 'CAD 240.00', due: '', url: 'https://www.paypal.com/x', print: 'print', holds: '3x2' });
+  assert.strictEqual(await s.inv.changed({ id: 900 }, 'INV2-A'), 1); const n = s.links.length; await s.inv.changed({ id: 900 }, 'INV2-A'); assert.strictEqual(s.links.length, n);
+  assert.deepStrictEqual(s.of(10), { ...was, stands: 'paid PAID', left: 'CAD 0.00' }, 'what changed is written, and nothing else'); assert.deepStrictEqual(s.paid(), ['CAD 240.00 INV2-A']); assert.ok(s.links.some(l => l.id === 10), 'the invoice itself is written once');
   assert.strictEqual(await s.inv.changed({ id: 901 }, 'INV2-B'), 0, 'told by another account: not its invoice');
 });
 test('the look asks about the ones still open, each through the account it went out from, and one that cannot be asked stops nothing', async () => {
-  const s = stand({ 'INV2-A': { status: 'PARTIALLY_PAID', due: '100.00' }, 'INV2-C': { status: 'CANCELLED' } }, [link(10, 'INV2-A', 'SENT'), link(11, 'INV2-B', 'SENT', { row: { creator: 666 } }), link(12, 'INV2-C', 'SENT', { row: { creator: 901 } }), link(13, 'INV2-D', 'PAID'), link(14, 'INV2-E', 'REFUNDED')]);
+  const s = stand({ 'INV2-A': { status: 'PARTIALLY_PAID', due: '100.00' }, 'INV2-C': { status: 'CANCELLED' } }, [link(10, 'INV2-A', 'SENT'), link(11, 'INV2-B', 'SENT', { at: { by: 666 } }), link(12, 'INV2-C', 'SENT', { at: { by: 901 } }), link(13, 'INV2-D', 'PAID'), link(14, 'INV2-E', 'REFUNDED')]);
   assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '2 invoices stood otherwise than PayPal had told'); assert.deepStrictEqual([...s.asked].sort(), [666, 900, 901]);
-  assert.ok(!s.wrote.some(w => /^paid/.test(w)), 'nothing paid in full'); assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '');
+  assert.deepStrictEqual(s.paid(), [], 'nothing paid in full'); assert.deepStrictEqual([s.of(10).stands, s.of(10).left, s.of(12).stands], ['partly PARTIALLY_PAID', 'CAD 100.00', 'cancelled CANCELLED']); assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '');
 });
 test('who sees an invoice: who owes it, who wrote its part, who made the connection, whoever may manage the billing; and nobody else', async () => {
-  const rows = () => [link(10, 'INV2-A', 'SENT', { due: '2026-12-20' }), link(11, 'INV2-B', 'PARTIALLY_PAID', { left: '100.00', due: '2026-12-22' }), link(12, 'INV2-C', 'PARTIALLY_REFUNDED'), { ...link(13, '', ''), value: null }];
+  const rows = () => [link(10, 'INV2-A', 'SENT', { due: '2026-12-20' }), link(11, 'INV2-B', 'PARTIALLY_PAID', { left: '100.00', due: '2026-12-22' }), link(12, 'INV2-C', 'PARTIALLY_REFUNDED'), link(13, '', '')];
   const s = stand({}, rows()), of = async (id, tab) => { const r = await s.inv.list({ id, admin: id === 1 }, { tab }); return [r.tabs.map(t => t.n).join(), r.tab, r.older, r.rows.map(x => x.state + (x.url ? ' pay' : '') + (x.paypal ? ' paypal' : ''))]; };
   assert.deepStrictEqual(await of(7), ['1,1,1,0', 'late', 0, ['sent pay']], 'late once its day has passed where the site is, not on the day itself, and that is what opens');
   assert.deepStrictEqual(await of(5, 'owed'), ['1,1,1,0', 'owed', 0, ['partly paypal']]); assert.deepStrictEqual(await of(6, 'paid'), ['1,1,1,0', 'paid', 0, ['partback paypal']]);

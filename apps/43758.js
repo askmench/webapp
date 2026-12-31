@@ -23,7 +23,8 @@
 //   @AfterPayment                 an intent that waits until the invoices of its tree are paid, or as much of them as it says ("25%")
 //   A price below zero may be a percent ("-10%"), and so may @InvoiceMinPayment ("25%"); @InvoiceDueDate may say so many days ("14 days")
 //   @Invoice (44245)              the type of the link that says an invoice was sent: from the member, at the intent that
-//                                 starts the part, in the tree they started; its value is what PayPal called it
+//                                 starts the part, in the tree they started; its value is what PayPal called it. What else is
+//                                 known of it is a link of its own beside that one (apps/43758.kept.js)
 //   @Paid (26595)                 the type of the link that says it was paid, as the old platform wrote 2,590 times
 //
 // A member who walks the tree leaves the links apps/44328.js writes. After each step this file asks whether a part that
@@ -62,11 +63,10 @@ const zones = require('../zones');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const crypto = require('crypto');
 
-const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE, invoice: ID.INVOICED, paid: ID.PAID };
+const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE, paid: ID.PAID };
 const FORM = require('../numbers')({ most: 'IntentsReadOfAForm' });
 const N = Number;
 const QUIET = /^⁣[0-9a-f]{32}$/;                          // the random value a hidden link carries: not an answer
-const money = v => (Math.round(N(v) * 100) / 100).toFixed(2);
 const amountIn = v => { const m = /^\s*(-?\d{1,9}(?:[.,]\d{1,2})?)\s*$/.exec(String(v ?? '').replace(/[$€£]/g, '')); return m ? N(m[1].replace(',', '.')) : null; };
 const dayIn = v => { const m = /^\s*(\d{4}-\d{2}-\d{2})/.exec(String(v ?? '')); return m && !isNaN(Date.parse(m[1])) ? m[1] : ''; };
 // "25%" → 25. "14 days" → that many days from today. "GST 5% + PST 7%" → both, as one tax of 12% that says what it is made of: PayPal takes one tax a line
@@ -80,7 +80,7 @@ const titleOf = body => { const l = String(body || '').replace(/​/g, '').split
 const plain = (t, other = '') => String(t || '').replace(/[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0020}-\u{E007F}\uFE0F\u200D\u20E3]/gu, '').replace(/\s+/g, ' ').trim() || other;
 // How an invoice stands, by PayPal's own word for it: a line for each in the skill #KnowWhatPayPalMeans, which stands for one of @InvoiceStates (43758.menus.js has what the code calls
 // each). A word on no line: it was sent, and is not paid yet. `whole`: it is paid in full, part of it given back or not. `over`: nothing more is owed on it
-const { P } = require('./6290'), STATES = new Map(Object.entries(require('./43758.menus').InvoiceStates).map(([key, handle]) => [handle.toLowerCase(), key]));
+const kept = require('./43758.kept'), { money } = kept, { P } = require('./6290'), STATES = new Map(Object.entries(require('./43758.menus').InvoiceStates).map(([key, handle]) => [handle.toLowerCase(), key]));
 const stateOf = word => { const e = P.which('state', word); return (e && STATES.get(e.born)) || 'sent'; }, whole = word => ['paid', 'partback'].includes(stateOf(word)), over = word => ['refunded', 'cancelled'].includes(stateOf(word));
 // how many of a priced intent one member may take: more than one is asked for as a number
 const upTo = marks => { const n = marks.has(TICKET) ? amountIn(marks.get(MAX)) : null; return n !== null && n > 1 ? Math.min(Math.floor(n), 999) : 1; };
@@ -194,49 +194,32 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     return { lines, offs, bad, discount, tax, total, currency, due: dueIn(head.marks.get(DUE), day), min: min !== null && min > 0 && min < total ? min : null, noRefunds: head.marks.has(NO_REFUNDS), left,
       print: printOf([currency, lines.map(l => [l.intent, l.qty, money(l.unit)]), money(discount), tax]) + '.' + printOf([start, chose]) };
   }
-  // The link that says an invoice was sent keeps it line by line: PayPal's id, the number it wears, how it stands, "CAD 105.00",
-  // the fingerprint of its lines, where it is paid, what is still owed, the day it is due, what is on it ("123x2 456x1":
-  // intents and how many of each) and when it was sent. The earlier platform kept that it was sent and no more: there is nothing to ask PayPal by.
-  const read = l => { const [id, number, status, amount, print, url, left, due, lines, at] = String(l.value || '').split('\n').map(x => x.trim());
-    return id ? { link: N(l.id), id, number: number || '', status: (status || '').toUpperCase(), total: (amount || '').split(' ')[1] || '', currency: (amount || '').split(' ')[0] || '', print: print || '', url: /^https:\/\//.test(url || '') ? url : '', left: left || '', due: due || '', lines: lines || '', at: at || (l.time ? new Date(l.time).toISOString() : '') } : null; };
-  const valueOf = v => [v.id, v.number || '', v.status || '', (v.currency || '') + ' ' + money(v.total || 0), v.print || '', v.url || '', v.left || '', v.due || '', v.lines || '', v.at || ''].join('\n');
-  // the invoice this member was last sent for a part, in this tree, or null
-  async function sentFor(me, tree, start) {
-    const [l] = await mench.links(q, { entity_type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'id, value, entity_creator AS creator', 'id + 0 DESC', 1), v = l ? read(l) : null;
-    return v ? { ...v, conn: N(l.creator) } : null;                     // conn: the PayPal connection it went out through
-  }
-  // Every invoice Mench holds, or the one PayPal calls by this id: { id, creator, entity_in: who owes it, intent_in: the part, intent_out: the tree, value, site }
-  const all = (id = '') => mench.interactions(q, { with: { l: 'id' }, entity_type: TYPE.invoice, 'l.entity_type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.entity_creator AS creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id DESC', 5000);
-  // at: { site, by, who, start, root }. What is written of an invoice: how it stands now, over what stood before, and a payment, once
-  async function keep(at, v, replaces, paid) {
-    return together(pool, async run => {
-      if (replaces && !(await mench.links(run, { id: replaces }, '1')).length) return false;      // another server kept it a moment ago
-      if (replaces) await mench.takeBack(run, at.site, at.by, replaces);
-      const now = v ? await mench.write(run, at.site, at.by, TYPE.invoice, { entity_in: at.who, intent_in: at.start, intent_out: at.root, value: valueOf(v) }) : 0;
-      if (paid) await mench.write(run, at.site, at.by, TYPE.paid, { entity_in: at.who, intent_in: at.start, intent_out: at.root, value: paid });
-      return now || true;
-    });
-  }
+  // What is known of each invoice, a link for each thing (apps/43758.kept.js). The one this member was last sent for a part, in this tree, or null; `conn`: the PayPal connection it went out through
+  const sentFor = async (me, tree, start) => ((await kept.find(q, { who: me.id, start, root: tree.root }))[0] || { v: null }).v;
+  // Every invoice Mench holds, or the one PayPal calls by this id: { id, creator, entity_in: who owes it, intent_in: the part, intent_out: the tree, site, v: what is known of it }
+  const all = async (id = '') => (/^[A-Z0-9-]{0,80}$/.test(id) ? kept.find(q, { id: id || undefined }) : []);
+  // at: { site, by, who, start, root }. What is written of an invoice: how it stands now, in the place of `had`, and a payment, once. Gives its link
+  const keep = (at, v, had, paid = '') => together(pool, run => kept.keep(run, at, v, had, stateOf, whole, paid ? { type: TYPE.paid, value: paid } : null));
   // An invoice as PayPal says it stands now, kept where that is news. A payment is written once, as the earlier platform wrote
   // it: a Pay link from the member at the intent. row: one of all(), whose creator is the PayPal connection it went out through
   async function settle(row) {
-    const had = read(row), conn = N(row.creator), now = await (await clientFor(conn)).invoices.get(had.id); if (!now || !now.status) return had;
+    const had = row.v, conn = N(row.creator), now = await (await clientFor(conn)).invoices.get(had.id); if (!now || !now.status) return had;
     const v = { ...had, status: now.status, url: now.url || had.url, number: now.number || had.number, total: had.total || now.total, currency: had.currency || now.currency, left: now.due || had.left, due: now.by || had.due };
-    if (valueOf(v) === valueOf(had)) return had;
+    if (!['status', 'url', 'number', 'currency', 'due'].some(k => v[k] !== had[k]) && !['total', 'left'].some(k => money(v[k]) !== money(had[k]))) return had;
     const news = whole(v.status) && !whole(had.status), at = { site: N(row.site), by: conn, who: N(row.entity_in), start: row.intent_in, root: row.intent_out };
-    if (!(await keep(at, v, had.link, news ? v.currency + ' ' + money(v.total) + '\n' + had.id + '\n' + new Date().toISOString() : null))) return had;
+    if (!(await keep(at, v, had, news ? v.currency + ' ' + money(v.total) + '\n' + had.id + '\n' + new Date().toISOString() : ''))) return had;
     if (v.status !== had.status) log('[invoice] invoice ' + had.id + ' of member ' + row.entity_in + ' is ' + v.status + ': ' + v.currency + ' ' + money(v.total) + (N(v.left) ? ', ' + money(v.left) + ' still owed' : ''));
     return v;
   }
   // PayPal called: this invoice changed
-  async function changed(conn, id) { let n = 0; for (const row of await all(id)) if (N(row.creator) === N(conn.id) && read(row).id === id) { await settle(row); n++; } return n; }
+  async function changed(conn, id) { let n = 0; for (const row of await all(id)) if (row.v && N(row.creator) === N(conn.id)) { await settle(row); n++; } return n; }
   // The ones still open, asked about in turn, should a call have been missed: sixty at a time, the one asked longest ago first
   const asked = new Map();
   async function look(now = Date.now()) {
-    const open = (await all()).filter(r => { const v = read(r); return v && v.status && !whole(v.status) && !over(v.status) && now - Date.parse(v.at) < 400 * 86400000; });
-    open.sort((a, b) => (asked.get(read(a).id) || 0) - (asked.get(read(b).id) || 0)); let moved = 0;
+    const open = (await all()).filter(({ v }) => v && v.status && !whole(v.status) && !over(v.status) && now - Date.parse(v.at) < 400 * 86400000);
+    open.sort((a, b) => (asked.get(a.v.id) || 0) - (asked.get(b.v.id) || 0)); let moved = 0;
     for (const row of open.slice(0, 60)) {
-      const had = read(row), first = !asked.has(had.id); asked.set(had.id, now);
+      const had = row.v, first = !asked.has(had.id); asked.set(had.id, now);
       if (had.status === 'DRAFT') { if (now - Date.parse(had.at) < 600000) continue; await turn('invoice:' + row.entity_in + ':' + row.intent_in, async () => { const conn = await clientFor(N(row.creator)), it = await conn.invoices.get(had.id); if (it && it.status === 'DRAFT') { await conn.invoices.send(had.id); log('[invoice] ' + had.id + ' was on its way out when a server stopped, and is sent now'); } }).catch(e => { if (first) log('[invoice] ' + had.id + ' could not be sent: ' + String(e && e.message).slice(0, 160)); }); }
       const v = await settle(row).catch(e => { if (first) log('[invoice] ' + had.id + ' could not be asked about: ' + String(e && e.message).slice(0, 160)); return had; });
       if (v.status !== had.status) moved++;
@@ -287,7 +270,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     // one that a server was about to send when it stopped: PayPal says whether it went out. One that did not is made again
     if (had && had.status === 'DRAFT') {
       const now = await old.invoices.get(had.id);
-      if (now && now.status && now.status !== 'DRAFT') { const v = { ...had, status: now.status, url: now.url || had.url, number: now.number || had.number, left: now.due || had.left }; had = { ...v, link: await keep({ ...at, by: had.conn }, v, had.link, null) }; }
+      if (now && now.status && now.status !== 'DRAFT') { const v = { ...had, status: now.status, url: now.url || had.url, number: now.number || had.number, left: now.due || had.left }; had = { ...v, link: await keep({ ...at, by: had.conn }, v, had) }; }
       else { if (now) await old.invoices.remove(had.id); had = { ...had, status: 'CANCELLED' }; }
     }
     // The earlier one is called off before anything else goes out, so nobody holds two. Paid meanwhile, it stands, and this says so; one PayPal will not call off throws, and nothing is sent
@@ -300,7 +283,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     if (!inv.lines.length || inv.total <= 0) {
       if (!had || over(had.status)) return had ? null : { nothing: Sx('SayNothingYouChoseHereHasAPriceSoNoInvoiceWasMa97xz', "Nothing you chose here has a price, so no {invoice} was made") };
       const stays = await callOff(); if (stays) return stays;
-      await keep({ ...at, by: had.conn }, { ...had, status: 'CANCELLED', left: '' }, had.link, null);
+      await keep({ ...at, by: had.conn }, { ...had, status: 'CANCELLED', left: '' }, had);
       return { nothing: Sx('SayWhatYouChoseNowCostsNothingSoYourInvoiceWasC3h12', "What you chose now costs nothing, so your {invoice} {} was cancelled", had.number || had.id) };
     }
     if (!inv.currency) { log('[invoice] #' + head.hashtag + ' names no currency: no invoice for member ' + me.id); return { held: Sx('SayThisInvoiceNamesNoCurrencyYetSoItWasNotSentY1231', "This {invoice} names no currency yet, so it was not sent. Your answers are kept, and whoever wrote this was told") }; }
@@ -326,14 +309,15 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     const id = await client.invoices.create(draft), drop = () => client.invoices.remove(id).catch(() => {}), sum = await client.invoices.get(id).catch(() => null), total = sum && sum.total !== '' ? N(sum.total) : NaN;
     if (!(Math.abs(total - inv.total) < 0.011 * (inv.tax.length ? inv.lines.length : 0) + 0.001)) { await drop(); log('[invoice] #' + head.hashtag + ' comes to ' + money(inv.total) + ' here and to ' + (sum ? sum.total : 'nothing') + ' at PayPal: nothing was sent to member ' + me.id);
       return { held: Sx('SayPayPalAddsThisUpToAnotherAmountThanThisSiteD02b0', "{PayPal} adds this up to another amount than this site does, so nothing was sent. Your answers are kept") }; }
-    let v = { id, number: sum.number || '', status: 'DRAFT', total, currency: inv.currency, print: inv.print, url: sum.url || '', left: money(total), due: inv.due || '', lines: all.map(l => l.id + 'x' + l.qty).join(' '), at: new Date().toISOString() };
-    const link = await keep(at, v, had ? had.link : null, null).catch(async e => { await drop(); throw e; });
+    let v = { id, number: sum.number || '', status: 'DRAFT', total, currency: inv.currency, print: inv.print, url: sum.url || '', left: money(total), due: inv.due || '', holds: all.map(l => [String(l.id), l.qty]), at: new Date().toISOString(), conn: at.by };
+    const link = await keep(at, v, had).catch(async e => { await drop(); throw e; });
     if (!link) { await drop(); throw new Error('the invoice before it changed meanwhile'); }
+    v = { ...v, link };
     try { await client.invoices.send(id); }
-    catch (e) { const now = await client.invoices.get(id).catch(() => null); if (!now || now.status === 'DRAFT') { if (now) { await drop(); await keep(at, null, link, null); } throw e; } }      // (one that went out all the same is kept as sent)
-    const now = await client.invoices.get(id).catch(() => null);
+    catch (e) { const now = await client.invoices.get(id).catch(() => null); if (!now || now.status === 'DRAFT') { if (now) { await drop(); await keep(at, null, v); } throw e; } }      // (one that went out all the same is kept as sent)
+    const now = await client.invoices.get(id).catch(() => null), made = v;
     v = { ...v, number: (now && now.number) || v.number, status: (now && now.status) || 'SENT', url: (now && now.url) || v.url, left: (now && now.due) || v.left }; if (v.status === 'DRAFT') v.status = 'SENT';
-    await keep(at, v, link, null);
+    await keep(at, v, made);
     log('[invoice] member ' + me.id + ' was sent invoice ' + id + ' through @' + conn.handle + ' for #' + head.hashtag + ': ' + inv.lines.length + ' lines, ' + inv.currency + ' ' + money(total) + (had ? ' (their earlier one, ' + had.id + ', was cancelled)' : ''));
     return { sent: shown(v, inv), to: email.replace(/^(.).*(@.*)$/, '$1…$2') };
   }
@@ -385,8 +369,8 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     if (!tree) return [];
     const out = [];
     for (const start of tree.starts) {
-      const [row] = await mench.links(q, { with: { c: 'id' }, entity_type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'l.id, l.entity_creator AS creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id + 0 DESC', 1);
-      let had = row ? read(row) : null; if (!had) continue;
+      const [row] = await kept.find(q, { who: me.id, start, root: tree.root });
+      let had = row ? row.v : null; if (!had) continue;
       if (!whole(had.status) && !over(had.status)) had = await settle(row).catch(e => { log('[invoice] the state of ' + had.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); return had; });
       if (had.status !== 'DRAFT') out.push({ intent: tree.intents.get(start).hashtag, ...shown(had, null) });
     }
@@ -395,7 +379,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // How many of each intent are on invoices that stand (one cancelled or refunded gives them back). but: an invoice about to be replaced
   async function takenOf(but = null) {
     const out = new Map();
-    for (const row of await all()) { const v = read(row); if (!v || over(v.status) || (but && v.link === but.link)) continue; for (const m of v.lines.matchAll(/(\d+)x(\d+)/g)) out.set(m[1], (out.get(m[1]) || 0) + N(m[2])); }
+    for (const { v } of await all()) if (v && !over(v.status) && !(but && v.link === but.link)) for (const [id, n] of v.holds) out.set(id, (out.get(id) || 0) + n);
     return out;
   }
 
@@ -407,7 +391,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // theirs, and every one for whoever may manage the billing (rights.js); and, for whoever has them, the sales that are closed.
   const bossOf = me => may(me, 'MayManageBilling') && !me.viaKey;
   async function theirs(me) {
-    const [every, day] = await Promise.all([all(), today()]), asked = every.map(r => ({ r, v: read(r) })).filter(x => x.v), rows = asked.filter(x => x.v.status !== 'DRAFT'), boss = bossOf(me);      // (one on its way out is nobody's yet)
+    const [every, day] = await Promise.all([all(), today()]), asked = every.map(r => ({ r, v: r.v })).filter(x => x.v), rows = asked.filter(x => x.v.status !== 'DRAFT'), boss = bossOf(me);      // (one on its way out is nobody's yet)
     const intents = new Map((rows.length ? await mench.intents(q, { id: [...new Set(rows.map(x => String(x.r.intent_in)))] }, 'id, hashtag, entity_creator AS creator, body') : []).map(p => [String(p.id), p]));
     const made = new Set((await mench.entities(q, { id: [...new Set(rows.map(x => N(x.r.creator)))], entity_creator: me.id }, 'id')).map(r => N(r.id)));
     const seen = rows.filter(x => { x.mine = N(x.r.entity_in) === N(me.id); x.p = intents.get(String(x.r.intent_in)); x.runs = boss || made.has(N(x.r.creator)) || (x.p && N(x.p.creator) === N(me.id)); x.tab = listOf(x.v, day); return x.mine || x.runs; });
@@ -454,5 +438,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     log('[invoice] member ' + me.id + ' sells #' + p.hashtag + ' again');
     return { ok: true, hashtag: p.hashtag };
   }
-  return { after, turn, samePrint, mine, waiting, told, holds, treeOf, walkOf, wayOf, invoiceOf, changed, look, list, unpaid, sellAgain, onSale, takenOf, plain, INVOICE };
+  // The invoices kept as one text each before each thing known of them was a link of its own, said so now
+  const tidy = async () => { const n = await kept.settle(q, work => together(pool, work), stateOf); if (n) log('[invoice] ' + n + (n === 1 ? ' invoice' : ' invoices') + ' kept as one text each are said link by link'); return n; };
+  return { tidy, after, turn, samePrint, mine, waiting, told, holds, treeOf, walkOf, wayOf, invoiceOf, changed, look, list, unpaid, sellAgain, onSale, takenOf, plain, INVOICE };
 };

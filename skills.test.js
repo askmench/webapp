@@ -64,6 +64,11 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     // a version that lost what the code needs is not said: the newest that has it is, and the log and the health say so
     L.intents[1].body = 'T\n\nHi you\n@10'; at.q = L.q; const L2 = world(L.intents, [{ id: 3, value: '#TestAnswer\nT\n\nHi you' }, { id: 2, value: '#TestAnswer\nT\n\nHi {{who}} again\n@10' }]);
     await S.read({ ...L2, log: l => logs.push(l) }); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana again'); assert.ok(S.health().troubles.length === 1 && logs.some(l => /TestAnswer is read as it was/.test(l)));
+    // ...with whom its lines stood for then, though the words of today name one of them alone
+    const lines = S.reads({ TestLines: { kinds: ['a home has', 'a guest has'] } }); L.intents.push({ id: 103, hashtag: 'TestLines', creator: 1, body: 'T\n\na home has @70: title\n@10\n@11' });
+    const L3 = world(L.intents, [{ id: 5, value: '#TestLines\nT\n\na home has @70: title' }, { id: 4, value: '#TestLines\nT\n\na home has @70: title\na guest has @71: city' }]), whom = [{ id: 70, handle: '70', name: 'Title', born: 'PMSTitle' }, { id: 71, handle: '71', name: 'City', born: 'PMSCity' }];
+    await S.read({ ...L3, q: async (sql, args) => (/JOIN mench\.active_entities u ON u\.id = l\.entity_in/.test(sql) ? whom.slice(0, 1) : /FROM mench\.active_entities u/.test(sql) && args[0].includes(71) ? whom.filter(u => args[0].includes(u.id)) : L3.q(sql, args)) });
+    assert.deepStrictEqual(lines.entities('TestLines').map(l => [l.words, l.born]), [['title', 'PMSTitle'], ['city', 'PMSCity']]); S.declared.delete('testlines'); L.intents.pop();
     // one that is declared after the start, such as an action of a connector that is opened later, is read at once
     L.intents.push({ id: 102, hashtag: 'LateAction', creator: 1, body: 'T\n\nMail it.\nto: whom\n@10\n@11' }); S.actions([{ is: 'LateAction', takes: ['to'] }]); assert.ok(!say.has('LateAction')); await new Promise(r => setTimeout(r, 20)); assert.ok(say.has('LateAction'));
     const line = raw => ({ raw, structural: /^[@#]/.test(raw) });

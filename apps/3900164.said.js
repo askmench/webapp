@@ -55,7 +55,7 @@
 const crypto = require('crypto');
 const mench = require('../interactions'), Mench = require('../engine/mench.js'), born = require('../born'), lanes = require('./3900164.lanes'), outbound = require('../outbound'), M = require('./3900164.pmsmodel');
 const Sx = require('../say');
-const { PmsError } = require('./43017'), { INCLUDE } = require('../ids'), { means, come } = require('../theirwords'), { made } = require('../memory');
+const { PmsError } = require('./43017'), { INCLUDE, INTENT } = require('../ids'), { means, come } = require('../theirwords'), { made } = require('../memory');
 const N = Number, LETTERS = 4000, ANSWER = 32 * 1024 * 1024;      // how long a key may be: some are a whole text of their own (a JWT). And how large an answer
 const MOST = require('../numbers')({ pages: 'PagesOfADescribedList', values: 'ValuesAskedForAtOnce', each: 'ThingsAListIsAskedForOneAtATime', rows: 'RowsOfADescribedList', every: 'MinutesBetweenReadingsOfAList', minute: 'RequestsAMinuteToADescribedApp' });
 const PARTS = { connectorspeaksto: 'app', connectorsaidat: 'page', connectoraddress: 'address', connectorheader: 'header', connectorkey: 'key', connectortoken: 'token', connectorsignin: 'signin', connectorkeybegins: 'begins', connectorquestion: 'question', connectortry: 'tries', connectorasks: 'asks', connectoreach: 'each', connectoraminute: 'minute', connectorlist: 'list', connectorrows: 'rows', connectorrowid: 'id',
@@ -398,6 +398,14 @@ module.exports = ({ q, home, approvers, programs = () => [], base = '', log = ()
     const by = new Map(rows.flatMap(r => [[String(r.id), r], [r.handle.toLowerCase(), r]]).map(([k, r]) => [k, { id: N(r.id), born: String(r.born).toLowerCase() }])); for (const [h, id] of Object.entries(old)) by.set(h, { id: N(id), born: h });
     return n => by.get(String(n).toLowerCase()) || null;
   }
+  // The newest version of a description that can work, where the one of today cannot, such as while a server of yesterday reads words it does not know yet (as skills.js reads a skill). Only by a hand that counts
+  async function before(r, app, may) {
+    for (const v of await mench.interactions(q, { intent_in: N(r.id), entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, id: { under: N(r.version) } }, 'id, value, entity_creator AS hand', 'id DESC', 20)) {
+      if (!may.has(N(v.hand))) continue; const body = String(v.value).split('\n').slice(1).join('\n'), d = read(body, await whoIn(body)); if (d.app === app && !d.wrong.length) return { d, body };
+    }
+    return null;
+  }
+  const odd = new Map();      // what is wrong with one, said in the log once
   // Every connector described on Mench: the app's number → its description, with the intent it stands in. The newest counts where an app has several
   async function look() {
     const at = N(await born.idOf(q, 'ConnectorSpeaksTo')); if (!at) return { stamp: '', by: new Map() };
@@ -407,8 +415,9 @@ module.exports = ({ q, home, approvers, programs = () => [], base = '', log = ()
     for (const r of rows) {
       if (!may.has(N(r.creator)) || !may.has(N(r.hand))) continue;
       const d = read(r.body, await whoIn(r.body)); if (!d.app || by.has(d.app)) continue;
-      if (d.wrong.length) { log('[pms] #' + r.hashtag + ' describes a connector that cannot work: ' + d.wrong[0]); continue; }
-      by.set(d.app, { ...d, intent: N(r.id), hashtag: r.hashtag, body: r.body });
+      const why = d.wrong[0] || '', as = why ? await before(r, d.app, may) : { d, body: r.body };
+      if (why && odd.get(N(r.id)) !== why) log('[pms] #' + r.hashtag + ' describes a connector that cannot work: ' + why + (as ? '. It is read as it was before its last change' : '')); odd.set(N(r.id), why);
+      if (as) by.set(d.app, { ...as.d, intent: N(r.id), hashtag: r.hashtag, body: as.body });
     }
     return { stamp: rows.map(r => r.version).join('.') + '/' + [...by.keys()].join('.'), by };
   }

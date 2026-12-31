@@ -39,6 +39,7 @@ async function written(q) {
   const asked = await intent(ada, '#GOESAsked\nGOES a question'); await add(ada, only, { pi: asked, ui: ada });
   const answer = await intent(claude, '#GOESAnswer\nGOES an answer'), idea = await intent(claude, '#GOESIdea\nGOES an idea'), shared = await intent(claude, '#STAYSIdea\nSTAYS an idea ben has too'), drawn = await file(claude, 'd', 'GOES');
   await add(claude, answers, { pi: answer, po: asked }); await add(claude, only, { pi: answer, ui: ada }); await add(claude, leads, { pi: answer, po: idea }); await add(claude, leads, { pi: answer, po: shared }); await add(claude, said, { pi: answer, ui: drawn });
+  await add(claude, ID.LISTED_INTENT, { uo: L.DataFiles, ui: ada, pi: answer, num: 1, v: 'GOES what it proposed to her' }); await add(ada, ID.LISTED_INTENT, { uo: L.DataFiles, ui: ada, pi: answer, num: 1, v: 'GOES her yes' }); await add(ben, ID.LISTED_INTENT, { uo: L.DataFiles, ui: ben, pi: open, v: 'BENS of hers' });
 
   // for the space she is in, and what was signed and paid
   const work = await intent(ada, '#GOESWork\nGOES for the space'); await add(ada, only, { pi: work, ui: team }); await add(ada, said, { pi: work, ui: atWork, v: 'GOES' });
