@@ -292,15 +292,15 @@ function stub(c, routes) {
     assert.deepStrictEqual(g.hooks.route({ event: cal, calendar: [{ listingId: 'l1', date: '2027-01-02' }, { listingId: 'l1', date: '2027-01-03' }, { listingId: 'l2', date: '2027-01-02' }] }), [{ born: 'PMSBlocks', id: 'l1', wait: 20000 }, { born: 'PMSBlocks', id: 'l2', wait: 20000 }]);
   });
 
-  await test('reading every conversation goes on where the server before it was, and one it had read and not written is read again', async () => {
-    const c = clock(), handover = require('./6172865.handover'), born$ = new Date(c.now() - 864e5).toISOString(), pages = { '': ['c1', 'c2'], two: ['c3', 'c4'], three: [] };
+  await test('an import of the conversations that a restart cut short goes on with what Mench does not hold yet, and what changed since it began', async () => {
+    const c = clock(), born$ = new Date(c.now() - 864e5).toISOString(), pages = { '': ['c1', 'c2'], two: ['c3', 'c4'], three: [] };
     const s = stub(c, call => { const m = /^\/v1\/communication\/conversations(?:\/(\w+)\/posts)?$/.exec(call.path); if (!m) return null; if (m[1]) return answer(200, { data: { posts: call.query.cursorAfter ? [] : [{ _id: 'm-' + m[1], createdAt: born$, body: 'Hello', sentBy: 'guest' }], cursor: {} } });
       const at = call.query.cursorAfter || ''; return answer(200, { data: { conversations: pages[at].map(id => ({ _id: id, createdAt: born$, meta: { guest: { _id: 'g', fullName: 'Ana' } } })), cursor: { after: at === '' ? 'two' : at === 'two' ? 'three' : '' } } }); });
-    const ctx = { account: { id: 'a1' }, known: async () => 'same' }, server = () => { const g = guesty({ fetch: s.fetch, ...c }); return { talks: g.kinds.find(k => k.born === 'Conversations'), cl: g.open({ lane: 'l' + Math.random(), token: 'T' }) }; }, posts = () => s.calls.filter(x => /posts$/.test(x.path)).map(x => x.path.split('/')[4]);
-    const a = server(); let n = 0; for await (const rows of a.talks.pull(a.cl, ctx)) { assert.strictEqual(rows.length, 2); if (++n === 2) break; }      // the second page was read, and its server ends before it is written
-    assert.deepStrictEqual([...new Set(posts())], ['c1', 'c2', 'c3', 'c4']); const was = JSON.parse(JSON.stringify(handover.give())); s.calls.length = 0;
-    const b = server(); handover.take(was); for await (const rows of b.talks.pull(b.cl, ctx)) assert.ok(rows.length); assert.deepStrictEqual([...new Set(posts())], ['c3', 'c4'], 'the first two were read and written by the server before');
-    s.calls.length = 0; for await (const rows of b.talks.pull(b.cl, ctx)) assert.ok(rows.every(r => r.unchanged)); assert.deepStrictEqual(posts(), []);
+    const held = new Set(), ctx = { account: { id: 'a1' }, known: async (born, id) => (held.has(id) ? 'same' : 'new') }, server = () => { const g = guesty({ fetch: s.fetch, ...c }); return { talks: g.kinds.find(k => k.born === 'Conversations'), cl: g.open({ lane: 'l' + Math.random(), token: 'T' }) }; }, posts = () => s.calls.filter(x => /posts$/.test(x.path)).map(x => x.path.split('/')[4]);
+    const a = server(), began = c.now(); let n = 0; for await (const rows of a.talks.pull(a.cl, ctx)) { assert.strictEqual(rows.length, 2); if (++n === 2) break; for (const r of rows) held.add(r._id); }      // the second page was read, and its server ends before it is written
+    assert.deepStrictEqual([...new Set(posts())], ['c1', 'c2', 'c3', 'c4']); s.calls.length = 0;
+    const b = server(), again = { ...ctx, began }; for await (const rows of b.talks.pull(b.cl, again)) for (const r of rows) held.add(r._id); assert.deepStrictEqual([...new Set(posts())], ['c3', 'c4'], 'the first two were read and written by the server before');
+    s.calls.length = 0; for await (const rows of b.talks.pull(b.cl, again)) assert.ok(rows.every(r => r.unchanged)); assert.deepStrictEqual(posts(), []);
   });
   await test('what changed since a moment is asked for in a few small requests, the oldest change first, and said to be unknown where Guesty names no times', async () => {
     const c = clock(), since = '2026-12-27T10:00:00.000Z', at = m => '2026-12-27T10:' + String(m).padStart(2, '0') + ':00.000Z';

@@ -13,7 +13,7 @@
 //                request to one account goes through one lane here: one a second (half the minute's limit), two at once
 //                at most, slower when Guesty says little is left, and still for as long as Guesty says after a 429.
 'use strict';
-const lanes = require('./3900164.lanes'), handover = require('./6172865.handover');
+const lanes = require('./3900164.lanes');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { AIRBNB, BOOKING, VRBO } = require('../ids'), M = require('./3900164.pmsmodel');
@@ -449,21 +449,21 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   // Every conversation with its messages. Guesty gives those one conversation at a time, so they are asked for only where something may be
   // missing: Mench does not hold the conversation, or Guesty says it changed since all of them were last read whole and compared
-  // (`ctx.proven`; two weeks back where nothing says when), and it was not asked for since that change. (To ask for each that is unread
-  // there took thirteen thousand requests, most of a day.) Where its list names no times: those still in play (convLive), once in twenty
-  // hours. (A message that is sent now comes by itself: Guesty calls.) When each was asked for is handed to the next server, and it goes on
-  // from there: a reading of them all can take longer than a server runs
-  const asked = handover.map('conversations', new Map()), TWO_WEEKS = 14 * 864e5;
+  // (`ctx.proven`), and it was not asked for since that change. Where none of it was read whole yet: since this import began (`ctx.began`), when
+  // a restart cut it short and what Mench holds is its own; else two weeks back. (To ask for each that is unread there took thirteen
+  // thousand requests, most of a day.) Where its list names no times: those still in play (convLive), once in twenty hours. (A message that
+  // is sent now comes by itself: Guesty calls)
+  const asked = new Map(), TWO_WEEKS = 14 * 864e5;
   async function* allConversations(c, ctx) {
     for (const [key, at] of asked) if (at < now() - TWO_WEEKS) asked.delete(key);
-    const held = ctx && ctx.known, account = ctx && ctx.account ? ctx.account.id : '', from = new Date(((held && ctx.proven && ctx.proven('Conversations')) || now() - TWO_WEEKS) - 300000).toISOString();
+    const held = ctx && ctx.known, account = ctx && ctx.account ? ctx.account.id : '', from = new Date(((held && ((ctx.proven && ctx.proven('Conversations')) || ctx.began)) || now() - TWO_WEEKS) - 300000).toISOString();
     const told = held ? changedSince(await talksSince(c, from), from, v => ({ id: text(v._id) })) : null, moved = told && new Map(told.map(x => [x.id, new Date(x.at).getTime()]));
     for await (const page of c.cursor('/communication/conversations', {}, { size: 100, list: d => d.conversations || [] })) {
       const rows = [], read = [];
       for (const cv of page.rows) {
         if (!cv || !cv._id) continue;
         const key = account + ':' + cv._id, before = asked.get(key) || 0, t = now();
-        if (held && await ctx.known('Conversations', cv._id) !== 'new' && !(moved ? moved.get(String(cv._id)) > before - 2000 : convLive(cv, t) && before < t - 20 * 36e5)) { rows.push({ _id: cv._id, unchanged: true }); continue; }
+        if (held && await ctx.known('Conversations', cv._id) !== 'new' && !(moved ? moved.get(String(cv._id)) > before - 2000 : !ctx.began && convLive(cv, t) && before < t - 20 * 36e5)) { rows.push({ _id: cv._id, unchanged: true }); continue; }
         try { cv.posts = await messagesOf(c, cv._id); }
         catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }      // Guesty answers 404 for a conversation with no message
         read.push([key, t]); rows.push(cv);

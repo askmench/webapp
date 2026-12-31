@@ -218,7 +218,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await mench.entities(q, { named: lost, by: '1' }, 'lower(handle) AS h, min(id) AS id')) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
-    return { field, choice, kind, extra, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), done: id('PMSConversationDone'), tie: new Map(M.TIES.map(k => [k, id(k)])), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
+    return { field, choice, kind, extra, connections: id('PMSConnections'), done: id('PMSConversationDone'), tie: new Map(M.TIES.map(k => [k, id(k)])), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
   }
 
   /* ---------- writing ---------- */
@@ -1580,32 +1580,6 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return { rows, more: got.length > ROWS.texts };
   }
 
-  /* ---------- what is kept on the connection: the import under way, and what each one brought ---------- */
-  const keptOf = async (connId, field) => {
-    const [l] = await mench.links(q, { entity_in: field, entity_out: connId, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_creator AS creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time', 'l.id + 0 DESC', 1);
-    if (!l) return null;
-    try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(l.value) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
-  };
-  // The mark of an import under way: { site, kinds, tries, by }. Written by the member who started it, replaced as it is taken up again.
-  async function mark(site, by, connId, data) {
-    const at = await ids();
-    await write(async run => {
-      for (const l of await mench.links(run, { entity_in: at.running, entity_out: connId, entity_type: INCLUDE, alone: true }, 'id', 'id')) await addMany(run, site, by, [gone(N(l.id))]);
-      if (data) await addMany(run, site, by, [link(at.running, connId, (JSON.stringify(data)))]);
-    });
-  }
-  const marked = async connId => keptOf(connId, (await ids()).running);
-  async function marks() {
-    const at = await ids();
-    if (!at.running) return [];
-    return (await mench.links(q, { entity_in: at.running, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id));
-  }
-  // What an import brought, kept on the connection, written as the connection.
-  async function report(site, connId, data) {
-    const at = await ids();
-    await write(run => addMany(run, site, connId, [link(at.reports, connId, (JSON.stringify(data).slice(0, KEEPS.value)))]));
-  }
-  const lastReport = async connId => { const at = await ids(); return at.reports ? keptOf(connId, at.reports) : null; };
   // The options of the update schedule, as Mench names them: [{ id, born, handle, name, cover, every: milliseconds }]. Each stands for so many hours, the number of its link (HOURS)
   async function schedules() {
     const at = await ids(), field = at.choice.get('UpdateSchedule');
@@ -1635,7 +1609,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.active_links m WHERE m.entity_in = $2 AND m.entity_type = $4 AND m.entity_creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
     return N(r && r.n) || 0;
   }
-  return { idsHeld, fieldsHeld, optionsHeld, valuesHeld, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
+  return { idsHeld, fieldsHeld, optionsHeld, valuesHeld, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
     onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;

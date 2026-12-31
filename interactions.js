@@ -34,6 +34,10 @@
      mench.write(run, site, by, type, { entity_in, entity_out, intent_in, intent_out, num, value, replaces })       → the id of the interaction
      mench.writeAll(run, site, by, [{ type, … }, …])       → their ids
      mench.takeBack(run, site, by, id | [ids])       → how many links, entities or intents stand no more
+     mench.facts(run, site, by, [{ type, entity_in, entity_out, intent_in, intent_out, num, value }, …])       → how many interactions that took. Facts, each a
+                link of its own, as they are from now on: one that stands already is left alone (with `anew: true` it is written again, for the time it is said at),
+                another value or number takes the place of the one before, and one with `off: true` is said no more. A fact is known by its type and what it ties; `{ num: true }`
+                last where its number is a second entity, so that one stands for each
      mench.entityOf({ handle, cover, name, bio })       → the value of an interaction that writes an entity */
 const { REMOVAL } = require('./ids');
 const SOME = Symbol('something'), NONE = Symbol('nothing');
@@ -94,9 +98,23 @@ async function takeBack(run, site, by, ids) {
   else if (all.length) await run(`SELECT count(mench.append($1, $2, ${REMOVAL}, p_replaces => x.id)) AS n FROM (SELECT unnest($3::bigint[]) AS id ORDER BY 1) x`, [site, by, all]);
   return all.length;
 }
+const ENDS = ['entity_in', 'entity_out', 'intent_in', 'intent_out'];
+/** @param {Mench.Query} run @param {Mench.Id} site @param {Mench.Id} by @param {(Says & { type: Mench.Id, off?: boolean, anew?: boolean })[]} list @param {{ num?: boolean }} [known] @returns {Promise<number>} */
+async function facts(run, site, by, list, { num = false } = {}) {
+  if (!list.length) return 0;
+  const n = /** @param {any} v */ v => Number(v) || 0, text = /** @param {any} v */ v => String(v ?? ''), of = /** @param {any} c */ c => [c.type, ...ENDS.map(k => c[k]), num ? c.num : 0].map(n).join(), where = /** @type {Record<string, any>} */ ({ entity_type: [...new Set(list.map(c => n(c.type)))] });
+  for (const k of ENDS) { const ids = [...new Set(list.map(c => n(/** @type {any} */ (c)[k])))]; if (!ids.some(Boolean)) where[k] = NONE; else if (ids.every(Boolean)) where[k] = ids; }
+  const stands = /** @type {Map<string, any[]>} */ (new Map()), gone = /** @type {number[]} */ ([]), now = /** @type {any[]} */ ([]);
+  for (const l of await read('l')(run, where, 'l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value', 'l.id')) stands.set(of(l), [...(stands.get(of(l)) || []), l]);
+  for (const { off, anew, ...c } of list) {
+    const had = stands.get(of(c)) || [], last = had.pop(); stands.delete(of(c)); gone.push(...had.map(l => n(l.id)));      // (of two that say the same the newest stands)
+    if (off) { if (last) gone.push(n(last.id)); } else if (anew || !last || text(last.value) !== text(c.value) || n(last.num) !== n(c.num)) now.push({ ...c, ...(last ? { replaces: n(last.id) } : {}) });
+  }
+  await takeBack(run, site, by, gone); await writeAll(run, site, by, now); return gone.length + now.length;
+}
 // An entity is read line by line: its handle, its picture, its name, and all that follows is its description
 const line = /** @param {any} t */ t => String(t ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
 /** @param {{ handle: string, cover?: any, name?: any, bio?: any }} u */
 const entityOf = ({ handle, cover, name, bio }) => '@' + line(handle).replace(/^@/, '') + '\n' + line(cover) + '\n' + line(name) + (String(bio ?? '').trim() ? '\n' + String(bio).replace(/\r/g, '').trim() : '');
 
-module.exports = { entities: read('u'), intents: read('p'), links: read('l'), interactions: read('c'), asked, SOME, NONE, write, writeAll, takeBack, entityOf };
+module.exports = { entities: read('u'), intents: read('p'), links: read('l'), interactions: read('c'), asked, SOME, NONE, write, writeAll, takeBack, facts, entityOf };

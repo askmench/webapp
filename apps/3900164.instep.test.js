@@ -3,10 +3,10 @@
 'use strict';
 const assert = require('assert');
 const { fits, writes } = require('../tools/standin');
-const { PmsError } = require('./43017'), instepOf = require('./3900164.instep'), sides = require('./3900164.both'), Changes = require('./3900164.changes');
+const { PmsError } = require('./43017'), instepOf = require('./3900164.instep'), doingOf = require('./3900164.doing'), sides = require('./3900164.both'), Changes = require('./3900164.changes');
 const { INCLUDE, REMOVAL, NEXT, CHOOSE, LISTED_INTENT: LISTED } = require('../ids'), mench = require('../interactions');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n' + (e && e.stack)); process.exitCode = 1; } };
-const MINUTE = 60000, T0 = Date.parse('2026-12-27T18:00:00Z'), PROOFS = 70, KIND = { Reservations: 301, Listings: 302 }, at = { pmsproofs: PROOFS };
+const MINUTE = 60000, T0 = Date.parse('2026-12-27T18:00:00Z'), PROOFS = 70, KIND = { Reservations: 301, Listings: 302, PMSTasks: 303 }, at = { pmsproofs: PROOFS, recordsread: 71, recordsnew: 72, recordsputright: 73, recordsnotwritten: 74, recordsgone: 75, recordsleftout: 76 }, BOTH = Object.keys(KIND);
 
 // a connection to an app that says what changed as `says` gives it, and a Mench of links and interactions
 function stand({ says = {}, wrote = T0 - 5 * MINUTE, faster = 1 } = {}) {
@@ -18,9 +18,10 @@ function stand({ says = {}, wrote = T0 - 5 * MINUTE, faster = 1 } = {}) {
   };
   const looks = Object.fromEntries(Object.keys(says).map(b => [b, async (app, since) => { w.asked.push(b + ' ' + since.slice(11, 16)); const x = says[b]; if (x instanceof Error) throw x; return typeof x === 'function' ? x(since) : x; }]));
   const adapter = { looks }, conn = { id: 7, site: 2738, pms: { handle: 'Guesty', name: 'Guesty', adapter } }, reads = Object.keys(KIND).map(born => ({ born }));
-  const s = instepOf({ q, write: f => f(q), add: (run, site, by, type, c) => mench.write(run, site.id, by, type, c), engine: { ids: async () => ({ kind: new Map(Object.entries(KIND)) }) }, kinds: async () => reads, client: async () => ({}), ours: () => false, faster,
+  const doing = doingOf({ q, write: f => f(q), kinds: async () => new Map(Object.entries(KIND)), now: () => w.t });
+  const s = instepOf({ q, doing, kinds: async () => reads, client: async () => ({}), ours: () => false, faster,
     read: (id, born, of, hint, event, more) => w.read.push([born, of, more.raw ? 'whole' : ''].filter(Boolean).join(' ')), soon: (id, item, wait) => w.soon.push(item.born + ' ' + item.id + ' in ' + wait / 1000 + ' s'), waits: (id, born, of) => w.line.has(born + of), log: l => w.said.push(l), now: () => w.t });
-  return Object.assign(w, { s, conn, adapter, reads, look: () => s.look(at, conn, { id: 1 }, reads) });
+  return Object.assign(w, { s, doing, conn, adapter, reads, look: () => s.look(at, conn, { id: 1 }, reads) });
 }
 const min = m => new Date(T0 + m * MINUTE).toISOString();
 
@@ -48,8 +49,8 @@ const min = m => new Date(T0 + m * MINUTE).toISOString();
     let down = null; const v = stand({ says: { Reservations: () => { if (down) throw down; return []; } } }); await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true); assert.strictEqual(v.s.looksAt(7, v.adapter, 'PMSTasks'), false);
     down = new PmsError('Guesty does not answer', { kind: 'network' }); for (let i = 0; i < 14; i++) { v.t += MINUTE; await v.look(); } assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true, 'a quarter of an hour is not over');
     assert.strictEqual(v.said.filter(l => /could not be asked for/.test(l)).length, 1, 'the same trouble is said once'); v.t += 2 * MINUTE; await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), false);
-    assert.strictEqual((await v.s.says(at, v.conn)).look.why, 'Guesty does not answer'); down = null; v.t += MINUTE; await v.look(); assert.deepStrictEqual([v.s.looksAt(7, v.adapter, 'Reservations'), (await v.s.says(at, v.conn)).look.why], [true, undefined]);
-    down = new PmsError('Guesty answered 500', { kind: 'error', status: 500 }); v.t += MINUTE; await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true, 'a fault of the app for a moment changes nothing'); assert.strictEqual((await v.s.says(at, v.conn)).look.why, undefined);
+    assert.strictEqual((await v.s.says(at, v.conn, BOTH)).look.why, 'Guesty does not answer'); down = null; v.t += MINUTE; await v.look(); assert.deepStrictEqual([v.s.looksAt(7, v.adapter, 'Reservations'), (await v.s.says(at, v.conn, BOTH)).look.why], [true, undefined]);
+    down = new PmsError('Guesty answered 500', { kind: 'error', status: 500 }); v.t += MINUTE; await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true, 'a fault of the app for a moment changes nothing'); assert.strictEqual((await v.s.says(at, v.conn, BOTH)).look.why, undefined);
     down = new Error('a fault of ours'); v.t += MINUTE; await assert.rejects(v.look(), /a fault of ours/);
   });
   await test('until the first look since a start has come back, the clock leaves alone what is looked for', async () => {
@@ -70,13 +71,13 @@ const min = m => new Date(T0 + m * MINUTE).toISOString();
     const w = stand({ says: { Reservations: [], Listings: [] } }); await w.look(); assert.strictEqual(await w.s.due(at, w.conn, w.reads), null, 'not before the server has run for a while');
     w.t += 21 * MINUTE; assert.strictEqual(await w.s.due(at, w.conn, w.reads), null, 'nor for a kind the last looks did not go through for'); await w.look(); const first = await w.s.due(at, w.conn, w.reads); assert.strictEqual(first.born, 'Reservations');
     w.s.trying(w.conn, 'Reservations'); assert.strictEqual((await w.s.due(at, w.conn, w.reads)).born, 'Listings', 'one cut short is not begun again at once');
-    await w.s.proved(at, w.conn, { born: 'Reservations', read: 1200, past: 200, made: 1, changed: 3, matched: 0 }, w.t); assert.deepStrictEqual(w.links.map(l => [l.entity_in, l.entity_out, l.num, l.value, l.creator, l.type]), [[PROOFS, 7, 301, '1000 read, 4 put right, ' + new Date(w.t).toISOString(), 7, INCLUDE]]);
-    await w.s.proved(at, w.conn, { born: 'Listings', read: 160, made: 0, changed: 0, matched: 0 }, w.t); const says = await w.s.says(at, w.conn); assert.deepStrictEqual(says.proof, { at: new Date(w.t).toISOString(), read: 1160, put: 4 }); assert.ok(/160 Listings .* and none differed/.test(w.said.pop()));
+    const said = num => w.links.filter(l => l.num === num).map(l => [l.entity_in, l.value]).sort((a, b) => a[0] - b[0]), row = (born, read, more = {}) => ({ born, read, made: 0, changed: 0, matched: 0, failed: 0, gone: 0, left: 0, ...more });
+    await w.s.proved(at, w.conn, row('Reservations', 1200, { past: 200, made: 1, changed: 3 }), w.t); assert.deepStrictEqual(said(301), [[PROOFS, new Date(w.t).toISOString()], [71, '1000'], [72, '1'], [73, '3']]); assert.ok(w.links.every(l => l.entity_out === 7 && l.creator === 7 && l.type === INCLUDE));
+    await w.s.proved(at, w.conn, row('Listings', 160), w.t); const says = await w.s.says(at, w.conn, BOTH); assert.deepStrictEqual(says.proof, { at: new Date(w.t).toISOString(), read: 1160, put: 4 }); assert.ok(/160 Listings .* and none differed/.test(w.said.pop())); assert.strictEqual((await w.s.says(at, w.conn, ['Listings'])).proof.read, 160, 'of what it reads today');
     assert.strictEqual(await w.s.due(at, w.conn, w.reads), null); w.t += 24 * 60 * MINUTE + MINUTE; await w.look(); assert.strictEqual((await w.s.due(at, w.conn, w.reads)).born, 'Reservations');
-    await w.s.proved(at, w.conn, { born: 'Reservations', read: 1001, made: 0, changed: 0, matched: 0 }, w.t); assert.deepStrictEqual(w.links.map(l => l.value.replace(/, \d{4}-.*/, '')).sort(), ['1001 read, 0 put right', '160 read, 0 put right'], 'the new proof takes the place of the last');
+    const n = w.ids; await w.s.proved(at, w.conn, row('Reservations', 1000), w.t); assert.deepStrictEqual(said(301), [[PROOFS, new Date(w.t).toISOString()], [71, '1000']], 'the new proof takes the place of the last'); assert.strictEqual(w.ids - n, 3, 'and what it says as before is not written again');
     assert.strictEqual(w.s.readSince(7, 'Reservations', 'any', w.t - 5000), true, 'and whatever changed before it began was in it');
-    const begun = w.t - 40 * MINUTE; await w.s.proved(at, w.conn, { born: 'Reservations', read: 5, made: 0, changed: 0, matched: 0 }, begun); const next = stand(); next.links = [...w.links.filter(l => l.num === 301), { ...w.links.find(l => l.num === 302), value: '160 read, 0 put right' }];
-    const had = await next.s.provenOf(at, 7); assert.deepStrictEqual([had.get('Reservations').from, had.get('Reservations').read, had.get('Listings').from, had.get('Listings').read], [begun, 5, 0, 160], 'a new server knows when the last reading began, where that is said');
+    w.said.length = 0; await w.s.proved(at, w.conn, row('PMSTasks', 5), w.t); assert.deepStrictEqual([w.said, said(303).map(x => x[1]).pop()], [[], '5'], 'a kind that is read on its clock is kept as well');
   });
 
   await test('what is read on the clock does not wait for a proof, nor a proof for it, and there are never more than two at once', () => {

@@ -1,5 +1,7 @@
 {
   "DaysAConnectionIsKeptByNobody": 14,
+  "LargestCallOfAConnectionInMB": 10,
+  "MinutesBetweenCountsOfCalls": 60,
   "MinutesUntilTroubleIsTold": 10,
   "HoursUntilAnAppAwayIsTold": 24,
   "SignInsBegunAnHour": 60,
