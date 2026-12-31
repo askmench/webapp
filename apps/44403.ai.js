@@ -217,7 +217,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
       if (!ag && made.length && d.asking.length && followUps) { const [r] = await mench.links(q, { intent_in: [...d.asking, ...await wholesOf(d.asking, true)], entity_in: made.map(a => a.id), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.entity_in', 'l.id', 1); ag = r ? made.find(a => a.id === N(r.entity_in)) || null : null; }
       if (ag) { const dv = await agentDoer(me, ag).catch(() => null);
         if (!refs.includes(ag.id) || replied.length) drop();
-        if (dv) { add(dv.app.id, dv.model || LATEST, 'agent'); agent = ag; }
+        if (dv) { add(dv.app.id, dv.model || LATEST, 'agent'); agent = dv.spaces ? { ...ag, spaces: dv.spaces } : ag; }
         else say(ag.handle, Sx('SayHasNoModelToAnswerWithConnectAnAIModelWithYo8qdr', "@{} has no {model} to answer with: connect {an AI model} with your own key first", ag.handle)); }
       // a command with no AI beside it: the writer's Default AI, as wakeApps has it
       if (!ag && !want.size && commands.alone(all, d.mentions)) { const others = [...d.mentions, ...replied].filter(id => !all.some(a => a.id === id));

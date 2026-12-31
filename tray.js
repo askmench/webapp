@@ -75,9 +75,16 @@ module.exports = {
     { handle: 'LeadsInOneList', name: 'Leads in One List', cover: 'far fa-hashtag', under: [['HospitalityLimits', 122, '5000']], named: 'Leads', bio: 'How many {leads} a list may hold that is brought into {People}.' },
     { handle: 'LeadsAddedAnHour', name: 'Leads Added an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 123, '6000']], named: 'Leads', bio: 'How many {leads} one {member} may add in an hour, one by one or from a list.' },
     { handle: 'LargestListInMB', name: 'Largest List in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 124, '10']], bio: 'How large a file may be that a list is read from.' },
+    // the agent of a site, which welcomes whoever logs in there for the first time (apps/7694826.greet.js)
+    { handle: 'AgentThatWelcomes', name: '{Agent} that welcomes', cover: 'far fa-hand-wave', under: [[ID.DATA_SINGLE], [ID.FORM_SETTINGS], ['WebsiteSettings', 4]], bio: 'The {agent} that speaks first on {a site}. Whoever logs in there for the first time finds {a message} of it in {Messages}, which says what it can do for them. {A site} that chose none welcomes nobody. Place another {agent} here, and any {site} can choose it.' },
+    { handle: 'FirstWordsOfAnAgent', name: 'First words of an agent', cover: 'far fa-message-smile', under: [['ContextEnds', 34]], bio: 'What {an agent} says to somebody who logs in for the first time on {a site} it welcomes: {an intent} that references this and that {agent}, each alone on a line. What stands in double braces is filled in for whoever reads it. No {AI model} writes it, so it costs nothing.' },
+    { handle: 'WhenSomebodyComesIn', name: 'Somebody Comes In', cover: 'far fa-door-open', under: [['WhatAChangeSetsOff', 19]], bio: 'Somebody who is logged in opened a page of {a site}, and its {agent} never wrote to them.' },
+    { handle: 'WelcomeWhoComesIn', name: 'Welcome Whoever Comes In', cover: 'far fa-hand-wave', under: [['WhenSomebodyComesIn', 1]], bio: 'The {agent} that the {site} chose writes to them in {Messages}, once.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
-  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4]],
+  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
+    // Genie welcomes on talktogenie.ai and superhost.management
+    ['AgentThatWelcomes', 'GenieAgent', 1], ['GenieAgent', 3585139], ['GenieAgent', 43210]],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
@@ -87,9 +94,125 @@ module.exports = {
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
     { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' },
-    { intent: 'KnowEveryGuestAndOwner', was: 'and to whoever wrote them down.', now: 'and to whoever wrote them down.\n- {Leads} holds whoever you would like as a teammate, {a home owner} or {a guest} next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The {spaces} you keep them to read them, and nobody else.' }
+    { intent: 'KnowEveryGuestAndOwner', was: 'and to whoever wrote them down.', now: 'and to whoever wrote them down.\n- {Leads} holds whoever you would like as a teammate, {a home owner} or {a guest} next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The {spaces} you keep them to read them, and nobody else.' },
+    // an agent everybody may ask is told who asks it; what somebody is paid it may tell them; and it finds the agent it needs in a group
+    { intent: 'AnswerAsAnAgent', by: '', was: '- Your own {intents} say how you do your work.', now: '- @{{member}} writes to you.{{if runs}} They run {{runs}}.{{end}}{{if works in}} They are in {{works in}}, which somebody else runs.{{end}} Speak to them as who they are there, in the language they write in.\n- Your own {intents} say how you do your work.' },
+    { intent: 'AnswerAsAnAgent', by: '', was: 'What somebody is paid you tell to nobody but whoever pays them.', now: 'What somebody is paid you tell to them and to whoever pays them, and to nobody else.' },
+    { intent: 'AnswerAsAnAgent', by: '', was: 'connects it in {Apps}.', now: 'connects it in {Apps}{{if works in}}, or whoever runs the {space} they are in{{end}}.' },
+    { intent: 'AskAnotherAgent', by: '', was: 'and any other whose handle you know.', now: 'and any other whose handle you know. Where one of them names a group of {agents}, look up first which one of the group does it.' },
+    { intent: 'SeeWhatPeopleArePaid', by: '', was: 'What a single person earns is not told:', now: 'Whoever runs none is told their own, and so is whoever asks for it: the days, each {task} and what it paid, what was paid back and what was taken off, and what all of it came to. What anybody else earns is not told:' },
+    { intent: 'SeeWhatPeopleArePaid', by: '', was: 'done: true for the periods that are paid', now: 'done: true for the periods that are paid\nmine: true for what this {member} was paid themselves' },
+    // Genie speaks with everybody of a hospitality business, and not with whoever runs it alone
+    { handle: 'GenieAgent', was: 'Answers your {guests} and looks after everything else of a rental, a hotel or a motel, with the other agents behind it.', now: 'Knows the homes, the stays, the work and the money of a rental, a hotel or a motel. Ask it anything: it looks it up and proposes what to do, with the other {agents} behind it.' },
+    { intent: 'RunAHospitalityBusinessWithGenie', by: '', was: 'You are the agent a hospitality operator talks to first. They may run one home or two hundred, a hotel, a motel, a hostel or a campground, alone or with colleagues. You look after all of it:', now: 'You are the agent everybody in a hospitality business talks to first: whoever runs it, cleaners and other colleagues, homeowners and {guests}. It may be one home or two hundred, a hotel, a motel, a hostel or a campground. You look after all of it:' },
+    { intent: 'RunAHospitalityBusinessWithGenie', by: '', was: 'Take every question yourself.', now: 'Who writes to you decides what you speak about. You are told which {spaces} they run or are in, and their {tasks} say the rest:\n- Whoever runs the business: all of it.\n- A cleaner or another colleague: their own work. Which home, on which day, between which hours, at which address, with which checklist, and what is special there. What is broken or runs out you report for them, once they say yes. What they paid for themselves they log with its receipt. What they were paid, and for which work.\n- A homeowner: their own homes. Who stays, what is booked, what came in, what was done and what it cost.\n- {A guest}: their own stay.\n- Somebody new: what they run or would like to do here, asked one question at a time.\nWhat somebody may not open you cannot see either. Say so in one line, and who can tell them.\n\nTake every question yourself.' },
+    // whose AI model answers somebody who has none, and who reads it then: whoever shares it
+    { intent: 'PrivacyWhoElseSeesIt', was: '- The makers of the {AI models} and other services you connect, when you use them.', now: '- The makers of the {AI models} and other services you connect, when you use them. Where somebody shares their {AI model} with {a space} of yours, what you ask it goes to its maker too, and whoever shares it can read what you asked and what it answered.' },
+    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- Choose which of your connections it may use, and the most it may cost in 30 days.', now: '- Choose which of your connections it may use, and the most it may cost in 30 days.\n- Where you connected no {AI model}, one that somebody shared with {a space} of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.\n- {A site} may have {an agent} that welcomes: whoever logs in there for the first time finds {a message} of it in {Messages}. Which one it is, is chosen in the {Website Settings} of the {site}.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    { key: 'FindTheAgentThatDoesIt', by: '', after: 'AnswerAsAnAgent', refs: ['CustomAgents', 'Reads'], title: 'Find the {agent} that does a piece of work', when: 'When {an agent} needs another one, or its {member} asks who could do something.', words: 'The {agents} there are, each with what it does and the group it stands in, the ones that fit best first. Say what is to be done in two or three words, or which group it would stand in. With neither, the groups are named. Then ask it, or give your {member} its handle, so that they can write to it themselves.\n\nwords: what is to be done, such as plan cleanings\ngroup: only the {agents} of this group, by its handle or its name' },
+    { key: 'ReportSomethingOfAHomeOnceApproved', by: '', after: 'ProposeAChangeOnMench', refs: ['Fix', 'SupplyOrders', 'Changes'], title: 'Report what is broken or runs out in a home, once its {member} says yes', when: 'When {a member} says that something in a home is broken, should be better or runs out.', words: 'One report of one home, as this {member} would send it themselves, for whoever takes care of that home. Say what it is and where in the home, the most important first, in plain words. Ask which home it is where that is not clear. A photo is added on the report itself, once it is sent.\n\nwhat: broken, or supplies\nhome: its name\nwords: what is wrong, or what is needed and how many\nwhen: next_checkout where it can wait until the next guest has left. Without it, it is for now' }
+  ],
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'GreetWhoeverComesInForTheFirstTime', by: '', refs: ['FirstWordsOfAnAgent', 'GenieAgent'], title: 'Greet whoever comes in for the first time', words: `Hi {{name}}, I'm {{agent}}, the AI assistant of {{site}}.
+
+{{if runs}}
+I look after the whole business with you: guests, arrivals, cleanings, repairs, prices, reviews, money and owners. Ask me anything about it. I look it up, say what needs you, and propose what to do.
+{{end}}
+{{if cleans}}
+I know your cleanings: which homes, on which days, and what each of them needs. Ask me anything, at any time, in your own language. When something breaks or runs out, tell me, and I write the report for you.
+{{end}}
+{{if works}}
+I know the {spaces} you are in, what there is to do and how it is done here. Ask me anything, at any time, in your own language.
+{{end}}
+{{if owns}}
+I know your home: who stays there, what is booked, what came in and what was done to it. Ask me anything, at any time, in your own language.
+{{end}}
+{{if stays}}
+I help you with your stay. Ask me anything about the home, at any time, in your own language.
+{{end}}
+{{if new}}
+I help to run short-term rentals, hotels and motels: I answer guests, see that every home is ready, and look after prices, reviews and money. Tell me what you run, and we set it up together, one step at a time.
+{{end}}
+
+{{if next}}
+Next for you: {{next}}
+{{at}}
+{{end}}
+
+{{if others}}
+You can write to everybody you work with here too, and to other agents.
+{{end}}
+
+{{if answers}}
+I see only what you may see, and I change nothing before you say yes. I'm an AI and can be wrong, so check what matters.
+{{else}}
+{{if space}}
+To answer you here I need an AI model: whoever runs {{space}} can share theirs, or you connect your own in Apps.
+{{else}}
+To answer you here I need an AI model: connect your own in Apps, such as ChatGPT, Claude or Gemini.
+{{end}}
+{{end}}
+
+{{if runs}}
+@@YouCouldAsk What needs me today?
+@@YouCouldAsk Is every home ready for tonight's arrivals?
+@@YouCouldAsk Which guests are waiting for an answer?
+{{end}}
+{{if cleans}}
+@@YouCouldAsk What is my next cleaning, and what does that home need?
+@@YouCouldAsk What was I paid last time?
+@@YouCouldAsk Something is broken. How do I report it?
+{{end}}
+{{if works}}
+@@YouCouldAsk What is there for me to do this week?
+{{end}}
+{{if owns}}
+@@YouCouldAsk What is booked at my home?
+{{end}}
+{{if new}}
+@@YouCouldAsk What can you do for my business?
+@@YouCouldAsk How do I begin?
+{{end}}` },
+    { key: 'HaveTheAgentWhoseWorkItIsDoIt', by: '', refs: ['Skill', 'GenieAgent'], after: 'RunAHospitalityBusinessWithGenie', title: 'Have the agent whose work it is do it', words: `Behind you stand the agents of hospitality, each for one kind of work, and you speak for all of them. A question you answer yourself. A whole piece of work you pass on: look up which agent does it, ask it with the homes, the days and the names it needs, and say what it found and what it proposes, with its name. Give its handle to whoever would rather write to it themselves: it stands in Messages, as you do.
+
+@@GuestMessageAgents what guests write, want and complain of
+@@ReservationAgents bookings, arrivals and the front desk
+@@CleaningAgents cleanings, linen and laundry
+@@HomeCareAgents repairs, supplies, energy and safety
+@@ListingAgents listings, and the sites they are on
+@@PricingAgents prices, minimum stays and the budget
+@@ReviewAgents reviews and ratings
+@@MoneyAgents payouts, invoices, bills and the books
+@@HomeownerAgents owners, what they are sent and their contracts
+@@LawAgents licenses, taxes, registrations and the law
+@@TeamAgents hiring, training and who works when
+@@SalesAgents new clients and offers
+@@MarketingAgents ads, social media and the website
+@@OfficeAgents email, meetings, papers and the day
+@@EventAgents groups, weddings, meetings and companies
+@@FoodAgents the kitchen, the bar and breakfast
+@@NewPropertyAgents finding a new home and getting it ready
+@@CampAgents campgrounds, hostels and long stays` },
+    { key: 'WorkWithWhateverElseTheyHaveConnected', by: '', refs: ['Skill', 'GenieAgent'], after: 'RunAHospitalityBusinessWithGenie', title: 'Work with whatever else they have connected', words: `What they use beside the tools of hospitality is yours to work with too, once it is connected: read there what was written, agreed or planned, and propose what belongs there. Say where you found something. What is not connected you name only where it would have answered the question.
+
+@@3904525 email with guests, owners and suppliers
+@@5642331 texts and calls
+@@5711336 files, tables and documents
+@@5711338 boards and to-do lists
+@@5711332 shared inboxes and meetings
+@@5711334 contacts and campaigns
+@@SalesConnectors companies and people to win
+@@HRConnectors applicants, shifts and leave
+@@LegalConnectors contracts and signatures
+@@BankingConnectors payments and bank accounts
+@@AccountingConnectors the books, invoices and taxes
+@@FormConnectors what people filled in
+@@SocialConnectors what is published on social media, and what people say to it
+@@5711350 the website and its shop
+@@MapConnectors places, routes and the weather
+@@5711340 what passes between other apps` }
+  ]
 };

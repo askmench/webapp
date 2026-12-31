@@ -271,7 +271,12 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const put = (id, s, how) => { left -= s; at.push({ id, chars: s }); how(); };
     const best = new Map(), mine = whole ? [] : rank(asked, tops.flatMap(id => trees.get(id).map(([x]) => ({ id: x, top: id, title: titleOf(words.get(x)), text: words.get(x) }))), above); for (const r of mine) if (!best.has(r.doc.top)) best.set(r.doc.top, r.score);
     const first = id => (pins.includes(id) ? 1e9 - pins.indexOf(id) : best.get(id) || 0);
-    for (const id of [...tops].sort((a, b) => first(b) - first(a) || b - a)) {
+    // An agent everybody may ask goes by its own intents, whatever it is asked and in whichever language: where there is no room for all they lead to, each of them is told first (the oldest, which says what it is; what whoever asks wrote of it
+    // for themselves; those that share words with the question; the others by their age), and after them, of the skills they lead to, those that share words with the question
+    const works = agent && agent.by && !whole ? roots.filter(id => words.has(id)).sort((a, b) => a - b) : [], oldest = works[0], scored = new Map(mine.map(r => [r.doc.id, r.score])), under = new Map(tops.flatMap(id => trees.get(id).map(([x]) => [x, x === id ? 0 : id])));
+    const place = id => (id === oldest ? 1e9 : me && N(d.rows.get(id).creator) === N(me.id) ? 1e8 : scored.get(id) || 0);
+    if (works.length) for (const id of [...[...works].sort((a, b) => place(b) - place(a) || a - b), ...mine.map(r => r.doc.id)]) { if (ids.has(id) || left < 400) continue; const w = cut(words.get(id), Math.min(MOST.each, left - 60)); ids.add(id); put(id, w.length + 60, () => say(id, w, under.get(id))); }
+    for (const id of works.length ? [] : [...tops].sort((a, b) => first(b) - first(a) || b - a)) {
       const s = size(id), some = first(id) > 0;
       if (whole || (some && s <= left)) { put(id, s, () => say(id, all(id))); continue; }
       if (left < 160) break;
@@ -283,7 +288,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const near = new Map(rank(asked, answered.map(id => ({ id, title: titleOf(words.get(id)), text: words.get(id) })), above).map(r => [r.doc.id, r.score]));
     for (const id of answered.sort((a, b) => (near.get(b) || 0) - (near.get(a) || 0) || b - a).slice(0, MOST.answers)) { if (left < 160) break; const t = oneLine(words.get(id), Math.min(MOST.short, left - 60)); ids.add(id); put(id, t.length + 60, () => say(id, t)); }
     const when = new Map((list.length ? await mench.interactions(q, { id: list.map(x => x.version) }, 'id, time') : []).map(r => [N(r.id), new Date(r.time).toISOString()])); for (const x of list) { x.time = when.get(x.version) || ''; x.when = x.time.slice(0, 10); }      // (a model is told the day, and the page says it in its reader's own time)
-    return { list, n, here: at.length, ids: [...ids], tops: at, more: found.length >= MOST.scan };
+    return { list, n: works.length ? words.size : n, here: at.length, ids: [...ids], tops: at, more: found.length >= MOST.scan };
   }
   /* What an entity holds, as a model is told it: { id, handle, name, text, ids: the intents told, tops, entities: the entities it names, chars, n }.
        me, them    who asks, and everybody who reads what comes of it: { open: true }, or { who: [members], … } (readers.js, everyone)

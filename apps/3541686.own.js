@@ -204,10 +204,10 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
       .map(x => ({ ...x, lock: locks.get(intents.get(N(x.id))), seen: (looked.get(N(x.id)) || []).filter(v => v.handle !== writer(x)) }));      // (whoever wrote it, or did it, is not said to have looked at it)
     // (what is said to an AI model or an agent answers the word before it: that word stands right above, and is not quoted once more)
     if (c.kind === 'ai') items.reduce((up, x) => { if (up && x.answers && x.answers.hashtag.toLowerCase() === up.hashtag.toLowerCase()) x.answers.near = true; return x.type === 'msg' ? x : up; }, null);
-    const starter = c.asked ? (await api.messageEntities([c.starter])).get(c.starter) : null, fresh = items.find(x => !x.mine && N(x.id) > Math.max(c.mark.read, c.mine) && N(x.id) > ix.floor);
+    const by = set ? await api.connectedTo(me, set.app.id) : null, starter = c.asked ? (await api.messageEntities([c.starter])).get(c.starter) : null, fresh = items.find(x => !x.mine && N(x.id) > Math.max(c.mark.read, c.mine) && N(x.id) > ix.floor);
     return { ok: true, tag: tagOf(beside ? [...who, names.get(beside.space)].filter(Boolean) : who), kind: c.kind, own: true, title: who.map(u => u.name || u.handle).join(', ') || me.name || me.handle, with: who.map(face), me: me.id, count: all.length, only: only || undefined, items, older: left.length > most ? String(page[0].id) : '',
       done: !c.waits, read: c.read, look: !beside && !!c.top && c.top > c.mark.read || undefined, fresh: before || c.read ? undefined : fresh && fresh.id, priority: !!c.mark.priority, starred: !!c.mark.starred, snoozed: c.snoozed ? new Date(c.snoozeUntil).toISOString() : undefined, request: starter ? { from: starter.handle } : undefined,
-      connected: set ? !!(await api.connectedTo(me, set.app.id)) : undefined, agent: set && set.agent ? await api.agentSays(me, set.app.id) : undefined, app: c.kind === 'apps' || undefined, space: space ? { handle: space.handle, name: space.name, reads: group.length, writes: group.length > 0, people: crew } : undefined, between: beside ? place(beside.space) : undefined,
+      connected: set ? !!by : undefined, lent: by && by.spaces && by.spaces.length ? { name: by.name, by: by.spaces[0].name } : undefined, agent: set && set.agent ? await api.agentSays(site, me, set.app.id) : undefined, app: c.kind === 'apps' || undefined, space: space ? { handle: space.handle, name: space.name, reads: group.length, writes: group.length > 0, people: crew } : undefined, between: beside ? place(beside.space) : undefined,
       shares: shares.length ? [...shares].sort((a, b) => (b.id === last$) - (a.id === last$)).map(t => ({ handle: t.handle, name: t.name, runs: [...spacesOf.runners(p, t.id, false)].filter(id => id !== me.id && !to.who.includes(id)).map(id => (runs.get(id) || {}).name).filter(Boolean) })) : undefined };
   }
   // in which space the last message between two people was written, where they have several in common
@@ -255,15 +255,17 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     return { space: t, ids, crew, holds };
   }
   /** Whom a member can write to with one press: the groups of their spaces, their teammates, those they talked with last first, and the agents they may ask (apps/7694826.js). Of one space (`handle`): it and those under it, and whoever is in them.
-      { of, spaces: [{ handle, name, cover, up: the space above, n: how many are in it, read }], people: [{ handle, name, cover, in: [names], runs, read }], agents: [{ handle, name, cover, about, top: shown before anything is typed: their own, those they asked lately, and the first of each group }] } */
-  async function near(me, handle = '') {
+      { of, spaces: [{ handle, name, cover, up: the space above, n: how many are in it, read }], people: [{ handle, name, cover, in: [names], runs, read }], agents: [{ handle, name, cover, about, top: shown before anything is typed: their own, those they asked lately, and the first of each group }],
+      first: the agent the site chose to welcome them, which stands over all of these } */
+  async function near(me, handle = '', site = null) {
     if (!me) return null; const view = handle ? await viewOf(me, handle) : null; if (handle && !view) return { ok: false, error: Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}") };
     const p = await spacesOf.now(), ix = await index(me), some = (await listed(me)).filter(({ t }) => !t.archived && (!view || view.ids.has(t.id))), mates = spacesOf.mates(p, me.id, view && view.ids), names = await api.messageEntities([...mates.keys()]), talk = id => ix.byKey.get(String(id)) || {};
     const people = [...mates].filter(([id]) => names.has(id)).map(([id, at]) => { const c = talk(id); return { last: c.mine || c.theirs ? c.last || 0 : 0, u: { ...face(names.get(id)), in: at.slice(0, 3).map(x => p.byId.get(x).name), more: at.length > 3 ? at.length - 3 : undefined, runs: at.some(x => spacesOf.runners(p, x, false).has(id)) || undefined, unread: c.waits && c.read === false || undefined } }; })
       .sort((a, b) => b.last - a.last || a.u.name.localeCompare(b.u.name)).map(x => x.u);
     const spaces$ = some.map(({ t }) => ({ ...place(t.id), up: t.up ? (place(t.up) || {}).name : undefined, n: spacesOf.everyone(p, t.id).size, unread: talk(t.id).waits && talk(t.id).read === false || undefined }));
     const shelf = view ? null : await agents(me).catch(() => null), led = new Set(), bots = ((shelf && shelf.list) || []).map(a => { const first = !!a.group && !led.has(a.group) && !!led.add(a.group); return { handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').slice(0, 90), top: first || a.mine || a.used || undefined, was: a.used ? 0 : a.mine ? 1 : 2 }; }).sort((a, b) => a.was - b.was).map(({ was, ...a }) => a);
-    return { ok: true, of: view ? place(view.space.id) : undefined, spaces: spaces$, people, agents: bots };
+    const host = view || !api.siteAgent ? null : await api.siteAgent(site), told = host && host.id !== me.id ? talk(host.id) : null;
+    return { ok: true, of: view ? place(view.space.id) : undefined, first: told ? { handle: host.handle, name: host.name, cover: host.cover, about: String(host.about || '').split('\n')[0], unread: told.waits && told.read === false || undefined } : undefined, spaces: spaces$, people, agents: bots };
   }
 
   /* ---------- a member's own word on one ---------- */

@@ -109,16 +109,23 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const agentRules = require('./7694826'), consulting = require('./7694826.consult'), proposing = require('./5699954');
   const agents = agentRules({ q, idsOf, madeFrom: (id, of) => madeFrom(id, of), numbersOf: ids => numbersOf(ids), write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), ENTITY, REMOVAL, Say, Refuse,
-    paidAs: (id, me) => paidAs(id, me), context, makers: byWhom, LIMITS, log: line => log('[agents] ' + line),
+    paidAs: (id, me) => paidAs(id, me), doer: (me, ag) => agentDoer(me, ag, false), context, makers: byWhom, LIMITS, log: line => log('[agents] ' + line),
     connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service, app: c.app })) : []) });
-  // Who answers as an agent for this member: an AI model they connected; where they have none, one shared with a space the agent is shared with
-  async function agentDoer(me, ag) {
-    const own = await agents.modelOf(me, ag); if (own || !(ag.spaces || []).length || me.viaKey || me.viaLoop) return own;
-    const shared = await sharedFor(me, ag.spaces), all = await apps(), to = await agents.chosen(me, ag);
+  // Who an answer is billed to: what its intent names of a space, a listing or an owner, and the space whose shared key answers, so that its budget counts whatever its people ask with that key
+  const billedTo = async (id, h) => { const to = await billedOf(id).catch(() => []), of = h && h.shared && h.shared.space; return of && !to.some(b => b.id === of.id) ? [...to, of] : to; };
+  /* Who answers as an agent for this member: an AI model they connected; where they have none, one that somebody shared with a space (sharedFor): for an agent somebody else made, a space that one is shared with; for one everybody may
+     ask, a space the member is in, or one above it, the nearest first. Then the space's budgets hold (sharedStop), and where nobody chose the model the rules do (apps/5705432.js): the lowest cost one that is good enough for a usual question, so that
+     whoever pays for others does not pay the dearest. { app, model, how, handle, name, spaces: whose shared key it is } or null where nobody does */
+  async function agentDoer(me, ag, ask = true) {      // ask: which models the key offers is asked of its maker where that is not known yet. Not for a page that only says who would answer
+    const own = await agents.modelOf(me, ag); if (own || !me || me.viaKey || me.viaLoop) return own;
+    const near = ag.store ? await spaces.told(me) : ag.spaces || [], at = near.map(t => ({ id: N(t.id), handle: t.handle, name: t.name })); if (!at.length) return null;
+    const shared = await sharedFor(me, at), all = await apps(), to = await agents.chosen(me, ag); if (!shared.size) return null;
     // (what was chosen is an AI app, or one version of it: the app that lists it, and the name its maker gives the model)
     const [of] = to && !shared.has(to) ? await q(`SELECT lv.entity_in AS app, lu.value AS model FROM mench.active_links lu JOIN mench.active_entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.type = lu.type AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-      WHERE lu.entity_out = $1 AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL LIMIT 1`, [to, INCLUDE]) : [], id = shared.has(to) ? to : of && shared.has(N(of.app)) ? N(of.app) : [...shared.keys()][0], app = all.find(a => a.id === id); if (!app) return null;
-    return { app, model: of && N(of.app) === id ? String(of.model || '') : '', how: 'shared', handle: app.handle, name: app.name };
+      WHERE lu.entity_out = $1 AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL LIMIT 1`, [to, INCLUDE]) : [], id = shared.has(to) ? to : of && shared.has(N(of.app)) ? N(of.app) : 0;
+    const rules = id ? null : route.choose((await candidates(me, await fields(), new Set(), shared, ask)).filter(c => c.h.shared), { weight: 'standard', est: route.estimate('standard', 0) }), pick = rules && rules.pick;
+    const app = all.find(a => a.id === (id || (pick ? pick.app : [...shared.keys()][0]))); if (!app) return null; const m = of && N(of.app) === id ? String(of.model || '') : pick ? pick.h.model : '', can = m && ask ? await offered(me, app, shared.get(app.id).key) : null;      // (one the key can no longer use: the app answers with the newest it can)
+    return { app, model: can && !has(can, m) ? '' : m, how: 'shared', handle: app.handle, name: app.name, spaces: [shared.get(app.id).shared.space] };
   }
   const featuresOf = require('./3895805');
   const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, share) => autoPick(me, share, { ask: false }), did: (me, ids) => didBy(me, ids), REMOVAL, Say, Refuse });
@@ -547,7 +554,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       if (ag) { const d = await agentDoer(me, ag).catch(() => null);
         // a reply to an answer written as the agent is the agent's to answer: the version that wrote that answer is not asked beside it
         if (!refs.includes(ag.id) || replied.length) { for (const v of named) if (replied.includes(N(v.id))) { const set = want.get(N(v.app)); if (set) { set.delete(String(v.name)); if (!set.size) want.delete(N(v.app)); } } replied.length = 0; }
-        if (d) { add(d.app.id, d.model || LATEST); agentAsked = { agent: ag, app: d.app.id, model: d.model || '' }; last.set(me.id + ':' + ag.id, { ok: true, at: Date.now(), intent: p.hashtag }); }
+        if (d) { add(d.app.id, d.model || LATEST); agentAsked = { agent: ag, app: d.app.id, model: d.model || '', spaces: d.spaces || ag.spaces || [] }; last.set(me.id + ':' + ag.id, { ok: true, at: Date.now(), intent: p.hashtag }); }
         else last.set(me.id + ':' + ag.id, { ok: false, at: Date.now(), error: Sx('SayHasNoModelToAnswerWithConnectAnAIModelWithYo8qdr', "@{} has no {model} to answer with: connect {an AI model} with your own key first", ag.handle) }); } }
     // A command with no AI beside it: the writer's Default AI answers, as if the intent had named it. By everything the intent
     // references and answers: one that names or answers an AI, or an agent, is theirs, and a command an edit adds to such an
@@ -558,7 +565,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       const d = theirs ? null : await features.defaultOf(me).catch(() => null); if (d) add(d.app.id, d.model || LATEST); }
     // Shared keys: an intent that names a space of its writer's is answered with the connections shared with that
     // space, for the apps they cover; with the writer's own for the rest
-    const spaces = await spacesFor(me, p.id); if (agentAsked) for (const t of agentAsked.agent.spaces || []) if (!spaces.some(w => w.id === t.id)) spaces.push(t);      // (an agent others share: the spaces it is shared with are named with it)
+    const spaces = await spacesFor(me, p.id); if (agentAsked) for (const t of agentAsked.spaces) if (!spaces.some(w => w.id === t.id)) spaces.push(t);      // (an agent others share: the spaces it is shared with are named with it. One everybody may ask: the one whose shared key answers)
     const shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
     if (me.viaKey || me.viaLoop) for (const [k, c] of shared) if (c.shared.owner.id !== me.id) shared.delete(k);      // somebody else's key answers what a person wrote signed in on the site: never a loop, an agent or an API key of theirs
     // The writers of the intents this one replies to (apps/3467924.replies.js). A version its app lists today is asked already, as
@@ -1220,9 +1227,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     for (const id of tree.ids) threadIds.add(id);
     // Guardrails (apps/5706500.js): an intent that holds a word its member never sends, or answers or leads to an intent that does, is
     // sent to no AI. A batch that is coming back was sent before: its answer is written.
-    const spaces = await spacesFor(me, p.id), g = await guardOf(me, spaces), never = t => (g.set.never.length ? guardRules.holds(t, g.set.never) : '');
+    const spaces = await spacesFor(me, p.id); if (h.shared && !spaces.some(t => t.id === h.shared.space.id)) spaces.push(h.shared.space);      // (whose shared key answers, whether or not the intent names it)
+    const g = await guardOf(me, spaces), never = t => (g.set.never.length ? guardRules.holds(t, g.set.never) : '');
     // who an answer is for (a space, a listing, an owner the intent names), and whose key pays: the member's own, or one shared with a space
-    const billed = await billedOf(p.id).catch(() => []);
+    const billed = await billedTo(p.id, h);
     air.ids = [...new Set([payer, ...(h.shared ? [h.shared.space.id] : [])])];
     { const word = via.got ? '' : never(say(p.body) + '\n' + heard.text + '\n' + (tree.text || '') + '\n' + (via.teamSaid || ''));
       if (word) {
@@ -1268,10 +1276,11 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // (told their connections, @AIConnectionsLine: in an intent its writer alone reads, a connection it does not name may be opened)
     // (a loop acts through no connection; what its member can look up on Mench itself it may read, where its intent names the app)
     // (an agent looks into the apps its own intents name, and may ask another agent: apps/7694826.consult.js)
-    let consults = null;
+    // (it looks things up where its member alone reads the answer. Whoever pays for one of an agent everybody may ask reads it too, as the conversation says where they write: what is looked up for them is not held back for that)
+    let consults = null; const forMe = x => !x.open && x.who.length === 1 && x.who[0] === N(me.id);
     if (acts && !me.viaKey && !via.batch && !via.check && chose.actions !== 'off') { try {
       const ag = agent ? await agents.armed(agent, me) : null, how = { site, alone: !!me.viaLoop, model: by.handle, signs: Sx('SayProposedByOnMenchAskedBy7rmd', "Proposed by {} on {Mench}, asked by {}", '@' + by.handle, '@' + me.handle), readOnly: chose.actions === 'read', everybody: !!besides.open,
-        open: (ag && (ag.store || ag.names.length)) || (chose.line && (told.line || me.viaLoop)) ? { reads: !besides.open && besides.who.length === 1 && besides.who[0] === N(me.id) } : null }, acting = { intent: via.actIntent || p, how };
+        open: (ag && (ag.store || ag.names.length)) || (chose.line && (told.line || me.viaLoop)) ? { reads: forMe(besides) || (!!agent && !!agent.store && !!h.shared && forMe(them)) } : null }, acting = { intent: via.actIntent || p, how };
       consults = ag ? consulting({ me, agent: ag, agents, acts, acting, through: () => through, never, log, planOf: text => planOf(text, kinds.ideas), plusUsed, masks: { out: t => g.mask.out(t), back: t => (g.mask.on ? g.mask.back(t) : t), backIn: x => (g.mask.on ? g.mask.backIn(x) : x) }, past: x => agentPast(x, me).catch(() => ''),
         notebook: x => notebookFor(p, me, x, payer), told: async (x, words) => { const got = await toldFor(me, p, words, g, { said: words, agent: x, pays: payer }); spoken.beside.push(...got.ids); return got; }, rules: rules(app, h.model, me, m, kinds),
         question: more => skill('ShowANoteWithWhatItReferences', { review: '', intent: p.hashtag, by: '', member: me.handle, thread: '', tree: '', together: '', loop: '', files: '', 'tree shows': false, ...more }), ask: (system, parts, cache) => askWhole(app.service, h.key, h.model, system, parts, { cache, ...asking }) }) : null;
@@ -1650,7 +1659,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // the title is the member's own words, written by the model's entity: a reference in them stays words
     const ok = { marks: new Set(), settings: new Set(), intents: new Set() };
     const head = (await protocol(words.split('\n')[0].slice(0, 140), ok, { left: 0 })).replace(/\n/g, ' ').trim() || (kind === 'video' ? Sx('SayAVideo', "A video") : Sx('SayAPicture', "A picture"));
-    const ask = peopleLines(me, h, limited, m), billed = await billedOf(p.id).catch(() => []);
+    const ask = peopleLines(me, h, limited, m), billed = await billedTo(p.id, h);
     const full = [head, '@' + file.handle, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', ask, keep.join('\n'), ...took, ...billed.map(u => '@' + u.handle + ' ' + SAID.billed)].filter(x => x && x.trim()).join('\n');
     const base = pub.intentTag(head, head).base;
     let done = null;
@@ -1848,7 +1857,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // which of these intents are answers an AI wrote for this member (apps/7723776.js, apps/7694844.js)
   async function answeredFor(me, ids) { return new Set(ids.length ? (await mench.links(q, { intent_in: ids, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS() }, 'DISTINCT l.intent_in')).map(r => N(r.intent_in)) : []); }
-  return { notebooks: agents, lately, tagDraft, previewDraft, agents, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
+  return { notebooks: agents, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
     // a member's guardrails, for what an app outside Mench is given (apps/7694841.js): what is never told, and what is masked
     guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
     depthOf: async me => (await harnessOf(me)).depth,        // how far what an intent of theirs references is followed (@ContextDepth; apps/7723776.context.js)

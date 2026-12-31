@@ -1,6 +1,6 @@
   /* ---------- whom to write to ----------
      Every space of the member is a group, and whoever is in one is a teammate: both stand one press away, and so do the agents they may ask (apps/7694826.js): their own, those they asked lately and the first of each group, and all of them
-     as somebody types. Over the list as two folds, beside it while no conversation is open, and under the field
+     as somebody types. The agent of the site comes before them all. Over the list as folds, beside it while no conversation is open, and under the field
      of a new message, where they narrow as somebody types. With a space chosen over the list, they are that space's: it and those under it, and whoever is in them. */
   const nearAt = { space: null, r: null, at: 0 }, NEAR = { spaces: 'messages.spaces', people: 'messages.people', agents: 'messages.agents' };
   async function nearRead() {
@@ -16,20 +16,22 @@
   const nearAgent = a => nearRow(a, 'agents', a.about || ''), nearSpace = t => nearRow(t, 'spaces', [nearHead(t), t.up].filter(Boolean).join(' · ')), nearMate = u => nearRow(u, 'people', nearIn(u));
   const nearName = kind => (kind === 'spaces' ? menuSay('MessagesWith', 'spaces') : kind === 'agents' ? W('CustomAgents') : Tx('SayTeammates', "Teammates"));
   const nearBots = r => (r.agents || []).filter(a => a.top), nearAll = r => ((r.agents || []).length ? '<p class="nall"><a class="u" href="' + esc(urlOf('customagents')) + '">' + Hx('SayAllAgents04yz', "All {} {agents}", n(r.agents.length)) + '</a></p>' : '');
-  // the two folds over the list: open where a space is chosen, until the member folds them
+  // the agent the site chose (apps/7694826.greet.js): it is there for whatever they want to ask, so it stands over everybody else
+  const nearFirst = r => (r.first ? '<section class="nsec nfirst"><ul class="nlist">' + nearAgent(r.first) + '</ul></section>' : '');
+  // the folds over the list: open where a space is chosen, until the member folds them
   const nearOpen = kind => { const kept = foldKept(NEAR[kind]); return kept === undefined ? !!chatState.space : !kept; };
   function nearFolds() {
     const r = nearAt.space === chatState.space && nearAt.r; if (!r) return '';
     const of = { ...r, agents: nearBots(r) }, fold = (kind, row, more = '') => (!of[kind].length ? '' : '<section class="nsec"><button type="button" class="nhead" data-nearfold="' + kind + '" aria-expanded="' + nearOpen(kind) + '">' + icon(nearOpen(kind) ? 'chevron-down' : 'chevron-right') + '<span>' + esc(nearName(kind)) + '</span><b>' + n(r[kind].length) + '</b></button>'
       + (nearOpen(kind) ? '<ul class="nlist">' + of[kind].map(row).join('') + '</ul>' + more : '') + '</section>');
-    return fold('spaces', nearSpace) + fold('people', nearMate) + fold('agents', nearAgent, nearAll(r));
+    return nearFirst(r) + fold('spaces', nearSpace) + fold('people', nearMate) + fold('agents', nearAgent, nearAll(r));
   }
   // beside the list, while no conversation is open
   const msgNone = () => {
     const r = nearAt.space === chatState.space && nearAt.r, col = (kind, row, list = r[kind], more = '') => (!list.length ? '' : '<section><h3><span>' + esc(nearName(kind)) + '</span><b>' + n(r[kind].length) + '</b></h3><ul class="nlist">' + list.map(row).join('') + '</ul>' + more + '</section>');
     if (!r || !(r.spaces.length + r.people.length + (r.agents || []).length)) return '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + Hx('SayOpenOneToSeeAllThatPassedBetweenYouWhatWasSa7kg3', "Open one to see all that passed between you: what was said, and what was done. A lock beside {a message} or an action says who can read it, and an eye who looked at it and when.") + '</span></div>';
     return '<div class="npane"><h2>' + (r.of ? avatar(r.of, 'org') + '<span>' + esc(r.of.name) + '</span>' : '<span>' + Hx('SayWriteToSomebody', "Write to somebody") + '</span>') + '</h2><p class="dim">' + (r.of ? Hx('SayWriteToItToASpaceUnderItOrToAnybodyInThemThe7vor', "Write to it, to {a space} under it, or to anybody in them. The {conversations} that belong to it are in the list.") : Hx('SayYourTeammatesYourSpacesAndTheAgentsWhatYouWr93me', "Your teammates, your {spaces} and the {agents}: what you write to {a space} is read by whoever is in it, and what you write to {an agent} by you alone."))
-      + '</p><div class="ncols">' + col('people', nearMate) + col('spaces', nearSpace) + (r.agents ? col('agents', nearAgent, nearBots(r), nearAll(r)) : '') + '</div></div>';
+      + '</p>' + nearFirst(r) + '<div class="ncols">' + col('people', nearMate) + col('spaces', nearSpace) + (r.agents ? col('agents', nearAgent, nearBots(r), nearAll(r)) : '') + '</div></div>';
   };
   function nearDraw() {
     const into = document.querySelector('#main .mside .indir'), html = nearFolds(); if (into && into.said !== html) into.innerHTML = into.said = html;

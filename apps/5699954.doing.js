@@ -6,6 +6,7 @@
      tasks         a new task, and what is changed of one there is: its state, who it is given to, when it is due, a comment
      a message     to somebody they share a project with, or to the group of one
      a lead        somebody they would like to win
+     a report      of a home they look after: something is broken there, or runs out. It is written with the form of Request Fix or Order Supply, and goes to whoever takes care of that home
      of an agent   (apps/7694826.js) what it should know and work with from now on, for this member alone; and a loop, in which it does something for them again and again
 
      another agent asked within the answer: the one thing here that changes nothing, and is done at once
@@ -22,7 +23,7 @@ const refuse = say => { throw new PmsError(say, { kind: 'asked' }); };
 const one = (v, most = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most), many = (v, most) => inert(String(v ?? '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, most));
 const words = v => String(v ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean), fits = (asked, ...said) => { const hay = ' ' + words(said.filter(Boolean).join(' ')).join(' '); return words(asked).every(w => hay.includes(' ' + w)); };
 const dayOf = v => { const [d] = /^\d{4}-\d{2}-\d{2}/.exec(String(v ?? '').trim()) || ['']; return d && !isNaN(Date.parse(d)) ? d : ''; }, list = v => (Array.isArray(v) ? v : String(v ?? '').split(/[,;\n]+|\s+and\s+/i)).map(x => one(x, 120)).filter(Boolean);
-const STATES = { pending: 'Pending', working: 'Working', finished: 'Finished', done: 'Finished', cancelled: 'Cancelled', canceled: 'Cancelled' }, LEADS = { teammate: 'TeamUsers', homeowner: 'HomeOwners', guest: 'Guests' };
+const STATES = { pending: 'Pending', working: 'Working', finished: 'Finished', done: 'Finished', cancelled: 'Cancelled', canceled: 'Cancelled' }, LEADS = { teammate: 'TeamUsers', homeowner: 'HomeOwners', guest: 'Guests' }, REPORTS = { broken: 'fix', fix: 'fix', supplies: 'supplyorders', supply: 'supplyorders' };
 const plus = (lines, sign = '+') => lines.filter(Boolean).map(l => sign + l);
 /** The words of a loop, as its member's own intent has them. Pure @param {{ name: string, does: string, when: string, loops: string, agent?: string, me: string }} x */
 const loopText = x => [one(inert(x.name), 120), '', x.does, '', '@' + x.loops + ' ' + x.when, ...(x.agent ? ['@' + x.agent] : []), ';@' + x.me].join('\n');
@@ -31,15 +32,16 @@ const loopText = x => [one(inert(x.name), 120), '', x.does, '', '@' + x.loops + 
 const agentText = x => [one(inert(x.title), 120), '', x.says, ...(x.uses.length || x.skills.length ? [''] : []), ...x.uses.map(u => '@' + u.handle + (u.says ? ' ' + one(inert(u.says), 160) : '')), ...x.skills.map(h => '#' + h), '', '@' + x.kind, '@' + x.agent, ';@' + x.me].join('\n');
 
 /* q                    asks the database
-   doors                what a member's own press calls: { task, state, assign, edit, comment, message, lead, publish }, each (site, me, body)
+   doors                what a member's own press calls: { task, state, assign, edit, comment, message, lead, report, publish }, each (site, me, body)
    tasks                the tasks of a member, as their page lists them: list(site, me)
    names(...borns)      the handles these go by today, by the ones they were born with: { born in small letters: handle }
+   homes                the homes a member may report something of: of(me) (apps/3900242.homes.js)
    Say, Refuse          what those functions throw where they do not do it: said to the model, and on the proposal once it was approved */
-module.exports = ({ q, doors, tasks, names, Say, Refuse }) => {
+module.exports = ({ q, doors, tasks, names, homes = { of: async () => ({ rows: [] }) }, Say, Refuse }) => {
   const as = async work => { try { return await work(); } catch (e) { if (e instanceof Say || e instanceof Refuse || (e && e.status && e.status < 500)) refuse(e.message); throw e; } };
   // the one of these a name means: the one called just so, else the only one whose name holds the words
   function meant(all, asked, none) {
-    const want = low(String(asked ?? '').replace(/^@/, '')); if (!want) refuse(none); const just = all.filter(x => low(x.handle) === want || low(x.name) === want), hit = just.length ? just : all.filter(x => fits(want, x.name, x.handle));
+    const want = low(String(asked ?? '').replace(/^@/, '')); if (!want) refuse(none); const just = all.filter(x => low(x.handle) === want || low(x.name) === want), hit = just.length ? just : all.filter(x => fits(want, x.name, x.handle, x.also));
     if (hit.length === 1) return hit[0]; if (!hit.length) refuse(none);
     return refuse(Sx('SayFitsSayWhich3fnr', "{} fits {}: {}. Say which", one(asked, 80), hit.length, hit.slice(0, MOST.named).map(x => x.name + ' (@' + x.handle + ')').join(', ') + (hit.length > MOST.named ? '…' : '')));
   }
@@ -54,6 +56,11 @@ module.exports = ({ q, doors, tasks, names, Say, Refuse }) => {
   const givenTo = async (me, asked) => { const want = list(asked); if (!want.length) return []; const all = await peopleOf(me), out = []; for (const w of want) { const u = personOf(all, w); if (!out.includes(u)) out.push(u); } return out; };
   const taskOf = async (me, site, asked) => { const want = low(String(asked ?? '').replace(/^.*[/#]/, '')), all = (await tasks.list(site, me)).tasks || [], t = all.find(x => low(x.hashtag) === want) || (l => (l.length === 1 ? l[0] : null))(all.filter(x => !x.archived && !x.done && low(x.title) === low(asked)));
     return t || refuse(Sx('SayNoTaskOfYoursIsAt7x20', "No {task} of yours is at {}", one(asked, 80) || '?')); };
+  // the home of theirs that a name means, by its own or by the name of any listing it is rented as
+  async function homeOf(me, asked) {
+    const got = await homes.of(me); if (!got) refuse(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
+    return meant(got.rows.map(x => ({ handle: x.h, name: x.t, also: [x.parent, x.city, ...(x.all || []).map(y => y.t)].filter(Boolean).join(' '), home: x })), asked, Sx('SayNoHomeOfYoursIsCalled31yf', "No home of yours is called {}", one(asked, 80) || '?')).home;
+  }
   const at = tag => ({ said: '', address: '/' + tag });
 
   return require('../skills').actions([
@@ -95,6 +102,13 @@ module.exports = ({ q, doors, tasks, names, Say, Refuse }) => {
         const called = values.name || values.place || values.link || values.email || values.phone; return { on: p ? p.name : '', with: { do: 'add', kind, space: p ? p.handle : '', values }, says: Sx('SayAddTheLead954u', "Add the {lead} {}", one(called, 140)), shows: [{ path: p ? p.name : '', what: 'change', lines: plus(Object.values(values).flatMap(v => String(v).split('\n'))) }] };
       },
       run: async (client, w, { me, site }) => { const r = await as(() => doors.lead(site, me, w)); return { said: r.made ? '' : Sx('SayThatLeadWasThereAlready', "That {lead} was there already"), address: '/' + r.lead }; } },
+
+    { key: 'report', is: 'ReportSomethingOfAHomeOnceApproved', kind: 'fix', also: ['supplyorders'], changes: true, takes: ['what', 'home', 'words', 'when?'],
+      plan: async (client, g, { me }) => {
+        const what = REPORTS[low(g.what)]; if (!what) refuse(Sx('SaySayWhatItIsBrokenOrSupplies63qq', "Say what it is: broken or supplies")); const said = many(g.words, 2000); if (said.trim().length < 3) refuse(Sx('SaySayWhatIsWrongOrWhatIsNeeded5fqk', "Say what is wrong, or what is needed")); const home = await homeOf(me, g.home), later = low(g.when) === 'next_checkout';
+        return { on: home.t, with: { what, home: home.h, words: said, later }, says: what === 'fix' ? Sx('SayReportWhatIsBrokenIn7t34', "Report what is broken in {}", home.t) : Sx('SayOrderSuppliesFor9373', "Order supplies for {}", home.t), shows: [{ path: home.t, what: 'change', lines: plus([...said.split('\n').filter(l => l.trim()), later ? Sx('SayByTheNextCheckout', "By the next checkout") : '']) }] };
+      },
+      run: async (client, w, { me, site }) => { const r = await as(() => doors.report(site, me, w)); return { said: r.to ? Sx('SayItWentTo78up', "It went to {}", r.to.name) : '', address: '/' + r.hashtag }; } },
 
     { key: 'start_loop', agents: true, is: 'StartALoopOfAnAgentOnceApproved', kind: 'loops', changes: true, takes: ['name', 'when', 'does'],
       plan: async (client, g, { me, agent }) => {

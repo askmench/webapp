@@ -994,9 +994,9 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
       WHERE l.intent_out = ANY($1) AND l.intent_in <> l.intent_out AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type <> ALL($2) AND x.creator <> o.creator GROUP BY 1
     UNION ALL SELECT l.intent_out, false, count(*) FROM mench.active_links l WHERE l.intent_out = ANY($1) AND ${social.REPOSTED('l')} GROUP BY 1`, [ids, REPLY_TYPES])) (r.quote ? quoted : reposted).set(String(r.intent_out), Number(r.n));
   const polls = await pollsOf(ids);
-  // what an AI app proposed through a connection, on the answer that carries it (apps/5699954.js): shown to the member who made that
-  // connection, signed in on the site, and to nobody else. Who may connect no app has made none, and is not asked about
-  const asker = readerNow(), asks = asker && !asker.viaKey && may(asker, 'MayConnectApps') && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
+  // what an AI app proposed, on the answer that carries it (apps/5699954.js): through a connection it is shown to the member who made that connection, and of Mench itself to whoever asked, an app of their own connected or not;
+  // signed in on the site, and to nobody else
+  const asker = readerNow(), asks = asker && !asker.viaKey && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
   // which of these are answers an AI wrote for the reader: such an intent's dropdown offers what it was told (apps/7723776.js)
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
   // which of these offer the reader a new version of an intent of theirs (apps/7723500.js)
@@ -1963,10 +1963,11 @@ const acts = require('./apps/5699954')({ q, pms, pub, clock: () => zones.tell(q)
     more: [...require('./apps/5699954.pages')({ page: async (me, site, path, args) => (path === 'search' ? api.search(site, args.q || '', me, 'page') : (await readAt(path, site, me, k => (args[k] === undefined ? null : String(args[k])), { headers: {}, socket: {} }))[1]),
       entity: async (me, site, handle) => { const u = await contextApp.find(handle, me), got = u && await context.entity(u, { me, them: { who: [Number(me.id)] }, alone: (await context.parts([u.id])).has(u.id) }); return got && { text: got.text }; },
       intent: async (me, site, tag) => { const read = await documents.read(site, tag, me); return read && !read.intents[0].closed ? { text: documents.markdown(read, 'https://' + HOME.host), open: read.intents.every(p => p.closed || !p.limited) } : null; },
-      skills: async (me, site, { words, app }) => { const at = app ? Number((await mench.entities(q, { named: app }, 'id'))[0]?.id) || 0 : 0, r = await skills.some({ words, of: app ? [at] : null }); return r.rows.map(s => ({ tag: s.tag, name: s.name, about: [s.when, s.how].filter(Boolean).join(' '), app: s.apps[0] })); } }),
+      skills: async (me, site, { words, app }) => { const at = app ? Number((await mench.entities(q, { named: app }, 'id'))[0]?.id) || 0 : 0, r = await skills.some({ words, of: app ? [at] : null }); return r.rows.map(s => ({ tag: s.tag, name: s.name, about: [s.when, s.how].filter(Boolean).join(' '), app: s.apps[0] })); },
+      agents: me => ai.agents.shelf(me) }),
     ...require('./apps/5699954.doing')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks: { list: (...a) => tasks.list(...a) },
       names: async (...borns) => { const at = await born.idsOf(q, borns), rows = await mench.entities(q, { id: Object.values(at).map(Number).filter(Boolean) }, 'id, handle'); return Object.fromEntries(Object.entries(at).map(([b, id]) => [b.toLowerCase(), (rows.find(u => Number(u.id) === Number(id)) || {}).handle])); },
-      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), publish: (...a) => writeIntent(...a) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
+      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), report: (site, me, w) => saidApps.report(site, me, w.what, { home: w.home, words: w.words, later: w.later }), publish: (...a) => writeIntent(...a) }, homes: { of: me => homes.of(me) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
 // This site as an agent other agents call, by the A2A protocol: a message is an intent written as the member whose key came with it,
 // and its task is that intent (apps/5707369.a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
@@ -2157,7 +2158,8 @@ const sets = require('./apps/7931624')({ q, made, works: {
   EmailWhoCanConnectItNow: { needs: ['site', 'built'], does: x => connectorTell.built(x.site, x.built) },
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) },
   BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) },      // (waited for: what a payroll paid is finished by the time it says that it was paid)
-  EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) }
+  EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) },
+  WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) }
 } });
 const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, byWhom,
   // what a step of a workflow does in its member's name, each as they would by hand (apps/5706747.js)
@@ -2183,7 +2185,14 @@ const { appsOnIntent, opensOn, drawn, hasPage, overOf, placeOf, shutTo: appShut,
     reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
 // An app has a view where it has a page of its own to open, the home page among them: only such an app stands in a left menu, and one without is not pinned as the entity or the intent it is either (apps/3904759.js)
 const hasView = b => b === 'home' || hasPage(b, true), viewless = (kind, ids) => leftmenu.viewless(q, kind, ids, hasView);
-Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api,
+// The agent that welcomes whoever signs in on a site for the first time, with a message (apps/7694826.greet.js). `welcomed`: whoever asks who they are is spoken to, where they have to be, and told where that stands
+const greet = require('./apps/7694826.greet')({ q, pool, pub, LIMITS, makers: byWhom, agents: { store: ai.agents.store, doer: (me, a) => ai.agentDoer(me, a, false) }, tasks: async (site, me) => { const r = await tasks.list(site, me); return (r && r.tasks) || []; },
+  today: async site => zones.today(q, Number(site.id)), dayOf: d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), log: line => console.log('[agents] ' + line) });
+async function welcomed(site, me) {
+  if (!(await greet.due(site, me).catch(() => false))) return undefined;
+  const { WelcomeWhoComesIn: by } = await Promise.race([sets.after('WhenSomebodyComesIn', { site, me }), new Promise(done => setTimeout(done, 2500, {}))]); return by ? await pathOf('Messages') + '/@' + by.agent.handle : undefined;      // (one that takes longer is written all the same, and waits in Messages)
+}
+Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, greet: () => greet, LIMITS, NAMED, OPEN, T, ai, api,
   after: (...a) => sets.after(...a), made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
@@ -3407,9 +3416,9 @@ const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooMa
 const READS = new Map(Object.entries({
   anyone: {
     // the site, and who is reading it
-    me: async (site, me, arg, rest, req) => ({ entity: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
+    me: async (site, me, arg, rest, req) => { const loginAs = !me || me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined; return ({ entity: me ? { ...me, loginAs, welcomed: loginAs ? undefined : await welcomed(site, me), aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
       menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), discovers: await discoveryApps.of(me.id).catch(() => ''),
-      kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }),
+      kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }); },
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },
@@ -3467,7 +3476,7 @@ const READS = new Map(Object.entries({
     'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way); },
-    inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee', 'space'), ids: arg('ids') === '1' }), 'inbox/people': (site, me, arg) => talks.near(me, arg('space')),      // the conversations the member's connections brought in, newest first
+    inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee', 'space'), ids: arg('ids') === '1' }), 'inbox/people': (site, me, arg) => talks.near(me, arg('space'), site),      // the conversations the member's connections brought in, newest first
     'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
     work: (site, me, arg) => atWork.of(site, me, arg('day')), phone: (site, me) => phone.devices(me),

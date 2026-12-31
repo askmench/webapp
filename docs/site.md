@@ -131,6 +131,10 @@ A tree of intents is gone through one at a time, and more than one app shows it:
 - **An address goes before it**: `/slide/Hashtag` opens Slide, and `/discoverytree/Hashtag` Discover, whatever was chosen. So does an entry of an intent's menu.
 - **An app that is closed** (`apps/6287.js`) opens nothing, whoever chose it.
 
+## The agent that welcomes
+
+A site may choose an agent in its Website Settings (`@AgentThatWelcomes`). Whoever logs in there for the first time finds a message of it in Messages, and is taken to it (`apps/7694826.greet.js`; "The agent that welcomes on a site" in `apps/7694826.md`).
+
 ## Asking first
 
 Taking something back is asked first. Unfollowing and unsubscribing open a sheet at the foot of the window with the button that does it; removing an entity, an intent or a link opens a window that says what will happen. The server refuses a removal that does not say it was confirmed.

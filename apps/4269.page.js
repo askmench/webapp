@@ -40,7 +40,8 @@
   const inviteNow = () => { let v = ''; try { v = sessionStorage.getItem('mench.invite') || ''; } catch (e) { v = ''; } v = v || new URLSearchParams(location.search).get('invite') || ''; return /^[A-Za-z0-9]{1,55}$/.test(v) ? v : ''; };
   // the app a reader was on the way to, by the name Mench gives it, for the line that says why they are asked to sign in
   const bound = () => { const next = onward(); if (!next) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => appPath(v) === page); return k ? APP_VIEWS[k] : ''; };
-  const arrived = () => { const next = onward(); go(next || (ME ? '/@' + ME.handle : '/')); try { if (sessionStorage.getItem('menchCompose') || sessionStorage.getItem('menchKeep')) late('snapWaiting'); } catch (e) { /* a browser that keeps nothing */ } };
+  // (whom an agent of this site welcomed as they signed in is taken to what it said, unless they were on their way somewhere: apps/7694826.greet.js)
+  const arrived = () => { const next = onward(); go(next || (ME && ME.welcomed) || (ME ? '/@' + ME.handle : '/')); try { if (sessionStorage.getItem('menchCompose') || sessionStorage.getItem('menchKeep')) late('snapWaiting'); } catch (e) { /* a browser that keeps nothing */ } };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewEntity') + ' ' + esc(W('NewEntity')) + '</h2>'
     + '<p class="dim">' + Hx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", esc(contact)) + '</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
@@ -62,7 +63,7 @@
       if (r.ok) { try { sessionStorage.removeItem('mench.invite'); } catch (e) { /* nothing kept */ } }
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); btn.disabled = false; return; }
       ME = (await get('/api/me')).entity;
-      if (onward()) arrived(); else go(urlOf('firststeps'));      // someone new starts at their first steps, unless they were on their way somewhere
+      if (onward() || (ME && ME.welcomed)) arrived(); else go(urlOf('firststeps'));      // someone new starts at their first steps, unless they were on their way somewhere, or somebody welcomes them
     } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughTryAgainInAMoment6o3t', "That did not go through. Try again in a moment."); btn.disabled = false; }
   });
   document.addEventListener('submit', async e => {
