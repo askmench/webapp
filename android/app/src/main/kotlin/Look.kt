@@ -64,7 +64,8 @@ data class Look(val name: String = "", val logo: String = "", val colors: Map<St
     val dark = isSystemInDarkTheme(); val l = Phone.look; fun c(n: String) = l.of(n, dark)
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = c("ink"), onPrimary = c("bg"), secondary = c("blue"), onSecondary = Color.White, background = c("bg"), onBackground = c("ink"), surface = c("bg"), onSurface = c("ink"), surfaceVariant = c("soft"), onSurfaceVariant = c("muted"),
         outline = c("line"), outlineVariant = c("line"), error = c("red"), secondaryContainer = c("hover"), onSecondaryContainer = c("ink"), surfaceContainer = c("bg"), surfaceContainerHigh = c("soft"), surfaceContainerLow = c("bg"), surfaceContainerHighest = c("soft"))
-    MaterialTheme(colorScheme = scheme, content = content)
+    // (what stands on the page itself is written in its color: without it a word on a dark page is black)
+    MaterialTheme(colorScheme = scheme) { CompositionLocalProvider(LocalContentColor provides c("ink"), content = content) }
 }
 
 /** say(…) as every screen says it */

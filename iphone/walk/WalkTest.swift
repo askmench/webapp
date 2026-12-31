@@ -18,7 +18,9 @@ final class WalkTest: XCTestCase {
     private func settled(_ what: String, _ s: Double = 30, _ ok: () -> Bool) { let till = Date(timeIntervalSinceNow: s); while !ok() { if Date() > till { no(what) }; usleep(400_000) } }
     /// down the page until it is in front, by a finger that stays above the keyboard
     private func drag(up: Bool) { let at = { (y: Double) in self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: y)) }; at(up ? 0.24 : 0.48).press(forDuration: 0.05, thenDragTo: at(up ? 0.48 : 0.24), withVelocity: .default, thenHoldForDuration: 0.1) }
-    private func find(_ tag: String, up: Bool = false) { var n = 0; while !(on(tag).exists && on(tag).isHittable) { if n == 24 { no(tag) }; n += 1; drag(up: up) } }
+    /// (whether something can be pressed is asked only once it is on the screen: of what lies far below it the phone cannot tell)
+    private func inFront(_ tag: String) -> Bool { let e = on(tag); guard e.exists else { return false }; let f = e.frame; return !f.isEmpty && f.midY > 50 && f.midY < app.frame.height - 30 && e.isHittable }
+    private func find(_ tag: String, up: Bool = false) { var n = 0; while !inFront(tag) { if n == 24 { no(tag) }; n += 1; drag(up: up) } }
     /// the keyboard is put away, as somebody does who is done typing
     private func typed() { let b = on("typed"); if b.waitForExistence(timeout: 3) { b.tap() } }
     private func press(_ tag: String, find first: Bool = false) { if first { find(tag) } else { wait(tag) }; on(tag).tap() }
@@ -78,6 +80,6 @@ final class WalkTest: XCTestCase {
         XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder"); XCUIDevice.shared.appearance = .dark; sleep(5); seen("dark-task")
 
         // signing out: nothing of it stays
-        back(); seen("dark"); XCUIDevice.shared.appearance = .light; widget(); press("you"); wait("signout"); seen("you"); on("erase").tap(); let ask = app.alerts.buttons["Ask to be erased"]; settled("it says what erasing is") { ask.exists }; seen("erase"); ask.tap(); let undo = app.alerts.buttons["Take it back"]; settled("it was asked for") { undo.exists }; seen("erase-asked"); undo.tap(); settled("it was taken back") { ask.exists }; app.alerts.buttons["Cancel"].tap(); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out")
+        back(); seen("dark"); XCUIDevice.shared.appearance = .light; widget(); press("you"); wait("signout"); seen("you"); on("erase").tap(); let ask = app.alerts.buttons["Ask to be erased"]; settled("it says what erasing is") { ask.exists }; seen("erase"); ask.tap(); let undo = app.alerts.buttons["Take it back"]; settled("it was asked for") { undo.exists }; seen("erase-asked"); undo.tap(); settled("it was taken back") { ask.exists }; app.alerts.buttons["Cancel"].tap(); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out"); XCUIDevice.shared.appearance = .dark; sleep(5); seen("dark-sign-in"); XCUIDevice.shared.appearance = .light
     }
 }
