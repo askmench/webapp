@@ -1,27 +1,9 @@
 // What the page is sent at once, and what each app's own code needs to be there (pageparts.js, page/bring.js). Run: node page/bring.test.js
 // What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm'), test = require('node:test'), acorn = require('../tools/words.js').findAcorn(), page = require('../pageparts');
+const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm'), test = require('node:test'), { acorn, names } = require('../tools/names'), page = require('../pageparts');
 if (!acorn) { console.log('bring: not read (no parser here: npm install brings acorn)'); process.exit(0); }
 const whose = id => (id ? 'app ' + id : 'the shared parts');
-
-// The names a program declares at its top, and those it says without declaring them, each with the line, and whether it says it while it is run or only later, inside a function
-const bound = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(x => bound(x.type === 'RestElement' ? x.argument : x.value)) : p.type === 'ArrayPattern' ? p.elements.flatMap(bound) : bound(p.type === 'AssignmentPattern' ? p.left : p.argument);
-const declared = body => body.flatMap(s => (s.type === 'VariableDeclaration' ? s.declarations.flatMap(d => bound(d.id)) : /^(Function|Class)Declaration$/.test(s.type) ? [s.id.name] : []));
-function names(src) {
-  const ast = acorn.parse(src, { ecmaVersion: 'latest', locations: true }), says = new Map();
-  (function walk(n, scopes, inside, key, up) {
-    if (!n) return; if (Array.isArray(n)) return n.forEach(x => walk(x, scopes, inside, key, up)); if (typeof n.type !== 'string') return;
-    if (n.type === 'Identifier') {
-      if ((up.type === 'MemberExpression' && key === 'property' && !up.computed) || (up.type === 'Property' && key === 'key' && !up.computed) || (/Definition$/.test(up.type) && key === 'key') || /^(Labeled|Break|Continue)/.test(up.type)) return;
-      if (!scopes.some(s => s.has(n.name))) { const had = says.get(n.name) || { line: n.loc.start.line, early: false }; if (!inside) had.early = true; says.set(n.name, had); } return; }
-    const fn = /Function/.test(n.type), own = fn ? [...n.params.flatMap(bound), ...(n.type === 'FunctionExpression' && n.id ? [n.id.name] : []), 'arguments', ...(n.body.type === 'BlockStatement' ? declared(n.body.body) : [])] : n.type === 'BlockStatement' ? declared(n.body) : n.type === 'CatchClause' ? bound(n.param)
-      : n.type === 'SwitchStatement' ? n.cases.flatMap(c => declared(c.consequent)) : /^For/.test(n.type) ? declared([n.init || n.left].filter(x => x && x.type === 'VariableDeclaration')) : n.type === 'ClassExpression' && n.id ? [n.id.name] : [];
-    const at = own.length ? [new Set(own), ...scopes] : scopes;
-    for (const k in n) if (k !== 'loc' && !(fn && k === 'id')) walk(n[k], at, inside || fn, k, n);
-  })(ast.body, [], false, '', { type: '' });
-  return { has: new Map(ast.body.flatMap(s => declared([s]).map(name => [name, s]))), says };
-}
 
 test('every name an app says is there when it runs', () => {
   const said = page.said(), all = new Map(['', ...page.apps()].map(id => [id, names(page.sent(id).toString())])), of = new Map([...all].flatMap(([id, x]) => [...x.has.keys()].map(n => [n, id]))), wrong = [];
