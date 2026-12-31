@@ -5,7 +5,7 @@ Four columns of `mench.interactions` name an entity, and say so in their names, 
 Work that is not pushed yet, on a branch that still says the older names:
 
 ```
-git fetch origin main entity-columns-for-branches
+git fetch origin main '+refs/heads/entity-columns-for-branches:refs/remotes/origin/entity-columns-for-branches'
 mkdir -p /tmp/columns && git archive origin/entity-columns-for-branches | tar -x -C /tmp/columns
 node /tmp/columns/onmain.js        # in the repository, with everything committed and npm install done
 ```

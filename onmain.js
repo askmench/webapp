@@ -1,7 +1,7 @@
 // Brings a branch begun before four columns of the interactions began with entity_ (and before the three tables of what is active got their names) onto today's main, with nothing but
 // its own work in it. What Mench is, in full: https://mench.com/about
 //
-//   git fetch origin main entity-columns-for-branches
+//   git fetch origin main '+refs/heads/entity-columns-for-branches:refs/remotes/origin/entity-columns-for-branches'
 //   mkdir -p /tmp/columns && git archive origin/entity-columns-for-branches | tar -x -C /tmp/columns
 //   node /tmp/columns/onmain.js             run in the repository, with everything committed and `npm install` done
 //
