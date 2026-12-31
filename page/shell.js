@@ -22,7 +22,7 @@
       // the one Calendar had is a tab of Reservations
       let view = app === 'calendar' && said === 'multi' ? 'multicalendar' : app, moved = view !== app || (!!TAB_OF[app] && !ALONE.has(app));
       if (moved) { asks.delete('tab'); if (said && WAS_TABS.has(view)) asks.set('view', said); }
-      else if (its.length) {                                  // one of its tabs: by the handle its app has today, or by one it had before, as it was born or since, which a link from then says; or what was one, and is an app by itself again, or a tab of another
+      else if (TABS[app]) {                                  // one of its tabs: by the handle its app has today, or by one it had before, as it was born or since, which a link from then says; or what was one, and is an app by itself again, or a tab of another
         if (app === 'operations' && on.length && !said) { goes('tasks'); return route(); }      // (Tasks was its first tab: a link from then to a task, or to the tasks of a space, leads there)
         const tab = said && (its.find(v => appPath(v) === '/' + said) || its.find(v => APP_VIEWS[v].toLowerCase() === said) || its.find(v => WERE.get(said) === v)), own = !said || tab ? '' : PAGES.find(v => v !== app && !standsIn(v).includes(app) && appPath(v) === '/' + said);
         if (own) { asks.delete('tab'); goes(own); return route(); }
@@ -38,7 +38,7 @@
     // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
     // has nothing to open, so it is Marketplace asking which intent.
-    if (spelled === '/notifications') { const work = asks.get('tab') && menuChoices('MessagesTabs').find(e => e.key === 'work'); history.replaceState(null, '', work ? partUrl('messages', work) : urlOf('messages')); return route(); }      // what others did stands in the conversation with each of them, and what is at work in the other tab of Messages
+    if (spelled === '/notifications') { history.replaceState(null, '', urlOf(asks.get('tab') ? 'atwork' : 'messages')); return route(); }      // what others did stands in the conversation with each of them, and what is at work in an app of its own
     if (spelled === '/apps') { history.replaceState(null, '', appOn('apps', behind.filter(Boolean)) + location.search + location.hash); return route(); }      // Marketplace was called Apps: whatever was opened there still opens
     if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', appOn('spaces', second) + location.search + location.hash); return route(); }      // the addresses Spaces had before still lead to it
     if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { const own = ME ? '@' + ME.handle : ''; history.replaceState(null, '', appOn('context', own)); return ['context', own]; }      // what those showed is on each entity's own Context

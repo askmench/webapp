@@ -1007,7 +1007,7 @@ dialog.wr.tdlg { width: min(780px, calc(100vw - 16px)); }
 .signin .why { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 15px; margin-bottom: 4px; }
 .signin .why > :first-child { flex: none; margin-top: 2px; }
 
-/* ---------- At Work, a tab of Messages: its lines ---------- */
+/* ---------- lines of what happened, each a press from where it stands: At Work, and what AI models do ---------- */
 #nav a, #tabbar a { position: relative; }
 .notes { list-style: none; margin: 0; padding: 0; }
 .notes > li { border-bottom: 1px solid var(--line); }
@@ -1147,6 +1147,7 @@ body.sheets #main > .fills { flex: 1 1 0; min-height: 0; }
 .f2btn:hover { background: var(--hover); color: var(--ink); }
 .f2btn .ic { width: 13px; height: 13px; }
 .mside .f2btn { margin: 8px 10px 0 auto; display: flex; }
+@media (min-width: 691px) { .mcols:not(.f2) > .mside > .f2btn { position: absolute; z-index: 3; top: 8px; left: calc(var(--side) - 38px); margin: 0; } }      /* on the line of the tools over the list, at the edge of its column */
 .mcols.f2 { grid-template-columns: 76px minmax(0, 1fr); }
 .mcols.f2 .mside .chats a { justify-content: center; padding: 10px 6px; }
 @media (max-width: 690px) { .f2btn { display: none !important; } .mcols.f2 { grid-template-columns: minmax(0, 1fr); } }

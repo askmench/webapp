@@ -144,8 +144,6 @@ module.exports = ({ after, CARD, GRANTED, greet = null, LIMITS, NAMED, OPEN, T, 
   }
   /** Who answers this member here. An AI model they connected with a key of their own: true. For an agent, whoever answers as it for them: { name, spaces }, where `spaces` says whose shared key it is. Nothing where nobody does @param {any} me @param {number} app */
   const connectedTo = async (me, app) => ((await api.aiSets()).some(s => s.agent && N(s.app.id) === N(app)) ? ai.agents.ready(me, app).catch(() => null) : !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === Number(app)));
-  /** The agent this site chose, which welcomes whoever logs in there (apps/7694826.greet.js) and stands over everybody else one can write to. Null where it chose none @param {any} site */
-  const siteAgent = async site => (greet && site ? greet().on(site).catch(() => null) : null);
   // What an agent is for, and what somebody could begin with, for a conversation with it: { about, asks }. On a site whose agent it is, what somebody like them could ask it first
   const agentSays = async (site, me, id) => { const [says, first] = await Promise.all([ai.agents.says(me, id).catch(() => null), greet ? greet().asks(site, me, id).catch(() => []) : []]); return says && first.length ? { ...says, asks: first } : says; };
   // What is written to an agent within some hours of the last word there goes on from it: the hashtags of what the new one answers, so that it is told what was said (apps/7723776.conversation.js). The last word of
@@ -208,5 +206,5 @@ module.exports = ({ after, CARD, GRANTED, greet = null, LIMITS, NAMED, OPEN, T, 
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
   // what keeps an agent that answers with an AI model it was given from answering this member now, or ''
   const whyNot = (me, id) => ai.agents.whyNot(me, id).catch(() => '');
-  return { conversations, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, siteAgent, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
+  return { conversations, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

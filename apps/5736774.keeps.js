@@ -26,7 +26,7 @@ const mench = require('../interactions');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL } = require('../ids'), phone$ = /** @type {any} */ (require('./3541686.phone'));
-const N = Number, WIDE = ['tasks', 'messages'], FOLDS = ['menu', ...WIDE.flatMap(k => [k + '.wide', k + '.slim']), 'messages.spaces', 'messages.people'];
+const N = Number, WIDE = ['tasks', 'messages'], FOLDS = ['menu', ...WIDE.flatMap(k => [k + '.wide', k + '.slim'])];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
 const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(e) && !/[\s<>&"']/.test(e);
 

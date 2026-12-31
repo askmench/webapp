@@ -169,6 +169,46 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual((await inbox.list(site, me, { ids: true, state: 'all' })).tags, ['@Robo', '@Ana', 'T100', 'T102', '@Harbour', '@Pier']); assert.deepStrictEqual((await list({ state: 'all', group: 'source' }))[1].groups.map(g => [g.key, g.count, !!g.newest]), [['~ai', 1, true], ['~people', 1, true], ['G', 2, true], ['~spaces', 2, false]]);
   });
 
+  // Pending, done and snoozed, and the views a member made for themselves
+  await test('each conversation is pending, done or snoozed, counted so whatever the list is narrowed to, and a view of the member\'s own is every filter under one number', async () => {
+    const { fits, writes } = require('../tools/standin'), DAY = 86400, NOW = Date.UTC(2026, 11, 30, 18, 0) / 1000, at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['MessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
+    const rows = [{ intent: 100, kind: 50, source: 7, act: (NOW - 600) + ':0', done: false }, { intent: 101, kind: 50, source: 7, act: (NOW - DAY) + ':0', done: false }, { intent: 102, kind: 50, source: 7, act: (NOW - 3 * DAY) + ':0', done: true }], links = []; let made = 0;
+    const q = async (sql, args) => {
+      const wrote = writes(sql, args, c => { if (c.replaces) links.find(l => l.id === c.replaces).gone = true; if (c.entity_in) links.push({ creator: c.by, id: ++made, ...c }); return made; }); if (wrote) return wrote;
+      if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
+      if (/k\.entity_in = \$3/.test(sql)) return args[2] === 53 ? [{ intent: 100, u: 31 }, { intent: 101, u: 32 }, { intent: 102, u: 32 }] : [];
+      if (/l\.entity_out = ANY\(\$1::bigint\[\]\) AND l\.entity_in = ANY/.test(sql)) return [{ entity_in: 70, entity_out: 31, creator: 7, value: 'Beach House' }, { entity_in: 70, entity_out: 32, creator: 7, value: 'City Loft' }];
+      if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return [{ id: 31, handle: 'S0a' }, { id: 32, handle: 'S0b' }];
+      if (/coalesce\(nullif\(name/.test(sql)) return [{ id: 50, name: 'Conversations' }];
+      if (/SELECT id, (hashtag, )?creator, body FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
+      if (/SELECT id, hashtag FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
+      if (/l\.num, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => !l.gone && fits(sql, args)(l)).sort((a, b) => a.num - b.num);
+      return [];
+    };
+    const mine = (key, kind, more) => ({ own: true, key, kind, top: N(key), last: NOW - N(key) * 60, waits: false, read: true, ...more }), N = Number, tag = { 5: '@Ana', 6: '@Bo', 7: '@Cy', 8: '@Stranger', 9: '@Dee+@Eve+@Pier', 20: '@Pier' }, spots = { id: 20, handle: 'Pier', name: 'Pier' }; let theirs = [spots];
+    const own = { index: async () => ({ rows: [mine('5', 'people', { waits: true, read: false }), mine('6', 'people'), mine('7', 'people', { snoozed: true, snoozeUntil: (NOW + DAY) * 1000 }), mine('8', 'people', { request: true }), mine('9', 'between'), mine('20', 'spaces', { last: 0, top: 0, bare: true, place: 0 })] }), dress: async (me, list) => list.map(c => ({ tag: tag[c.key], own: true, kind: c.kind, done: !c.waits })), tags: async list => new Map(list.map(c => [c.key, tag[c.key]])), forget: () => {},
+      listed: async () => theirs.map(t => ({ t, depth: 0 })), viewOf: async (me, h) => (theirs.length && /^pier$/i.test(h) || h === 20 ? { space: spots, ids: new Set([20]), holds: c => ['5', '7', '9', '20'].includes(c.key) } : null) };
+    const inbox = inboxOf({ q, pool: { connect: async () => ({ query: async (sql, args) => ({ rows: /^BEGIN|^COMMIT|^ROLLBACK|advisory/.test(sql) ? [] : await q(sql, args) }), release() {} }) }, pub, engine: { ids: async () => at }, now: () => NOW * 1000, idsOf: async () => ({ messagesviews: 99 }), actions: () => told([], NOW - 5 * DAY), own: () => own, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'Guesty' }] } });
+    const me = { id: 1 }, site = { id: 1 }, list = o => inbox.list(site, me, o), tags = r => r.threads.map(t => t.tag), says = body => inbox.view(site, me, body), is = assert.deepStrictEqual;
+    let r = await list({}); is([tags(r), r.tabs, r.views], [['@Ana', 'T100', 'T101'], { pending: 3, done: 2, snoozed: 1 }, []], 'pending unless something else is asked for');
+    is([tags(await list({ state: 'done' })), tags(await list({ state: 'snoozed' })), tags(await list({ state: 'all' }))], [['@Bo', 'T102'], ['@Cy'], ['@Ana', '@Bo', '@Cy', 'T100', 'T101', 'T102', '@Pier']], 'what is snoozed is not done: each is one of the three');
+    r = await list({ space: 'Pier', source: '~people' }); is([tags(r), r.tabs, r.matching], [['@Ana'], { pending: 3, done: 2, snoozed: 1 }, 1], 'the tabs say how many there are in all, however the list is narrowed');
+
+    // what can be chosen from: all there is, whatever the list shows
+    r = await inbox.choices(me); is([r.spaces, r.sources, r.listings, r.kinds, r.assignees, r.most > 10], [[{ handle: 'Pier', name: 'Pier', depth: 0 }], [{ handle: 'G', name: 'Guesty' }], [{ handle: 'S0a', name: 'Beach House' }, { handle: 'S0b', name: 'City Loft' }], [{ kind: 'Conversations', name: 'Conversations' }], [], true]); assert.strictEqual(await inbox.choices(null), null);
+    // made, and each with what it says and how many it shows
+    is([await says({ name: '  Loft,  all ', state: 'all', listing: 'S0b' }), await says({ name: 'Pier', space: 'Pier' }), await says({ name: 'Yesterday', state: 'pending', date: 'yesterday' })], [{ ok: true, view: 1 }, { ok: true, view: 2 }, { ok: true, view: 3 }]);
+    r = await list({}); is(r.views, [{ no: 1, name: 'Loft, all', state: 'all', listing: 'S0b', gone: undefined, count: 2 }, { no: 2, name: 'Pier', state: 'pending', space: 'Pier', gone: undefined, count: 1 }, { no: 3, name: 'Yesterday', state: 'pending', date: 'yesterday', gone: undefined, count: 1 }]); is(tags(r).length, 3, 'and the list is as it was');
+    is([tags(await list({ view: 1 })), tags(await list({ view: '2' })), tags(await list({ view: 3 })), tags(await list({ view: 8 }))], [['T101', 'T102'], ['@Ana'], ['T101'], ['@Ana', 'T100', 'T101']], 'asked for by its number alone, and one that is none of theirs narrows nothing');
+    is((await list({ view: 1, ids: true })).tags, ['T101', 'T102'], 'every one of a view is picked as every one of a list is');
+    // changed, taken away, and what it was made of gone
+    await says({ view: 1, name: 'Loft', state: 'done', listing: 'S0b' }); is([(await list({})).views[0], tags(await list({ view: 1 }))], [{ no: 1, name: 'Loft', state: 'done', listing: 'S0b', gone: undefined, count: 1 }, ['T102']]);
+    theirs = []; r = await list({ view: 2 }); is([tags(r), r.matching, r.views[1].gone, r.views[1].count, r.tabs.pending], [[], 0, true, 0, 3], 'a view of a space they are in no more shows nothing, and never everything'); theirs = [spots];
+    await assert.rejects(says({ view: 2, remove: true }), pub.Say, 'it is not taken away before that is said once more'); is([await says({ view: 2, remove: true, confirmed: true }), (await list({})).views.map(v => v.no)], [{ ok: true }, [1, 3]]);
+    for (const bad of [{ name: ' ' }, { name: 'x'.repeat(200) }, { name: 'x', space: 'NoSuch' }, { name: 'x', view: 9 }]) await assert.rejects(says(bad), pub.Say); await assert.rejects(inbox.view(site, null, { name: 'x' })); await assert.rejects(inbox.view(site, { id: 1, viaKey: true }, { name: 'x' }));
+    assert.strictEqual(links.filter(l => !l.gone).length, 2);
+  });
+
   // Only what is about a property Genie is on for
   await test('a guest conversation or review is listed only when its property is one Genie is on for', async () => {
     const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52], ['Listings', 53]]), field: new Map([['MessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };

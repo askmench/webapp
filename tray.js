@@ -81,6 +81,11 @@ module.exports = {
     { handle: 'WebsiteConcierge', name: 'Website Concierge', cover: 'far fa-bell-concierge', under: [['LeadAgents', 9, '@@Guests']], bio: 'Helps a visitor of your booking site choose a home. It writes each answer for you to send.' },
     { handle: 'EventAndGroupFinder', name: 'Event and Group Finder', cover: 'far fa-calendar-star', under: [['LeadAgents', 11, '@@Guests']], bio: 'Finds events that bring groups to your cities, and who organizes them.' },
     { handle: 'CompanyStayFinder', name: 'Company Stay Finder', cover: 'far fa-briefcase', under: [['LeadAgents', 12, '@@Guests']], bio: 'Finds companies that need homes for a month or longer.' },
+    // the views a member made for themselves in Messages (apps/3541686.views.js), and what waits in At Work, an app by itself now (apps/7887041.js)
+    { handle: 'MessagesViews', name: 'Views of {Messages}', cover: 'far fa-filter', under: [['PrivateValues']], named: 'Messages', bio: 'The tabs {a member} made for themselves in {Messages}, with the plus beside Pending, Done and Snoozed: what each is called, and which {conversations} it shows. {A private value}, for that {member} alone.' },
+    { handle: 'ViewsOfMessages', name: 'Views of {Messages} at Most', cover: 'far fa-hashtag', under: [['PageLimits', 93, '20']], named: 'Messages', bio: 'How many views of their own {a member} may make in {Messages}.' },
+    { handle: 'CharactersInTheNameOfAView', name: 'Characters in the Name of a View', cover: 'far fa-hashtag', under: [['PageLimits', 94, '40']], bio: 'How long the name of a view of {Messages} may be: it stands on a tab.' },
+    { handle: 'CountWhatWaitsForYou', name: 'What waits for your word', cover: 'far fa-list-check', under: [['NumbersThatWait', 4]], bio: 'The lines under Waits for You in At Work: a change to say yes to, an answer that broke off, somebody who asks to join {a space} you run, {an agreement} to sign.' },
     // what everybody names, and what is said of it for everybody to read (apps/5736774.facts.js)
     { handle: 'Encyclopedia', name: 'Encyclopedia', cover: 'far fa-book-atlas', bio: 'What people everywhere name: the places of the world, its languages, and whatever else everybody knows, each once, so it is there to be referenced. Each kind is a list of its own, the best known first: the number of each is a million divided by how many Wikipedias write of it.' },
     { handle: 'Facts', name: 'Facts', cover: 'far fa-list-check', under: [['Encyclopedia', 99]], bio: 'What is said of {an entity} for everybody to read, in this order: how many people live there, how large it is, when it began. What a link here says is what the numbers of that fact count.' },
@@ -96,12 +101,17 @@ module.exports = {
     { handle: 'JobFreeTasks', name: 'Tell {a Space} of the {Tasks} Nobody Took', cover: 'far fa-hand', under: [['BackgroundJobs', 31]], bio: 'The work of the {loop} #TellAProjectWhatNobodyTook.' },
     { handle: 'EmailsYouGetFreeTasks', name: '{Tasks} nobody has', cover: 'far fa-hand', under: [['EmailsYouGet', 9]], bio: 'In {a space} you are in, somebody stepped off {a task}, or one starts soon and nobody took it.' }
   ],
-  /** @type {any[][]} */ links: [['WhenALeadComesIn', 'TellTheirPhone', 1], ['BookingChannels', 'ChannelGoogle', 40], ['LeadAgents', 'RecruiterAgent', 2, '@@TeamUsers'], ['LeadAgents', 'FirstInterviewer', 3, '@@TeamUsers'], ['LeadAgents', 'RevenueEstimator', 7, '@@HomeOwners'], ['LeadAgents', 'OutreachWriter', 8, '@@HomeOwners'], ['LeadAgents', 'DirectBookingPromoter', 10, '@@Guests'], ['LeadAgents', 'SalesManagerAgent', 13]],
+  /** @type {any[][]} */ links: [
+    // the tabs of Messages say how a conversation stands, and At Work, which was one of them, is an app by itself
+    ['MessagesTabs', 'MessagesPending', 1], ['MessagesTabs', 'MessagesDone', 2], ['MessagesTabs', 'MessagesSnoozed', 3], ['apps', 'AtWork'], ['AppsEveryDay', 'AtWork', 3], ['RequireMemberApps', 'AtWork'], ['InputsNothing', 'AtWork'], ['CountWhatWaitsForYou', 'AtWork', 1],
+    ['WhenALeadComesIn', 'TellTheirPhone', 1], ['BookingChannels', 'ChannelGoogle', 40], ['LeadAgents', 'RecruiterAgent', 2, '@@TeamUsers'], ['LeadAgents', 'FirstInterviewer', 3, '@@TeamUsers'], ['LeadAgents', 'RevenueEstimator', 7, '@@HomeOwners'], ['LeadAgents', 'OutreachWriter', 8, '@@HomeOwners'], ['LeadAgents', 'DirectBookingPromoter', 10, '@@Guests'], ['LeadAgents', 'SalesManagerAgent', 13]],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
+    // the tabs Messages had before
+    ['MessagesTabs', 'MessagesTalks'], ['MessagesTabs', 'AtWork'],
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
     [ID.INTENT_MENU, ID.REPLIES], [ID.INTENT_MENU, 12840]],
-  /** @type {any[][]} */ moved: [],
+  /** @type {any[][]} */ moved: [['MessagesStatus', 'MessagesAll', 3, 5]],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
@@ -114,6 +124,23 @@ module.exports = {
     { intent: 'LetMembersBringTheirOwnAI', by: '', was: 'Every question to an AI is asked with the key of the member it is asked for.', now: "Every question to an AI is asked with the key of the {member} it is asked for, or with one that another {member} shares with their {space} or gave to the {agent} that answers. It is never the site's own." },
     // of what Marketplace holds, these three say how many skills they have
     { intent: 'OpenTheAppsYouNeed', was: '- Each of them says how many {skills} it has', now: '- Each {app}, {connector} and {agent} says how many {skills} it has' },
+    // a menu of an app, by the handles the two were born with
+    { handle: 'SourceReadsDropdown', was: 'on an interface listed', now: 'on {an app} listed' },
+    { handle: 'IdeaReadsDropdown', was: 'on an interface listed', now: 'on {an app} listed' },
+    // Messages opens on what is pending, with done and snoozed beside it and the views a member made; whatever else narrows it stands under Filters; and At Work is an app by itself
+    { handle: 'MessagesTabs', was: 'The two sides of Messages: the conversations, and what is at work for you.', now: 'How a {conversation} stands: pending, done or snoozed. {Messages} opens on what is pending. After these stand the views each {member} made for themselves.' },
+    { handle: 'MessagesStatus', was: 'Which conversations Messages lists: the ones still pending, the ones marked done, or all of them.', now: 'Which {conversations} a view of {Messages} shows: the ones still pending, the ones that are done, the ones that are snoozed, or all of them.' },
+    { handle: 'MessagesAll', was: 'Every conversation, pending and done.', now: 'Every {conversation}: pending, done and snoozed.' },
+    { handle: 'MessagesSnoozed', was: 'Conversations snoozed: done until the time they come back, then pending again, and unread.', now: '{Conversations} snoozed until a time you chose: then they are pending again, and unread.' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: '- Your teammates are listed beside the conversations and in New message, one press from a chat.', now: '- Press New {message} and your teammates are offered, one press from a chat.' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: '- Choose a project over the list and you see what belongs to it:', now: '- Choose {a space} under Filters and you see what belongs to it:' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: '- What asks for you is Pending: a guest or a member who spoke last, a task you were given, a review. It is done once you answer it, or say it is done. You can mark it unread again, snooze it, flag it, star it, or give it to somebody.', now: '- {Messages} opens on Pending, which is what asks for you: {a guest} or {a member} who spoke last, {a task} you were given, {a review}. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. You can mark it unread again, flag it, star it, or give it to somebody.' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: '- Narrow the list by whom you talk with, day, property, kind, or who has it, and group it the same ways. Choose several conversations to change them at once.', now: '- Filters narrows the list by {space}, whom you talk with, day, {listing}, kind, or who has it, and groups it the same ways. Choose several {conversations} to change them at once.\n- Press the plus beside the tabs to make a view of your own: a name, and what it shows, such as one {space} or what is unread. It is a tab from then on, on every device, for you alone.' },
+    { intent: 'SeeWhatWaitsForYou', was: 'What is being done for you stands in its other tab.', now: 'What is being done for you stands in an {app} of its own, @AtWork.' },
+    { intent: 'HearWhatConcernsYou', was: 'Press Tell this device in At Work, the other tab of Messages, and', now: 'Press Tell this device in @AtWork, and' },
+    { intent: 'ChooseWhatMenchEmailsYou', was: 'The foot of At Work, a tab of Messages, lists', now: 'The foot of @AtWork lists' },
+    { intent: 'ReadAnAnswerWhileItIsWritten', was: 'stands in one list: At Work, in Messages.', now: 'stands in one list, @AtWork.' },
+    { intent: 'SeeWhichConversationsWait', by: '', was: 'state: waiting, done or all: waiting unless said', now: 'state: waiting, done, snoozed or all: waiting unless said' },
     // what somebody sends a company through one of the pages that need no account
     { intent: 'PrivacyWhatWeKeep', was: 'Whoever connected it decides who sees them.', now: 'Whoever connected it decides who sees them.\n- What you send a company through one of its pages here (Join our team, What would my home earn?, Direct {guest} list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. They can remove it, and so can we if you ask.' },
     { intent: 'PrivacyPolicy', was: 'Last changed on December 30, 2026.', now: 'Last changed on December 31, 2026.' },

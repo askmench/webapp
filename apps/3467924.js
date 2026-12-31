@@ -1107,7 +1107,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     }
     return out;
   }
-  /* What AI models do for a member, for At Work (apps/3541686.work.js): { now, waits, failed, done }, each a line { kind, intent: the one that asked, name: the model, at } and what its
+  /* What AI models do for a member, for At Work (apps/7887041.js): { now, waits, failed, done }, each a line { kind, intent: the one that asked, name: the model, at } and what its
      kind needs: the answers on their way or at a maker's batch service, those that wait for the member's word, those that did not come and those that came lately */
   async function workOf(me, { failed = 7 * 86400000, done = 86400000 } = {}) {
     const out = { now: [], waits: [], failed: [], done: [] }, didNot = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], half = await bornAs('halfanswer'), all = await apps();

@@ -254,18 +254,16 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const holds = c => (c.kind === 'spaces' ? ids.has(c.who[0]) : c.kind === 'between' ? ids.has(c.space) : c.kind === 'people' ? crew.has(c.who[0]) : c.kind === 'groups' ? c.who.some(id => crew.has(id)) && c.who.every(id => crew.has(id) || over.has(id)) : false);
     return { space: t, ids, crew, holds };
   }
-  /** Whom a member can write to with one press: the groups of their spaces, their teammates, those they talked with last first, and the agents they may ask (apps/7694826.js). Of one space (`handle`): it and those under it, and whoever is in them.
-      { of, spaces: [{ handle, name, cover, up: the space above, n: how many are in it, read }], people: [{ handle, name, cover, in: [names], runs, read }], agents: [{ handle, name, cover, about, top: shown before anything is typed: their own, those they asked lately, and the first of each group }],
-      first: the agent the site chose to welcome them, which stands over all of these } */
-  async function near(me, handle = '', site = null) {
-    if (!me) return null; const view = handle ? await viewOf(me, handle) : null; if (handle && !view) return { ok: false, error: Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}") };
-    const p = await spacesOf.now(), ix = await index(me), some = (await listed(me)).filter(({ t }) => !t.archived && (!view || view.ids.has(t.id))), mates = spacesOf.mates(p, me.id, view && view.ids), names = await api.messageEntities([...mates.keys()]), talk = id => ix.byKey.get(String(id)) || {};
+  /** Whom a member can write to, under the field of a new message: their teammates, those they talked with last first, the groups of their spaces, and the agents they may ask (apps/7694826.js).
+      { spaces: [{ handle, name, cover, up: the space above, n: how many are in it, unread }], people: [{ handle, name, cover, in: [names], more, runs, unread }], agents: [{ handle, name, cover, about, top: shown before anything is typed: their own, those they asked lately, and the first of each group }] } */
+  async function near(me) {
+    if (!me) return null;
+    const p = await spacesOf.now(), ix = await index(me), some = (await listed(me)).filter(({ t }) => !t.archived), mates = spacesOf.mates(p, me.id), names = await api.messageEntities([...mates.keys()]), talk = id => ix.byKey.get(String(id)) || {};
     const people = [...mates].filter(([id]) => names.has(id)).map(([id, at]) => { const c = talk(id); return { last: c.mine || c.theirs ? c.last || 0 : 0, u: { ...face(names.get(id)), in: at.slice(0, 3).map(x => p.byId.get(x).name), more: at.length > 3 ? at.length - 3 : undefined, runs: at.some(x => spacesOf.runners(p, x, false).has(id)) || undefined, unread: c.waits && c.read === false || undefined } }; })
       .sort((a, b) => b.last - a.last || a.u.name.localeCompare(b.u.name)).map(x => x.u);
     const spaces$ = some.map(({ t }) => ({ ...place(t.id), up: t.up ? (place(t.up) || {}).name : undefined, n: spacesOf.everyone(p, t.id).size, unread: talk(t.id).waits && talk(t.id).read === false || undefined }));
-    const shelf = view ? null : await agents(me).catch(() => null), led = new Set(), bots = ((shelf && shelf.list) || []).map(a => { const first = !!a.group && !led.has(a.group) && !!led.add(a.group); return { handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').slice(0, 90), top: first || a.mine || a.used || undefined, was: a.used ? 0 : a.mine ? 1 : 2 }; }).sort((a, b) => a.was - b.was).map(({ was, ...a }) => a);
-    const host = view || !api.siteAgent ? null : await api.siteAgent(site), told = host && host.id !== me.id ? talk(host.id) : null;
-    return { ok: true, of: view ? place(view.space.id) : undefined, first: told ? { handle: host.handle, name: host.name, cover: host.cover, about: String(host.about || '').split('\n')[0], unread: told.waits && told.read === false || undefined } : undefined, spaces: spaces$, people, agents: bots };
+    const shelf = await agents(me).catch(() => null), led = new Set(), bots = ((shelf && shelf.list) || []).map(a => { const first = !!a.group && !led.has(a.group) && !!led.add(a.group); return { handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').slice(0, 90), top: first || a.mine || a.used || undefined, was: a.used ? 0 : a.mine ? 1 : 2 }; }).sort((a, b) => a.was - b.was).map(({ was, ...a }) => a);
+    return { ok: true, spaces: spaces$, people, agents: bots };
   }
 
   /* ---------- a member's own word on one ---------- */

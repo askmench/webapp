@@ -1,5 +1,5 @@
-  /* At Work, a tab of Messages (apps/3541686.work.js): what waits for the member, what is being done for them, what did not work and what is done, each under the name its
-     entity has today. What waits for a word is answered where it stands. */
+  /* At Work (apps/7887041.js): what waits for the member, what is being done for them, what did not work and what is done, each under the name its entity has today. What waits for
+     a word is answered where it stands. */
   function workLine(state, x) {
     const name = '<b>' + esc(x.name || '') + '</b>', titled = c => esc(c.title || '#' + c.hashtag), to = c => '/' + c.hashtag, said = x.said ? '<span class="ntext wrap">' + esc(x.said) + '</span>' : '';
     const [ic, says, href, more = '', about = x.intent] = x.kind === 'act' ? ['list-check', x.asks.length === 1 ? Hx('SayAChangeWaitsForYourYes', "A change waits for your yes") : Hx('SayChangesWaitForYourYes8rwh', "{} changes wait for your yes", x.asks.length), to(x.answer), askedOf({ id: x.answer.id, asked: x.asks }), x.answer]
@@ -18,15 +18,15 @@
       : ['robot', Hx('SayAnswered6ay1', "{} answered", name), to(x.answer)];
     return '<li><a href="' + esc(href) + '"><span class="nic">' + (ic[0] === '<' ? ic : icon(ic)) + '</span><span class="nmid"><span>' + says + '</span>' + (about ? '<span class="ntext">' + titled(about) + '</span>' : '') + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a>' + (more ? '<div class="wkmore">' + more + '</div>' : '') + '</li>';
   }
-  async function workPage() {
+  views.atwork = async () => {
+    document.title = W('AtWork') + ' | ' + SITE.name; if (!ME) return signInFirst();
     const r = await get('/api/work?day=' + pfToday());
-    if (!r || !r.waits) return appHead('Messages') + empty(Tx('SayWhatIsAtWorkCouldNotBeRead', "What is at work could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    partNums.work = r.waits.length; if (partNums.talks === undefined) ask('/api/menucounts?for=messages&said=' + menuNumsGot.said).then(m => { if (m && m.counts && Number.isFinite(m.counts.messages)) { partNums.talks = m.counts.messages; menuPaint(); } });
+    if (!r || !r.waits) return appHead('AtWork') + empty(Tx('SayWhatIsAtWorkCouldNotBeRead', "What is at work could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     const parts = menuChoices('AtWorkStates').filter(e => r[e.key] && (r[e.key].length || e.key === 'waits'));
-    ready = () => { phoneDraw(); menuPaint(); };
-    return appHead('Messages') + parts.map(e => '<section class="work"><h2>' + esc(e.name) + (r[e.key].length ? ' <i>' + n(r[e.key].length) + '</i>' : '') + '</h2>' + (r[e.key].length ? '<ul class="notes">' + r[e.key].map(x => workLine(e.key, x)).join('') + '</ul>' : '<p class="hint pad">' + esc(e.about) + '</p>') + '</section>' + (e.key === 'waits' ? '<section class="work" data-phone></section>' : '')).join('')
+    ready = () => phoneDraw();
+    return appHead('AtWork') + parts.map(e => '<section class="work"><h2>' + esc(e.name) + (r[e.key].length ? ' <i>' + n(r[e.key].length) + '</i>' : '') + '</h2>' + (r[e.key].length ? '<ul class="notes">' + r[e.key].map(x => workLine(e.key, x)).join('') + '</ul>' : '<p class="hint pad">' + esc(e.about) + '</p>') + '</section>' + (e.key === 'waits' ? '<section class="work" data-phone></section>' : '')).join('')
       + '<p class="hint pad nmail"><a class="u" href="/api/stop" target="_self">' + pic('EmailsYouGet', 'envelope') + ' ' + Hx('SayChooseWhichEmailsYouGet', "Choose which emails you get") + '</a></p>';      // (the page an email's own link opens: apps/7817864.reach.js)
-  }
+  };
   /* The phones and computers that are told while Mench is not open on them (apps/3541686.phone.js on the server, web/sw.js in the browser). A browser is asked for its leave when the member presses, never before */
   const deviceKind = () => { const ua = navigator.userAgent; return /iPhone/.test(ua) ? 'iphone' : onApple() ? 'ipad' : /Android/.test(ua) ? 'android' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'other'; };
   const canTell = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

@@ -1,0 +1,14 @@
+/* At Work (apps/7887041.page.js): what waits for a word, what is under way, and the phones and computers that are told */
+.notes .nic { color: var(--muted); padding-top: 8px; text-align: center; }
+.notes .nmid { display: grid; gap: 2px; min-width: 0; padding-top: 2px; }
+.notes .ntext { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes .nwhen { padding-top: 2px; font-size: 13px; }
+.work .notes .nic { padding-top: 2px; }
+.work .ntext.wrap { white-space: normal; }
+.work .wkmore { padding: 0 16px 12px 54px; font-size: 14px; }
+.work .wkmore p { margin: 0; }
+.work .wkmore > .ntext { display: block; }
+.work .wkphone { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; padding: 6px 16px; font-size: 14px; }
+.work .wkphone svg, .work .wkphone > span > i { width: 16px; height: 16px; font-size: 16px; }
+.work[data-phone]:not(:empty) { padding-bottom: 20px; }
+.hint.nmail { padding: 16px 16px 20px; }      /* the foot of the page: which emails they get */

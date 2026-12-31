@@ -104,14 +104,11 @@
   });
   // what a mark changes in the list beside, at once, then the conversation drawn again
   function inAfter(tag, what, until) {
-    const row = msgSide.rows.get(tag), bx = msgSide.box;
-    chatState.hold = what === 'unread' ? tag : '';
+    const row = msgSide.rows.get(tag); chatState.hold = what === 'unread' ? tag : '';
     if (row) {
-      if (what === 'read' || what === 'unread') row.read = what === 'read'; if (what === 'unread') row.done = false;
+      if (what === 'read' || what === 'unread') row.read = what === 'read'; if (what === 'unread' || what === 'unsnooze') rowTo(tag, 'pending'); if (what === 'snooze') rowTo(tag, 'snoozed', until);
       if (what === 'priority' || what === 'unpriority') row.priority = what === 'priority';
       if (what === 'star' || what === 'unstar') row.starred = what === 'star';
-      if (what === 'snooze') { row.snoozed = until; row.done = false; if (chatState.status === 'pending' && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
-      if (what === 'unsnooze') row.snoozed = undefined;
     }
     toast(menuSay('MessagesDid', what, until ? whenSaid(until) : ''));
     render();
@@ -143,7 +140,7 @@
     return now < a ? Tx('SayArrivesLeaves7wzq', "Arrives {}, leaves {}", stayDay(s.in), stayDay(s.out)) + who : now < z ? Tx('SayStayingUntil6edv', "Staying until {}", stayDay(s.out)) + who : Tx('SayLeft2nst', "Left {}", stayDay(s.out)); };
   // a conversation starts at its end, and what was being shown or written in the one before is left behind
   const talkAt = key => { if (chatState.key === key) return; Object.assign(chatState, { key, bottom: true, files: [], reply: null, only: '', hold: '' }); };
-  const backBtn = () => '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
+  const backBtn = () => '<a class="btn line small mback" href="' + esc(listUrl()) + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
   const older = (r, key, before) => (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '') + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatest', "The latest") + '</a></p>' : '');
   async function inThreadPage(tag) {
     const before = new URLSearchParams(location.search).get('before') || '', only = chatState.key === 'in:' + tag ? chatState.only : '';
@@ -277,21 +274,12 @@
     sideDraw(true, true);
   }
   const toolsDraw = () => { const top = document.querySelector('#main .mside .intop'); if (top) toolsInto(top); };
-  // which source, which status, the filters and the grouping
+  // a filter is chosen over the list
   document.addEventListener('change', e => {
     const t = e.target; if (!t.closest || !t.closest('#main .mside .intop')) return;
-    if (t.matches('select[data-inspace]')) { chatState.space = t.value; nearRead(); }
-    else if (t.matches('select[data-insrc]')) chatState.source = t.value;
-    else if (t.matches('select[data-ingroup]')) chatState.group = t.value;
-    else if (t.matches('select[data-indate]')) { chatState.date = t.value; if (t.value === 'between' && !chatState.from) { const d = new Date(); chatState.from = ymdOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 29)); chatState.to = ymdOf(d); } }
-    else if (t.matches('input[data-infrom]')) chatState.from = t.value;
-    else if (t.matches('input[data-into]')) chatState.to = t.value;
-    else if (t.matches('select[data-inlisting]')) chatState.listing = t.value;
-    else if (t.matches('select[data-inkind]')) chatState.kind = t.value;
-    else if (t.matches('select[data-inshow]')) chatState.mark = t.value;
-    else if (t.matches('select[data-inassignee]')) chatState.assignee = t.value;
-    else if (t.matches('select[data-inmanysnooze]')) { if (t.value) inMany('snooze', { hours: Number(t.value) }); return; }
-    else return;
+    if (t.matches('select[data-inmanysnooze]')) { if (t.value) inMany('snooze', { hours: Number(t.value) }); return; }
+    const k = t.dataset.infilter; if (!k) return; chatState[k] = t.value;
+    if (k === 'date' && t.value === 'between' && !chatState.from) { const d = new Date(); chatState.from = ymdOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 29)); chatState.to = ymdOf(d); }
     msgRedraw();
   });
   // the conversation menu's marks for every conversation picked, a hundred at a time
@@ -338,10 +326,10 @@
   }
   document.addEventListener('click', async e => {
     const t = e.target; if (!t.closest || !t.closest('#main .mside')) return;
-    const st = t.closest('[data-instate]'), done = t.closest('[data-indone]'), more = t.closest('[data-inmore]'), box = t.closest('[data-inpick]'), gbox = t.closest('[data-ingpick]');
-    if (st) { chatState.status = st.dataset.instate; return msgRedraw(); }
+    const done = t.closest('[data-indone]'), more = t.closest('[data-inmore]'), box = t.closest('[data-inpick]'), gbox = t.closest('[data-ingpick]'), off = t.closest('[data-inoff]');
     if (t.closest('[data-inpanel]')) { chatState.panel = !chatState.panel; return toolsDraw(); }
-    if (t.closest('[data-inclear]')) { Object.assign(chatState, { date: '', from: '', to: '', kind: '', listing: '', assignee: '', mark: '' }); return msgRedraw(); }
+    if (off) { const plain = plainList(), k = off.dataset.inoff; for (const x of k === 'date' ? [k, 'from', 'to'] : [k]) chatState[x] = plain[x]; return msgRedraw(); }
+    if (t.closest('[data-inclear]')) { Object.assign(chatState, plainList()); return msgRedraw(); }
     const many = t.closest('[data-inmany]'); if (many) return inMany(many.dataset.inmany, {});
     if (t.closest('[data-inpickmode]')) { chatState.pick = !chatState.pick; if (!chatState.pick) chatState.picked.clear(); return sideDraw(true, true); }
     if (t.closest('[data-inunpick]')) { chatState.picked.clear(); return sideDraw(true, true); }
@@ -371,11 +359,7 @@
       const on = done.dataset.on === '1', r = await post('/api/inbox/done', { thread: done.dataset.indone, done: on }).catch(() => null);
       if (!r || !r.ok) { done.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
       toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
-      // shown at once: its row leaves the list it was in (or stays, marked, where the list holds both), and the counts follow
-      const tag = done.dataset.indone, row = msgSide.rows.get(tag), bx = msgSide.box;
-      if (row) { if (chatState.status === 'all') row.done = on; else msgSide.rows.delete(tag); }
-      if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); if (chatState.status !== 'all') bx.matching = Math.max(0, (bx.matching || 0) - 1); }
-      sideDraw(true, true);
+      rowTo(done.dataset.indone, on ? 'done' : 'pending'); sideDraw(true, true);      // shown at once: its row leaves the list it was in, and the numbers follow
       return;
     }
     if (more) return sideMore(more);
@@ -386,15 +370,13 @@
     over.disabled = true;
     const on = over.dataset.on === '1', tag = over.dataset.indone, r = await post('/api/inbox/done', { thread: tag, done: on }).catch(() => null);
     if (!r || !r.ok) { over.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    const row = msgSide.rows.get(tag), bx = msgSide.box, order = [...msgSide.rows.keys()], at = order.indexOf(tag), next = on && chatState.status === 'pending' && at >= 0 ? order[at + 1] || order[at - 1] || '' : null;
-    if (row) { row.snoozed = undefined; if (on) row.read = true; if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
-    if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); partNums.talks = chatState.status === 'pending' && !chatState.source && !inFilters() ? bx.pending : partNums.talks; }
-    sideDraw(true, true); menuPaint();
+    const row = msgSide.rows.get(tag), order = [...msgSide.rows.keys()], at = order.indexOf(tag), next = on && chatState.status === 'pending' && at >= 0 ? order[at + 1] || order[at - 1] || '' : null;
+    if (row && on) row.read = true; rowTo(tag, on ? 'done' : 'pending'); sideDraw(true, true);
     if (!on) { toast(Tx('SayPendingAgain', "Pending again")); return render(); }
     const side = document.querySelector('#main .mside'), beside = side && getComputedStyle(side).display !== 'none', here = location.pathname;
     toast(Tx('SayMarkedAsDone', "Marked as done"), async () => { const back = await post('/api/inbox/done', { thread: tag, done: false }).catch(() => null); if (!back || !back.ok) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayPendingAgain', "Pending again")); msgRedraw(); if (decodeURIComponent(location.pathname) === decodeURIComponent(here)) render(); else go(here); }, Tx('SayUndo', "Undo"));
-    if (!beside) return go(urlOf('messages'));
-    return next ? go(tagHref(next)) : next === '' ? go(urlOf('messages')) : render();
+    if (!beside) return go(listUrl());
+    return next ? go(tagHref(next)) : next === '' ? go(listUrl()) : render();
   });
   // what an AI model's answer says of itself (what it took, how it was answered), folded under its words; without the counts a member chose not to be shown (AI Settings)
   const howSays = how => { const hides = new Set(ME.hides || []), list = (how || []).filter(([h]) => !hides.has(h.toLowerCase())); return !list.length ? '' : '<details class="mhow"><summary>' + Hx('SayHowItWasAnswered', "How it was answered") + '</summary><p>' + list.map(([, name, says]) => '<span>' + esc(name) + ' <b>' + esc(says) + '</b></span>').join('') + '</p></details>'; };
@@ -443,7 +425,7 @@
         + '<textarea id="chatbox" rows="1" placeholder="' + (ai ? Hx('SayAskPrivately2bo6', "Ask @{}, privately", handle) : r.shares || r.space ? Hx('SayWriteTo5yvr', "Write to {}", esc(r.title)) : Hx('SayWriteToPrivately1080', "Write to {}, privately", esc(self ? Tx('SayYourself60d3', "yourself") : r.title))) + '" aria-label="' + Hx('SayAMessageTo8mcq', "{A message} to {}", esc(self ? Tx('SayYourself60d3', "yourself") : r.title)) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div>' + (r.lent ? '<p class="chatwho">' + icon('lock') + '<span>' + Hx('SayAnsweredWithWhichPaysForWhoeverPaysCanReadIt14dh', "Answered with {}, which {} pays for. Whoever pays can read it too.", esc(r.lent.name), '<b>' + esc(r.lent.by) + '</b>') + '</span></p>' : '') + '<p class="dim" data-msg aria-live="polite"></p></form>';
     // what somebody could begin with, one press each, until they have written something here
     const begin = r.agent && r.agent.asks.length && r.connected && !only && !before && !r.items.some(x => x.mine) ? Hx('SayYouCouldAsk0ahd', "You could ask:") + '<span class="chatbegin">' + r.agent.asks.map(t => '<button type="button" class="btn small line" data-chatsay="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</span>' : '';
-    return '<div class="chathead inhead">' + backBtn() + faces + '<div><b>' + (self ? Hx('SayIntentsToYourself', "{Intents} to yourself") : esc(r.title)) + (r.agent ? ' <i class="aitag">' + Hx('SayAgent', "{Agent}") + '</i>' : ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small class="dim">' + (r.agent && r.agent.about ? esc(r.agent.about) : says) + '</small></div>' + crew + (self || beside ? '' : inMenu(r)) + '</div>' + (crew ? '<ul class="nlist ncrew" hidden>' + r.space.people.map(u => nearRow(u, 'people', [u.in, u.runs ? Tx('SayRunsIt8f7a', "runs it") : ''].filter(Boolean).join(' · '))).join('') + '</ul>' : '') + (self || beside ? '' : inAside(r)) + asking + older(r, key, before)
+    return '<div class="chathead inhead">' + backBtn() + faces + '<div><b>' + (self ? Hx('SayIntentsToYourself', "{Intents} to yourself") : esc(r.title)) + (r.agent ? ' <i class="aitag">' + Hx('SayAgent', "{Agent}") + '</i>' : ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small class="dim">' + (r.agent && r.agent.about ? esc(r.agent.about) : says) + '</small></div>' + crew + (self || beside ? '' : inMenu(r)) + '</div>' + (crew ? '<ul class="nlist ncrew" hidden>' + r.space.people.map(u => nearRow(u, [u.in, u.runs ? Tx('SayRunsIt8f7a', "runs it") : ''].filter(Boolean).join(' · '))).join('') + '</ul>' : '') + (self || beside ? '' : inAside(r)) + asking + older(r, key, before)
       + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items, msg, r.fresh) + '</ol>' + (chatAtIt(r) ? '<p class="dim chatfirst" role="status">' + Hx('SayIsAnswering5qcj', "{} is answering…", esc(one.name)) + '</p>' : begin ? '<p class="dim chatfirst">' + begin + '</p>' : '') : '<p class="dim chatfirst">' + (only ? Hx('SayNothingOfThatKindBetweenYouYet3aes', "Nothing of that kind between you yet.") : begin ? begin : ai ? Hx('SayNothingYetAskSomething398w', "Nothing yet. Ask @{} something.", handle) : Hx('SayNothingHereYetWriteTheFirstMessage54s0', "Nothing here yet. Write the first {message}.")) + '</p>')
       + box;
   }
@@ -488,7 +470,7 @@
     const goq = t.closest('[data-mgo]'); if (goq) { const to = document.querySelector('li.msg[data-mid="' + CSS.escape(goq.dataset.mgo) + '"]'); if (to) { to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.add('flash'); setTimeout(() => to.classList.remove('flash'), 1400); } else go('/' + goq.dataset.mgo); return; }
     const acc = t.closest('[data-maccept]'); if (acc) { const r = await post('/api/act', { verb: 'acceptMessages', entity: acc.dataset.maccept, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); toast(Tx('SayAcceptedItIsWithYourMessagesNow6tok', "Accepted: it is with your {messages} now")); return render(); }
     const blk = t.closest('[data-mblock]'); if (blk) { if (!(await sure(Tx('SayBlock5gbh', "Block @{}?", blk.dataset.mblock), Tx('SayBlock', "Block"), Tx('SayNeitherOfYouWillSeeOrReachTheOtherYouCanUnbl42zv', "Neither of you will see or reach the other. You can unblock them from their {profile}.")))) return;
-      const r = await post('/api/act', { verb: 'block', entity: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); go(urlOf('messages')); return; }
+      const r = await post('/api/act', { verb: 'block', entity: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); go(listUrl()); return; }
   });
   const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };
   function drawChatFiles() {
@@ -501,7 +483,7 @@
   document.addEventListener('input', e => { if (e.target.id === 'chatbox') { chatDraft.set(chatState.key, e.target.value); chatGrow(e.target); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'chatbox' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
   document.addEventListener('click', e => {
-    const nw = e.target.closest('[data-chatnew]'); if (nw) { const f = document.querySelector('[data-chatto]'); if (f) { f.hidden = !f.hidden; if (!f.hidden) { $('chatto').focus(); nearFind(); } } return; }
+    const nw = e.target.closest('[data-chatnew]'); if (nw) { const f = document.querySelector('[data-chatto]'); if (f) { f.hidden = !f.hidden; if (!f.hidden) { $('chatto').focus(); nearRead(); } } return; }
     const un = e.target.closest('[data-chatunf]'); if (un) { chatState.files.splice(Number(un.dataset.chatunf), 1); drawChatFiles(); return; }
   });
   let chatToTimer = 0;

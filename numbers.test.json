@@ -531,6 +531,8 @@
  "ReservationsOnAPage": 60,
  "ReviewsOnAPage": 40,
  "ConversationsInTheInboxAtOnce": 50,
+ "ViewsOfMessages": 20,
+ "CharactersInTheNameOfAView": 40,
  "MessagesOfAGuestAtOnce": 200,
  "AnswersOfAnAIAtOnce": 40,
  "DirectMessagesAtOnce": 40,

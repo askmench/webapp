@@ -449,7 +449,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     const [out, others] = (await Promise.all([Promise.all(list.slice(0, 200).map(loopRow)), Promise.all(every.filter(x => x.why && x.why !== 'ours').slice(0, 200).map(otherRow))])).map(rows => rows.filter(Boolean));
     return { ...page, loops: out, others };
   }
-  // How the newest run of each loop a member wrote stands, for At Work (apps/3541686.work.js): [{ intent, at, state: 'open' | 'trouble' | 'found' | 'none', said }]
+  // How the newest run of each loop a member wrote stands, for At Work (apps/7887041.js): [{ intent, at, state: 'open' | 'trouble' | 'found' | 'none', said }]
   async function loopsWork(me) {
     const own = (await loopLinks(me.id)).slice(0, 200), last = await loopLast(own.map(l => l.intent));
     return own.filter(l => last.has(l.intent)).map(l => { const r = last.get(l.intent), v = loops.read(r.value, r.state); return { intent: l.intent, at: r.num * 60000, state: v.state, said: v.said }; });

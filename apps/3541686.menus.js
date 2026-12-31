@@ -6,9 +6,8 @@ const ACTIONS = { task: 'ActionTaskGiven', sign: 'ActionSignature', mention: 'Ac
   free: 'ActionTaskToTake', trouble: 'ActionModelSilent', loopfail: 'ActionLoopFailed', asked: 'ActionBookingAsked', review: 'ActionReview', booked: 'ActionBooked', dates: 'ActionStayMoved', guests: 'ActionGuestsChanged', status: 'ActionBookingStatus', hush: 'ActionNoReplyNeeded',
   arrive: 'ActionCheckIn', depart: 'ActionCheckOut', left: 'ActionTakenOut', state: 'ActionTaskStatus', loop: 'ActionLoopRan', like: 'ActionLike', follow: 'ActionFollow', erase: 'ActionAskedToBeErased', erasing: 'ActionErasingWaits', sides: 'ActionBothSides' };
 module.exports = {
-  // the tabs of the app (TABS, page/start.js), and what At Work is told in (3541686.work.js)
-  MessagesTabs: { talks: 'MessagesTalks', work: 'AtWork' },
-  AtWorkStates: { _: 'tips', waits: 'AtWorkStatesWaitsForYou', now: 'AtWorkStatesUnderWay', failed: 'AtWorkStatesDidNotWork', done: 'AtWorkStatesDone' },
+  // the tabs of the app (TABS, page/start.js): how a conversation stands. After them stand the views a member made for themselves (3541686.views.js)
+  MessagesTabs: { pending: 'MessagesPending', done: 'MessagesDone', snoozed: 'MessagesSnoozed' },
   // Which actions make a conversation new, and which are only shown in it. Each may stand in either, and one that stands in neither is not shown: an administrator moves it from the one to the other
   ActionsThatCount: { _: 'names tips', ...ACTIONS },
   ActionsOnlyShown: { _: 'names tips', ...ACTIONS },
@@ -28,7 +27,6 @@ module.exports = {
   MessagesConversationMenu: { read: 'MessagesMarkRead', snooze: 'MessagesSnooze', priority: 'MessagesPriority', star: 'MessagesStar', done: 'MessagesMarkDone', more: 'MessagesMore' },
   MessagesSnooze: { _: 'values', at: 'MessagesSnoozeCustom' },      // the others: for so many hours
   QuickReactions: { _: 'all' },      // the emoji offered first when somebody reacts to a message: whichever stand there
-  DeviceKinds: { _: 'names', iphone: 'DeviceKindsIPhone', ipad: 'DeviceKindsIPad', android: 'DeviceKindsAndroid', mac: 'DeviceKindsMac', windows: 'DeviceKindsWindows', other: 'DeviceKindsOther' },
   // the emails Mench writes to a member, each of which they can stop (apps/7817864.reach.js). A sign-in code is not among them
   EmailsYouGet: { _: 'tips', messages: 'EmailsYouGetMessages', answers: 'EmailsYouGetAnswers', loops: 'EmailsYouGetLoops', free: 'EmailsYouGetFreeTasks', requests: 'EmailsYouGetRequests', alerts: 'EmailsYouGetAlerts', domains: 'EmailsYouGetDomains', newsletters: 'EmailsYouGetNewsletters', safety: 'EmailsYouGetSafety', leads: 'EmailsYouGetLeads' },
 };
