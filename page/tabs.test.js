@@ -21,7 +21,7 @@ test('a tab opens at the address of the app it stands in, and the address it had
   for (const [address, view, sees] of [['/listings', 'listings'], ['/listings?tab=mappings&type=samerentalunit', 'mapping'], ['/listings?tab=mapping', 'mapping'], ['/listings?tab=directrentals', 'directrentals'], ['/arbitrage', 'directrentals', '/listings?tab=arbitrage'], ['/Listings?tab=Licenses&show=none', 'licenses'], ['/listings?tab=nothing', 'listings'], ['/licenses', 'licenses', '/listings?tab=licenses'], ['/homefile/@Loft', 'homefile', '/listings/@Loft?tab=homefile'], ['/channels', 'listingchannels', '/listings?tab=channels'],
     ['/geniebilling?company=Rentals#cards', 'geniebilling', '/financials/@Rentals?tab=geniebilling#cards'], ['/geniebilling/@Rentals', 'geniebilling', '/financials/@Rentals?tab=geniebilling'], ['/licenses?tab=holders', 'licenses', '/listings?tab=licenses'], ['/reviews', 'channels'], ['/reservations?view=multi', 'reservations'], ['/multicalendar', 'multicalendar', '/reservations?tab=multicalendar'], ['/unassign', 'unassign', '/reservations?tab=unassign'], ['/reservations?tab=multicalendar', 'multicalendar'],
     // the page of a stay is opened at its own address, by a guest with no account; the list of them is a tab
-    ['/gueststay#S00000000000006.word', 'gueststay', '/gueststay#S00000000000006.word'], ['/reservations?tab=gueststay', 'gueststay'], ['/reservations?tab=upsells', 'upsells'], ['/upsells', 'upsells', '/reservations?tab=upsells'], ['/guestcare', 'guestcare', '/reservations?tab=guestcare'],
+    ['/gueststay#S00000000000006.word', 'gueststay', '/gueststay#S00000000000006.word'], ['/reservations?tab=gueststay', 'gueststay'], ['/reservations?tab=upsells', 'upsells'], ['/upsells', 'upsells', '/reservations?tab=upsells'], ['/guestcare', 'guestcare', '/reservations?tab=guestcare'], ['/access', 'access', '/reservations?tab=access'],
     // Reports is nothing but its tabs: it opens on the first of them, which needs no word for it
     ['/reports', 'fix'], ['/Reports?tab=requestfix&p=Loft', 'fix', '/reports?p=Loft'], ['/reports?tab=nothing', 'fix'], ['/reports?tab=ordersupply&p=Loft', 'supplyorders'], ['/ordersupply?p=Loft', 'supplyorders', '/reports?tab=ordersupply&p=Loft'], ['/repairs', 'repairs'],
     // a tab opens by the handle its app was born with too, and by any it had since
@@ -112,6 +112,6 @@ test('Projects is the first tab of People and an app by itself: People opens on 
 });
 test('the reservations without a unit have a tab only while there are some, or while it is the one open', () => {
   const row = view => [...at('/reservations').tabRow(view).matchAll(/data-mkey="(\w+)"/g)].map(m => m[1]), has = view => at('/reservations').tabRow(view).includes('data-whileany hidden data-mkey="unassign"');
-  assert.deepStrictEqual(row('reservations'), ['reservations', 'multicalendar', 'unassign', 'yourstay', 'upsells', 'guestcare']); assert.deepStrictEqual(['reservations', 'multicalendar', 'unassign'].map(has), [true, true, false]);
+  assert.deepStrictEqual(row('reservations'), ['reservations', 'multicalendar', 'unassign', 'yourstay', 'upsells', 'guestcare', 'access']); assert.deepStrictEqual(['reservations', 'multicalendar', 'unassign'].map(has), [true, true, false]);
 });
 console.log('tabs: ' + passed + ' tests passed');

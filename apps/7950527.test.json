@@ -1,5 +1,6 @@
 {
   "NumbersThatWait": {
+    "CountGuestsWithNoWayIn": { "name": "Guests who arrive soon, with no way in written down", "apps": "Access" },
     "CountConversationsWaiting": { "name": "Conversations that wait for you", "apps": "Messages" },
     "CountWhatWaitsForYou": { "name": "What waits for your word", "apps": "AtWork" },
     "CountTestCasesFailed": { "name": "Tests that failed at the last run", "apps": "TestCases" },
@@ -66,6 +67,7 @@
     "CountGuestsWithStepsLeft": { "name": "Guests who arrive in the next days and still have something to do", "apps": "YourStay" },
     "CountGuestsWhoNeedCare": { "name": "{Guests} who need somebody now", "apps": "GuestCare" },
     "CountUpsellsThatWait": { "name": "What guests asked for beside their stay that waits for an answer", "apps": "Upsells" },
+    "CountHomeOwners": { "name": "Homeowners with a home that Genie is on for", "apps": "Owners" },
     "CountHowOftenGenieIsRight": { "name": "Of the answers of Genie AI somebody looked at in 30 days, the share that was right", "apps": "GenieScorecard" },
     "CountHowGoodListingsAre": { "name": "Of what your channels look for in a listing, the share that is there", "apps": "ListingStudio" },
     "CountGenieAnswers": { "name": "Answers of Genie AI that wait for you", "apps": "GenieAI" },

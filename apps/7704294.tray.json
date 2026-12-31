@@ -24,7 +24,21 @@
   {"handle":"CleaningWhysLateCheckout","name":"Late Checkout","cover":"far fa-clock","under":[["CleaningWhys",7]],"bio":"The {guest} leaves later than usual, so the cleaning starts then."},
   {"handle":"CleaningWhysUsualTime","name":"Usual Time Again","cover":"far fa-clock-rotate-left","under":[["CleaningWhys",8]],"bio":"The {guest} leaves at the usual time after all."},
   {"handle":"CleaningWhysBookedAgain","name":"Booked Again","cover":"far fa-calendar-check","under":[["CleaningWhys",9]],"bio":"The {reservation} is booked again, or its {guest} made a new one, so the cleaning is needed after all."},
-  {"handle":"GenieNeverTellsBefore","name":"Never Told Before","cover":"far fa-user-lock","under":[["GenieAIMenus",10]],"bio":"What {Genie} tells {a guest} no earlier than its link here says, wherever else it stands: where a home is, and what lets somebody in. Each link names one of the choices of who may be told. Take one out, and it is told as its place there says."}
+  {"handle":"GenieNeverTellsBefore","name":"Never Told Before","cover":"far fa-user-lock","under":[["GenieAIMenus",10]],"bio":"What {Genie} tells {a guest} no earlier than its link here says, wherever else it stands: where a home is, and what lets somebody in. Each link names one of the choices of who may be told. Take one out, and it is told as its place there says."},
+  {"handle":"OwnerColumns","name":"Columns of an Owner’s Month","cover":"far fa-table-columns","under":[["FinancialsMenus",12]],"bio":"What the month of an owner says of each stay, in {Owners}."},
+  {"handle":"OwnerColumnsDates","name":"Dates","cover":"far fa-calendar-days","under":[["OwnerColumns",1]],"bio":"From the check-in to the check-out."},
+  {"handle":"OwnerColumnsGuest","name":"{Guest}","cover":"far fa-user","under":[["OwnerColumns",2]],"bio":"Who stayed, and where they booked."},
+  {"handle":"OwnerColumnsHome","name":"{Listing}","cover":"far fa-house","under":[["OwnerColumns",3]],"bio":"Where, for an owner of several homes."},
+  {"handle":"OwnerColumnsNights","name":"Nights","cover":"far fa-moon","under":[["OwnerColumns",4]],"bio":"How many of its nights are in the month."},
+  {"handle":"OwnerColumnsCleaning","name":"Cleaning","cover":"far fa-broom","under":[["OwnerColumns",6]],"bio":"What the {guest} paid for the cleaning. It is in the income already."},
+  {"handle":"OwnerColumnsTaxes","name":"Taxes","cover":"far fa-landmark","under":[["OwnerColumns",7]],"bio":"The taxes the {guest} paid over the income."},
+  {"handle":"AccessStates","name":"What Is Missing before {a Guest} Arrives","cover":"far fa-key","under":[["ReservationsMenus",62]],"bio":"What {Access} says beside {a guest} who cannot be let in as things stand."},
+  {"handle":"AccessStatesNoWayIn","name":"No way in","cover":"far fa-lock","under":[["AccessStates",1]],"bio":"Nothing is written down that says how this {guest} gets in."},
+  {"handle":"AccessStatesNoUnitYet","name":"No unit yet","cover":"far fa-building-circle-exclamation","under":[["AccessStates",2]],"bio":"The {reservation} names a building, and none of its units yet."},
+  {"handle":"WaysIn","name":"Ways In","cover":"far fa-door-open","under":[["ReservationsMenus",63]],"bio":"The fields that say how {a guest} gets in, of {a listing} or of {a reservation}. {Access} says which of them are filled in for each {guest} who arrives soon, and {a custom field} that {Genie} tells near the stay counts too. What they hold is not shown there."},
+  {"handle":"DaysOfArrivalsShown","name":"Days of Arrivals Shown","cover":"far fa-hashtag","under":[["HospitalityLimits",192,"7"]],"bio":"How many days ahead {Access} lists the {guests} who arrive."},
+  {"handle":"CountHomeOwners","name":"Homeowners with a home that {Genie} is on for","cover":"far fa-user-tie","under":[["NumbersOfHowMany",60]],"bio":"Each counted once, however many homes are theirs."},
+  {"handle":"CountGuestsWithNoWayIn","name":"{Guests} who arrive soon, with no way in written down","cover":"far fa-key","under":[["NumbersThatWait",12]],"bio":"Those who arrive within the days @DaysBeforeAStayItsKeyIsTold says, when {Genie} would tell them how to get in."}
  ],
  "links": [
   ["PaidWhereBooked","Airbnb",1],
@@ -44,7 +58,22 @@
   ["CheckoutsShowNeedsALook","CheckoutStatesAnotherDay",3],
   ["CheckoutsShowNeedsALook","CheckoutStatesAnotherListing",4],
   ["CheckoutsShowNeedsALook","CheckoutStatesTaskCancelled",5],
-  ["CheckoutsShowNeedsALook","CheckoutStatesExtendedTaskOpen",6]
+  ["CheckoutsShowNeedsALook","CheckoutStatesExtendedTaskOpen",6],
+  ["OwnerColumns","ReportFiguresIncome",5],
+  ["apps","Owners"],
+  ["apps","Access"],
+  ["InputsNothing","Owners"],
+  ["InputsNothing","Access"],
+  ["RequireMemberApps","Owners"],
+  ["RequireMemberApps","Access"],
+  ["FinancialsTabs","Owners",3],
+  ["ReservationsViews","Access",7],
+  ["AppsThatKeepThemselvesCurrent","Access"],
+  ["AppsThatKeepThemselvesCurrent","Owners"],
+  ["CountHomeOwners","Owners",1],
+  ["CountGuestsWithNoWayIn","Access",1],
+  ["WaysIn","PMSCheckInInstructions",1],
+  ["WaysIn","PMSKeyCode",2]
  ],
  "apart": [],
  "changes": [
@@ -94,6 +123,8 @@
   {"key":"TakeAPackageQuestionToAPerson","refs":["Skill","GenieSkillSet","Reservations"],"title":"Take a question about a package to a person","words":"The guest asks whether something can be sent to the home, or where it is.\n\nAsk what it is, how large, and which day it comes. Say that a person answers them today. Promise nothing.\n\nAlways tell a person.\n\n+##ReceiveAPackage"},
   {"key":"TakeAWishForAnotherHomeToAPerson","refs":["Skill","GenieSkillSet","MultiCalendar"],"title":"Take a wish for another home to a person","words":"The guest asks for another home, or was told that they are moved.\n\nAsk what does not suit them, and what they need. Say that a person looks for a home that is free and answers them today. Never name a home or a price.\n\nAlways tell a person.\n\n+##MoveToAnotherHome"},
   {"key":"SayWhatToDoBeforeLeaving","refs":["Skill","GenieSkillSet","HomeFile"],"title":"Say what to do before leaving","words":"The guest asks how to leave the home, or where the keys go.\n\nGive the home's check-out instructions, and its check-out time.\n\nLeave it to a person when: none are written for this home.\n\n+##KnowWhatToDoBeforeLeaving"},
-  {"key":"HelpAGuestWhoLeftSomethingBehind","refs":["Skill","GenieSkillSet","TaskMapper"],"title":"Help a guest who left something behind","words":"The guest has left, and something of theirs is still in the home.\n\n- Ask what it is, and where they last had it.\n- Say that we are asking the cleaners, and write as soon as we know.\n- It was found: they can pick it up at the home. Never promise that it is there, or to send it.\n\nAlways tell a person, who asks the cleaners.\n\n+##GetBackWhatTheyLeftBehind"}
+  {"key":"HelpAGuestWhoLeftSomethingBehind","refs":["Skill","GenieSkillSet","TaskMapper"],"title":"Help a guest who left something behind","words":"The guest has left, and something of theirs is still in the home.\n\n- Ask what it is, and where they last had it.\n- Say that we are asking the cleaners, and write as soon as we know.\n- It was found: they can pick it up at the home. Never promise that it is there, or to send it.\n\nAlways tell a person, who asks the cleaners.\n\n+##GetBackWhatTheyLeftBehind"},
+  {"key":"SeeHowEachGuestGetsIn","after":"RunHomesAndLookAfterGuests","title":"See how each {guest} who arrives soon gets in","words":"Every {guest} who arrives in the next days, day by day, with what is written down to let them in. {Access} is a tab of {Reservations}.\n\n- {A guest} with no way in stands out, and so does one whose {reservation} names a building and none of its units yet.\n- What counts is what {Genie} tells {a guest} near their stay: the check-in instructions, the key code, and the {custom fields} you chose for it.\n- Only which of them are filled in is shown, and never a code.\n- The number beside the tab counts who arrives soon with no way in.","refs":["Access"]},
+  {"key":"ShowEachOwnerTheirMonth","after":"RunHomesAndLookAfterGuests","title":"Show each owner what their homes brought in","words":"Every owner with their homes and the month. Open one for their month, stay by stay, and print it or keep it as a PDF. {Owners} is a tab of {Financials}.\n\n- Each stay says its dates, its nights, what the {guest} paid, and how much of that was cleaning and taxes.\n- The figures are the same as in {Monthly Report}.\n- What you pay an owner of it is not worked out here: your {PMS} does not say what you agreed on.","refs":["Owners"]}
  ]
 }

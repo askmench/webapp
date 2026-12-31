@@ -71,6 +71,7 @@ function make() {
     const q = async (sql, args) => {
       const inc = (list, x) => [].concat(list).map(Number).includes(x);
       if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['customfieldcleaningtaskgroup', 340], ['reviewcategories', 336], ['waitinglistings', WAITS]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
+      if (/AS way, l\.entity_out AS id/.test(sql)) return links.filter(l => String(l.value || '').trim() && fits(sql, args)(l)).map(l => ({ way: l.entity_in, id: l.entity_out }));      // which fields say something of these, and never what
       if (/date_trunc\('day', now\(\)/.test(sql)) return [{ cfrom: new Date(args[2] + 'T00:00:00Z'), cto: new Date(Date.parse(args[3] + 'T00:00:00Z') + 86400000) }];
       if (/max\(id\)/.test(sql)) return [{ id: 100 }]; if (/SELECT DISTINCT ON \(r\.intent_in\)/.test(sql)) return reviews;
       if (/SELECT DISTINCT l\.entity_out AS id/.test(sql)) return [...new Set(links.filter(l => l.num !== null && inc(args[0], l.entity_in) && inc(args[1], l.creator)).map(l => l.entity_out))].map(id => ({ id }));
@@ -248,6 +249,20 @@ function make() {
     r = await at({ block: d => ['hand', d(33), d(33), '', '', 'Painters in'] }); assert.deepStrictEqual(r(301), [5, 0, true, false]); r = await at({ block: d => ['closed', d(35)] }); assert.deepStrictEqual(r(301), [5, 2, true, true], 'a block with no end');
     const [x, u] = await store(({ put }) => { put('Listings', 120, 'pH', { Nickname: 'Hotel', Active: 'yes', MinNights: '9', CheckOutTime: '10:00' }, [431]); put('Listings', 121, 'pU1', { Nickname: 'Unit 1', Active: 'yes', CheckInTime: '9:30', Currency: 'usd' }, [432, 120]); put('Guests', 801, 'g1', {}); put('Reservations', 302, 'm302', { CheckInDate: on(0), CheckOutDate: on(2), Subtotal: 300, TotalTaxes: 36, CleaningFare: 60 }, [121, 120, 801, 421]); }).room(ME, [302], { most: 5 }).then(m => [m.get(302), m.size]);
     assert.deepStrictEqual([u, x.before, x.after, x.least, x.from, x.till, x.cur, x.cleaning, x.taxes, x.total, x.who, x.listing.t], [1, 0, 9, 9, '09:30', '10:00', 'USD', 60, 36, 336, 801, 'Unit 1'], 'what the unit does not say its building says, and as many nights are looked at as the listing takes at least'); assert.strictEqual((await store().room({ id: 66 }, [201])).size, 0, 'nor is anybody told of a stay they do not read');
+  });
+  await test('Access is given who arrives in the coming days, day by day, with which ways in say something for them, and never what they say', async () => {
+    const real = Date.now; Date.now = () => Date.parse('2026-12-23T20:00:00Z');
+    try {
+      const p = store(({ put, link }) => {
+        put('Guests', 801, 'g1', {}); for (const id of [201, 206]) link(801, id);      // the guest of the 24th stays on with a new reservation: they are inside already
+        put('Reservations', 206, 'r6', { GuestName: 'Guest 206', CheckInDate: '2027-01-03', CheckOutDate: '2027-01-05' }, [101, 421]); put('Reservations', 207, 'r7', { GuestName: 'Guest 207', CheckInDate: '2026-12-26', CheckOutDate: '2026-12-27' }, [103, 104, 421]);
+        put('Reservations', 208, 'r8', { GuestName: 'Guest 208', CheckInDate: '2026-12-26', CheckOutDate: '2026-12-29' }, [102, 422]); put('Reservations', 209, 'r9', { GuestName: 'Guest 209', CheckInDate: '2026-12-27', CheckOutDate: '2026-12-29' }, [105, 421]);
+        link(900, 101, { value: 'the box beside the door' }); link(901, 103, { value: ' ' }); link(902, 103, { value: 'side door' }); link(901, 207, { value: '1' }); link(900, 104, { value: 'x', creator: 77 }); });
+      const got = await p.arrivals(ME, { days: 11, ways: [900, 901, 902] });
+      assert.deepStrictEqual(got.rows.map(x => [x.guest, x.in, x.nights, x.listing.t, x.given, x.ways]), [['Guest 201', '2026-12-24', 10, 'Home, family', true, [900]], ['Guest 207', '2026-12-26', 1, 'Room 1', true, [901, 902]], ['Guest 209', '2026-12-27', 2, 'Turned off', true, []], ['Guest 203', '2026-12-31', 33, 'House', false, [902]]],
+        'a room has the ways of its house; one that was called off does not arrive; what a stranger wrote is no way in');
+      assert.ok(!JSON.stringify(got).includes('side door')); assert.deepStrictEqual((await p.arrivals(ME, { days: 2, ways: [] })).rows.map(x => x.guest), ['Guest 201'], 'and no further than the days asked for');
+    } finally { Date.now = real; }
   });
   await test('Financials adds up the very reservations that Reservations counts: confirmed, not over, of a listing Genie is on for, and for whoever may change that listing', async () => {
     const p = store(({ put, link }) => { put('Listings', 107, 'pOut', { Nickname: 'Not Genie', Active: 'yes', Currency: 'CAD' }); const more = (id, a, z, on, status, money = {}, by = 11) => put('Reservations', id, 'm' + id, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, ...money }, [on, status], by);

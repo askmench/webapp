@@ -453,7 +453,7 @@ mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: in
   .docs { display: block; }
   .doc { padding-inline: 16px; border-left: 0; }
 }
-@media print { .rail, .tabbar, .mhead, .head { display: none !important; } .docs, .shell { display: block !important; } .doc { padding-bottom: 0; } }
+@media print { .rail, .tabbar, .mhead, .head, .skip { display: none !important; } .docs, .shell { display: block !important; } .doc { padding-bottom: 0; } }
 .hint a.at { color: var(--blue); }
 div.rel:hover { background: none; }
 .rel .dim { overflow-wrap: anywhere; }

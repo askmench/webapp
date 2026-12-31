@@ -1,0 +1,10 @@
+.ow .owwho { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; padding: 0 16px 14px; line-height: 1.6; }
+.ow .owwho b { font-size: 17px; font-weight: 650; }
+.ow .owwho a { color: var(--blue); font-size: 14px; }
+.ow .owwho span { flex: 1 1 100%; color: var(--muted); font-size: 14px; }
+.ow .owwho button { color: inherit; font: inherit; text-align: left; }
+.ow .owwho :is(a, button):hover { text-decoration: underline; }
+.ow .rptable :is(.ow-guest, .ow-home) { text-align: left; }
+.ow .rptable .ow-dates { white-space: nowrap; font-weight: 500; }
+.ow .rptable .ow-income { font-weight: 600; }
+@media print { .ow .owwho a { display: none !important; } .ow .rpwrap { overflow: visible; } .ow .rptable { font-size: 12px; } .ow .rptable tr { break-inside: avoid; } }
