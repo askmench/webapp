@@ -54,12 +54,12 @@ Messages holds one conversation for each person, group, AI model, agent, project
 
 - What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run. Once you read it, it stays. What was taken back since says so.
 - A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
-- What you write in a conversation is read only by whoever is in it. What everyone can read is answered on its own page.
+- What you write in a conversation is read by whoever is in it. What you write to one person you share a project with is read by whoever runs that project too: the line over the box says who. What everyone can read is answered on its own page.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
 - Press New message and your teammates are offered, one press from a chat.
 - So are the agents. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.
 - Choose a project under Filters and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
-- A chat with members is made of intents only the people in it can read. Name an AI model there, and it answers in the chat.
+- A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. You can mark it unread again, flag it, star it, or give it to somebody.
@@ -1641,7 +1641,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
 - One that is not there yet is added with the button Add: its name and its web address are enough. It can be connected once an administrator says yes.
 - A preview counts what is there, and you tick what is brought in.
-- From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again.
+- From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today.
 - The same person, listing or reservation is one entity here, whichever connection it came through.
 - Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.
 - Share a connection with projects, and their people read what it brings in. Only you manage it.

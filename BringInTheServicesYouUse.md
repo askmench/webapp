@@ -12,7 +12,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
 - One that is not there yet is added with the button Add: its name and its web address are enough. It can be connected once an administrator says yes.
 - A preview counts what is there, and you tick what is brought in.
-- From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again.
+- From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today.
 - The same person, listing or reservation is one entity here, whichever connection it came through.
 - Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.
 - Share a connection with projects, and their people read what it brings in. Only you manage it.
