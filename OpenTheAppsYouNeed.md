@@ -8,7 +8,7 @@ Marketplace holds every app you can open, every service Mench can connect to, ev
 - A skill is something that can be done when it is asked for: with a connector, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
 - A goal is what you want to reach and by when, with the numbers that show how far you are. Some are shared by others for you to begin with.
-- Each of them says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
+- Each app, connector and agent says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
 - The button Add, beside the search, is there on every tab for one of your own: an app, a connector, an agent, a skill, a loop or a goal. Say in your own words what you want, and an AI model you connected writes it out for you to read, to change and to add. What you add is yours at once. Everybody has it once an administrator says yes.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
