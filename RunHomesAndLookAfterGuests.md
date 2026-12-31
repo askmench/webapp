@@ -114,7 +114,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 
 The cleaning tasks of the next 14 days on one calendar: a line for each listing, a column for each day, and a mark where something needs a look: no task, two tasks, another day, another listing.
 
-- A line begins with the template of the cleanings of that listing, the project they go into and who gets them, as the listing says in its custom fields.
+- A line begins with every intent and every entity the custom fields of that listing name, whatever the field is called: the template of its cleanings, the project they go into, who gets them.
 - Each date is the day the task of that checkout was made. Press it to open the task, or rest on it for the guest, the time and who cleans.
 - A task that was cancelled stays in its day, struck through. One that moved leaves an arrow with the day it is due now.
 - At the end of a line stands how many tasks the listing has, at the foot how many each day has, and in the corner all of them.
