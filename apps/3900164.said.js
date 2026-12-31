@@ -374,7 +374,7 @@ module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.no
   // Every connector described on Mench: the app's number → its description, with the intent it stands in. The newest counts where an app has several
   async function look() {
     const at = N(await born.idOf(q, 'ConnectorSpeaksTo')); if (!at) return { stamp: '', by: new Map() };
-    const rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = :at AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { at } }, 'p.id, p.version, p.hashtag, p.body, p.creator, c.creator AS hand', 'p.id DESC');
+    const rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = :at AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { at } }, 'p.id, p.version, p.hashtag, p.body, p.creator, c.creator AS hand', 'p.id DESC');
     const may = new Set([N(home()), ...(await approvers()).map(N)]), by = new Map(); if (rows.length) await M.look(q);
     for (const r of rows) {
       if (!may.has(N(r.creator)) || !may.has(N(r.hand))) continue;

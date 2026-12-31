@@ -21,7 +21,7 @@ if (process.env.MENCH_TEST_PG) test('on a real database: a tree is a form where 
   const add = async (by, type, c) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_intent_in => $4, p_value => $5, p_id => $6) AS id`, [by, type, c.ui || null, c.pi || null, c.v || null, c.id || null]))[0].id);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, '..', 'db/schema.sql'), 'utf8')); born.forget();
-    for (const h of ['Start', 'Expenses', 'Boss', 'Ann']) U[h] = await add(1, ID.ENTITY, { v: '@' + h + '\n\n' + h, id: h === 'Start' && !(await q('SELECT 1 FROM mench.entities WHERE id = $1', [ID.START])).length ? ID.START : null }); U.Start = ID.START;
+    for (const h of ['Start', 'Expenses', 'Boss', 'Ann']) U[h] = await add(1, ID.ENTITY, { v: '@' + h + '\n\n' + h, id: h === 'Start' && !(await q('SELECT 1 FROM mench.active_entities WHERE id = $1', [ID.START])).length ? ID.START : null }); U.Start = ID.START;
     const intent = async (tag, by, refs) => { P[tag] = await add(by, ID.INTENT, { v: '#' + tag + '\n' + tag }); for (const r of refs) await add(by, ID.MENTION, { ui: U[r], pi: P[tag] }); };
     await intent('Canada', U.Boss, ['Start', 'Expenses']); await add(U.Boss, ID.INCLUDES_ANY, { ui: U.Boss, pi: P.Canada }); await intent('Fake', U.Ann, ['Start', 'Expenses']); await intent('Text', U.Boss, ['Expenses']); await intent('Orders', U.Boss, ['Start']);
     const shape = [{ id: P.Canada, hashtag: 'Canada', title: 'Log an expense', kind: 'intro' }, { id: 2, hashtag: 'Sum', title: 'How much?', text: 'In dollars', kind: 'number', need: true, adds: [5] }, { id: 3, hashtag: 'What', title: 'What for?', kind: 'text' }], reads = me => !!me && me.id !== U.Ann;

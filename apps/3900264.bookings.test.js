@@ -10,7 +10,7 @@ const LEGEND = () => ({
 const asks = L => async (sql, args) => {
   if (/split_part\(c\.value, E'\n', 3\)/.test(sql)) return args[0].flatMap(id => (L.names[id] || []).map(name => ({ id, name })));
   if (/l\.entity_in AS list/.test(sql)) return args[0].flatMap(list => (L.under[list] || []).map(([id, born]) => ({ list, id, handle: 'H' + id, name: L.names[id].at(-1), born })));
-  if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].map(id => ({ id, handle: 'H' + id, name: 'n' }));
+  if (/FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return args[0].map(id => ({ id, handle: 'H' + id, name: 'n' }));
   return (args[0] || []).filter(h => L.born[String(h).replace(/^@/, '').toLowerCase()]).map(h => { const b = String(h).replace(/^@/, '').toLowerCase(); return { h: b, handle: b, born: b, id: L.born[b], entity_in: L.born[b] }; });
 };
 let passed = 0;

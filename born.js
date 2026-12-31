@@ -17,7 +17,7 @@
 
 const mench = require('./interactions');
 const { ENTITY, INTENT, MENCH, CALLED } = require('./ids');
-// The handle an entity was born with, in lower case and without its "@", as SQL: `alias` names a row of mench.entities.
+// The handle an entity was born with, in lower case and without its "@", as SQL: `alias` names a row of mench.active_entities.
 const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.interactions bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
 const called = () => /** @type {[number, string][]} */ (Object.entries(CALLED).map(([name, id]) => [id, name.toLowerCase()]));
 /** @type {Map<number, string>} a live entity that answers to another birth than its own, and that birth: one the code calls so, or one that took in an entity the code knows */
@@ -45,7 +45,7 @@ const IS = (alias, is, many = false) => {
 const OWNER = '*';
 const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose Mench changes under it, has not
 let turn = 0;                                                    // one more with each merge: what was read before it is not kept after it
-const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.interactions c LEFT JOIN mench.entities u ON u.id = c.id
+const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.interactions c LEFT JOIN mench.active_entities u ON u.id = c.id
   WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND c.replaces IS NULL ORDER BY c.id`;
 /**
  * @param {Mench.Query} q
@@ -136,7 +136,7 @@ async function settle(q, { keys, apps = [] }) {
   // whoever was born with one of those handles and is no entity now (by the index of names, never by going through the merges),
   // and the merge that ended them
   const rows = want.size ? await q(`WITH b AS MATERIALIZED (SELECT c.id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born FROM mench.interactions c
-      WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.id))
+      WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.id))
     SELECT m.entity_in AS gone, b.born FROM b JOIN mench.interactions m ON m.entity_in = b.id JOIN mench.interactions v ON v.id = m.replaces WHERE ${MERGE('m', 'v')} ORDER BY m.id`, [[...want].map(h => '@' + h)]) : [];
   for (const r of rows) {
     if (!want.has(r.born)) continue;
@@ -146,7 +146,7 @@ async function settle(q, { keys, apps = [] }) {
     if (!next.has(heir) || (isApp.has(r.born) && !isApp.has(String(next.get(heir))))) next.set(heir, r.born);
   }
   // and those the code calls by another name, where this Mench has them: each, or whoever it was merged into
-  for (const r of await mench.interactions(q, { id: called().map(([id]) => id), type: ENTITY }, 'c.id, EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.id) AS live')) { const id = r.live ? Number(r.id) : await heirOf(q, Number(r.id)); if (id) next.set(id, String(called().find(([x]) => x === Number(r.id))?.[1])); }
+  for (const r of await mench.interactions(q, { id: called().map(([id]) => id), type: ENTITY }, 'c.id, EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.id) AS live')) { const id = r.live ? Number(r.id) : await heirOf(q, Number(r.id)); if (id) next.set(id, String(called().find(([x]) => x === Number(r.id))?.[1])); }
   heirs.clear(); for (const [id, b] of next) heirs.set(id, b);
   forget();
   return new Map(heirs);

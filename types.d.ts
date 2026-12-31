@@ -37,7 +37,7 @@ declare namespace Mench {
     app: Id;
   }
 
-  /** A row of mench.entities: an entity as it stands now. Its id is the interaction that created it and never changes. */
+  /** A row of mench.active_entities: an entity as it stands now. Its id is the interaction that created it and never changes. */
   interface Entity {
     id: Id;
     /** The interaction that holds its current version. */
@@ -52,7 +52,7 @@ declare namespace Mench {
     stats: Record<string, any>;
   }
 
-  /** A row of mench.intents: an intent as it stands now. */
+  /** A row of mench.active_intents: an intent as it stands now. */
   interface Intent {
     id: Id;
     version: Id;
@@ -63,7 +63,7 @@ declare namespace Mench {
     stats: Record<string, any>;
   }
 
-  /** A row of mench.links: a live link (its id is its interaction's). A link taken back is no longer here. */
+  /** A row of mench.active_links: a live link (its id is its interaction's). A link taken back is no longer here. */
   interface Link {
     id: Id;
     type: Id;

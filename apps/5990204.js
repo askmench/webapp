@@ -74,7 +74,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     if (!me || me.viaKey || me.viaLoop) return { ok: true, interactions: 0 };
     const k = await known(), app = k.byKey.get(String(appKey || '').toLowerCase());
     if (!k.list || !app || k.kept.has(app.key)) return { ok: true, interactions: 0 };      // (what Drive keeps by itself is never written by opening a page)
-    const [p] = await q(`SELECT p.id, p.creator, p.hashtag, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [String(tag || '').replace(/^#/, ''), LIMITS]);
+    const [p] = await q(`SELECT p.id, p.creator, p.hashtag, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(tag || '').replace(/^#/, ''), LIMITS]);
     if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !may(me, 'MayOpenLimitedIntents'))) return { ok: true, interactions: 0 };
     if (app.key === 'sheet' && !(await maySheet(me, p))) return { ok: true, interactions: 0 };
     if (app.key === 'forms' && !(await isForm(p.id))) return { ok: true, interactions: 0 };      // only an intent that starts a form is kept as one
@@ -88,7 +88,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   }
 
   // Is this intent a form? It is one where it references @Start.
-  const FORM = a => `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = ${a}.id AND s.entity_in = ${N(START) || 0} AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL)`;
+  const FORM = a => `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = ${a}.id AND s.entity_in = ${N(START) || 0} AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL)`;
   const isForm = async id => !!START && (await mench.intents(q, { id, if: FORM('p') }, '1')).length > 0;
 
   // What an intent shows under it: one shortcut for each app it has ever been opened with, by anyone, in Mench's order.
@@ -121,13 +121,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     // The Forms folder: every form the member wrote, and every one they opened, whoever wrote it. A form they wrote is an
     // intent of theirs too, so it is counted once in the total.
     const formsApp = k.byKey.get('forms'), onForms = !!one && one.key === 'forms'; let ownForms = 0;
-    const MYFORMS = formsApp && START ? `FROM mench.intents p WHERE ${FORM('p')} AND (p.creator = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE ${onList('l', N(k.list))} AND l.entity_in = $1 AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL))` : '';
+    const MYFORMS = formsApp && START ? `FROM mench.active_intents p WHERE ${FORM('p')} AND (p.creator = $1 OR EXISTS (SELECT 1 FROM mench.active_links l WHERE ${onList('l', N(k.list))} AND l.entity_in = $1 AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL))` : '';
     if (MYFORMS) { const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${MYFORMS}`, [me.id]); set('forms', c.n); ownForms = c.own; }
     // The Agreements folder: every agreement of theirs, signed or not (apps/7660434.js, folder). One they wrote is an intent of
     // theirs too, so it is counted once in the total, as a form is.
     const agrees = k.byKey.get('agreements'), onAgrees = !!one && one.key === 'agreements', signs = agrees ? await agreements(me, { from: onAgrees ? from : 0, most: onAgrees ? most + 1 : 0 }).catch(() => null) : null;
     if (signs) set('agreements', signs.n);
-    const FILES = `FROM mench.links f JOIN mench.entities u ON u.id = f.entity_out WHERE f.entity_in = ANY($2) AND f.type = ${INCLUDE} AND f.intent_in IS NULL AND f.intent_out IS NULL AND u.creator = $1`;
+    const FILES = `FROM mench.active_links f JOIN mench.active_entities u ON u.id = f.entity_out WHERE f.entity_in = ANY($2) AND f.type = ${INCLUDE} AND f.intent_in IS NULL AND f.intent_out IS NULL AND u.creator = $1`;
     const sent = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
     // The files of what the member brought in from other AI services (apps/7663199.js): each import whose file is kept, sealed.
     // They are in Files with the rest. An import is an entity of theirs too, so it is counted once in the total.
@@ -138,7 +138,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     if (onFiles) rows.push(...kept.rows.map(r => ({ id: String(r.id), kind: 'data', handle: r.handle, name: r.name, provider: r.provider, url: r.url, bytes: r.bytes, at: r.at })));
     if (mineToo) rows.push(...own.rows.map(r => r.kind === 'entity' ? { id: r.id, kind: 'entity', handle: r.handle, name: r.name, cover: r.cover, at: r.at } : { id: r.id, kind: 'intent', hashtag: r.hashtag, title: r.line, at: r.at }));
     if (MYFORMS && onForms) rows.push(...(await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at,
-        (SELECT max(l.id) FROM mench.links l WHERE ${onList('l', N(k.list))} AND l.entity_in = $1 AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL) AS cut
+        (SELECT max(l.id) FROM mench.active_links l WHERE ${onList('l', N(k.list))} AND l.entity_in = $1 AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL) AS cut
         ${MYFORMS} AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [me.id, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'forms', app: { handle: formsApp.handle, name: formsApp.name, cover: formsApp.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, cut: r.cut ? String(r.cut) : null })));      // cut: the member's own shortcut to it, if they opened it: that is what can be taken out
     if (onAgrees && signs) rows.push(...signs.rows.map(r => ({ ...r, kind: 'agreements', app: { handle: agrees.handle, name: agrees.name, cover: agrees.cover } })));

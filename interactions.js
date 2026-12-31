@@ -7,7 +7,8 @@
 
      const mench = require('./interactions');
 
-   Reading. `q` asks the database (server.js), or is the `run` of a change under way (together.js). Each gives the rows:
+   Reading. `q` asks the database (server.js), or is the `run` of a change under way (together.js). The first three give what stands today (the tables mench.active_entities,
+   mench.active_intents and mench.active_links), the last all that ever happened (mench.interactions). Each gives the rows:
 
      mench.entities(q, where, what, order, limit)       mench.intents(…)       mench.links(…)       mench.interactions(…)
 
@@ -36,7 +37,7 @@
      mench.entityOf({ handle, cover, name, bio })       → the value of an interaction that writes an entity */
 const { REMOVAL } = require('./ids');
 const SOME = Symbol('something'), NONE = Symbol('nothing');
-const TABLE = /** @type {Record<string, string>} */ ({ u: 'entities', p: 'intents', l: 'links', c: 'interactions' }), NAME = /** @type {Record<string, string>} */ ({ u: 'handle', p: 'hashtag' });
+const TABLE = /** @type {Record<string, string>} */ ({ u: 'active_entities', p: 'active_intents', l: 'active_links', c: 'interactions' }), NAME = /** @type {Record<string, string>} */ ({ u: 'handle', p: 'hashtag' });
 const TEXT = new Set(['handle', 'hashtag', 'name', 'cover', 'bio', 'body', 'value']);
 const THAN = /** @type {Record<string, string>} */ ({ over: '>', from: '>=', under: '<', upto: '<=', like: 'LIKE', unlike: 'NOT LIKE', match: '~', unmatch: '!~' });
 

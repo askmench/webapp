@@ -33,8 +33,8 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
   const payouts = k => new Map([[k.FixedPayoutCAD, 'CAD'], [k.FixedPayoutUSD, 'USD']].filter(([id]) => id));
   // the projects of the company a payroll belongs to: those under the one at its top
   const companyOf = (p, id) => { const top = [N(id), ...spaces.above(p, id)].pop(); return new Set([top, ...spaces.under(p, top, true)]); };
-  const NAMED = '(SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = ANY(:places::bigint[]) AND s.entity_out IS NULL AND s.intent_out IS NULL)', IS = 'EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL)';
-  const END = `(SELECT x.value FROM mench.links x WHERE x.type = ${INCLUDE} AND x.entity_in = :ended AND x.entity_out = l.entity_in AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1)`;
+  const NAMED = '(SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = ANY(:places::bigint[]) AND s.entity_out IS NULL AND s.intent_out IS NULL)', IS = 'EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL)';
+  const END = `(SELECT x.value FROM mench.active_links x WHERE x.type = ${INCLUDE} AND x.entity_in = :ended AND x.entity_out = l.entity_in AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1)`;
 
   /** The lines of some payrolls that follow one another. `me` who asks: the work of others is counted whether they may read it or not, and a task they may not open is told without its words. `id` which payroll, `all` those of the
       company, `book` its days (7687070.js), `periods` the newest first, `who`: what it pays this person, and nobody else.
@@ -42,7 +42,7 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
   async function of(me, k, { id, all, book, periods, who = 0 }) {
     const none = { lines: [], unsure: [] }; if (!periods.length || !k.todo || !k.Finished) return none;
     const mine = all.find(x => x.id === id), p = await spaces.now(), company = companyOf(p, id), from = book.begins(periods[periods.length - 1].start), until = book.begins(addDays(periods[0].end, 1)), asked = new Map(periods.map(x => [x.start, x]));
-    const limits = { limits: LIMITS, me: me.id }, places = [...company], WHOSE = who ? ` AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = :who AND w.type = ANY(:gives::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)` : '';
+    const limits = { limits: LIMITS, me: me.id }, places = [...company], WHOSE = who ? ` AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = :who AND w.type = ANY(:gives::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)` : '';
     // every task of the company that somebody finished in these days, whatever became of it since; and the time that was logged in them
     const ended = await mench.intents(q, { body: mench.SOME, if: `p.id IN (SELECT c.intent_in FROM mench.interactions c WHERE c.type = ${LISTED} AND c.entity_out = :finished AND c.intent_in = c.intent_out AND c.time >= :from AND c.time < :until) AND EXISTS ${NAMED} AND ${IS}${WHOSE}`,
       given: { ...limits, places, todo: k.todo, finished: k.Finished, from: new Date(from), until: new Date(until), who: N(who), gives: given.TYPES() } }, WHAT(me), 'p.id', 5000);
@@ -80,8 +80,8 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
   async function left(me, k, { id, all, period }) {
     const mine = all.find(x => x.id === id), money = payouts(k), closed = [k.Finished, k.Cancelled].filter(Boolean); if (!k.DueDate || !money.size) return [];
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.DueDate, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME, if: `left(l.value, 10) >= :start AND left(l.value, 10) <= :end AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' AND EXISTS ${NAMED} AND ${IS}
-        AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = ANY(:money::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND ${onList('a', ':archive')})
-        AND coalesce((SELECT x.entity_out FROM mench.links x WHERE x.intent_in = p.id AND x.intent_out = p.id AND ${onLists('x', ':states::bigint[]')} ORDER BY x.id DESC LIMIT 1), 0) <> ALL(:closed::bigint[])`,
+        AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = ANY(:money::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND ${onList('a', ':archive')})
+        AND coalesce((SELECT x.entity_out FROM mench.active_links x WHERE x.intent_in = p.id AND x.intent_out = p.id AND ${onLists('x', ':states::bigint[]')} ORDER BY x.id DESC LIMIT 1), 0) <> ALL(:closed::bigint[])`,
       given: { limits: LIMITS, me: me.id, start: period.start, end: period.end, places: [...mine.tree], todo: k.todo, money: [...money.keys()], archive: k.ArchivedTasks || 0, states: [k.Pending, k.Working, ...closed].filter(Boolean), closed } }, `${WHAT(me)}, l.value AS due`, 'l.value, p.id', 500), tasks = rows.map(r => N(r.id)); if (!tasks.length) return [];
     const pays = new Map(), to = new Map(); for (const l of await mench.links(q, { intent_in: tasks, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: '(l.entity_in = ANY(:money::bigint[]) OR l.type = ANY(:gives::bigint[]))', given: { money: [...money.keys()], gives: given.TYPES() } }, 'l.intent_in, l.type, l.entity_in, l.value', 'l.id')) {
       const t = N(l.intent_in), u = N(l.entity_in); if (money.has(u)) pays.set(t, { cur: money.get(u), amount: amountOf(l.value) }); else to.set(t, [...new Set([...(to.get(t) || []), u])]); }

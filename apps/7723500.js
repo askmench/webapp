@@ -93,7 +93,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   async function optionsOf(k, me) {
     const all = (await under(k.app)).filter(u => skill.about(u.id)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || u.bio || '', replies: skill.asks(u.id).has('replies') }));
     if (!k.skill) return all;
-    const at = await spaces.of(me), opens = [...at.opens], rows = await mench.intents(q, { body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = :skill AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL) AND p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = :app AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND coalesce(a.value, '') = '')`, given: { skill: k.skill, app: k.app, opens } }, 'p.id, p.version, p.hashtag, p.body, p.creator, ARRAY(SELECT t.entity_in FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = ANY(:opens::bigint[]) AND t.entity_out IS NULL AND t.intent_out IS NULL) AS spaces', 'p.id', 200);
+    const at = await spaces.of(me), opens = [...at.opens], rows = await mench.intents(q, { body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :skill AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL) AND p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = :app AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND coalesce(a.value, '') = '')`, given: { skill: k.skill, app: k.app, opens } }, 'p.id, p.version, p.hashtag, p.body, p.creator, ARRAY(SELECT t.entity_in FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = ANY(:opens::bigint[]) AND t.entity_out IS NULL AND t.intent_out IS NULL) AS spaces', 'p.id', 200);
     for (const p of rows) {
       if (skills.isCore(N(p.id)) || all.length >= MOST.own) continue;
       let of = '';                                           // whose it is: a space's, where an administrator of it wrote it
@@ -106,10 +106,10 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   }
   // what was replied to an intent, and to those replies, the oldest first: those whoever reads the intent may read, since what they say goes into it. A version offered of it is no reply to it
   async function repliesTo(k, me, n) {
-    const rows = await q(`WITH RECURSIVE d AS (SELECT l.intent_in AS id, 1 AS deep FROM mench.links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL
-        UNION SELECT l.intent_in, d.deep + 1 FROM d JOIN mench.links l ON l.intent_out = d.id AND l.type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL WHERE d.deep < 3)
-      SELECT p.id, p.hashtag, p.body, p.creator, coalesce(nullif(u.name, ''), u.handle) AS name FROM (SELECT DISTINCT id FROM d) x JOIN mench.intents p ON p.id = x.id JOIN mench.entities u ON u.id = p.creator
-       WHERE p.body IS NOT NULL AND p.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.entity_in = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL) ORDER BY p.id DESC LIMIT ${MOST.replies}`, [n.row.id, ANSWERS, k.app]);
+    const rows = await q(`WITH RECURSIVE d AS (SELECT l.intent_in AS id, 1 AS deep FROM mench.active_links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL
+        UNION SELECT l.intent_in, d.deep + 1 FROM d JOIN mench.active_links l ON l.intent_out = d.id AND l.type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL WHERE d.deep < 3)
+      SELECT p.id, p.hashtag, p.body, p.creator, coalesce(nullif(u.name, ''), u.handle) AS name FROM (SELECT DISTINCT id FROM d) x JOIN mench.active_intents p ON p.id = x.id JOIN mench.active_entities u ON u.id = p.creator
+       WHERE p.body IS NOT NULL AND p.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL) ORDER BY p.id DESC LIMIT ${MOST.replies}`, [n.row.id, ANSWERS, k.app]);
     const out = [], may = await readers.tells(await readers.everyone({ id: n.row.id }), rows.map(r => r.id)); let left = MOST.said;
     for (const r of rows) if (may.has(N(r.id))) { const t = await ai.readAs(r, me), words = t ? V.laid(t).words.trim().slice(0, MOST.reply) : ''; if (!words || words.length > left) continue; left -= words.length; out.unshift(oneLine(r.name, 60) + ': ' + words); }
     return out;
@@ -185,7 +185,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
      wrote. Map(intent → { to: that intent's hashtag, taken }) */
   async function offers(me, ids) {
     const k = await known(); if (!me || !k.app || !ids.length) return new Map();
-    const rows = await mench.links(q, { with: { p: 'intent_out' }, intent_in: ids, type: ANSWERS, 'p.creator': me.id, if: `EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = :app AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value <> '')`, given: { app: k.app, chose: V.CHOSE } }, 'DISTINCT ON (l.intent_in) l.intent_in AS id, p.hashtag, EXISTS (SELECT 1 FROM mench.links v WHERE v.type = :chose AND v.intent_in = p.id AND v.intent_out = l.intent_in) AS taken', 'l.intent_in, l.id');
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, intent_in: ids, type: ANSWERS, 'p.creator': me.id, if: `EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = l.intent_in AND a.entity_in = :app AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value <> '')`, given: { app: k.app, chose: V.CHOSE } }, 'DISTINCT ON (l.intent_in) l.intent_in AS id, p.hashtag, EXISTS (SELECT 1 FROM mench.active_links v WHERE v.type = :chose AND v.intent_in = p.id AND v.intent_out = l.intent_in) AS taken', 'l.intent_in, l.id');
     return new Map(rows.map(r => [N(r.id), { to: r.hashtag, taken: r.taken || undefined }]));
   }
   return { act, offers, MOST };

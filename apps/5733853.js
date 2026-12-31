@@ -83,7 +83,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // The invoices of a company, newest first, each with what was paid: [{ intent, tag, month, currency, amount, state, paid, card, said, tries, last }]
   async function invoicesOf(K, company) {
     if (!K.GenieInvoice) return [];
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
     // every try, in its order, with what stands right after it
     const tries = new Map(), of = new Map([[K.BillingPayment, 'state'], ...Object.entries(FACTS).map(([h, k]) => [K[h], k])]);
     for (const l of rows.length ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: [...of.keys()].filter(Boolean), intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
@@ -138,7 +138,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // for whoever may manage the billing: every company whose invoices are on Mench, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
-    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
+    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.active_links m JOIN mench.active_links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
     const out = [];
     for (const r of rows.slice(0, 200)) {
       const [u] = await mench.entities(q, { id: r.company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;

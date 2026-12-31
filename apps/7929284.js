@@ -50,8 +50,8 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   }
   // What stands in some homes ({ of: their listings, items }), into `items`: Map(a listing → its home)
   async function fill(homes, at) {
-    const home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x]))), mine = [...home.keys()], ITEMS = `(SELECT i.entity_out FROM mench.links i WHERE i.entity_in = $2 AND i.type = ${INCLUDE} AND i.entity_out IS NOT NULL AND i.intent_in IS NULL AND i.intent_out IS NULL)`;
-    const rows = mine.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL
+    const home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x]))), mine = [...home.keys()], ITEMS = `(SELECT i.entity_out FROM mench.active_links i WHERE i.entity_in = $2 AND i.type = ${INCLUDE} AND i.entity_out IS NOT NULL AND i.intent_in IS NULL AND i.intent_out IS NULL)`;
+    const rows = mine.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL
       AND ((l.entity_out = ANY($1::bigint[]) AND l.entity_in IN ${ITEMS}) OR (l.entity_in = ANY($1::bigint[]) AND l.entity_out IN ${ITEMS})) ORDER BY l.id`, [mine, at.list]) : [];
     const of = (x, item) => x.items.get(item) || x.items.set(item, { should: null, now: null, at: null, by: 0, links: [], counts: [] }).get(item);
     for (const r of rows) if (home.has(N(r.entity_out))) { const i = of(home.get(N(r.entity_out)), N(r.entity_in)); i.links.push(N(r.id)); i.should = numberOf(r.value) ?? null; }

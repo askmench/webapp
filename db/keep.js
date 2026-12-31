@@ -11,13 +11,13 @@ const SCHEMA = path.join(__dirname, 'schema.sql');
 
 // the indexes the schema had once: the words of every version there ever was, and how long each value is. Taken away once the ones it has now are there
 const ONCE = ['interactions_value_like', 'interactions_size'];
-// What of a link's value is found by the words inside it (links_value_like): anything but a long number and a moment (a date with its time). A question says the same, else that index is not used
+// What of a link's value is found by the words inside it (active_links_value_like): anything but a long number and a moment (a date with its time). A question says the same, else that index is not used
 const SAYS = (a = 'l') => `${a}.value !~ '^[0-9]{10}' AND ${a}.value !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T'`;
 
 /** The functions and the indexes schema.sql makes. trgm: the schema the extension pg_trgm lives in, for the indexes made by it ('' where there is none). */
 function parts(text = fs.readFileSync(SCHEMA, 'utf8'), trgm = '') {
   const functions = [...text.matchAll(/^CREATE (FUNCTION mench\.(\w+)\([^;]*?\bAS\s(\$\w*\$))([\s\S]*?)\3;/gm)].map(m => ({ name: m[2], body: m[4], sql: 'CREATE OR REPLACE ' + m[1] + m[4] + m[3] }));
-  const indexes = [...text.replace(/--[^\n]*/g, '').matchAll(/^\s*CREATE (UNIQUE )?INDEX (\w+)([^;]*);/gm)].map(m => ({ name: m[2], sql: 'CREATE ' + (m[1] || '') + 'INDEX CONCURRENTLY IF NOT EXISTS ' + m[2] + m[3].replace(/\s+/g, ' ') }));
+  const indexes = [...text.replace(/--[^\n]*/g, '').matchAll(/^\s*CREATE (UNIQUE )?INDEX (\w+)((?:[^;']|'[^']*')*);/gm)].map(m => ({ name: m[2], sql: 'CREATE ' + (m[1] || '') + 'INDEX CONCURRENTLY IF NOT EXISTS ' + m[2] + m[3].replace(/\s+/g, ' ') }));
   if (trgm) for (const m of text.matchAll(/EXECUTE format\('CREATE INDEX (\w+)((?:[^']|'')*)', at\);/g)) indexes.push({ name: m[1], sql: 'CREATE INDEX CONCURRENTLY IF NOT EXISTS ' + m[1] + m[2].replace(/''/g, "'").replace(/%I/g, '"' + trgm + '"') });
   return { functions, indexes };
 }
@@ -47,7 +47,7 @@ async function keep(pool, log = () => {}) {
 async function tidy(pool, log = () => {}) {
   const { slowly } = require('./measure');
   return slowly(pool, async run => {
-    const LIST = `SELECT s.indexrelname AS name, pg_relation_size(s.indexrelid) AS bytes FROM pg_stat_all_indexes s JOIN pg_index i ON i.indexrelid = s.indexrelid WHERE s.schemaname = 'mench' AND s.relname IN ('interactions', 'entities', 'intents', 'links') AND i.indisvalid ORDER BY 2 DESC`, weigh = (/** @type {any[]} */ rows) => rows.reduce((a, r) => a + Number(r.bytes), 0);
+    const LIST = `SELECT s.indexrelname AS name, pg_relation_size(s.indexrelid) AS bytes FROM pg_stat_all_indexes s JOIN pg_index i ON i.indexrelid = s.indexrelid WHERE s.schemaname = 'mench' AND s.relname IN ('interactions', 'active_entities', 'active_intents', 'active_links') AND i.indisvalid ORDER BY 2 DESC`, weigh = (/** @type {any[]} */ rows) => rows.reduce((a, r) => a + Number(r.bytes), 0);
     const list = await run(LIST), before = weigh(list); let n = 0;
     for (const i of list) try { await run('REINDEX INDEX CONCURRENTLY mench.' + i.name); n++; } catch (e) { log('the index ' + i.name + ' was not made again: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
     return { n, before, after: weigh(await run(LIST)) };

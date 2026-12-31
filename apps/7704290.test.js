@@ -116,14 +116,14 @@ function world({ loop = false, core = false, said = [], offers = false } = {}) {
   const q = async (sql, args) => {
     const interactions = writes(sql, args, c => { const id = 3000 + made.length; made.push(c); if (c.replaces) answers.splice(answers.findIndex(a => a.id === c.replaces), 1); if (c.type === LISTED_INTENT) answers.push({ id, ...c, creator: c.by }); return id; }); if (interactions) return interactions;
     if (/^(BEGIN|COMMIT|SELECT pg_advisory)/.test(sql)) return []; if (sql.includes('l.type = ' + LISTED_INTENT)) return answers.filter(fits(sql, args));
-    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
-    if (/FROM mench\.intents p WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.body IS NOT NULL AND EXISTS/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.id) && links.some(l => l.intent_in === p.id && args[1].includes(l.entity_in) && l.type === args[2] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
-    if (/SELECT l\.intent_in, p\.creator FROM mench\.links l JOIN mench\.intents p ON p\.id = l\.intent_out/.test(sql)) return args[0].filter(id => askers[id]).map(id => ({ intent_in: id, creator: askers[id] }));
-    if (/SELECT l\.intent_in, l\.type, l\.entity_in, l\.value FROM mench\.links l/.test(sql)) return links.filter(l => args[0].includes(l.intent_in));
-    if (/SELECT entity_out AS id FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) return args[0] !== 77 ? [] : args[1].filter(id => [1, 2, 3, 9].includes(id)).map(id => ({ id }));
-    if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
+    if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
+    if (/FROM mench\.active_intents p WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.body IS NOT NULL AND EXISTS/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.id) && links.some(l => l.intent_in === p.id && args[1].includes(l.entity_in) && l.type === args[2] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
+    if (/SELECT l\.intent_in, p\.creator FROM mench\.active_links l JOIN mench\.active_intents p ON p\.id = l\.intent_out/.test(sql)) return args[0].filter(id => askers[id]).map(id => ({ intent_in: id, creator: askers[id] }));
+    if (/SELECT l\.intent_in, l\.type, l\.entity_in, l\.value FROM mench\.active_links l/.test(sql)) return links.filter(l => args[0].includes(l.intent_in));
+    if (/SELECT entity_out AS id FROM mench\.active_links l WHERE l\.entity_in = \$1/.test(sql)) return args[0] !== 77 ? [] : args[1].filter(id => [1, 2, 3, 9].includes(id)).map(id => ({ id }));
+    if (/FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
     if (/l\.type = \d+ AND l\.intent_in = ANY\(\$1::bigint\[\]\) AND l\.intent_out = ANY/.test(sql)) return leads.filter(l => args[0].includes(l.intent_in) && args[0].includes(l.intent_out));
-    if (/SELECT intent_in, entity_in, value FROM mench\.links l WHERE l\.intent_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.intent_in) && args[1].includes(l.entity_in) && l.value !== null);
+    if (/SELECT intent_in, entity_in, value FROM mench\.active_links l WHERE l\.intent_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.intent_in) && args[1].includes(l.entity_in) && l.value !== null);
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 90));
   };
   return { q, intents, made, answers };

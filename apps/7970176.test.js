@@ -7,7 +7,7 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
 // a Mench that holds the rates in `had`, and a source that says what `says` holds: so many of a currency for one US dollar
 function world({ had = [], says = { CAD: 1.4354, EUR: 0.93534 }, day = '2026-12-28', status = 200 } = {}) {
   const links = had.map(([entity_out, value], i) => ({ id: 50 + i, entity_out, value })), asked = [], w = { links, asked, clock: 1e6, turns: 0, says, day, status }; let id = 100;
-  const q = async sql => (/FROM mench\.links/.test(sql) ? links.filter(l => !l.gone).map(l => ({ ...l })) : []);
+  const q = async sql => (/FROM mench\.active_links/.test(sql) ? links.filter(l => !l.gone).map(l => ({ ...l })) : []);
   const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.replaces) links.find(l => l.id === c.replaces).gone = true; links.push({ id: ++id, by: c.by, site: c.site, entity_out: c.entity_out, value: c.value, replaces: c.replaces }); return id; }) || [] });
   w.at = rates({ q, pool: { connect: async () => ({ query: run, release() {} }) }, site: () => 9, by: async () => 77, now: () => w.clock, turn: async () => { w.turns++; return w.at.read(); },
     ask: async url => { const u = new URL(url); asked.push(u.search); return { status: w.status, data: w.status === 200 ? u.searchParams.get('quotes').split(',').filter(c => w.says[c]).map(quote => ({ date: w.day, base: u.searchParams.get('base'), quote, rate: w.says[quote] })) : null }; } });
@@ -35,7 +35,7 @@ function world({ had = [], says = { CAD: 1.4354, EUR: 0.93534 }, day = '2026-12-
     });
     await test('what the source says of anything else is passed over', async () => {
       const w = world({ had: [[2, '0.7 2026-12-27']] }), ask = [{ date: '2026-12-28', base: 'EUR', quote: 'CAD', rate: 9 }, { date: 'soon', base: 'USD', quote: 'CAD', rate: 9 }, { date: '2026-12-28', base: 'USD', quote: 'CAD', rate: 0 }, { date: '2026-12-28', base: 'USD', quote: 'EUR', rate: 1 }, null];
-      const at = rates({ q: async sql => (/FROM mench\.links/.test(sql) ? w.links : []), pool: null, site: () => 9, by: async () => 77, ask: async () => ({ status: 200, data: ask }) }); assert.strictEqual(await at.read(), '');
+      const at = rates({ q: async sql => (/FROM mench\.active_links/.test(sql) ? w.links : []), pool: null, site: () => 9, by: async () => 77, ask: async () => ({ status: 200, data: ask }) }); assert.strictEqual(await at.read(), '');
     });
   } finally { [born.idOf, entities.under] = keep; }
   console.log(process.exitCode ? 'rates: some tests failed' : 'rates: ' + passed + ' tests passed');

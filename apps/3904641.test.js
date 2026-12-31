@@ -14,7 +14,7 @@ const rows = [['RangeToday', 'Today', 'today'], ['RangeYesterday', 'Yesterday', 
 const asked = [];
 const q = async (sql, params) => { asked.push(sql);
   if (/pg_timezone_names/.test(sql)) return ['UTC', 'America/Vancouver'].includes(params[0]) ? [{}] : [];
-  if (/FROM mench\.links/.test(sql)) return rows;
+  if (/FROM mench\.active_links/.test(sql)) return rows;
   return [{ today: new Date('2026-12-09T08:00:00Z'), yesterday: new Date('2026-12-08T08:00:00Z'), back: new Date('2026-11-10T08:00:00Z'), cfrom: params[2] ? new Date(params[2] + 'T08:00:00Z') : null,
     cto: params[3] ? new Date(new Date(params[3] + 'T08:00:00Z').getTime() + 86400000) : null, d_today: '2026-12-09', d_yesterday: '2026-12-08', d_back: '2026-11-10', days: params[1] }];
 };

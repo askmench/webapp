@@ -28,14 +28,14 @@ function world(over = {}) {
     q: async (sql, args) => {
       asked.q.push({ sql, args });
       if (/pg_trigger/.test(sql)) return [{ on: 'O' }];
-      if (/FROM \(SELECT id FROM mench\.links ORDER BY id DESC LIMIT 3000\)/.test(sql)) return [{ links: 0, entities: 0, intents: 0 }];
+      if (/FROM \(SELECT id FROM mench\.active_links ORDER BY id DESC LIMIT 3000\)/.test(sql)) return [{ links: 0, entities: 0, intents: 0 }];
       if (/pg_proc/.test(sql)) return [{ there: 3, held: 0 }];
       if (/SELECT id, time FROM mench\.interactions c ORDER BY id DESC LIMIT 1/.test(sql)) return [{ id: 507, time: new Date(T0 - 60000).toISOString() }];
       if (/NOT i\.indisvalid/.test(sql)) return [];
       if (/count\(\*\) AS n FROM pg_index/.test(sql)) return [{ n: 31 }];
       if (/max_connections/.test(sql)) return [{ used: 12, own: 9, most: 97, size: 3 * 1073741824 }];
       if (/pg_stat_activity/.test(sql)) return [];
-      if (/SELECT p\.hashtag FROM mench\.intents/.test(sql)) return [{ hashtag: 'HelloWorld' }];
+      if (/SELECT p\.hashtag FROM mench\.active_intents/.test(sql)) return [{ hashtag: 'HelloWorld' }];
       if (/FROM mench\.interactions c WHERE c\.creator = \$1 LIMIT 1/.test(sql)) return [];      // nothing of a trial is left
       return [{}];
     },
@@ -77,7 +77,7 @@ function world(over = {}) {
     answers: () => ({ minutes: 15, total: 1200, bad: 0, last: [] }), errors: () => [],
     starts: async () => [{ at: new Date(T0 - 3500000).toISOString(), code: 'abc1234', server: 'x7k2p' }, { at: new Date(T0 - 9000000).toISOString(), code: '9f8e7d6', server: 'q1w2e' }], code: () => 'abc1234',
     // the journeys (apps/3904955.journeys.js), each part as the site answers when all is well
-    trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.entities/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: 1 }]) }), contact: async () => 'owner@example.com', app: async () => ({ id: 5, handle: 'TestCases' }),
+    trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.active_entities/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: 1 }]) }), contact: async () => 'owner@example.com', app: async () => ({ id: 5, handle: 'TestCases' }),
     signIn: ({ sendEmail }) => ({ loginStart: async (site, { contact }) => { sendEmail(contact, 'Your code', '123456 is your code'); return { ok: true, ticket: 'slip' }; }, signup: async () => ({ ok: true, handle: 'TrialMember', cookie: 'mench_session=9' }),
       loginVerify: async (site, { contact, code, ticket }) => (code !== '123456' || ticket !== 'slip' ? { ok: false, error: 'wrong' } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }),
     pub: { publish: async () => ({ id: 12, hashtag: 'ATrial' }) }, desk: () => { let done = false; return { create: async () => ({ ok: true, hashtag: 'ATask' }), setState: async () => { done = true; return { ok: true, state: 'Finished' }; }, list: async () => ({ tasks: [{ hashtag: 'ATask', done }] }) }; },
@@ -195,8 +195,8 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   });
   await test('the intent a visitor is shown is one everyone may read: a limited intent is never asked for', async () => {
     const { x, asked } = world(); await health(x).run();
-    const a = asked.q.find(k => /SELECT p\.hashtag FROM mench\.intents/.test(k.sql));
-    assert.ok(a && /NOT EXISTS \(SELECT 1 FROM mench\.links l WHERE l\.intent_in = p\.id AND l\.type = ANY\(\$2::bigint\[\]\)\)/.test(a.sql) && a.args[1][0] === 43513, a && a.sql);
+    const a = asked.q.find(k => /SELECT p\.hashtag FROM mench\.active_intents/.test(k.sql));
+    assert.ok(a && /NOT EXISTS \(SELECT 1 FROM mench\.active_links l WHERE l\.intent_in = p\.id AND l\.type = ANY\(\$2::bigint\[\]\)\)/.test(a.sql) && a.args[1][0] === 43513, a && a.sql);
   });
 
   await test('a page is its address answered as a page, or leading a visitor on', async () => {
@@ -248,10 +248,10 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   });
 
   await test('a case that does not come back, or breaks, fails by itself and stops nothing else', async () => {
-    const { x } = world({ bareKeys: () => new Promise(() => {}), icons: async () => { throw new Error('relation "mench.entities" does not exist'); } });
+    const { x } = world({ bareKeys: () => new Promise(() => {}), icons: async () => { throw new Error('relation "mench.active_entities" does not exist'); } });
     const r = await health(x, { each: 60 }).run();
     assert.ok(/did not come back within/.test(caseOf(r, 'TestNothingSealed').says) && !caseOf(r, 'TestNothingSealed').ok);
-    assert.ok(/The check itself failed: relation "mench.entities" does not exist/.test(caseOf(r, 'TestIconsHeld').says));
+    assert.ok(/The check itself failed: relation "mench.active_entities" does not exist/.test(caseOf(r, 'TestIconsHeld').says));
     assert.strictEqual(r.failed, 2); assert.strictEqual(r.healthy, Math.floor((r.total - 2) * 1000 / r.total) / 10);
     assert.ok(r.healthy < 100, 'two failures are never rounded up to whole');
   });
@@ -342,9 +342,9 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
 
   await test('background jobs: one that is late, stuck or failing is named with what it said; a paused one is said, and loops paused is a failure of its own', async () => {
     const job = (key, state, more = {}) => ({ key, called: '@' + key, state, by: '', every: 60000, said: '', ...more });
-    let r = await health(world({ jobs: async () => [job('JobLoops', 'ok'), job('JobAIBatches', 'late'), job('JobGenieBilling', 'failing', { said: 'relation "mench.links" does not exist' }), job('JobTestCases', 'stuck')] }).x).run();
+    let r = await health(world({ jobs: async () => [job('JobLoops', 'ok'), job('JobAIBatches', 'late'), job('JobGenieBilling', 'failing', { said: 'relation "mench.active_links" does not exist' }), job('JobTestCases', 'stuck')] }).x).run();
     let c = caseOf(r, 'TestJobsRun');
-    assert.ok(!c.ok && /@JobAIBatches has not had its turn though its time came; @JobGenieBilling failed its last turns \(relation "mench.links" does not exist\); @JobTestCases has been at one turn for far too long/.test(c.says), c.says);
+    assert.ok(!c.ok && /@JobAIBatches has not had its turn though its time came; @JobGenieBilling failed its last turns \(relation "mench.active_links" does not exist\); @JobTestCases has been at one turn for far too long/.test(c.says), c.says);
     r = await health(world({ jobs: async () => [job('JobLoops', 'ok'), job('JobAIBatches', 'paused', { by: 'Shervin' })] }).x).run();
     c = caseOf(r, 'TestJobsRun');
     assert.ok(c.ok && /1 jobs, each had its turn when it was due\. Paused in Background View: @JobAIBatches/.test(c.says), c.says);

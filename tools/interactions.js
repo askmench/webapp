@@ -8,7 +8,7 @@
 //   node tools/interactions.js --write     say it with interactions.js, in place (but in the files named after it). After a merge that met main in a question: keep your own side, and run this
 //   node tools/interactions.js --rest      what it cannot say, and why: joined by more than who or what a link ties, put together from pieces. Those stay in SQL
 //
-// A question it can say reads one table, or a table and what its columns name (JOIN mench.entities u ON u.id = l.entity_out), where a row of plain
+// A question it can say reads one table, or a table and what its columns name (JOIN mench.active_entities u ON u.id = l.entity_out), where a row of plain
 // conditions all hold. It reads the source with acorn, a development package of this project. Run twice, it changes nothing the second time.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -55,7 +55,7 @@ function read(sql, holes, args, bare = () => '', valued = () => true, numbered =
     return v[0] === "'" ? "'" + v.slice(1, -1).replace(/''/g, "'").replace(/[\\']/g, '\\$&') + "'" : v; };
   // the table, and what is read beside it
   const from = split(at('FROM'), /(?:LEFT JOIN|INNER JOIN|JOIN)\b/iy), kinds = tops(at('FROM'), /(?:LEFT JOIN|INNER JOIN|JOIN)\b/iy).map(x => x.word), named = /** @type {Map<string, string>} */ (new Map()), taken = new Set();
-  const table = /** @param {string} x */ x => { const m = /^mench\.(entities|intents|links|interactions)(?: (?:AS )?(\w+))?$/i.exec(x); return m ? { of: m[1], as: m[2] || '' } : no('not a table of Mench by itself'); };
+  const table = /** @param {string} x */ x => { const m = /^mench\.(?:active_(entities|intents|links)|(interactions))(?: (?:AS )?(\w+))?$/i.exec(x); return m ? { of: m[1] || m[2], as: m[3] || '' } : no('not a table of Mench by itself'); };
   const main = table(from[0]), a = LETTER[main.of]; taken.add(a); if (main.as) named.set(main.as, a);
   const beside = from.slice(1).map((x, i) => { const [what, on, ...more] = split(x, /ON\b/iy); if (!on || more.length) no('joined in a way of its own'); const b = table(what), m = new RegExp('^' + COL + ' = ' + COL + '$').exec(bared(on)); if (!m || !b.as) no('joined in a way of its own');
     const [, x1, c1, x2, c2] = /** @type {RegExpExecArray} */ (m), way = x1 === b.as && c1 === 'id' ? [x2, c2] : x2 === b.as && c2 === 'id' ? [x1, c1] : no('joined in a way of its own');
@@ -67,8 +67,8 @@ function read(sql, holes, args, bare = () => '', valued = () => true, numbered =
     const w = (/^(?:N|Number)?\(?([A-Za-z]\w*)(?:\.id)?\)?$/.exec(e) || /\.(\w+)$/.exec(e) || [])[1] || 'x'; let k = /^[A-Z_]+$/.test(w) ? w.toLowerCase() : w; for (let i = 2; given.has(k); i++) k = k.replace(/\d*$/, '') + i; given.set(k, e); return ':' + k; };
   const said = /** @param {string} x */ x => { if (!x) return x; const own = [...x.matchAll(/\bmench\.\w+ (?:AS )?(\w+)/gi)].map(m => m[1]);
     if (re && own.some(o => named.has(o) || moved.some(y => y[1] === o))) no('another name for a table, around a question inside it');
-    if (/\bmench\.(entities|intents|links|interactions)\./.test(x)) no('a table by its whole name');
-    for (const m of x.matchAll(HOLE)) { const i = Number(m[1]); let h = holes[i]; if (/mench\.(entities|intents|links|interactions)\b/.test(h)) no('a table by its whole name');
+    if (/\bmench\.(active_\w+|interactions)\./.test(x)) no('a table by its whole name');
+    for (const m of x.matchAll(HOLE)) { const i = Number(m[1]); let h = holes[i]; if (/mench\.(active_\w+|interactions)\b/.test(h)) no('a table by its whole name');
       if (numbered(h)) no('a rule that names its values by number'); const plain = valued(h) || /^(?:[\w.]*\b[A-Z]+\.\w+|N\([\w.]+\))(?: [+*] \d+)?$/.test(h);
       if (!main.as && !plain && /^[\w.]+\('\w+'\)$/.test(h)) no('a rule about a table without a letter');
       if (inside && inside.test(h)) { inside.lastIndex = 0; if (!/^[\w.$]+\(.*\)$/s.test(h) || /=>|`/.test(h)) no('another name for a table, in a rule of another module'); h = h.replace(inside, (_, q, k) => q + named.get(k)); }
@@ -138,7 +138,7 @@ function questions(src) {
   const S = /** @param {any} n */ n => src.slice(n.start, n.end), listed = /** @param {any} n */ n => (!n ? [] : n.type === 'ArrayExpression' && n.elements.every((/** @type {any} */ e) => e && e.type !== 'SpreadElement') ? n.elements.map(S) : null);
   const walk = /** @param {any} n @param {any[]} up */ (n, up) => { if (!n || typeof n.type !== 'string') return;
     if (n.type === 'CallExpression' && n.arguments.length && !(n.callee.type === 'MemberExpression' && /^(query|asked)$/.test(n.callee.property.name))) { const t = text(n.arguments[0]);
-      if (t && /^\s*SELECT\b/i.test(t.sql) && /\bmench\.(entities|intents|links|interactions|append)\b/.test(t.sql)) { const args = listed(n.arguments[1]), ask = S(n.callee), one = /** @type {any} */ ({ line: n.loc.start.line, start: n.start, end: n.end, sql: t.sql, holes: t.holes, args });
+      if (t && /^\s*SELECT\b/i.test(t.sql) && /\bmench\.(active_\w+|interactions|append)\b/.test(t.sql)) { const args = listed(n.arguments[1]), ask = S(n.callee), one = /** @type {any} */ ({ line: n.loc.start.line, start: n.start, end: n.end, sql: t.sql, holes: t.holes, args });
         try { if (n.arguments.length > 2) no('asked with more than its values'); if (n.arguments[1] && !args) no('its values are not beside it');
           if (/mench\.append/.test(t.sql)) Object.assign(one, wrote(t.sql, t.holes, args, ask, n, up, S));
           else { one.said = read(t.sql, [...t.holes], args, bare, valued, numbered); one.to = call(one.said, ask, one.said.holes); } }

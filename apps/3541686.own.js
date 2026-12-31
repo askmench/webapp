@@ -53,10 +53,10 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
      group: nobody writes to a space from outside. [{ id, by, space, names: it names the member }] */
   async function rooms(me) {
     const how = await spacesOf.of(me), shape = spacesOf.held(), all = spacesOf.groups(shape, me.id); if (!all.length) return [];
-    const models = (await api.aiSets()).flatMap(s => s.ids.map(N)), says = ids => `EXISTS (SELECT 1 FROM mench.links y WHERE y.intent_in = p.id AND y.entity_in = ANY(${ids$(ids)}) AND ${AT('y')})`, runs = N(shape.ids.onlywhorunstheteam) || 0;
+    const models = (await api.aiSets()).flatMap(s => s.ids.map(N)), says = ids => `EXISTS (SELECT 1 FROM mench.active_links y WHERE y.intent_in = p.id AND y.entity_in = ANY(${ids$(ids)}) AND ${AT('y')})`, runs = N(shape.ids.onlywhorunstheteam) || 0;
     const rows = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: all, type: INCLUDES_ANY, if: `${AT('l')} AND p.creator <> l.entity_in AND NOT ${CHOICE('p')} AND NOT ${says([runs])} AND (l.entity_in = ANY(:opens::bigint[]) OR NOT ${says(shape.kept)})
-          AND (SELECT count(DISTINCT o.entity_in) = 1 AND bool_and(o.type = ${INCLUDES_ANY} AND (o.entity_in = p.creator OR p.creator = ANY(:models::bigint[]))) FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(:limits::bigint[]) AND NOT (o.type = ${INCLUDES_ANY} AND o.entity_in = l.entity_in))`, given: { limits: LIMITS, opens: [...how.opens], models } },
-        `p.id, p.creator AS by, l.entity_in AS space, EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = ${N(me.id)} AND m.type = ${MENTION} AND ${AT('m')}) AS names, (SELECT max(a.intent_out) FROM mench.links a WHERE a.intent_in = p.id AND a.type = ANY(${ids$(ANSWERS)}) AND a.entity_in IS NULL) AS to`))
+          AND (SELECT count(DISTINCT o.entity_in) = 1 AND bool_and(o.type = ${INCLUDES_ANY} AND (o.entity_in = p.creator OR p.creator = ANY(:models::bigint[]))) FROM mench.active_links o WHERE o.intent_in = p.id AND o.type = ANY(:limits::bigint[]) AND NOT (o.type = ${INCLUDES_ANY} AND o.entity_in = l.entity_in))`, given: { limits: LIMITS, opens: [...how.opens], models } },
+        `p.id, p.creator AS by, l.entity_in AS space, EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = ${N(me.id)} AND m.type = ${MENTION} AND ${AT('m')}) AS names, (SELECT max(a.intent_out) FROM mench.active_links a WHERE a.intent_in = p.id AND a.type = ANY(${ids$(ANSWERS)}) AND a.entity_in IS NULL) AS to`))
       .map(r => ({ id: N(r.id), by: N(r.by), space: N(r.space), names: r.names === true, to: N(r.to) || 0 })), who = new Map(), robots = new Set(models);
     for (const s of new Set(rows.map(r => r.space))) who.set(s, new Set((await spacesOf.readers([s], { folk: true })).keys()));
     const out = rows.filter(r => !robots.has(r.by) && (r.by === me.id || who.get(r.space).has(r.by))), in$ = new Set(out.map(r => r.id));
@@ -89,7 +89,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   async function build(me) {
     const at = now(), k = await actions.known(), floor = k.since || Infinity, m = await api.messageSql(me), sets = await api.aiSets(), appOf = new Map(sets.flatMap(s => s.ids.map(id => [N(id), N(s.app.id)])));
     const [chats, pairs, room, did, lv, away, welcome, loops, asks, others$] = await Promise.all([
-      q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.creator = $1) AS mine, max(p.id) FILTER (WHERE p.creator <> $1) AS theirs, min(p.id) AS first, (array_agg(p.creator ORDER BY p.id))[1] AS starter, count(*)::int AS n FROM msgs s JOIN mench.intents p ON p.id = s.id GROUP BY s.who`, m.args),
+      q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.creator = $1) AS mine, max(p.id) FILTER (WHERE p.creator <> $1) AS theirs, min(p.id) AS first, (array_agg(p.creator ORDER BY p.id))[1] AS starter, count(*)::int AS n FROM msgs s JOIN mench.active_intents p ON p.id = s.id GROUP BY s.who`, m.args),
       api.aiPairs(me), rooms(me), actions.toward(me), actions.levels(), social.hidden(me), api.welcomeFrom(me), born.idOf(q, 'Loops').catch(() => 0), waiting(me).catch(e => { log('[messages] what waits for a word could not be read: ' + e.message); return []; }), between(me)]);
     // (an app: Loops, and a connection that asks something)
     const talks = new Map(), apps = new Set([N(loops), ...did.filter(x => x.kind === 'sides').map(x => x.by)]), byId = spacesOf.held().byId, how = await spacesOf.of(me);
@@ -134,7 +134,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     return seconds;
   }
   // the newest view of each of these intents by a member, opened or come by in a list
-  const seenBy = async (me, list) => new Map((list.some(Boolean) ? await q(`SELECT l.intent_in, max(l.id) AS id FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in = ANY($2::bigint[]) AND l.type = ANY(${ids$([SEEN_INTENT, LISTED_INTENT])}) AND ${AT('l')} AND ${UNMARKED('l.value')} GROUP BY 1`, [me.id, [...new Set(list.filter(Boolean))]]) : []).map(r => [N(r.intent_in), N(r.id)]));
+  const seenBy = async (me, list) => new Map((list.some(Boolean) ? await q(`SELECT l.intent_in, max(l.id) AS id FROM mench.active_links l WHERE l.entity_in = $1 AND l.intent_in = ANY($2::bigint[]) AND l.type = ANY(${ids$([SEEN_INTENT, LISTED_INTENT])}) AND ${AT('l')} AND ${UNMARKED('l.value')} GROUP BY 1`, [me.id, [...new Set(list.filter(Boolean))]]) : []).map(r => [N(r.intent_in), N(r.id)]));
   // a member's marks: { key → the state, with the interaction it is written in (at) }
   async function marksOf(me, rows) {
     const out = new Map(), few = new Map(rows.filter(c => c.kind === 'groups' && c.first).map(c => [c.first, c.key]));
@@ -147,7 +147,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   async function standing(me, list) {
     const out = new Set(), k = await actions.known(), of = spacesOf.held().byId, tasks = [...new Set(list.filter(x => x.kind === 'task' || x.kind === 'free').map(x => x.intent))], loops = list.filter(x => x.kind === 'loopfail').map(x => x.intent), rest = [...new Set(list.map(x => x.intent).filter(Boolean))];
     const [hands, states, since, off, runs, asked] = await Promise.all([
-      tasks.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(given.TYPES())}) AND l.entity_in IS NOT NULL AND ${AT('l')}`, [tasks]) : [],
+      tasks.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.active_links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(given.TYPES())}) AND l.entity_in IS NOT NULL AND ${AT('l')}`, [tasks]) : [],
       tasks.length ? mench.links(q, { type: LISTED_INTENT, entity_out: k.states, intent_in: tasks, if: 'l.intent_out = l.intent_in' }, 'DISTINCT ON (l.intent_in) l.intent_in, l.entity_out AS state', 'l.intent_in, l.id DESC') : [],
       rest.length ? q(`SELECT x.id, greatest((SELECT max(c.id) FROM mench.interactions c WHERE c.intent_in = x.id AND c.creator = $1 AND ${DID}), (SELECT max(c.id) FROM mench.interactions c WHERE c.intent_out = x.id AND c.creator = $1 AND ${DID})) AS at FROM unnest($2::bigint[]) x(id)`, [me.id, rest, [SEEN_INTENT, LISTED_INTENT]]) : [],
       list.some(x => x.kind === 'trouble') ? stops(me) : [], loops.length ? loopStates(loops) : new Map(), actions.stillAsked(list.filter(x => ['erase', 'erasing', 'sides'].includes(x.kind)))]);
@@ -220,7 +220,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   }
   async function chatIds(me, who) {
     const m = await api.messageSql(me), all = [me.id, ...who].sort((a, b) => a - b);
-    if (!who.length) return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, type: INCLUDES_ANY, 'p.creator': me.id, if: `${AT('l')} AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(:limits::bigint[]) AND o.id <> l.id)`, given: { limits: LIMITS } }, 'p.id')).map(r => N(r.id));      // to oneself: what is limited to its writer alone
+    if (!who.length) return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, type: INCLUDES_ANY, 'p.creator': me.id, if: `${AT('l')} AND NOT EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = p.id AND o.type = ANY(:limits::bigint[]) AND o.id <> l.id)`, given: { limits: LIMITS } }, 'p.id')).map(r => N(r.id));      // to oneself: what is limited to its writer alone
     return (await q(`${m.sql} SELECT id FROM msgs WHERE who = $4::bigint[]`, [...m.args, all])).map(r => N(r.id));
   }
   /** Who can read each of these intents: { open: true }, or { who: [the names it is limited to, without the member's own], in: [the spaces], runs: [the spaces only whoever runs them reads it in], more: other limits stand on it too } */

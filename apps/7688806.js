@@ -61,7 +61,7 @@ async function mergedInto(q, ids) {
   return out;
 }
 
-// Which links of the entity merged away are taken back before the merge, from the links of both (rows of mench.links).
+// Which links of the entity merged away are taken back before the merge, from the links of both (rows of mench.active_links).
 // A link from one to the other would become the kept entity linked to itself. A link that, once it names the kept entity,
 // is the same as one the kept entity has (same type, writer, ends and value; its number aside) is taken back as many times
 // as the kept entity has it, so the merged entity has each such link as many times as the one of the two that had it most.
@@ -112,9 +112,9 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
     return (await mench.entities(run, { named: s }, 'id, version, handle, name, cover, bio, creator'))[0] || null;
   };
   const events = async () => new Set(((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id)));
-  const LINKS = `SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_in = $1
-    UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_out = $1
-    UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE creator = $1`;
+  const LINKS = `SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_in = $1
+    UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_out = $1
+    UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE creator = $1`;
   const signsIn = async (run, id) => (await mench.links(run, { entity_in: [EMAIL, PHONE], entity_out: id, alone: true }, '1', '', 1)).length > 0;
   const card = (u, extra) => ({ id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', ...extra });
 
@@ -164,7 +164,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
     const a = await findEntity(q, from);
     if (!a) return null;
     const counts = async u => {
-      const [r] = await q(`SELECT (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.entities WHERE creator = $1 AND id <> $1) AS made`, [N(u.id)]);
+      const [r] = await q(`SELECT (SELECT count(*) FROM mench.active_intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE creator = $1 AND id <> $1) AS made`, [N(u.id)]);
       return { intents: N(r.intents), made: N(r.made) };
     };
     const aLinks = await q(LINKS, [N(a.id)]), fromCard = card(a, { links: aLinks.length, ...(await counts(a)), signsIn: await signsIn(q, N(a.id)) || undefined });
@@ -195,7 +195,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
       const why = await refusal(run, me, a, b, aLinks.length);
       if (why) throw new Say(why);
       const bLinks = await run(LINKS, [N(b.id)]), p = plan(a.id, b.id, aLinks, bLinks, kinds);
-      const [{ intents, made }] = await run(`SELECT (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.entities WHERE creator = $1 AND id <> $1) AS made`, [N(a.id)]);
+      const [{ intents, made }] = await run(`SELECT (SELECT count(*) FROM mench.active_intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE creator = $1 AND id <> $1) AS made`, [N(a.id)]);
       let interactions = 0;
       if (p.replaces.length) interactions += await mench.takeBack(run, site.id, me.id, p.replaces);
       // the merge: @a ends, and is @b
@@ -208,7 +208,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
       // once, the first written
       let same = 0;
       if (unique.length) {
-        const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.entity_in, ${KEY('l.value')} ORDER BY l.id) AS k FROM mench.links l
+        const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.entity_in, ${KEY('l.value')} ORDER BY l.id) AS k FROM mench.active_links l
           WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL) x WHERE k > 1`, [N(b.id), unique]);
         for (const t of twice) await mench.takeBack(run, site.id, me.id, N(t.id));
         same = twice.length; interactions += same;
@@ -230,10 +230,10 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
   // What says something of two entities and names @a by its number: said of @b, in the name of whoever said it, or taken back where
   // the same is said of @b already
   async function follow(run, site, me, two, a, b) {
-    const rows = await run(`WITH f AS (SELECT entity_out AS id FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL),
-        x AS (SELECT l.* FROM f JOIN mench.links l ON l.entity_in = f.id AND l.num = $2 WHERE l.type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL
-          UNION ALL SELECT l.* FROM f JOIN mench.links l ON l.entity_out = f.id WHERE l.type = ${LISTED} AND l.num = $2)
-      SELECT x.*, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_out = x.entity_out AND k.entity_in = x.entity_in AND k.type = x.type AND k.num = $3 AND k.creator = x.creator
+    const rows = await run(`WITH f AS (SELECT entity_out AS id FROM mench.active_links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL),
+        x AS (SELECT l.* FROM f JOIN mench.active_links l ON l.entity_in = f.id AND l.num = $2 WHERE l.type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL
+          UNION ALL SELECT l.* FROM f JOIN mench.active_links l ON l.entity_out = f.id WHERE l.type = ${LISTED} AND l.num = $2)
+      SELECT x.*, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = x.entity_out AND k.entity_in = x.entity_in AND k.type = x.type AND k.num = $3 AND k.creator = x.creator
         AND k.intent_in IS NOT DISTINCT FROM x.intent_in AND k.intent_out IS NOT DISTINCT FROM x.intent_out) AS had FROM x ORDER BY x.id`, [two, a, b]);
     for (const l of rows) await (l.had ? mench.takeBack(run, site.id, me.id, l.id) : mench.write(run, site.id, l.creator, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: b, value: l.value, replaces: l.id }));
     return rows.length;

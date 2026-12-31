@@ -4,7 +4,7 @@
 const assert = require('assert'), memory = require('./memory');
 let passed = 0; const waiting = [];
 const test = (name, fn) => waiting.push([name, fn]);
-const LIST = 'SELECT u.id, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1', ONE = 'SELECT id, name FROM mench.entities WHERE id = ANY($1)', CALLED = 'SELECT id, name FROM mench.entities WHERE lower(handle) = ANY($1)';
+const LIST = 'SELECT u.id, u.name FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = $1', ONE = 'SELECT id, name FROM mench.active_entities WHERE id = ANY($1)', CALLED = 'SELECT id, name FROM mench.active_entities WHERE lower(handle) = ANY($1)';
 // a Mench of three entities, two of them placed under entity 900
 const world = () => { const w = { t: 1e6, asked: 0, names: { 101: 'A', 102: 'B', 103: 'C' }, under: [101, 102], fail: false };
   w.kept = memory({ now: () => w.t, q: async (sql, args) => { w.asked++; await null; if (w.fail) throw new Error('away'); const row = id => ({ id: String(id), name: w.names[id] }); return sql === LIST ? w.under.map(row) : sql === ONE ? args[0].map(row) : [row(103)]; } });
@@ -25,7 +25,7 @@ test('a link placed under a list drops the list, and one placed under what the l
   w.under = [102, 101]; w.kept.changed([[900, 102]]); assert.deepStrictEqual((await w.kept(LIST, [900])).map(r => r.name), ['B', 'A']);
 });
 test('what is read of every record there ever was follows a link too, as what is read of the links of today does', async () => {
-  const EVER = 'SELECT c.entity_out AS id, (SELECT bc.value FROM mench.interactions bc WHERE bc.id = u.id) AS born, c.value FROM mench.interactions c JOIN mench.entities u ON u.id = c.entity_out WHERE c.entity_in = $1', BIRTH = 'SELECT u.id, (SELECT bc.value FROM mench.interactions bc WHERE bc.id = u.id) AS born FROM mench.entities u WHERE u.id = $1';
+  const EVER = 'SELECT c.entity_out AS id, (SELECT bc.value FROM mench.interactions bc WHERE bc.id = u.id) AS born, c.value FROM mench.interactions c JOIN mench.active_entities u ON u.id = c.entity_out WHERE c.entity_in = $1', BIRTH = 'SELECT u.id, (SELECT bc.value FROM mench.interactions bc WHERE bc.id = u.id) AS born FROM mench.active_entities u WHERE u.id = $1';
   let asked = 0; const kept = memory({ q: async () => { asked++; return []; } });
   await kept(EVER, [900]); await kept(BIRTH, [900]); assert.strictEqual(asked, 2); kept.changed([[900, 101]]); await kept(EVER, [900]); assert.strictEqual(asked, 3, 'the value of a link under the list changed'); await kept(BIRTH, [900]); assert.strictEqual(asked, 3, 'a birth never changes');
 });

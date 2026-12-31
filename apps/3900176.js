@@ -302,7 +302,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // one a connection of the store wrote is that connection's word on what it brought in itself. `says`: those with one of these values, between two of these entities, or (`out`) from one of them to any other
   async function linksOn(st, entities, fits, says = null, out$ = false) {
     const want = entities.map(N).filter(Boolean), can = new Map(st.keepers.map(k => [N(k), new Set([N(k)])])), out = [];
-    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${says ? (out$ ? 'l.entity_out IS NOT NULL' : 'l.entity_out = ANY($1::bigint[])') + ' AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
+    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.num, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${says ? (out$ ? 'l.entity_out IS NOT NULL' : 'l.entity_out = ANY($1::bigint[])') + ' AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
       const o = st.objs.get(N(r.entity_out)), of = st.objs.get(N(r.entity_in)), by = N(r.creator); if (!o || !fits(o)) continue;
       if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by }, true)).keepers));
       if ([o, of].every(x => !x || [...x.keepers].some(k => can.get(by).has(k)))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, num: r.num, value: r.value });
@@ -558,8 +558,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       if (!key || l.value === null || l.value === '' || (had !== undefined && (had === o.by || by !== o.by))) continue;
       f[key] = String(l.value); from.set(key, by);
     }
-    if (choiceIds.size) for (const r of await q(`SELECT c.entity_in AS choice, u.name FROM mench.links l JOIN mench.links c ON c.entity_out = l.entity_in AND c.entity_in = ANY($2::bigint[]) AND c.type = $4 AND ${LIVE('c')}
-        JOIN mench.entities u ON u.id = l.entity_in WHERE l.entity_out = $1 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND l.value IS NULL AND ${LIVE('l')} ORDER BY l.id`, [o.id, [...choiceIds.keys()], st.keepers, INCLUDE])) {
+    if (choiceIds.size) for (const r of await q(`SELECT c.entity_in AS choice, u.name FROM mench.active_links l JOIN mench.active_links c ON c.entity_out = l.entity_in AND c.entity_in = ANY($2::bigint[]) AND c.type = $4 AND ${LIVE('c')}
+        JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.entity_out = $1 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND l.value IS NULL AND ${LIVE('l')} ORDER BY l.id`, [o.id, [...choiceIds.keys()], st.keepers, INCLUDE])) {
       const key = choiceIds.get(N(r.choice)), name = String(r.name || '').replace(/\s+/g, ' ').trim(), list = key ? opts[key] || (opts[key] = []) : null;
       if (list && name && !list.includes(name)) list.push(name);
     }
@@ -1158,16 +1158,16 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // What was read of these ratings: the reasons each is mapped to, and the tasks suggested from it, by the rating's intent
   async function readOf(intents, K) {
     const reasons = new Map(), tasks = new Map(); if (!intents.length || !K.reason) return { reasons, tasks };
-    for (const r of await q(`SELECT l.intent_in, l.entity_in, l.num, l.value FROM mench.links l WHERE ${onList('l', '$1')} AND l.intent_in = ANY($2::bigint[]) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL ORDER BY l.id`, [K.reason, intents])) {
+    for (const r of await q(`SELECT l.intent_in, l.entity_in, l.num, l.value FROM mench.active_links l WHERE ${onList('l', '$1')} AND l.intent_in = ANY($2::bigint[]) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL ORDER BY l.id`, [K.reason, intents])) {
       const list = reasons.get(N(r.intent_in)) || []; list.push({ p: N(r.entity_in), feel: N(r.num) > 0 ? 1 : -1, why: String(r.value || '') }); reasons.set(N(r.intent_in), list); }
     if (!K.marker) return { reasons, tasks };
     const pats = K.patterns.map(x => x.id), states = [...K.states.keys()];
     for (const r of await q(`SELECT a.intent_out AS rating, p.id, p.hashtag, left(p.body, 900) AS body,
-        (SELECT n.entity_in FROM mench.links n WHERE n.intent_in = p.id AND n.entity_in = ANY($3::bigint[]) AND n.entity_out IS NULL AND n.intent_out IS NULL ORDER BY n.id LIMIT 1) AS pattern,
-        EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $4 AND t.entity_out IS NULL AND t.intent_out IS NULL) AS task,
-        EXISTS (SELECT 1 FROM mench.links d WHERE ${onList('d', '$5')} AND d.intent_out = p.id) AS dismissed,
-        (SELECT x.entity_out FROM mench.links x WHERE x.intent_out = p.id AND x.intent_in = p.id AND ${onLists('x', '$6::bigint[]')} ORDER BY x.id DESC LIMIT 1) AS state
-      FROM mench.links m JOIN mench.links a ON a.intent_in = m.intent_in AND a.type = $7 AND a.intent_out = ANY($2::bigint[]) JOIN mench.intents p ON p.id = m.intent_in
+        (SELECT n.entity_in FROM mench.active_links n WHERE n.intent_in = p.id AND n.entity_in = ANY($3::bigint[]) AND n.entity_out IS NULL AND n.intent_out IS NULL ORDER BY n.id LIMIT 1) AS pattern,
+        EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $4 AND t.entity_out IS NULL AND t.intent_out IS NULL) AS task,
+        EXISTS (SELECT 1 FROM mench.active_links d WHERE ${onList('d', '$5')} AND d.intent_out = p.id) AS dismissed,
+        (SELECT x.entity_out FROM mench.active_links x WHERE x.intent_out = p.id AND x.intent_in = p.id AND ${onLists('x', '$6::bigint[]')} ORDER BY x.id DESC LIMIT 1) AS state
+      FROM mench.active_links m JOIN mench.active_links a ON a.intent_in = m.intent_in AND a.type = $7 AND a.intent_out = ANY($2::bigint[]) JOIN mench.active_intents p ON p.id = m.intent_in
       WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY p.id`, [K.marker, intents, pats, K.todo || 0, K.dismissed || 0, states, REPLY])) {
       const list = tasks.get(N(r.rating)) || [], w = RT.taskWords(r.body);
       if (list.some(x => x.intent === N(r.id))) continue;
@@ -1184,11 +1184,11 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       if (kind && rating) {
         const opts = await optionsOf(st, E), keeps = new Set(st.keepers);
         const got = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS intent, r.value, p.hashtag, p.creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.interactions c WHERE c.id = r.intent_in) AS time,
-            (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL) AS names
-          FROM mench.links r JOIN mench.intents p ON p.id = r.intent_in
+            (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.active_links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL) AS names
+          FROM mench.active_links r JOIN mench.active_intents p ON p.id = r.intent_in
           WHERE r.entity_in = $1 AND r.creator = ANY($3::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL      -- (written by the connection that brought it in: anybody can write an intent that names a rating and a home)
-            AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = r.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL)
-            AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = r.intent_in AND w.entity_in = ANY($3::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)
+            AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = r.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL)
+            AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = r.intent_in AND w.entity_in = ANY($3::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)
           ORDER BY r.intent_in, r.id DESC`, [rating, kind, st.keepers]);
         let work = 0;
         for (const r of got) {
@@ -1559,7 +1559,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const out = new Map(); if (!K.task || !props.length || !chans.length) return out;
     const done = K.done ? (await mench.links(q, { entity_in: K.done, type: INCLUDE, alone: true }, 'l.entity_out')).map(r => N(r.entity_out)) : [];
     const pids = new Set(props), cids = new Set(chans);
-    for (const r of await mench.intents(q, { creator: me.id, if: `p.id IN (SELECT m.intent_in FROM mench.links m WHERE m.entity_in = :task AND m.intent_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_out = p.id AND s.intent_in = p.id AND s.type = ${LISTED} AND s.entity_out = ANY(:done::bigint[]))`, given: { task: K.task, done, x: [...pids, ...cids] } }, 'p.id, p.hashtag, (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in = ANY(:x::bigint[]) AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs', 'p.id')) {
+    for (const r of await mench.intents(q, { creator: me.id, if: `p.id IN (SELECT m.intent_in FROM mench.active_links m WHERE m.entity_in = :task AND m.intent_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_out = p.id AND s.intent_in = p.id AND s.type = ${LISTED} AND s.entity_out = ANY(:done::bigint[]))`, given: { task: K.task, done, x: [...pids, ...cids] } }, 'p.id, p.hashtag, (SELECT array_agg(x.entity_in) FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = ANY(:x::bigint[]) AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs', 'p.id')) {
       const refs = (r.refs || []).map(N), pid = refs.find(x => pids.has(x)), cid = refs.find(x => cids.has(x));
       if (pid && cid) out.set(pid + '|' + cid, r.hashtag);
     }
@@ -1952,7 +1952,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!who) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     let ws = mine ? mine.handle : '';
     if (!ws) {
-      const taken = async h => (await q(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1) UNION ALL SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [h])).length > 0;
+      const taken = async h => (await q(`SELECT 1 FROM mench.active_entities WHERE lower(handle) = lower($1) UNION ALL SELECT 1 FROM mench.active_intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [h])).length > 0;
       let want = 'ChannelTasks';
       if (await taken(want)) want = ('ChannelTasks' + String(who.handle).replace(/[^A-Za-z0-9]/g, '')).slice(0, 55);
       if (await taken(want)) want = '';

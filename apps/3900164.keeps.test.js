@@ -61,7 +61,7 @@ const people = (inOps = { 51: 'admin', 55: 'member' }) => spaces.stub([{ id: 1, 
     t.wrong(conn(10), new Error('of our own')); assert.strictEqual(t.says(conn(10)), undefined, 'what went wrong here is no word of the app\'s');
   });
   await test('what asks is a task of the site\'s own, read by those it is given to, in which nothing an app answered is a reference; one at a time, and it is finished', async () => {
-    let open = []; const made = [], done = [], q = async sql => (/FROM mench\.entities/.test(sql) ? [{ handle: 'PMSTrouble' }] : /FROM mench\.links/.test(sql) ? open : []);
+    let open = []; const made = [], done = [], q = async sql => (/FROM mench\.active_entities/.test(sql) ? [{ handle: 'PMSTrouble' }] : /FROM mench\.active_links/.test(sql) ? open : []);
     const e = troubleOf.tasks({ q, home: () => HOME, as: work => work({ id: HOME }, { id: HOME }), create: async (site, me, b) => { made.push(b); open = [{ id: 501, hashtag: 'GiveANewKey' }]; return { hashtag: 'GiveANewKey' }; }, finish: async (site, me, tag, text) => done.push([tag, text]), whom: async ids => ids.map(id => Object.keys(P).find(k => P[k] === id)).filter(Boolean), stand: async () => 'Pending' });
     const c = { id: 7, handle: 'GuestyNorth' }; assert.strictEqual(await e.ask(80, c, { title: 'Give a new key', says: ['It says: ask @admin or #help.'], to: [55, 51, 55] }), 'GiveANewKey');
     assert.ok(made[0].private); assert.match(made[0].text, /@GuestyNorth\n@PMSTrouble GuestyNorth\n_@cal\n;@cal\n_@fay\n;@fay$/); assert.ok(!/@admin|#help/.test(made[0].text)); assert.strictEqual(await e.ask(80, c, { title: 'Again', says: [], to: [55] }), '', 'one at a time');

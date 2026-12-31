@@ -284,7 +284,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   // the questions of a space's pages that no person has looked at yet, as Genie AI lists what waits (waitingFor, apps/7704294.js)
   async function waiting(me, p) {
     const U = await genie.entities(); if (!U.ready || !(await field())) return [];
-    const rows = await mench.links(q, { type: MENTION, entity_in: U.app, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: WHERE.at('l.value', 'page') + ` AND EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = l.intent_in AND o.type = ${ONLY} AND o.entity_in = :space AND o.entity_out IS NULL AND o.intent_out IS NULL)`, given: { space: p.id } }, 'l.intent_in, l.value', 'l.id DESC', 200); if (!rows.length) return [];
+    const rows = await mench.links(q, { type: MENTION, entity_in: U.app, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: WHERE.at('l.value', 'page') + ` AND EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = l.intent_in AND o.type = ${ONLY} AND o.entity_in = :space AND o.entity_out IS NULL AND o.intent_out IS NULL)`, given: { space: p.id } }, 'l.intent_in, l.value', 'l.id DESC', 200); if (!rows.length) return [];
     const at = await genie.standing(rows.map(r => N(r.intent_in)), [...new Set([me.id, ...p.people, ...p.runners])]), live = rows.filter(r => (at.get(N(r.intent_in)) || {}).state === 'read').slice(0, SHOWN); if (!live.length) return [];
     const kept = await genie.readingsOf(live.map(r => N(r.intent_in))), stays = new Map((await mench.entities(q, { id: [...new Set(live.map(r => N(WHERE.rest(r.value))))] }, 'id, handle')).map(u => [N(u.id), u.handle])), facts = new Map(), out = [];
     for (const r of live) {

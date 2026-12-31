@@ -11,8 +11,8 @@ function world(links = [], { spaces = {}, ids = { nextintentreaders: KEPT, onlyt
   const q = async (sql, args) => {
     const wrote1 = writes(sql, args, ({ site: domain, by: creator, type, entity_in: from = null, entity_out: to = null, value = null, replaces = null }) => { wrote.push({ domain, creator, type, from, to, value, replaces });
       if (replaces) links.splice(links.findIndex(l => l.id === replaces), 1); if (type !== REMOVAL) links.push({ id: ++next, value }); return next; }); if (wrote1) return wrote1;
-    if (/FROM mench\.links l/.test(sql)) return links.filter(l => fits(sql, args)({ type: INCLUDE, entity_in: KEPT, entity_out: me.id, ...l }));
-    if (/FROM mench\.entities u/.test(sql)) return [...Object.entries(spaces), ['Shervin', 1], ['OnlyThisTeam', ONLY]].filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle }));
+    if (/FROM mench\.active_links l/.test(sql)) return links.filter(l => fits(sql, args)({ type: INCLUDE, entity_in: KEPT, entity_out: me.id, ...l }));
+    if (/FROM mench\.active_entities u/.test(sql)) return [...Object.entries(spaces), ['Shervin', 1], ['OnlyThisTeam', ONLY]].filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle }));
     return [];
   };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args || []) }), release() {} }) };

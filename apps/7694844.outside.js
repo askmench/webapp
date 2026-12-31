@@ -155,14 +155,14 @@ module.exports = ({ q, sign, list }) => {
   // the copy an address opens, while its link stands and the copy is its member's still: { intent, by, since }, or null
   async function open(token) {
     const id = await linkOf(token), t = id ? await list() : 0; if (!t) return null;
-    const [r] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator JOIN mench.interactions c ON c.id = l.id
+    const [r] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out JOIN mench.active_entities u ON u.id = p.creator JOIN mench.interactions c ON c.id = l.id
       WHERE l.id = $1 AND ${onList('l', '$2')} AND l.entity_in = l.creator AND l.creator = p.creator AND p.body IS NOT NULL`, [id, t]);
     return r ? { intent: { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), version: r.version }, by: r.name, since: r.time } : null;
   }
   // the links that stand at these copies: Map(copy → its address' last part)
   async function standing(me, intents) {
     const t = await list(), out = new Map(); if (!t || !intents.length) return out;
-    for (const r of await q(`SELECT l.id, l.intent_out FROM mench.links l WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.creator = $2 AND l.intent_out = ANY($3::bigint[]) ORDER BY l.id`, [t, me.id, intents])) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
+    for (const r of await q(`SELECT l.id, l.intent_out FROM mench.active_links l WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.creator = $2 AND l.intent_out = ANY($3::bigint[]) ORDER BY l.id`, [t, me.id, intents])) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
     return out;
   }
   return { open, tokenOf, standing };

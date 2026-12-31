@@ -140,14 +140,14 @@ module.exports = ({ q, born, freeHandle }) => {
   const list = async () => (held = N(await born.idOf(q, 'WebPages').catch(() => 0)) || 0);
   const AT = "split_part(u.bio, E'\\n', 1)", UNDER = (/** @type {string} */ id) => `l.entity_in = ${held} AND l.entity_out = ${id} AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL`;
   // a page that only an AI model looked up
-  const ONLY = (/** @type {string} */ a) => `(coalesce(${a}.bio, '') ~ '^https?://' AND EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')} AND ${SAYS.is('l.value')}) AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')} AND ${OPEN('l.value')}))`;
+  const ONLY = (/** @type {string} */ a) => `(coalesce(${a}.bio, '') ~ '^https?://' AND EXISTS (SELECT 1 FROM mench.active_links l WHERE ${UNDER(a + '.id')} AND ${SAYS.is('l.value')}) AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE ${UNDER(a + '.id')} AND ${OPEN('l.value')}))`;
   /** Who sees an entity, where it is a page (the head of this file): SQL over an entity named `a`. `shown`: whether this reader may open an intent
       that names it, as it is asked of a photo (server.js) @param {string} a @param {number} mine @param {string} shown */
   const SEEN = (a, mine, shown) => !held ? 'TRUE' : `(NOT ${ONLY(a)} OR ${a}.creator = ${N(mine) || 0} OR ${shown})`;
   /** And it is no thing of its name: a page called Policy interest rate is not the rate (apps/7880057.js) @param {string} a */
   const NOT_A_THING = a => !held ? '' : ` AND NOT ${ONLY(a)}`;
   /** Nor is a page inside a website, whoever brought it on: one called Parking is not parking. The website itself goes by its name @param {string} a */
-  const INNER = a => !held ? 'false' : `(coalesce(${a}.bio, '') ~ '^https?://[^/[:space:]]+/[^[:space:]]' AND EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')}))`;
+  const INNER = a => !held ? 'false' : `(coalesce(${a}.bio, '') ~ '^https?://[^/[:space:]]+/[^[:space:]]' AND EXISTS (SELECT 1 FROM mench.active_links l WHERE ${UNDER(a + '.id')}))`;
   /** the pages at these addresses: Map(address → { id, handle, name, cover, open }). open: a person brought it on
       @param {any[]} addresses @param {Mench.Query} [read] */
   async function of(addresses, read = q) {

@@ -16,7 +16,7 @@ function world(held = {}, linked = [], fail = 0) {
     if (/^SELECT DISTINCT lower/.test(sql)) return args[0].map(h => h.slice(1)).filter(h => w.held[h]).map(handle => ({ handle }));
     if (/^SELECT c\.entity_in \|\| ':'/.test(sql)) return [...w.linked.map(k => ({ k, last: 900, live: true })), ...w.left].filter(r => args[1].map(String).includes(r.k.split(':')[0]) && args[2].map(String).includes(r.k.split(':')[1]));
     if (/advisory/.test(sql)) { w.locks++; return []; }
-    if (/^SELECT creator FROM mench\.entities/.test(sql)) return args[0] === MENCH ? [{ creator: OWNER }] : [];      // (the owner: who wrote the entity of the home site)
+    if (/^SELECT creator FROM mench\.active_entities/.test(sql)) return args[0] === MENCH ? [{ creator: OWNER }] : [];      // (the owner: who wrote the entity of the home site)
     if (sql === 'ROLLBACK') { w.undone++; return []; }
     const wrote = writes(sql, args, c => { w.wrote.push(Object.values(c)); if (c.type === ENTITY) { if (!c.replaces) w.held[c.value.split('\n')[0].slice(1).toLowerCase()] = w.next + 1; } else w.linked.push(c.entity_in + ':' + c.entity_out); return ++w.next; }); if (wrote) return wrote;
     if (/AS born/.test(sql)) return (args.find(Array.isArray) || []).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => w.held[h]).map(h => ({ born: h, id: w.held[h], live: true }));
@@ -72,12 +72,12 @@ test('a description that a change of the code makes untrue is said anew, once, a
   held[0].handle = 'WhatAIDoes'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'and once'); held[0].handle = 'ChosenByHim'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'one that somebody gave another handle since keeps it');
 });
 test('two that a change takes apart are parted once: where one was placed under the other again, it stays', async () => {
-  const BLOCK = require('./ids').BLOCK, w = world({ kept: 80, slide: 81, menus: 50 }), of = { links: [{ id: 900 }], interactions: [{ id: 900 }], gone: [] }, was = w.pool.query, asks = async (sql, args) => /^SELECT id FROM mench\.links/.test(sql) ? { rows: args[0] === 80 && args[1] === 81 ? of.links : [] } : /c\.replaces = ANY/.test(sql) ? { rows: of.gone.filter(x => args[0].includes(x)).map(x => ({ id: x + 1 })) } : /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: of.interactions } : was(sql, args);
+  const BLOCK = require('./ids').BLOCK, w = world({ kept: 80, slide: 81, menus: 50 }), of = { links: [{ id: 900 }], interactions: [{ id: 900 }], gone: [] }, was = w.pool.query, asks = async (sql, args) => /^SELECT id FROM mench\.active_links/.test(sql) ? { rows: args[0] === 80 && args[1] === 81 ? of.links : [] } : /c\.replaces = ANY/.test(sql) ? { rows: of.gone.filter(x => args[0].includes(x)).map(x => ({ id: x + 1 })) } : /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: of.interactions } : was(sql, args);
   w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} }); const apart = [['Kept', 'Slide'], ['Menus', 'Slide'], ['Kept', 'NobodyKnows']];
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, apart }), { entities: 0, links: 1, changes: 0 }); assert.deepStrictEqual(w.wrote.at(-1).slice(-1), [900], 'the link is taken back, and nothing else'); const n = w.wrote.length;
   Object.assign(of, { links: [], gone: [900] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0);
   Object.assign(of, { links: [{ id: 950 }], interactions: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
-  const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.type = ' + BLOCK)), 'a link of another type, where one is named');
+  const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.active_links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.type = ' + BLOCK)), 'a link of another type, where one is named');
 });
 test('an entity Mench holds is named after another once, by a Follow that says so', async () => {
   const FOLLOW = require('./ids').FOLLOW, w = world({ history: 80, orders: 81, namedafter: 82 }), was = w.pool.query, had = [], asks = async (sql, args) => /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: had.filter(x => args.includes(x[0]) && args.includes(x[1])).map(() => ({ id: 1 })) } : was(sql, args); w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} });
@@ -85,7 +85,7 @@ test('an entity Mench holds is named after another once, by a Follow that says s
   assert.deepStrictEqual(w.wrote, [[7, OWNER, FOLLOW, 80, 81, '@82']]); had.push([80, 81]); const locks = w.locks; assert.strictEqual((await registry.write(w.pool, { domain: 7, named })).links, 0, 'and once, whatever became of it'); assert.strictEqual(w.locks, locks);
 });
 test('two that are one from now on are merged once, each named by its birth or by its number', async () => {
-  const w = world({ older: 90, newer: 91 }), live = { 90: 'WhatItWas', 91: 'Newer', 95: 'Fifth' }, asks = async (sql, args) => /^SELECT id, handle FROM mench\.entities/.test(sql) ? args[0].filter(id => live[id]).map(id => ({ id, handle: live[id] })) : (await w.pool.query(sql, args)).rows, done = [];
+  const w = world({ older: 90, newer: 91 }), live = { 90: 'WhatItWas', 91: 'Newer', 95: 'Fifth' }, asks = async (sql, args) => /^SELECT id, handle FROM mench\.active_entities/.test(sql) ? args[0].filter(id => live[id]).map(id => ({ id, handle: live[id] })) : (await w.pool.query(sql, args)).rows, done = [];
   const merge = async (from, into) => { done.push([from, into]); delete live[90]; }, pairs = [['Older', 'Newer'], ['NobodyKnows', 'Newer'], ['Newer', 'Newer']];
   assert.strictEqual(await registry.join(asks, pairs, merge), 1); assert.deepStrictEqual(done, [['WhatItWas', 'Newer']], 'by the handles they go by today'); assert.strictEqual(await registry.join(asks, pairs, merge), 0, 'and once');
   assert.strictEqual(await registry.join(asks, [[95, 'Newer'], [90, 91]], merge), 1, 'one that is named by its number, and one that is gone'); assert.deepStrictEqual(done.at(-1), ['Fifth', 'Newer']);
@@ -103,7 +103,7 @@ test('a database that is away is waited for; any other trouble takes everything 
 });
 test('a text said again is asked for among the entities that are there, and what is said no more leaves a hundred at a time, all of it or none', async () => {
   const w = world({ menus: 50, oldentry: 51 }), asked = []; const query = w.pool.query; w.pool.query = async (sql, args) => { asked.push(sql); return query(sql, args); };
-  await registry.write(w.pool, { domain: 7, ...want, again: true }); assert.ok(asked.some(x => /^SELECT DISTINCT lower/.test(x) && /JOIN mench\.entities u ON u\.id = c\.entity_in/.test(x)), 'a handle whose entity is gone counts as held');
+  await registry.write(w.pool, { domain: 7, ...want, again: true }); assert.ok(asked.some(x => /^SELECT DISTINCT lower/.test(x) && /JOIN mench\.active_entities u ON u\.id = c\.entity_in/.test(x)), 'a handle whose entity is gone counts as held');
   const turns = [[{ version: 9, links: [7, 8] }, { version: 12, links: [11] }], []], wrote = [], which = { domain: 7, creator: 7, named: '^Say', root: 50, keep: [3] };
   const go = refuse => { let turn = 0; const run = async (sql, args) => { if (/^WITH lists/.test(sql)) return { rows: turns[turn] || [] }; const gone = [], rows = writes(sql, args, c => { if (refuse) throw new Error('refused'); return gone.push(c.replaces); }); if (rows) { wrote.push(gone); turn++; } if (sql === 'ROLLBACK') wrote.push('back'); return { rows: rows || [] }; };
     return registry.leave({ query: run, connect: async () => ({ query: run, release() {} }) }, which); };

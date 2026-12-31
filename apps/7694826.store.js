@@ -27,7 +27,7 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
   // The groups, in Mench's order, and the agents in each, in theirs: { groups: [{ id, handle, name, cover, about }], of: Map(an agent's id → it) }. Read from memory
   const held = () => made('the agents everybody may ask, in their groups', async () => {
     const root = N(await born.idOf(q, LIST)) || 0, under = async (of, more = '') => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, type: INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about${more}`, UNDER('l')) : []);
-    const groups = (root ? await under([root]) : []).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about })), of = new Map(), rows = await under(groups.map(g => g.id), `, u.creator, (SELECT w.handle FROM mench.entities w WHERE w.id = u.creator) AS maker`);
+    const groups = (root ? await under([root]) : []).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about })), of = new Map(), rows = await under(groups.map(g => g.id), `, u.creator, (SELECT w.handle FROM mench.active_entities w WHERE w.id = u.creator) AS maker`);
     for (const g of groups) { const its = rows.filter(r => N(r.at) === g.id && !of.has(N(r.id))); its.forEach((r, i) => of.set(N(r.id), { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: r.maker || '', makerId: N(r.creator), group: g.id, first: !i, store: true })); }
     return { groups, of };
   });
@@ -51,10 +51,10 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
   async function linked(agents, { me = 0 } = {}) {
     const out = new Map(agents.map(a => [a.id, { own: [], names: [], skills: [], asks: [] }])); if (!agents.length) return out;
     const kind = await kinds(), ask = N(await born.idOf(q, ASK)) || 0, by = [...new Set([...(await makers()).map(N), ...agents.map(a => N(a.makerId))])].filter(Boolean), self = new Set([...kind, ...agents.length === 1 ? [agents[0].id] : []]);
-    const rows = await q(`WITH own AS (SELECT DISTINCT a.entity_in AS agent, a.intent_in AS id FROM mench.links a WHERE a.entity_in = ANY($1::bigint[]) AND ${PLAIN('a')}
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.intent_in AND k.entity_in = ANY($2::bigint[]) AND ${PLAIN('k')} OFFSET 0)
-        AND EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = a.intent_in AND (p.creator = $5 OR (p.creator = ANY($3::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($4::bigint[]))))))
-      SELECT own.agent, own.id, l.type, l.entity_in, l.intent_out, l.value FROM own LEFT JOIN mench.links l ON l.intent_in = own.id AND ((${ALONE('l')} AND NOT l.type = ANY($4::bigint[])) OR (l.type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY own.id, ${LEADS('l')}`, [agents.map(a => a.id), kind, by, LIMITS, N(me) || 0]);
+    const rows = await q(`WITH own AS (SELECT DISTINCT a.entity_in AS agent, a.intent_in AS id FROM mench.active_links a WHERE a.entity_in = ANY($1::bigint[]) AND ${PLAIN('a')}
+        AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = a.intent_in AND k.entity_in = ANY($2::bigint[]) AND ${PLAIN('k')} OFFSET 0)
+        AND EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id = a.intent_in AND (p.creator = $5 OR (p.creator = ANY($3::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY($4::bigint[]))))))
+      SELECT own.agent, own.id, l.type, l.entity_in, l.intent_out, l.value FROM own LEFT JOIN mench.active_links l ON l.intent_in = own.id AND ((${ALONE('l')} AND NOT l.type = ANY($4::bigint[])) OR (l.type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY own.id, ${LEADS('l')}`, [agents.map(a => a.id), kind, by, LIMITS, N(me) || 0]);
     for (const r of rows) { const x = out.get(N(r.agent)); if (!x.own.includes(N(r.id))) x.own.push(N(r.id));
       if (r.intent_out) { if (!x.skills.includes(N(r.intent_out))) x.skills.push(N(r.intent_out)); continue; }
       const id = N(r.entity_in), says = String(r.value || '').trim(); if (!id || self.has(id) || id === N(r.agent)) continue; if (id === ask) { if (says && !x.asks.includes(says)) x.asks.push(says); continue; } const had = x.names.find(y => y.id === id); if (!had) x.names.push({ id, says }); else if (!had.says) had.says = says; }

@@ -8,24 +8,24 @@ let passed = 0; const waiting = [], test = (name, fn) => waiting.push([name, fn]
 const asked = async work => { let got; await work(async (sql, args) => { got = [sql, args]; return []; }); return got; };
 
 test('a question names a table by its letter, says each value beside it, and a type in the statement itself', async () => {
-  assert.deepStrictEqual(await asked(q => mench.entities(q, { id: 5 }, 'handle')), ['SELECT handle FROM mench.entities u WHERE u.id = $1', [5]]);
-  assert.deepStrictEqual(await asked(q => mench.links(q, { entity_in: 5, type: 4230, alone: true }, 'l.entity_out AS id', 'l.num', 3)), ['SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = 4230 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num LIMIT 3', [5]], 'an index that holds one type alone is found by it');
-  assert.deepStrictEqual(await asked(q => mench.links(q, { type: [1, 2], intent_out: [7, 8] })), ["SELECT * FROM mench.links l WHERE l.type = ANY('{1,2}'::bigint[]) AND l.intent_out = ANY($1::bigint[])", [[7, 8]]]);
-  assert.deepStrictEqual(await asked(q => mench.intents(q)), ['SELECT * FROM mench.intents p', []]);
+  assert.deepStrictEqual(await asked(q => mench.entities(q, { id: 5 }, 'handle')), ['SELECT handle FROM mench.active_entities u WHERE u.id = $1', [5]]);
+  assert.deepStrictEqual(await asked(q => mench.links(q, { entity_in: 5, type: 4230, alone: true }, 'l.entity_out AS id', 'l.num', 3)), ['SELECT l.entity_out AS id FROM mench.active_links l WHERE l.entity_in = $1 AND l.type = 4230 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num LIMIT 3', [5]], 'an index that holds one type alone is found by it');
+  assert.deepStrictEqual(await asked(q => mench.links(q, { type: [1, 2], intent_out: [7, 8] })), ["SELECT * FROM mench.active_links l WHERE l.type = ANY('{1,2}'::bigint[]) AND l.intent_out = ANY($1::bigint[])", [[7, 8]]]);
+  assert.deepStrictEqual(await asked(q => mench.intents(q)), ['SELECT * FROM mench.active_intents p', []]);
 });
 test('something, nothing, not, more than, a form of text, and a name whatever its capitals', async () => {
   assert.strictEqual((await asked(q => mench.interactions(q, { value: mench.SOME, replaces: mench.NONE, creator: { not: 1 }, id: { not: [2, 3] }, num: { over: 4, upto: 9 }, app: { like: 'a%' } }, '1')))[0],
     'SELECT 1 FROM mench.interactions c WHERE c.value IS NOT NULL AND c.replaces IS NULL AND c.creator <> $1 AND c.id <> ALL($2::bigint[]) AND c.num > $3 AND c.num <= $4 AND c.app LIKE $5');
-  assert.deepStrictEqual(await asked(q => mench.entities(q, { named: 'Shervin' }, 'id')), ['SELECT id FROM mench.entities u WHERE lower(u.handle) = $1', ['shervin']]);
-  assert.deepStrictEqual(await asked(q => mench.intents(q, { named: ['About', 'Plan'] }, 'id')), ['SELECT id FROM mench.intents p WHERE lower(p.hashtag) = ANY($1::text[])', [['about', 'plan']]]);
+  assert.deepStrictEqual(await asked(q => mench.entities(q, { named: 'Shervin' }, 'id')), ['SELECT id FROM mench.active_entities u WHERE lower(u.handle) = $1', ['shervin']]);
+  assert.deepStrictEqual(await asked(q => mench.intents(q, { named: ['About', 'Plan'] }, 'id')), ['SELECT id FROM mench.active_intents p WHERE lower(p.hashtag) = ANY($1::text[])', [['about', 'plan']]]);
   assert.deepStrictEqual((await asked(q => mench.entities(q, { named: undefined, creator: undefined })))[1], [null, undefined], 'what is not said finds nothing');
 });
 test('who or what a link ties is read beside it, and a rule names its values by name, each once', async () => {
   assert.deepStrictEqual(await asked(q => mench.links(q, { with: { u: 'entity_out', 'c?': 'id' }, type: 5, 'u.creator': 9, 'c.time': { from: 'T' } }, 'u.handle')),
-    ['SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out LEFT JOIN mench.interactions c ON c.id = l.id WHERE l.type = 5 AND u.creator = $1 AND c.time >= $2', [9, 'T']]);
+    ['SELECT u.handle FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out LEFT JOIN mench.interactions c ON c.id = l.id WHERE l.type = 5 AND u.creator = $1 AND c.time >= $2', [9, 'T']]);
   assert.deepStrictEqual(await asked(q => mench.links(q, { intent_in: 3, if: '(l.creator = :me OR l.entity_in = :me)', given: { me: 7 }, by: 'l.type' }, 'l.type, count(*) FILTER (WHERE l.num = :n)::int AS n')),
-    ['SELECT l.type, count(*) FILTER (WHERE l.num = :n)::int AS n FROM mench.links l WHERE l.intent_in = $1 AND (l.creator = $2 OR l.entity_in = $2) GROUP BY l.type', [3, 7]], 'a cast is no name, and a name nobody gave stays as it is');
-  assert.deepStrictEqual(await asked(q => mench.intents(q, { named: 'a', if: 'EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7' }, 'p.id')), ["SELECT p.id FROM mench.intents p WHERE lower(p.hashtag) = $1 AND (EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7)", ['a']], 'a rule with an OR of its own is asked beside the rest, and not instead of it');
+    ['SELECT l.type, count(*) FILTER (WHERE l.num = :n)::int AS n FROM mench.active_links l WHERE l.intent_in = $1 AND (l.creator = $2 OR l.entity_in = $2) GROUP BY l.type', [3, 7]], 'a cast is no name, and a name nobody gave stays as it is');
+  assert.deepStrictEqual(await asked(q => mench.intents(q, { named: 'a', if: 'EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7' }, 'p.id')), ["SELECT p.id FROM mench.active_intents p WHERE lower(p.hashtag) = $1 AND (EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7)", ['a']], 'a rule with an OR of its own is asked beside the rest, and not instead of it');
 });
 test('an interaction says what it is told and nothing else, a list goes at once in its order, and what is taken back is taken once', async () => {
   const got = [], run = async (sql, args) => writes(sql, args, c => 100 + got.push(c));
@@ -37,7 +37,7 @@ test('an interaction says what it is told and nothing else, a list goes at once 
 test('a test stands in for the database by the same words: which rows a question is about', async () => {
   const rows = [{ id: 1, type: 5, entity_in: 7, value: 'k:1' }, { id: 2, type: 5, entity_in: 8, value: null }, { id: 3, type: 6, entity_in: 7, value: 'K' }], of = async where => { const [sql, args] = await asked(q => mench.links(q, where)); return rows.filter(fits(sql, args)).map(r => r.id); };
   assert.deepStrictEqual([await of({ type: 5 }), await of({ type: [5, 6], entity_in: '7' }), await of({ value: mench.NONE }), await of({ value: { like: 'k:%' } }), await of({ id: { over: 1 }, entity_in: { not: 8 } }), await of({ entity_in: undefined }), await of({ alone: true, id: [2, 3] })], [[1, 2], [1, 3], [2], [1], [3], [], [2, 3]]);
-  assert.throws(() => fits('SELECT id FROM mench.links WHERE id = $1', [1]), /not a question of interactions\.js/);
+  assert.throws(() => fits('SELECT id FROM mench.active_links WHERE id = $1', [1]), /not a question of interactions\.js/);
 });
 test('no file asks or writes in words of its own what these can say', () => {
   const still = [], own = []; for (const f of said.files()) { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); for (const x of said.questions(src)) if (x.to) still.push(f + ':' + x.line); if (/\bmench\.append\(\$/.test(src)) own.push(f); }
@@ -46,10 +46,10 @@ test('no file asks or writes in words of its own what these can say', () => {
 });
 test('a question is read as it was meant, or left as it is', () => {
   const one = src => { const [x] = said.questions(src); return x.to || x.why; };
-  assert.strictEqual(one('q(`SELECT id FROM mench.links WHERE entity_in = $2 AND type = $1 AND intent_in IS NULL AND intent_out IS NULL`, [T, me.id])'), "mench.links(q, { entity_in: me.id, type: T, alone: true }, 'id')");
-  assert.strictEqual(one('q(`SELECT b.body FROM mench.links l JOIN mench.intents b ON b.id = l.intent_out WHERE lower(b.hashtag) = lower($1)`, [tag])'), "mench.links(q, { with: { p: 'intent_out' }, 'p.named': tag }, 'p.body')");
-  assert.strictEqual(one('const F = `b.id, b.body`; q(`SELECT ${F} FROM mench.intents b WHERE b.id = $1`, [id])'), 'another name for a table, beside a rule that may say it');
-  assert.strictEqual(one('const MINE = `creator = $1`; q(`SELECT 1 FROM mench.intents WHERE ${MINE}`, [me])'), 'a rule that names its values by number'); assert.strictEqual(one('q(`SELECT 1 FROM mench.intents WHERE ${rule}`, values)'), 'its values are not beside it');
+  assert.strictEqual(one('q(`SELECT id FROM mench.active_links WHERE entity_in = $2 AND type = $1 AND intent_in IS NULL AND intent_out IS NULL`, [T, me.id])'), "mench.links(q, { entity_in: me.id, type: T, alone: true }, 'id')");
+  assert.strictEqual(one('q(`SELECT b.body FROM mench.active_links l JOIN mench.active_intents b ON b.id = l.intent_out WHERE lower(b.hashtag) = lower($1)`, [tag])'), "mench.links(q, { with: { p: 'intent_out' }, 'p.named': tag }, 'p.body')");
+  assert.strictEqual(one('const F = `b.id, b.body`; q(`SELECT ${F} FROM mench.active_intents b WHERE b.id = $1`, [id])'), 'another name for a table, beside a rule that may say it');
+  assert.strictEqual(one('const MINE = `creator = $1`; q(`SELECT 1 FROM mench.active_intents WHERE ${MINE}`, [me])'), 'a rule that names its values by number'); assert.strictEqual(one('q(`SELECT 1 FROM mench.active_intents WHERE ${rule}`, values)'), 'its values are not beside it');
 });
 // on a real database: what is written stands, is asked for, and is taken back
 async function whole(url) {

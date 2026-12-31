@@ -22,7 +22,7 @@ async function whole(url) {
     await intent('Said', ['#Topic']); await intent('SaidToo', ['#Topic'], U.Bob); await intent('Answer', ['^Said'], U.Bob);
     await intent('ASkill', ['@Skill', '#Quiet']); await intent('ALoop', ['@Loops', '#Quiet']); await intent('Kept', [';@Crew', '#Quiet']); for (const t of ['Task1', 'Task2']) await intent(t, ['@ToDo', '#Steps']);
     for (const t of Object.keys(P)) await add(U.Reader, ID.LIKE, { ui: U.Reader, po: P[t] });
-    const OPEN = 'NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($L))', T = { mention: ID.MENTION, next: ID.NEXT, start: ID.START, startEntity: ID.START, cont: ID.WENT, seen: ID.SEEN_INTENT, agree: ID.LIKE, save: ID.SAVE, reply: ID.REPLY, pin: ID.PIN };
+    const OPEN = 'NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY($L))', T = { mention: ID.MENTION, next: ID.NEXT, start: ID.START, startEntity: ID.START, cont: ID.WENT, seen: ID.SEEN_INTENT, agree: ID.LIKE, save: ID.SAVE, reply: ID.REPLY, pin: ID.PIN };
     const words = Object.fromEntries(['Feed', 'ForYou', 'Trending', 'Following'].map(h => [h.toLowerCase(), { id: U[h], handle: h, name: h, cover: '', about: '' }]));
     const make = () => require('./3897349')({ CARD: 'p.id, p.hashtag, p.body, p.creator', HOME: { id: 1 }, LIMITS: [ID.INCLUDES_ANY], OPEN, T, TITLE: c => c, legend: async () => ({ words, perPage: 50 }), present: async rows => rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, title: '', author: { id: N(r.creator), handle: '' } })), q,
       social: { TYPE: { follow: ID.FOLLOW, repost: ID.PIN, fewer: 0 }, hidden: async () => new Set(), REPOSTED: l => `${l}.type = ${ID.PIN}` }, under: async () => [] });

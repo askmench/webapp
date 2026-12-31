@@ -83,8 +83,8 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   // the intents that reference it that this member may change, as SQL: whoever may change any, them all; anyone else their own and those
   // that name them with _@ (a task's admins, asked again for each). $1 the entity, $2 the reference types, $3 whether any,
   // $4 the member, $5 the _@ type
-  const MINE = `($3 OR p.creator = $4 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.type = $5 AND g.entity_in = $4 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
-  const REFS = `SELECT l.intent_in FROM mench.links l WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`;
+  const MINE = `($3 OR p.creator = $4 OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.type = $5 AND g.entity_in = $4 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
+  const REFS = `SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`;
 
   // Which of these intents are a task with a day ('day': it starts or is due on one, as a booked cleaning does), and which a template
   // ('template': a task with no day, given to nobody, the kind others are made from). Whatever is neither is not named.
@@ -103,7 +103,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   async function any(me, u) {
     if (!me || me.viaKey || !may(me, ACTION)) return false;
     const { at } = await typing();
-    const [r] = await q(`SELECT EXISTS (SELECT 1 FROM mench.intents p WHERE p.id IN (${REFS}) AND ${MINE}) AS yes`, [N(u.id), at, any$(me), me.id, GRANT]);
+    const [r] = await q(`SELECT EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id IN (${REFS}) AND ${MINE}) AS yes`, [N(u.id), at, any$(me), me.id, GRANT]);
     return !!(r && r.yes) && await mayEntity(me, u);
   }
 
@@ -116,7 +116,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyWhoeverMayChangeChangesTheValuesOfItsLin0gqi', "Only whoever may change @{} changes the values of its {links}", u.handle));
     const { typed, at } = await typing();
     const cut = /^\d{1,18}$/.test(String(before || '')) ? ` AND p.id < ${N(before)}` : '';
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.intents p
+    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.active_intents p
       WHERE p.id IN (${REFS}) AND ${MINE}${cut} ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [N(u.id), at, any$(me), me.id, GRANT]);
     const more = rows.length > MAY.listed ? String(rows[MAY.listed - 1].id) : null, page = rows.slice(0, MAY.listed);
     // an intent this member did not write, and may not change as any, is theirs to change only as a task's admin

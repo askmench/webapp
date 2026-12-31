@@ -38,7 +38,7 @@ function pretend(files) {
 // A loop's run over that stand-in, with a model that answers each part with what `answers` says of it
 function setUp(files, answers, { may = 'write', before = 0, line = '' } = {}) {
   const gh = pretend(files), asked = [], adapter = github({ fetch: gh.fetch, gap: 0, sleep: async () => {} });
-  const q = async sql => /^SELECT value FROM mench\.links/.test(sql) ? (line ? [{ value: line }] : []) : /count\(\*\)::int AS n/.test(sql) ? [{ n: before }]
+  const q = async sql => /^SELECT value FROM mench\.active_links/.test(sql) ? (line ? [{ value: line }] : []) : /count\(\*\)::int AS n/.test(sql) ? [{ n: before }]
     : /SELECT u\.handle/.test(sql) ? [{ handle: 'CodeCheck' }, { handle: 'Claude' }] : /SELECT handle FROM/.test(sql) ? [{ handle: 'CodeCheck' }] : [];
   const ai = {
     resolveModel: async (me, typed) => typed === 'CodeCheck' ? null : { app: { handle: 'Claude' }, model: 'claude-x', name: 'Claude X', how: typed ? 'chosen' : 'default' },

@@ -93,7 +93,7 @@ function layered(every, layers) {
 /* ---------- what can stand in one ---------- */
 // every app Mench lists, by its number, with the handle it was born with: what stands under @apps, and in the groups of @ConnectorGroups. A person placed there is none
 const listed = q => made('every app, by its number', async () => {
-  const under = lists => mench.entities(q, { if: `u.id IN (SELECT l.entity_out FROM mench.links l WHERE l.entity_in = ANY(:lists::bigint[]) AND l.type = :include AND ${LIVE('l')}) AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = u.id AND c.entity_in = ANY(:x::bigint[]))`, given: { lists, include: INCLUDE, x: [EMAIL, PHONE] } }, `u.id, ${born.BORN('u')} AS born, u.handle`);
+  const under = lists => mench.entities(q, { if: `u.id IN (SELECT l.entity_out FROM mench.active_links l WHERE l.entity_in = ANY(:lists::bigint[]) AND l.type = :include AND ${LIVE('l')}) AND NOT EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in = ANY(:x::bigint[]))`, given: { lists, include: INCLUDE, x: [EMAIL, PHONE] } }, `u.id, ${born.BORN('u')} AS born, u.handle`);
   const groups = N(await born.idOf(q, 'ConnectorGroups').catch(() => 0));
   return new Map((await under([APPS, ...(groups ? await under([groups]) : []).map(r => N(r.id))])).map(r => [N(r.id), { born: r.born, handle: r.handle }])); });
 /* Which of these are apps with no view: entities (`kind`) Mench lists as apps, and intents that are a skill (they reference @Skill, or @Skills as they once did) or a loop (they
@@ -139,9 +139,9 @@ const intentsUnder = async (run, id) => { const sorted = await sortedId(run); re
 async function onSite(run, siteId) {
   const ids = await born.idsOf(run, [KINDS.site, KINDS.space]), kinds = [ids[KINDS.site.toLowerCase()], ids[KINDS.space.toLowerCase()]].map(x => N(x) || 0), out = { kinds, site: null, spaces: new Map() };
   if (!siteId || !kinds.some(Boolean)) return out;
-  const found = await run(`SELECT u.id, u.handle, u.name, k.entity_in AS kind, ARRAY(SELECT f.entity_out FROM mench.links f WHERE f.entity_in = u.id AND f.type = $4 AND f.entity_out IS NOT NULL AND ${LIVE('f')} ORDER BY f.id) AS spaces
-    FROM mench.links k JOIN mench.links s ON s.entity_in = $1 AND s.entity_out = k.entity_out AND s.type = $3 AND ${LIVE('s')} JOIN mench.entities u ON u.id = k.entity_out
-    WHERE k.entity_in = ANY($2::bigint[]) AND k.type = $3 AND ${LIVE('k')} ORDER BY (SELECT max(e.id) FROM mench.links e WHERE e.entity_in = u.id) DESC NULLS LAST, u.id`, [N(siteId), kinds.filter(Boolean), INCLUDE, FOLLOW]);
+  const found = await run(`SELECT u.id, u.handle, u.name, k.entity_in AS kind, ARRAY(SELECT f.entity_out FROM mench.active_links f WHERE f.entity_in = u.id AND f.type = $4 AND f.entity_out IS NOT NULL AND ${LIVE('f')} ORDER BY f.id) AS spaces
+    FROM mench.active_links k JOIN mench.active_links s ON s.entity_in = $1 AND s.entity_out = k.entity_out AND s.type = $3 AND ${LIVE('s')} JOIN mench.active_entities u ON u.id = k.entity_out
+    WHERE k.entity_in = ANY($2::bigint[]) AND k.type = $3 AND ${LIVE('k')} ORDER BY (SELECT max(e.id) FROM mench.active_links e WHERE e.entity_in = u.id) DESC NULLS LAST, u.id`, [N(siteId), kinds.filter(Boolean), INCLUDE, FOLLOW]);
   const held = await under(run, found.map(u => N(u.id)));
   for (const u of found) { const m = { entity: { id: N(u.id), handle: u.handle, name: u.name || u.handle }, ...held.get(N(u.id)) };
     if (N(u.kind) === kinds[0]) out.site = out.site || m; else for (const t of (u.spaces || []).map(N)) if (!out.spaces.has(t)) out.spaces.set(t, { ...m, space: t }); }
@@ -149,13 +149,13 @@ async function onSite(run, siteId) {
 }
 // A member's own menu on a site: { kind, entity, rows, widgets }, entity null where they never changed theirs. Of two (accounts that were merged), the one saved last
 async function ofMember(run, siteId, memberId) {
-  const kind = N(await born.idOf(run, KINDS.own).catch(() => 0)) || 0, [u] = !kind ? [] : await mench.links(run, { with: { u: 'entity_out' }, entity_in: kind, type: INCLUDE, value: '@' + N(siteId), alone: true, 'u.creator': N(memberId) }, 'u.id, u.handle, u.name', '(SELECT max(e.id) FROM mench.links e WHERE e.entity_in = u.id) DESC NULLS LAST, u.id', 1);
+  const kind = N(await born.idOf(run, KINDS.own).catch(() => 0)) || 0, [u] = !kind ? [] : await mench.links(run, { with: { u: 'entity_out' }, entity_in: kind, type: INCLUDE, value: '@' + N(siteId), alone: true, 'u.creator': N(memberId) }, 'u.id, u.handle, u.name', '(SELECT max(e.id) FROM mench.active_links e WHERE e.entity_in = u.id) DESC NULLS LAST, u.id', 1);
   return { kind, entity: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null, ...(u ? (await under(run, [N(u.id)])).get(N(u.id)) : { rows: [], widgets: new Map() }) };
 }
 // Not a member's own menu, and not a pin of one, in the words of a query: for the lists of what somebody made, wrote and was linked by.
 // `own`: the id of @PersonalLeftMenus. `entity`: the column of an entity; `link`: the name of a link
-const unlisted = own => ({ entity: col => (own ? ` AND NOT EXISTS (SELECT 1 FROM mench.links mk WHERE mk.entity_in = ${N(own)} AND mk.entity_out = ${col} AND mk.type = ${INCLUDE})` : ''),
-  link: l => (own ? ` AND NOT (${l}.type IN (${PIN}, ${BLOCK}) AND EXISTS (SELECT 1 FROM mench.links mk WHERE mk.entity_in = ${N(own)} AND mk.entity_out = ${l}.entity_in AND mk.type = ${INCLUDE}))` : '') });
+const unlisted = own => ({ entity: col => (own ? ` AND NOT EXISTS (SELECT 1 FROM mench.active_links mk WHERE mk.entity_in = ${N(own)} AND mk.entity_out = ${col} AND mk.type = ${INCLUDE})` : ''),
+  link: l => (own ? ` AND NOT (${l}.type IN (${PIN}, ${BLOCK}) AND EXISTS (SELECT 1 FROM mench.active_links mk WHERE mk.entity_in = ${N(own)} AND mk.entity_out = ${l}.entity_in AND mk.type = ${INCLUDE}))` : '') });
 // The entities that keep a menu, of these kinds: what a copy of a site does not take, and what whoever made one has no say over by hand
 async function entities(run, kinds = Object.values(KINDS)) {
   const ids = Object.values(await born.idsOf(run, kinds).catch(() => ({}))).map(N).filter(Boolean);
@@ -384,7 +384,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     const h = await has(site, { me: { id: 0 }, how: { in: new Map(spaces.above(p, whose.id).slice(0, 1).map(id => [id, 'member'])) } }); return { ...h, space: h.given.length ? p.byId.get(h.given[0].space) : null };
   }
   // the kinds the window lists the apps by, as Mench has them (@AppKinds), each with its apps in order
-  const kinds = () => made('the kinds of apps', async () => { const id = await born.idOf(q, 'AppKinds').catch(() => 0); return !id ? [] : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ARRAY(SELECT a.entity_out FROM mench.links a WHERE a.entity_in = u.id AND a.type = ${INCLUDE} AND a.entity_out IS NOT NULL AND ${LIVE('a')} ORDER BY ${listOrder.UNDER('a')}) AS apps`, listOrder.UNDER('l'))).map(k => ({ ...k, apps: (k.apps || []).map(N) })); });
+  const kinds = () => made('the kinds of apps', async () => { const id = await born.idOf(q, 'AppKinds').catch(() => 0); return !id ? [] : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ARRAY(SELECT a.entity_out FROM mench.active_links a WHERE a.entity_in = u.id AND a.type = ${INCLUDE} AND a.entity_out IS NOT NULL AND ${LIVE('a')} ORDER BY ${listOrder.UNDER('a')}) AS apps`, listOrder.UNDER('l'))).map(k => ({ ...k, apps: (k.apps || []).map(N) })); });
   // an entry as the window has it. `app`: the handle of the app that opens it, `in`: what that app is called, `self`: the picture of what it opens
   const one = e => ({ key: e.key, name: e.name, cover: e.cover, pin: e.pin, app: e.app, in: e.by, self: e.self, own: e.own });
   // What the window opens with, and turns to when another menu is chosen in it

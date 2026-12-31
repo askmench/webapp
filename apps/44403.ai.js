@@ -60,7 +60,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     const by = await modelEntity(site, app, model, h.key);
     // each thing, looked up: the entity of that name (apps/7880057.js), and an intent of that hashtag
     const keys = named.map(t => ranking.key(t.name)), has = things ? await things.pick(named, { me, never: new Set([...await noNames(), ...refs.map(u => N(u.id))]), people: 'any' }) : [];
-    const intents = keys.length ? await q(`SELECT p.hashtag, ${pub.TITLE ? pub.TITLE('p.body') : "split_part(p.body, E'\\n', 1)"} AS title FROM mench.intents p WHERE lower(p.hashtag) = ANY($1) AND ${OPEN.replace('$L', '$2')} LIMIT 12`, [keys, LIMITS]).catch(() => []) : [];
+    const intents = keys.length ? await q(`SELECT p.hashtag, ${pub.TITLE ? pub.TITLE('p.body') : "split_part(p.body, E'\\n', 1)"} AS title FROM mench.active_intents p WHERE lower(p.hashtag) = ANY($1) AND ${OPEN.replace('$L', '$2')} LIMIT 12`, [keys, LIMITS]).catch(() => []) : [];
     const out = named.map((t, i) => ({ t, u: has[i] })).filter(({ t }) => !refs.some(u => ranking.key(u.handle) === ranking.key(t.name) || ranking.key(u.name) === ranking.key(t.name)))
       .map(({ t, u }) => ({ name: t.name, about: t.about, facts: t.facts, handle: u ? u.handle : ranking.handleFor(t.name), found: u ? { handle: u.handle, name: u.name, thing: !!u.kind } : null }));
     if (lastRead.size > 3000) lastRead.clear();
@@ -192,12 +192,12 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // what it sets off that chooses as it runs (a team, a workflow, a ranking), and what it asks for besides an answer
     const flowApp = all.find(a => a.flow), runs = all.filter(a => refs.includes(a.id) && (a.team || a.flow || a.rank)).map(flag);
     if (flowApp && d.asking.length && !runs.some(x => x.handle === flowApp.handle)) {      // a reply to a workflow of its writer's sets off a run
-      const [w] = await q(`SELECT 1 AS n FROM mench.intents o JOIN mench.links k ON k.intent_in = o.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL WHERE o.id = ANY($1::bigint[]) AND o.creator = $2 LIMIT 1`, [d.asking, me.id, flowApp.id]);
+      const [w] = await q(`SELECT 1 AS n FROM mench.active_intents o JOIN mench.active_links k ON k.intent_in = o.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL WHERE o.id = ANY($1::bigint[]) AND o.creator = $2 LIMIT 1`, [d.asking, me.id, flowApp.id]);
       if (w) runs.push(flag(flowApp)); }
     const more = all.filter(a => refs.includes(a.id) && (a.batch || a.sandbox || a.makes || a.asks === 'review' || a.asks === 'consensus')).map(flag);
     // which models, as wakeApps reads them
-    const named = refs.length ? await asNow(await q(`SELECT u.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.links lu JOIN mench.entities u ON u.id = lu.entity_out JOIN mench.entities v ON v.id = lu.entity_in
-      JOIN mench.links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
+    const named = refs.length ? await asNow(await q(`SELECT u.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.active_links lu JOIN mench.active_entities u ON u.id = lu.entity_out JOIN mench.active_entities v ON v.id = lu.entity_in
+      JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
       WHERE lu.type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]), all) : [];
     const want = new Map(), how = new Map(), unasked = [];
     const add = (appId, model, why) => { if (!want.has(appId)) want.set(appId, new Set()); want.get(appId).add(model); if (!how.has(appId + ':' + model)) how.set(appId + ':' + model, why); };

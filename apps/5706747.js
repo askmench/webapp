@@ -185,7 +185,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   const begin = (/** @type {any} */ site, /** @type {any} */ me, /** @type {number} */ id, /** @type {any} */ may = null) => go(site, me, id, may).catch(async e => { log('the run ' + id + ' of a workflow of member ' + me.id + ' broke off: ' + String((e && e.message) || e).slice(0, 200));
     const r = halted() ? null : await read(me, id).catch(() => null); if (r && r.state === 'now') await stands(site, me, r, r.by === me.id ? 'waits' : 'closed', Sx('SaySomethingWentWrongHere0nke', "something went wrong here")).catch(() => {}); });
 
-  const FLOW = `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :flow AND k.entity_out IS NULL AND k.intent_out IS NULL)`;      // p is a workflow: it references @AIWorkflow. (What a run made says which step it was after @WorkflowRun)
+  const FLOW = `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :flow AND k.entity_out IS NULL AND k.intent_out IS NULL)`;      // p is a workflow: it references @AIWorkflow. (What a run made says which step it was after @WorkflowRun)
   const row = async (/** @type {any} */ p, /** @type {any} */ me) => { const body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, body: String(body), creator: N(p.creator) }; };
   /** Is this intent a workflow? @param {any} me @param {number} id */
   const flowAt = async (me, id) => { const t = await at(); return t.flow ? row((await mench.intents(q, { id, body: mench.SOME, if: FLOW, given: { flow: t.flow } }, 'id, hashtag, body, creator'))[0], me) : null; };

@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function make() {
   const read = [], asked = [];
   const q = async (sql, args) => {
-    if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.links/.test(sql)) { const kind = Number(args[0][0]); asked.push(kind); await wait(SLOW[kind] || 5); return []; }      // the objects of a part
+    if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.active_links/.test(sql)) { const kind = Number(args[0][0]); asked.push(kind); await wait(SLOW[kind] || 5); return []; }      // the objects of a part
     if (/max\(id\)/.test(sql)) return [{ id: 100 }];
     return [];
   };
@@ -67,19 +67,19 @@ function make() {
       if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['customfieldcleaningtaskgroup', 340]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
       if (/max\(id\)/.test(sql)) return [{ id: 100 }]; if (/SELECT DISTINCT ON \(r\.intent_in\)/.test(sql)) return reviews;
       if (/SELECT DISTINCT l\.entity_out AS id/.test(sql)) return [...new Set(links.filter(l => l.num !== null && inc(args[0], l.entity_in) && inc(args[1], l.creator)).map(l => l.entity_out))].map(id => ({ id }));
-      if (/u\.name FROM mench\.links l JOIN mench\.entities u/.test(sql)) return links.filter(l => inc(args[0], l.entity_in)).map(l => ({ ...l, name: names[l.entity_out] }));
-      if (/c\.time FROM mench\.links l JOIN mench\.interactions c/.test(sql)) return links.filter(l => inc(args[0], l.entity_in) && l.type === args[1] && (!args[2] || (inc(args[0], l.entity_out) && args[2].includes(l.value)))).map(l => ({ ...l, time: '2026-12-01' }));
+      if (/u\.name FROM mench\.active_links l JOIN mench\.active_entities u/.test(sql)) return links.filter(l => inc(args[0], l.entity_in)).map(l => ({ ...l, name: names[l.entity_out] }));
+      if (/c\.time FROM mench\.active_links l JOIN mench\.interactions c/.test(sql)) return links.filter(l => inc(args[0], l.entity_in) && l.type === args[1] && (!args[2] || (inc(args[0], l.entity_out) && args[2].includes(l.value)))).map(l => ({ ...l, time: '2026-12-01' }));
       if (/SELECT id, handle, name, coalesce\(cover/.test(sql)) return args[0].map(id => ({ id, handle: 'E' + id, name: { 1: 'Ana', 11: 'Mine', 13: 'Theirs' }[id], cover: '' }));
       if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[2].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
-      if (/SELECT id, handle FROM mench\.entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
-      if (/^SELECT l\.id, l\.entity_out, l\.creator FROM mench\.links/.test(sql)) return links.filter(fits(sql, args));
-      if (/^SELECT l\.entity_in, l\.entity_out, l\.value, l\.creator FROM mench\.links/.test(sql) && args.some(a => inc(a, 3288))) return team.flatMap(m => (m.by || []).map(([field, value, creator = 77]) => ({ entity_in: field, entity_out: m.id, value, creator })));
-      if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.links/.test(sql) && args.some(a => inc(a, 340))) return links.filter(l => l.entity_in === 340 && args.some(a => inc(a, l.creator))).reverse();
+      if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
+      if (/^SELECT l\.id, l\.entity_out, l\.creator FROM mench\.active_links/.test(sql)) return links.filter(fits(sql, args));
+      if (/^SELECT l\.entity_in, l\.entity_out, l\.value, l\.creator FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 3288))) return team.flatMap(m => (m.by || []).map(([field, value, creator = 77]) => ({ entity_in: field, entity_out: m.id, value, creator })));
+      if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 340))) return links.filter(l => l.entity_in === 340 && args.some(a => inc(a, l.creator))).reverse();
       if (/^SELECT c\.creator AS by, c\.time AS at FROM mench\.interactions/.test(sql)) return links.filter(l => args.some(a => inc(a, l.id))).map(l => ({ by: l.creator, at: '2026-12-01' }));
-      if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).reverse();
+      if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => l.value !== null && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).reverse();
       if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
       if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));
-      if (/l\.creator, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
+      if (/l\.creator, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => l.value !== null && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
       return [];
     };
     // two listings of one home, each blocked while the other is booked; a house of two rooms; one that is turned off; and one of a connection somebody else runs

@@ -18,11 +18,11 @@ function site({ says = '"A shorter plan. Ask @Ann and @Bob."', skillIntents = []
   const all = { Plan: { id: 5, creator: 7, body: 'We ship on Friday.\nAsk @Ann first.\n#Step\n@Skill' }, Step: { id: 6, creator: 7, body: 'Pack the box\nTape it twice.' }, Theirs: { id: 8, creator: 9, body: 'Their words are here.' }, ...intents };
   const asked = [], saved = [], pub = { Say }, readAs = async p => (p.secret ? null : p.body);
   const q = async (sql, args) => {
-    if (/FROM mench\.intents p WHERE p\.body IS NOT NULL AND EXISTS/.test(sql)) return skillIntents;
+    if (/FROM mench\.active_intents p WHERE p\.body IS NOT NULL AND EXISTS/.test(sql)) return skillIntents;
     if (/WITH RECURSIVE d/.test(sql)) return replies;
     if (/count\(\*\)::int/.test(sql)) return [{ n: replies.length }];
-    if (/SELECT p\.hashtag FROM mench\.links l/.test(sql)) return args[0] === 8 ? [{ hashtag: 'Plan' }] : [];
-    if (/FROM mench\.entities u WHERE u\.id/.test(sql)) return [{ handle: 'AIEdit', name: 'AI Edit' }];
+    if (/SELECT p\.hashtag FROM mench\.active_links l/.test(sql)) return args[0] === 8 ? [{ hashtag: 'Plan' }] : [];
+    if (/FROM mench\.active_entities u WHERE u\.id/.test(sql)) return [{ handle: 'AIEdit', name: 'AI Edit' }];
     return [];
   };
   const versions = { save: async (s, me, b) => { saved.push(b); if (b.intent === 'Gone') throw new Say('It was changed'); return { ok: true, hashtag: b.intent, same: b.text === 'the same' }; },

@@ -37,7 +37,7 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
     if (md) { res.end('\n' + Sx('SayIntents22hp', "{} {intents}.", intents) + '\n'); return console.log('[export] member ' + me.id + ' downloaded ' + intents + ' intents as Markdown'); }
     res.write('],"links":[');
     const mine = (table, but = '') => `SELECT id FROM mench.${table} WHERE creator = $1${but} UNION SELECT id FROM mench.${table} WHERE entity_in = $1${but} UNION SELECT id FROM mench.${table} WHERE entity_out = $1${but}`;
-    const ids = (await q(`${mine('links')} UNION SELECT c.id FROM (${mine('interactions', ' AND mench.rests(type)')}) c WHERE NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id)`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));      // (what rests stands on Mench alone: db/schema.sql)
+    const ids = (await q(`${mine('active_links')} UNION SELECT c.id FROM (${mine('interactions', ' AND mench.rests(type)')}) c WHERE NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id)`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));      // (what rests stands on Mench alone: db/schema.sql)
     first = true; await privateFields();
     for (let i = 0; i < ids.length; i += 2000) {
       const some = ids.slice(i, i + 2000), of = { with: { 'u?': 'type', 'u2?': 'creator', 'ui?': 'entity_in', 'uo?': 'entity_out', 'pi?': 'intent_in', 'po?': 'intent_out' }, id: some }, what = (l, time) => `${l}.id, ${l}.type, ${l}.num, ${l}.value, ${l}.creator, ${l}.entity_in, ${time} AS time, u.name AS type_name, u2.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by`;

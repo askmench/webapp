@@ -14,7 +14,7 @@ const N = Number, DAYS = require('../numbers')({ alone: ['DaysAConnectionIsKeptB
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 /** who keeps a connection, as SQL: whoever took it over last, else whoever made it. `c`: the connection's letter; `list`: @PMSKeeper; `home`: the site itself */
-const KEEPER = (c, list, home) => N(list) && N(home) ? `coalesce((SELECT kp.num FROM mench.links kp WHERE kp.entity_in = ${N(list)} AND kp.entity_out = ${c}.id AND kp.type = ${INCLUDE} AND kp.creator = ${N(home)} AND kp.num IS NOT NULL AND ${LIVE('kp')} ORDER BY kp.id DESC LIMIT 1), ${c}.creator)` : `${c}.creator`;
+const KEEPER = (c, list, home) => N(list) && N(home) ? `coalesce((SELECT kp.num FROM mench.active_links kp WHERE kp.entity_in = ${N(list)} AND kp.entity_out = ${c}.id AND kp.type = ${INCLUDE} AND kp.creator = ${N(home)} AND kp.num IS NOT NULL AND ${LIVE('kp')} ORDER BY kp.id DESC LIMIT 1), ${c}.creator)` : `${c}.creator`;
 
 /** may(id): may this member connect apps. task(connection, runners, days), settle(connection): the task that asks for it. */
 module.exports = ({ q, write, home, may, task = async () => {}, settle = async () => {}, now = Date.now, log = () => {} }) => {

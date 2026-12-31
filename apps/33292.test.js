@@ -14,7 +14,7 @@ function mench({ named = true, now = { ...HELD_NOW } } = {}) {
   const word = id => { const w = HELD.find(x => x.id === id) || E(id, 'T' + id, 'T' + id); return { id: w.id, handle: w.handle, name: w.name, cover: w.cover, about: w.bio.split('\n')[0] }; };
   // (what is counted is asked in one question, from the one that was counted last)
   const q = async (sql, args) => { if (/json_object_agg/.test(sql)) { asked.push(args[0]); return [{ upto: at.last, since: args[0] ? at.last - args[0] : at.now.interactions, entities: at.now.entities, intents: at.now.intents, links: at.now.links }]; }
-    if (/FROM mench\.interactions/.test(sql)) return [{ id: at.last, time: '2026-12-29T06:20:00Z' }]; if (/FROM mench\.entities/.test(sql)) return HELD.filter(fits(sql, args)); return []; };
+    if (/FROM mench\.interactions/.test(sql)) return [{ id: at.last, time: '2026-12-29T06:20:00Z' }]; if (/FROM mench\.active_entities/.test(sql)) return HELD.filter(fits(sql, args)); return []; };
   const kind = (key, id, types) => ({ key, id, types: types.map(t => ({ id: t })) });
   born.idsOf = async () => named ? { activeinteractions: ACTIVE, archivedinteractions: ARCHIVED } : {};
   const app = require('./33292')({ LEGEND, q, quiet: e => e.message, legend: async () => ({ statsEvery: 5 }), typesNow: async () => ({ kinds: [kind('follows', 40, [INCLUDE, FOLLOW]), kind('mentions', 41, [MENTION]), kind('views', 42, [])] }), asWord: u => word(u.id), under: async id => (lists[id] || []).map(word) });

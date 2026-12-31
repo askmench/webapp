@@ -13,13 +13,13 @@ const N = Number, WHOLE = 600000, FEW = 2000, KEPT = 40;      // how often all o
 module.exports = ({ q, now = () => Date.now(), log = () => {} }) => {
   const held = new Map();
   const ROWS = some => `SELECT l.intent_in AS intent, l.entity_in AS kind,
-        (SELECT o.entity_in FROM mench.links o WHERE o.intent_in = l.intent_in AND o.type = $3 AND o.entity_in = ANY($4::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL ORDER BY o.id DESC LIMIT 1) AS source,
+        (SELECT o.entity_in FROM mench.active_links o WHERE o.intent_in = l.intent_in AND o.type = $3 AND o.entity_in = ANY($4::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL ORDER BY o.id DESC LIMIT 1) AS source,
         ${listOrder.NEWEST('l.intent_in', '$5', a => `${a}.num || ':' || ${a}.intent_in`)} AS act,
-        (SELECT f.value FROM mench.links f WHERE f.intent_in = l.intent_in AND f.entity_in = $6 AND f.type = $2 AND f.entity_out IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS began,
-        EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = l.intent_in AND d.entity_in = $7 AND d.type = $2 AND d.entity_out IS NULL AND d.intent_out IS NULL) AS done
-      FROM mench.links l
+        (SELECT f.value FROM mench.active_links f WHERE f.intent_in = l.intent_in AND f.entity_in = $6 AND f.type = $2 AND f.entity_out IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS began,
+        EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = l.intent_in AND d.entity_in = $7 AND d.type = $2 AND d.entity_out IS NULL AND d.intent_out IS NULL) AS done
+      FROM mench.active_links l
       WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($5::bigint[])${some ? ' AND l.intent_in = ANY($9::bigint[])' : ''}
-        AND l.intent_in NOT IN (SELECT x.intent_in FROM mench.links x WHERE x.entity_in = $8 AND x.type = $2 AND x.intent_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL)`;      // (NOT IN: looked up in memory. Asked of each by itself it is a million comparisons)
+        AND l.intent_in NOT IN (SELECT x.intent_in FROM mench.active_links x WHERE x.entity_in = $8 AND x.type = $2 AND x.intent_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL)`;      // (NOT IN: looked up in memory. Asked of each by itself it is a million comparisons)
   /** The threads of these connections, or those among some intents: Map(its first intent → { intent, kind, source, began, last, tail, done, listing }) */
   async function read(w, some = null) {
     const out = new Map();
@@ -30,7 +30,7 @@ module.exports = ({ q, now = () => Date.now(), log = () => {} }) => {
       out.set(N(r.intent), { intent: N(r.intent), kind: N(r.kind), source, began, last: Math.max(began, last || 0), tail: last >= began && tail || N(r.intent), done: !!r.done });
     }
     // the property each is about: the listing its first intent names
-    if (out.size) for (const l of await q(`SELECT l.intent_in AS intent, l.entity_in AS u FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
+    if (out.size) for (const l of await q(`SELECT l.intent_in AS intent, l.entity_in AS u FROM mench.active_links l JOIN mench.active_links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
         WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [[...out.keys()], MENTION, w.listings])) { const r = out.get(N(l.intent)); if (r && !r.listing) r.listing = N(l.u); }
     return out;
   }

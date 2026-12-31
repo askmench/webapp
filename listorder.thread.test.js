@@ -15,7 +15,7 @@ assert.deepStrictEqual([sent('1766690400.52188'), sent('1766690400'), sent('12.5
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
     // a thread begun by 1000, brought in by the connection 7: three messages, the last of which was written before one sent earlier; then an answer a member
     // wrote to the first, and one a stranger made to look like the newest message
-    const T = 1766690400, link = (id, by, from, to, num) => q('INSERT INTO mench.links (id, type, creator, intent_in, intent_out, num) VALUES ($1, 31834, $2, $3, $4, $5)', [id, by, from, to, num]);
+    const T = 1766690400, link = (id, by, from, to, num) => q('INSERT INTO mench.active_links (id, type, creator, intent_in, intent_out, num) VALUES ($1, 31834, $2, $3, $4, $5)', [id, by, from, to, num]);
     await link(1, 7, 1001, 1000, T + 60); await link(2, 7, 1003, 1000, T + 300); await link(3, 7, 1002, 1000, T + 120); await link(4, 9, 1004, 1000, 3); await link(5, 9, 1005, 1000, T + 900); await link(6, 9, 1006, 1003, 2);
     const newest = async (head, by) => Number((await q(`SELECT ${NEWEST('$1', '$2')} AS id`, [head, by]))[0].id) || 0;
     assert.deepStrictEqual([await newest(1000, [7]), await newest(1000, [7, 9]), await newest(1003, [7])], [1003, 1005, 0], 'the reply with the highest number, of those the connection wrote');

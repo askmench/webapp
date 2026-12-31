@@ -54,19 +54,19 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
     const list = names.slice(0, MOST.names).map(x => ({ by: x.handle ? same(x.handle) : '', ways: waysOf(x).map(w => ({ low: w.toLowerCase(), key: same(w) })) })), all = list.flatMap(x => x.ways); if (!all.length) return names.map(() => []);
     const has = await kinds(), args = [[...PEOPLE, ...has.filter(k => k.hand).map(k => k.id)], has.map(k => k.id)];
     const FIELDS = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, left(split_part(coalesce(u.bio, ''), E'\\n', 1), 160) AS says,
-      (SELECT count(*) FROM (SELECT 1 FROM mench.links r WHERE r.entity_in = u.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL LIMIT 99) x)::int AS intents,
-      EXISTS (SELECT 1 FROM mench.links p WHERE p.entity_out = u.id AND p.entity_in = ANY($1::bigint[]) AND p.intent_in IS NULL AND p.intent_out IS NULL) AS person,
-      (SELECT p.entity_in FROM mench.links p WHERE p.entity_out = u.id AND p.entity_in = ANY($2::bigint[]) AND p.type = ${INCLUDE} AND p.intent_in IS NULL AND p.intent_out IS NULL ORDER BY p.id LIMIT 1) AS kind, ${page('u')} AS page`;
+      (SELECT count(*) FROM (SELECT 1 FROM mench.active_links r WHERE r.entity_in = u.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL LIMIT 99) x)::int AS intents,
+      EXISTS (SELECT 1 FROM mench.active_links p WHERE p.entity_out = u.id AND p.entity_in = ANY($1::bigint[]) AND p.intent_in IS NULL AND p.intent_out IS NULL) AS person,
+      (SELECT p.entity_in FROM mench.active_links p WHERE p.entity_out = u.id AND p.entity_in = ANY($2::bigint[]) AND p.type = ${INCLUDE} AND p.intent_in IS NULL AND p.intent_out IS NULL ORDER BY p.id LIMIT 1) AS kind, ${page('u')} AS page`;
     const read = async (from, more, named = false) => (await run(`SELECT ${FIELDS} FROM ${from}${quiet('u', me)}`, [...args, ...more])).filter(r => named || (!imported(r.handle) && !(r.page && !r.kind))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, says: r.says, named, person: !!r.person, kind: N(r.kind) || 0, intents: N(r.intents) }));
-    const own = asked.length ? await read(`mench.entities u WHERE u.id IN (SELECT l.entity_in FROM mench.links l WHERE l.intent_in = ANY($3::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, [asked.map(N)], true) : [], seen = new Set(own.map(u => u.id));
-    const met = (await read(`(SELECT DISTINCT e.id FROM unnest($3::text[], $4::text[]) AS n(name, handle) CROSS JOIN LATERAL (SELECT a.id FROM mench.entities a WHERE lower(coalesce(a.name, '')) = n.name UNION SELECT b.id FROM mench.entities b WHERE lower(b.handle) = n.handle) e LIMIT 600) f
-      JOIN mench.entities u ON u.id = f.id WHERE true`, [all.map(w => w.low), all.map(w => w.key)])).filter(u => !seen.has(u.id)).sort((a, b) => (b.kind ? 1 : 0) - (a.kind ? 1 : 0) || b.intents - a.intents || a.id - b.id), known = [...own, ...met];
+    const own = asked.length ? await read(`mench.active_entities u WHERE u.id IN (SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = ANY($3::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, [asked.map(N)], true) : [], seen = new Set(own.map(u => u.id));
+    const met = (await read(`(SELECT DISTINCT e.id FROM unnest($3::text[], $4::text[]) AS n(name, handle) CROSS JOIN LATERAL (SELECT a.id FROM mench.active_entities a WHERE lower(coalesce(a.name, '')) = n.name UNION SELECT b.id FROM mench.active_entities b WHERE lower(b.handle) = n.handle) e LIMIT 600) f
+      JOIN mench.active_entities u ON u.id = f.id WHERE true`, [all.map(w => w.low), all.map(w => w.key)])).filter(u => !seen.has(u.id)).sort((a, b) => (b.kind ? 1 : 0) - (a.kind ? 1 : 0) || b.intents - a.intents || a.id - b.id), known = [...own, ...met];
     const out = list.map(x => { const hits = own.filter(u => x.by && same(u.handle) === x.by); for (const w of x.ways) for (const u of known) if (!hits.includes(u) && (same(u.name) === w.key || same(u.handle) === w.key)) hits.push(u); return hits.sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0)); });
     // a name no entity goes by today: the handle of one that was renamed since, or was merged into another
     const lost = [...new Set(list.flatMap((x, i) => (out[i].length ? [] : x.ways.map(w => w.key))))];
     const was = (lost.length ? await mench.interactions(run, { type: [INTENT, ENTITY], entity_in: mench.SOME, entity_out: mench.NONE, if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:x::text[]) AND c.type = ${ENTITY}`, given: { x: lost.map(k => '@' + k) } }, `DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle`, '', 200) : []).map(r => ({ id: N(r.id), handle: r.handle }));
     if (was.length) {
-      const into = await mergedInto(run, was.map(r => r.id)).catch(() => new Map()), now = new Map((await read(`mench.entities u WHERE u.id = ANY($3::bigint[])`, [[...new Set(was.map(r => into.get(r.id) || r.id))]])).map(u => [u.id, u]));
+      const into = await mergedInto(run, was.map(r => r.id)).catch(() => new Map()), now = new Map((await read(`mench.active_entities u WHERE u.id = ANY($3::bigint[])`, [[...new Set(was.map(r => into.get(r.id) || r.id))]])).map(u => [u.id, u]));
       list.forEach((x, i) => { if (!out[i].length) for (const w of x.ways) for (const r of was) { const u = r.handle === w.key && now.get(into.get(r.id) || r.id); if (u && !out[i].includes(u)) out[i].push(u); } });
     }
     return names.map((x, i) => out[i] || []);
@@ -106,9 +106,9 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
   /* In SQL, whether an entity was made by an AI model and no person has used it since: an intent of theirs names it. Such a one comes last where a
      person chooses an entity by its first letters. `says`: the values of the line that says who asked, which only an answer has */
   const unused = async (u, says) => { const of = (await kinds()).filter(k => !k.hand).map(k => k.id), list = v => `'{${[...v].map(x => '"' + String(x).replace(/["\\{}']/g, '') + '"').join(',')}}'`;
-    return !of.length ? '' : `(EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_out = ${u}.id AND k.entity_in = ANY(${list(of)}::bigint[]) AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)
-      AND NOT EXISTS (SELECT 1 FROM mench.links h WHERE h.entity_out = ${u}.creator AND h.entity_in = ANY(${list(PEOPLE)}::bigint[]) AND h.intent_in IS NULL AND h.intent_out IS NULL)
-      AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.entity_in = ${u}.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = r.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.value = ANY(${list(says)}::text[]))))`; };
+    return !of.length ? '' : `(EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = ${u}.id AND k.entity_in = ANY(${list(of)}::bigint[]) AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM mench.active_links h WHERE h.entity_out = ${u}.creator AND h.entity_in = ANY(${list(PEOPLE)}::bigint[]) AND h.intent_in IS NULL AND h.intent_out IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.entity_in = ${u}.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = r.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.value = ANY(${list(says)}::text[]))))`; };
   return { kinds, found, pick, settle, unused };
 };
 Object.assign(module.exports, { LIST, HAND, OWN, MOST, same, waysOf });

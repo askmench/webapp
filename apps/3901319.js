@@ -6,9 +6,9 @@ const mench = require('../interactions');
 module.exports = ({ ai, api, q, social, trending }) => {
   // First steps: what a new member has done so far, and what to offer for the rest.
   async function firstSteps(site, me) {
-    const [n] = await q(`SELECT (SELECT count(*) FROM mench.links WHERE type = $2 AND entity_out = $1 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL) AS people,
-      (SELECT count(*) FROM mench.links WHERE type = $2 AND entity_in = $1 AND intent_out IS NOT NULL AND entity_out IS NULL AND intent_in IS NULL) AS tags,
-      (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents, (SELECT cover FROM mench.entities WHERE id = $1) AS cover`, [me.id, social.TYPE.follow]);
+    const [n] = await q(`SELECT (SELECT count(*) FROM mench.active_links WHERE type = $2 AND entity_out = $1 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL) AS people,
+      (SELECT count(*) FROM mench.active_links WHERE type = $2 AND entity_in = $1 AND intent_out IS NOT NULL AND entity_out IS NULL AND intent_in IS NULL) AS tags,
+      (SELECT count(*) FROM mench.active_intents WHERE creator = $1) AS intents, (SELECT cover FROM mench.active_entities WHERE id = $1) AS cover`, [me.id, social.TYPE.follow]);
     const connected = (await ai.mine(me).catch(() => [])).length, apps = new Set((await ai.apps()).map(a => a.id));
     const followed = new Set((await mench.links(q, { type: social.TYPE.follow, entity_out: me.id, entity_in: mench.SOME, alone: true }, 'entity_in')).map(r => Number(r.entity_in)));
     const sug = await api.tofollow(site, me, 0);

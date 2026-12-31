@@ -60,8 +60,8 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
   const ASKED = `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`;
   // what Mench holds under these names, by handle and by what it is called: { id, handle, name, cover, about, by, under: where it stands, refs: how many intents name it }
   const holding = async names => (names.length ? await mench.entities(q, { if: `lower(u.handle) = ANY(:handles::text[]) OR lower(coalesce(u.name, '')) = ANY(:names::text[])`, given: { handles: names.map(n => low(letters(n))), names: names.map(low), include: INCLUDE } },
-    `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, (SELECT c.handle FROM mench.entities c WHERE c.id = u.creator) AS by, (SELECT count(*)::int FROM (SELECT 1 FROM mench.links l WHERE l.entity_in = u.id AND l.intent_in IS NOT NULL LIMIT 100) x) AS refs,
-      ARRAY(SELECT g.handle FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = :include AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 6) AS under`, 'u.id', 1000) : []);
+    `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, (SELECT c.handle FROM mench.active_entities c WHERE c.id = u.creator) AS by, (SELECT count(*)::int FROM (SELECT 1 FROM mench.active_links l WHERE l.entity_in = u.id AND l.intent_in IS NOT NULL LIMIT 100) x) AS refs,
+      ARRAY(SELECT g.handle FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = :include AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 6) AS under`, 'u.id', 1000) : []);
 
   async function apps(site, me, body = {}) {
     await allowed(me, 'MayApproveConnectors', 'MayPlaceEntities');
@@ -102,7 +102,7 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
     if (fine.length) await together(pool, async run => {
       // who has each of these hashtags: what it is called, what it says, and what it references
       const held = new Map(), look = async tags => { const ask = [...new Set(tags.map(low))].filter(t => !held.has(t)); for (const t of ask) held.set(t, null);
-        for (const p of ask.length ? await mench.intents(run, { named: ask, given: { mention: MENTION } }, `p.id, p.version, p.hashtag, coalesce(p.body, '') AS body, split_part(coalesce(p.body, ''), E'\\n', 1) AS title, ARRAY(SELECT l.entity_in FROM mench.links l WHERE l.intent_in = p.id AND l.type = :mention AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS names`) : []) held.set(low(p.hashtag), { id: N(p.id), version: N(p.version), tag: p.hashtag, body: p.body, title: p.title, names: p.names.map(N) }); };
+        for (const p of ask.length ? await mench.intents(run, { named: ask, given: { mention: MENTION } }, `p.id, p.version, p.hashtag, coalesce(p.body, '') AS body, split_part(coalesce(p.body, ''), E'\\n', 1) AS title, ARRAY(SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = p.id AND l.type = :mention AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS names`) : []) held.set(low(p.hashtag), { id: N(p.id), version: N(p.version), tag: p.hashtag, body: p.body, title: p.title, names: p.names.map(N) }); };
       await look(fine.map(s => s.tag)); const twice = new Set(), seen = new Set(); for (const s of fine) { const t = low(s.tag); if (held.get(t) || seen.has(t)) twice.add(s.tag); seen.add(t); } if (twice.size) await look([...twice].flatMap(tries));
       const fresh = [], marks = new Map(), addresses = new Set((await under(run, [N(at.apps)].filter(Boolean))).map(r => low(r.handle)));      // (no intent takes the address of an app: publish.js, appNamed)
       for (const s of fine) {

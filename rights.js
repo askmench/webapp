@@ -77,7 +77,7 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
     return [...out];
   };
   /** @param {Mench.Query} run @param {number} id @param {string[]} [lists] */
-  const held = async (run, id, lists = []) => (await mench.entities(run, { id, if: `(${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY(:lists) OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = :include AND ${BETWEEN} AND ${born.BORN('k')} = ANY(:over)))`, given: { lists, include: INCLUDE, over: ['keyactions', ...OPEN] } }, '1')).length > 0;
+  const held = async (run, id, lists = []) => (await mench.entities(run, { id, if: `(${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY(:lists) OR EXISTS (SELECT 1 FROM mench.active_links l JOIN mench.active_entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = :include AND ${BETWEEN} AND ${born.BORN('k')} = ANY(:over)))`, given: { lists, include: INCLUDE, over: ['keyactions', ...OPEN] } }, '1')).length > 0;
   /** @param {Mench.Query} run @param {number} id */
   const kept = (run, id) => held(run, id, LISTS);
   async function list() {

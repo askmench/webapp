@@ -13,9 +13,9 @@ const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, 
 function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Milo', role: 'member' }], above = null } = {}) {
   const appended = [], made = [], said = [], set = [];
   const q = async (sql, args) => {
-    if (/SELECT id, entity_out FROM mench.links l WHERE l\.entity_in = \$1 AND l\.type = \d+/.test(sql)) return listed.map(([id, link]) => ({ id: link, entity_out: id }));
+    if (/SELECT id, entity_out FROM mench.active_links l WHERE l\.entity_in = \$1 AND l\.type = \d+/.test(sql)) return listed.map(([id, link]) => ({ id: link, entity_out: id }));
     if (/DISTINCT ON \(b.entity_in\)/.test(sql)) return Object.entries(tasksHad).filter(([b]) => args[2].includes(Number(b))).map(([b, h]) => ({ booking: b, hashtag: h }));
-    if (/SELECT id, handle FROM mench.entities u WHERE u\.id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
+    if (/SELECT id, handle FROM mench.active_entities u WHERE u\.id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
     return [];
   };
   const client = { query: async (sql, args) => { return { rows: writes(sql, args, c => appended.push({ type: c.type, a: c.replaces || c.entity_in, b: c.entity_out })) || [] }; }, release: () => {} };

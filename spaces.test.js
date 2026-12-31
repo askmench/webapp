@@ -36,16 +36,16 @@ async function whole(url) {
   const T = { ops: 1, canada: 2, cleaning: 3, vancouver: 4, night: 5, usa: 6, other: 7, hr: 8, hrpay: 9, camp: 10, crew: 11, list: 12, shared: 13 };
   const P = { boss: 99, maya: 50, ana: 51, bo: 52, cy: 53, di: 54, eve: 55, fay: 56, gil: 57, hana: 58, ira: 59, jo: 60, kim: 61, lou: 62 }, robot = 70;
   let last = 1000, intent = 200;
-  const put = async (type, a, b, value = null, by = P.maya, num = null) => { const l = ++last; await q(`INSERT INTO mench.links(id, type, creator, entity_in, entity_out, value, num) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [l, type, by, a, b, value, num]); return l; };
-  const drop = l => q(`DELETE FROM mench.links WHERE id = $1`, [l]);
-  const ANY = 27984, ALL = 43513, MENTION = 31835, kept = async (mark, to, about = []) => { const p = ++intent; await q(`INSERT INTO mench.intents(id, version, creator, hashtag, body) VALUES ($1::bigint, $1::bigint, $2, 'P' || $1::text, 'x')`, [p, robot]);
-    for (const u of to) await q(`INSERT INTO mench.links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, mark, robot, u, p]); for (const u of about) await q(`INSERT INTO mench.links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, MENTION, robot, u, p]); return p; };
+  const put = async (type, a, b, value = null, by = P.maya, num = null) => { const l = ++last; await q(`INSERT INTO mench.active_links(id, type, creator, entity_in, entity_out, value, num) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [l, type, by, a, b, value, num]); return l; };
+  const drop = l => q(`DELETE FROM mench.active_links WHERE id = $1`, [l]);
+  const ANY = 27984, ALL = 43513, MENTION = 31835, kept = async (mark, to, about = []) => { const p = ++intent; await q(`INSERT INTO mench.active_intents(id, version, creator, hashtag, body) VALUES ($1::bigint, $1::bigint, $2, 'P' || $1::text, 'x')`, [p, robot]);
+    for (const u of to) await q(`INSERT INTO mench.active_links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, mark, robot, u, p]); for (const u of about) await q(`INSERT INTO mench.active_links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, MENTION, robot, u, p]); return p; };
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
-    for (const [h, i] of [...Object.entries(T), ...Object.entries(P), ['robot', robot]]) await q(`INSERT INTO mench.entities(id, version, creator, handle, name) VALUES ($1, $1, $2, $3::text, $3::text)`, [i, i === T.camp ? P.boss : i === T.crew ? P.jo : P.maya, h]);
+    for (const [h, i] of [...Object.entries(T), ...Object.entries(P), ['robot', robot]]) await q(`INSERT INTO mench.active_entities(id, version, creator, handle, name) VALUES ($1, $1, $2, $3::text, $3::text)`, [i, i === T.camp ? P.boss : i === T.crew ? P.jo : P.maya, h]);
     for (const p of Object.values(P)) await put(spaces.IN, L.active, p, null, p);
     for (const t of [T.ops, T.canada, T.cleaning, T.vancouver, T.night, T.usa, T.other, T.hr, T.hrpay, T.camp]) await put(spaces.IN, L.workspaces, t);
-    await put(spaces.IN, L.workspaces, T.crew, null, P.jo); await put(spaces.IN, L.pmscompanyof, robot, null, P.maya); await q(`UPDATE mench.links SET num = $1 WHERE entity_in = $2`, [T.shared, L.pmscompanyof]);
+    await put(spaces.IN, L.workspaces, T.crew, null, P.jo); await put(spaces.IN, L.pmscompanyof, robot, null, P.maya); await q(`UPDATE mench.active_links SET num = $1 WHERE entity_in = $2`, [T.shared, L.pmscompanyof]);
     await put(spaces.IN, L.domains, T.camp, 'camp.example.org', P.boss);
     const tree = {}; for (const [a, b] of [['ops', 'canada'], ['canada', 'cleaning'], ['cleaning', 'vancouver'], ['vancouver', 'night'], ['ops', 'usa'], ['ops', 'hr'], ['hr', 'hrpay'], ['camp', 'crew']]) tree[b] = await put(spaces.IN, T[a], T[b], '@' + L.subteam);
     await put(spaces.IN, L.closedteams, T.hr);
@@ -73,8 +73,8 @@ async function whole(url) {
 
     // an intent kept to a space, reader by reader, as SQL answers it and as the numbers of New count it: the same whether the question works out whom its reader stands with, or its request already did
     const knows = async (m, work) => { lists = new Map(); try { await spaces.ready(P[m]); return await work(spaces.known(P[m])); } finally { lists = null; } };
-    const all = Object.keys(P), opens = async p => { const out = []; for (const m of all) { const [a] = await q(`SELECT ${GRANTED('p', P[m])} AS ok FROM mench.intents p WHERE p.id = $1`, [p]), [b] = await q(`SELECT ${GRANTED('p', '$2')} AS ok FROM mench.intents p WHERE p.id = $1`, [p, P[m]]); assert.strictEqual(a.ok, b.ok);
-      await knows(m, async () => { const asks = GRANTED('p', '$2', P[m]), [c] = await q(`SELECT ${asks} AS ok FROM mench.intents p WHERE p.id = $1`, [p, P[m]]); assert.ok(!asks.includes('gm.entity_out'), 'it is worked out again'); assert.strictEqual(c.ok, a.ok, m + ' reads intent ' + p + ' or not, by what their request knows of them'); });
+    const all = Object.keys(P), opens = async p => { const out = []; for (const m of all) { const [a] = await q(`SELECT ${GRANTED('p', P[m])} AS ok FROM mench.active_intents p WHERE p.id = $1`, [p]), [b] = await q(`SELECT ${GRANTED('p', '$2')} AS ok FROM mench.active_intents p WHERE p.id = $1`, [p, P[m]]); assert.strictEqual(a.ok, b.ok);
+      await knows(m, async () => { const asks = GRANTED('p', '$2', P[m]), [c] = await q(`SELECT ${asks} AS ok FROM mench.active_intents p WHERE p.id = $1`, [p, P[m]]); assert.ok(!asks.includes('gm.entity_out'), 'it is worked out again'); assert.strictEqual(c.ok, a.ok, m + ' reads intent ' + p + ' or not, by what their request knows of them'); });
       if (a.ok) out.push(m); } return out.sort().join(' '); };
     const intent = async (to, who, why, about = []) => { const p = await kept(ANY, to.map(t => T[t]), about.map(a => L[a])); is(await opens(p), who, why); if (!about.includes('payroll')) is(said((await spaces.readers(to.map(t => T[t]), { only: about.length > 0 && !about.includes('onlyitspeople'), folk: about.includes('onlyitspeople') })).keys()), who, why + ' (as it is counted)'); };
     await intent(['ops'], 'ana bo cy di fay gil hana maya', 'everyone in the company, the closed space too: an intent speaks to everyone the space lists');
@@ -102,7 +102,7 @@ async function whole(url) {
       is([both('cy', 'cy'), both('fay', 'di'), both('bo', 'cy'), both('cy', 'di'), both('cy', 'eve'), both('ana', 'bo')], ['night', 'usa', 'canada', 'ops', '', 'ops'], 'the one both are in; else the nearest that holds both; none where nothing does');
       is([mates('cy'), mates('di'), mates('ana', ['usa'])], ['maya:night', 'fay:usa maya:usa', 'di:usa fay:usa maya:usa'], 'who is in their spaces, and who answers for them'); }
     // whom an intent leaves out, whatever else lets them in
-    const but = async (to, how, whom) => { const p = await kept(ANY, to.map(t => T[t])); for (const x of whom) await q(`INSERT INTO mench.links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, how, robot, x, p]); return opens(p); };
+    const but = async (to, how, whom) => { const p = await kept(ANY, to.map(t => T[t])); for (const x of whom) await q(`INSERT INTO mench.active_links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, how, robot, x, p]); return opens(p); };
     is(await but(['canada'], ID.EXCLUDES_ANY, [P.fay]), 'ana bo cy maya', 'one of its readers, by name');
     is(await but(['canada'], ID.EXCLUDES_ANY, [T.night]), 'ana bo fay', 'whoever is in the deepest space, and maya who runs it; not ana, who only opens it from above');
     is(await but(['night'], ID.EXCLUDES_ANY, [T.ops]), '', 'the people of a company are those of the spaces under it too');
@@ -110,7 +110,7 @@ async function whole(url) {
     is(await but(['canada'], ID.EXCLUDES_ALL, [T.usa, T.other]), 'ana bo cy fay', 'fay is in one of the two, maya in both');
     is(await but([], ID.EXCLUDES_ANY, [T.night]), '', 'an intent that only says who must not read it opens to nobody by that');
     // whoever runs an intent, whom it names with _@, reads it whatever it says of who may. Whom its work is given to, with +@, reads it unless they are left out
-    const adds = async (p, how, who) => { await q(`INSERT INTO mench.links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, how, robot, who, p]); return p; }, runs = async (p, who) => opens(await adds(p, ID.GRANT, who));
+    const adds = async (p, how, who) => { await q(`INSERT INTO mench.active_links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, how, robot, who, p]); return p; }, runs = async (p, who) => opens(await adds(p, ID.GRANT, who));
     is(await runs(await kept(ANY, [T.canada]), P.eve), 'ana bo cy eve fay maya', 'kept to a space she is not in');
     is(await runs(await kept(ALL, [T.canada, T.usa]), P.eve), 'ana eve fay maya', 'to all of several');
     is(await runs(await kept(ANY, [P.lou]), P.eve), 'eve lou', 'to somebody else');
@@ -119,7 +119,7 @@ async function whole(url) {
     is(await runs(await adds(await kept(ANY, [T.canada]), ID.EXCLUDES_ANY, P.fay), P.fay), 'ana bo cy fay maya', 'or herself by name');
     is(await runs(await adds(await adds(await kept(ANY, [T.canada]), ID.EXCLUDES_ALL, T.cleaning), ID.EXCLUDES_ALL, T.usa), P.fay), 'ana bo cy fay', 'or whoever is in all of several');
     is([await opens(await adds(await kept(ANY, [T.canada]), ID.ENTITY_INCLUDE, P.eve)), await opens(await adds(await adds(await kept(ANY, [T.canada]), ID.EXCLUDES_ANY, T.night), ID.ENTITY_INCLUDE, P.cy))], ['ana bo cy eve fay maya', 'ana bo fay'], 'who does the work reads it, and does not where they are left out');
-    { const p = await runs(await kept(ANY, [T.canada]), P.eve), reads = async (id, a) => Number((await q(`SELECT count(*) AS n FROM mench.intents ${a} WHERE ${READABLE(id && { id }, a)}`))[0].n), all = Number((await q('SELECT count(*) AS n FROM mench.intents'))[0].n); let mine = 0; for (const r of await q('SELECT id FROM mench.intents ORDER BY id')) mine += (await opens(r.id)).split(' ').includes('eve');
+    { const p = await runs(await kept(ANY, [T.canada]), P.eve), reads = async (id, a) => Number((await q(`SELECT count(*) AS n FROM mench.active_intents ${a} WHERE ${READABLE(id && { id }, a)}`))[0].n), all = Number((await q('SELECT count(*) AS n FROM mench.active_intents'))[0].n); let mine = 0; for (const r of await q('SELECT id FROM mench.active_intents ORDER BY id')) mine += (await opens(r.id)).split(' ').includes('eve');
       is([p.includes('eve'), await reads(P.eve, 'p'), await reads(P.eve, 'b'), await reads(robot, 'p'), await reads(0, 'p')], [true, mine, mine, all, 0], 'and that is what a list asks of an intent: what opens to its reader, and what they wrote'); }
     // before Mench holds the list of those kinds, the list it is born with stands: a payroll is never an ordinary intent
     { const p = await kept(ANY, [T.ops], [L.payroll]), born = { ...L, onlywhorunstheteam: 0 };
@@ -130,9 +130,9 @@ async function whole(url) {
     is(await opens(await kept(ANY, [P.lou])), 'lou', 'and a member to themselves');
 
     // an AI is told an intent only where everybody who reads its answer may read it (readers.js, tells): asked of every pair of these intents, against what each member opens
-    { await q(`INSERT INTO mench.intents(id, version, creator, hashtag, body) VALUES (900, 900, $1, 'Open', 'x')`, [robot]);
-      const LIM = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793], rules = far => require('./readers')({ q, pub: {}, LIMITS: LIM, OPEN: 'NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($L))', GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => names.has(i))) }), most: far ? 0 : 60 });
-      const ids = (await q('SELECT id FROM mench.intents ORDER BY id')).map(r => N(r.id)), sees = new Map(), alls = new Set((await q(`SELECT DISTINCT intent_in FROM mench.links WHERE type = $1`, [ALL])).map(r => N(r.intent_in))); for (const p of ids) sees.set(p, (await opens(p)).split(' ').filter(Boolean));
+    { await q(`INSERT INTO mench.active_intents(id, version, creator, hashtag, body) VALUES (900, 900, $1, 'Open', 'x')`, [robot]);
+      const LIM = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793], rules = far => require('./readers')({ q, pub: {}, LIMITS: LIM, OPEN: 'NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY($L))', GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => names.has(i))) }), most: far ? 0 : 60 });
+      const ids = (await q('SELECT id FROM mench.active_intents ORDER BY id')).map(r => N(r.id)), sees = new Map(), alls = new Set((await q(`SELECT DISTINCT intent_in FROM mench.active_links WHERE type = $1`, [ALL])).map(r => N(r.intent_in))); for (const p of ids) sees.set(p, (await opens(p)).split(' ').filter(Boolean));
       let told = 0, far = 0;
       for (const p of ids) { const them = await rules().everyone({ id: p }), got = await rules().tells(them, ids), those = p === 900 ? { open: true } : { ...them, far: true }, got2 = await rules().tells(those, ids);
         for (const x of ids) { const right = x === 900 || (p !== 900 && sees.get(p).every(m => sees.get(x).includes(m)));

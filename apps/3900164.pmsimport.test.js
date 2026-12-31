@@ -317,7 +317,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
       const first = await addMany(q, conn, conn, [L(kind, 'r1'), L(name, 'Ann'), L(tag, 'x'), L(tag, 'y'), L(tag, 'z')]); assert.strictEqual(first.interactions, 5); const [k, n, x, y, z] = first;
       // the name changes, of three tags one goes, one changes and one stays, and the record's own link is written anew
       const got = await addMany(q, conn, conn, [L(name, 'Anna'), gone(n), gone(x), gone(y), L(tag, 'w'), gone(k), L(kind, 'r2')]); assert.strictEqual(got.interactions, 4); assert.strictEqual(got.length, 7);
-      const live = await q(`SELECT l.id::int AS id, l.entity_in::int AS a, l.value, c.replaces::int AS replaces FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE l.entity_out = $1 ORDER BY l.id`, [ann]);
+      const live = await q(`SELECT l.id::int AS id, l.entity_in::int AS a, l.value, c.replaces::int AS replaces FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.entity_out = $1 ORDER BY l.id`, [ann]);
       assert.deepStrictEqual(live, [{ id: z, a: tag, value: 'z', replaces: null }, { id: got[0], a: name, value: 'Anna', replaces: n }, { id: got[4], a: tag, value: 'w', replaces: x }, { id: got[6], a: kind, value: 'r2', replaces: k }]);
       assert.deepStrictEqual([got[1], got[2], got[5]], [got[0], got[4], got[6]]); assert.deepStrictEqual((await q('SELECT * FROM mench.compare()')).filter(r => Number(r.held) !== Number(r.same)), []);
       assert.strictEqual((await addMany(q, conn, conn, [])).interactions, 0); assert.strictEqual((await addMany(q, conn, conn, [gone(z)])).interactions, 1);      // a value that is only taken back is taken back

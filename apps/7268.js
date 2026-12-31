@@ -11,7 +11,7 @@ module.exports = ({ pulse, q, quietEntities }) => {
   async function read(me) {
     if (!may(me, 'MayMergeEntities') || me.viaKey) return { cols: [], rows: [], locked: true, note: refused() };
     if (held && held.pulse === pulse()) return held.data;
-    const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.entities u
+    const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.active_entities u
       WHERE length(coalesce(name, '')) >= 3 AND handle !~ '^(Image|Video)[0-9a-f]{12}$'${quietEntities('u', '')} GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`);
     const data = { cols: [Sx('SayName', "Name"), Sx('SayEntities', "{Entities}"), Sx('SayHandles', "{Handles}")], rows: rows.map(r => [r.name, r.n, r.handles.slice(0, 12).map(at)]),
       note: Sx('SayEntitiesThatShareANameLetterForLetterCaseAsi017g', "{Entities} that share a name, letter for letter (case aside): the 300 most repeated. Photos, videos and the {site}'s own texts ({@Words}) are left out.") };

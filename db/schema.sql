@@ -2,10 +2,10 @@
 -- ============================================================================
 -- Mench: the append-only list of interactions and its three caches     PostgreSQL 14+ (tested on 16)
 --
---   mench.interactions   all that ever happened   13 columns   append-only, the only source of truth
---   mench.entities       cache of @entities        8 columns   live entities only
---   mench.intents        cache of #intents         6 columns   live intents only
---   mench.links          cache of links            9 columns   live links only
+--   mench.interactions      all that ever happened   13 columns   append-only, the only source of truth
+--   mench.active_entities   cache of @entities        8 columns   the entities that stand, as they are now
+--   mench.active_intents    cache of #intents         6 columns   the intents that stand, as they are now
+--   mench.active_links      cache of links            9 columns   the links that stand
 --
 -- The one secret, the site key, is not in the database: it is the setting MENCH_SITE_KEY (sitekey.js).
 --
@@ -96,9 +96,9 @@ END $$;
 CREATE TRIGGER interactions_app BEFORE INSERT ON mench.interactions FOR EACH ROW WHEN (NEW.app IS NULL) EXECUTE FUNCTION mench.interactions_app();
 
 -- ---------------------------------------------------------------------------
--- 2. THE THREE CACHES   (live rows only: a removed entity, intent or link is deleted)
+-- 2. THE THREE CACHES   (what is active, and nothing else: an entity, an intent or a link that is removed is deleted here)
 -- ---------------------------------------------------------------------------
-CREATE TABLE mench.entities (
+CREATE TABLE mench.active_entities (
   id       bigint PRIMARY KEY,            -- the interaction that created the entity
   version  bigint NOT NULL,               -- the interaction holding the current version
   creator  bigint NOT NULL,
@@ -107,23 +107,23 @@ CREATE TABLE mench.entities (
   cover    text,
   bio      text,
   stats    jsonb NOT NULL DEFAULT '{}',   -- live links under this entity, counted by type
-  CONSTRAINT entities_handle_ok CHECK (handle ~ '^[A-Za-z0-9]{1,55}(\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*)?$' AND handle ~ '[A-Za-z]')
+  CONSTRAINT active_entities_handle_ok CHECK (handle ~ '^[A-Za-z0-9]{1,55}(\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*)?$' AND handle ~ '[A-Za-z]')
 ) WITH (fillfactor = 85);
-CREATE UNIQUE INDEX entities_handle ON mench.entities (lower(handle));
+CREATE UNIQUE INDEX active_entities_handle ON mench.active_entities (lower(handle));
 
-CREATE TABLE mench.intents (
+CREATE TABLE mench.active_intents (
   id       bigint PRIMARY KEY,
   version  bigint NOT NULL,
   creator  bigint NOT NULL,
   hashtag  varchar(55),
   body     text,                          -- the message, references stored as ids. Its first line is the title
   stats    jsonb NOT NULL DEFAULT '{}',   -- live links pointing at this intent, counted by type
-  CONSTRAINT intents_hashtag_ok CHECK (hashtag ~ '^[A-Za-z0-9]{1,55}$' AND hashtag ~ '[A-Za-z]')
+  CONSTRAINT active_intents_hashtag_ok CHECK (hashtag ~ '^[A-Za-z0-9]{1,55}$' AND hashtag ~ '[A-Za-z]')
 ) WITH (fillfactor = 85);
-CREATE UNIQUE INDEX intents_hashtag ON mench.intents (lower(hashtag));
-CREATE INDEX intents_creator ON mench.intents (creator, id DESC);                              -- a profile's intents, newest first
+CREATE UNIQUE INDEX active_intents_hashtag ON mench.active_intents (lower(hashtag));
+CREATE INDEX active_intents_creator ON mench.active_intents (creator, id DESC);                              -- a profile's intents, newest first
 
-CREATE TABLE mench.links (
+CREATE TABLE mench.active_links (
   id        bigint PRIMARY KEY,           -- = interactions.id
   type      bigint NOT NULL,
   creator   bigint NOT NULL,
@@ -135,35 +135,35 @@ CREATE TABLE mench.links (
   value     text
 );
 -- one index per question
-CREATE INDEX links_of_intent   ON mench.links (intent_in, type, num)  WHERE intent_in  IS NOT NULL;  -- an intent's references, settings, next intents and viewers
-CREATE INDEX links_to_intent   ON mench.links (intent_out, type)      WHERE intent_out IS NOT NULL;  -- what leads to an intent: parents, replies, choices
-CREATE INDEX links_thread ON mench.links (intent_out, num DESC, id DESC) INCLUDE (intent_in, creator) WHERE type = 31834 AND num > 1000000000;  -- the messages of a thread, the newest first: each a reply to its first one, with the second it was sent for its number
-CREATE INDEX links_entity_intent ON mench.links (entity_in, intent_in DESC) WHERE entity_in IS NOT NULL; -- what a reader has viewed; intents that mention an entity (the feed is "mentions @start")
-CREATE INDEX links_member    ON mench.links (entity_out, entity_in)   WHERE entity_out IS NOT NULL;  -- is this entity under that entity; everything an entity is under
-CREATE INDEX links_under     ON mench.links (entity_in, num)        WHERE entity_out IS NOT NULL;  -- everyone under an entity; find an entity by a blind index (email, API key)
-CREATE INDEX links_by        ON mench.links (creator, id DESC);                                -- the links an entity made, newest first
-CREATE INDEX links_contact   ON mench.links (entity_in, value)       WHERE entity_in IN (3288, 4783) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL;  -- a member by an email or a phone number (@EmailAddress, @Phone)
-CREATE INDEX links_left_out  ON mench.links (entity_in, intent_in)   WHERE type IN (26600, 43514);  -- the intents that say who must not read them (Excludes All, Excludes Any)
-CREATE INDEX links_dated     ON mench.links (left(value, 10), intent_in) WHERE entity_out IS NULL AND intent_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}';  -- the links whose value is a date, by their day, for the calendar
+CREATE INDEX active_links_of_intent   ON mench.active_links (intent_in, type, num)  WHERE intent_in  IS NOT NULL;  -- an intent's references, settings, next intents and viewers
+CREATE INDEX active_links_to_intent   ON mench.active_links (intent_out, type)      WHERE intent_out IS NOT NULL;  -- what leads to an intent: parents, replies, choices
+CREATE INDEX active_links_thread ON mench.active_links (intent_out, num DESC, id DESC) INCLUDE (intent_in, creator) WHERE type = 31834 AND num > 1000000000;  -- the messages of a thread, the newest first: each a reply to its first one, with the second it was sent for its number
+CREATE INDEX active_links_entity_intent ON mench.active_links (entity_in, intent_in DESC) WHERE entity_in IS NOT NULL; -- what a reader has viewed; intents that mention an entity (the feed is "mentions @start")
+CREATE INDEX active_links_member    ON mench.active_links (entity_out, entity_in)   WHERE entity_out IS NOT NULL;  -- is this entity under that entity; everything an entity is under
+CREATE INDEX active_links_under     ON mench.active_links (entity_in, num)        WHERE entity_out IS NOT NULL;  -- everyone under an entity; find an entity by a blind index (email, API key)
+CREATE INDEX active_links_by        ON mench.active_links (creator, id DESC);                                -- the links an entity made, newest first
+CREATE INDEX active_links_contact   ON mench.active_links (entity_in, value)       WHERE entity_in IN (3288, 4783) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL;  -- a member by an email or a phone number (@EmailAddress, @Phone)
+CREATE INDEX active_links_left_out  ON mench.active_links (entity_in, intent_in)   WHERE type IN (26600, 43514);  -- the intents that say who must not read them (Excludes All, Excludes Any)
+CREATE INDEX active_links_dated     ON mench.active_links (left(value, 10), intent_in) WHERE entity_out IS NULL AND intent_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}';  -- the links whose value is a date, by their day, for the calendar
 
 -- Search, on PostgreSQL's own text indexes. mench.words() gives the words inside a name ("AtlasCamp2025" is "atlas camp 2025").
 -- It is used inside two of the indexes, so its definition must not change once they exist.
 -- (What a database lacks of all these indexes is made at the server's start: db/keep.js.)
 CREATE FUNCTION mench.words(name text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
 $f$ SELECT lower(regexp_replace(regexp_replace(regexp_replace(coalesce($1, ''), '([a-z0-9])([A-Z])', '\1 \2', 'g'), '([A-Z])([A-Z][a-z])', '\1 \2', 'g'), '([A-Za-z])([0-9])', '\1 \2', 'g')) $f$;
-CREATE INDEX entities_name_search ON mench.entities USING gin (to_tsvector('simple', mench.words(handle) || ' ' || lower(handle) || ' ' || coalesce(name, '')));   -- an entity by handle or name
-CREATE INDEX entities_bio_search  ON mench.entities USING gin (to_tsvector('simple', coalesce(bio, '')));                                                         -- an entity by the words of their bio
-CREATE INDEX intents_name_search ON mench.intents USING gin (to_tsvector('simple', mench.words(hashtag) || ' ' || lower(hashtag) || ' ' ||                      -- an intent by hashtag or title: the title is its
+CREATE INDEX active_entities_name_search ON mench.active_entities USING gin (to_tsvector('simple', mench.words(handle) || ' ' || lower(handle) || ' ' || coalesce(name, '')));   -- an entity by handle or name
+CREATE INDEX active_entities_bio_search  ON mench.active_entities USING gin (to_tsvector('simple', coalesce(bio, '')));                                                         -- an entity by the words of their bio
+CREATE INDEX active_intents_name_search ON mench.active_intents USING gin (to_tsvector('simple', mench.words(hashtag) || ' ' || lower(hashtag) || ' ' ||                      -- an intent by hashtag or title: the title is its
   coalesce(btrim(substring(left(body, 4000) from '(?n)^(?![ \t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \t]*([^ \t\n].*)$'), E' \t\r'), '')));        -- first line of text that is not a reference by id
-CREATE INDEX intents_text_search ON mench.intents USING gin (to_tsvector('simple', coalesce(body, '')));                                                        -- an intent by the words in it
+CREATE INDEX active_intents_text_search ON mench.active_intents USING gin (to_tsvector('simple', coalesce(body, '')));                                                        -- an intent by the words in it
 -- names spelled nearly the same, and the words inside what a link says (but for long numbers and moments): by an extension the database may or may not offer
 DO $do$ DECLARE at text; BEGIN
   BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm; EXCEPTION WHEN OTHERS THEN BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA mench; EXCEPTION WHEN OTHERS THEN RETURN; END; END;
   SELECT n.nspname INTO at FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm';
-  EXECUTE format('CREATE INDEX entities_handle_like ON mench.entities USING gin (lower(handle) %I.gin_trgm_ops)', at);
-  EXECUTE format('CREATE INDEX entities_name_like ON mench.entities USING gin (lower(coalesce(name, '''')) %I.gin_trgm_ops)', at);
-  EXECUTE format('CREATE INDEX intents_hashtag_like ON mench.intents USING gin (lower(hashtag) %I.gin_trgm_ops)', at);
-  EXECUTE format('CREATE INDEX links_value_like ON mench.links USING gin (lower(value) %I.gin_trgm_ops) WHERE value !~ ''^[0-9]{10}'' AND value !~ ''^[0-9]{4}-[0-9]{2}-[0-9]{2}T''', at);
+  EXECUTE format('CREATE INDEX active_entities_handle_like ON mench.active_entities USING gin (lower(handle) %I.gin_trgm_ops)', at);
+  EXECUTE format('CREATE INDEX active_entities_name_like ON mench.active_entities USING gin (lower(coalesce(name, '''')) %I.gin_trgm_ops)', at);
+  EXECUTE format('CREATE INDEX active_intents_hashtag_like ON mench.active_intents USING gin (lower(hashtag) %I.gin_trgm_ops)', at);
+  EXECUTE format('CREATE INDEX active_links_value_like ON mench.active_links USING gin (lower(value) %I.gin_trgm_ops) WHERE value !~ ''^[0-9]{10}'' AND value !~ ''^[0-9]{4}-[0-9]{2}-[0-9]{2}T''', at);
 END $do$;
 
 -- ---------------------------------------------------------------------------
@@ -178,11 +178,11 @@ $$;
 CREATE FUNCTION mench.count_link(l mench.interactions, delta int) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   IF l.intent_in IS NULL AND l.intent_out IS NULL THEN
-    UPDATE mench.entities SET stats = mench.bump(stats, l.type, delta) WHERE id = l.entity_in;
+    UPDATE mench.active_entities SET stats = mench.bump(stats, l.type, delta) WHERE id = l.entity_in;
   ELSIF l.entity_in IS NULL AND l.entity_out IS NULL THEN
-    UPDATE mench.intents SET stats = mench.bump(stats, l.type, delta) WHERE id = l.intent_out;
+    UPDATE mench.active_intents SET stats = mench.bump(stats, l.type, delta) WHERE id = l.intent_out;
   ELSE
-    UPDATE mench.intents SET stats = mench.bump(stats, l.type, delta) WHERE id = coalesce(l.intent_in, l.intent_out);
+    UPDATE mench.active_intents SET stats = mench.bump(stats, l.type, delta) WHERE id = coalesce(l.intent_in, l.intent_out);
   END IF;
 END $$;
 
@@ -195,7 +195,7 @@ $$;
 CREATE FUNCTION mench.project(c mench.interactions) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   t     mench.interactions;                             -- the interaction this one replaces, if any
-  l     mench.links;                                    -- the link it took away, as the cache held it
+  l     mench.active_links;                                    -- the link it took away, as the cache held it
   slots int := num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out);
   live  boolean := coalesce(current_setting('mench.bulk', true), '') <> 'on';
   lines text[];
@@ -204,14 +204,14 @@ BEGIN
   IF c.replaces IS NOT NULL THEN
     SELECT * INTO STRICT t FROM mench.interactions WHERE id = c.replaces;
     IF num_nonnulls(t.entity_in, t.entity_out, t.intent_in, t.intent_out) >= 2 THEN
-      DELETE FROM mench.links WHERE id = t.id RETURNING * INTO l;
+      DELETE FROM mench.active_links WHERE id = t.id RETURNING * INTO l;
       -- counted off the node it names in the cache, which a merge may have changed since the interaction was written
       IF FOUND AND live THEN
         t.type := l.type; t.entity_in := l.entity_in; t.entity_out := l.entity_out; t.intent_in := l.intent_in; t.intent_out := l.intent_out;
         PERFORM mench.count_link(t, -1);
       END IF;
-    ELSIF slots = 0 AND t.entity_in IS NOT NULL THEN DELETE FROM mench.entities WHERE id = t.entity_in AND version = t.id;
-    ELSIF slots = 0 AND t.intent_in IS NOT NULL THEN DELETE FROM mench.intents WHERE id = t.intent_in AND version = t.id;
+    ELSIF slots = 0 AND t.entity_in IS NOT NULL THEN DELETE FROM mench.active_entities WHERE id = t.entity_in AND version = t.id;
+    ELSIF slots = 0 AND t.intent_in IS NOT NULL THEN DELETE FROM mench.active_intents WHERE id = t.intent_in AND version = t.id;
     -- An entity merged into another: a link from the entity to another entity, and nothing else, that
     -- replaces the entity's own version. The entity ends there, and the other one is what it was: every entity, intent and link it
     -- wrote reads as written by the other, and every link that named it names the other. The interactions keep what they said;
@@ -219,14 +219,14 @@ BEGIN
     ELSIF slots = 2 AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.entity_in = t.entity_in AND c.entity_out <> c.entity_in
           AND num_nonnulls(t.entity_in, t.entity_out, t.intent_in, t.intent_out) = 1 AND t.entity_in IS NOT NULL THEN
       merged := true;
-      DELETE FROM mench.entities WHERE id = c.entity_in;
-      UPDATE mench.entities SET creator = c.entity_out WHERE creator = c.entity_in;
-      UPDATE mench.intents SET creator = c.entity_out WHERE creator = c.entity_in;
-      UPDATE mench.links SET creator = c.entity_out WHERE creator = c.entity_in;
-      UPDATE mench.links SET entity_in = c.entity_out WHERE entity_in = c.entity_in;
-      UPDATE mench.links SET entity_out = c.entity_out WHERE entity_out = c.entity_in;
+      DELETE FROM mench.active_entities WHERE id = c.entity_in;
+      UPDATE mench.active_entities SET creator = c.entity_out WHERE creator = c.entity_in;
+      UPDATE mench.active_intents SET creator = c.entity_out WHERE creator = c.entity_in;
+      UPDATE mench.active_links SET creator = c.entity_out WHERE creator = c.entity_in;
+      UPDATE mench.active_links SET entity_in = c.entity_out WHERE entity_in = c.entity_in;
+      UPDATE mench.active_links SET entity_out = c.entity_out WHERE entity_out = c.entity_in;
       IF live THEN                                        -- what was counted on the entity is counted on the other now
-        UPDATE mench.entities SET stats = coalesce((SELECT jsonb_object_agg(x.type::text, x.n) FROM (SELECT type, count(*) AS n FROM mench.links
+        UPDATE mench.active_entities SET stats = coalesce((SELECT jsonb_object_agg(x.type::text, x.n) FROM (SELECT type, count(*) AS n FROM mench.active_links
           WHERE entity_in = c.entity_out AND intent_in IS NULL AND intent_out IS NULL GROUP BY 1) x), '{}') WHERE id = c.entity_out;
       END IF;
     END IF;
@@ -234,15 +234,15 @@ BEGIN
 
   IF slots = 1 AND c.entity_in IS NOT NULL THEN            -- value: @handle \n cover \n title \n bio...
     lines := string_to_array(c.value, E'\n');
-    INSERT INTO mench.entities (id, version, creator, handle, name, cover, bio)
+    INSERT INTO mench.active_entities (id, version, creator, handle, name, cover, bio)
     VALUES (c.entity_in, c.id, c.creator, substr(lines[1], 2), lines[3], lines[2], nullif(array_to_string(lines[4:], E'\n'), ''))
     ON CONFLICT (id) DO UPDATE SET version = excluded.version, handle = excluded.handle, name = excluded.name, cover = excluded.cover, bio = excluded.bio;
   ELSIF slots = 1 THEN                                   -- value: #hashtag \n message...
-    INSERT INTO mench.intents (id, version, creator, hashtag, body)
+    INSERT INTO mench.active_intents (id, version, creator, hashtag, body)
     VALUES (c.intent_in, c.id, c.creator, substr(split_part(c.value, E'\n', 1), 2), nullif(substr(c.value, strpos(c.value, E'\n') + 1), c.value))
     ON CONFLICT (id) DO UPDATE SET version = excluded.version, hashtag = excluded.hashtag, body = excluded.body;
   ELSIF slots >= 2 AND NOT merged AND NOT mench.rests(c.type) THEN      -- a merge is an interaction, not a link of the caches
-    INSERT INTO mench.links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value)
+    INSERT INTO mench.active_links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value)
     VALUES (c.id, c.type, c.creator, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.value);
     IF live THEN PERFORM mench.count_link(c, 1); END IF;
   END IF;
@@ -250,14 +250,14 @@ END $$;
 
 -- every counter recomputed in one pass (after a bulk load or a rebuild)
 CREATE FUNCTION mench.recount() RETURNS void LANGUAGE sql AS $$
-  UPDATE mench.intents p SET stats = coalesce(s.j, '{}') FROM mench.intents q LEFT JOIN (
+  UPDATE mench.active_intents p SET stats = coalesce(s.j, '{}') FROM mench.active_intents q LEFT JOIN (
     SELECT intent, jsonb_object_agg(type::text, n) AS j FROM (
       SELECT CASE WHEN entity_in IS NULL AND entity_out IS NULL THEN intent_out ELSE coalesce(intent_in, intent_out) END AS intent, type, count(*) AS n
-      FROM mench.links WHERE intent_in IS NOT NULL OR intent_out IS NOT NULL GROUP BY 1, 2) x GROUP BY 1) s ON s.intent = q.id
+      FROM mench.active_links WHERE intent_in IS NOT NULL OR intent_out IS NOT NULL GROUP BY 1, 2) x GROUP BY 1) s ON s.intent = q.id
   WHERE p.id = q.id;
-  UPDATE mench.entities u SET stats = coalesce(s.j, '{}') FROM mench.entities q LEFT JOIN (
+  UPDATE mench.active_entities u SET stats = coalesce(s.j, '{}') FROM mench.active_entities q LEFT JOIN (
     SELECT entity_in, jsonb_object_agg(type::text, n) AS j FROM (
-      SELECT entity_in, type, count(*) AS n FROM mench.links WHERE intent_in IS NULL AND intent_out IS NULL GROUP BY 1, 2) x GROUP BY 1) s ON s.entity_in = q.id
+      SELECT entity_in, type, count(*) AS n FROM mench.active_links WHERE intent_in IS NULL AND intent_out IS NULL GROUP BY 1, 2) x GROUP BY 1) s ON s.entity_in = q.id
   WHERE u.id = q.id;
 $$;
 
@@ -266,7 +266,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Whether links are of this type: an entity placed (type 4230, Include) under one of the four kinds
 CREATE FUNCTION mench.kinded(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT EXISTS (SELECT 1 FROM mench.links WHERE entity_out = $1 AND entity_in IN (32292, 31777, 13550, 4486) AND type = 4230 AND intent_in IS NULL AND intent_out IS NULL)
+  SELECT EXISTS (SELECT 1 FROM mench.active_links WHERE entity_out = $1 AND entity_in IN (32292, 31777, 13550, 4486) AND type = 4230 AND intent_in IS NULL AND intent_out IS NULL)
 $$;
 -- Whether an interaction's type says what the interaction is. The first link of a Mench is the one that places Include itself
 CREATE FUNCTION mench.typed(c mench.interactions) RETURNS boolean LANGUAGE sql STABLE AS $$
@@ -325,21 +325,21 @@ BEGIN
 
   -- everything a live interaction names must exist (the first interaction names itself)
   IF coalesce(current_setting('mench.bulk', true), '') <> 'on' THEN
-    IF c.type <> c.id AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.type) THEN RAISE EXCEPTION 'type % is not an entity', c.type; END IF;
+    IF c.type <> c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.type) THEN RAISE EXCEPTION 'type % is not an entity', c.type; END IF;
     IF NOT mench.typed(c) THEN RAISE EXCEPTION 'type % is not one an interaction like this can have', c.type USING ERRCODE = 'MT001', HINT = 'An interaction writes an entity, writes an intent, takes an earlier one away, or is a link of a type that stands under Follows, Views, Mentions or Ideas'; END IF;
-    IF c.creator <> c.id AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.creator) THEN RAISE EXCEPTION 'creator % is not an entity', c.creator; END IF;
-    IF c.entity_in  IS NOT NULL AND c.entity_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.entity_in)  THEN RAISE EXCEPTION 'entity % does not exist', c.entity_in;  END IF;
-    IF c.entity_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.entity_out) THEN RAISE EXCEPTION 'entity % does not exist', c.entity_out; END IF;
-    IF c.intent_in  IS NOT NULL AND c.intent_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.intents WHERE id = c.intent_in)  THEN RAISE EXCEPTION 'intent % does not exist', c.intent_in;  END IF;
-    IF c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.intents WHERE id = c.intent_out) THEN RAISE EXCEPTION 'intent % does not exist', c.intent_out; END IF;
+    IF c.creator <> c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.creator) THEN RAISE EXCEPTION 'creator % is not an entity', c.creator; END IF;
+    IF c.entity_in  IS NOT NULL AND c.entity_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.entity_in)  THEN RAISE EXCEPTION 'entity % does not exist', c.entity_in;  END IF;
+    IF c.entity_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.entity_out) THEN RAISE EXCEPTION 'entity % does not exist', c.entity_out; END IF;
+    IF c.intent_in  IS NOT NULL AND c.intent_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.active_intents WHERE id = c.intent_in)  THEN RAISE EXCEPTION 'intent % does not exist', c.intent_in;  END IF;
+    IF c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_intents WHERE id = c.intent_out) THEN RAISE EXCEPTION 'intent % does not exist', c.intent_out; END IF;
     IF c.replaces   IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.interactions WHERE id = c.replaces)   THEN RAISE EXCEPTION 'interaction % does not exist', c.replaces; END IF;
     -- the app says where an interaction came from and is never a reason to refuse it: one that is not an entity is written as none
-    IF c.app <> 0 AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.app) THEN c.app := 0; END IF;
+    IF c.app <> 0 AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.app) THEN c.app := 0; END IF;
   END IF;
 
   -- a new type of link: only whoever made the kind it goes under adds one
   IF c.type = 4230 AND c.entity_in IN (32292, 31777, 13550, 4486) AND c.entity_out IS NOT NULL AND coalesce(current_setting('mench.bulk', true), '') <> 'on'
-      AND NOT mench.kinded(c.entity_out) AND c.creator <> (SELECT creator FROM mench.entities WHERE id = c.entity_in) THEN
+      AND NOT mench.kinded(c.entity_out) AND c.creator <> (SELECT creator FROM mench.active_entities WHERE id = c.entity_in) THEN
     RAISE EXCEPTION 'entity % is no type of link, and only whoever made the kinds of link adds one', c.entity_out USING ERRCODE = 'MT003', HINT = 'Say it with a type there is, and with the entity the link names';
   END IF;
 
@@ -349,7 +349,7 @@ BEGIN
   -- a type is not taken off Mench, nor out of its kind, while an interaction of it stands
   IF c.replaces IS NOT NULL AND coalesce(current_setting('mench.bulk', true), '') <> 'on' AND EXISTS (
       SELECT 1 FROM mench.interactions t WHERE t.id = c.replaces AND t.intent_in IS NULL AND t.intent_out IS NULL AND CASE
-        WHEN t.entity_out IS NULL THEN NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = t.entity_in) AND mench.carried(t.entity_in)
+        WHEN t.entity_out IS NULL THEN NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = t.entity_in) AND mench.carried(t.entity_in)
         ELSE t.type = 4230 AND t.entity_in IN (32292, 31777, 13550, 4486) AND NOT mench.kinded(t.entity_out) AND mench.carried(t.entity_out) END) THEN
     RAISE EXCEPTION 'interaction % holds a type that others still have, so it stays', c.replaces USING ERRCODE = 'MT002', HINT = 'Take back the interactions of that type first';
   END IF;
@@ -375,9 +375,9 @@ DECLARE t mench.interactions; receipt bigint;
 BEGIN
   SELECT * INTO STRICT t FROM mench.interactions WHERE id = p_interaction;
   IF t.value IS NULL THEN RETURN NULL; END IF;
-  IF EXISTS (SELECT 1 FROM mench.intents WHERE version = t.id) THEN
+  IF EXISTS (SELECT 1 FROM mench.active_intents WHERE version = t.id) THEN
     PERFORM mench.append(t.domain, t.creator, t.type, p_intent_in => t.intent_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
-  ELSIF EXISTS (SELECT 1 FROM mench.entities WHERE version = t.id) THEN
+  ELSIF EXISTS (SELECT 1 FROM mench.active_entities WHERE version = t.id) THEN
     PERFORM mench.append(t.domain, t.creator, t.type, p_entity_in => t.entity_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
   END IF;
   receipt := mench.append(t.domain, p_creator, p_type, p_replaces => t.id, p_value => p_reason);
@@ -395,7 +395,7 @@ RETURNS TABLE (id bigint, parent bigint, depth int, num bigint) LANGUAGE sql STA
     SELECT p_root AS id, NULL::bigint AS parent, 0 AS depth, NULL::bigint AS num, ARRAY[p_root] AS path
     UNION ALL
     SELECT l.intent_out, t.id, t.depth + 1, l.num, t.path || l.intent_out
-    FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ANY (p_types) AND l.intent_out IS NOT NULL
+    FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = ANY (p_types) AND l.intent_out IS NOT NULL
     WHERE l.intent_out <> ALL (t.path) AND t.depth < p_max_depth
   )
   SELECT id, parent, depth, num FROM t
@@ -468,15 +468,15 @@ BEGIN
   PERFORM mench.replay();
   RETURN QUERY SELECT 'entities', count(u.id), count(*) FILTER (WHERE u.version = n.version AND u.creator = n.creator AND u.handle = n.handle AND (u.name, u.cover, u.bio) IS NOT DISTINCT FROM (n.name, n.cover, n.bio)),
       count(*) FILTER (WHERE u.id IS NULL), count(*) FILTER (WHERE n.id IS NULL), count(*) FILTER (WHERE u.id = n.id AND NOT (u.version = n.version AND u.creator = n.creator AND u.handle = n.handle AND (u.name, u.cover, u.bio) IS NOT DISTINCT FROM (n.name, n.cover, n.bio)))
-    FROM mench.entities u FULL JOIN now_entities n ON n.id = u.id;
+    FROM mench.active_entities u FULL JOIN now_entities n ON n.id = u.id;
   RETURN QUERY SELECT 'intents', count(p.id), count(*) FILTER (WHERE p.version = n.version AND p.creator = n.creator AND p.hashtag = n.hashtag AND p.body IS NOT DISTINCT FROM n.body),
       count(*) FILTER (WHERE p.id IS NULL), count(*) FILTER (WHERE n.id IS NULL), count(*) FILTER (WHERE p.id = n.id AND NOT (p.version = n.version AND p.creator = n.creator AND p.hashtag = n.hashtag AND p.body IS NOT DISTINCT FROM n.body))
-    FROM mench.intents p FULL JOIN now_intents n ON n.id = p.id;
+    FROM mench.active_intents p FULL JOIN now_intents n ON n.id = p.id;
   RETURN QUERY SELECT 'links', count(l.id), count(*) FILTER (WHERE (l.type, l.creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value) IS NOT DISTINCT FROM (n.type, n.creator, n.entity_in, n.entity_out, n.intent_in, n.intent_out, n.num, n.value)),
       count(*) FILTER (WHERE l.id IS NULL), count(*) FILTER (WHERE n.id IS NULL), count(*) FILTER (WHERE l.id = n.id AND (l.type, l.creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value) IS DISTINCT FROM (n.type, n.creator, n.entity_in, n.entity_out, n.intent_in, n.intent_out, n.num, n.value))
-    FROM mench.links l FULL JOIN now_links n ON n.id = l.id;
-  RETURN QUERY SELECT 'counts of entities', count(*), count(*) FILTER (WHERE u.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE u.stats <> n.stats) FROM mench.entities u JOIN now_entities n ON n.id = u.id;
-  RETURN QUERY SELECT 'counts of intents', count(*), count(*) FILTER (WHERE p.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE p.stats <> n.stats) FROM mench.intents p JOIN now_intents n ON n.id = p.id;
+    FROM mench.active_links l FULL JOIN now_links n ON n.id = l.id;
+  RETURN QUERY SELECT 'counts of entities', count(*), count(*) FILTER (WHERE u.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE u.stats <> n.stats) FROM mench.active_entities u JOIN now_entities n ON n.id = u.id;
+  RETURN QUERY SELECT 'counts of intents', count(*), count(*) FILTER (WHERE p.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE p.stats <> n.stats) FROM mench.active_intents p JOIN now_intents n ON n.id = p.id;
   -- and the types of the links that stand: those under one of the four kinds, and any that is not
   RETURN QUERY SELECT 'types of links', count(*), count(*) FILTER (WHERE x.ok), 0::bigint, count(*) FILTER (WHERE NOT x.ok), 0::bigint FROM mench.types_carried() x;
 END $$;
@@ -486,10 +486,10 @@ CREATE FUNCTION mench.rebuild() RETURNS bigint LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM pg_advisory_xact_lock(64167);
   PERFORM mench.replay();
-  TRUNCATE mench.entities, mench.intents, mench.links;
-  INSERT INTO mench.entities (id, version, creator, handle, name, cover, bio, stats) SELECT id, version, creator, handle, name, cover, bio, stats FROM now_entities ORDER BY id;
-  INSERT INTO mench.intents (id, version, creator, hashtag, body, stats) SELECT id, version, creator, hashtag, body, stats FROM now_intents ORDER BY id;
-  INSERT INTO mench.links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value) SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM now_links ORDER BY id;
+  TRUNCATE mench.active_entities, mench.active_intents, mench.active_links;
+  INSERT INTO mench.active_entities (id, version, creator, handle, name, cover, bio, stats) SELECT id, version, creator, handle, name, cover, bio, stats FROM now_entities ORDER BY id;
+  INSERT INTO mench.active_intents (id, version, creator, hashtag, body, stats) SELECT id, version, creator, hashtag, body, stats FROM now_intents ORDER BY id;
+  INSERT INTO mench.active_links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value) SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM now_links ORDER BY id;
   RETURN (SELECT count(*) FROM mench.interactions);
 END $$;
 

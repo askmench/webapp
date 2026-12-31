@@ -21,7 +21,7 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
 
   // a site that answers as it should. `over` changes one part
   const site = over => { let t = 0; const x = { now: () => (t += 40), left: [], site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench' }), app: async () => ({ id: 5, handle: 'TestCases' }), contact: async () => 'owner@example.com', q: async () => x.left,
-    trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.entities/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: x.refs ?? 1 }]) }),
+    trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.active_entities/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: x.refs ?? 1 }]) }),
     signIn: ({ sendEmail, DEV }) => { assert.strictEqual(DEV, false, 'no code is printed'); return { loginStart: async (s, { contact }) => { if (!x.mute) sendEmail(contact, 'Your code', 'It is 123456, good for 10 minutes'); return { ok: true, ticket: 'slip' }; }, signup: async () => (x.shut ? { ok: false, error: 'closed' } : { ok: true, handle: 'TrialMember', cookie: 'c' }),
       loginVerify: async (s, { contact, code, ticket }) => (code !== '123456' && !x.careless ? { ok: false } : x.forgets && ticket ? { ok: false } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }; },
     get: async (path, o) => { assert.deepStrictEqual([path, o.cookie], ['/api/me', 'mench_session=1']); return { status: 200, data: { entity: x.nobody ? null : { id: 1, handle: 'Shervin' } } }; },

@@ -65,8 +65,8 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   // with nothing said of each (a field, such as a first name, says something of everybody)
   async function lists(me) {
     const p = await spaces.now(), how = await spaces.of(me), runs = [...p.byId.values()].filter(t => !t.archived && (how.boss || how.runs.has(t.id))).map(t => ({ id: t.id, handle: t.handle, name: t.name, space: true }));
-    const made = await q(`WITH c AS MATERIALIZED (SELECT DISTINCT entity_out AS id FROM mench.links l WHERE entity_in = ANY($2::bigint[]) AND type = ${IN} AND entity_out IS NOT NULL AND ${BARE})
-      SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(DISTINCT l.entity_out)::int AS n FROM mench.entities u JOIN mench.links l ON l.entity_in = u.id AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE} JOIN c ON c.id = l.entity_out
+    const made = await q(`WITH c AS MATERIALIZED (SELECT DISTINCT entity_out AS id FROM mench.active_links l WHERE entity_in = ANY($2::bigint[]) AND type = ${IN} AND entity_out IS NOT NULL AND ${BARE})
+      SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(DISTINCT l.entity_out)::int AS n FROM mench.active_entities u JOIN mench.active_links l ON l.entity_in = u.id AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE} JOIN c ON c.id = l.entity_out
       WHERE u.creator = $1 AND u.id <> ALL($3::bigint[]) GROUP BY 1, 2, 3 HAVING bool_or(coalesce(l.value, '') = '') ORDER BY lower(coalesce(nullif(u.name, ''), u.handle)) LIMIT 2000`, [me.id, [EMAIL, PHONE], [...p.byId.keys(), ...(await members()), ...Object.keys(quiet()).map(N)]]);
     return [...runs.sort((a, b) => a.name.localeCompare(b.name)), ...made.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, n: r.n }))];
   }
@@ -113,7 +113,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
     return { hashtag: n.hashtag, each, to: async id => (each ? made(await own(id)) : same || (same = made({}))) };
   }
   const named = async id => { const [u] = await mench.entities(q, { id }, `id, handle, coalesce(nullif(name, ''), handle) AS name`); return u ? { id: N(u.id), handle: u.handle, name: u.name } : null; };
-  const addressOf = async list => { const t = await ids(); const [r] = t.address ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: t.address, type: IN, value: mench.SOME, alone: true, if: `(l.entity_out = :list OR u.creator = (SELECT creator FROM mench.entities WHERE id = :list)) AND EXISTS (SELECT 1 FROM mench.links s WHERE ${onList('s', t.list)} AND s.entity_in = l.entity_out)`, given: { list } }, 'l.value', '(l.entity_out = :list) DESC, l.id DESC', 1) : []; return r ? String(r.value) : ''; };
+  const addressOf = async list => { const t = await ids(); const [r] = t.address ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: t.address, type: IN, value: mench.SOME, alone: true, if: `(l.entity_out = :list OR u.creator = (SELECT creator FROM mench.active_entities WHERE id = :list)) AND EXISTS (SELECT 1 FROM mench.active_links s WHERE ${onList('s', t.list)} AND s.entity_in = l.entity_out)`, given: { list } }, 'l.value', '(l.entity_out = :list) DESC, l.id DESC', 1) : []; return r ? String(r.value) : ''; };
   // The sendings of an intent, as the window lists them
   const before = async p => { const t = await ids(), out = []; for (const o of await sendings({ intent_in: p.id })) { const u = await named(o.list), live = !o.state && t.one ? (await mench.links(q, { type: LISTED, entity_out: t.one, num: o.id, given: { by: WAY[o.by] } }, 'count(*) FILTER (WHERE value = :by)::int AS sent, count(*) FILTER (WHERE value <> :by)::int AS n'))[0] : null;
     out.push({ id: String(o.id), by: o.by, state: o.state || 'going', people: o.people, sent: live ? live.sent : o.sent, not: live ? live.n : o.not, at: new Date(o.at).toISOString(), list: u && { handle: u.handle, name: u.name } }); } return out; };
@@ -160,9 +160,9 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   async function room(o, sent, keeps) {
     if (o.by !== 'email' || sent < SENDS.first) return o.by === 'email' ? SENDS.first - sent : SENDS.most;
     if (!keeps) return keeps === null ? 0 : 'unsaid';
-    const t = await ids(), [h] = await q(`SELECT c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE ${onList('l', t.one)} AND l.num = $1 AND l.value = '${WAY.email}' ORDER BY l.id OFFSET ${SENDS.first - 1} LIMIT 1`, [o.id]);
+    const t = await ids(), [h] = await q(`SELECT c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE ${onList('l', t.one)} AND l.num = $1 AND l.value = '${WAY.email}' ORDER BY l.id OFFSET ${SENDS.first - 1} LIMIT 1`, [o.id]);
     if (h && now() - new Date(h.time).getTime() < (wait ?? SENDS.wait)) return 0;
-    const [b] = await mench.links(q, { entity_in: t.bad, id: { over: o.id }, if: `l.entity_out IN (SELECT x.entity_in FROM mench.links x WHERE ${onList('x', t.one)} AND x.num = :o AND x.value = '${WAY.email}')`, given: { o: o.id } }, 'count(DISTINCT l.entity_out)::int AS n');
+    const [b] = await mench.links(q, { entity_in: t.bad, id: { over: o.id }, if: `l.entity_out IN (SELECT x.entity_in FROM mench.active_links x WHERE ${onList('x', t.one)} AND x.num = :o AND x.value = '${WAY.email}')`, given: { o: o.id } }, 'count(DISTINCT l.entity_out)::int AS n');
     return b.n / sent > SENDS.bad ? 'bounced' : SENDS.most;
   }
   async function stretch(o, until) {

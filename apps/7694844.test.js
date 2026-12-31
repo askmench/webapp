@@ -72,12 +72,12 @@ test('what is copied: the member\'s own intents, the answers written for them an
   const limits = { 2: [5], 4: [5], 5: [5], 21: [5] }, written = [];
   const q = async (sql, args) => {
     if (/SELECT min\(u\.id\) AS id/.test(sql)) return [{ born: 'shareresults', id: 12 }, { born: 'sharedcopy', id: 13 }, { born: 'aitold', id: 14 }].filter(u => args[0].includes(u.born));
-    if (/SELECT id FROM mench\.intents p WHERE lower\(p\.hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT id FROM mench\.active_intents p WHERE lower\(p\.hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
     if (/SELECT x FROM/.test(sql)) return args[0] === 1 ? [{ x: 2 }, { x: 3 }, { x: 4 }, { x: 5 }] : [];
-    if (/FROM mench\.intents p JOIN mench\.entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
-    if (/SELECT intent_in, entity_in FROM mench\.links/.test(sql)) return args[0].flatMap(id => (limits[id] || []).map(u => ({ intent_in: id, entity_in: u })));
-    if (/SELECT DISTINCT l\.intent_out FROM mench\.links l WHERE l\.type = \d+/.test(sql)) return args[2].includes(2) ? [{ intent_out: 20 }, { intent_out: 21 }] : [];
-    if (/FROM mench\.entities u WHERE lower\(u\.handle\) = ANY/.test(sql)) return [{ id: 6, handle: 'bea', name: 'Bea' }].filter(u => args[0].includes(u.handle));
+    if (/FROM mench\.active_intents p JOIN mench\.active_entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
+    if (/SELECT intent_in, entity_in FROM mench\.active_links/.test(sql)) return args[0].flatMap(id => (limits[id] || []).map(u => ({ intent_in: id, entity_in: u })));
+    if (/SELECT DISTINCT l\.intent_out FROM mench\.active_links l WHERE l\.type = \d+/.test(sql)) return args[2].includes(2) ? [{ intent_out: 20 }, { intent_out: 21 }] : [];
+    if (/FROM mench\.active_entities u WHERE lower\(u\.handle\) = ANY/.test(sql)) return [{ id: 6, handle: 'bea', name: 'Bea' }].filter(u => args[0].includes(u.handle));
     return [];
   };
   const ai = { pathUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async row => row.body, answeredFor: async (me, ids) => new Set(ids.filter(id => id === 2)) };

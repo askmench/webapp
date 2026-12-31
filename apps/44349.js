@@ -45,8 +45,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   // an intent `p` that bears on the member: theirs, or one that names them and that they may open. Asked of the intents the dated links
   // are on, never the other way round: a member may have written tens of thousands of intents, and the dates are few.
   // (asked each time: what stands under a space, and which mark gives a task, are read from Mench once the site is up)
-  const BEARS = me => `(p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = $1 AND m.type = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1', me.id)})))`;
-  // (in the words of the index links_dated, which holds the links whose value is a date, by their day)
+  const BEARS = me => `(p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = $1 AND m.type = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1', me.id)})))`;
+  // (in the words of the index active_links_dated, which holds the links whose value is a date, by their day)
   const DATED = `l.entity_out IS NULL AND l.intent_out IS NULL AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`;
   // Only tasks: `only` 'tasks' keeps the events that are tasks, the intents that reference @todo, as the calendar already
   // marks them. The link is @TaskCalendar under @tasks; its number is this count's upcoming.
@@ -54,7 +54,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   // mineOpen). The number and what opens behind it are one question. One is overdue as Tasks says it, once a rule calls it late
   // (apps/7949897.js): one that could start earlier and is due on no day is neither overdue nor still to come.
   const ONLY = ['tasks'];
-  const taskOf = (col, at) => `EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = ${col} AND t.entity_in = ${at} AND t.entity_out IS NULL AND t.intent_out IS NULL)`;
+  const taskOf = (col, at) => `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = ${col} AND t.entity_in = ${at} AND t.entity_out IS NULL AND t.intent_out IS NULL)`;
   // How many events the member has: all of them, those not yet over on their day, and those that are
   async function counts(site, me, today, only) {
     if (!me) return { all: 0, upcoming: 0, past: 0 };
@@ -63,8 +63,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     if (only && !todo) return { all: 0, upcoming: 0, past: 0 };
     const own = todo ? await mineOpen('p.id', '$1') : '';
     // (only tasks: the dated links are kept to those of tasks before they are grouped, which is most of what it costs)
-    const [c] = await q(`WITH d AS (SELECT l.intent_in AS id, max(left(l.value, 10)) AS last${todo ? ', max(left(l.value, 10)) FILTER (WHERE l.entity_in = $6) AS due' : ''} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.intent_in', '$5') : ''} GROUP BY l.intent_in)
-      SELECT count(*)::int AS all, count(*) FILTER (WHERE ${todo ? '(d.due >= $7 OR d.due IS NULL AND d.last >= $4)' : 'd.last >= $4'})::int AS upcoming, count(*) FILTER (WHERE ${todo ? 'd.due < $7' : 'd.last < $4'})::int AS past FROM d JOIN mench.intents p ON p.id = d.id
+    const [c] = await q(`WITH d AS (SELECT l.intent_in AS id, max(left(l.value, 10)) AS last${todo ? ', max(left(l.value, 10)) FILTER (WHERE l.entity_in = $6) AS due' : ''} FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.intent_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.intent_in', '$5') : ''} GROUP BY l.intent_in)
+      SELECT count(*)::int AS all, count(*) FILTER (WHERE ${todo ? '(d.due >= $7 OR d.due IS NULL AND d.last >= $4)' : 'd.last >= $4'})::int AS upcoming, count(*) FILTER (WHERE ${todo ? 'd.due < $7' : 'd.last < $4'})::int AS past FROM d JOIN mench.active_intents p ON p.id = d.id
       WHERE ${BEARS(me)}${own ? ' AND ' + own : ''}`, [me.id, MARKS(), LIMITS, dayOf(today), ...(todo ? [todo, duedate || 0, warns.lateBefore(dayOf(today))] : [])]);
     const e = events && !only ? await events.counts(me, dayOf(today)) : { all: 0, upcoming: 0 };
     return { all: c.all + e.all, upcoming: c.upcoming + e.upcoming, past: c.past + e.all - e.upcoming };
@@ -103,7 +103,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Say(Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second"));
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Say(Sx('SayACalendarReadsAtMostFourMonthsAtATime', "{A calendar} reads at most four months at a time"));
     const { todo = 0, duedate = 0, startafter = 0 } = await born.idsOf(q, ['todo', 'DueDate', 'StartAfter']), own = only ? await mineOpen('p.id', '$1') : '';
-    const plain = await q(`SELECT l.id, l.intent_in, l.value, l.entity_in AS field, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities u ON u.id = l.entity_in
+    const plain = await q(`SELECT l.id, l.intent_in, l.value, l.entity_in AS field, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.active_entities u ON u.id = l.entity_in
       WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS(me)}${only ? ' AND ' +
       taskOf('l.intent_in', '$6') : ''}${own ? ' AND ' + own : ''}`,
       [me.id, MARKS(), LIMITS, from, to, ...(only ? [todo || 0] : [])]);

@@ -17,7 +17,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), me
     assert.deepStrictEqual([...live, ...archived].sort((a, b) => a - b), all, 'every interaction is one of the two, and none is both');
     for (const [id, what] of [[fruit, 'an entity as it was written'], [again, 'its newest version'], [moved, 'a link'], [said, 'what an intent says now']]) assert.ok(live.includes(id), what);
     for (const [id, what] of [[pear, 'an earlier version'], [first, 'a link that was changed'], [gone, 'one that was removed'], [Number(removal.id), 'the removal itself'], [intent, 'what an intent said before']]) assert.ok(archived.includes(id), what);
-    const [n] = await q('SELECT (SELECT count(*) FROM mench.entities) + (SELECT count(*) FROM mench.intents) + (SELECT count(*) FROM mench.links) AS live'); assert.strictEqual(live.length, Number(n.live), 'as many as Stats counts');
+    const [n] = await q('SELECT (SELECT count(*) FROM mench.active_entities) + (SELECT count(*) FROM mench.active_intents) + (SELECT count(*) FROM mench.active_links) AS live'); assert.strictEqual(live.length, Number(n.live), 'as many as Stats counts');
     console.log('history: passed, on a scratch database too');
   } finally { await pool.end(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

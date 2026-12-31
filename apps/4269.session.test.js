@@ -11,8 +11,8 @@ function world({ field = 900, now = 1800000000000 } = {}) {
     if (/entity_in = c\.id|BORN|split_part/.test(sql)) return [['signedouteverywhere', field], ['logincookieexpirydays', 901]].filter(([h, id]) => id && args[0].includes('@' + h) ).map(([born, id]) => ({ born, id, live: true }));
     if (/SELECT value FROM/.test(sql)) return [{ value: '377' }];
     if (/mench\.append/.test(sql)) { const [domain, , , entity_in, entity_out, replaces] = args; w.links = w.links.filter(l => l.id !== replaces); w.links.push({ id: ++w.interactions, domain, entity_in, entity_out, time: new Date(w.now) }); return []; }
-    if (/FROM mench\.links l JOIN/.test(sql)) return w.links.filter(l => l.entity_in === args[0] && l.entity_out === args[1]).sort((a, b) => b.id - a.id);
-    if (/FROM mench\.entities/.test(sql)) return [7, 8].includes(Number(args[0])) ? [{ id: args[0], handle: 'M' + args[0], name: 'Member ' + args[0], cover: null }] : [];
+    if (/FROM mench\.active_links l JOIN/.test(sql)) return w.links.filter(l => l.entity_in === args[0] && l.entity_out === args[1]).sort((a, b) => b.id - a.id);
+    if (/FROM mench\.active_entities/.test(sql)) return [7, 8].includes(Number(args[0])) ? [{ id: args[0], handle: 'M' + args[0], name: 'Member ' + args[0], cover: null }] : [];
     return [];
   };
   require('../born').forget && require('../born').forget();

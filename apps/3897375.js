@@ -97,8 +97,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // whether a text names an entity anywhere, on a line of its own or among its words
   const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|+]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
   // a member: an entity placed under @ActiveMembers or under another of the states of @NotificationLevel (a member who snoozed their notifications is still one)
-  const MEMBER = `EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${INCLUDE} AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL
-    AND (a.entity_in = ${N(ACTIVE)} OR a.entity_in IN (SELECT n.entity_out FROM mench.links n WHERE n.entity_in = ${N(NOTIFY)} AND n.type = ${INCLUDE} AND n.intent_in IS NULL AND n.intent_out IS NULL)))`;
+  const MEMBER = `EXISTS (SELECT 1 FROM mench.active_links a WHERE a.type = ${INCLUDE} AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL
+    AND (a.entity_in = ${N(ACTIVE)} OR a.entity_in IN (SELECT n.entity_out FROM mench.active_links n WHERE n.entity_in = ${N(NOTIFY)} AND n.type = ${INCLUDE} AND n.intent_in IS NULL AND n.intent_out IS NULL)))`;
   const wordsOf = h => String(h).replace(/([a-z0-9])([A-Z])/g, '$1 $2');      // a hashtag read as words: DesignHomepage → Design Homepage
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
@@ -265,7 +265,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function choicesOf(run, stepIds, me, k) {
     const out = new Map();
     if (!stepIds.length) return out;
-    const rows = (await run(`SELECT n.intent_in, p.id, p.hashtag, p.body, p.creator, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.links n JOIN mench.intents p ON p.id = n.intent_out WHERE n.intent_in = ANY($1::bigint[]) AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL AND p.body IS NOT NULL ORDER BY ${listOrder.LEADS('n')}`, [stepIds.map(String), NEXT, LIMITS, me.id])).filter(r => may(r, me));
+    const rows = (await run(`SELECT n.intent_in, p.id, p.hashtag, p.body, p.creator, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.active_links n JOIN mench.active_intents p ON p.id = n.intent_out WHERE n.intent_in = ANY($1::bigint[]) AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL AND p.body IS NOT NULL ORDER BY ${listOrder.LEADS('n')}`, [stepIds.map(String), NEXT, LIMITS, me.id])).filter(r => may(r, me));
     const theirs = await asksOf(run, [...new Set(rows.map(r => String(r.id)))], k);
     for (const r of rows) {
       const list = out.get(String(r.intent_in)) || [], a = theirs.get(String(r.id));
@@ -280,9 +280,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function answersOf(run, taskIds, stepIds) {
     const out = new Map();
     if (!taskIds.length || !stepIds.length) return out;
-    for (const r of await run(`SELECT c.intent_out AS task, s.intent_out AS step, p.hashtag, p.creator, p.id FROM mench.links c
-        JOIN mench.links s ON s.intent_in = c.intent_in AND s.type = $4 AND s.entity_in IS NULL AND s.entity_out IS NULL
-        JOIN mench.intents p ON p.id = c.intent_in
+    for (const r of await run(`SELECT c.intent_out AS task, s.intent_out AS step, p.hashtag, p.creator, p.id FROM mench.active_links c
+        JOIN mench.active_links s ON s.intent_in = c.intent_in AND s.type = $4 AND s.entity_in IS NULL AND s.entity_out IS NULL
+        JOIN mench.active_intents p ON p.id = c.intent_in
       WHERE c.intent_out = ANY($1::bigint[]) AND c.type = ANY($3::bigint[]) AND c.entity_in IS NULL AND c.entity_out IS NULL AND s.intent_out = ANY($2::bigint[]) ORDER BY p.id`, [taskIds.map(String), stepIds.map(String), ANSWERS, NEXT]))
       out.set(String(r.task) + ':' + String(r.step), { comment: r.hashtag, by: N(r.creator), id: String(r.id) });
     return out;
@@ -316,9 +316,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
      ends every stretch running on it. A member has one stretch running at most. A stretch can also be written whole, by
      hand, and taken away again by whoever wrote it (or may delete any entity): its links are removed, then the entity itself. */
   const STRETCH = k => `p.id, p.handle, p.version, p.creator, t.intent_in AS task, s.value AS start, e.value AS "end"
-      FROM mench.links t JOIN mench.entities p ON p.id = t.entity_in
-      JOIN mench.links s ON s.type = ${INCLUDE} AND s.entity_in = ${N(k.time.from)} AND s.entity_out = p.id AND s.intent_in IS NULL AND s.intent_out IS NULL
-      LEFT JOIN mench.links e ON e.type = ${INCLUDE} AND e.entity_in = ${N(k.time.to)} AND e.entity_out = p.id AND e.intent_in IS NULL AND e.intent_out IS NULL
+      FROM mench.active_links t JOIN mench.active_entities p ON p.id = t.entity_in
+      JOIN mench.active_links s ON s.type = ${INCLUDE} AND s.entity_in = ${N(k.time.from)} AND s.entity_out = p.id AND s.intent_in IS NULL AND s.intent_out IS NULL
+      LEFT JOIN mench.active_links e ON e.type = ${INCLUDE} AND e.entity_in = ${N(k.time.to)} AND e.entity_out = p.id AND e.intent_in IS NULL AND e.intent_out IS NULL
       WHERE ${onList('t', N(k.time.link))} AND t.intent_in IS NOT NULL AND t.intent_out IS NULL`;
   const secondsOf = (start, end) => { const a = Date.parse(start), b = end ? Date.parse(end) : NaN; return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 1000); };
   // every stretch on these tasks, oldest first
@@ -348,9 +348,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function mineOpen(col, who) {
     const k = await ids(); if (!k) return '';
     const closed = STATES.filter(isClosed).map(s => N(k.state[s]));
-    return `EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${col} AND ga.type = ANY('{${given.TYPES().map(N).join(',')}}'::bigint[]) AND ga.entity_in = ${who} AND ga.entity_out IS NULL AND ga.intent_out IS NULL)
-      AND coalesce((SELECT ts.entity_out FROM mench.links ts WHERE ts.intent_out = ${col} AND ts.intent_in = ${col} AND ts.type = ${LISTED} AND ts.entity_out = ANY(${`'{${k.stateIds.map(N).join(',')}}'::bigint[]`}) ORDER BY ts.id DESC LIMIT 1) <> ALL('{${closed.join(',')}}'::bigint[]), true)
-      ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.links tr WHERE ${onList('tr', N(k.archive))} AND tr.intent_out = ${col} AND tr.intent_in = ${col})` : ''}`;
+    return `EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${col} AND ga.type = ANY('{${given.TYPES().map(N).join(',')}}'::bigint[]) AND ga.entity_in = ${who} AND ga.entity_out IS NULL AND ga.intent_out IS NULL)
+      AND coalesce((SELECT ts.entity_out FROM mench.active_links ts WHERE ts.intent_out = ${col} AND ts.intent_in = ${col} AND ts.type = ${LISTED} AND ts.entity_out = ANY(${`'{${k.stateIds.map(N).join(',')}}'::bigint[]`}) ORDER BY ts.id DESC LIMIT 1) <> ALL('{${closed.join(',')}}'::bigint[]), true)
+      ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.active_links tr WHERE ${onList('tr', N(k.archive))} AND tr.intent_out = ${col} AND tr.intent_in = ${col})` : ''}`;
   }
   // What each of these may do with a task, from how they stand with it (rightsOf, at the foot of this file):
   //   state   set its state, go through its steps: the people it is given to, and whoever runs its space
@@ -444,12 +444,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k) return { preparing: true };
     const known = await theirSpaces(q, me), theirs = [...known.values()].filter(theirsOf).map(w => w.id);
-    const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2', me.id)} AS granted FROM mench.intents p
-      WHERE p.id IN (SELECT t.intent_in FROM mench.links t WHERE t.entity_in = $1 AND t.intent_in IS NOT NULL AND t.entity_out IS NULL AND t.intent_out IS NULL)
-        AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND (r.entity_in = $2 OR r.entity_in = ANY($4::bigint[])) AND r.entity_out IS NULL AND r.intent_out IS NULL)
-          ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.links a WHERE ${onList('a', N(k.archive))} AND a.intent_out = p.id AND a.intent_in = p.id AND a.entity_in = $2)` : ''})      -- or a task they archived themselves
-        ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
-          AND EXISTS (SELECT 1 FROM mench.links n WHERE n.type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : ''}
+    const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2', me.id)} AS granted FROM mench.active_intents p
+      WHERE p.id IN (SELECT t.intent_in FROM mench.active_links t WHERE t.entity_in = $1 AND t.intent_in IS NOT NULL AND t.entity_out IS NULL AND t.intent_out IS NULL)
+        AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND (r.entity_in = $2 OR r.entity_in = ANY($4::bigint[])) AND r.entity_out IS NULL AND r.intent_out IS NULL)
+          ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.active_links a WHERE ${onList('a', N(k.archive))} AND a.intent_out = p.id AND a.intent_in = p.id AND a.entity_in = $2)` : ''})      -- or a task they archived themselves
+        ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
+          AND EXISTS (SELECT 1 FROM mench.active_links n WHERE n.type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : ''}
       ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]);
     const kept = rows.slice(0, MAY.listed).filter(r => may(r, me)), tasks = await describe(kept, me, k, known);
     // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
@@ -476,9 +476,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k || !me || !entities.length) return [];
     const known = await theirSpaces(q, me);
-    const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.intents p
-      WHERE p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)${only ? ' AND lower(p.hashtag) = lower($5)' : ''}
+    const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.active_intents p
+      WHERE p.id IN (SELECT r.intent_in FROM mench.active_links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)${only ? ' AND lower(p.hashtag) = lower($5)' : ''}
         AND (p.creator = $4 OR (${isOpen('$3')}) OR ${GRANTED('p', '$4', me.id)})
       ORDER BY p.id DESC LIMIT ${Math.max(1, Math.min(200, N(most) || 60))}`, [entities.map(N), k.todo, LIMITS, me.id, ...(only ? [tag(only)] : [])]);
     return describe(rows.filter(r => may(r, me)), me, k, known);
@@ -494,11 +494,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k || !me) return { tasks: [], hidden: [] };
     const R = [...new Set(refs.map(N).filter(Boolean))], G = [...new Set(near.map(N).filter(Boolean))], dayRe = /^\d{4}-\d{2}-\d{2}$/;
-    const pick = `SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.intents p
-      WHERE p.body IS NOT NULL AND p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)`;
+    const pick = `SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.active_intents p
+      WHERE p.body IS NOT NULL AND p.id IN (SELECT r.intent_in FROM mench.active_links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)`;
     const byRef = R.length ? await q(pick + ` ORDER BY p.id DESC LIMIT 3000`, [R, k.todo, LIMITS, me.id]) : [];
-    const byDay = G.length && dayRe.test(from) && dayRe.test(to) ? await q(pick + ` AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = $5 AND d.entity_out IS NULL AND d.intent_out IS NULL AND left(trim(d.value), 10) BETWEEN $6 AND $7)
+    const byDay = G.length && dayRe.test(from) && dayRe.test(to) ? await q(pick + ` AND EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = p.id AND d.entity_in = $5 AND d.entity_out IS NULL AND d.intent_out IS NULL AND left(trim(d.value), 10) BETWEEN $6 AND $7)
       ORDER BY p.id DESC LIMIT 2000`, [G, k.todo, LIMITS, me.id, k.due, from, to]) : [];
     const rows = [...new Map([...byRef, ...byDay].map(r => [String(r.id), r])).values()];
     if (!rows.length) return { tasks: [], hidden: [] };
@@ -588,10 +588,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     const own = states.get(String(row.id) + ':' + String(row.id));
     // the tasks it is a step of: every task that leads straight to it and that this member may open
-    const ups = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.type = :ext AND l.intent_out = :row AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = :todo AND d.entity_out IS NULL AND d.intent_out IS NULL)', given: { ext: NEXT, row: row.id, todo: k.todo, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 20);
+    const ups = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.type = :ext AND l.intent_out = :row AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = p.id AND d.entity_in = :todo AND d.entity_out IS NULL AND d.intent_out IS NULL)', given: { ext: NEXT, row: row.id, todo: k.todo, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 20);
     const parents = (await present(ups.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title }));
     // the comments: every intent that answers it and that this member may open, oldest first
-    const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.intent_out = :row AND l.type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL)', given: { row: row.id, answers: ANSWERS, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 300);
+    const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.intent_out = :row AND l.type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL)', given: { row: row.id, answers: ANSWERS, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 300);
     const comments = (await present(ans.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, author: c.author, time: c.time }));
     // the time spent on it, stretch by stretch, the newest first
     const stretches = await stretchesOf(q, k, [row.id]);
@@ -671,7 +671,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const above = async T => {
       const out = [], met = new Set([T]);
       for (let front = [T], d = 0; front.length && d < 12 && met.size < 300; d++) {
-        const ups = await mench.links(run, { with: { p: 'intent_in' }, type: NEXT, intent_out: front, entity_in: mench.NONE, entity_out: mench.NONE, given: { todo: k.todo, x: k.perStart || 0 } }, 'DISTINCT p.id, p.creator, EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL) AS todo, EXISTS (SELECT 1 FROM mench.links v WHERE v.intent_in = p.id AND v.entity_in = :x AND v.entity_out IS NULL AND v.intent_out IS NULL) AS per', '', 300);
+        const ups = await mench.links(run, { with: { p: 'intent_in' }, type: NEXT, intent_out: front, entity_in: mench.NONE, entity_out: mench.NONE, given: { todo: k.todo, x: k.perStart || 0 } }, 'DISTINCT p.id, p.creator, EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL) AS todo, EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = p.id AND v.entity_in = :x AND v.entity_out IS NULL AND v.intent_out IS NULL) AS per', '', 300);
         front = [];
         for (const p of ups) {
           const id = String(p.id); if (met.has(id)) continue; met.add(id);
@@ -967,7 +967,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const files = [...new Set((Array.isArray(body.files) ? body.files : []).slice(0, 40).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))];
     if (a.inputs.includes('file')) {
       const need = Math.max(a.required ? 1 : 0, a.min || 0);
-      const real = asSent(files, files.length ? await q(`SELECT u.handle FROM mench.entities u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE()}` : ''), [files.map(h => h.toLowerCase())]) : []);
+      const real = asSent(files, files.length ? await q(`SELECT u.handle FROM mench.active_entities u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE()}` : ''), [files.map(h => h.toLowerCase())]) : []);
       if (real.length < files.length) throw new Say(Sx('SayOneOfThosePhotosIsNotOnMenchAnyMoreAddItAgai4oac', "One of those photos is not on {Mench} any more. Add it again"));
       if (real.length < need) throw new Say(need === 1 ? Sx('SayThisStepAsksForAPhotoOrAVideo', "This {step} asks for a photo or a video") : Sx('SayThisStepAsksForAtLeastPhotosOrVideosSoFar3vs3', "This {step} asks for at least {} photos or videos: {} so far", need, real.length));
       files.length = 0; files.push(...real);
@@ -1166,7 +1166,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k) return false;
     if ((await mench.links(run, { intent_in: intent.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) return (await standing(run, me, intent, k)).may.edit;
-    return any && (await mench.links(run, { intent_in: intent.id, type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links g WHERE g.type = :include AND g.entity_in = ANY(:x::bigint[]) AND g.entity_out = :creator AND g.intent_in IS NULL AND g.intent_out IS NULL)', given: { include: INCLUDE, x: await members(), creator: intent.creator } }, '1', '', 1)).length > 0;
+    return any && (await mench.links(run, { intent_in: intent.id, type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links g WHERE g.type = :include AND g.entity_in = ANY(:x::bigint[]) AND g.entity_out = :creator AND g.intent_in IS NULL AND g.intent_out IS NULL)', given: { include: INCLUDE, x: await members(), creator: intent.creator } }, '1', '', 1)).length > 0;
   }
   //   And whoever changes it, who the task is given to stays as it is unless its creator makes the change, or whoever runs its space (or it was given to nobody).
   async function guardEdit(run, { me, intent, before, want }) {
@@ -1271,7 +1271,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   // the stretch a change is of, for whoever may make it
   async function stretchFor(run, me, k, entry) {
-    const [x] = await run(`SELECT ${STRETCH(k)} AND lower(p.handle) = lower($1) AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = ${INCLUDE} AND g.entity_in = $2 AND g.entity_out = p.id AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [handleOf(entry), k.time.list]);
+    const [x] = await run(`SELECT ${STRETCH(k)} AND lower(p.handle) = lower($1) AND EXISTS (SELECT 1 FROM mench.active_links g WHERE g.type = ${INCLUDE} AND g.entity_in = $2 AND g.entity_out = p.id AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [handleOf(entry), k.time.list]);
     if (!x) throw new Say(Sx('SayThatEntryIsAlreadyGone', "That entry is already gone"));
     if (N(x.creator) !== me.id && !may$(me, 'MayRemoveEntities')) { const [task] = await mench.intents(run, { id: x.task }, 'id, hashtag, creator'); if (!task || !(await standing(run, me, task, k)).leads) throw new Refuse(Sx('SayOnlyWhoeverTrackedThisTimeAndWhoeverRunsTheS75kj', "Only whoever tracked this time, and whoever runs the {space} of its {task}, change it")); }
     return x;

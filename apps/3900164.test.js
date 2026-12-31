@@ -46,10 +46,10 @@ function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {
     if (Array.isArray(args[0]) && String(args[0][0]).startsWith('@')) return args[0].map(h => ({ born: h.slice(1), id: born.get(h) || (born.set(h, 1000 + born.size), born.get(h)), live: true }));
     if (/ARRAY\(SELECT k\.num/.test(sql)) return args[3] === P[by] && !/<>/.test(sql.split('c.creator')[3] || '') ? [{ id: 800, handle: 'GuestyNorth', name: 'Guesty North', cover: '', creator: P[by], pms: 700, site: 90, company: T[of[0]] || P[by], companies: of.length ? of.map(h => T[h]) : [P[by]] }] : [];
     if (/^SELECT l\.entity_in AS list/.test(sql)) return [{ list: args[0][0], id: 700, handle: 'Hostaway', born: 'hostaway', name: 'Hostaway', cover: '' }];
-    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: 'PMSApps', born: 'pmsapps', name: 'PMS' }];
-    if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return named.filter(u => args[0].includes(u.id));
-    if (/^SELECT id, num FROM mench\.links/.test(sql)) return (of.length ? of.map(h => T[h]) : [P[by]]).map(num => ({ id: 8000 + num, num }));
-    if (/^SELECT id FROM mench\.links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2 AND l\.type/.test(sql)) return [{ id: 8100 + args[0] }];
+    if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: 'PMSApps', born: 'pmsapps', name: 'PMS' }];
+    if (/FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return named.filter(u => args[0].includes(u.id));
+    if (/^SELECT id, num FROM mench\.active_links/.test(sql)) return (of.length ? of.map(h => T[h]) : [P[by]]).map(num => ({ id: 8000 + num, num }));
+    if (/^SELECT id FROM mench\.active_links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2 AND l\.type/.test(sql)) return [{ id: 8100 + args[0] }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
   const a = require('./3900164')({ pool, q: run, pub: { Say, Refuse, INCLUDE: 4230, REMOVAL: 44395 }, asks: async me => me.id === 99, home: 1 });

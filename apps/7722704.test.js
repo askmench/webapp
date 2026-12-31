@@ -75,9 +75,9 @@ function unzip(buf) {
   let next = 100;
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => String(l.id) === String(c.replaces)), 1); else links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;
-    if (/FROM mench\.links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ id: l.id, value: l.value, time: l.time, member: l.entity_out }));
-    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
-    if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
+    if (/FROM mench\.active_links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ id: l.id, value: l.value, time: l.time, member: l.entity_out }));
+    if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
+    if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
     throw new Error('not in this test: ' + sql.slice(0, 60));
   };
   class Say extends Error {}

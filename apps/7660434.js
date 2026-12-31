@@ -104,7 +104,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   const formId = async () => (await known()).form;
 
   // the intents that ask for a signature: the ones that reference the form
-  const ASKS = (alias, form) => `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = ${alias}.id AND s.type = ${MENTION} AND s.entity_in = ${N(form)} AND s.intent_out IS NULL)`;
+  const ASKS = (alias, form) => `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = ${alias}.id AND s.type = ${MENTION} AND s.entity_in = ${N(form)} AND s.intent_out IS NULL)`;
   // the signatures that stand on an intent: each member's latest Next there that carries a name
   const SIGNED = `l.type = ${WENT} AND l.entity_in IS NOT NULL AND l.value IS NOT NULL AND l.value <> '' AND left(l.value, 1) <> E'\\u2063'`;      // (words, and never the random value of a link with none)
   const lineOf = r => { const s = parse(r.value); return { id: String(r.id), uid: String(r.entity_in), by: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at }; };
@@ -131,8 +131,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // The agreements that name this member, written by somebody else, which they have not signed: [{ intent, at }]
   async function waiting(me) {
     const k = await known(); if (!k.form || !me || !me.id) return [];
-    return (await q(`SELECT p.id AS intent, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS at FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in WHERE s.entity_in = $2 AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.body IS NOT NULL AND p.creator <> $1
-      AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = $1 AND w.entity_out IS NULL AND w.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED}) ORDER BY p.id DESC LIMIT 20`, [me.id, k.form])).map(r => ({ intent: N(r.intent), at: new Date(r.at).getTime() }));
+    return (await q(`SELECT p.id AS intent, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS at FROM mench.active_links s JOIN mench.active_intents p ON p.id = s.intent_in WHERE s.entity_in = $2 AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.body IS NOT NULL AND p.creator <> $1
+      AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = $1 AND w.entity_out IS NULL AND w.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED}) ORDER BY p.id DESC LIMIT 20`, [me.id, k.form])).map(r => ({ intent: N(r.intent), at: new Date(r.at).getTime() }));
   }
 
   // A member's Agreements. `tab` is collected (the intents they wrote or administer, with their signatures) or signed (what
@@ -142,9 +142,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     const want = String(tab || '').toLowerCase() === 'signed' ? 'signed' : 'collected', every = !!all && admin;
     if (!k.form) return { ok: true, tab: want, tabs: [{ key: 'collected', n: 0 }, { key: 'signed', n: 0 }], rows: [], more: null, total: 0, admin };
     // the intents this member manages: the ones they wrote, and the ones that grant them the intent (then asked one by one)
-    const MINE = `(p.creator = $1 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.type = ${GRANT} AND g.entity_in = $1 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
+    const MINE = `(p.creator = $1 OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.type = ${GRANT} AND g.entity_in = $1 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
     const mineIds = async () => {
-      const rows = await q(`SELECT p.id, p.creator, p.hashtag FROM mench.intents p WHERE p.body IS NOT NULL AND ${ASKS('p', k.form)} AND ${MINE} ORDER BY p.id DESC LIMIT 2000`, [me.id]), keep = [];
+      const rows = await q(`SELECT p.id, p.creator, p.hashtag FROM mench.active_intents p WHERE p.body IS NOT NULL AND ${ASKS('p', k.form)} AND ${MINE} ORDER BY p.id DESC LIMIT 2000`, [me.id]), keep = [];
       for (const p of rows) if (N(p.creator) === me.id || admin || await manages(me, p)) keep.push(String(p.id));
       return keep;
     };
@@ -165,7 +165,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     }
     const signed = await q(`SELECT * FROM (SELECT DISTINCT ON (l.intent_in) l.id, l.value, p.id AS pid, p.hashtag, ${TITLE('p.body', me)} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at, (SELECT c.time FROM mench.interactions c WHERE c.id = p.version) AS changed,
         a.handle, a.name AS uname, a.cover, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted, p.creator
-        FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities a ON a.id = p.creator WHERE l.entity_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)} ORDER BY l.intent_in, l.id DESC) x
+        FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.active_entities a ON a.id = p.creator WHERE l.entity_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)} ORDER BY l.intent_in, l.id DESC) x
       WHERE ($3::bigint = 0 OR x.id < $3) ORDER BY x.id DESC LIMIT $4`, [me.id, LIMITS, from, most + 1]);
     const page = await pub.titled(q, signed.slice(0, most)), keptMine = drive() ? await drive().keptAt('agreements', page.map(r => r.pid), [me.id]) : new Map();
     rows = page.filter(r => isSigned(r.value)).map(r => { const s = parse(r.value), reads = r.open || r.granted || N(r.creator) === me.id || may(me, 'MayOpenLimitedIntents');
@@ -181,9 +181,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // among their intents too.
   async function folder(me, { from = 0, most = 0 } = {}) {
     const k = await known(); if (!k.form || !me) return { n: 0, own: 0, rows: [] };
-    const OWN_SIGN = `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED})`;
-    const NAMES = `(EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.entity_in = $1 AND a.type = ANY('{${MENTION},${GRANT},${INCLUDES_ANY},${INCLUDES_ALL}}'::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL) AND ((${IS_OPEN}) OR ${GRANTED('p', me.id)}))`;
-    const FROM = `FROM mench.intents p WHERE p.body IS NOT NULL AND p.id IN (SELECT s.intent_in FROM mench.links s WHERE s.entity_in = ${N(k.form)} AND s.type = ${MENTION} AND s.intent_in IS NOT NULL AND s.intent_out IS NULL) AND (p.creator = $1 OR ${OWN_SIGN} OR ${NAMES})`;
+    const OWN_SIGN = `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED})`;
+    const NAMES = `(EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = $1 AND a.type = ANY('{${MENTION},${GRANT},${INCLUDES_ANY},${INCLUDES_ALL}}'::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL) AND ((${IS_OPEN}) OR ${GRANTED('p', me.id)}))`;
+    const FROM = `FROM mench.active_intents p WHERE p.body IS NOT NULL AND p.id IN (SELECT s.intent_in FROM mench.active_links s WHERE s.entity_in = ${N(k.form)} AND s.type = ${MENTION} AND s.intent_in IS NOT NULL AND s.intent_out IS NULL) AND (p.creator = $1 OR ${OWN_SIGN} OR ${NAMES})`;
     const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${FROM}`, [me.id, LIMITS]);
     if (!most || !c.n) return { n: c.n, own: c.own, rows: [] };
     const rows = await pub.titled(q, await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body', me)} AS title, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at ${FROM} AND ($3::bigint = 0 OR p.id < $3) ORDER BY p.id DESC LIMIT $4`, [me.id, LIMITS, N(from) || 0, most]));
@@ -210,7 +210,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   async function settle(site, me) {
     const k = await known(), d = drive(), dk = d ? await d.known() : null, app = dk ? dk.byKey.get('agreements') : null;
     if (!k.form || !app || !dk.list || !me) return 0;
-    const waiting = await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, 'p.body': mench.SOME, if: `${SIGNED} AND ${ASKS('p', k.form)} AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE ${onList('s', ':list')} AND s.entity_in = :me AND s.intent_in = p.id AND s.num = :app AND s.intent_out IS NULL)`, given: { list: dk.list, me: me.id, app: app.id } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 12);
+    const waiting = await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, 'p.body': mench.SOME, if: `${SIGNED} AND ${ASKS('p', k.form)} AND NOT EXISTS (SELECT 1 FROM mench.active_links s WHERE ${onList('s', ':list')} AND s.entity_in = :me AND s.intent_in = p.id AND s.num = :app AND s.intent_out IS NULL)`, given: { list: dk.list, me: me.id, app: app.id } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 12);
     let made = 0;
     for (const p of waiting) { const st = await standing(site, me.id, p.hashtag); if (st.complete) made += await d.keep(site, me.id, p.id, 'agreements'); }
     return made;

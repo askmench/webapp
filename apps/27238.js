@@ -31,7 +31,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   async function loginAsList(me, text) {
     await loginAsMay(me);
     const held = await ideationIds(), words = String(text || '').trim().replace(/^@/, '').toLowerCase().slice(0, 80);
-    const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.entities u JOIN mench.links c ON c.entity_out = u.id AND c.entity_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL`;
+    const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.active_entities u JOIN mench.active_links c ON c.entity_out = u.id AND c.entity_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL`;
     const all = await q(members, [[EMAIL, PHONE]]), may = []; for (const u of all) if (Number(u.id) !== me.id && !held.has(Number(u.id)) && !ADMINS.has(Number(u.id)) && !(await powers(me, Number(u.id)))) may.push(u);
     const fit = words ? may.filter(u => (u.handle + ' ' + (u.name || '')).toLowerCase().includes(words)) : may;
     fit.sort((a, b) => listOrder.names(String(a.name || a.handle), String(b.name || b.handle)));
@@ -40,7 +40,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   async function loginAs(site, me, body) {
     await loginAsMay(me);
     const ref = String(body.entity ?? '').trim().replace(/^@/, '');
-    const [u] = !ref ? [] : await q(/^\d{1,18}$/.test(ref) ? `SELECT id, handle FROM mench.entities WHERE id = $1` : `SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [ref]);
+    const [u] = !ref ? [] : await q(/^\d{1,18}$/.test(ref) ? `SELECT id, handle FROM mench.active_entities WHERE id = $1` : `SELECT id, handle FROM mench.active_entities WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [ref]);
     if (!u) throw new pub.Say(Sx('SayThereIsNoSuchMember', "There is no such {member}"));
     const id = Number(u.id);
     if (id === me.id) throw new pub.Say(Sx('SayThatIsYouAlready', "That is you already"));

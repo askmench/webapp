@@ -20,14 +20,14 @@ const refused = (run, says) => assert.rejects(run, e => e instanceof PmsError &&
 
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 2, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, U = {}; let last = 9000000; class Say extends Error {} class Refuse extends Error {}
-  const link = async (type, c, by = U.Ann) => q(`INSERT INTO mench.links(id, type, creator, entity_in, entity_out, value) VALUES ($1, $2, $3, $4, $5, $6)`, [++last, type, by, c.ui, c.uo, c.v ?? null]);
+  const link = async (type, c, by = U.Ann) => q(`INSERT INTO mench.active_links(id, type, creator, entity_in, entity_out, value) VALUES ($1, $2, $3, $4, $5, $6)`, [++last, type, by, c.ui, c.uo, c.v ?? null]);
   const entity = async (h, name = h, by = 'Ann') => (U[h] = N((await q(`SELECT mench.append(12274, $1, 12274, p_value => $2) AS id`, [U[by] || 12274, '@' + h + '\n\n' + name]))[0].id));
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget(); require('../memory').forget && require('../memory').forget();
     for (const [h, name, by] of [['Ann', 'Ann Lee'], ['Dan', 'Dan Martell'], ['Dana', 'Dana Roy'], ['Eve', 'Eve Stranger'], ['Workspaces'], ['SubTeam'], ['Active'], ['Hosts', 'Superhost'], ['Elsewhere', 'Elsewhere', 'Eve'], ['DueDate', 'Due Date'], ['Loops'], ['Skill', 'Skills'], ['Tasks'], ['Turnover', 'Turnover Manager']]) await entity(h, name, by);
     for (const h of ['Ann', 'Dan', 'Dana', 'Eve']) await link(ID.INCLUDE, { ui: U.Active, uo: U[h] }, U[h]); for (const [h, by] of [['Hosts', 'Ann'], ['Elsewhere', 'Eve']]) await link(ID.INCLUDE, { ui: U.Workspaces, uo: U[h] }, U[by]);
     for (const [h, v] of [['Ann', 'admin'], ['Dan', 'member'], ['Dana', 'member']]) await link(ID.INCLUDE, { ui: U.Hosts, uo: U[h], v }); await link(ID.INCLUDE, { ui: U.Elsewhere, uo: U.Eve, v: 'admin' }, U.Eve);
-    await q(`INSERT INTO mench.intents(id, version, creator, hashtag, body) VALUES (8000001, 8000001, $1, 'FindGaps', 'Find gaps')`, [U.Ann]);
+    await q(`INSERT INTO mench.active_intents(id, version, creator, hashtag, body) VALUES (8000001, 8000001, $1, 'FindGaps', 'Find gaps')`, [U.Ann]);
     spaces.use({ q, idsOf: born.idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => '1' });
     const me = { id: U.Ann, handle: 'Ann', name: 'Ann Lee' }, site = { id: 2738 }, agent = { id: U.Turnover, handle: 'Turnover', name: 'Turnover Manager', store: true }, calls = [], door = name => async (s, who, body) => { calls.push([name, who.id, body]); if (body.task === 'Shut') throw new Refuse('Only whoever runs it may'); if (name === 'state' && body.state === 'Cancelled') return { ok: false, error: 'It has steps' }; return name === 'lead' ? { lead: 'LeadOne', made: body.values.name !== 'Known' } : { hashtag: 'Made' }; };
     const acts = doing({ q, Say, Refuse, doors: Object.fromEntries(['task', 'state', 'assign', 'edit', 'comment', 'message', 'lead', 'publish'].map(k => [k, door(k)])), names: async (...b) => Object.fromEntries(b.map(h => [h.toLowerCase(), h === 'Skill' ? 'Skills' : h])),

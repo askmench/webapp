@@ -1,9 +1,9 @@
 // Names that follow a rename
 //
 // How a reference is kept. An intent written through the engine (publish.js) stores each reference as an id, @123 or #456,
-// in its body on the interaction and in mench.intents, and the name is put back whenever the intent is shown: a rename needs nothing
+// in its body on the interaction and in mench.active_intents, and the name is put back whenever the intent is shown: a rename needs nothing
 // there. The cache tables follow a rename in the same transaction (mench.project writes the new handle or hashtag into
-// mench.entities or mench.intents). What does not follow by itself is a name kept as text:
+// mench.active_entities or mench.active_intents). What does not follow by itself is a name kept as text:
 //   - an intent written by other code, or brought in from the earlier platform, that names an entity or an intent by its name;
 //   - an entity's description (bio), where names are kept as written, since everything that shows a description shows it
 //     as it is.
@@ -86,8 +86,8 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
   // What would be written, for the texts that name by text (`names`: only these names, or every one): nothing is written here
   async function plan(names = null) {
     const only = names && names.length ? `(^|[[:space:](\\[{"'])[-+!?:;.,|=_~^*]?(${names.map(k => esc(k[0]) + esc(k.slice(1))).join('|')})([^A-Za-z0-9]|$)` : null;
-    const intents = await q(`SELECT id, version, hashtag, body FROM mench.intents WHERE body ~ $1 ${only ? 'AND body ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
-    const bios = await q(`SELECT id, version, handle, name, cover, bio FROM mench.entities WHERE bio ~ $1 ${only ? 'AND bio ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
+    const intents = await q(`SELECT id, version, hashtag, body FROM mench.active_intents WHERE body ~ $1 ${only ? 'AND body ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
+    const bios = await q(`SELECT id, version, handle, name, cover, bio FROM mench.active_entities WHERE bio ~ $1 ${only ? 'AND bio ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
     const want = names && names.length ? new Set(names.map(k => k.toLowerCase())) : null;
     const keys = [...new Set([...intents.map(p => p.body), ...bios.map(u => u.bio)].flatMap(namesIn))].filter(k => !want || want.has(k));
     const held = await holders(keys);

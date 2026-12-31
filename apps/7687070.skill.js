@@ -60,8 +60,8 @@ const reads = ({ q, ids, pub }) => {
   /** every skill that says how people are paid, the newest first: [{ id, version, by, hashtag, title, spaces, freq, pay, anchor }] */
   async function all() {
     const k = await ids(), choices = FREQS.map(f => k[f[1]]).filter(Boolean); if (!k.Skill || !choices.length) return [];
-    const rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = ANY(:choices::bigint[]) AND a.type = ${MENTION} AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL)
-      AND EXISTS (SELECT 1 FROM mench.links b WHERE b.intent_in = p.id AND b.entity_in = :skill AND b.entity_out IS NULL AND b.intent_out IS NULL)`, given: { choices, skill: k.Skill } }, `p.id, p.version, p.hashtag, c.creator AS hand, ${pub.TITLE_PLAIN('p.body')} AS title`, 'p.id DESC');
+    const rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = ANY(:choices::bigint[]) AND a.type = ${MENTION} AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL)
+      AND EXISTS (SELECT 1 FROM mench.active_links b WHERE b.intent_in = p.id AND b.entity_in = :skill AND b.entity_out IS NULL AND b.intent_out IS NULL)`, given: { choices, skill: k.Skill } }, `p.id, p.version, p.hashtag, c.creator AS hand, ${pub.TITLE_PLAIN('p.body')} AS title`, 'p.id DESC');
     if (!rows.length) return []; await pub.titled(q, rows);
     const says = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), by: N(r.hand), hashtag: r.hashtag, title: r.title || '#' + r.hashtag, spaces: /** @type {number[]} */ ([]), freq: '', pay: /** @type {number[]} */ ([]), days: '', anchor: '' }]));
     for (const l of await mench.links(q, { intent_in: [...says.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.type, l.entity_in, l.value', 'l.id')) {

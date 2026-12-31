@@ -91,8 +91,8 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", tag));
     const path = scope === 'chat' ? await ai.pathUp(N(p.id)) : [N(p.id)], root = path[path.length - 1], order = [root], seen = new Set(order);
     if (scope !== 'intent') for (let i = 0; i < order.length && order.length < MOST.intents; i++) {
-      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
-        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
+      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.active_links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
+        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.active_links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.intents) { seen.add(id); order.push(id); } }
     }
     const rows = await mench.intents(q, { with: { u: 'creator' }, id: order }, `p.id, p.hashtag, p.body, p.creator, coalesce(nullif(u.name, ''), u.handle) AS name`), by = new Map(rows.map(r => [N(r.id), r]));
@@ -222,7 +222,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   }
   // The copies a member shared, the newest first
   async function mine(me, k, only = 0) {
-    const rows = await mench.links(q, { with: { p: 'intent_out' }, type: LISTED, entity_out: k.copies, entity_in: me.id, creator: me.id, 'p.creator': me.id, intent_in: mench.NONE, if: '(:only = 0 OR p.id = :only)', given: { only } }, 'l.id AS link, l.value, l.num, p.id, p.hashtag, p.body, p.creator, (SELECT o.hashtag FROM mench.intents o WHERE o.id = l.num) AS origin', 'l.id DESC', MOST.list);
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, type: LISTED, entity_out: k.copies, entity_in: me.id, creator: me.id, 'p.creator': me.id, intent_in: mench.NONE, if: '(:only = 0 OR p.id = :only)', given: { only } }, 'l.id AS link, l.value, l.num, p.id, p.hashtag, p.body, p.creator, (SELECT o.hashtag FROM mench.active_intents o WHERE o.id = l.num) AS origin', 'l.id DESC', MOST.list);
     const lim = await limitsOf(rows.map(r => N(r.id))), all = [...new Set([...lim.values()].flat())].filter(u => u && u !== me.id);
     const names = new Map(all.length ? (await mench.entities(q, { id: all }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(r => [N(r.id), r.name]) : []), out = [];
     for (const r of rows) { const v = valueRead(r.value); if (!v) continue; const words = await ai.readAs(r, me);

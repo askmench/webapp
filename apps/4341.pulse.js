@@ -26,7 +26,7 @@ const ASK = `SELECT tip.last,
       WHERE c.id > $1::bigint AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.type <> ALL($2::bigint[]) AND (c.entity_in IS NOT NULL OR v.id IS NOT NULL)
       ORDER BY c.id LIMIT ${MOST + 1}) n) AS about,
     (SELECT json_agg(DISTINCT w.member) FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.creator), (c.entity_in), (c.entity_out), (v.creator), (v.entity_in), (v.entity_out),
-        ((SELECT p.creator FROM mench.intents p WHERE p.id = coalesce(c.intent_in, v.intent_in))), ((SELECT p.creator FROM mench.intents p WHERE p.id = coalesce(c.intent_out, v.intent_out)))) w(member)
+        ((SELECT p.creator FROM mench.active_intents p WHERE p.id = coalesce(c.intent_in, v.intent_in))), ((SELECT p.creator FROM mench.active_intents p WHERE p.id = coalesce(c.intent_out, v.intent_out)))) w(member)
       WHERE c.id > $1::bigint AND w.member = ANY($3::bigint[]) AND c.type <> ALL($2::bigint[]) AND c.type <> ${SEEN_INTENT}) AS whose
   FROM (SELECT id AS last FROM mench.interactions ORDER BY id DESC LIMIT 1) tip`;
 

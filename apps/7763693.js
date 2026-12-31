@@ -134,8 +134,8 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   async function claims(host = '') {
     const k = await ids(); if (!k.waiting) return [];
     return (await q(`SELECT l.id, l.entity_out AS site, l.creator, lower(l.value) AS host, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator AS owner,
-        EXISTS (SELECT 1 FROM mench.links p WHERE p.entity_in = $3 AND p.entity_out = l.entity_out AND p.type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
-      FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
+        EXISTS (SELECT 1 FROM mench.active_links p WHERE p.entity_in = $3 AND p.entity_out = l.entity_out AND p.type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
+      FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
       .map(r => ({ id: N(r.id), site: N(r.site), creator: N(r.creator), owner: N(r.owner), host: r.host, since: r.since, handle: r.handle, name: r.name, cover: r.cover, proof: r.proof }));
   }
   // The sites Mench gives a domain, each with whose it is: a list of their hosts, one by one
@@ -223,8 +223,8 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     await email(id, subject, lines.join('\n\n')).catch(e => log('member ' + id + ' was not emailed: ' + e.message));
   }
   // The task that whoever runs every space was given for a site (the newest one that names both the list and the site)
-  const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.links a JOIN mench.links b ON b.intent_in = a.intent_in JOIN mench.intents p ON p.id = a.intent_in
-      WHERE a.entity_in = $1 AND b.entity_in = $2 AND a.entity_out IS NULL AND a.intent_out IS NULL AND b.entity_out IS NULL AND b.intent_out IS NULL AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
+  const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.active_links a JOIN mench.active_links b ON b.intent_in = a.intent_in JOIN mench.active_intents p ON p.id = a.intent_in
+      WHERE a.entity_in = $1 AND b.entity_in = $2 AND a.entity_out IS NULL AND a.intent_out IS NULL AND b.entity_out IS NULL AND b.intent_out IS NULL AND EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = p.id AND d.entity_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
   async function toAdmins(c, why) {
     const say = why === 'none' ? Sx('SayIsProvedAndWaitsForOurHostNoRenderConnection4qr3', "{} is proved and waits for our host: no {Render} {connection} of {an administrator} serves {Mench}. Connect one in {Connectors}, and it goes on by itself.", c.host)
       : why === 'read' ? Sx('SayIsProvedAndWaitsForOurHostTheRenderConnectio85rt', "{} is proved and waits for our host: the {Render} {connection} may only read. Set its services to {Read and write} in {Connectors}, and it goes on by itself.", c.host)
@@ -288,7 +288,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   // An entity of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
   // person. `space`: it is a space already, as every site is; one that is not yet becomes one when its domain is connected
   async function owned(me, handle) {
-    const k = await ids(), [u] = handle ? await mench.entities(q, { named: handle, if: 'u.creator <> u.id AND (u.creator = :me OR :x)', given: { me: me.id, x: runsAll(me), spaces: k.spaces, include: INCLUDE } }, `u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = :spaces AND l.entity_out = u.id AND l.type = :include AND ${BARE('l')}) AS space`) : [];
+    const k = await ids(), [u] = handle ? await mench.entities(q, { named: handle, if: 'u.creator <> u.id AND (u.creator = :me OR :x)', given: { me: me.id, x: runsAll(me), spaces: k.spaces, include: INCLUDE } }, `u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = :spaces AND l.entity_out = u.id AND l.type = :include AND ${BARE('l')}) AS space`) : [];
     return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], space: u.space } : null;
   }
   // The task for whoever may run every space, the same day, with the answers. It is the member's own intent, private to them and

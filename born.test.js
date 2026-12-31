@@ -19,12 +19,12 @@ function world(merged, called = '') {
       return [...out].map(([b, id]) => ({ id, born: b }));
     }
     if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return [[10, 'skill'], [20, 'skills'], [30, 'mergedinto'], [40, 'loops']].filter(([, b]) => args[0].includes('@' + b)).map(([id, b]) => ({ id, born: b, live: entities.has(id) }));      // every interaction an entity was born in
-    if (/SELECT 1 FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.has(args[0]) ? [{ 1: 1 }] : [];
+    if (/SELECT 1 FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return entities.has(args[0]) ? [{ 1: 1 }] : [];
     if (/SELECT c\.entity_out AS into FROM mench\.interactions c/.test(sql)) return merged && args[0] === 10 ? [{ into: 20 }] : called === 'gone' && args[0] === ID.CALLED.InteractionApp ? [{ into: 40 }] : [];
-    if (/^SELECT id FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id }));
+    if (/^SELECT id FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id }));
     if (/^SELECT c\.id, EXISTS/.test(sql)) return called ? [{ id: ID.CALLED.InteractionApp, live: called === 'live' }] : [];
     if (/^WITH b AS MATERIALIZED/.test(sql)) return merged && args[0].includes('@skill') ? [{ gone: 10, born: 'skill' }] : [];
-    if (/AS born FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.has(args[0]) ? [{ born: entities.get(args[0]) }] : [];
+    if (/AS born FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return entities.has(args[0]) ? [{ born: entities.get(args[0]) }] : [];
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 80));
   };
 }
