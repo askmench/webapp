@@ -57,6 +57,9 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
   /** @type {Map<string, any>} */ const held = new Map();
   /** @type {Map<string, any>} */ const things = new Map();
   const reading = new AsyncLocalStorage(), counts = { asked: 0, read: 0, dropped: 0, made: 0 };
+  // What is being made here, if anything: what it asks is what it is made of, until it is made. What it sets off goes on by itself, and so does what is told of new interactions, which is asked outside of it: noted as
+  // parts of it, two things would be made of one another, and looked through without end
+  const making = () => { const by = reading.getStore(); return by && !by.over ? by : undefined; }, heard = () => reading.run(undefined, told);
   let tidied = now(), turn = 1;                                              // moves whenever anything here is dropped or says something else: what was found whole at this turn is whole still
 
   async function ask(h, sql, args) {
@@ -68,7 +71,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
   }
   /** @type {any} */
   const kept = async (sql, args = []) => {
-    await told();
+    await heard();
     const key = sql + '\u0000' + JSON.stringify(args), t = now(); let h = held.get(key);
     counts.asked++;
     if (!h) {
@@ -77,7 +80,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
       held.set(key, h);
     }
     h.used = t;
-    const by = reading.getStore();
+    const by = making();
     if (!h.rows || h.stale) { if (!h.busy) h.busy = (async () => { h.stale = false; try { return await ask(h, sql, args); } catch (e) { h.stale = true; if (!h.rows) held.delete(key); throw e; } finally { h.busy = null; } })(); await h.busy; }
     else if (t - h.at > every) { if (!h.busy) h.busy = ask(h, sql, args).catch(e => log('not read again, and answered as it was: ' + String(e && e.message).slice(0, 160))).finally(() => { h.busy = null; }); if (by && by.wait) await h.busy; }
     if (by && !by.from.has(h)) by.from.set(h, h.rev);
@@ -88,7 +91,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
   /** How every module asks the database. While something is being made, what it asks about entities is kept, and what it asks about intents is asked afresh and noted: it follows these too
       @param {string} sql @param {any[]} [args] @returns {Promise<any[]>} */
   kept.asks = (sql, args = []) => {
-    const by = reading.getStore(); if (!by || !reads(sql)) return kept.once(sql, args); if (!by.how && !intents(sql)) return kept(sql, args);
+    const by = making(); if (!by || !reads(sql)) return kept.once(sql, args); if (!by.how && !intents(sql)) return kept(sql, args);
     by.intents = true; const { near } = by; if (near) { idsIn(args, near); for (const id of named(sql)) near.add(id); }
     return q(sql, args).then(rows => { if (near) for (const r of rows) for (const k in r) idsIn(r[k], near); return rows; });
   };
@@ -121,19 +124,19 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
   // Nothing it was made of says something else now. (What is made of something that is handed out as it was goes on with that, and has it made anew)
   const past = m => m.ends !== null && (!m.ends || now() - m.at > m.ends);      // (`lasts`: its time is over, or it is not kept at all)
   function whole(m) {
-    if (m.stale) return false; if (m.turn === turn && now() < m.next) return true; let sure = true;
-    for (const [x, rev] of m.from) { if (x.rev !== rev) return false; if (x.from ? !whole(x) || past(x) : x.stale) { if (!x.behind || x.ends === 0) return false; x.again(); sure = false; } }
+    if (m.stale || m.looking) return false; if (m.turn === turn && now() < m.next) return true; let sure = true; m.looking = true;      // (`looking`: made of itself, which would never be found out)
+    try { for (const [x, rev] of m.from) { if (x.rev !== rev) return false; if (x.from ? !whole(x) || past(x) : x.stale) { if (!x.behind || x.ends === 0) return false; x.again(); sure = false; } } } finally { m.looking = false; }
     if (sure) m.turn = turn; return true;
   }
   /** @template T @param {string} key @param {() => Promise<T>} make @param {Follows<T>} [how] @returns {Promise<T>} */
   kept.made = async (key, make, how) => {
-    await told(); const { of = null, not = null, behind = false, lasts = null, seen: eyes = null } = how || {};
-    const outer = reading.getStore(), t = now(), give = m => { if (outer && !outer.from.has(m)) outer.from.set(m, m.rev); return m.value; };      // what this was made of, what is made of this is made of too
+    await heard(); const { of = null, not = null, behind = false, lasts = null, seen: eyes = null } = how || {};
+    const outer = making(), t = now(), give = m => { if (outer && !outer.from.has(m)) outer.from.set(m, m.rev); return m.value; };      // what this was made of, what is made of this is made of too
     let m = things.get(key); if (things.size >= MOST || t - tidied > IDLE / 6) tidy(t);
-    if (!m) things.set(key, m = { value: undefined, rev: 0, from: new Map(), near: null, whose: new Set(), follows: !!how, intents: false, stale: false, heard: [], looked: false, turn: 0, next: 0, ends: null, at: 0, tried: 0, took: 0, used: t, fed: t, busy: null, behind, again: () => {} });
+    if (!m) things.set(key, m = { value: undefined, rev: 0, from: new Map(), near: null, whose: new Set(), follows: !!how, intents: false, stale: false, heard: [], looked: false, turn: 0, next: 0, ends: null, at: 0, tried: 0, took: 0, used: t, fed: t, busy: null, looking: false, behind, again: () => {} });
     // made in the background it waits for what it reads to be read again; made while somebody waits, it takes that as it is
-    const run = wait => { const by = { from: new Map(), near: of ? new Set() : null, intents: !!how, how: !!how, wait }, began = now(); m.heard = []; m.looked = false; m.tried = began;
-      return m.busy = reading.run(by, async () => make()).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) for (const id of not || []) by.near.delete(Number(id)); counts.made++; turn++;
+    const run = wait => { const by = { from: new Map(), near: of ? new Set() : null, intents: !!how, how: !!how, wait, over: false }, began = now(); m.heard = []; m.looked = false; m.tried = began;
+      return m.busy = reading.run(by, async () => make()).finally(() => { by.over = true; }).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) for (const id of not || []) by.near.delete(Number(id)); counts.made++; turn++;
         Object.assign(m, { value, ends: lasts === null ? null : typeof lasts === 'function' ? lasts(value) : lasts, seen: eyes ? new Set([...eyes].map(Number)) : null, rev: m.rev + 1, from: by.from, near: ids ? by.near : null, whose: idsIn([...(ids || [])], new Set()), intents: by.intents, turn: 0, at: now(), took: now() - began, next: Math.min(...[...by.from.keys()].filter(x => x.from).map(x => Math.min(x.next, x.ends === null ? Infinity : x.at + x.ends))) }); m.stale = (m.intents && m.heard.some(x => drops(m, x))) || (!!m.seen && m.looked); }).finally(() => { m.busy = null; if (!m.rev && things.get(key) === m) things.delete(key); }); };
     const soon = () => { if (!m.busy) run(true).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); };
     m.again = () => { if (now() - m.tried >= m.took * RESTS) soon(); }; m.used = t; if (t - m.fed > 60000) { m.fed = t; for (const [h] of m.from) h.used = t; }

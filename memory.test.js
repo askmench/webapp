@@ -120,6 +120,16 @@ test('what is made of something made of intents is dropped with it', async () =>
   w.kept.forget('likes'); w.n = 3; assert.strictEqual(await outer(), 'n3', 'one that is forgotten takes with it what was made of it');
 });
 
+// the memory and Mench's pulse as the server ties them (server.js): asked once a second at the most, it tells what was written, which sets off more (`set`)
+const tied = () => { const w = { t: 1e6, says: 'x', last: 100, about: null }, p = require('./apps/4341.pulse')({ now: () => w.t, q: async () => { await null; w.last++; return [{ last: String(w.last), moved: String(w.last), names: [1], wrote: [1], about: w.about }]; }, changed: c => { w.kept.changed(c); if (w.set) w.set(); } });
+  w.kept = memory({ now: () => w.t, q: async () => { await null; return [{ id: 5, name: w.says }]; }, told: () => p.told() }); w.made = w.kept.made; return w; };
+test('what something sets off while it is made is no part of it, once it is made or where what was written set it off: two that are made of one another would be looked through without end', async () => {
+  const w = tied(), menu = () => w.made('menu', async () => { setTimeout(() => page().catch(() => {}), 5); return (await w.kept(ONE, [[5]]))[0].name; }), page = () => w.made('page', async () => 'p' + await menu());
+  await menu(); await new Promise(r => setTimeout(r, 30)); assert.deepStrictEqual([await page(), await menu()], ['px', 'x']); w.says = 'z'; w.t += 1500; w.kept.changed([[5, null, '@z']]); assert.deepStrictEqual([await page(), await menu()], ['pz', 'z']);
+  const v = tied(), list = () => v.made('list', async () => { v.t += 1500; return (await v.kept(ONE, [[5]]))[0].name; }), rules = () => v.made('rules', async () => 'r' + await list()); await list(); v.about = [[7, null, '@other', null, null]]; v.set = () => { v.set = null; rules().catch(() => {}); };
+  v.kept.forget('list'); await list(); assert.strictEqual(v.set, null, 'told while the list was made'); await new Promise(r => setTimeout(r, 30)); assert.deepStrictEqual([await rules(), await list()], ['rx', 'x']);
+});
+
 test('no two places keep something under one name: the second would be handed what the first made', () => {
   const fs = require('fs'), path = require('path'), at = new Map();
   for (const f of ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(x => x.endsWith('.js') && !/\.(test|page|menus|browser)\./.test(x)).map(x => path.join(d, x)))) fs.readFileSync(path.join(__dirname, f), 'utf8').split('\n').forEach((l, i) => { for (const m of l.matchAll(/\bmade\('([^']+)',/g)) at.set(m[1], [...(at.get(m[1]) || []), f + ':' + (i + 1)]); });
