@@ -7,7 +7,7 @@
 - Open a rule to see what it is for, what it comes to, the section it stands on with its official text, who enforces it, how sure it is, and the day on which something in it changes.
 - Compare two places question by question and by what their law is for, see how every place settles one question, or which places ask the most for the sake of one purpose.
 
-Every rule is an intent and a skill. An agent that works with this app looks up the law of a place before it answers, and Genie AI keeps to the rules of the place a home stands in when it answers a guest: beside each draft stand the rules it kept to. A loop looks at the official texts every day and says which rules are to be read again.
+Every rule is an intent and a skill. An agent that works with this app looks up the law of a place before it answers, and Genie AI keeps to the rules of the place a home stands in when it answers a guest: beside each draft stand the rules it kept to. A loop looks at the official texts every day and says which rules are to be read again. An agent, @LawChangeWatcher, reads those again and looks for what is new, and proposes each rule that has to be said otherwise: it becomes law here with the yes of whoever runs Mench, and never by itself. What changes, on the page of each place, says what is coming and on which day.
 
 This is information, not legal advice. Where much hangs on it, ask a lawyer in that place.
 
