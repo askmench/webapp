@@ -42,7 +42,7 @@ module.exports = ({ now = Date.now, base = BASE, files = folder.BASE, ...given }
       const tabs = ((book && book.sheets) || []).map(s => s.properties).filter(Boolean), gid = (/[#&?]gid=(\d+)/.exec(String(creds.sheet)) || [])[1], tab = want ? tabs.find(t => low(t.title) === want) : tabs.find(t => bank.isTab(t.title)) || tabs.find(t => String(t.sheetId) === gid) || tabs[0];
       if (!tab) throw new PmsError(want ? Sx('SayThatSpreadsheetHasNoTabCalled52l0', "That spreadsheet has no tab called {}", line(creds.tab)) : Sx('SayThatSpreadsheetHasNoTab', "That spreadsheet has no tab"), { kind: 'missing' });
       const cols = new Map(); for (const [i, h] of ((await values(tab.title, 'A1:' + WIDE + '1'))[0] || []).entries()) { const k = bank.column(h); if (k && !cols.has(k)) cols.set(k, i); }
-      const lacks = ['TransactionDate', 'TransactionAmount', 'TransactionText'].filter(k => !cols.has(k)); if (lacks.length) throw new PmsError(Sx('SayTheFirstRowOfTheTabHasToNameItsColumnsDateDe0m0a', "The first row of the tab {} has to name its columns Date, Description and Amount, as Tiller does", tab.title), { kind: 'error' });
+      if (['TransactionDate', 'TransactionAmount', 'TransactionText'].some(k => !cols.has(k))) throw new PmsError(Sx('SayTheFirstRowOfTheTabHasToNameItsColumnsDateDe0m0a', "The first row of the tab {} has to name its columns Date, Description and Amount, as Tiller does", tab.title), { kind: 'error' });
       return { title: line((book.properties || {}).title) || id, tab: tab.title, rows: N((tab.gridProperties || {}).rowCount) || 1000, cols };
     })().catch(e => { at = null; throw e; });
     // everything that came in since a day, into the accounts of the homes, each known by its ID
@@ -58,7 +58,7 @@ module.exports = ({ now = Date.now, base = BASE, files = folder.BASE, ...given }
     return { ask, spent: all, told, came, folder: async () => (inside ? inside.folder() : null), docs: async () => (inside ? inside.docs() : { files: [], cut: false, at: '' }), words: async f => (inside ? inside.words(f) : null) };
   }
   // what a connection is to: its spreadsheet, or the folder where it has none. Both are asked for, so that an address that leads to nothing is known at once
-  const account = async client => { const f = await client.folder(), t = sheetOf(client.sheet) ? await client.told() : null; return t ? { id: sheetOf(client.sheet), name: t.title + (f ? ', ' + f.title : ''), raw: { tab: t.tab } } : { id: f.id, name: f.title, raw: {} }; };
+  const account = async client => { const f = await client.folder(), id = sheetOf(client.sheet), t = id ? await client.told() : null; return t ? { id, name: t.title + (f ? ', ' + f.title : ''), raw: { tab: t.tab } } : { id: f.id, name: f.title, raw: {} }; };
   // each hangs on the address it is read from (`answer`): a connection to a folder alone brings in no transactions
   const kinds = [{ born: 'PMSTransactions', answer: 'sheet', read: async (c, ctx) => { const all = await c.came(N(ctx && ctx.since) || 0); return { total: all.length, exact: true, sample: all.slice(-5) }; }, pull: async function* (c, ctx) { const all = await c.came(N(ctx && ctx.since) || 0); for (let i = 0; i < all.length; i += 200) yield all.slice(i, i + 200); }, shape: bank.shape },
     { born: 'PMSFolders', answer: 'folder', read: async c => { const f = await c.folder(); return { total: f ? 1 : 0, exact: true, sample: f ? [f] : [] }; }, pull: async function* (c) { const f = await c.folder(); if (f) yield [f]; }, shape: f => ({ id: f.id, fields: { Title: f.title } }) }];
