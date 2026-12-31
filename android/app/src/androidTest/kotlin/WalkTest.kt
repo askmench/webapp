@@ -2,7 +2,6 @@
 // The site is the stand-in of trial/site.js. Each screen is kept as a picture. What Mench is, in full: https://mench.com/about
 package com.mench.phone
 
-import android.content.Intent as AndroidIntent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -14,6 +13,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -29,8 +31,9 @@ class WalkTest {
     @get:Rule(order = 1) val rule = createAndroidComposeRule<Main>()
     private val inst = InstrumentationRegistry.getInstrumentation(); private var shots = 0
 
-    private fun seen(name: String) { rule.waitForIdle(); Thread.sleep(500); shots++; val dir = File(inst.targetContext.getExternalFilesDir(null), "seen").apply { mkdirs() }
-        inst.uiAutomation.takeScreenshot()?.let { b -> File(dir, "%02d-%s.png".format(shots, name)).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+    private fun seen(name: String) { rule.waitForIdle(); Thread.sleep(500); shot(name) }
+    private fun shot(name: String) { shots++; val dir = File(inst.targetContext.getExternalFilesDir(null), "seen").apply { mkdirs() }
+        inst.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)?.let { b -> File(dir, "%02d-%s.jpg".format(shots, name)).outputStream().use { Bitmap.createScaledBitmap(b, b.width * 1100 / b.height, 1100, true).compress(Bitmap.CompressFormat.JPEG, 60, it) } } }
     private fun ask(path: String): Any? = (URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection).run { Json.read(inputStream.use { it.readBytes().decodeToString() }) }
     private fun on(tag: String) = rule.onNodeWithTag(tag)
     private fun wait(tag: String, ms: Long = 15000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms)
@@ -58,6 +61,9 @@ class WalkTest {
         ask("/trial/down?is=1"); find("task", "check Change the sheets and the duvet"); on("check Change the sheets and the duvet").performClick(); find("task", "write"); on("write").performTextInput("The sheets are in the wash"); on("say").performClick(); wait("waits", 60000); seen("no-signal"); val had = did().size
         rule.activityRule.scenario.recreate(); wait("waits"); assertEquals(2, Phone.waiting().size); ask("/trial/down?is=0"); settled("what waited went out", 90000) { Phone.waiting().isEmpty() && did().size == had + 2 }
 
+        // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
+        ask("/trial/soon?task=3484813")
+
         // a report of a home, a message, and one's own page
         while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }; on("menu Operations").performClick(); wait("app Request Fix"); seen("operations"); on("app Request Fix").performClick(); wait("send"); on("send").performClick(); wait("no")
         on("pick").performClick(); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").performClick(); on("fill What is broken, or could be better?").performScrollTo().performTextInput("The kitchen tap drips"); on("pick Today").performScrollTo().performClick(); seen("form"); on("send").performClick(); settled("the report is on the site") { did().any { d -> d["links"].list().any { it.obj()["value"] == "The kitchen tap drips" } } }
@@ -65,9 +71,9 @@ class WalkTest {
         on("menu Messages").performClick(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").performClick(); wait("write"); on("write").performTextInput("I am on my way"); on("say").performClick(); settled("the message is on the site") { did().any { it["value"] == "I am on my way" } }; seen("chat")
         ask("/trial/say?text=Drive%20safely"); settled("an answer comes by itself", 60000) { rule.onAllNodesWithText("Drive safely").fetchSemanticsNodes().isNotEmpty() }; rule.runOnUiThread { Way.back() }
 
-        // what it rings for, the Home Screen, and signing out
-        val w = Phone.world!!; val r = w.reminders(java.time.Instant.now(), java.time.ZoneId.systemDefault()); assertTrue(r.isNotEmpty()); val c = inst.targetContext
-        c.sendBroadcast(AndroidIntent(c, Ring::class.java).putExtra("task", r[0].task).putExtra("title", r[0].title).putExtra("text", Phone.say("starts", Say.hour(r[0].hour)) + " · " + r[0].home)); Thread.sleep(2500); inst.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close(); Thread.sleep(2000); seen("reminder"); inst.uiAutomation.executeShellCommand("cmd statusbar collapse").close(); Thread.sleep(1000)
+        // what it rings for, over the Home Screen, and signing out: nothing of it stays
+        val phone = UiDevice.getInstance(inst); phone.pressHome(); phone.openNotification(); if (phone.wait(Until.hasObject(By.textContains("BEACH-2")), 200000) != true) { shot("not-ringing"); throw AssertionError("the phone rings before a task") }; Thread.sleep(1500); shot("reminder")
+        phone.findObject(By.textContains("BEACH-2")).click(); wait("begin"); seen("from-the-reminder"); while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }
         on("you").performClick(); wait("signout"); seen("you"); on("signout").performClick(); wait("sure"); on("sure").performClick(); wait("contact", 30000); assertNull(Phone.world); assertTrue(Phone.store.intents().isEmpty())
     }
 }

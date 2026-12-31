@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent as AndroidIntent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import androidx.work.*
@@ -29,7 +30,8 @@ object Reminders {
     private fun intent(context: Context, r: Reminder?, i: Int) = PendingIntent.getBroadcast(context, i, AndroidIntent(context, Ring::class.java).apply { if (r != null) { putExtra("task", r.task); putExtra("title", r.title); putExtra("text", listOf(Phone.say(if (r.start) "starts" else "dueat", Say.hour(r.hour)), r.home).filter { it.isNotEmpty() }.joinToString(" · ")) } }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun set(context: Context, w: World) {
         val alarms = context.getSystemService(AlarmManager::class.java); val all = w.reminders(Instant.now(), ZoneId.systemDefault()); val kept = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
-        all.forEachIndexed { i, r -> alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.at.toEpochMilli(), intent(context, r, i)) }
+        // (to the minute where the phone lets an app say so, and otherwise as near to it as the phone finds good)
+        val exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms(); all.forEachIndexed { i, r -> val at = r.at.toEpochMilli(); if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context, r, i)) else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context, r, i)) }
         for (i in all.size until kept.getInt("set", 0)) alarms.cancel(intent(context, null, i)); kept.edit().putInt("set", all.size).apply()
     }
     fun clear(context: Context) { val kept = context.getSharedPreferences("reminders", Context.MODE_PRIVATE); val alarms = context.getSystemService(AlarmManager::class.java); for (i in 0 until kept.getInt("set", 0)) alarms.cancel(intent(context, null, i)); kept.edit().clear().apply(); context.getSystemService(NotificationManager::class.java).cancelAll() }

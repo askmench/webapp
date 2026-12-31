@@ -2,6 +2,7 @@
 # The walk through the Android app, on the emulator that runs here, and its screens as pictures in the log (tools/seen.sh). What Mench is, in full: https://mench.com/about
 node trial/site.js 8787 > /tmp/site.log 2>&1 &
 cd android/app/build/outputs/apk && adb install -r -g debug/app-debug.apk && adb install -r androidTest/debug/app-debug-androidTest.apk
+adb shell appops set com.mench.phone.trial SCHEDULE_EXACT_ALARM allow
 adb shell am instrument -w com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60
 cd - > /dev/null; mkdir -p /tmp/seen && adb pull /sdcard/Android/data/com.mench.phone.trial/files/seen /tmp > /dev/null
 adb logcat -d -s mench AndroidRuntime | tail -40; tail -25 /tmp/site.log

@@ -51,6 +51,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** `most`: how many can be taken; `had`: those that were taken already; `done`: is given all of them */
 @Composable fun Camera(most: Int, had: List<String>, done: (List<String>) -> Unit) {
@@ -61,8 +63,8 @@ import java.util.UUID
         TextButton({ Way.back() }) { Text(said("cancel"), color = Color.White) } } }; return }
     val shot = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }; val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
     var photos by remember { mutableStateOf(had) }; var busy by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { val all = ProcessCameraProvider.awaitInstance(context); all.unbindAll(); val preview = Preview.Builder().build().apply { surfaceProvider = view.surfaceProvider }
-        try { all.bindToLifecycle(owner, if (all.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA, preview, shot) } catch (e: Exception) { android.util.Log.w("mench", "no camera: ${e.message}") } }
+    LaunchedEffect(Unit) { val all = ProcessCameraProvider.awaitInstance(context); withContext(Dispatchers.Main) { all.unbindAll(); val preview = Preview.Builder().build().apply { surfaceProvider = view.surfaceProvider }
+        try { all.bindToLifecycle(owner, if (all.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA, preview, shot) } catch (e: Exception) { android.util.Log.w("mench", "no camera: ${e.message}") } } }
     fun take() { if (busy || photos.size >= most) return; busy = true
         shot.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) { photos = photos + Shot.keep(image); busy = false }
