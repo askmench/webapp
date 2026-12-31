@@ -3,10 +3,10 @@
 const assert = require('assert'), of = require('./7763693.sharecard');
 const ENTITIES = { shervin: { id: 1, handle: 'Shervin', name: 'Shervin E', cover: 'https://res.cloudinary.com/x/image/upload/c_crop,g_custom/v1/me.png', bio: '\nBuilds Mench.\nMore.' }, secret: { id: 2, handle: 'Secret', name: 'photo', cover: 'https://files.example/s.jpg', bio: '' },
   tasks: { id: 3, handle: 'tasks', name: 'Tasks', cover: 'far fa-check', bio: 'What there is to do.' }, bare: { id: 4, handle: 'Bare', name: 'Bare', cover: '', bio: '' } };
-const INTENTS = { grindthebeans: { hashtag: 'GrindTheBeans', title: 'Grind the beans', text: '@Image1\nFine for espresso, coarse for a press.\n:@Members\n#NextStep', files: [{ kind: 'photo', url: 'https://res.cloudinary.com/x/image/upload/c_fill,h_377,w_377/v9/beans.jpg' }], author: { name: 'Shervin E' }, time: '2026-12-22T00:00:00Z' },
+const INTENTS = { grindthebeans: { id: 51, hashtag: 'GrindTheBeans', title: 'Grind the beans', text: '@Image1\nFine for espresso, coarse for a press.\n:@Members\n#NextStep', files: [{ kind: 'photo', url: 'https://res.cloudinary.com/x/image/upload/c_fill,h_377,w_377/v9/beans.jpg' }], author: { name: 'Shervin E' }, time: '2026-12-22T00:00:00Z' },
   plain: { hashtag: 'Plain', title: 'Only a title', text: '', files: [], author: { name: '', handle: 'Shervin' } } };
 const q = async (sql, [v]) => { const list = Object.values(ENTITIES); return /lower\(u\.handle\)/.test(sql) ? list.filter(u => u.handle.toLowerCase() === String(v).toLowerCase()) : list.filter(u => u.id === Number(v)); };
-const card = of({ q, intent: async t => INTENTS[t.toLowerCase()] || null, shut: async id => id === 2, appOf: async w => (w === 'tasks' ? 3 : 0), pathOf: async b => '/' + b.toLowerCase() });
+const card = of({ q, intent: async t => INTENTS[t.toLowerCase()] || null, shut: async id => id === 2, appOf: async w => (w === 'tasks' ? 3 : 0), pathOf: async b => '/' + b.toLowerCase(), home: async id => (id === 51 || id === 1 ? 'https://beans.example' : at) });
 const site = { name: 'MENCH', tagline: 'Discover Ideas', logo: 'https://files.example/logo.png', cover: 'https://files.example/entity.png', background: 'https://files.example/night.jpg' }, at = 'https://mench.com';
 const say = (p, s = site) => card.link(s, p, at), esc = v => String(v).replace(/"/g, '&quot;');
 
@@ -24,6 +24,9 @@ const say = (p, s = site) => card.link(s, p, at), esc = v => String(v).replace(/
   assert.deepStrictEqual([l.title, l.about, l.image.wide], ['Shervin E', 'Builds Mench.', false]);
   l = await say('/tasks');
   assert.deepStrictEqual([l.title, l.about, l.image.url], ['Tasks', 'What there is to do.', site.background], 'an app says what it is, and its icon is no picture');
+  // which of the addresses it has is its own: at the site it was written on, for an intent, one opened in an app and an entity. An app and the front of a site are each their own
+  for (const [p, one] of [['/', at + '/'], ['/grindthebeans', 'https://beans.example/GrindTheBeans'], ['/tree/GrindTheBeans', 'https://beans.example/tree/GrindTheBeans'], ['/Plain', at + '/Plain'], ['/@shervin', 'https://beans.example/@Shervin'], ['/tasks', at + '/tasks'], ['/Limited', undefined], ['/@Secret', undefined]]) {
+    l = await say(p); assert.strictEqual(l.one, one, p); assert.strictEqual(card.head(l, site, esc).includes('<link rel="canonical" href="' + one + '">'), !!one, p); }
   // a limited intent, one that is not there, a photo of a limited intent, and an address nobody has: the site's own name, all alike
   for (const p of ['/Limited', '/@Secret', '/@Nobody', '/a/b/c/d', '/%zz', '/<script>']) { const x = await say(p); assert.deepStrictEqual([x.title, x.about, x.at], ['MENCH', 'Discover Ideas', at + '/'], p + ' says the site and nothing more'); }
   // a site without a background shows its logo, and one whose only picture is a drawing shows none

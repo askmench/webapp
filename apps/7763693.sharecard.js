@@ -9,6 +9,9 @@
 
    An intent and an entity have a text of their own beside their page (/Hashtag.md, /@Handle.md): the head says where, for a program.
 
+   Every site shows the same intents and entities. The head says which of those addresses is the one of its own, for a search engine: at the
+   site it was written on. The page of an app and the front of a site are each their own. A page that shows nothing of anybody names none.
+
    All of it is read from Mench as a visitor reads it: an intent with a limit, one that is not there and a photo of a
    limited intent are the same to whoever asks here, the site's own name and nothing more. The picture of an intent is its first
    photo; of an entity, its own; of anything else, the site's: what stands behind its home page, or its logo. */
@@ -29,8 +32,9 @@ const wordsOf = text => String(text || '').split('\n').map(l => l.trim()).filter
    intent(tag)  an intent as a visitor reads it, as a card ({ title, text, files, author, time, hashtag }), or null
    shut(id)   whether an entity is a photo, a video or a page looked up that a visitor may not see
    appOf(w)   the id of the app a word of an address names, or 0
-   pathOf(b)  the address of an app, by the handle it was born with */
-module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, pathOf = async () => '' }) => {
+   pathOf(b)  the address of an app, by the handle it was born with
+   home(id)   the site an intent or an entity is at home on, as https://its.host */
+module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, pathOf = async () => '', home = async () => '' }) => {
   const absolute = (url, origin) => isUrl(url) ? url : /^\/[^/]/.test(url || '') ? origin + url : '';
   // a site's own picture: the one behind its home page, else its logo (a drawing is no picture for a link)
   const ofSite = (site, origin) => { const back = absolute(site.background, origin), small = [site.logo, site.cover].map(u => absolute(u, origin)).find(u => u && !/\.svg($|\?)/i.test(u)) || '';
@@ -39,25 +43,26 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
   async function link(site, path, origin) {
     const own = { title: site.name, about: site.tagline || site.name, image: ofSite(site, origin), kind: 'website', at: origin + '/' };
     const parts = String(path || '').split('/').filter(Boolean), last = parts[parts.length - 1] || '', at = origin + '/' + parts.map(plainly).join('/');
-    if (!parts.length || parts.length > 3) return own;
-    if (/^@[A-Za-z0-9_.]{1,120}$/.test(parts[0])) return (await ofEntity('lower(u.handle) = lower($1)', parts[0].slice(1), { ...own, at }, site, origin)) || own;
+    if (!parts.length) return { ...own, one: own.at };
+    if (parts.length > 3) return own;
+    if (/^@[A-Za-z0-9_.]{1,120}$/.test(parts[0])) return (await ofEntity('lower(u.handle) = lower($1)', parts[0].slice(1), { ...own, at }, site, origin, true)) || own;
     if (!/^[A-Za-z0-9_]{1,55}$/.test(last)) return own;
     const c = await intent(last);
     if (c) { const photo = (c.files || []).find(f => f.kind === 'photo' && f.url), url = photo ? absolute(photo.url, origin) : '', by = (c.author && (c.author.name || c.author.handle)) || '';
-      return { title: flat(c.title, 110) || own.title, about: flat(wordsOf(c.text), 200) || Sx('SayAnIntentByOn4j4a', "{An intent} by {} on {}", by, site.name), image: url ? { url: sized(url, 1200, 630), wide: true } : own.image, kind: 'article', at, by, time: c.time, md: '/' + c.hashtag + '.md' }; }
+      return { title: flat(c.title, 110) || own.title, about: flat(wordsOf(c.text), 200) || Sx('SayAnIntentByOn4j4a', "{An intent} by {} on {}", by, site.name), image: url ? { url: sized(url, 1200, 630), wide: true } : own.image, kind: 'article', at, one: (await home(c.id) || origin) + '/' + [...parts.slice(0, -1), c.hashtag].map(plainly).join('/'), by, time: c.time, md: '/' + c.hashtag + '.md' }; }
     const app = parts.length === 1 ? await appOf(last) : 0;
     return (app && await ofEntity('u.id = $1', app, { ...own, at }, site, origin)) || own;
   }
-  async function ofEntity(where, value, own, site, origin) {
+  async function ofEntity(where, value, own, site, origin, itself = false) {      // itself: its own page, and not the app it stands for
     const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio FROM mench.active_entities u WHERE ${where} LIMIT 1`, [value]);
     const url = u ? absolute(u.cover, origin) : '';
     if (!u || ((url || /^https?:\/\//.test(u.bio)) && await shut(Number(u.id)))) return null;
-    return { ...own, title: flat(u.name, 110), about: flat(String(u.bio).split('\n').find(l => l.trim()), 200) || Sx('SayOn2isv', "@{} on {}", u.handle, site.name), image: url ? { url, wide: false } : own.image, md: '/@' + u.handle + '.md' };
+    return { ...own, title: flat(u.name, 110), about: flat(String(u.bio).split('\n').find(l => l.trim()), 200) || Sx('SayOn2isv', "@{} on {}", u.handle, site.name), image: url ? { url, wide: false } : own.image, one: itself ? (await home(Number(u.id)) || origin) + '/@' + u.handle : own.at, md: '/@' + u.handle + '.md' };
   }
 
   const head = (l, site, esc) => { const m = (k, v) => v ? '<meta property="' + k + '" content="' + esc(v) + '">\n' : '';
     return m('og:site_name', site.name) + m('og:type', l.kind) + m('og:url', l.at) + m('og:image', l.image && l.image.url) + m('article:published_time', l.time && new Date(l.time).toISOString()) + m('article:author', l.by)
-      + '<meta name="twitter:card" content="' + (l.image && l.image.wide ? 'summary_large_image' : 'summary') + '">\n' + (l.md ? '<link rel="alternate" type="text/markdown" href="' + esc(l.md) + '">\n' : ''); };
+      + '<meta name="twitter:card" content="' + (l.image && l.image.wide ? 'summary_large_image' : 'summary') + '">\n' + (l.md ? '<link rel="alternate" type="text/markdown" href="' + esc(l.md) + '">\n' : '') + (l.one ? '<link rel="canonical" href="' + esc(l.one) + '">\n' : ''); };
 
   // A site as an app of its own. Nothing stands between the app and the site: it is the site, without the browser around it.
   async function manifest(site) {

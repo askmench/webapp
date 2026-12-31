@@ -65,7 +65,7 @@ module.exports = ({ ai, esc, hostOf, models, pathOf, quiet, reach, writeTo }) =>
         itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: Sx('SayAIModel46ib', "{AI model}"), url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
           ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: Sx('SayPerMillionInputTokens46k1', "per million input tokens") } } : {}) } })) };
       allModelsMemo.at = Date.now(); allModelsMemo.key = key;
-      allModelsMemo.body = { title: title + ' | ' + site.name, about, main: body, head: '<link rel="canonical" href="' + esc(key) + '">\n<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '</script>\n' };
+      allModelsMemo.body = { title: title + ' | ' + site.name, about, main: body, head: '<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '</script>\n' };
     }
     const b = allModelsMemo.body, at = s => s.replace(/\$/g, '$$$$');
     return html.replace(/<title>[^<]*<\/title>/, '<title>' + at(esc(b.title)) + '</title>').replace(/(<meta name="description" content=")[^"]*(")/, '$1' + at(esc(b.about)) + '$2')

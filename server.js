@@ -1059,7 +1059,9 @@ const PAGE_APPS = { home: 'Home', profile: 'Profile', intent: 'Post' };
 const appDir = applayer.directory({ q: (sql, args) => q(sql, args), home: ID.APPS, include: ID.INCLUDE });
 // How a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app (apps/7763693.sharecard.js). It reads as a visitor does
 const points = require('./apps/7764008')({ q, idsOf: born.idsOf });              // what a member earned by discovering intents, and by writing intents others discover
-const sharecard = require('./apps/7763693.sharecard')({ q, pathOf, shut: id => fileShut(id, null), appOf: word => appDir.find(word, true).catch(() => 0), intent: async tag => {
+// The site an intent or an entity is at home on: the one it was written on, while that has an address, else Mench's own
+const atHome = async id => { const [r] = await mench.interactions(q, { id: Number(id) }, 'c.entity_domain AS site'), s = r && (await loadSites()).find(x => Number(x.id) === Number(r.site)); return hostOf({ host: s ? hostsOf(s)[0] : '' }); };
+const sharecard = require('./apps/7763693.sharecard')({ q, pathOf, home: atHome, shut: id => fileShut(id, null), appOf: word => appDir.find(word, true).catch(() => 0), intent: async tag => {
   const [p] = await mench.intents(q, { named: tag, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`);
   return p && p.open ? (await present([p]))[0] : null; } });
 // (a visitor sent to the sign-in page by an app for members is told what the app is; and a page never waits for this longer than a second and a half)
@@ -1067,7 +1069,7 @@ async function linkSays(site, u, url) {
   const next = u.searchParams.get('next') || '', to = /^\/[^/\\]/.test(next) && url.toLowerCase() === (await gates()).login ? decodeURIComponent(new URL(next, 'http://x').pathname) : url;
   const pitch = site.homeKind === 'genie' && !to.split('/').some(Boolean) ? await genieHome.pitch(site).catch(() => null) : null;      // (the home page of a site that shows what Genie does says its pitch)
   const page = pitch ? null : await leadPages.pitch(site, to).catch(() => null);      // (and a page a space has for whoever has no account, its own: apps/5699101.pages.js)
-  return Promise.race([sharecard.link(site, to, hostOf(site)).then(l => pitch || page ? { ...l, ...(pitch || page) } : l), new Promise(done => setTimeout(done, 1500, null))]);
+  return Promise.race([sharecard.link(site, to, hostOf(site)).then(l => ({ ...l, ...(pitch || page || {}), ...(to === url ? {} : { one: '' }) })), new Promise(done => setTimeout(done, 1500, null))]);
 }
 // Work with no page behind it (a loop's minute, a connection's update, the month's invoices) is the doing of its app
 // (a run of a loop is Loops' whoever pressed it, and also where an app does that for its member)
@@ -3787,7 +3789,8 @@ const serve = async (req, res) => {
     const asText = req.method === 'GET' && pool && state.mench ? url === '/llms.txt' ? ['', await explained()] : /^\/([A-Za-z0-9]{1,55})\.md$/.exec(url) : null, read = asText && asText[1] ? await documents.read(site, asText[1], null) : null;
     if (read && !read.intents[0].closed) {
       const text = url === '/llms.txt' ? documents.index(read, site.name, whereOf(req)) : documents.markdown(read, whereOf(req));
-      res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
+      const one = url === '/llms.txt' ? '' : await atHome(read.intents[0].id).catch(() => '');      // (the page this is the text of, at the one address it has: a search engine reads such a header as it reads that line in a page)
+      res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM, ...(one ? { link: '<' + one + '/' + read.intents[0].hashtag + '>; rel="canonical"' } : {}) });
       return res.end(text);
     }
     const moved = req.method === 'GET' && pool && state.mench && !read ? await textNow(url) : '';

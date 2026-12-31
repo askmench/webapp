@@ -45,6 +45,8 @@ const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
+    // two people of a space write to each other in it (spaces.js, beside)
+    { handle: 'WhoRunsReadsMessages', name: 'Read by Whoever Runs the {Space}', cover: 'far fa-eye', under: [['Interface']], bio: 'What two people of {a space} write to each other in {Messages} is read by whoever runs that {space} too. The line over the box says who will read it before it is sent, and the lock of each {message} says it after. Taken away, what they write from then on is read by the two alone.' },
     // what whoever an intent names as its admin does not make of it (apps/3897375.js, guardEdit)
     { handle: 'OnlyItsWriterAdds', name: 'Only Its Writer Adds', cover: 'far fa-pen-slash', under: [['IntentsMenus', 6]], bio: 'What {an entity} listed here makes of {an intent} acts in the name of whoever wrote it, or by their word. Whoever {an intent} names as its admin with _@ changes its words, but only its writer and {an administrator} add one of these to it.' },
     // an answer of Genie AI's that no skill gave, and what it never does (apps/7704294.js, apps/7704294.rules.js)
@@ -61,8 +63,14 @@ module.exports = {
   /** @type {any[][]} */ moved: [],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
-  /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
+  /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // what two teammates write is read by whoever runs their space
+    { intent: 'PrivacyWhoElseSeesIt', was: 'The people or the project you choose, for the rest.', now: 'The people or the {space} you choose, for the rest.\n- When you write to one person you share {a space} with, whoever runs that {space} can read it too. The box you write in says so before you send.' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: '- What you write in a conversation is read only by whoever is in it.', now: '- What you write in {a conversation} is read by whoever is in it. What you write to one person you share {a space} with is read by whoever runs that {space} too: the line over the box says who.' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: '- A chat with members is made of intents only the people in it can read. Name an AI model there, and it answers in the chat.', now: '- A chat with {members} is made of {intents} nobody else can open. Name {an AI model} there, and it answers in the chat.' },
+    { intent: 'WriteToOnePersonOrAFew', was: 'A message is an intent limited to the people in its chat. Its photos and videos are kept locked, for them alone.', now: '{A message} is {an intent} limited to the people in its chat. To one person you share {a space} with, it is limited to whoever runs that {space} as well: the line over the box says so before you send it. Its photos and videos are kept locked, for whoever can read it.' },
+    { intent: 'ShareAnIntentAnywhere', was: "A limited intent shows only the name of its site.", now: "A limited {intent} shows only the name of its site.\nEvery site that runs on this {Mench} shows it, and each tells search engines which address is its own: the one at the site it was written on." },
     { handle: 'GIPHY', was: 'A library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New window there, and what a member picks is shown in the intent. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.', now: 'A library of GIFs: moving pictures of a few seconds, each with an address of its own.' },
     { handle: 3453361, was: 'to let them read and manage it, whatever its limits.', now: 'to let them read it, change its words and manage it, whatever its limits.' },
 ...law.changes,
