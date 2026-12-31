@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // (apps/3897375.free.js)
+    { handle: 'TextsAboutFreeTasksADay', name: 'Texts About Free {Tasks} a Day', cover: 'far fa-comment-sms', under: [['HospitalityLimits', 85, '4']], bio: 'How many texts a day one {member} gets at the most that {a task} is free: somebody left it, or it starts soon and nobody took it. None goes out at night.' },
     // Alerts (apps/11267321.js): what one can be about, how it arrives, what a question is answered with, and the numbers it goes by
     { handle: 'AlertsMenus', name: 'Alerts', cover: 'far fa-bell-exclamation', under: [['Menus', 60]], named: 'Alerts', bio: 'What can be chosen in {Alerts}.' },
     { handle: 'AlertsAbout', name: 'What {an Alert} Is About', cover: 'far fa-bell-exclamation', under: [['AlertsMenus', 1]], named: 'Alerts', bio: 'What happens in the homes of {a space} that somebody can hear of.' },
@@ -168,6 +170,10 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // whoever keeps a phone number is texted too (apps/3897375.free.js)
+    { handle: 'EmailsYouGetFreeTasks', was: 'or one starts soon and nobody took it.', now: 'or one starts soon and nobody took it. Whoever keeps a phone number gets a text too.' },
+    { handle: 'HourMembersAreToldUntil', was: 'is told of at once, at any hour.', now: 'is told of at once, at any hour, but by text only in between.' },
+    { intent: 'TellAProjectWhatNobodyTook', by: '', was: 'by email, on the phone or computer they chose,', now: 'by email, by text where they keep a phone number, on the phone or computer they chose,' },
     // what a program writes with a key waits for its member (readers.js, held)
     { handle: 'APIWritePost', was: 'keeps it for them alone.', now: 'keeps it for them alone. Where the words name nobody who reads it, only the {member} the key belongs to reads it, until they open it, unless public is true.' },
     { handle: 'APIReply', was: 'Whoever can read the {intent} can read the {reply}: everyone, or where the {intent} is limited its readers alone.', now: 'Only the {member} the key belongs to reads it, until they open it, unless public is true or its words name who reads it.' },

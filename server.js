@@ -1575,6 +1575,15 @@ async function writeTo(id, { kind, one = '', subject, text, html = '', site = HO
   if (kind !== 'newsletters') await reach.wentOut(id, 'email', kind);      // (who got one of a list, its sending says: apps/7817951.js)
   return '';
 }
+// Every text to a member but a sign-in code goes out here. It is of a kind of email they get, and who stopped that kind gets no text of it either. `most`: how many of the kind one gets within a day. Gives '' when it
+// was sent, else why it was not, in a word (reach.WHY)
+async function textTo(id, { kind, words, site = HOME, most = 0 }) {
+  const no = await quietNow(Number(id)).catch(() => false) ? 'off' : await reach.held(Number(id), kind); if (no) return no;
+  const to = await contactOf(Number(id), PHONE).catch(() => ''); if (!to) return 'nophone'; if (most && await reach.wentToday(id, 'text', kind) >= most) return 'enough';
+  if (DEV) { console.log('[dev] text for member ' + id + ': ' + words); return ''; }
+  try { await sendText(to, words, site, false); } catch (e) { if (e && e.silent) return 'stop'; throw e; }
+  await reach.wentOut(id, 'text', kind); return '';
+}
 // ...with the way to stop it: `link`, under the words and in the headers. Where that opens a page that asks for the address (`asks`), no mail service is told that it can press it by itself. `who`: for the log of a copy, where nothing is sent
 // (`reader`: the member it goes to. A handle in it that an entity goes by, and that they may see, leads there)
 async function mailOut(to, { subject, text, html = '', link, asks = false, site = HOME }, who, reader = 0) {
@@ -1806,8 +1815,7 @@ const connectorTell = {
   },
   async texted(site, r) {
     const words = connectorTell.asked(r) + '. ' + await connectorTell.at(site, r.app.handle);
-    for (const id of await rights.who('MayApproveConnectors')) { const phone$ = await quietNow(Number(id)).catch(() => false) ? '' : await contactOf(Number(id), PHONE).catch(() => ''); if (!phone$) continue;
-      if (DEV) { console.log('[dev] text for member ' + id + ': ' + words); continue; } try { await sendText(phone$, words, site, false); await reach.wentOut(id, 'text', 'requests'); } catch (e) { if (!e || !e.silent) console.error('[pms] member ' + id + ' was not texted that @' + r.app.handle + ' was asked for: ' + quiet(e)); } }
+    for (const id of await rights.who('MayApproveConnectors')) try { await textTo(id, { kind: 'requests', words, site }); } catch (e) { console.error('[pms] member ' + id + ' was not texted that @' + r.app.handle + ' was asked for: ' + quiet(e)); }
   },
   async built(site, b) {
     const origin = hostOf(site), at = origin + (await pathOf('apps').catch(() => '/apps')) + '/@' + b.app.handle, app = b.app.name, told = new Set();
@@ -2333,7 +2341,7 @@ const agentTasks = require('./apps/3897375.agents')({ q, tasks, among: (...a) =>
   waiting: async (me, answer) => { const all = (await acts.asked(me, [answer])).get(answer) || []; return { waits: all.filter(a => a.state === 'waiting').length, done: all.filter(a => a.state === 'done').length }; }, log: line => console.log('[tasks] ' + line) });
 // A task nobody has: everybody in its space is told by the agent of their site, as somebody leaves it and when it starts soon. One that changed by itself: whoever has it is told (apps/3897375.free.js)
 const freeTasks = require('./apps/3897375.free')({ q, pool, idsOf: born.idsOf, tasks, agentOn: site => greet.on(site), siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s && hostsOf(s)[0] ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
-  email: (id, m) => writeTo(id, m), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
+  email: (id, m) => writeTo(id, m), text: (id, { words, site, most }) => textTo(id, { kind: 'free', words, site, most }), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
 const openSheets = require('./apps/13790.live')({ stopping: () => !!stopping.at }), left = req => () => !!(req.socket && req.socket.destroyed);      // a sheet that is open follows Mench: that of an intent, and the Editor of Listings. left: whether whoever asked is gone
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup, named, live: openSheets,
   privateFields, q, tasks, typesNow, asks: ids => discover.marksOf(ids), edits: { pool, manage, asks: ids => discover.marksOf(ids) } }));      // Sheet

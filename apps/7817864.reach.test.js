@@ -11,6 +11,7 @@ function make({ members = {} } = {}) {
   const run = async (sql, a = []) => {
     const wrote = writes(sql, a, c => { if (c.type === REMOVAL) L.links = L.links.filter(l => l.id !== c.replaces); else L.links.push({ id: ++L.n, creator: c.by, entity_in: null, entity_out: null, intent_in: null, num: null, value: null, ...c }); return L.n; }); if (wrote) return wrote;
     if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(x => x.entity_in === a[0])) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
+    if (/interval '1 day'/.test(sql)) return [{ n: L.links.filter(fits(sql.replace(/ AND \(?c\.time > .*$/, ''), a)).length }];
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
     if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.active_(entities|intents)/.test(sql)) return [];
     if (/ AS what, /.test(sql)) return L.links.filter(l => (l.type === INCLUDE ? l.entity_in === a[1] && a[0].includes(l.entity_out) : l.type === LISTED && l.entity_out === a[1] && a[0].includes(l.entity_in))).map(l => ({ id: l.id, who: l.type === INCLUDE ? l.entity_out : l.entity_in, what: l.type === INCLUDE ? l.num : null, intent: l.intent_in }));
@@ -37,6 +38,7 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     const { L, reach } = make(), { SENT_EMAIL, SENT_SMS } = require('../ids');
     await reach.wentOut(5, 'email', 'loops'); await reach.wentOut(5, 'text', 'LoginCode'); await reach.wentOut(0, 'email', 'LoginCode'); await reach.wentOut(5, 'email', 'NothingOfTheKind');
     assert.deepStrictEqual(L.links.map(l => [l.creator, l.type, l.entity_in, l.entity_out, l.intent_in, l.num, l.value]), [[HOME, SENT_EMAIL, 5, 22, null, null, null], [HOME, SENT_SMS, 5, T.LoginCode, null, null, null], [HOME, SENT_EMAIL, HOME, T.LoginCode, null, null, null]], 'and one to nobody yet is at the site');
+    assert.deepStrictEqual([await reach.wentToday(5, 'text', 'LoginCode'), await reach.wentToday(5, 'email', 'LoginCode'), await reach.wentToday(6, 'text', 'LoginCode')], [1, 0, 0], 'how many of a kind somebody got within a day');
     const quiet = make(); quiet.L.links.push = () => { throw new Error('Mench is full'); }; await quiet.reach.wentOut(5, 'email', 'loops'); assert.match(quiet.L.log[0], /not kept: Mench is full/, 'nothing that was sent fails with it');
   });
   await test('one loop, or one list, stopped by itself', async () => {

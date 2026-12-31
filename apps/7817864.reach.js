@@ -34,7 +34,7 @@ const N = Number;
 const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // why one was not written to, as the log says it
-const WHY = { off: 'their notifications are off', all: 'they stopped every email', kind: 'they stopped this kind of email', one: 'they stopped the emails of this sender', nomail: 'their address takes no mail, or reported an email of ours as spam', noaddress: 'they keep no email address' };
+const WHY = { off: 'their notifications are off', all: 'they stopped every email', kind: 'they stopped this kind of email', one: 'they stopped the emails of this sender', nomail: 'their address takes no mail, or reported an email of ours as spam', noaddress: 'they keep no email address', nophone: 'they keep no phone number', enough: 'they got as many texts today as one gets', stop: 'their phone answered STOP' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const HOUR = require('../numbers')({ turned: 'EmailChoicesAnHour' });
@@ -109,9 +109,12 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
 
   /* ---------- what went out ---------- */
   // what: a kind of email, by its key, or the handle an entity was born with (@LoginCode). Nothing that is sent waits for this, or fails with it
+  const which = async what => { const kind = (await menu()).find(k => k.key === what); return kind ? N(kind.id) : N(await born.idOf(q, what)) || 0; };
   const wentOut = async (id, by, what) => { try {
-    const kind = (await menu()).find(k => k.key === what), which = kind ? N(kind.id) : N(await born.idOf(q, what)); if (which) await write([[home, by === 'text' ? SENT_SMS : SENT_EMAIL, { from: N(id) || home, to: which }]]);
+    const to = await which(what); if (to) await write([[home, by === 'text' ? SENT_SMS : SENT_EMAIL, { from: N(id) || home, to }]]);
   } catch (e) { log('[' + by + '] that it went out was not kept: ' + String(e && e.message).slice(0, 160)); } };
+  // how many of this kind went to them within a day
+  const wentToday = async (id, by, what) => { const to = await which(what), [r] = to ? await mench.interactions(q, { entity_type: by === 'text' ? SENT_SMS : SENT_EMAIL, entity_in: N(id), entity_out: to, if: `c.time > now() - interval '1 day'` }, 'count(*)::int AS n') : []; return r ? N(r.n) : 0; };
 
   /* ---------- an address that bounced or reported us ---------- */
   // 'bounced', 'reported', or '' for one that may be written to
@@ -181,5 +184,5 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const [s] = t.TextStopped ? await mench.links(q, { entity_type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
     return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
   }
-  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
+  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, wentToday, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
 };
