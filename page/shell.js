@@ -63,10 +63,10 @@
     return ((ME.kept || {}).folds || {})[k]; }
   const foldKeep = (k, f) => ME ? keepSoon('folds', { ...((ME.kept || {}).folds || {}), [k]: f }, 400) : store('mench.fold', f ? '1' : '0');
   const folded = () => !!foldKept('menu');
-  /* A page is one column beside the menu, and what is left of the window stays free at its right (web/styles.css). These have more. WIDE: a list with a menu of its own beside it, and a month. FULL, all that the menu
-     leaves: a home page, and what has a column for each day, each field or each block. A sheet, the Editor of Listings and that of an intent, has the window from left to right: there the menu is its icons whatever is kept, as on
+  /* A page is one column beside the menu, and what is left of the window stays free at its right (web/styles.css). These have more. WIDE: a list with a menu of its own beside it. FULL, all that the menu
+     leaves: a home page, tasks, whose lines have columns, a month, and what has a column for each day, each field or each block. A sheet, the Editor of Listings and that of an intent, has the window from left to right: there the menu is its icons whatever is kept, as on
      a small screen, and opens over the page */
-  const WIDE = new Set(['tasks', 'messages', 'calendar']), FULL = new Set(['home', 'geniehome', 'multicalendar', 'customfields', 'businessmodel']);
+  const WIDE = new Set(['messages']), FULL = new Set(['home', 'geniehome', 'tasks', 'calendar', 'multicalendar', 'customfields', 'businessmodel']);
   const SHEETS = new Set(['sheet', 'listingeditor']), railSlim = () => innerWidth <= 960 || document.body.classList.contains('sheets');
   /* Appearance is a field of every member's profile: Device (the default), Light or Dark. The page wears the member's
      choice; choosing in the Entity Editor shows it at once, and Save keeps it. A visitor's page is as their device is set.

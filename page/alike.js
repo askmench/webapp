@@ -13,6 +13,8 @@
     return (diff === 0 ? Tx('SayToday', "Today") : diff === 1 ? Tx('SayTomorrow', "Tomorrow") : diff === -1 ? Tx('SayYesterday', "Yesterday") : diff > 1 && diff < 7 ? at.toLocaleDateString(undefined, { weekday: 'long' })
       : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })) + time;
   }
+  // the button that begins a task, on the day it is given, beside the name of Tasks: in its list and in its calendar
+  const taskNew = (day = '') => '<button type="button" class="btn small" data-tnew="' + esc(day) + '">' + icon('plus') + '<span>' + Hx('SayNewTask', "New {task}") + '</span></button>';
   const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the lines of a task that hold its two dates: its window shows them as fields
   /* One month of a calendar to choose a day from: a week from Monday to Sunday, six of them whatever the month, so that nothing moves from one to the next. The days of the month before and after
      fill what it leaves: gray, and chosen like any other. p: { y, m, sel }, the month on show and the day that is chosen. A press in it is read by calPress */

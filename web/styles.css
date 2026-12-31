@@ -1122,6 +1122,18 @@ body.lit .railtools button:hover, body.lit .railtools button:focus-visible { bac
 .sortform > p { margin: 0; padding: 0 16px; }
 .sortform .dfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
 
+/* An app with two tabs at the most (appHead, page/renderers.js) has them on the line of its name, at the far end of it, and what begins something new right beside the name */
+.head.few { display: flex; align-items: stretch; gap: 12px; }
+.head.few h1 { flex: 1 1 auto; min-width: 0; }
+.head.few h1 > .btn { flex: none; margin-left: 0; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; margin-block: -3px; }
+.head.few .apptabs { flex: none; padding: 0 8px 0 0; border: 0; }
+.head.few .apptabs a { flex: none; display: flex; align-items: flex-end; padding: 0 16px; }
+.head.few .apptabs a > span { padding-bottom: 14px; border-bottom-width: 3px; }
+@media (max-width: 480px) {
+  .head.few { gap: 4px; } .head.few h1 { gap: 10px; padding-inline: 14px 0; } .head.few .apptabs { padding-right: 4px; } .head.few .apptabs a { padding-inline: 9px; }
+  .head.few h1 > .btn { width: 32px; padding: 0; justify-content: center; } .head.few h1 > .btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* on a phone it is its plus alone */
+}
+
 /* A sheet, the Editor of Listings and that of an intent (SHEETS, page/shell.js): what stands over it keeps its height, on one line where it can, and the sheet has all the rest and scrolls within itself */
 body.sheets .shell { min-height: 0; }
 body.sheets .main { min-height: 0; padding-bottom: 0; }

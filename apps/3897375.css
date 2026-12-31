@@ -435,7 +435,7 @@ dd .tterm b { font-weight: 600; }
 }
 @media (hover: none) and (min-width: 861px) { .tsrow .tdots { opacity: .55; } .tsrow:has(.tdots) .tsgo { padding-right: 32px; } .tsrow .tsgo > b { visibility: visible !important; } }
 /* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */
-@container (min-width: 900px) {
+@container (min-width: 880px) {
   .tmain .tlist .trow { grid-template-columns: 36px 44px minmax(0, 1fr) min(46%, 620px) 30px; grid-template-areas: "c p t i m"; padding-block: 5px; contain-intrinsic-block-size: auto 46px; }
   .tmain .tlist .trow > :is(.tselw, .tt, .trdots) { align-self: center; margin-top: 0; }
   .tmain .tlist .trow > .tp { margin-left: 0; }

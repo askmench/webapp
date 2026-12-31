@@ -16,6 +16,12 @@ test('every page that has more room is a page there is, and is of one kind', () 
   const views = new Set([...read('page/start.js').matchAll(/const APP_VIEWS = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/(\w+):/g)].map(x => x[1])).concat('home')), wider = ['WIDE', 'FULL', 'SHEETS'].flatMap(k => new RegExp('\\b' + k + ' = new Set\\(\\[([^\\]]*)\\]\\)').exec(shell)[1].split(', ').map(x => x.slice(1, -1)));
   assert.deepStrictEqual(wider.filter(v => !views.has(v)), []); assert.strictEqual(new Set(wider).size, wider.length);
 });
+test('two tabs stand on the line of the name, and what begins something new right beside the name', () => {
+  const src = read('page/renderers.js'), from = src.indexOf('  const appHead = '), code = src.slice(from, src.indexOf('};', src.indexOf("return '<div class=\"head'", from)) + 2);
+  const head = (n, sheet) => new Function('APP_VIEWS', 'overOf', 'tabRow', 'SHEETS', 'tabsOf', 'pic', 'esc', 'W', code + ' return appHead("Tasks", "<i>more</i>", "<b>new</b>");')({ tasks: 'Tasks' }, () => '', () => n ? '<nav>tabs</nav>' : '', new Set(sheet ? ['tasks'] : []), () => Array(n), () => '', String, String);
+  assert.strictEqual(head(2), '<div class="head few"><h1><span class="apn">Tasks</span><b>new</b></h1><nav>tabs</nav></div><div class="tabbar2"><i>more</i></div>'); assert.match(head(3), /^<div class="head"><h1>.*<\/h1><\/div><nav>tabs<\/nav>/); assert.match(head(2, true), /^<div class="head one">/); assert.strictEqual(head(0), '<div class="head"><h1><span class="apn">Tasks</span><i>more</i><b>new</b></h1></div>');
+  for (const v of ['tasks', 'calendar']) assert.ok(/ FULL = new Set\(\[([^\]]*)\]\)/.exec(shell)[1].includes("'" + v + "'"), v + ' has columns, so it has all the width there is');
+});
 test('one thing to a line: only small squares and the short fields of a form stand as many to a line as fit', () => {
   // the answers of several models are compared, each in a column of its own. Genie Home is a page of its own making (apps/7970506.page.js)
   const may = r => r.of === '.macols' || /^\.gh/.test(r.of), wide = rules.map(r => ({ of: r.of, least: Number((/repeat\(auto-fi(?:ll|t), minmax\((?:min\(100%, )?(\d+)px/.exec(r.says) || [])[1]) })).filter(r => r.least > 300 && !may(r));

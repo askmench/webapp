@@ -261,7 +261,7 @@
       const ta = $('tadd'); addHere();
       if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { if (tk.focusAdd !== true) taskAddSet({ due: tk.focusAdd }); ta.focus(); tk.focusAdd = false; } }
     };
-    return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' ' + Hx('SayNewTask', "New {task}") + '</button>') + tasksHtml(r);
+    return appHead('tasks', '', taskNew()) + tasksHtml(r);
   }
 
   views.tasks = tasksView; holds.push(() => !!(tk.menu || tk.pop));      // (with a menu of a task open, the page is not drawn again under it)
