@@ -112,8 +112,12 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 
 ## Give every checkout its cleaning
 
-Each checkout of the days ahead with the cleaning task that belongs to it, and a mark where something needs a look: no task, two tasks, another day, another listing.
+The cleaning tasks of the next 14 days on one calendar: a line for each listing, a column for each day, and a mark where something needs a look: no task, two tasks, another day, another listing.
 
+- A line begins with the template of the cleanings of that listing, the project they go into and who gets them, as the listing says in its custom fields.
+- Each date is the day the task of that checkout was made. Press it to open the task, or rest on it for the guest, the time and who cleans.
+- A task that was cancelled stays in its day, struck through. One that moved leaves an arrow with the day it is due now.
+- At the end of a line stands how many tasks the listing has, at the foot how many each day has, and in the corner all of them.
 - A loop keeps one cleaning for each checkout, from the template its listing names. It does so for the next 14 days, and within a minute when a reservation changes.
 - When a stay is moved or made longer, its cleaning moves with it, and its people are told. When a stay is cancelled before its guest could be in, its cleaning is cancelled too.
 - A home gets one cleaning a day, also where it is listed more than once.
