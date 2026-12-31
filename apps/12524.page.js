@@ -8,7 +8,11 @@
   const phAll = new Map(), phOf = key => { if (!phAll.has(key)) phAll.set(key, { list: [], said: '', how: {} }); return phAll.get(key); };
   const photosIn = key => phOf(key).list.filter(f => f.handle).map(f => f.handle);
   const photosThere = async key => { while (phOf(key).list.some(f => !f.handle)) await new Promise(done => setTimeout(done, 200)); };
-  const photosGone = key => { for (const f of phOf(key).list) if (f.url) URL.revokeObjectURL(f.url); phAll.delete(key); };
+  const photosGone = key => {
+    const s = phAll.get(key); if (!s) return;
+    for (const f of s.list) if (f.url) URL.revokeObjectURL(f.url);
+    s.list.length = 0; phAll.delete(key);
+  };
   const photoField = (key, how) => { const s = phOf(key); s.how = how; return '<div class="phbox" data-photos="' + esc(key) + '">' + phInside(s) + '</div>'; };
   const PH_PHOTO = 'image/jpeg,image/png,image/webp,image/gif', PH_VIDEO = ',video/mp4,video/quicktime,video/webm', PH_PAPER = ',application/pdf';
   function phInside(s) {
@@ -26,15 +30,21 @@
     const s = phOf(key), lim = SITE.uploads, { video, paper: takes, most } = s.how, mine = []; let bad = ''; if (!lim) return;
     for (const file of files) {
       const film = /^video\//.test(file.type), paper = file.type === 'application/pdf'; if (!/^image\//.test(file.type) && !(film && video) && !(paper && takes)) { bad = video ? Tx('SayThatIsNotAPhotoOrAVideo', "That is not a photo or a video") : takes ? Tx('SayThatIsNotAPhotoOrAPDF02xx', "That is not a photo or a PDF") : Tx('SayThatIsNotAPhoto', "That is not a photo"); continue; }
-      if (s.list.length >= most) { bad = Tx('SayUpToCanBeAdded2ct7', "Up to {} can be added", n(most)); break; } const f = { url: film || paper ? '' : URL.createObjectURL(file), video: film, paper, part: 0, handle: '', file }; s.list.push(f); mine.push(f);
+      if (s.list.length >= most) { bad = Tx('SayUpToCanBeAdded2ct7', "Up to {} can be added", n(most)); break; } const f = { name: file.name, url: film || paper ? '' : URL.createObjectURL(file), video: film, paper, part: 0, handle: '', file }; s.list.push(f); mine.push(f);
     }
     phPut(key, s, bad);
     for (const f of mine) {                                   // one after another, each until it is there or taken out
       if (!s.list.includes(f)) continue; const out = said => { s.list = s.list.filter(x => x !== f); if (f.url) URL.revokeObjectURL(f.url); phPut(key, s, said); }, large = f.video ? lim.video : lim.photo, blob = f.video || f.paper ? f.file : await smaller(f.file);
+      if (!s.list.includes(f)) continue;
       if (blob.size > large) { out(Tx('SayThatFileIsTooLargeUpTo1uv5', "That file is too large: up to {}", sizeOf(large))); continue; }
       const r = await sendFile(blob, part => { f.part = Math.round(part * 100); const at = document.querySelectorAll('[data-photos="' + CSS.escape(key) + '"] .phone')[s.list.indexOf(f)], says = at && at.querySelector('.phpart'); if (says) says.textContent = f.part + '%'; }, true, false, f.paper);
       if (!s.list.includes(f)) continue; if (!r || !r.ok) { out((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); continue; } f.handle = r.handle; f.file = null; phPut(key, s, s.said);
     }
   }
   document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-phfile]')) return; const files = [...e.target.files], key = e.target.closest('[data-photos]').dataset.photos; e.target.value = ''; phAdd(key, files); });
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-phout]'); if (!b) return; e.preventDefault(); const key = b.closest('[data-photos]').dataset.photos, s = phOf(key), [f] = s.list.splice(Number(b.dataset.phout), 1); if (f && f.url) URL.revokeObjectURL(f.url); phPut(key, s); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-phout]'); if (!b) return; e.preventDefault();
+    const key = b.closest('[data-photos]').dataset.photos, s = phAll.get(key), i = Number(b.dataset.phout), f = s && s.list[i];
+    if (!f || !confirm(Tx('', "Remove {} from this form?", f.name))) return;
+    s.list.splice(i, 1); if (f.url) URL.revokeObjectURL(f.url); phPut(key, s);
+  });
