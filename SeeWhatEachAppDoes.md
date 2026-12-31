@@ -382,7 +382,7 @@ Goals holds what a project wants to reach and by when. Each goal has key results
 - The dashboard says how far all of them are together, how much of their time is over, and how many are on track, behind or late. Look at all your projects, at one with those under it, or at one quarter.
 - Press Add a goal, or Add under Goals in Marketplace, and say what you want to reach, how you will know it is reached, by when, for which project and who sees to it. Or say it in your own words, and an AI model of yours writes it out for you to read and to change.
 - A key result has a number it begins at and one it is to reach, up or down: from 35 to 60 direct bookings a month, from 12% cancellations to 5%. With no number, it is done or it is not.
-- Type the new number where the key result stands, and the goal moves with it. Every number that was ever said stays, with its day and who said it, and a small line shows how they went.
+- Type the new number where the key result stands, and the goal moves with it. Every number that was ever said stays, with its day and who said it, and a small line shows how they went. The three dots of a key result change its words and its numbers, or leave it out.
 - A goal is a task as well: it stands in Tasks, has people and a day, and opens in the same window. Whoever has it, wrote it or runs its project says where it stands.
 - Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.
 - An AI model that is asked about a project is told its goals, so what it advises fits what you want to reach. It is told them only where everybody who reads the answer is in that project.
