@@ -61,21 +61,23 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
       const ps = await mench.intents(q, { id: { not: intent }, if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = ANY(:pins) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.entity_type = ANY(:mentionTypes))', given: { pins, mentionTypes } }, 'p.id', 'p.hashtag');
       cols = [...us.map(r => ['u', N(r.id)]), ...ps.map(r => ['p', N(r.id)])];
     } else {
-      const own = await mench.links(q, { intent_in: intent, entity_out: mench.NONE, if: '((l.entity_type = ANY(:x) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL) OR (l.entity_type = ANY(:x2) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL AND NOT l.entity_in = ANY(:x3)))', given: { x: under(T.sheetIntents), x2: under(T.sheetEntities), x3: [T.single, T.multi, T.text, T.required, T.startEntity] } }, 'l.entity_type AS type, l.entity_in, l.intent_out', listOrder.LEADS('l'));
+      const own = await mench.links(q, { intent_in: intent, entity_out: mench.NONE, if: '((l.entity_type = ANY(:x) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL) OR (l.entity_type = ANY(:x2) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL AND NOT l.entity_in = ANY(:x3)))', given: { x: under(T.sheetIntents), x2: under(T.sheetEntities), x3: [T.single, T.multi, T.text, T.required, T.startEntity] } }, 'l.entity_in, l.intent_out', listOrder.LEADS('l'));
       cols = own.map(l => l.intent_out ? ['p', N(l.intent_out)] : ['u', N(l.entity_in)]);
     }
     const once = new Set(); cols = cols.filter(([k, id]) => !once.has(k + id) && once.add(k + id));
     const hidden = { apps: cols.filter(([k, id]) => k === 'u' && apps.has(id)).length, entities: 0, intents: 0, more: 0 };
     cols = cols.filter(([k, id]) => !(k === 'u' && apps.has(id)));
-    const colIntents = new Map((cols.some(c => c[0] === 'p') ? await mench.intents(q, { id: cols.filter(c => c[0] === 'p').map(c => c[1]) }, `p.id, p.hashtag, p.entity_creator AS creator, ${TITLE('p.body', me)} AS title`) : []).map(x => [N(x.id), x]));
-    const colEntities = new Map((cols.some(c => c[0] === 'u') ? await mench.entities(q, { id: cols.filter(c => c[0] === 'u').map(c => c[1]) }, 'id, handle, name, cover') : []).map(u => [N(u.id), u]));
+    const columnIds = kind => cols.filter(([k]) => k === kind).map(([, id]) => id);
+    const intentIds = columnIds('p'), entityIds = columnIds('u');
+    const colIntents = new Map((intentIds.length ? await mench.intents(q, { id: intentIds }, `p.id, p.hashtag, p.entity_creator AS creator, ${TITLE('p.body', me)} AS title`) : []).map(x => [N(x.id), x]));
+    const colEntities = new Map((entityIds.length ? await mench.entities(q, { id: entityIds }, 'id, handle, name, cover') : []).map(u => [N(u.id), u]));
     cols = cols.filter(([k, id]) => (k === 'u' ? colEntities : colIntents).has(id));
     // The author's own sheet: nothing a member keeps under an entity; and in a column that is an intent, an answer to an intent of the
     // author's own, or one given inside a sequence of the author's own (as when an application reuses someone else's question).
     const ownIntent = id => N(colIntents.get(id).creator) === me.id;
     if (!all) { hidden.entities = cols.filter(c => c[0] === 'u').length; cols = cols.filter(c => c[0] === 'p'); }
-     if (cols.length > SHOWS.columns) { hidden.more = cols.length - SHOWS.columns; cols = cols.slice(0, SHOWS.columns); }
-    const entityCols = cols.filter(c => c[0] === 'u').map(c => c[1]), intentCols = cols.filter(c => c[0] === 'p').map(c => c[1]);
+    if (cols.length > SHOWS.columns) { hidden.more = cols.length - SHOWS.columns; cols = cols.slice(0, SHOWS.columns); }
+    const entityCols = columnIds('u'), intentCols = columnIds('p');
     const adders = under(T.adds), sums = new Set(entityCols.length && adders.length ? (await mench.links(q, { entity_in: adders, entity_out: entityCols, alone: true, entity_type: pub.INCLUDE }, 'DISTINCT entity_out')).map(r => N(r.entity_out)) : []);
 
     // 3. the cells
