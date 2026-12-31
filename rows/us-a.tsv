@@ -236,23 +236,23 @@ AK|work-abc|23.20.525||
 AK|comp-one|23.30.075||
 AK|sub-ask|34.03.060||
 AK|lost-cap|08.56.050|$1,000 for what is in the safe|
-NC|lic-tax|105-164.29||
-NC|city-ban|160D-702||A city may keep short stays out of a zone, but may not ask for a permit or a registration to rent a home out (section 160D-1207).
-NC|tax-sales|105-164.4;105-164.4F|4.75%|
-NC|ctax-yes|153A-155;160A-215||Where the legislature allowed it, county by county and city by city.
-NC|coll-platform|105-164.4F||An accommodation facilitator collects it on what it books.
-NC|long-days|105-164.4F|90 days in a row or more|
-NC|ten-own|42A-4;42A-10||The Vacation Rental Act holds for homes let for less than 90 days to somebody with another home. The agreement is in writing.
-NC|eject-court|42A-24;42A-23||An expedited eviction, for a vacation stay of 30 days or less: four hours’ notice, then a hearing before a magistrate within a day or two.
-NC|skip-crime|14-110||
-NC|alarm-both|42A-31;42-42||
-NC|fair-fed|168A-6||People with a disability are protected by an act of the state.
-NC|animal-fine|168-4.5||
-NC|cam-crime|14-202||
-NC|leak-soon|75-65||
-NC|rec-one|15A-287||
-NC|text-yes|75-102||
-NC|mgr-estate|93A-2||
-NC|trust-yes|42A-15||For whatever a guest pays in advance, by an owner who rents out alone as well.
-NC|comp-few|97-2|three employees|
-NC|lost-cap|72-3|$500 for what is in the safe|
+NC|lic-tax|105-164.29||{read=2026-12-31}
+NC|city-ban|160D-702;160D-1207||A city may keep short stays out of a zone, but may not ask for a permit or a registration to rent a home out, except of a home with several proven violations. {read=2026-12-31}
+NC|tax-sales|105-164.4F;105-164.4|4.75%|A home let for fewer than 15 days a year is left out, unless a platform books it. {read=2026-12-31}
+NC|ctax-yes|160A-215;153A-155||Where the legislature allowed it, county by county and city by city. {read=2026-12-31}
+NC|coll-platform|105-164.4F||An accommodation facilitator collects it on what it books. {read=2026-12-31}
+NC|long-days|105-164.4F|90 days in a row or more|{read=2026-12-31}
+NC|ten-own|42A-4;42A-10||The Vacation Rental Act holds for homes let for less than 90 days to somebody with another home. The agreement is in writing. {read=2026-12-31}
+NC|eject-court|42A-24;42A-23||An expedited eviction, for a vacation stay of 30 days or less: four hours’ notice, then a hearing before a magistrate 12 to 48 hours after the papers were served. {read=2026-12-31}
+NC|skip-crime|14-110||{read=2026-12-31}
+NC|alarm-both|42A-31||A carbon monoxide alarm on each floor where something burns fuel or the garage is attached, tried every six months. Batteries are new every year. {read=2026-12-31}
+NC|fair-fed|168A-6||People with a disability are protected by an act of the state. {read=2026-12-31}
+NC|animal-fine|168-4.5||No fee may be charged for the animal either. {read=2026-12-31}
+NC|cam-crime|14-202||{read=2026-12-31}
+NC|leak-soon|75-65||The Attorney General is told as well. {read=2026-12-31}
+NC|rec-one|15A-287||{read=2026-12-31}
+NC|text-yes|75-102||{read=2026-12-31}
+NC|mgr-estate|93A-2||{read=2026-12-31}
+NC|trust-yes|42A-15||For whatever a guest pays in advance, within three banking days, by an owner who rents out alone as well. {read=2026-12-31}
+NC|comp-few|97-2|three employees|{read=2026-12-31}
+NC|lost-cap|72-3|$500 for what is in the safe|{read=2026-12-31}

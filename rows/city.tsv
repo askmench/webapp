@@ -31,7 +31,7 @@ NS/Halifax|lic-local|Regional Centre Land Use By-law||
 CA/LosAngeles|home-yes|LAMC § 12.22 A.32||The home the host lives in for at least six months of the year, and one at a time.|R
 CA/LosAngeles|lic-local|LAMC § 12.22 A.32||A home-sharing registration, for a year. A home under the Rent Stabilization Ordinance may not be registered.|R
 CA/LosAngeles|num-both|LAMC § 12.22 A.32||On every listing and advertisement.|R
-CA/LosAngeles|ctax-cap|LAMC § 21.7.3|14%|
+CA/LosAngeles|ctax-cap|LAMC § 21.7.3|14%|For stays of 30 days or less. In June 2026 the voters left it at 14%, and decided that online and other travel companies collect it as well (Measure TC).|2026-12-31|https://finance.lacity.gov/blog/home-based-transient-occupancy-tax-requirements
 CA/LosAngeles|other-rule|LAMC § 12.22 A.32||Host 120 nights a year at the most in Los Angeles, unless you hold the extended registration~Nights in one calendar year are counted together. The extended registration lifts the limit for hosts in good standing.|R
 CA/WestHollywood|city-ban|WHMC § 19.36.331||A home may not be let for less than 31 days without its owner in it. The city calls that a vacation rental and forbids it.|R
 CA/WestHollywood|home-yes|WHMC § 19.36.331||Home-sharing: the owner lives in the home, and is there for the whole of the guest’s stay.|R
@@ -40,14 +40,16 @@ CA/WestHollywood|ctax-cap|WHMC § 3.32|12.5%|Paid to the city every month.|R
 CA/SanFrancisco|home-yes|Admin. Code c. 41A||The home the host lives in for at least 275 nights a year, for stays of less than 30 nights.|R
 CA/SanFrancisco|lic-local|Admin. Code c. 41A||A certificate of the Office of Short-Term Rentals, after a business registration with the Treasurer.|R
 CA/SanFrancisco|num-both|Admin. Code c. 41A||The certificate number, on every listing.|R
-CA/SanFrancisco|ctax-cap|Business and Tax Regulations Code art. 7|14%|
+CA/SanFrancisco|ctax-cap|Business and Tax Regulations Code art. 7|14%|For stays of less than 30 days. The guest pays it, on top of the rent. An assessment for the tourism district may come with it.|2026-12-31|https://sftreasurer.org/business/taxes-fees/transient-occupancy-tax-tot
 CA/SanFrancisco|ins-sum|Admin. Code c. 41A|$500,000|A platform with as much cover counts.
 CA/SanFrancisco|other-rule|Admin. Code c. 41A||Rent the whole home 90 nights a year at the most in San Francisco~Nights when the host sleeps there as well are not counted.|R
 CA/SanDiego|lic-local|SDMC § 510.0101||One licence to a host, of four kinds: for 20 days a year at the most, for a home the host lives in, and for whole homes, whose number is limited, in Mission Beach and in the rest of the city. In December 2026 none was left in Mission Beach.|R
-CA/SanDiego|num-host|SDMC § 510.0101||
+CA/SanDiego|num-host|SDMC § 510.0107(l)||Two numbers: that of the licence and that of the certificate for the hotel tax. Both stand on a notice outside the home as well, with somebody to call.|2026-12-31|https://docs.sandiego.gov/municode/MuniCodeChapter05/Ch05Art10Division01.pdf
 CA/SanDiego|other-rule|SDMC § 510.0101||Take a whole home in San Diego for two nights at the least, and let it 90 days a year~A licence for a whole home is for stays of two nights or more, and is lost where the home is let for fewer than 90 days a year.|R
+CA/SanDiego|traf-train|SDMC § 510.0107||The host takes a course on it before the home is first listed and keeps the proof. In the home hangs how a guest can report it.|2026-12-31|https://docs.sandiego.gov/municode/MuniCodeChapter05/Ch05Art10Division01.pdf
 CA/SantaMonica|home-yes|SMMC c. 6.20||The host stays in the home with the guest, for stays of 30 days or less. A whole home may not be let for so short.|R
 CA/SantaMonica|lic-local|SMMC c. 6.20||The host shows that they lived there for the last 12 months.|R
+CA/SantaMonica|ctax-cap|SMMC c. 6.68|17%|That is the rate for a home share, for stays of 30 days or less; a hotel charges 15%. It is reported and paid to the city every month, and whoever pays late pays a tenth more.|2026-12-31|https://www.santamonica.gov/transient-occupancy-tax
 CA/PalmSprings|lic-local|PSMC c. 5.25||One certificate to a person, and none to a corporation. An apartment may not be let for less than 29 days.|R
 CA/PalmSprings|ins-sum|PSMC c. 5.25|$500,000|For each occurrence, shown with the application and every year.|R
 CA/PalmSprings|other-rule|PSMC c. 5.25||Take 26 bookings a year at the most for a vacation home in Palm Springs, and have somebody there within 30 minutes~A neighbourhood where a fifth of the homes hold a certificate gives no new one. A junior certificate, for six bookings a year, is not counted. No music is heard at the edge of the property.|R
@@ -67,7 +69,7 @@ NV/LasVegas|ins-sum|LVMC c. 6.75|$500,000||R|https://files.lasvegasnevada.gov/bu
 AZ/Phoenix|lic-local|Phoenix City Code c. 10, art. XVI||$250 a year for each home. The neighbours are told by certified mail. A second dwelling on the lot may be let only where the owner lives there.|R
 AZ/Scottsdale|lic-local|Scottsdale Revised Code c. 18||$250 a year for each home, for stays of less than 30 days. Within 30 days the neighbours are told whom to call, and the city is shown the insurance.|R
 TX/Austin|lic-local|Austin City Code c. 4-23||It holds for two years.|R
-TX/Austin|num-both|Austin City Code c. 4-23||
+TX/Austin|num-both|Austin City Code c. 4-23||A platform shows a field for it, and takes a listing without one down when the city asks.|2026-12-31|https://www.austintexas.gov/development-services/short-term-rentals
 TX/Austin|other-rule|Austin City Code c. 11-2||File the hotel tax report every quarter in Austin, also where the platform pays the tax~The report says what each source of bookings brought in, and what a platform paid already.|R
 TX/SanAntonio|lic-local|San Antonio City Code c. 16, art. XXII||One kind of permit for a home the owner or operator lives in ($450), another for the rest ($1,000), of which each side of a block has only so many.|R
 TX/Houston|lic-local|Houston Code c. 28||A certificate of registration, for stays of less than 30 days.|R
@@ -76,14 +78,14 @@ TX/Houston|traf-train|Houston Code c. 28||The certificate of the course is kept 
 TN/Nashville|lic-local|Metro Code § 6.28.030||Four sleeping rooms at the most, to one party at a time.|R
 TN/Nashville|home-some|Metro Code § 17.16.250||A permit for a home the owner lives in goes to people, not to companies, one to a lot. In most residential zones no other new permit is given.|R
 LA/NewOrleans|lic-local|City Code c. 26, art. XI||A licence for the home, renewed every spring, and one for whoever runs it.|R
-LA/NewOrleans|num-both|City Code c. 26, art. XI||
+LA/NewOrleans|num-both|City Code c. 26, art. XI||The number of the permit, where a guest sees it.|2026-12-31|https://nola.gov/next/short-term-rental-administration/topics/overview-of-short-term-rentals-in-new-orleans/
 LA/NewOrleans|other-rule|CZO § 20.3.LLL||Find out whether your square in New Orleans has its one short-term rental already~In residential districts one home on a square may be let for short stays, drawn by lot where several asked. Who does not renew in time waits for the next draw.|R
 IL/Chicago|lic-local|MCC c. 4-14||A registration for each home of six sleeping rooms at the most, $250 a year, and an operator’s licence from the second home on.|R
 IL/Chicago|num-both|MCC c. 4-14||
 IL/Chicago|other-rule|MCC c. 4-14||See whether your building in Chicago is on the list that forbids short stays~Owners of a building may have it put on the city’s list of prohibited buildings, and some precincts are closed to new ones.|R
 MA/Boston|home-yes|City of Boston Code § 9-14||A room in it, the whole of it, or a unit beside it in a house of two or three units the owner lives in.|R
 MA/Boston|lic-local|City of Boston Code § 9-14||$25 a year for a room, $200 for a whole home.|R
-MA/Boston|num-both|City of Boston Code § 9-14||
+MA/Boston|num-both|City of Boston Code § 9-14||The number of the registration that holds now, on any listing.|2026-12-31|https://www.boston.gov/departments/inspectional-services/short-term-rentals
 FL/MiamiBeach|city-ban|City Code § 142-1111||A stay of less than six months and a day is forbidden in every single-family home, and in many buildings.|R
 FL/MiamiBeach|num-both|City Code § 102-386||The number of the business tax receipt and that of the resort tax certificate, in every advertisement.|R
 GA/Atlanta|lic-local|Atlanta Code c. 20||For the home the host lives in and one more, whether they own them or rent them for long. The council has voted to end that limit on 1 January 2027; the new rules are enforced from 1 February 2027. {change=2027-01-01 the limit of one more home ends, and the new rules are enforced from 1 February}|R
@@ -95,7 +97,7 @@ PA/Philadelphia|lic-local|Philadelphia Code § 9-3909||$150 a year, with a zonin
 PA/Philadelphia|other-rule|Philadelphia Code § 9-3910||Hold a booking agent’s licence before you take bookings or payments for a host in Philadelphia~It is a licence of its own, beside the one of the host.|R
 NY/NewYorkCity|lic-local|Admin. Code § 26-3101||A registration of the Office of Special Enforcement, for $145. No tenant of a rent-stabilized, rent-controlled or public housing home gets one, and nobody in a building whose owner forbids it.|R
 NY/NewYorkCity|home-yes|Admin. Code § 26-3102;MDW 4||The host is there for the whole stay, with two guests at the most. A whole home may not be let for less than 30 days.|R
-NY/NewYorkCity|num-both|Admin. Code § 26-3103||
+NY/NewYorkCity|num-both|Admin. Code § 26-3103(b)||It is the number of the registration, on whatever offers the home. Leaving it out costs $100 the first time and up to $1,000 after that. A record of each stay is kept for seven years.|2026-12-31|https://www.nyc.gov/site/specialenforcement/registration-law/registration-rules-and-laws.page
 SC/Charleston|lic-local|Charleston Code § 54-208||One of three kinds, by the part of the city, renewed every year.|R
 SC/Charleston|home-yes|Charleston Code § 54-208||The home the owner lives in all year, taxed as such. A home bought to be let may not be, but in the short-term rental overlay, where it is zoned for business.|R|https://www.charleston-sc.gov/DocumentCenter/View/30035/FAQs-for-STR-083121
 NC/Asheville|home-yes|Asheville UDO § 7-16-1||A homestay: one or two bedrooms, with the host living there. A whole home may be let for less than 30 days only in the resort district.|R

@@ -62,29 +62,29 @@ LA|leak-days|51:3074|60 days|
 LA|rec-one|15:1303||
 LA|mgr-estate|37:1431||
 LA|comp-one|23:1168||
-LA|lost-cap|CC 2971|$500|
+LA|lost-cap|CC 2945|$500|For what a guest kept with them, where the host has a safe and a notice says so. What was handed over is owed in full. {read=2026-12-31}
 LA|traf-post|15:541.1||
-NJ|city-ban|40:55D-62;40:52-1||
-NJ|lic-local|40:52-1||
+NJ|city-ban|40:55D-62;40:52-1||{read=2026-12-31}
+NJ|lic-local|40:52-1||{read=2026-12-31}
 NJ|tax-both|54:32B-3;54:32D-1|6.625% and 5%|It is on a home that is booked and paid through a platform or a travel agency, and on any home of somebody who offers three or more in a year. Some shore towns and cities have rates of their own.|https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
 NJ|ctax-cap|40:48F-1|3%|Newark, Elizabeth, Jersey City, Atlantic City and the Wildwoods have taxes of their own instead.|https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
 NJ|coll-platform|54:32B-3||Who offers three homes or more in a year registers and collects it on the others.|https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
 NJ|long-days|54:32B-2|90 days in a row or more||https://www.nj.gov/treasury/taxation/pdf/pubs/tb/tb81r.pdf
-NJ|ten-out|2A:18-61.1||
-NJ|skip-crime|2C:20-8||
-NJ|alarm-both|52:27D-198.1||
-NJ|fair-wide|10:5-12;10:5-4||
-NJ|animal-right|10:5-29||
-NJ|cam-crime|2C:14-9||
-NJ|leak-soon|56:8-163||
-NJ|rec-one|2A:156A-4||
-NJ|bot-tell|56:18-2||Where it helps to sell something.
-NJ|mgr-estate|45:15-3||
-NJ|trust-yes|45:15-12.5||
-NJ|work-abc|43:21-19||
-NJ|comp-one|34:15-78||
-NJ|lost-cap|29:2-2;29:2-3|?|
-NJ|ins-sum|40A:10A-1|$500,000|For whoever owns a home and rents it out. A small house where the owner lives needs $300,000.
+NJ|ten-out|2A:18-61.1||{read=2026-12-31}
+NJ|skip-crime|2C:20-8||{read=2026-12-31}
+NJ|alarm-both|52:27D-198.1;52:27D-133.3||In a house of one or two homes: a smoke alarm on each floor and outside each bedroom, a fire extinguisher, and a carbon monoxide alarm once somebody new moves in. {read=2026-12-31}
+NJ|fair-wide|10:5-12;10:5-4||{read=2026-12-31}
+NJ|animal-right|10:5-29||{read=2026-12-31}
+NJ|cam-crime|2C:14-9||{read=2026-12-31}
+NJ|leak-soon|56:8-163||{read=2026-12-31}
+NJ|rec-one|2A:156A-4||{read=2026-12-31}
+NJ|bot-tell|56:18-2||Where it helps to sell or to advertise something, a stay as well. It says so at the beginning. {read=2026-12-31}
+NJ|mgr-estate|45:15-3||{read=2026-12-31}
+NJ|trust-yes|45:15-12.5||{read=2026-12-31}
+NJ|work-abc|43:21-19||{read=2026-12-31}
+NJ|comp-one|34:15-78||{read=2026-12-31}
+NJ|lost-cap|29:2-2|$5,000 for what was handed over for the safe|A notice in the room says that there is a safe. What a guest did not hand over is not owed. {read=2026-12-31}
+NJ|ins-sum|40A:10A-1|$500,000|For whoever owns a home and rents it out. A small house where the owner lives needs $300,000. {read=2026-12-31}
 NM|lic-local|3-38-15||
 NM|city-ban|3-21-1||
 NM|tax-sales|7-9-4|4.875%|New Mexico calls it a gross receipts tax. It goes up to 5.125% in a year after the state took in clearly less than before.
@@ -187,9 +187,11 @@ PA|rec-all|18 § 5704;18 § 5703||
 PA|mgr-estate|63 P.S. § 455.201||
 PA|work-ctrl|43 P.S. § 753||
 PA|comp-one|77 P.S. § 501||
-PA|lost-cap|37 P.S. § 61|?|
+PA|lost-cap|48 § 1323|$300 for what was handed over for the safe|It holds where the host keeps a safe, has good locks on doors and windows, and posts the section in the home. Without those the host answers for all of it. {read=2026-12-31}
 PA|coll-platform|72 P.S. § 7210||
 PA|animal-right|43 P.S. § 955||
+PA|eject-inn|48 § 1311||It holds for a host who posts a copy of that chapter where guests check in: whoever breaks what it says may be put out at once. {read=2026-12-31}
+PA|reg-yes|48 § 1311||For three years: name, residence, and the days of arrival and departure. It goes with posting the chapter, as the right to put a guest out does. {read=2026-12-31}
 SC|city-ban|6-29-720||
 SC|tax-sales|12-36-920|7%|
 SC|ctax-cap|6-1-520|3%|
