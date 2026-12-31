@@ -8,7 +8,7 @@
    (@ActionsThatCount, @ActionsOnlyShown): moving one from the one to the other is all it takes, and one that stands in neither is not shown
      task      gave them a task                      +@, or an older _@ (given.js), at an intent that references @todo
      sign      asks them to sign                     any other reference to them, where the intent asks for a signature
-     mention   named them                            any other reference to them. Not a message of a chat, nor what a connection brought in, nor what an AI model read for them, nor what an AI feature kept
+     mention   named them                            any other reference to them. Not a message of a chat, nor a view of Messages, nor what a connection brought in, nor what an AI model read for them, nor what an AI feature kept
      reply     answered an intent of theirs          or commented on a task that is theirs to do. One that names them too is told once, as this
      closed    finished or called off a task         that they wrote or do (what @CompletedTasks lists); state: set it to anything else
      handed    gave a task they wrote to another     or took it
@@ -36,16 +36,17 @@ const harness = require('./5705434'), { saysFor, wasPut, putOn, firstId } = requ
 const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../listorder'), { losers } = require('./7663199.erase');
 const N = Number, ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;      // a reference of an intent to an entity; a link between two entities
+const SHOWS = require('../numbers')({ words: 'CharactersShownOfAnAction', loop: 'CharactersShownOfALoopRun' });
 const KEEP = 600000;                                          // how long what was read for a member is added to, before it is read whole again
 
 module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, menu, aiSets, stops = async () => [], runs = async () => [] }) => {
   // the references that put somebody on an intent, and the ones among them that give a task (given.js)
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = given.WORKS;      // (GIVES('l'): the link gives a task; GIVES('c', 'entity_type') of an interaction)
   const known = () => made('what Messages reads of what was done', async () => {
-    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'ToldNobodyHasIt', 'Loops']);
+    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'MessagesViews', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'ToldNobodyHasIt', 'Loops']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
     const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.interactions(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
-    return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint, at.pmsactions].map(N).filter(Boolean), kept: await under(at.aifeatures),
+    return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint, at.pmsactions, at.messagesviews].map(N).filter(Boolean), kept: await under(at.aifeatures),
       since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, asksErased: N(at.askstobeerased) || 0, changes: N(at.pmschanges) || 0, told: N(at.toldnobodyhasit) || 0, loops: N(at.loops) || 0 };
   });
   /** Which kinds count as new, and which are only shown, as Mench lists them today */
@@ -184,7 +185,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     const states = await people([...new Set([...now.values()])]), face = id => { const u = names.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : undefined; }, called = id => { const u = states.get(id) || names.get(id); return u ? u.name : ''; };
     // an intent by its title, and what follows it in plain words: the lines that only name whom it is for or what it is of are left out
     const words = t => String(t || '').split('\n').filter(l => l.trim() && !/^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+(\s\S*)?\s*$/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
-    const said = id => { const c = card.get(id); return c ? { hashtag: c.hashtag, title: c.title || '', words: c.closed ? undefined : words(c.text).slice(0, 280) || undefined, closed: !!c.closed || undefined } : undefined; };
+    const said = id => { const c = card.get(id); return c ? { hashtag: c.hashtag, title: c.title || '', words: c.closed ? undefined : words(c.text).slice(0, SHOWS.words) || undefined, closed: !!c.closed || undefined } : undefined; };
     return list.map(r => { const x = { id: r.id, kind: r.kind, at: at.get(r.id) || null, mine: r.by === me.id || undefined, by: face(r.by), to: r.whom && r.whom !== me.id ? face(r.whom) : undefined, intent: r.intent ? said(r.intent) : undefined }, t = of.get(r.about), held = hands.get(r.intent) || [];
       if (['reply', 'like'].includes(r.kind)) x.yours = said(r.about);
       if (['placed', 'left', 'asks', 'free'].includes(r.kind)) x.ws = t ? { handle: t.handle, name: t.name } : undefined;
@@ -202,7 +203,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
       if (r.kind === 'sides') x.open = requests.has(r.id) || undefined;
       if (r.kind === 'erasing') { x.open = requests.has(r.id) || undefined; if (!x.open) { x.said = ends.get(r.id) || undefined; if (!x.said) x.gone = true; } }
       if (r.kind === 'trouble') Object.assign(x, { why: r.said, model: r.name || '', times: r.times });
-      if (r.kind === 'loop' || r.kind === 'loopfail') x.said = String(r.said || '').slice(0, 600);
+      if (r.kind === 'loop' || r.kind === 'loopfail') x.said = String(r.said || '').slice(0, SHOWS.loop);
       return x; });
     function await$(id) { const u = states.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : { handle: '', name: '' }; }
   }

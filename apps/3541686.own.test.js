@@ -2,21 +2,8 @@
 // With a scratch PostgreSQL database named in MENCH_TEST_PG both are asked of a real database too. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const ownOf = require('./3541686.own'), { kept, written, stands, MARK } = ownOf, ID = require('../ids');
-let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
-
-test('a mark says all that was said of a conversation, and is read back as it was', () => {
-  const s = { read: 12, done: 9, unread: true, pending: false, starred: true, priority: false, snoozed: Date.parse('2026-12-30T10:00:00Z') };
-  assert.match(written(s), /^@\d+ 12, @\d+ 9, @\d+, @\d+, @\d+ 2026-12-30T10:00:00\.000Z$/); assert.deepStrictEqual([kept(written(s)), kept('in messages: read 12, done 9, unread, starred, snoozed 2026-12-30T10:00:00.000Z')], [s, s], 'and as the history of Mench says it');
-  for (const none of ['', null, 'read 5, starred', 'a view with a word of its own']) assert.deepStrictEqual(kept(none), { read: 0, done: 0, unread: false, pending: false, starred: false, priority: false, snoozed: 0 });
-});
-test('a conversation waits until it is answered or done, and is unread until it was looked at', () => {
-  const T = 1e12, none = { ...kept(''), at: 0 }, is = (s, mine, waits, says, why) => { const h = stands({ ...none, ...s }, mine, waits.map(x => (typeof x === 'number' ? { id: x, seen: false } : x)), T); assert.strictEqual([h.pending && 'waits', h.unread && 'unread', h.snoozed && 'snoozed'].filter(Boolean).join(' '), says, why); };
-  is({}, 5, [9], 'waits unread', 'they wrote last'); is({}, 9, [5], '', 'the member did'); is({ read: 9, at: 10 }, 5, [9], 'waits', 'read, it goes on waiting'); is({}, 5, [{ id: 9, seen: true }], 'waits', 'seen on a page of its own');
-  is({ read: 9, done: 9, at: 10 }, 0, [9], '', 'done'); is({ read: 9, done: 9, at: 10 }, 0, [9, 12], 'waits unread', 'something came after it was done'); is({ read: 9, at: 10 }, 11, [9], '', 'answered, it is done by itself');
-  is({ read: 9, done: 9, unread: true, at: 10 }, 0, [], 'waits unread', 'marked unread by hand'); is({ read: 9, done: 9, unread: true, at: 10 }, 11, [], '', 'and answered since'); is({ read: 9, pending: true, at: 10 }, 0, [], 'waits', 'made pending by hand');
-  is({ read: 9, snoozed: T + 1000, at: 10 }, 0, [9], 'snoozed'); is({ read: 9, snoozed: T + 1000, at: 10 }, 0, [9, 12], 'waits unread', 'something new ends a snooze'); is({ read: 9, snoozed: T - 1000, at: 10 }, 0, [], 'waits unread', 'a snooze that ran out brings it back'); is({ read: 9, snoozed: T - 1000, at: 10 }, 11, [], '', 'unless it was answered since');
-});
+const ownOf = require('./3541686.own'), marksOf = require('./3541686.marks'), ID = require('../ids');
+let n = 0;
 
 (async () => {
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);
@@ -36,7 +23,7 @@ async function whole(url) {
     let at = 0; for (const [type, kind] of [[MENTION, ID.MENTIONS], [ID.GRANT, ID.MENTIONS], [INCLUDES_ANY, ID.MENTIONS], [ID.INCLUDES_ALL, ID.MENTIONS], [LIKE, ID.MENTIONS], [FOLLOW, ID.FOLLOWS], [REPLY, ID.IDEAS], [WARNING, ID.IDEAS], [PAID, ID.MENTIONS], [SEEN_INTENT, ID.VIEWS]]) { await append(ENTITY, ENTITY, { v: '@T' + type + '\nx\nA type', id: type }); await append(ENTITY, INCLUDE, { ui: kind, uo: type, id: 900 + at++ }); }
     await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), (SELECT max(id) FROM mench.interactions))`);
     const E = {}, entity = async (h, by = ENTITY) => (E[h] = await append(by, ENTITY, { v: '@' + h + '\nx\n' + h })), STATES = require('./3900164.pmsmodel').TASK.states;
-    for (const h of ['Site', 'todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSActions', 'AIFeatures', 'Loops', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'Hotels', 'Workspaces', 'Workspace', 'PMSCompanyOf', 'PMSConnections', 'SubTeam', 'ClosedTeams', 'Domains', 'ActiveUsers', 'Ann', 'Bo', 'Cy', 'Di', 'Robo', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'OnlyItsPeople', 'WhoRunsReadsMessages', 'ToldNobodyHasIt']) await entity(h); await entity('Crew', E.Ann);
+    for (const h of ['Site', 'todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSActions', 'AIFeatures', 'Loops', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'Hotels', 'Workspaces', 'Workspace', 'PMSCompanyOf', 'PMSConnections', 'SubTeam', 'ClosedTeams', 'Domains', 'ActiveUsers', 'Ann', 'Bo', 'Cy', 'Di', 'Robo', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'OnlyItsPeople', 'WhoRunsReadsMessages', 'ToldNobodyHasIt', ...Object.values(marksOf.LISTS)]) await entity(h); await entity('Crew', E.Ann);
     for (const s of STATES.slice(2)) await append(ENTITY, INCLUDE, { ui: E.CompletedTasks, uo: E[s] });
     await append(ENTITY, INCLUDE, { ui: E.Workspaces, uo: E.Crew }); await append(E.Ann, INCLUDE, { ui: E.Crew, uo: E.Ann, v: 'admin' }); await append(E.Ann, INCLUDE, { ui: E.Crew, uo: E.Bo, v: 'member' });
     for (const h of ['Ann', 'Bo', 'Cy', 'Di']) await append(ENTITY, INCLUDE, { ui: E.ActiveUsers, uo: E[h] });
@@ -71,7 +58,7 @@ async function whole(url) {
     await act('Ann', '@Bo', 'snooze', { until: clock + 3600000 }); is(await how('Ann', 'Bo'), 'people snoozed'); clock += 7200000; is(await how('Ann', 'Bo'), 'people waits unread', 'a snooze that ran out'); await act('Ann', '@Bo', 'done'); is(await how('Ann', 'Bo'), 'people done');
     await act('Ann', '@Bo', 'star'); await act('Ann', '@Bo', 'priority'); { const c = await row('Ann', ['Bo']), b = await row('Bo', ['Ann']); is([c.starred, c.priority, b.starred, b.priority], [true, true, false, false], 'a mark is the member\'s own'); }
     { const got = await open('Ann', '@Bo'), first = got.items.find(x => x.type === 'msg'); is([got.title, first.lock, first.seen.map(v => v.handle)], ['Bo', { who: ['Bo'], in: [] }, ['Bo']], 'who can read a message, and who looked at it'); assert.ok(first.seen[0].at); }
-    is((await q(`SELECT count(*)::int AS n FROM mench.active_links WHERE entity_type = ${SEEN_ENTITY} AND entity_out = $1 AND ${MARK('value')}`, [E.Bo]))[0].n, 1, 'one mark stands, whatever was marked before');
+    is((await q(`SELECT u.handle, count(*)::int AS n FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.entity_type = ${INCLUDE} AND l.entity_out = $1 AND l.num = $2 AND l.intent_in IS NULL GROUP BY 1 ORDER BY 1`, [E.Ann, E.Bo])).map(r => r.handle + ' ' + r.n), ['ConversationPriority 1', 'ConversationRead 1', 'ConversationSnoozed 1', 'ConversationStarred 1', 'PMSConversationDone 1'], 'each thing that was said stands on its own list, once');
     is(await act('Cy', '@Ann', 'done'), null, 'there is nothing between them'); await assert.rejects(() => talks.act(site, { ...me('Bo'), viaKey: true }, '@Ann', 'done'), pub.Say);
 
     // somebody unknown, and a chat of three

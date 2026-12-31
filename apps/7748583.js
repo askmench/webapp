@@ -27,8 +27,9 @@ const MENUS = Object.assign({
     Symbols: 'EmojiGroupsSymbols', Flags: 'EmojiGroupsFlags' },
   NotesInside: { _: 'server', page: ['NotesInsideOnItsPage', { open: 'NotesOpen', closed: 'NotesClosed' }], only: ['NotesInsideOnlyReply', { open: 'NotesOpen', closed: 'NotesClosed' }], else: ['NotesInsideElsewhere', { open: 'NotesOpen', closed: 'NotesClosed' }] },
   // What a rule about what is late or asks to be looked at measures, and what it says then (apps/7949897.js)
-  AttentionMeasures: { _: 'server', past: 'DaysPastDue', turns: 'PacesSinceItsLastRun', minutes: 'MinutesAtOneRun', running: 'PacesAtOneRun', rating: 'LiveRatingInPercent', idle: 'DaysWithoutAReservation', left: 'DaysUntilALicenseExpires', score: 'RatingOutOfTen' },
-  AttentionSays: { _: 'server', late: 'IsLate', stuck: 'IsStuck', reset: 'NeedsAReset', quiet: 'NobodyBooksThere', fewer: 'FewerBookThere', renew: 'EndsSoon', suggest: 'SuggestATask' },
+  AttentionMeasures: { _: 'server', past: 'DaysPastDue', turns: 'PacesSinceItsLastRun', minutes: 'MinutesAtOneRun', running: 'PacesAtOneRun', rating: 'LiveRatingInPercent', idle: 'DaysWithoutAReservation', left: 'DaysUntilALicenseExpires', score: 'RatingOutOfTen',
+    unanswered: 'NotAnsweredYet', days: 'DaysNotAnswered', unseen: 'NotLookedAtYet', named: 'NamesYouThere', asks: 'ThingsThatAskForYou', said: 'SaidToBePending' },      // (the last six are of a conversation: apps/3541686.js, 3541686.own.js)
+  AttentionSays: { _: 'server', late: 'IsLate', stuck: 'IsStuck', reset: 'NeedsAReset', quiet: 'NobodyBooksThere', fewer: 'FewerBookThere', renew: 'EndsSoon', suggest: 'SuggestATask', pending: 'MessagesPending' },
   CoverKinds: { emoji: 'CoverKindsEmoji', icon: 'CoverKindsIcon', upload: 'FileUpload' },
   // Send to a List (apps/7817951.js): how an intent is sent, how a sending stands, and why somebody is not sent it
   SendToListWays: { _: 'names', email: 'SendToListWaysByEmail', text: 'SendToListWaysByText' },

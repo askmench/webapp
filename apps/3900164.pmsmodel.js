@@ -91,7 +91,7 @@ const KINDS = {
   GuestReviews: { as: 'intent', one: () => Sx('SayGuestReview5m1k', "{Guest Review}"), group: 'intents', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
   // an email thread of a connected mailbox: each email an intent of its own, in the name of whoever sent it, found on Mench
   // by their address; what the mailbox sent is the connection's own, and names whom it was sent to
-  PMSEmails: { as: 'intent', one: () => Sx('SayEmail', "Email"), group: 'intents', thread: true, profiles: ['PMSEmailProfile'], rel: {} },
+  PMSEmails: { as: 'intent', one: () => Sx('SayEmail', "Email"), group: 'intents', thread: true, way: 'email', profiles: ['PMSEmailProfile'], rel: {} },
   // messaging apps. A number of the account is an object like any other: what it is and where it answers are private values on
   // it. What is said through it is a thread for each person it talks with, every text, call or chat message an intent in the name
   // of whoever sent it: someone one of the member's connections already holds under that number (a guest a PMS brought in), or
@@ -127,9 +127,9 @@ const KINDS = {
   // whoever runs a space it is shared with, and not to the others in that space
   PMSTransactions: { as: 'object', one: () => Sx('SayTransaction', "Transaction"), profiles: ['PMSTransactionProfile'], title: ['TransactionText'], sub: ['TransactionDate', 'TransactionAmount'], shut: true,
     about: () => Sx('SayMoneyThatCameIntoAConnectedAccountHowMuchItI9tgy', "Money that came into a connected account. How much it is and what it says are shown to whoever made the {connection} that brought it in, and to nobody else.") },
-  PMSTexts: { as: 'intent', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'intents', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
+  PMSTexts: { as: 'intent', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'intents', thread: true, way: 'sms', profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
-  PMSWhatsApp: { as: 'intent', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'intents', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
+  PMSWhatsApp: { as: 'intent', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'intents', thread: true, arrives: true, way: 'whatsapp', profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // a saved reply is a skill: it references Mench's own skill entity, so Genie knows it for one and it names the listings it
   // is kept for, where the PMS says which
   SavedReplies: { as: 'intent', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'intents', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
@@ -191,4 +191,8 @@ const TIES = ['MirrorPricing', 'CalendarSync'];
 
 // the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
 const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
-module.exports = { TYPE, KINDS, THINGS: Object.keys(THINGS), ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask, take };
+// The ways somebody writes that are no booking site, as a message of a service says it (`way`), each by the entity it is. A thread of a kind with a `way` comes by nothing else; any other stands on @MessagesChannels
+// for each its other side wrote by (3900164.pmsimport.js, thread)
+const WAYS = { email: 'WrittenByEmail', sms: 'WrittenByText', whatsapp: 'Whatsapp' };
+
+module.exports = { TYPE, KINDS, WAYS, THINGS: Object.keys(THINGS), ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask, take };

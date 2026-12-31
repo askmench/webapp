@@ -71,6 +71,11 @@
 .insrc { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); display: inline-grid; place-items: center; font-size: 18px; flex: none; }
 .insrc img.cvi { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .insrc svg.ic { width: 18px; height: 18px; }
+.insign { position: relative; flex: none; }
+/* where whoever is on the other side writes: a sign over their picture */
+.inway { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--bg); background: var(--soft); color: var(--ink); overflow: hidden; font-style: normal; }
+.inway img.cvi { width: 100%; height: 100%; object-fit: cover; }
+.inway :is(svg.ic, i) { width: 9px; height: 9px; font-size: 9px; }
 .chatmid small svg.ic { width: 11px; height: 11px; vertical-align: -1px; }
 .chats li.inrow .chatwhen { align-self: start; }
 .indone { position: absolute; right: 10px; bottom: 8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--muted); display: grid; place-items: center; }
@@ -151,22 +156,23 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .intools .btn[aria-pressed="true"], .intools .btn[aria-expanded="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .inbadge { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: var(--bg); font-size: 11px; display: inline-grid; place-items: center; }
 .intools .btn[aria-expanded="true"] .inbadge { background: var(--bg); color: var(--ink); }
-.inpanel { display: grid; gap: 8px; padding: 2px 10px 10px; }
-.inpanel > .btn { justify-self: start; gap: 6px; }
+.inpanel { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px 10px; padding: 2px 10px 12px; }
+.inpanel > .btn { justify-self: start; grid-column: 1 / -1; gap: 6px; }
 .inchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 9px; }
 .inchips .pfchip { padding: 3px 10px; font-size: 13px; max-width: 100%; }
 .inchips .pfchip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .inchips .pfchip :is(.ic, i) { width: 10px; height: 10px; font-size: 11px; }
 .inchips .hint { margin: 0 0 0 2px; padding: 0; }
-/* in the window of a view the same filters stand two beside each other */
+/* in the window of a view the same filters stand two beside each other, and what else can be done with it under them */
+.viewmore { display: flex; flex-wrap: wrap; gap: 8px; }
 .dlg .inpanel { gap: 12px 16px; padding: 0; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: start; }
-.dlg .inpanel label { grid-template-columns: minmax(0, 1fr); gap: 5px; font-size: 14px; color: var(--ink); }
+.dlg .inpanel label { gap: 5px; font-size: 14px; color: var(--ink); }
 .dlg .inpanel :is(select, input).field { padding: 8px 10px; font-size: 15px; }
-.dlg .inpanel .inbetween { margin-left: 0; grid-column: 1 / -1; }
 @media (min-width: 691px) { .mcols:not(.f2) .chatnew { padding-right: 46px; } }      /* beside the button that folds the list */
-.inpanel label { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.inpanel label { display: grid; gap: 3px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.inpanel label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inpanel select.field, .inpanel input.field { width: 100%; min-width: 0; padding: 5px 8px; font-size: 13.5px; }
-.inbetween { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-left: 84px; }
+.inbetween { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; grid-column: 1 / -1; }
 .inpickbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--soft); }
 .inpickbar > b { font-size: 13.5px; margin-right: auto; }
 .inpickbar .btn { gap: 5px; }
@@ -268,6 +274,7 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .inm { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: 12px; color: var(--muted); }
 .inm svg, .inm i { width: 11px; height: 11px; font-size: 11px; }
 .inm.pri { color: var(--red); }
+.inbegun { font-style: normal; color: var(--red); }
 .inm.star { color: var(--amber); }
 .inm small { font-size: 12px; }
 .inpickbar { flex-wrap: wrap; }

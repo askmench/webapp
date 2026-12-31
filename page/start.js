@@ -53,7 +53,7 @@
     return treeAt.get(String(key).toLowerCase()) || null;
   };
   const menuKids = key => (menuNode(key) || {}).kids || [];
-  const longest = what => (LEGEND.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, as Mench says (server.js, LENGTHS)
+  const longest = what => (LEGEND.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, and what else a page goes by, as Mench says (server.js, LENGTHS)
   // (a page the server of before a deploy sent, read by this script: it was told in another way, so all of it is asked for once, now)
   if (!LEGEND.mark) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (l && l.tree && !LEGEND.mark) { LEGEND = l; saidIn(); } }).catch(() => {});
   // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in Mench's order:
@@ -156,7 +156,7 @@
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
   const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
   // Whatever is written on a page may change a number of the left menu: they are asked for at once (page/menucount.js). Not after what is only asked for while writing, noted, or seen
-  const STILL = new Set(['seen', 'shown', 'drafts', 'preview', 'sendpreview', 'naming', 'keep', 'ai/read', 'ai/things', 'ai/hashtag'].map(x => '/api/' + x));
+  const STILL = new Set(['seen', 'shown', 'drafts', 'inbox/begun', 'preview', 'sendpreview', 'naming', 'keep', 'ai/read', 'ai/things', 'ai/hashtag'].map(x => '/api/' + x));
   const post = async (path, body, how) => { const r = await (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}), ...how })).json(); if (!STILL.has(path)) menuNums(); return r; };
   /* What a member keeps for themselves (apps/5736774.keeps.js) is with them on every device. The page has it at once; the server is told a moment after the last
      change, or as the page is left. `say`: a choice that did not get there is told */

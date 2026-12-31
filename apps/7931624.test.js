@@ -21,7 +21,8 @@ const SILENT = {
   'apps/7694826.greet.js': 'what an agent says first to somebody who signs in: it is kept to them, and asks nobody',
   'apps/7938657.js': 'what a new app is made of: the steps of its form and what its page shows, which name nobody',
   'apps/9884069.js': 'a goal is a task, whose people are told by its own word (apps/3897375.js); its key results, and one shared for others to begin with, name nobody',
-  'apps/9884071.js': 'a line on the canvas of a space: it names nobody'
+  'apps/9884071.js': 'a line on the canvas of a space: it names nobody',
+  'apps/3541686.views.js': 'a view of Messages: a tab for its writer or for a space, which names what it finds and tells nobody'
 };
 // Who asks an AI, or sends an email, besides the works of server.js
 const ASKS = { 'server.js': 1, 'apps/3467924.js': 1, 'apps/3904406.run.js': 'a loop at its time asks the models it names', 'apps/5707369.a2aout.js': 'it is how an agent is asked' };

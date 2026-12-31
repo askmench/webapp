@@ -6,11 +6,11 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const menus = require('./7748583'), { MENUS, KEYS } = menus;
 let passed = 0; const waiting = [];
 const test = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; }));
-const names = n => n.kids.map(k => k.name || '@' + k.handle), keys = n => n.kids.map(k => k.k), low = h => String(h).toLowerCase();
+const names = n => n.kids.map(k => k.name || '@' + k.handle), keys = n => n.kids.map(k => k.k), low = h => String(h).toLowerCase(), served = m => String((MENUS[m] || {})._ || '').split(' ').includes('server');
 
 test('a menu is a map from what the code calls a choice to the handle that choice was born with, and no more', () => {
   const seen = new Set(), look = (menu, of) => { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,54}$/.test(menu), menu + ' is no handle');
-    for (const [key, v] of Object.entries(of)) { if (key === '_') { assert.ok(/^((names|tips|values|all)( (names|tips|values|all))*|server)$/.test(v), menu + ' asks for ' + v); continue; }
+    for (const [key, v] of Object.entries(of)) { if (key === '_') { assert.ok(/^((names|tips|values|all)( (names|tips|values|all))*|server( all)?)$/.test(v), menu + ' asks for ' + v); continue; }
       const [h, more] = Array.isArray(v) ? v : [v]; assert.ok(/^[A-Za-z][A-Za-z0-9]{1,54}$/.test(h), menu + '.' + key + ': ' + h + ' is no handle: its name is Mench\'s to say'); if (more) look(h, more); } };
   for (const [menu, of] of Object.entries(MENUS)) { assert.ok(!seen.has(low(menu)), menu + ' is written twice'); seen.add(low(menu)); look(menu, of); assert.ok(Object.keys(of).length > 1 || /values|all/.test(of._), menu); }
   assert.ok(Object.keys(MENUS).length > 100, 'the menus of the apps are read with these');
@@ -20,7 +20,7 @@ const PAGE = require('../pageparts').code(), READS = /\bmenu(Node|Kids|Choices|P
 test('the page reads no menu that is not declared, and every menu declared is read by the page', () => {
   const declared = new Set(menus.ROOTS), read = new Set([...PAGE.matchAll(READS)].map(m => m[2])), entries = new Set(menus.entries().map(low));
   assert.deepStrictEqual([...read].filter(h => !declared.has(h) && !entries.has(low(h))), [], 'the page asks for a menu nobody declares: it would be drawn empty');
-  assert.deepStrictEqual([...declared].filter(h => !read.has(h) && (MENUS[h] || {})._ !== 'server' && !Object.values(menus.ROWS).includes(h) && !new RegExp("'" + h + "'").test(PAGE)), [], 'a menu the page never draws');
+  assert.deepStrictEqual([...declared].filter(h => !read.has(h) && !served(h) && !Object.values(menus.ROWS).includes(h) && !new RegExp("'" + h + "'").test(PAGE)), [], 'a menu the page never draws');
 });
 test('every key the page asks a menu of names for is a key of that menu, and a menu asked one by one is one of names', () => {
   const all = of => Object.entries(of).flatMap(([key, v]) => key === '_' ? [] : [key, ...(Array.isArray(v) && v[1] ? all(v[1]) : [])]), wrong = new Set(), of = m => String((MENUS[m] || {})._ || '');
@@ -88,7 +88,7 @@ const reader = new Function('LEGEND', lines.join('') + '\nreturn { menuNode, men
 
 test('what the page is sent of a menu opens again to what Mench said of it', () => {
   const full = menus.plains(), r = reader({ tree: menus.wire(full) }), same = (x, y, at) => { assert.deepStrictEqual(y.kids.map(k => [k.key, k.name]), x.kids.map(k => [k.key, k.name]), at); x.kids.forEach((k, i) => same(k, y.kids[i], at)); };
-  for (const m of Object.keys(MENUS)) if (MENUS[m]._ === 'server') assert.ok(!(low(m) in menus.wire(full)), m + ' is a rule the server keeps, and is sent to no page'); else same(full[low(m)], r.menuNode(m), m);
+  for (const m of Object.keys(MENUS)) if (served(m)) assert.ok(!(low(m) in menus.wire(full)), m + ' is a rule the server keeps, and is sent to no page'); else same(full[low(m)], r.menuNode(m), m);
   // one placed since is not sent, and one taken out of a menu of names is sent aside, so what is in that state keeps its name
   const tree = JSON.parse(JSON.stringify(full)); tree.checkoutstates.off = tree.checkoutstates.kids.splice(0, 1); tree.checkoutstates.kids.push({ k: '', id: 9, handle: 'Else', name: 'Else', cover: '', about: '', kids: [] });
   const s = reader({ tree: menus.wire(tree) }), first = full.checkoutstates.kids[0];

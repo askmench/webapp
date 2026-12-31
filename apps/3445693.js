@@ -5,7 +5,7 @@ const mench = require('../interactions');
 const { LISTED_INTENT: LISTED, ENTITY } = require('../ids');
 const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
-const { may } = require('../rights'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
+const { may } = require('../rights'), { MARK } = require('./3541686.marks');      // (MARK: a member's own mark on a conversation)
 
 // An interaction is live where it says how something stands today: the link it is, or what an entity or an intent says now, each a row of a cache. Every other one is archived,
 // as Stats counts it (33292.js): an earlier version, what was removed, the removal itself, and the emails and texts of the earlier platform

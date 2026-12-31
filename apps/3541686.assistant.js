@@ -35,7 +35,7 @@ const Who = require('./3541686.who');
 const N = Number;
 const TOLD = require('../numbers')({ all: 'CharactersToldOfAPhoneConversation', short: 'CharactersToldOfAMessageInShort', one: 'CharactersToldOfEachPhoneMessage', skills: 'CharactersOfAllSkills' });      // characters of a conversation it is told, of a message told in short, of any one message, and of all skills
 const HOUR = require('../numbers')({ answered: 'AssistantAnswersToOnePersonAnHour', fresh: ['MinutesAGuestMessageIsNew', 60000] });
-const CALL = require('../numbers')({ turns: 'TurnsOfACallWithTheAssistant', thinks: ['SecondsACallerWaitsForAnAnswer', 1000], rings: 'SecondsACallRings' });
+const CALL = require('../numbers')({ turns: 'TurnsOfACallWithTheAssistant', thinks: ['SecondsACallerWaitsForAnAnswer', 1000], rings: 'SecondsACallRings', silent: 'TimesACallIsSilentBeforeItEnds' });
 const AGAIN = require('../numbers')({ times: 'TimesGenieLooksAgain', wait: ['SecondsBeforeGenieLooksAgain', 1000] });      // a message that came while the bookings were still being read is looked at again
 const FEATURE = 'GenieGuestReplies';                           // the AI feature Genie AI answers as: who does it for a member is chosen in AI Settings
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
@@ -261,7 +261,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
      nothing was heard, `held`: how long the caller has waited, `lang`: the language it listens for), so that any server can go on with it; what the call holds is kept in memory, and read from
      Mench again where another server took it. */
   const onCalls = new Map();                                    // a call → { at, r, l, space, me, answers, turns, ais, saving, thinking: Map(turn → its answer), told: Set(the turns whose answer was said), handed }
-  const SILENT = 2, HOLD = 4000, HOLDS = 9000, UNHEARD = 45000;      // it hangs up when this often in a row nothing was heard; how long the first answer to Twilio waits for the model, and each that follows (Twilio gives up after 15 seconds); after how long nobody asks for an answer any more
+  const HOLD = 4000, HOLDS = 9000, UNHEARD = 45000;      // how long the first answer to Twilio waits for the model, and each that follows (Twilio gives up after 15 seconds); after how long nobody asks for an answer any more
   const inTime = (work, ms) => Promise.race([work, sleep(ms).then(() => null)]);
   async function callOf(connId, our, their, sid) {
     const had = onCalls.get(sid); if (had) return had;
@@ -295,7 +295,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     const x = await callOf(connId, our, their, sid); if (x && over) { const left = tidy(words, 2000), n = Math.max(1, N(state.turn) || 1); if (left && !x.thinking.has(n)) turned(x, sid + ':' + n + ':in', 'in', left); return ''; }      // (they hung up: what they said last is written down)
     if (!x) return T.say(Sx('SayThisNumberCannotTakeCallsRightNowPleaseSendA8mg0', "This number cannot take calls right now. Please send a text {message} instead.")) + T.hangup();
     const turn = Math.max(1, N(state.turn) || 1), quiet = N(state.quiet) || 0, lang = TONGUE.test(String(state.lang || '')) ? String(state.lang) : '', said = tidy(words, 2000);
-    if (!said) return quiet + 1 >= SILENT ? T.say(Sx('SayICannotHearYouPleaseSendATextMessageToThisNu22i1', "I cannot hear you. Please send a text {message} to this number instead. Goodbye."), lang) + T.hangup() : listens(x, token, Sx('SaySorryIDidNotHearThatCouldYouSayItAgain7glp', "Sorry, I did not hear that. Could you say it again?"), { turn, quiet: quiet + 1, lang });
+    if (!said) return quiet + 1 >= CALL.silent ? T.say(Sx('SayICannotHearYouPleaseSendATextMessageToThisNu22i1', "I cannot hear you. Please send a text {message} to this number instead. Goodbye."), lang) + T.hangup() : listens(x, token, Sx('SaySorryIDidNotHearThatCouldYouSayItAgain7glp', "Sorry, I did not hear that. Could you say it again?"), { turn, quiet: quiet + 1, lang });
     if (!x.thinking.has(turn)) { turned(x, sid + ':' + turn + ':in', 'in', said); think(x, sid, turn); }
     return goesOn(x, token, sid, turn, lang, 0, HOLD);
   }

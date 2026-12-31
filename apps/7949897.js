@@ -13,11 +13,13 @@
      warns.of('tasks').says({ past: 3 })          ['late']: what every rule about it says that holds there
      warns.of('tasks').first('late', 'past')      1: from which day past its own it is said
      warns.of('ListingChannels').from('quiet')          90: the number that rule compares with, for a sentence that names it; 0 where no rule says so
+     warns.of('Conversations').when('pending')          a function that says of any measures whether a rule about it says so there, for many things asked about at once
 
-   So whoever changes the number in a rule, adds a line to one or takes one away changes what is called late, at once. With no rule about a thing nothing is said of it.
+   What is made of what they say, and kept (memory.js), asks `await warns.look()` first, and is made again once one of them says something else.
+   So whoever changes the number in a rule, adds a line to one or takes one away changes what is called late, or pending (apps/3541686.own.js, 3541686.js), at once. With no rule about a thing nothing is said of it.
    Whose rules hold: the site's own and an administrator's. */
 const rules = require('./7949897.rules'), born = require('../born'), { made } = require('../memory'), MENUS = require('./7748583').MENUS;
-const ABOUT = ['tasks', 'InvoiceDueDate', 'BackgroundJobs', 'ListingChannels', 'Channels', 'Licenses'], KIND = 'AttentionRules';
+const ABOUT = ['tasks', 'InvoiceDueDate', 'BackgroundJobs', 'ListingChannels', 'Channels', 'Licenses', 'MessagesWithPeople', 'MessagesWithGroups', 'MessagesWithAI', 'MessagesWithSpaces', 'MessagesWithApps', 'Conversations', 'GuestReviews', 'PMSEmails', 'PMSTexts', 'PMSWhatsApp'], KIND = 'AttentionRules';
 const listed = (/** @type {string} */ m) => Object.entries(MENUS[m]).filter(([k]) => k !== '_');
 /** @typedef {{ h: string, title: string, of: string[], when: { key: string, op: string, n: number }[], does: { key: string }[], odd: any[] }} Rule */
 /** @type {{ all: Rule[] | null, ask: null | (() => Promise<Rule[]>), changed: () => void }} */
@@ -48,6 +50,8 @@ const of = what => ({
   says: is => [...new Set(about(what).filter(r => rules.holds(r, is)).flatMap(r => r.does.map(d => d.key)))],
   /** the first whole number of a measure, from 0 up, at which this is said: from which day past its own a task is late. null where it never is @param {string} say @param {string} measure @param {number} [most] @returns {number | null} */
   first: (say, measure, most = 400) => { const some = about(what).filter(r => r.does.some(d => d.key === say)); for (let n = 0; some.length && n <= most; n++) if (some.some(r => rules.holds(r, { [measure]: n }))) return n; return null; },
+  /** @param {string} say @returns {(is: Record<string, number | null>) => boolean} */
+  when: say => { const some = about(what).filter(r => r.does.some(d => d.key === say)); return is => some.some(r => !!rules.holds(r, is)); },
   /** @param {string} say @returns {number} */
   from: say => { const r = about(what).find(x => !x.odd.length && x.does.some(d => d.key === say)); return r && r.when[0] ? r.when[0].n : 0; }
 });

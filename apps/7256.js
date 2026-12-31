@@ -4,7 +4,7 @@
 const mench = require('../interactions'); const { may } = require('../rights');
 const { LISTED_INTENT: LISTED, MENCH } = require('../ids');
 const crypto = require('crypto');
-const born = require('../born'), pub = require('../publish'), facts = require('./5736774.facts'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
+const born = require('../born'), pub = require('../publish'), facts = require('./5736774.facts'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.marks');      // (MARK: a member's own mark on a conversation)
 
 // The skills of apps are written by the site itself, by the thousand (3900164.catalogue.js), each a reference to @Skills (born @Skill) and to its app, on two lines of their own.
 // They come after what people wrote (a skill of the engine, which references @MENCH, does not), unless the hashtag or the number of one is what was typed (tier 100 and up).

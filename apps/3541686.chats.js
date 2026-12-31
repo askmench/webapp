@@ -4,7 +4,7 @@
 const mench = require('../interactions'), spaces = require('../spaces');
 const born = require('../born'), mail = require('./7817864'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAID } = require('./3895805.tally'), kept = require('./7704290'), cron = require('./3904406.cron'), { unsaid } = require('./5699954');
 const Sx = require('../say');
-const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat', goesOn: ['HoursATalkGoesOn', 3600000] }), N = Number;
+const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat', files: 'FilesInAMessage', goesOn: ['HoursATalkGoesOn', 3600000] }), N = Number;
 
 module.exports = ({ after, CARD, GRANTED, greet = null, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
@@ -167,7 +167,7 @@ module.exports = ({ after, CARD, GRANTED, greet = null, LIMITS, NAMED, OPEN, T, 
     const away = await social.hidden(me);
     const shut = found.find(f => away.has(Number(f.id)));
     if (shut) throw new pub.Say(Sx('SayYouCannotMessageOneOfYouHasMutedOrBlockedThe3y9p', "You cannot message @{}: one of you has muted or blocked the other", shut.handle));
-    const files = (Array.isArray(body.files) ? body.files : []).map(h => String(h).replace(/^@/, '')).filter(h => /^[A-Za-z0-9]{1,60}$/.test(h)).slice(0, 10);
+    const files = (Array.isArray(body.files) ? body.files : []).map(h => String(h).replace(/^@/, '')).filter(h => /^[A-Za-z0-9]{1,60}$/.test(h)).slice(0, MAY.files);
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
     if (!words.trim() && !files.length) throw new pub.Say(Sx('SayWriteSomethingOrAddAPhotoOrAVideo61uw', "Write something, or add a photo or a video"));
     if (words.length > MAY.text) throw new pub.Say(Sx('SayThatIsTooLongForOneMessageCharactersAtMost68xa', "That is too long for one {message}: {} characters at most", MAY.text.toLocaleString('en-US')));

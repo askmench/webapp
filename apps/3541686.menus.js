@@ -14,7 +14,11 @@ module.exports = {
   // whom a conversation of the member's own is with (3541686.own.js), beside the connections in the choice of what the list shows
   MessagesWith: { _: 'names', people: 'MessagesWithPeople', groups: 'MessagesWithGroups', ai: 'MessagesWithAI', spaces: 'MessagesWithSpaces', apps: 'MessagesWithApps', between: 'MessagesBetweenOthers', requests: 'MessageRequests' },
   MessagesOnly: { '': 'MessagesOnlyEverything', msgs: 'MessagesOnlyWords', acts: 'MessagesOnlyActions' },
-  MessagesEvery: { _: 'names', listing: 'MessagesEveryEveryProperty', kind: 'MessagesEveryEveryKind', assignee: 'MessagesEveryAnyoneOrNoOne', source: 'MessagesEveryAllSources', space: 'MessagesEveryEverySpace' },
+  // what narrows the list, in the order it is offered: each choice is the filter it names. The code knows none of the others, which are lists of entities somebody placed there, such as the channels guests write by: each is
+  // found by its number, and shows the conversations that name one of its entities (3541686.js, listsOf)
+  MessagesFilters: { _: 'all', state: 'MessagesStatus', space: 'Workspaces', source: 'MessagesByConnection', who: 'MessagesByPerson', mark: 'MessagesShow', listing: 'MessagesByProperty', kind: 'MessagesByKind', assignee: 'MessagesAssignTo', date: 'MessagesDates', group: 'MessagesGroupBy' },
+  MessagesChannels: { _: 'server all' },      // where whoever is on the other side writes: whichever entities stand there
+  MessagesEvery: { _: 'names', listing: 'MessagesEveryEveryProperty', kind: 'MessagesEveryEveryKind', assignee: 'MessagesEveryAnyoneOrNoOne', source: 'MessagesEveryAllSources', space: 'MessagesEveryEverySpace', who: 'MessagesEveryAnybody' },
   MessagesPicked: { _: 'names', done: 'MessagesPickedMarkAsDone', pending: 'MessagesPickedMarkAsPending', read: 'MessagesPickedMarkAsRead',
     unread: 'MessagesPickedMarkAsUnread', priority: 'MessagesPriority', star: 'MessagesStar', snooze: 'MessagesSnooze' },
   MessagesDid: { _: 'names', read: 'MessagesDidMarkedAsRead', unread: 'MessagesDidMarkedAsUnread', priority: 'MessagesDidFlaggedAsAPriority',

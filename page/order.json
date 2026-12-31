@@ -8,6 +8,7 @@
  "page/homepick.js",
  "apps/3541686.page.js",
  "apps/3541686.page.views.js",
+ "apps/3541686.page.begun.js",
  "apps/3541686.page.near.js",
  "apps/3541686.page.actions.js",
  "apps/3541686.page.conversation.js",

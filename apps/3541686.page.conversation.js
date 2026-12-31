@@ -48,7 +48,7 @@
         + (g.reply ? '<button type="button" class="btn small line" data-ingenie>' + Hx('SayUseThisAnswer', "Use this answer") + '</button>' : '') + '</h3><p>' + esc(g.reply || g.note || '') + '</p>' + (g.reply && g.person ? '<p class="dim">' + pic('GenieWaitsForAPerson') + ' ' + esc(g.person) + '</p>' : '') + gaStands(g) + lawKept(g.law) + '</section>' : '';
     return (marks ? '<p class="inmarks">' + marks + '</p>' : '') + offer + shown + sum + genie;
   }
-  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; inDraft.text = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });
   const langName = code => { try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
   // read, said as soon as a conversation shows, and in the list beside it. One the member just marked unread stays so until they open it again
   async function inMarkRead(tag) {
@@ -139,35 +139,36 @@
   const staySays = s => { if (!s || !s.sure) return ''; const now = Date.now(), a = Date.parse(s.in), z = Date.parse(s.out), who = s.guests > 1 ? ', ' + Tx('SayGuests4wwl', "{} {guests}", n(s.guests)) : '';
     return now < a ? Tx('SayArrivesLeaves7wzq', "Arrives {}, leaves {}", stayDay(s.in), stayDay(s.out)) + who : now < z ? Tx('SayStayingUntil6edv', "Staying until {}", stayDay(s.out)) + who : Tx('SayLeft2nst', "Left {}", stayDay(s.out)); };
   // a conversation starts at its end, and what was being shown or written in the one before is left behind
-  const talkAt = key => { if (chatState.key === key) return; Object.assign(chatState, { key, bottom: true, files: [], reply: null, only: '', hold: '' }); };
+  const talkAt = key => { if (chatState.key === key) return; if (chatState.key) begunKeep(chatState.key); Object.assign(chatState, { key, bottom: true, files: [], reply: null, only: '', hold: '' }); };
   const backBtn = () => '<a class="btn line small mback" href="' + esc(listUrl()) + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
   const older = (r, key, before) => (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '') + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatest', "The latest") + '</a></p>' : '');
   async function inThreadPage(tag) {
     const before = new URLSearchParams(location.search).get('before') || '', only = chatState.key === 'in:' + tag ? chatState.only : '';
     const r = await get('/api/messages/' + encodeURIComponent('in:' + tag) + '?' + new URLSearchParams({ ...(/^\d{1,6}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
+    if (r && r.view) { setTimeout(() => go(viewUrl(r.view))); return ''; }      // (the hashtag of a view: that tab)
     if (!r || !r.ok) {
       const who = await get('/api/messages/' + encodeURIComponent(tag)).catch(() => null); if (who && who.ok) return talkPage(tag);      // (a chat, by an address from before a person stood there with their @)
       return '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the {conversations} your {connections} brought in."));
     }
-    document.title = r.title + ' | ' + W('Messages');
+    document.title = (r.called || r.title) + ' | ' + W('Messages');
     const key = 'in:' + r.tag; chatSaid(key); talkAt(key);
     const look = !r.read || r.look; if (chatState.hold !== r.tag) r.read = true;      // (shown, it is read: said below as soon as it is on the page)
     // a thread of texts, calls or chat messages is answered from here, through the number it runs through
     // (a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen
     // here)
     const a = r.kind === 'PMSTexts' || r.kind === 'PMSWhatsApp' || r.kind === 'Conversations' ? await get('/api/msg/thread?thread=' + encodeURIComponent(r.tag)).catch(() => null) : null, can = (a && a.ok && a.can) || {};
-    if (inDraft.key !== key) { inDraft.key = key; inDraft.text = ''; inDraft.way = ''; }
-    const ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inDraft.way) ? inDraft.way : ways.length ? ways[0].key : '';
+    begunTake(key, r); if (inWay.key !== key) { inWay.key = key; inWay.way = ''; }
+    const ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inWay.way) ? inWay.way : ways.length ? ways[0].key : '';
     // opened: read, said once, as soon as it shows
     ready = () => { if (chatState.bottom) chatToEnd(); if (look) inMarkRead(r.tag); if (!inLangs.got) inLanguages().then(() => { const sel = document.querySelector('.intrform select'); if (sel && sel.options.length < 2 && inLangs.got && inLangs.got.languages) { const first = (r.primary || {}).handle || 'English'; sel.innerHTML = inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); } }); };
     if (inTr.key !== key) Object.assign(inTr, { key, to: null, map: {}, busy: false });
     else if (inTr.to) { const again = await get('/api/inbox/translation?thread=' + encodeURIComponent(r.tag) + '&to=' + encodeURIComponent(inTr.to.handle)).catch(() => null); if (again && again.ok) inTr.map = again.messages || {}; }
     const tr = inTr.to ? inTr.map : {}, lock = { who: [Tx('SayWhoeverMade2r0l', "whoever made {}", (r.readers || [])[0] || r.source.name)], in: (r.readers || []).slice(1) };
     // (a message here is not reported as seen, as one of a chat is: whoever opened the conversation read it, and that is what its eye says)
-    const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.who || m.by.name) + '</a>' : esc(m.who || r.source.name)) + '</b>'
+    const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.by.name || m.who) + '</a>' : esc((m.way === 'in' && r.called) || m.who || r.source.name)) + '</b>'
       + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + itemEnd({ ...m, lock }, m.time, '/' + m.tag, m.via ? m.via + ' · ' : '') + '</div></li>';
     const stay = staySays(r.stay);
-    return '<div class="chathead inhead">' + backBtn() + '<a class="chatav insrc" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + coverIcon(r.source.cover, 'comment') + '</a><div><b>' + esc(r.title) + '</b><small class="dim">' + (stay ? esc(stay) + ' · ' : '') + esc(r.source.name) + '</small></div>'
+    return '<div class="chathead inhead">' + backBtn() + '<a class="chatav insign" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + srcFace(r, r.source, 'comment') + '</a><div><b>' + esc(r.called || r.title) + '</b><small class="dim">' + [stay, srcSays(r, r.source)].filter(Boolean).map(esc).join(' · ') + '</small></div>'
       + inMenu(r) + '</div>' + inAside(r)
       + (r.about.length || (a && (a.member || a.known)) ? '<p class="inabout">' + r.about.map(a => '<a class="pmschip" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'cube') + esc(a.name) + '</a>').join('')
         // whoever wrote in from a number a member of Mench signs in with: said here, looked up now and kept nowhere
@@ -176,7 +177,7 @@
       + older(r, key, before)
       + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items.map(x => x.type === 'act' ? { ...x, lock } : x), msg, r.fresh) + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
       + inTurn(r.tag, a && a.assistant)
-      + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(inDraft.text) + '</textarea>'
+      + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(chatDraft.get(key) || '') + '</textarea>'
           + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourIntentReadOnl1gch', "Sent through {} and written here as your {intent}, read only by the {members} of this {connection}.", '<b>' + esc(a.through || r.source.name) + '</b>') + '</span>'
           + (ways.length > 1 ? '<label class="insway"><span class="dim">' + Hx('SaySendBy', "Send by") + '</span><select name="way" class="field" aria-label="' + Hx('SaySendBy', "Send by") + '">' + ways.map(w => '<option value="' + esc(w.key) + '"' + (w.key === wayNow ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>' : '')
           + (can.call ? '<button type="button" class="btn small line" data-incall="' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
@@ -194,10 +195,10 @@
     if (x.answers) return '<p class="inturn">' + icon('robot') + '<span>' + (x.texts ? Hx('SayAnswersHereByItselfUntilOneOfYouDoes59ht', "{} answers here by itself, until one of you does.", who) : Hx('SayTakesCallsNobodyPicksUpTextsAreYoursToAnswer7yie', "{} takes calls nobody picks up. Texts are yours to answer.", who)) + '</span>' + (x.texts ? btn('mine', Hx('SayIAnswerThis', "I answer this")) : '') + '</p>';
     return '<p class="inturn you">' + icon('user') + '<span>' + (x.why === 'handed' ? Hx('SayPassedThisOnToYou6knm', "{} passed this on to you.", who) : x.why === 'taken' && x.who ? Hx('SayAnswersThisIsSilentHere3f53', "{} answers this. {} is silent here.", '<b>' + esc(x.who) + '</b>', who) : x.who ? Hx('SayWroteHereSoIsSilent3nmd', "{} wrote here, so {} is silent.", '<b>' + esc(x.who) + '</b>', who) : Hx('SayOneOfYouAnsweredSoIsSilentHere1v6u', "One of you answered, so {} is silent here.", who)) + '</span>' + btn('back', Hx('SayGiveItBack', "Give it back")) + '</p>';
   }
-  // what is being written in answer to a thread, kept while the page is open: drawing the page again does not lose it
-  const inDraft = { key: '', text: '', way: '' };
-  document.addEventListener('input', e => { const box = e.target; if (box && box.matches && box.matches('form[data-insend] textarea')) inDraft.text = box.value; });
-  document.addEventListener('change', e => { const box = e.target; if (box && box.matches && box.matches('form[data-insend] select[name=way]')) inDraft.way = box.value; });
+  // by which way the answer to a thread goes, as it was chosen, kept while that conversation is open. (What is written in it: 3541686.page.begun.js)
+  const inWay = { key: '', way: '' };
+  document.addEventListener('input', e => { const box = e.target; if (box && box.matches && box.matches('form[data-insend] textarea')) begunSay('in:' + box.form.dataset.insend, box.value); });
+  document.addEventListener('change', e => { const box = e.target; if (box && box.matches && box.matches('form[data-insend] select[name=way]')) inWay.way = box.value; });
   document.addEventListener('keydown', e => { const box = e.target; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && box && box.matches && box.matches('form[data-insend] textarea')) { e.preventDefault(); box.form.requestSubmit(); } });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches) return;
@@ -208,7 +209,7 @@
       const r = await post('/api/msg/send', { thread: f.dataset.insend, text, way: f.way ? f.way.value : undefined }).catch(() => null);
       btn.disabled = false;
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      inDraft.text = ''; f.text.value = ''; chatState.bottom = true; if (document.activeElement) document.activeElement.blur();
+      f.text.value = ''; begunSent('in:' + f.dataset.insend); chatState.bottom = true; if (document.activeElement) document.activeElement.blur();
       return render();
     }
     if (f.matches('form[data-innew]')) {                     // a new text: through one of the numbers of a phone connection
@@ -231,19 +232,17 @@
       const r = await post('/api/msg/call', { thread: f.dataset.incallform, my }).catch(() => null);
       btn.disabled = false;
       if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      try { localStorage.removeItem('menchMyPhone'); } catch (err) { /* a browser that keeps nothing */ }
       $('dlg').close(); toast(Tx('SayYourPhoneRingsFirstAnswerItAndTheCallGoesOnT8tvc', "Your phone rings first. Answer it, and the call goes on to them"));
     }
   });
-  // The window that calls somebody. The phone that rings first is the one the member called with last, else the one in their
-  // profile (apps/5736774.keeps.js). One that this browser alone still keeps comes before both, until they call with it
+  // The window that calls somebody. The phone that rings first is the one the member called with last, else the one in their profile (apps/5736774.keeps.js)
   const callRead = async (chat, whom) => {
-    let mine = ''; try { mine = localStorage.getItem('menchMyPhone') || ''; } catch (err) { /* a browser that keeps nothing */ }
-    if (!mine) mine = ((await get('/api/msg/phone').catch(() => null)) || {}).phone || '';
+    const mine = ((await get('/api/msg/phone').catch(() => null)) || {}).phone || '';
     return dialog(W('PMSCall') + (whom ? ' ' + whom : ''), pic('PMSCall', 'microphone'), '<p class="hint">' + esc(ofItself('PMSCall')) + '</p>'
       + fl('incallmy', Tx('SayYourOwnPhoneNumber', "Your own phone number"), '<input class="field" id="incallmy" name="my" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 604 555 0123" value="' + esc(mine) + '" required>', Hx('SayWithItsCountryCodeItIsKeptForYourNextCallAnd7f49', "With its country code. It is kept for your next call, and never shown to them."))
       + dlgEnd(W('PMSCall')), { incallform: chat });
   };
+  try { localStorage.removeItem('menchMyPhone'); } catch (e) { /* a browser that keeps nothing */ }      // (it was once kept in the browser alone: nothing of it stays there)
   const callAsk = (chat, whom) => windowOnce(callRead)(chat, whom);      // (read before its window opens: page/onewindow.js, which is joined after this part)
   document.addEventListener('click', async e => {
     const ring = e.target.closest('[data-incall]'), fresh = e.target.closest('[data-innewtext]');
@@ -342,7 +341,7 @@
       const on = mark.dataset.inmark === '1', tags = [...chatState.picked], many = tags.length;
       if (!many || mark.disabled) return;
       // many at once is said again before it is done: a second press does it
-      if (many > 20 && !mark.dataset.armed) { mark.dataset.armed = '1'; mark.querySelector('span').textContent = on ? Tx('SayPressAgainToMarkAsDone6w6g', "Press again to mark {} as done", n(many)) : Tx('SayPressAgainToMarkAsPending9xbo', "Press again to mark {} as pending", n(many)); return; }
+      if (many > longest('marked') && !mark.dataset.armed) { mark.dataset.armed = '1'; mark.querySelector('span').textContent = on ? Tx('SayPressAgainToMarkAsDone6w6g', "Press again to mark {} as done", n(many)) : Tx('SayPressAgainToMarkAsPending9xbo', "Press again to mark {} as pending", n(many)); return; }
       for (const b of document.querySelectorAll('#main .inpickbar button')) b.disabled = true;
       let made = 0;
       for (let i = 0; i < tags.length; i += 100) {
@@ -370,7 +369,7 @@
     over.disabled = true;
     const on = over.dataset.on === '1', tag = over.dataset.indone, r = await post('/api/inbox/done', { thread: tag, done: on }).catch(() => null);
     if (!r || !r.ok) { over.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    const row = msgSide.rows.get(tag), order = [...msgSide.rows.keys()], at = order.indexOf(tag), next = on && chatState.status === 'pending' && at >= 0 ? order[at + 1] || order[at - 1] || '' : null;
+    const row = msgSide.rows.get(tag), order = [...msgSide.rows.keys()], at = order.indexOf(tag), next = on && chatState.state === 'pending' && at >= 0 ? order[at + 1] || order[at - 1] || '' : null;
     if (row && on) row.read = true; rowTo(tag, on ? 'done' : 'pending'); sideDraw(true, true);
     if (!on) { toast(Tx('SayPendingAgain', "Pending again")); return render(); }
     const side = document.querySelector('#main .mside'), beside = side && getComputedStyle(side).display !== 'none', here = location.pathname;
@@ -383,7 +382,7 @@
   // What the address brought to be asked ("You could ask", on the page of an agent), and the address without it: once it was sent, the box is empty, and the page draws what is answered
   const chatBrought = () => { const at = new URLSearchParams(location.search), say = at.get('say') || ''; if (say) { at.delete('say'); history.replaceState(history.state, '', location.pathname + ([...at].length ? '?' + at : '')); } return say; };
   // whether an AI model or an agent is still at what was written last: one that looks things up takes a while, and says so until its answer is there
-  const chatAtIt = (r, now = Date.now()) => { const last = r.items[r.items.length - 1]; return r.kind === 'ai' && !!r.connected && !!last && !!last.mine && !last.price && !last.runs && now - Date.parse(last.time) < 600000; };
+  const chatAtIt = (r, now = Date.now()) => { const last = r.items[r.items.length - 1]; return r.kind === 'ai' && !!r.connected && !!last && !!last.mine && !last.price && !last.runs && now - Date.parse(last.time) < longest('waits'); };
   /* A conversation of the member's own, with a person, a few people, an AI model, a space or an app: what was said in bubbles, the reader's own on the right, and what was done between
      them (apps/3541686.page.actions.js). The box at its end always writes to them in private; an intent anyone can read is answered on its own page. */
   async function talkPage(who) {
@@ -392,12 +391,12 @@
     if (!r || !r.ok) return '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     const key = r.tag.replace(/@/g, ''), group = r.with.length > 1, ai = r.kind === 'ai', self = r.kind === 'self', one = r.with[0] || ME, handle = esc(one.handle), many = group || r.space, beside = r.between;      // (beside: what others wrote to each other, read by whoever runs their space)
     document.title = r.title + ' | ' + W('Messages');
-    talkAt(key); chatSaid(key); const look = !!r.tag && (!r.read || r.look); if (chatState.hold !== r.tag) r.read = true;
+    talkAt(key); begunTake(key, r); chatSaid(key); const look = !!r.tag && (!r.read || r.look); if (chatState.hold !== r.tag) r.read = true;
     ready = () => { const box = $('chatbox'), brought = chatBrought(); if (box) { box.value = chatDraft.get(key) || brought; chatGrow(box); if (box.value && !chatDraft.get(key)) { chatDraft.set(key, box.value); box.focus(); } } drawChatFiles(); longFit(); if (chatState.bottom) chatToEnd(); if (look) inMarkRead(r.tag); };
     const msg = m => {
       const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
       const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? (m.head || m.title) + '\n' : '') + String(m.text || ''), m.known, m.files, ai || m.task ? 'task' : 'chat', drop);      // (with an AI model, and of a task, the lines that only wire an intent are left out: its ideas, the intent it answers. The intent itself has them all)
-      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120), named = (many || ai) && !m.mine;
+      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, longest('quote')), named = (many || ai) && !m.mine;
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || Tx('SayAPhotoOrAVideo', "A photo or a video")) + '">' + (named ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (named ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers && !m.answers.near ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')
@@ -438,7 +437,7 @@
     const where = r.shares.length < 2 ? '<b>' + esc(at.name) + '</b>' : '<select class="field" data-chatwhere aria-label="' + Hx('SayTheSpaceYouWriteIn', "The {space} you write in") + '">' + r.shares.map(t => '<option value="' + esc(t.handle) + '"' + (t === at ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>';
     return '<p class="chatwho">' + icon('lock') + '<span>' + Hx('SayReadByYouAndWhoeverRuns6aw5', "Read by you, {}, and whoever runs {}", who, where) + (at.runs.length ? ': ' + esc(listed(at.runs)) : '. ' + Hx('SayTodayThatIsNobodyElse', "Today that is nobody else")) + '</span></p>';
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-chatsay]'), box = b && $('chatbox'); if (!box) return; box.value = b.dataset.chatsay; chatDraft.set(chatState.key, box.value); chatGrow(box); box.focus(); });      // one of the questions an agent offers: put in the box, to be sent or changed
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-chatsay]'), box = b && $('chatbox'); if (!box) return; box.value = b.dataset.chatsay; begunSay(chatState.key, box.value); chatGrow(box); box.focus(); });      // one of the questions an agent offers: put in the box, to be sent or changed
   document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-chatwhere]')) return; chatWhere.set(chatState.key, e.target.value); render(); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ncrew]'); if (!b) return; const list = document.querySelector('#main .mmain .ncrew'), open = list.hidden; list.hidden = !open; b.setAttribute('aria-expanded', String(open)); });
   // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
@@ -480,7 +479,7 @@
   // whether the reader is at the end of the conversation, as its column scrolls, or on a phone the page. Whoever is there stays there as a picture comes that makes it longer
   document.addEventListener('scroll', e => { reClose(); if (route()[0] === 'messages' && e.target === (talkBox() || document)) chatState.bottom = chatAtEnd(); }, { capture: true, passive: true });
   for (const came of ['load', 'loadedmetadata']) document.addEventListener(came, e => { if (chatState.bottom && e.target.closest && e.target.closest('#main .mmain .msgs')) chatToEnd(); }, true);
-  document.addEventListener('input', e => { if (e.target.id === 'chatbox') { chatDraft.set(chatState.key, e.target.value); chatGrow(e.target); } });
+  document.addEventListener('input', e => { if (e.target.id === 'chatbox') { begunSay(chatState.key, e.target.value); chatGrow(e.target); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'chatbox' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
   document.addEventListener('click', e => {
     const nw = e.target.closest('[data-chatnew]'); if (nw) { const f = document.querySelector('[data-chatto]'); if (f) { f.hidden = !f.hidden; if (!f.hidden) { $('chatto').focus(); nearRead(); } } return; }
@@ -527,7 +526,7 @@
     try {
       const r = await post('/api/messages', { to: f.dataset.chatsend.split('+').filter(Boolean).length ? f.dataset.chatsend.split('+') : [ME.handle], text, files, reply: chatState.reply ? chatState.reply.tag : undefined, space: (f.querySelector('[data-chatwhere]') || {}).value });
       if (!r.ok) { say.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); return; }
-      box.value = ''; chatDraft.delete(chatState.key); chatState.files = []; chatState.bottom = true; chatState.reply = null;
+      box.value = ''; begunSent(chatState.key); chatState.files = []; chatState.bottom = true; chatState.reply = null;
       render();
     } catch (err) { say.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); } finally { btn.disabled = false; }
   });

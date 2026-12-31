@@ -185,6 +185,14 @@ async function addMany(run, site, by, rows) {
 }
 
 const ROWS = require('../numbers')({ records: 'ImportedRecordsOnAPage', texts: 'ImportedTextsOnAPage' });
+// Another way whoever is on the other side of a thread wrote by than the booking site it names: its first intent stands on @MessagesChannels for each, once, with the second they first did. `X`: the entities by the
+// handle they were born with; `ways`: Map(way → that second). Gives how many links were written
+async function cameBy(run, X, site, by, head, ways) {
+  const list = X.messageschannels; if (!list) return 0; let n = 0;
+  const had = (await mench.links(run, { intent_in: head, entity_out: list, entity_type: LISTED, entity_creator: by }, 'l.entity_in')).map(r => N(r.entity_in));
+  for (const [way, at] of ways) { const to = X[low(M.WAYS[way] || '')]; if (to && !had.includes(to)) { await mench.write(run, site, by, LISTED, { entity_in: to, entity_out: list, intent_in: head, num: at }); n++; } }
+  return n;
+}
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
   class Stop extends Error {}
@@ -214,7 +222,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
     const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
     // the entities of the task engine and Mench's skill entity: found by the handle they were born with, or the one they have today
-    const extra = {}, wantX = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || [])], gotX = await idsOf(q, wantX);
+    const extra = {}, wantX = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || []), 'MessagesChannels', ...Object.values(M.WAYS)], gotX = await idsOf(q, wantX);
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await mench.entities(q, { named: lost, by: '1' }, 'lower(handle) AS h, min(id) AS id')) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
@@ -1204,7 +1212,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const key = m.id !== undefined && m.id !== null && m.id !== '' ? String(m.id) : 'h' + hash(String(m.at ?? '') + '\n' + body);
     body = /^\[[^\]\n]*\]/.test(body) ? '[' + WAY[side] + ' ' + body.slice(1) : '[' + WAY[side] + ']\n' + body;
     // (`lines`: what the intent of this one message references besides, each "@handle words", or a handle alone: as which agent it was answered, who asked an AI for it and what the answer took. Given by this server's own code alone)
-    return { key, at: secondOf(m.at), side, from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55}(?: [^\n@#]{1,80})?$/.test(l)).slice(0, 10) };
+    return { key, at: secondOf(m.at), side, way: M.WAYS[m.way] ? m.way : '', from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55}(?: [^\n@#]{1,80})?$/.test(l)).slice(0, 10) };
   }).filter(Boolean).map((m, i) => ({ ...m, i })).sort((a, b) => a.at - b.at || a.i - b.i);
   // Whoever a message names, as an entity on Mench: something this connection (or an earlier one to the same account)
   // brought in, by its kind and its id at the service; or an entity given outright. 0 when Mench does not hold them.
@@ -1388,6 +1396,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       await breathe();
     }
     if (!head) return wrote ? 'changed' : 'same';
+    const by = new Map(); for (const m of msgs) if (m.intent && m.side === 'in' && m.way && m.way !== spec.way && !by.has(m.way)) by.set(m.way, m.at); if (by.size) add(await write(run => cameBy(run, c.at.extra, c.site, c.by, head, by)));
     if (reopened) add(await write(run => retag(run, c.site, c.by, head, false)));      // a person's tag is taken away when the other side writes again: the thread is pending once more
     row.intents = (row.intents || 0) + made;
     // A message from the other side that Mench did not hold until now is said to whoever listens, once it is written
@@ -1623,3 +1632,4 @@ module.exports.cut = cut;
 Object.defineProperty(module.exports, 'PART', { get: () => KEEPS.part });
 module.exports.tiesDue = tiesDue;
 module.exports.addMany = addMany;
+module.exports.cameBy = cameBy;
