@@ -20,14 +20,15 @@ function look(text) {
 }
 /** How it is understood, a line for each thing. @param {any} d @param {string} text */
 function told(d, text) {
-  const names = l => l.map(n => n.join('.')).join(' or '), born = k => (M.fieldOf.get(k) || M.choiceOf.get(k) || { handle: k }).handle;
+  const names = l => l.map(n => n.join('.') + (n.by ? '/' + n.by : '')).join(' or '), born = k => (M.fieldOf.get(k) || M.choiceOf.get(k) || { handle: k }).handle;
+  const said = f => '  ' + born(f.key) + ': ' + names(f.names) + (f.not ? ', where ' + f.not.join(' and ') + ' says nothing' : '') + (f.means ? ', where ' + Object.entries(f.means).map(m => m[0] + ' is "' + m[1] + '"').join(', ') : '');
   const sent = x => (x.body ? ', sent with ' + x.body : ''), next = l => (l.next ? 'in ' + names(l.next) : Said.COUNTS.test(l.path + (l.body || '')) ? 'counted in the question' : 'there is none');
   return ['For: ' + (/@ConnectorSpeaksTo[ \t]+(@\S+)/i.exec(text) || ['', '?'])[1], 'Asked at: ' + d.address, ...(d.pages.length ? ['Said by its maker at: ' + d.pages.join(' ')] : []), ...(d.signin ? ['Whoever connects signs in at: ' + d.signin] : []),
-    'Key: ' + ([d.token ? 'a token from ' + d.token + (d.json ? ', asked for with JSON' : '') : '', ...d.keys].filter(Boolean).join('; ') || 'none'), ...(d.headers.length ? ['Every request says: ' + d.headers.map(h => h.join(': ')).join('; ')] : []),
-    'Whoever connects is asked for: ' + (d.needs.map(b => b + (d.questions[b] ? ' (' + d.questions[b].name + (d.questions[b].about ? ': ' + d.questions[b].about : '') + ')' : '')).join(', ') || 'nothing'), ...(d.tries ? ['A key is tried at: ' + d.tries.path + sent(d.tries)] : []),
+    'Key: ' + ([d.token ? 'a token from ' + d.token + (d.json ? ', asked for with JSON' : '') : '', ...d.keys].filter(Boolean).join('; ') || 'none') + Object.entries(d.begins).map(([b, says]) => ', where ' + b + ' begins with ' + says.join(' or ')).join(''), ...(d.headers.length ? ['Every request says: ' + d.headers.map(h => h.join(': ')).join('; ')] : []),
+    'Whoever connects is asked for: ' + (d.needs.map(b => b + (d.questions[b] ? ' (' + d.questions[b].name + (d.questions[b].about ? ': ' + d.questions[b].about : '') + ')' : '')).join(', ') || 'nothing'), ...(d.tries ? ['A key is tried at: ' + d.tries.path + sent(d.tries), ...d.tries.fields.map(said)] : []),
     ...d.lists.flatMap(l => ['List of ' + l.kind + ': ' + l.path + sent(l), ...(l.each || []).map(e => '  asked one at a time, for each of: ' + (e.kind ? 'the ' + e.kind + ' above' : e.path + ', its rows in ' + (e.rows ? names(e.rows) : 'the answer itself') + ', by ' + names(e.id))),
       '  its rows are in: ' + (l.rows ? names(l.rows) : 'the answer itself'), '  one is told from another by: ' + (l.of ? names(l.of) : l.finds ? 'our ' + l.finds.fields.map(born).join(', ') + ' = ' + names(l.finds.names) : l.id ? names(l.id) : '?'),
-      '  the next page: ' + next(l), ...l.fields.map(f => '  ' + born(f.key) + ': ' + names(f.names) + (f.not ? ', where ' + f.not.join(' and ') + ' says nothing' : '')), ...l.ties.map(t => '  the ' + t.kind + ' it belongs to: ' + names(t.names))]),
+      '  the next page: ' + next(l), ...l.fields.map(said), ...l.ties.map(t => '  the ' + t.kind + ' it belongs to: ' + names(t.names))]),
     ...d.lookups.map(x => 'Looked up: ' + x.path + sent(x) + ' ' + x.does)];
 }
 module.exports = { look, told };

@@ -29,10 +29,25 @@ const SAYS = `Read the prices PriceLabs works out for each listing
 @PMSPricesPushedAt last_date_pushed
 @PMSPricingGroup group
 @PMSPricingSubgroup subgroup
+@ConnectorList @PMSOccupancies /v1/listings
+@ConnectorRows listings
+@ConnectorRowOf pms, id
+@ConnectorRowName name
+@ConnectorEvery 1440
+@OccupancyNext30 occupancy_next_30, adjusted_occupancy_next_30
+@OccupancyMarket30 market_occupancy_next_30, market_adjusted_occupancy_next_30
+@OccupancyNext7 occupancy_next_7, adjusted_occupancy_next_7
+@OccupancyMarket7 market_occupancy_next_7, market_adjusted_occupancy_next_7
+@OccupancyIndex30 mpi_next_30
+@OccupancyLastBooked last_booked_date
+@OccupancyPickup7 booking_pickup_unique_past_7
+@OccupancyPickup30 booking_pickup_unique_past_30
+@PMSPricingTags tags
+@PMSPricingHidden isHidden, not No
 @ConnectorStep Open Account Settings, then API Details
 @ConnectorStep Press Get PriceLabs API Key, and copy it`;
 const said = Said.read(SAYS, n => ({ id: n.length, born: n.toLowerCase() })), pricelabs = ({ fetch: call, ...more } = {}) => program.on(Said.adapter(said, { born: 'pricelabs', name: 'PriceLabs' }, { call, ...more }));
-Object.assign(pricelabs, { listing: l => pricelabs().kinds[0].shape(l), performance: all => pricelabs().performance(all), whereOf: program.whereOf, plain: program.plain, market: program.market });
+Object.assign(pricelabs, { listing: l => pricelabs().kinds[0].shape(l), numbers: all => program.alike(all).map(pricelabs().kinds[1].shape).filter(Boolean).map(r => r.fields), whereOf: program.whereOf, plain: program.plain, market: program.market });
 function clock() { let t = 1700000000000; return { now: () => t, sleep: async ms => { t += Math.max(0, Math.ceil(ms)); } }; }
 const answer = (status, data, headers = {}) => ({ status, data, headers });
 function stub(c, routes) {
@@ -54,7 +69,7 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
   await test('it is a pricing tool: it makes nothing of its own, keeps no token, and is read for listings alone', async () => {
     const p = pricelabs();
     assert.deepStrictEqual([program.born, p.born], ['PriceLabs', 'PriceLabs']); assert.strictEqual(p.adopts, true); assert.strictEqual(p.keyed, true);
-    assert.deepStrictEqual(p.kinds.map(k => k.born), ['Listings']);
+    assert.deepStrictEqual(p.kinds.map(k => k.born), ['Listings', 'PMSOccupancies']);
     assert.deepStrictEqual(said.wrong, []); assert.deepStrictEqual(p.asks, [{ key: 'pmsapikey', born: 'pmsapikey', most: 4000 }]); assert.deepStrictEqual([p.pace.Listings, p.hosts, p.before, p.steps.length], [60, ['api.pricelabs.co'], ['api.pricelabs.co'], 2]);
     assert.ok(p.kinds.every(k => M.KINDS[k.born] && typeof k.read === 'function' && typeof k.pull === 'function' && typeof k.shape === 'function'));
     assert.ok(!(await p.issue({ pmsapikey: KEY })).token.includes(KEY.slice(0, 8)), 'the key is kept once, and never as a token'); assert.strictEqual(p.looksRight({ pmsapikey: KEY }), ''); assert.ok(p.looksRight({}));
@@ -181,38 +196,24 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     assert.deepStrictEqual(pricelabs().settings.fields.map(f => [f.key, f.as, f.is]), [['BasePrice', 'base', 'price'], ['MinPrice', 'min', 'price'], ['MaxPrice', 'max', 'price'], ['PriceSync', 'push_enabled', 'flag']]);
   });
 
-  // Occupancy: read from the same list, never written
-  await test('how booked a listing is: its share of the next 30 nights beside its market, its tags, and whether it is syncing', async () => {
-    const [r] = pricelabs.performance([{ ...ONE, tags: ['Superhost Management', ' Downtown ', 'superhost management'], occupancy_next_30: '23 %', market_occupancy_next_30: '61 %', occupancy_next_7: '0 %', market_occupancy_next_7: '48%',
-      mpi_next_30: 0.38, last_booked_date: '2026-11-28', booking_pickup_unique_past_7: 0, booking_pickup_unique_past_30: '3', no_of_bedrooms: 2 }]);
-    assert.strictEqual(r.id, 'guesty 5f0a1b2c3d4e5f6a7b8c9d0e'); assert.deepStrictEqual(r.at, { pms: 'guesty', id: '5f0a1b2c3d4e5f6a7b8c9d0e' }); assert.strictEqual(r.name, 'Sunset Villa');
-    assert.deepStrictEqual(r.tags, ['Superhost Management', 'Downtown'], 'a tag given twice in other letters is one');
-    assert.strictEqual(r.syncing, true); assert.strictEqual(r.hidden, false); assert.strictEqual(r.adjusted, false);
-    assert.strictEqual(r.occupancy, 23); assert.strictEqual(r.market, 61); assert.strictEqual(r.occupancy7, 0); assert.strictEqual(r.market7, 48);
-    assert.strictEqual(r.mpi, 0.38); assert.strictEqual(r.lastBooked, '2026-11-28'); assert.strictEqual(r.pickup7, 0); assert.strictEqual(r.pickup30, 3); assert.strictEqual(r.bedrooms, 2);
-    assert.strictEqual(r.base, 180); assert.strictEqual(r.min, 120); assert.strictEqual(r.max, 400); assert.strictEqual(r.recommended, 195); assert.strictEqual(r.currency, 'CAD');
-    assert.strictEqual(r.pushedAt, '2026-12-08T08:31:25.000Z'); assert.strictEqual(r.group, 'Downtown');
-    assert.ok(!JSON.stringify(r).includes('not kept'), 'intents are not read');
-    assert.ok(!('tags' in pricelabs.listing(ONE).fields), 'and nothing of it is among what an import writes'); assert.strictEqual(r.refreshedAt, '2026-12-08T07:02:11.000Z');
+  // Occupancy: numbers of a listing, read out of the same list once a day
+  await test('how booked a listing is: its share of the next 30 nights beside its market, when it was last booked, and its tags', async () => {
+    const of = more => ({ ...ONE, tags: ['Superhost Management', ' Downtown ', 'superhost management'], occupancy_next_30: '23 %', market_occupancy_next_30: '61.04 %', occupancy_next_7: '0 %', market_occupancy_next_7: '48%', mpi_next_30: 0.38, last_booked_date: '2026-11-28', booking_pickup_unique_past_7: 0, booking_pickup_unique_past_30: '3', ...more });
+    const c = clock(), s = stub(c, call => call.path === '/v1/listings' ? answer(200, { listings: [of({}), of({ id: 'x2', isHidden: true })] }) : null), A = pricelabs({ fetch: s.fetch, ...c }), k = A.kinds.find(x => x.born === 'PMSOccupancies'), client = A.open({ lane: 'x', creds: { pmsapikey: 'k' } }), got = []; for await (const rows of k.pull(client, {})) got.push(...rows.map(k.shape));
+    assert.deepStrictEqual([got[0].id, got[0].at, A.pace], ['guesty 5f0a1b2c3d4e5f6a7b8c9d0e', { pms: 'guesty', id: '5f0a1b2c3d4e5f6a7b8c9d0e' }, { Listings: 60, PMSOccupancies: 1440 }], 'known as the listing is, and read once a day');
+    assert.deepStrictEqual(got[0].fields, { OccupancyNext30: 23, OccupancyMarket30: 61.04, OccupancyNext7: 0, OccupancyMarket7: 48, OccupancyIndex30: 0.38, OccupancyLastBooked: '2026-11-28', OccupancyPickup7: 0, OccupancyPickup30: 3, OccupancyAdjusted: undefined, PricingTags: 'Superhost Management, Downtown', PricingHidden: undefined }, 'a tag given twice in other letters is one'); assert.strictEqual(got[1].fields.PricingHidden, 'Yes');
+    assert.ok(!JSON.stringify(got).includes('not kept'), 'intents are not read'); assert.ok(!Object.keys(pricelabs.listing(of({})).fields).some(f => /Occupancy|Tags/.test(f)), 'and nothing of it is among what is read of a listing every hour');
   });
   await test('an account that counts blocked nights out gives adjusted figures, and they are said to be', async () => {
-    const [r] = pricelabs.performance([{ ...ONE, occupancy_next_7: '10 %', adjusted_occupancy_next_7: '12 %', adjusted_occupancy_next_30: '35 %', market_adjusted_occupancy_next_30: '52 %', market_occupancy_next_7: '40 %', market_adjusted_occupancy_next_7: '45 %' }]);
-    assert.strictEqual(r.adjusted, true); assert.strictEqual(r.occupancy, 35); assert.strictEqual(r.market, 52);
-    assert.strictEqual(r.occupancy7, 12, 'the next seven nights the same way, so the two compare'); assert.strictEqual(r.market7, 45);
+    const [r] = pricelabs.numbers([{ ...ONE, adjusted_occupancy_next_7: '12 %', occupancy_next_7: '10 %', adjusted_occupancy_next_30: '35 %', market_adjusted_occupancy_next_30: '52 %', market_occupancy_next_30: '50 %', market_occupancy_next_7: '40 %', market_adjusted_occupancy_next_7: '45 %' }]);
+    assert.deepStrictEqual([r.OccupancyAdjusted, r.OccupancyNext30, r.OccupancyMarket30, r.OccupancyNext7, r.OccupancyMarket7], ['Yes', 35, 52, 12, 45], 'the next seven nights the same way, so that they compare');
   });
   await test('what is not given stays empty; tags come as words, as { name } or joined by commas; fractions are percents', async () => {
-    const [a] = pricelabs.performance([{ id: 'x1', pms: 'guesty', push_enabled: 'false', isHidden: 'true', tags: 'Superhost Management, Lakeside' }]);
-    assert.strictEqual(a.occupancy, undefined); assert.strictEqual(a.market, undefined); assert.strictEqual(a.syncing, false); assert.strictEqual(a.hidden, true); assert.deepStrictEqual(a.tags, ['Superhost Management', 'Lakeside']);
-    const [b] = pricelabs.performance([{ id: 'x2', pms: 'guesty', tags: [{ name: 'Superhost Management' }, { tag: 'Pool' }, 7] }]);
-    assert.deepStrictEqual(b.tags, ['Superhost Management', 'Pool']);
-    const fr = pricelabs.performance([{ id: 'x3', pms: 'guesty', occupancy_next_30: 0.235, market_occupancy_next_30: 0.6 }, { id: 'x4', pms: 'guesty', occupancy_next_30: 1, market_occupancy_next_30: 0.5 }]);
-    assert.deepStrictEqual(fr.map(r => [r.occupancy, r.market]), [[23.5, 60], [100, 50]]);
-    const whole = pricelabs.performance([{ id: 'x5', pms: 'guesty', occupancy_next_30: 1, market_occupancy_next_30: 0 }]);
-    assert.deepStrictEqual([whole[0].occupancy, whole[0].market], [1, 0], 'whole numbers no higher than 1 are percents, not fractions');
-    assert.deepStrictEqual(pricelabs.performance([null, 'x', { pms: 'guesty' }]), [], 'a listing without an id is none');
-    const [e] = pricelabs.performance([{ id: 'x6', pms: 'guesty', name: 'Walk to Beach &amp; Promenade &#39;Cozy&#39;', tags: ['A &amp; B'] }]);
-    assert.strictEqual(e.name, "Walk to Beach & Promenade 'Cozy'", 'a name PriceLabs gives as a web page would is read as its words'); assert.deepStrictEqual(e.tags, ['A & B']);
-    assert.strictEqual(typeof pricelabs().performance, 'function', 'the adapter offers it, so Connectors shows Occupancy on its connections');
+    const [a] = pricelabs.numbers([{ id: 'x1', pms: 'guesty', push_enabled: 'false', isHidden: 'true', tags: 'Superhost Management, Lakeside' }]); assert.deepStrictEqual([a.OccupancyNext30, a.OccupancyMarket30, a.PricingHidden, a.PricingTags], [undefined, undefined, 'Yes', 'Superhost Management, Lakeside']);
+    assert.strictEqual(pricelabs.numbers([{ id: 'x2', pms: 'guesty', tags: [{ name: 'Superhost Management' }, { tag: 'Pool' }, 7, 'A &amp; B'] }])[0].PricingTags, 'Superhost Management, Pool, A & B', 'words PriceLabs gives as a web page would are read as they are meant');
+    const fr = pricelabs.numbers([{ id: 'x3', pms: 'guesty', occupancy_next_30: 0.235, market_occupancy_next_30: 0.6 }, { id: 'x4', pms: 'guesty', occupancy_next_30: 1, market_occupancy_next_30: 0.5 }]); assert.deepStrictEqual(fr.map(r => [r.OccupancyNext30, r.OccupancyMarket30]), [[23.5, 60], [100, 50]]);
+    const [whole] = pricelabs.numbers([{ id: 'x5', pms: 'guesty', occupancy_next_30: 1, market_occupancy_next_30: 0 }]); assert.deepStrictEqual([whole.OccupancyNext30, whole.OccupancyMarket30], [1, 0], 'whole numbers no higher than 1 are percents, not fractions');
+    assert.deepStrictEqual(pricelabs.numbers([null, 'x', { pms: 'guesty' }]), [], 'a listing without an id is none');
   });
 
   // Pace Report: the market over more days, what each night costs, and single nights changed

@@ -10,9 +10,9 @@
 //                  A listing no PMS connection has brought in is left out, and said
 //   What is linked the listings that were mapped to one another at PriceLabs, which then have one price: which of them is
 //                  the parent, whose prices the others get (`ties`). Read for Mench, and changed at PriceLabs alone
-//   What is asked  how booked each listing is over the next 30 days, beside its market, with its tags and whether it is
-//                  syncing (`performance`): read from the same list each time Occupancy is opened, and never written.
-//                  For Pace Report (apps/7930787.js), how booked its market is over more days (`market`), read once a day and kept on
+//   What is counted how booked each listing is over the next days, beside its market, with its tags. The same list says it, so the description reads that a second time, once a day, as numbers of the
+//                  listing (PMSOccupancies). What is put right here: an account that counts blocked nights out, one that gives shares as fractions, and tags in whatever form they come
+//   What is asked  for Pace Report (apps/7930787.js), how booked a listing's market is over more days (`market`), read once a day and kept on
 //                  Mench, and what each coming night costs (`nightly`), read as a listing is opened there
 //   What is sent   a change of base, minimum or maximum price, or of the sync, for one listing: POST /v1/listings.
 //                  apps/3900164.js sends it only after an administrator has read the change and confirmed it, then reads the
@@ -57,14 +57,8 @@ const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 function recordOf(l) { return (text(l.pms) || '-') + ' ' + text(l.id); }
 const whereOf = id => { const s = String(id ?? ''), i = s.indexOf(' '); return i < 0 ? null : { pms: s.slice(0, i) === '-' ? '' : s.slice(0, i), id: s.slice(i + 1) }; };
 
-/* ---------- how booked a listing is: read when it is asked for, never written ----------
-   PriceLabs' list of listings carries, besides the key settings, its own reading of each listing: the share of the next
-   nights that are booked (`occupancy_next_30`), the same for its market (`market_occupancy_next_30`), its tags, whether it
-   is syncing, when it was last booked. These change every day, so they are not brought onto Mench: Connectors reads
-   them from PriceLabs each time they are asked for (apps/3900164.js, occupancy) and shows them beside the listing a PMS brought in.
-   An account set to count blocked nights out gives the `adjusted_…` figures instead; the one it gives is said. */
-// A share of nights, in percent: "45 %", "45%", "45" and 45 are 45. A fraction (0.45) is turned to a percent by `performance`,
-// for an account whose every share reads that way.
+/* ---------- how booked a listing is ---------- */
+// A share of nights, in percent: "45 %", "45%", "45" and 45 are 45
 const share = v => { const s = typeof v === 'string' ? v.replace(/[%\s]/g, '') : v, n = typeof s === 'string' && s !== '' ? N(s) : s; return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1000 ? n : undefined; };
 const number = v => { const s = typeof v === 'string' ? v.replace(/[%,\s]/g, '') : v, n = typeof s === 'string' && s !== '' ? N(s) : s; return typeof n === 'number' && Number.isFinite(n) ? n : undefined; };
 const day = v => { const t = text(v); if (!t) return undefined; if (/^\d{4}-\d\d-\d\d$/.test(t)) return t; const w = when(t); return w ? w.slice(0, 10) : undefined; };
@@ -74,26 +68,13 @@ const tagsOf = v => { const seen = new Map();      // a tag given twice, in what
   return [...seen.values()].slice(0, 40); };
 // PriceLabs gives some names as a web page would ("Beach &amp; Promenade"): read as the words they stand for.
 const unescaped = t => String(t ?? '').replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|#39);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" })[e.toLowerCase()]);
-// One listing's reading. `base`: the same listing as its record says it, so it is met with the listing a PMS brought in the same way.
-function reading(l, base) {
-  // the plain figures where the account gives them, else the adjusted ones; its market's of the same sort, so the two compare
-  const plainOne = share(l.occupancy_next_30) !== undefined, adj = !plainOne && share(l.adjusted_occupancy_next_30) !== undefined;
-  const pick = (p, a) => adj ? share(a) : share(p);
-  return { id: base.id, at: base.at, name: unescaped(base.name), where: unescaped(base.where), tags: tagsOf(l.tags).map(unescaped), syncing: flag(l.push_enabled) === true, hidden: flag(l.isHidden) === true,
-    adjusted: adj, occupancy: pick(l.occupancy_next_30, l.adjusted_occupancy_next_30), market: adj ? share(first(l.market_adjusted_occupancy_next_30, l.market_occupancy_next_30)) : share(first(l.market_occupancy_next_30, l.market_adjusted_occupancy_next_30)),
-    occupancy7: pick(l.occupancy_next_7, l.adjusted_occupancy_next_7), market7: adj ? share(first(l.market_adjusted_occupancy_next_7, l.market_occupancy_next_7)) : share(first(l.market_occupancy_next_7, l.market_adjusted_occupancy_next_7)),
-    mpi: number(l.mpi_next_30), lastBooked: day(l.last_booked_date), pickup7: number(l.booking_pickup_unique_past_7), pickup30: number(l.booking_pickup_unique_past_30), bedrooms: number(l.no_of_bedrooms),
-    base: base.fields.BasePrice, min: base.fields.MinPrice, max: base.fields.MaxPrice, recommended: base.fields.RecommendedBasePrice, currency: base.fields.Currency,
-    pushedAt: base.fields.PricesPushedAt, refreshedAt: when(l.last_refreshed_at), group: base.fields.PricingGroup };
-}
-// Every listing of an account, read, each with its record (`listing`). Where every share the account gives is a number no higher than 1 and some are not whole,
-// they are fractions, and are given as percents like the rest.
-function performance(all, listing) {
-  const out = (Array.isArray(all) ? all : []).map(l => { const base = listing(l); return base && reading(l, base); }).filter(Boolean);
-  const keys = ['occupancy', 'market', 'occupancy7', 'market7'], raw = (Array.isArray(all) ? all : []).flatMap(l => l && typeof l === 'object' ? ['occupancy_next_30', 'adjusted_occupancy_next_30', 'market_occupancy_next_30', 'market_adjusted_occupancy_next_30'].map(k => l[k]) : []).filter(v => v !== undefined && v !== null && v !== '');
-  if (raw.length && raw.every(v => typeof v === 'number' && v <= 1) && raw.some(v => !Number.isInteger(v))) for (const r of out) for (const k of keys) if (r[k] !== undefined) r[k] = Math.round(r[k] * 1000) / 10;
-  for (const r of out) for (const k of keys) if (r[k] !== undefined) r[k] = Math.round(r[k] * 10) / 10;
-  return out;
+/* The listings of an account with the shares of their nights made alike, before their description reads them. Of one whose account counts blocked nights out (adjusted_…, and nothing under the plain name), its market
+   is taken the same way, so that the two compare. Where every share the account gives is a number no higher than 1 and some are not whole, they are fractions, and become percents like the rest */
+const SHARE = /occupancy_next_\d+$/, blank = v => v === undefined || v === null || v === '';
+const adjusted = l => blank(l.occupancy_next_30) && !blank(l.adjusted_occupancy_next_30);
+function alike(all) {
+  const rows = (Array.isArray(all) ? all : []).filter(l => l && typeof l === 'object'), given = rows.flatMap(l => Object.entries(l).filter(([k, v]) => SHARE.test(k) && !blank(v)).map(x => x[1])), part = given.length > 0 && given.every(v => typeof v === 'number' && v <= 1) && given.some(v => !Number.isInteger(v));
+  return rows.map(l => Object.fromEntries(Object.entries(l).filter(([k]) => !(adjusted(l) && SHARE.test(k) && !blank(l[k.replace('occupancy', 'adjusted_occupancy')]))).map(([k, v]) => [k, part && SHARE.test(k) && !blank(v) ? v * 100 : v])));
 }
 
 // How booked the market of a listing is, and how many of its nights stand at its lowest price, from its measures: { next7, next30, next90, last30, rate, atMinimum }, each left out
@@ -108,7 +89,9 @@ const nightly = row => (row && Array.isArray(row.data) ? row.data : []).map(x =>
 
 /** What PriceLabs' description makes, with what no description says @param {any} a the adapter it made (apps/3900164.said.js) */
 function on(a) {
-  const its = a.kinds.find(k => k.born === 'Listings');
+  const its = a.kinds.find(k => k.born === 'Listings'), booked = a.kinds.find(k => k.born === 'PMSOccupancies');
+  // how booked one is, as its description reads it out of the same list, with its tags as words
+  const counted = l => { const r = booked.shape(l); if (!r) return null; const f = r.fields; for (const k of Object.keys(f)) if (typeof f[k] === 'number') f[k] = Math.round(f[k] * 100) / 100; return { ...r, fields: { ...f, OccupancyAdjusted: adjusted(l) ? 'Yes' : undefined, PricingTags: tagsOf(l.tags).map(unescaped).join(', ') || undefined } }; };
   // One listing, in the one shape (apps/3900164.pmsmodel.js), as its description reads it. What it is called and where it is are the PMS's to say: they are kept only to name a listing that was left out
   const listing = l => { const r = l && typeof l === 'object' ? its.shape(l) : null; return r && { ...r, where: [text(l.city_name), text(l.state)].filter(Boolean).join(', '), ties: l.leads ? { MirrorPricing: l.leads } : undefined }; };      // (apps/3900164.pmsimport.js, tie)
 
@@ -186,8 +169,8 @@ function on(a) {
       : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? Sx('SayTheBasePriceIsAboveTheMaximumPrice', "The base price is above the maximum price") : ''
   };
 
-  return { ...a, born: 'PriceLabs', before: module.exports.before, whereOf, open, account, settings, performance: all => performance(all, listing),
-    kinds: a.kinds.map(k => (k === its ? { ...k, read: async c => { const all = await c.listings(); return { total: all.length, exact: true, sample: all, weigh: all }; }, pull: async function* (c) { yield await c.mapped(); }, shape: listing } : k)) };
+  return { ...a, born: 'PriceLabs', before: module.exports.before, whereOf, open, account, settings,
+    kinds: a.kinds.map(k => (k === booked ? { ...k, read: async c => { const all = alike(await c.listings()); return { total: all.length, exact: true, sample: all.slice(0, 100) }; }, pull: async function* (c) { yield alike(await c.listings()); }, shape: counted } : k === its ? { ...k, read: async c => { const all = await c.listings(); return { total: all.length, exact: true, sample: all, weigh: all }; }, pull: async function* (c) { yield await c.mapped(); }, shape: listing } : k)) };
 }
 // `before`: where the key of a connection went that was made before Mench held that
-module.exports = { born: 'PriceLabs', kinds: [{ born: 'Listings' }], before: ['api.pricelabs.co'], on, whereOf, plain, market, nightly };
+module.exports = { born: 'PriceLabs', kinds: [{ born: 'Listings' }, { born: 'PMSOccupancies' }], before: ['api.pricelabs.co'], on, whereOf, plain, market, nightly, alike };

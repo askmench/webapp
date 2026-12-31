@@ -170,7 +170,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // the kinds, as Mench names them: the entities under @PMSObjects, by the handles they were born with
   const kindsNamed = async at => at.pmsobjects ? mench.links(q, { with: { u: 'entity_out' }, entity_in: at.pmsobjects, entity_type: INCLUDE, alone: true }, WORD('u'), listOrder.UNDER('l')) : [];
   // the connectors that have no program of their own: each described by an intent (3900164.said.js)
-  const said = Said({ q, home: () => N(home), approvers: async () => (whoMay ? whoMay('MayApproveConnectors') : []), base: saidBase, log, now });
+  const said = Said({ q, home: () => N(home), approvers: async () => (whoMay ? whoMay('MayApproveConnectors') : []), programs: b => ((adapters.find(a => a.on && a.born.toLowerCase() === b) || {}).kinds || []).map(k => k.born).filter(k => k !== 'PMSAccount'), base: saidBase, log, now });
   const adapterFor = u => adapters.find(a => a.born.toLowerCase() === u.born || a.born.toLowerCase() === String(u.handle).toLowerCase()) || null;
   const word = u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' });
   const kindBorn = u => Object.keys(M.KINDS).find(k => k.toLowerCase() === u.born) || u.born;
@@ -436,7 +436,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         ...(p.adapter && !p.adapter.signin && p.adapter.back ? { back: p.adapter.back } : {}), ...(p.adapter && p.adapter.lines ? { lines: p.adapter.lines } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
         kinds: p.adapter ? offers(p.adapter).map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', sends: mayChange(p.adapter, k.born), answers: (mayChange(p.adapter, k.born) && !!M.KINDS[k.born].thread) || undefined, every: paceOf(p.adapter, k.born), calls: !!(p.adapter.one && p.adapter.one[k.born] && (p.adapter.hooks || p.adapter.poll)) } : null; }).filter(Boolean) : undefined, asks: p.asks.filter(a => !a.set).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret, optional: a.optional || undefined, most: a.most || undefined })) })),
-      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), lines: (c.pms && c.pms.adapter && c.pms.adapter.lines) || undefined, perf: !!(c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function') || undefined, signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && (!c.pms.adapter.signin.some || signedAt.has(c.id))) || undefined, signin: (!!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) && !unfinished.has(c.id)) || undefined, finish: unfinished.has(c.id) || undefined, kept: had$.get(c.id), site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, spaces: spacesOf(c).map(id => called.get(id)).filter(Boolean), pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, ...(c.pms && built.has(c.pms.id) ? { build: built.get(c.pms.id) } : {}), run: brief(runs.get(c.id)), ...stand$(c), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
+      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), lines: (c.pms && c.pms.adapter && c.pms.adapter.lines) || undefined, perf: counts(c) || undefined, signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && (!c.pms.adapter.signin.some || signedAt.has(c.id))) || undefined, signin: (!!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) && !unfinished.has(c.id)) || undefined, finish: unfinished.has(c.id) || undefined, kept: had$.get(c.id), site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, spaces: spacesOf(c).map(id => called.get(id)).filter(Boolean), pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, ...(c.pms && built.has(c.pms.id) ? { build: built.get(c.pms.id) } : {}), run: brief(runs.get(c.id)), ...stand$(c), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
   }
 
   /* ---------- the company a connection imports for ---------- */
@@ -830,7 +830,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const days = N(body.back);
     if (goesBack(pms.adapter, creds) && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
     const begun = await beginAt(pms, creds, { door, days, member: me.id });         // before anything is written: one that cannot be begun leaves nothing behind
-    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (begun && begun.waits) await holds(run, site, me.id, at, id, { w: begun.waits }); if (goesBack(pms.adapter, creds)) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days }); await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), want); }, on);
+    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { await sayHosts(run, site, me, at, id, pms); if (begun && begun.waits) await holds(run, site, me.id, at, id, { w: begun.waits }); if (goesBack(pms.adapter, creds)) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days }); await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), want); }, on);
     const { id, ...said } = made, state = await stateFor(at, id, me, body.origin);
     return { ...said, reads: true, signin: begun ? await sentTo(site, me, at, id, begun, state) : pms.adapter.signin.url(creds, returnTo(body.origin), state) };
   }
@@ -1437,8 +1437,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // by connection and kind: the kinds given to read and not read yet. By connection: when its app was last asked to call; whether it was carried over
   const unread = new Set(), triedLive = new Map(), carried = new Set();
   let looking = false;
-  // the fields an operator added to bookings, by a connection that reads those of listings; the blocked nights, by one that reads bookings
-  const ALONG = { ReservationCustomFields: 'ListingCustomFields', PMSBlocks: 'Reservations' };
+  // the fields an operator added to bookings, by a connection that reads those of listings; the blocked nights, by one that reads bookings; how booked the listings are, by one that reads those
+  const ALONG = { ReservationCustomFields: 'ListingCustomFields', PMSBlocks: 'Reservations', PMSOccupancies: 'Listings' };
   // An app's calls, or a mailbox's minute, switched on by themselves, as the connection's member. A try the app refused is made again an hour later.
   async function liveOn(at, conn, me, reads) {
     const adapter = conn.pms.adapter;
@@ -1713,45 +1713,51 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   /* ---------- how booked a pricing tool's listings are ----------
      "All the listings that have the tag Superhost Management and are actively being synced on PriceLabs, ordered by their
      occupancy over the next 30 days, low to high, across both connections, with their status as their Mench entities say."
-     Read from each of the member's pricing tool connections as it stands (apps/3904545.js, performance): one request an
-     account, kept ten minutes, and never written on Mench, since it changes every day. Each listing is met with the
-     listing a PMS connection of the same company brought in, the way an import meets it, and shown beside that entity: what
-     the PMS calls it, whether the PMS has it active and listed, and the tags the PMS gave it. A tag matches when the pricing
-     tool or the PMS gave it, by its letters, whatever their case. A listing no PMS connection brought in is shown too, as
-     not on Mench. Read by the member who made the connections, while the app is open to them. */
-  const occAsked = often(Infinity, { now }), occKept = new Map();            // reads afresh an hour by one member; by connection, its listings as last read: { at, list }
+     Read from Mench: each of the member's pricing tool connections counts them once a day (PMSOccupancies, a part of its
+     listings), each number a link of its own on the listing. Asked anew, they are read at the pricing tool at once, by the
+     same reading. Each stands beside what the PMS calls the listing, whether the PMS has it active and listed, and the tags
+     the PMS gave it. A tag matches when the pricing tool or the PMS gave it, by its letters, whatever their case. A listing
+     no PMS connection brought in has nothing on Mench to say it of: how many there are is said with the connection. Read by
+     the member who made the connections, while the app is open to them. */
+  const BOOKED = 'PMSOccupancies', PRICED = ['BasePrice', 'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'Currency', 'PricingGroup'];
+  const counts = c => !!(c.pms && c.pms.adapter && c.pms.adapter.kinds.some(k => k.born === BOOKED)), occAsked = often(Infinity, { now });      // (occAsked: how often in an hour one member has them read anew)
+  // What each of these connections holds on the things it wrote on, in these fields: [{ obj, conn, said: { field: text } }]
+  async function heldIn(conns, keys) {
+    const E = await engine.ids(), of = new Map(keys.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), by = new Map(conns.map(c => [c.id, c])), seen = new Map();
+    for (const l of by.size && of.size ? (await fromList.said(q, E.lists, [...of.keys()], { entity_creator: [...by.keys()], entity_out: mench.SOME })).filter(l => l.value !== null).reverse() : []) {
+      const key = l.obj + ' ' + l.creator, x = seen.get(key) || seen.set(key, { obj: l.obj, conn: by.get(l.creator), said: {} }).get(key); x.said[of.get(l.field)] = String(l.value);
+    }
+    return [...seen.values()];
+  }
   async function occupancy(site, me, query = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
     if (!(await allowed(me, at))) throw new Refuse(rights.refused());
-    const all = await pmss(at), conns = (await connectionsOf(me, at, all)).filter(c => c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function');
+    const all = await pmss(at), conns = (await connectionsOf(me, at, all)).filter(counts);
     if (!conns.length) throw new Say(Sx('SayNoneOfYourConnectionsIsToAPricingToolThatSay4iig', "None of your {connections} is to a pricing tool that says how booked its {listings} are"));
     const E = await engine.ids();
     if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const tag = oneLine(query.tag, 80), want = plain(tag), syncing = !['0', 'false', 'no'].includes(String(query.syncing ?? '').toLowerCase()), fresh = ['1', 'true', 'yes'].includes(String(query.fresh ?? '').toLowerCase());
     if (fresh && !occAsked(me.id, HOUR.afresh)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
-    const read = [], perConn = [];
+    const perConn = [], from = [], sources = new Set();
     for (const conn of conns) {
       const row = { handle: conn.handle, name: conn.name, cover: conn.cover, app: conn.pms.name, read: 0, met: 0, adjusted: false, at: null, error: '' };
       perConn.push(row);
       if (!conn.company) { row.error = NEEDS(); continue; }
-      // what its member said it may do with listings: one told to leave them alone (none) is not read for them here either
-      const perms = await permsOf(at, conn).catch(() => new Map()), said$ = perms.get('Listings');
-      if (perms.size && !(said$ && reading(said$.perm))) { row.error = Sx('SayItsListingsAreSetToNoneGiveItReadToSeeThemHe7plf', "Its {listings} are set to none: give it read to see them here"); continue; }
-      let got = occKept.get(conn.id);
-      if (!got || fresh || now() - got.at > 600000) {
-        try { const client = await clientOf({ id: conn.site }, me, at, conn); got = { at: now(), list: conn.pms.adapter.performance(await client.listings(true)) }; }
-        catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; row.error = e.message + (e.said ? ': ' + e.said : ''); got = got && !fresh ? got : null; }
-        if (got) { if (occKept.size > 200) occKept.clear(); occKept.set(conn.id, got); }
-      }
-      if (!got) continue;
-      // each listing met with the one a PMS connection of the same company brought in, as an import meets it
-      const sources = await sourcesOf(at, all, conn), fit = await engine.fits(sources, 'Listings', got.list);
-      row.read = got.list.length; row.met = fit.matched; row.adjusted = got.list.some(r => r.adjusted); row.at = new Date(got.at).toISOString();
-      got.list.forEach((r, i) => read.push({ r, obj: fit.met[i] || 0, conn, sources: sources.map(s => s.id) }));
+      // what its member said it may do with these numbers: one told to leave them alone (none) says nothing of them here either
+      const { kinds, perms } = await lastKinds(at, conn);
+      if (perms.size && !reading((perms.get(BOOKED) || perms.get('Listings') || {}).perm)) { row.error = Sx('SayItsOccupancyNumbersAreSetToNoneGiveThemReadT807x', "Its occupancy numbers are set to none: give them read to see them here"); continue; }
+      const under = runs.get(conn.id), busy = !!(under && under.state === 'running'), its = kinds.filter(k => ['PMSAccount', 'Listings', BOOKED].includes(k.born));
+      if (fresh && !busy && its.some(k => k.born === BOOKED)) begin({ id: conn.site }, me, at, conn, its, 0, 'sync');
+      const came = (await doing.readOf(at, conn.id)).get(BOOKED), r = runs.get(conn.id); row.reading = !!(r && r.state === 'running' && r.kinds.some(k => k.born === BOOKED && ['waiting', 'reading'].includes(k.state))) || undefined;
+      if (came) Object.assign(row, { read: came.read, met: came.read - came.left, at: new Date(came.at).toISOString() });
+      from.push(conn); for (const x of await sourcesOf(at, all, conn)) sources.add(x.id);
     }
+    if (query.only === 'reading') return { ok: true, reading: perConn.some(x => x.reading) };
+    const read = await heldIn(from, [...M.KINDS[BOOKED].keys, ...PRICED]), n$ = v => (v === undefined || v === '' || !Number.isFinite(N(v)) ? null : N(v));
+    for (const row of perConn) row.adjusted = read.some(x => x.conn.handle === row.handle && x.said.OccupancyAdjusted === shown(true));
     // what the PMS connections hold on those listings: what each is called, whether it is active and listed, and its tags
-    const objs = [...new Set(read.map(x => x.obj).filter(Boolean))], keepers = [...new Set(read.flatMap(x => x.sources))];
+    const objs = [...new Set(read.map(x => x.obj))], keepers = [...sources];
     const handles = new Map(objs.length ? (await mench.entities(q, { id: objs }, 'id, handle')).map(u => [N(u.id), u.handle]) : []);
     const pmsTags = new Map(), tagChoice = E.choice.get('ListingTags');
     if (objs.length && tagChoice && keepers.length) for (const r of await mench.links(q, { with: { u: 'entity_in' }, entity_out: objs, entity_creator: keepers, entity_type: INCLUDE, value: mench.NONE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.entity_in = :tagChoice AND t.entity_out = l.entity_in AND t.entity_type = :include AND ${LIVE('t')})`, given: { tagChoice, include: INCLUDE } }, 'DISTINCT l.entity_out AS obj, u.name')) {
@@ -1769,25 +1775,25 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     }
     // every tag met, with how many listings have it, so a tag can be chosen; then the ones asked for, from the least booked up
     const tagsSeen = new Map(), note = (name, from) => { const k = plain(name); if (!k) return; const t = tagsSeen.get(k) || { name, pricing: 0, pms: 0 }; t[from]++; tagsSeen.set(k, t); };
-    const rows = read.map(({ r, obj, conn }) => {
-      const s = said.get(obj) || {}, theirs = obj ? pmsTags.get(obj) || [] : [];
-      for (const t of r.tags) note(t, 'pricing'); for (const t of theirs) note(t, 'pms');
-      const by = want ? { pricing: r.tags.some(t => plain(t) === want), pms: theirs.some(t => plain(t) === want) } : null;
-      return { connection: conn.handle, app: conn.pms.name, listing: obj ? { handle: handles.get(obj) || '', title: s.Nickname || s.Title || '', active: s.Active || '', listed: s.Listed || '' } : null,
-        name: r.name, where: r.where, tags: r.tags, pmsTags: theirs, tagged: by ? (by.pricing && by.pms ? 'both' : by.pricing ? 'pricing' : by.pms ? 'pms' : '') : undefined,
-        syncing: r.syncing, hidden: r.hidden, adjusted: r.adjusted, occupancy: r.occupancy ?? null, market: r.market ?? null, occupancy7: r.occupancy7 ?? null, market7: r.market7 ?? null, mpi: r.mpi ?? null,
-        lastBooked: r.lastBooked || null, pickup7: r.pickup7 ?? null, pickup30: r.pickup30 ?? null, base: r.base ?? null, min: r.min ?? null, max: r.max ?? null, recommended: r.recommended ?? null, currency: r.currency || '',
-        pushedAt: r.pushedAt || null, refreshedAt: r.refreshedAt || null, group: r.group || '' };
+    const rows = read.map(({ obj, conn, said: r }) => {
+      const s = said.get(obj) || {}, theirs = pmsTags.get(obj) || [], own = String(r.PricingTags || '').split(', ').filter(Boolean);
+      for (const t of own) note(t, 'pricing'); for (const t of theirs) note(t, 'pms');
+      const by = want ? { pricing: own.some(t => plain(t) === want), pms: theirs.some(t => plain(t) === want) } : null;
+      return { connection: conn.handle, app: conn.pms.name, listing: { handle: handles.get(obj) || '', title: s.Nickname || s.Title || '', active: s.Active || '', listed: s.Listed || '' },
+        tags: own, pmsTags: theirs, tagged: by ? (by.pricing && by.pms ? 'both' : by.pricing ? 'pricing' : by.pms ? 'pms' : '') : undefined,
+        syncing: r.PriceSync === shown(true), hidden: r.PricingHidden === shown(true), adjusted: r.OccupancyAdjusted === shown(true), occupancy: n$(r.OccupancyNext30), market: n$(r.OccupancyMarket30), occupancy7: n$(r.OccupancyNext7), market7: n$(r.OccupancyMarket7), mpi: n$(r.OccupancyIndex30),
+        lastBooked: r.OccupancyLastBooked || null, pickup7: n$(r.OccupancyPickup7), pickup30: n$(r.OccupancyPickup30), base: n$(r.BasePrice), min: n$(r.MinPrice), max: n$(r.MaxPrice), recommended: n$(r.RecommendedBasePrice), currency: r.Currency || '',
+        pushedAt: r.PricesPushedAt || null, group: r.PricingGroup || '' };
     });
-    const shown = rows.filter(x => (!want || x.tagged) && (!syncing || x.syncing))
-      .sort((a, b) => (a.occupancy === null) - (b.occupancy === null) || (a.occupancy ?? 0) - (b.occupancy ?? 0) || (a.market ?? 0) - (b.market ?? 0) || String(a.listing ? a.listing.title || a.name : a.name).localeCompare(String(b.listing ? b.listing.title || b.name : b.name)));
+    const list = rows.filter(x => (!want || x.tagged) && (!syncing || x.syncing))
+      .sort((a, b) => (a.occupancy === null) - (b.occupancy === null) || (a.occupancy ?? 0) - (b.occupancy ?? 0) || (a.market ?? 0) - (b.market ?? 0) || (a.listing.title || a.listing.handle).localeCompare(b.listing.title || b.listing.handle));
     // the fields the page names its columns by, as Mench names them
     const named = await entitiesSaid(['BasePrice', 'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'Active', 'Listed', 'Currency', 'PricingGroup'].map(k => E.field.get(k)).concat([tagChoice]));
     const fields = {}; for (const k of ['BasePrice', 'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'Active', 'Listed', 'Currency', 'PricingGroup']) { const u = named.get(E.field.get(k)); if (u) fields[k] = u; }
     if (named.get(tagChoice)) fields.ListingTags = named.get(tagChoice);
     // what the log keeps: counts, never a listing, a value or the tag asked for
-    log('[pms] member ' + me.id + ' read how booked ' + rows.length + ' listings are through ' + conns.length + ' pricing tool connections' + (fresh ? ', afresh' : '') + ': ' + shown.length + ' shown' + (want ? ', by a tag' : '') + (syncing ? ', syncing only' : ''));
-    return { ok: true, tag, syncing, connections: perConn, total: rows.length, shown: shown.length, rows: shown, fields,
+    log('[pms] member ' + me.id + ' read how booked ' + rows.length + ' listings are through ' + conns.length + ' pricing tool connections' + (fresh ? ', afresh' : '') + ': ' + list.length + ' shown' + (want ? ', by a tag' : '') + (syncing ? ', syncing only' : ''));
+    return { ok: true, tag, syncing, connections: perConn, total: rows.length, shown: list.length, rows: list, fields,
       tags: [...tagsSeen.values()].sort((a, b) => (b.pricing + b.pms) - (a.pricing + a.pms) || a.name.localeCompare(b.name)).slice(0, 300) };
   }
 
@@ -1884,31 +1890,30 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     } finally { changing.delete(conn.id); }
   }
   /* ---------- for Pace Report (apps/7930787.js) ---------- */
-  const TOLD = { BasePrice: 'base', MinPrice: 'min', MaxPrice: 'max', RecommendedBasePrice: 'recommended', PriceSync: 'sync', PricesPushedAt: 'sent', Currency: 'cur', PricingGroup: 'group' };
+  const TOLD = { BasePrice: 'base', MinPrice: 'min', MaxPrice: 'max', RecommendedBasePrice: 'recommended', PriceSync: 'sync', PricesPushedAt: 'sent', Currency: 'cur', PricingGroup: 'group' }, PRICES = ['BasePrice', 'MinPrice', 'MaxPrice', 'RecommendedBasePrice'];
   const isTool = c => !!(c.pms && c.pms.adapter && c.pms.adapter.settings);
   /* The prices a pricing tool holds for the listings a PMS brought in, as an import keeps them on Mench: Map(the listing's id → { conn, app, mine, base, min, max, recommended, sync, sent, cur,
      group }), of the connections this member reads. `mine`: they made that connection, and so may ask the tool through it. A listing two tools hold is told by the one that sends its prices */
   async function pricesOf(me) {
     const at = await ids(), out = new Map(); if (!me || !at.pmsconnections) return out;
-    const all = await pmss(at), conns = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool), E = await engine.ids(); if (!conns.length || !E.ready) return out;
-    const of = new Map(Object.keys(TOLD).map(k => [N(E.field.get(k)), TOLD[k]]).filter(x => x[0])), by = new Map(conns.map(c => [c.id, c])), seen = new Map();
-    for (const l of (await fromList.said(q, E.lists, [...of.keys()], { entity_creator: [...by.keys()], entity_out: mench.SOME })).filter(l => l.value !== null).reverse()) {
-      const key = l.obj + ' ' + l.creator, x = seen.get(key) || seen.set(key, { obj: l.obj, conn: by.get(l.creator) }).get(key), k = of.get(l.field);
-      x[k] = ['base', 'min', 'max', 'recommended'].includes(k) ? N(l.value) || null : k === 'sync' ? l.value === shown(true) : String(l.value);
+    const all = await pmss(at), conns = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool); if (!conns.length || !(await engine.ids()).ready) return out;
+    for (const { obj, conn, said } of await heldIn(conns, Object.keys(TOLD))) {
+      const x = Object.fromEntries(Object.entries(said).map(([k, v]) => [TOLD[k], PRICES.includes(k) ? N(v) || null : k === 'PriceSync' ? v === shown(true) : v]));
+      if (!out.has(obj) || (x.sync && !out.get(obj).sync)) out.set(obj, { conn: conn.handle, app: conn.pms.name, mine: conn.creator === me.id, ...x });
     }
-    for (const { obj, conn, ...x } of seen.values()) if (!out.has(obj) || (x.sync && !out.get(obj).sync)) out.set(obj, { conn: conn.handle, app: conn.pms.name, mine: conn.creator === me.id, ...x });
     return out;
   }
   // What the pricing tools say of the market of these listings (`wanted`: a set of their ids), through the connections this member made: Map(id → { next7, next30, next90, last30, rate, atMinimum })
   async function marketOf(me, wanted) {
     const at = await ids(), all = await pmss(at), out = new Map(), sends = new Set(), trouble = [];
-    for (const conn of (await connectionsOf(me, at, all)).filter(c => isTool(c) && c.company && typeof c.pms.adapter.performance === 'function')) {
+    const tools = (await connectionsOf(me, at, all)).filter(c => isTool(c) && c.company), had = new Map((await heldIn(tools, ['PriceSync', 'OccupancyMarket7', 'OccupancyMarket30'])).map(x => [x.conn.id + ' ' + x.obj, x.said]));
+    for (const conn of tools) {
       try {
-        const client = await clientOf({ id: conn.site }, me, at, conn), list = conn.pms.adapter.performance(await client.listings(true)), fit = await engine.fits(await sourcesOf(at, all, conn), 'Listings', list);
-        for (const [i, r] of list.entries()) {
-          const id = N(fit.met[i]); if (!wanted.has(id) || (out.has(id) && (sends.has(id) || !r.syncing))) continue;
-          const said = client.metrics ? await client.metrics(r.at) : null, x = { next7: r.market7, next30: r.market, ...(said || {}) }; if (r.syncing) sends.add(id);
-          out.set(id, Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null)));
+        const client = await clientOf({ id: conn.site }, me, at, conn);
+        for (const [pid, { obj: id }] of await engine.heldOf(conn.id, 'Listings')) {
+          const x = had.get(conn.id + ' ' + id) || {}, sync = x.PriceSync === shown(true), where = conn.pms.adapter.whereOf(pid); if (!where || !wanted.has(id) || (out.has(id) && (sends.has(id) || !sync))) continue;
+          const said = client.metrics ? await client.metrics(where) : null, num = v => (v === undefined || v === '' ? undefined : N(v)); if (sync) sends.add(id);
+          out.set(id, Object.fromEntries(Object.entries({ next7: num(x.OccupancyMarket7), next30: num(x.OccupancyMarket30), ...(said || {}) }).filter(([, v]) => v !== undefined && v !== null)));
         }
       } catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; trouble.push(conn.name + ': ' + e.message + (e.said ? ' (' + e.said + ')' : '')); }
     }

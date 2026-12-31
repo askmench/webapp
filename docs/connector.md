@@ -8,6 +8,7 @@ Every home comes in with its address, its price and what it offers. Every stay c
 @ConnectorHeader X-HomeBook-Version: 2026-11-01
 @ConnectorKey Authorization: Bearer {{@PMSAPIKey}}
 @ConnectorQuestion @PMSAPIKey Private key: under Settings, in API
+@ConnectorKeyBegins @PMSAPIKey hb_
 @ConnectorAMinute 60
 @ConnectorTry /me
 @ConnectorRowID account.id
@@ -49,6 +50,7 @@ Every home comes in with its address, its price and what it offers. Every stay c
 @ConnectorRowID id
 @PMSTaskTitle what
 @PMSTaskStatus state
+@ConnectorMeans O: Open, D: Done
 @Listings _each
 
 @ConnectorLookUp /search The homes, people and stays that hold these words. words: one or two of them

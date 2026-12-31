@@ -129,7 +129,18 @@
 "PMSDeletedAt",
 "CityLicenseState",
 "CityLicenseUntil",
-"CityLicenseHolder"
+"CityLicenseHolder",
+"OccupancyNext30",
+"OccupancyMarket30",
+"OccupancyNext7",
+"OccupancyMarket7",
+"OccupancyIndex30",
+"OccupancyLastBooked",
+"OccupancyPickup7",
+"OccupancyPickup30",
+"OccupancyAdjusted",
+"PMSPricingTags",
+"PMSPricingHidden"
 ],
 "PMSComplexProfile": [
 "PMSTitle",
@@ -577,6 +588,17 @@
 "AppThingStarts": "time",
 "AppThingEnds": "time",
 "AppThingDue": "time",
-"AppThingDetails": "text"
+"AppThingDetails": "text",
+"OccupancyNext30": "decimal",
+"OccupancyMarket30": "decimal",
+"OccupancyNext7": "decimal",
+"OccupancyMarket7": "decimal",
+"OccupancyIndex30": "decimal",
+"OccupancyLastBooked": "date",
+"OccupancyPickup7": "decimal",
+"OccupancyPickup30": "decimal",
+"OccupancyAdjusted": "text",
+"PMSPricingTags": "text",
+"PMSPricingHidden": "text"
 }
 }

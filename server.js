@@ -3441,7 +3441,7 @@ const READS = new Map(Object.entries({
     // connections (apps/3900164.js)
     pms: (site, me, arg, rest, req) => connectionsAt(site, me, req, /^[A-Za-z0-9_]{1,60}$/.test(arg('app') || '') ? arg('app') : '*'),      // one app, by its handle, or the connections and the apps they are to: every app there is stands in what Apps reads
     'pms/customaudit': (site, me, arg) => pms.auditCustom(site, me, arg('listing'), false), 'pms/customfields': (site, me, arg) => pms.customFields(site, me, arg('connection')),
-    'pms/report': (site, me, arg) => pms.report(site, me, arg('connection')), 'pms/objects': (site, me, arg) => pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')), 'pms/occupancy': (site, me, arg) => pms.occupancy(site, me, some(arg, 'tag', 'syncing', 'fresh')),
+    'pms/report': (site, me, arg) => pms.report(site, me, arg('connection')), 'pms/objects': (site, me, arg) => pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')), 'pms/occupancy': (site, me, arg) => pms.occupancy(site, me, some(arg, 'tag', 'syncing', 'fresh', 'only')),
     'pms/companies': (site, me, arg) => pms.companies(site, me, arg('q'))
   },
   member: {
