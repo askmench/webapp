@@ -39,11 +39,11 @@ t('a booking parked on a multi-unit is placed under @Unassigned, and its space\'
   assert.strictEqual(lines[0], 'Assign Guest 101 to a unit of VASUIT @​ 12EX'.replace('@​ ', '@ '));
   assert.match(w.made[0].text, /Give it a unit in Guesty/);
   assert.ok(lines.includes('https://app.guesty.com/reservations/g101/summary'));
-  for (const l of ['@Res101', '@MultiElz', '@Unassigned', '@DueDate 2026-12-20', '_@Shervin', '+#FindUnassignedReservations']) assert.ok(lines.includes(l), l);
+  for (const l of ['@Res101', '@MultiElz', '@Unassigned', '@DueDate 2026-12-20', '+@Shervin', '+#FindUnassignedReservations']) assert.ok(lines.includes(l), l);
   // due on the day the stay begins, and once that has passed on the day it is at that home: here it is the 21st already, and there still the 20th
   const begun = world({ parked: [B(102, 'parked', { in: '2026-12-19', day: '2026-12-21' }), B(103, 'parked', { in: '2026-12-19', day: '2026-12-20' })] }); await begun.a.check(SITE, ME, { loop: 'FindUnassignedReservations' });
   assert.deepStrictEqual(begun.made.map(x => /@DueDate (\S+)/.exec(x.text)[1]), ['2026-12-21', '2026-12-20']);
-  assert.ok(!lines.includes('_@Milo'), 'a member who is no administrator is not given it');
+  assert.ok(!lines.includes('+@Milo'), 'a member who is no administrator is not given it');
   assert.strictEqual(w.made[0].private, true);
   assert.deepStrictEqual(r.tasks.map(x => x.to), [['Shervin']]);
 });
@@ -90,12 +90,12 @@ t('read again from Guesty and no longer there: not placed; on the list, taken of
 t('a space that names no administrator: the site\'s administrators among its members', async () => {
   const w = world({ parked: [B(101, 'parked')], roles: [{ id: 1, handle: 'Shervin', role: 'member' }, { id: 7, handle: 'Milo', role: 'member' }] });
   await w.a.check(SITE, ME);
-  assert.ok(w.made[0].text.split('\n').includes('_@Shervin')); assert.ok(!w.made[0].text.includes('_@Milo'));
+  assert.ok(w.made[0].text.split('\n').includes('+@Shervin')); assert.ok(!w.made[0].text.includes('+@Milo'));
 });
 t('a space that names no administrator under one that does: whoever runs the space above it', async () => {
   const w = world({ parked: [B(101, 'parked')], roles: [{ id: 7, handle: 'Milo', role: 'member' }], above: [{ id: 9, handle: 'Maya', role: 'admin' }, { id: 1, handle: 'Shervin', role: 'member' }] });
   await w.a.check(SITE, ME);
-  assert.ok(w.made[0].text.split('\n').includes('_@Maya')); assert.ok(!/_@(Amir|Shervin)/.test(w.made[0].text));
+  assert.ok(w.made[0].text.split('\n').includes('+@Maya')); assert.ok(!/\+@(Amir|Shervin)/.test(w.made[0].text));
 });
 t('a guest\'s name from the PMS names nobody in the task', async () => {
   const w = world({ parked: [B(101, 'parked', { guest: 'Ana @Dana #vip' })] });

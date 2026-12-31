@@ -26,7 +26,7 @@
      3. the list is set to what that shows, and the tasks follow */
 'use strict';
 const mench = require('../interactions');
-const together = require('../together');
+const together = require('../together'), given = require('../given');
 const Sx = require('../say');
 const { refused } = require('../rights');
 
@@ -136,7 +136,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
           guest, x.code || Sx('SayNoCode582z', "no code"), multi, x.in || '?', x.out || '?', x.multi ? x.multi.units : '', page ? page.pms : Sx('SayItsPMS1vmy', "its {PMS}")),
         ...(page ? [page.url] : []), '',
         '@' + x.h, ...(x.multi ? ['@' + x.multi.h] : []), '@' + listH, '@' + dueH + ' ' + (x.in && x.in > x.day ? x.in : x.day),      // (its day of today is the one at that home)
-        ...who.admins.map(a => '_@' + a.handle), ...(loop ? ['+#' + String(loop).replace(/^#/, '')] : [])].join('\n');
+        ...who.admins.map(a => given.now.mark + a.handle), ...(loop ? ['+#' + String(loop).replace(/^#/, '')] : [])].join('\n');
       try {
         const made = await tasks.create(site, me, { text, private: true, importing: true });
         report.tasks.push({ hashtag: made.hashtag, booking: x.h, to: who.admins.map(a => a.handle), spaces: who.spaces.map(p => p.handle) });

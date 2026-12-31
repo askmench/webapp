@@ -9,7 +9,7 @@
      @<the home> @<the receipt>     where it was for one, and what shows that it was paid
      ;@<whom it is for>             where somebody else wrote it; otherwise it is its writer's
      @EveryPayroll                  on every payroll and not on one: from the one that has the day of @PayrollStart in it to the one that has that of @PayrollEnd, where they are said
-     @todo _@<who approves it> @DueDate <the day it would be paid>
+     @todo +@<who approves it> @DueDate <the day it would be paid>
      ;@<the project>
 
    Pending waits for a yes. Working is approved: a payroll has it, and no clock runs. Finished was paid, by the payroll that had it (7687070.sheet.js), which says so in its replies; set by hand before that it is approved too.
@@ -20,7 +20,7 @@
    approved before it closed is on that one; approved later, it is on the payroll of the day it was approved (7687070.past.js). Expenses (apps/7703504.js) writes and lists them too. */
 const Sx = require('../say');
 const mench = require('../interactions'), spaces = require('../spaces'), past = require('./7687070.past');
-const { INCLUDES_ANY: FOR } = require('../ids'), { amountOf } = require('./7687070.work'), { isDay } = require('./7687070.skill');
+const { INCLUDES_ANY: FOR } = require('../ids'), given = require('../given'), { amountOf } = require('./7687070.work'), { isDay } = require('./7687070.skill');
 const N = Number, ms = t => (t instanceof Date ? t.getTime() : Date.parse(t));
 const PAYS = require('../numbers')({ most: 'LargestExpense', read: 'ItemsOfAPayrollRead' });
 // a member's words in an intent's first line: a sign before a name keeps a zero-width space after it, so no word of theirs becomes a reference
@@ -75,7 +75,7 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
     const names = new Map((await mench.entities(q, { id: [k.PayrollExpense, k.PayrollAdjustment, k.EveryPayroll, k.PayrollStart, k.PayrollEnd, k.todo, k.DueDate, x.project.currency.id, ...heads].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u])), tag = id => '@' + names.get(N(id)).handle, kind = x.back ? k.PayrollExpense : k.PayrollAdjustment;
     const whom = [own ? '' : x.who.name, x.about].filter(Boolean).join(', '), words = inert(x.words).slice(0, 160), title = whom ? (x.back ? Sx('SayExpenseFor0mi7', "{Expense} for {}: {}", inert(whom), words) : Sx('SayAdjustmentFor7enf', "{Adjustment} for {}: {}", inert(whom), words)) : (x.back ? Sx('SayExpense9d3a', "{Expense}: {}", words) : Sx('SayAdjustment0xrc', "{Adjustment}: {}", words));
     const text = [title, '', ...(x.says ? [x.says, ''] : []), tag(kind) + ' ' + (x.back ? Math.abs(amount) : amount).toFixed(2), tag(x.project.currency.id), ...(x.refs || []).map(r => '@' + r), ...(x.every ? [tag(k.EveryPayroll), ...(x.first ? [tag(k.PayrollStart) + ' ' + x.first] : []), ...(x.last ? [tag(k.PayrollEnd) + ' ' + x.last] : [])] : []),
-      ...(own ? [] : [';@' + x.who.handle]), tag(k.todo), ...heads.map(id => (id === me.id ? '+' : '_') + tag(id)), ...(x.due ? [tag(k.DueDate) + ' ' + x.due] : []), ';@' + x.project.handle].join('\n');
+      ...(own ? [] : [';@' + x.who.handle]), tag(k.todo), ...heads.map(id => given.now.mark + tag(id).slice(1)), ...(x.due ? [tag(k.DueDate) + ' ' + x.due] : []), ';@' + x.project.handle].join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, handle: me.handle }, text, language: 'en' });
     if (sure) await tasks.settle({ id: me.id, handle: me.handle, site: site.id }, { task: done.hashtag, state: 'Working' });
     log('[payroll] member ' + me.id + ' logged ' + (x.back ? 'an expense' : 'an adjustment') + (x.every ? ' of every payroll' : '') + ' for project ' + x.project.id + ': #' + done.hashtag + (sure ? '' : ', for ' + heads.length + ' to approve'));

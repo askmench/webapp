@@ -14,6 +14,7 @@ const Mench = require('./engine/mench.js');
 const { mergedInto } = require('./apps/7688806'), { whoHad } = require('./apps/31912.refnames');
 const lang = require('./apps/3287.js');
 const born = require('./born');
+const given = require('./given');                                // who has the work of a task, and who are its administrators
 const naming = require('./apps/7697939');                            // the hashtag a title makes, by fixed rules
 
 const MOST = require('./numbers')({ text: 'CharactersInAnIntent', refs: 'ReferencesInAnIntent' }), many = (/** @type {number} */ n) => n.toLocaleString('en-US');      // how long an intent may be, and how much it may reference
@@ -279,7 +280,7 @@ const guardWith = g => { guarded = g; };
 // `only` (the same) says that an edit changes one line, which speaks of these entities (apps/4592.js): it touches the links to them, and every other link stands as it did. A name that
 // the words of an old intent say and no link says stays words, and a link that they do not say stays. Or it says { entities, intents, makes, adds }, for a line that names an intent too:
 // `makes` holds the title of each new one it begins, by the hashtag that is to be its, and with `adds` the line is a new one, which adds its links and takes back none (apps/3898679.listbar.js).
-//   own(run, { text, author, fresh })       the words of an intent with nothing in them that names its writer as its admin, and those of a new task with nobody named so (given.js)
+//   own(run, { text, author, fresh, intent }) the words of an intent with nothing in them that names its writer as its admin, and those of an older task with who has it said as today (given.js)
 //   within(refs, me, author, run)           the lines that keep an intent written inside this one to the readers of this one (readers.js)
 let editRules = { editors: null, guard: null, check: null, words: null, changed: null, own: null, within: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
@@ -340,7 +341,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await mench.entities(run, { id: pollId }, 'handle') : []; if (poll) press = '\n@' + poll.handle; }
     if (lines.length) text = text.replace(/\s+$/, '') + press + (has ? '' : '\n@' + choice.handle) + '\n' + lines.join('\n');
   }
-  if (editRules.own && !only && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id, fresh: !edit }); }
+  if (editRules.own && !only && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id, fresh: !edit, intent: Number(edit) || 0 }); }
   let parsed = await parse(run, text);
   const said = only ? { text, added: null } : await spoken(run, text, parsed, language);      // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }
@@ -386,7 +387,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     let n = 0, written = 1 + made.size;
     // a line whose value changed is one interaction: its new link says which it takes the place of. (stays: the links some line still says word for word)
     const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent, parsed)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }
-    const turned = w => before.find(l => !kept.has(l.id) && !stays$.has(l.id) && l.type === w.type && l.entity_in === w.entity_in && l.intent_out === w.intent_out);
+    const turned = w => before.find(l => !kept.has(l.id) && !stays$.has(l.id) && (l.type === w.type || (!!l.entity_in && given.works(l) && given.works(w))) && l.entity_in === w.entity_in && l.intent_out === w.intent_out);      // (an older _@ that gives a task, said as +@ now, gives it still: given.js)
     // What an edit adds: the entities and intents the intent did not reference before. Whatever a new intent sets off for what it
     // references (an AI app or agent asked, a reply to an AI's intent), an edit sets off for these, and only these, so a
     // reference already there is not asked twice.

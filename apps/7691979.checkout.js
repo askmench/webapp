@@ -72,12 +72,12 @@ const namesIn = value => String(value || '').split(/[\s,]+/).map(w => w.replace(
 // a line that is one reference to an entity and nothing else: its mark, and whom
 const oneName = line => { const m = /^\s*([;_+]?)@([A-Za-z0-9_.]+)\s*$/.exec(line); return m ? { mark: m[1], h: m[2].toLowerCase() } : null; };
 const isSpace = r => !!r && (r.mark === '' || r.mark === ';'), isGiven = r => !!r && (r.mark === '_' || r.mark === '+');
-// who a version of a task says it is given to, to tell one version's from another's
-const givenIn = text => String(text || '').split('\n').map(oneName).filter(isGiven).map(r => r.h).sort().join(' ');
+// who a version of a task says it is given to, to tell one version's from another's. `older`: it is of the time when _@ gave a task (given.js), and named no administrator of it
+const givenIn = (text, older = true) => String(text || '').split('\n').map(oneName).filter(r => isGiven(r) && (older || r.mark === '+')).map(r => r.h).sort().join(' ');
 /* A task's words as they say whose it is: in `space` and in no other of `spaces`, and given to `people` and to nobody else. With nobody in `people` it is the space's
-   alone, for whoever of it takes it. Words that say so already come back as they were */
-function regiven(text, space, spaces, people) {
-  const lines = String(text || '').split('\n'), want = people.map(h => h.toLowerCase()), mine = space.toLowerCase(), others = new Set(spaces.map(h => h.toLowerCase()).filter(h => h !== mine));
+   alone, for whoever of it takes it. Words that say so already come back as they were. `heads`: its administrators, whose _@ says nothing of who has it */
+function regiven(text, space, spaces, people, heads = new Set()) {
+  const isGiven = r => !!r && (r.mark === '+' || (r.mark === '_' && !heads.has(r.h))), lines = String(text || '').split('\n'), want = people.map(h => h.toLowerCase()), mine = space.toLowerCase(), others = new Set(spaces.map(h => h.toLowerCase()).filter(h => h !== mine));
   const has = lines.map(oneName).filter(isGiven).map(r => r.h), inIt = lines.map(oneName).some(r => isSpace(r) && r.h === mine), old = r => isSpace(r) && others.has(r.h);
   const theirs = has.length === want.length && want.every(h => has.includes(h));
   if (inIt && theirs && !lines.map(oneName).some(old)) return text;
@@ -85,11 +85,11 @@ function regiven(text, space, spaces, people) {
   for (const line of lines) {
     const r = oneName(line);
     if (old(r)) { if (!placed) out.push(';@' + space); placed = true; continue; }
-    if (!theirs && isGiven(r)) { if (!named) out.push(...people.map(h => given.MARK + h)); named = true; continue; }
+    if (!theirs && isGiven(r)) { if (!named) out.push(...people.map(h => given.now.mark + h)); named = true; continue; }
     out.push(line);
   }
   if (!placed) out.push(';@' + space);
-  if (!named) out.push(...people.map(h => given.MARK + h));
+  if (!named) out.push(...people.map(h => given.now.mark + h));
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 // words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it
@@ -171,8 +171,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const [c] = await present(rows);
     return c && !c.closed ? { hashtag: c.hashtag || h, title: c.title || '', text: String(c.text || '') } : null;
   }
-  // The lines a copy keeps of its template: its words and steps, its payout and minutes, @todo; not who it is given to,
-  // not its limits, not its days
+  // The lines a copy keeps of its template: its words and steps, its payout and minutes, @todo; not whom it is given to or
+  // names its administrator, not its limits, not its days
   function copyLines(text, dueH, startH) {
     const drop = new RegExp('^\\s*(?:[;:]@|_@|@(?:' + [dueH, startH].filter(Boolean).join('|') + ')\\b)', 'i');
     return text.split('\n').filter(l => !drop.test(l));
@@ -222,12 +222,15 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   // teammate's tasks to another): of these, whether that was said anywhere but by the loop
   async function byHand(tag, what = 'title') {
     const k = await idsOf(q, ['Loops', 'tasks', 'IdeaEditor', 'DueDate']), dueIn = new RegExp('^[ \\t]*@' + (N(k.duedate) || 0) + '[ \\t]+(\\S.*?)[ \\t]*$', 'm'), title = what === 'title';
-    const of = title ? c => c.title : what === 'whom' ? c => givenIn(c.value) : c => (dueIn.exec(String(c.value)) || [])[1] || '';
+    const of = title ? c => c.title : what === 'whom' ? c => givenIn(c.value, given.works({ type: given.RUNS, id: c.id })) : c => (dueIn.exec(String(c.value)) || [])[1] || '';
     const [p] = await mench.intents(q, { named: tag }, 'id'), apps = (title ? [k.tasks, k.ideaeditor] : [k.loops]).map(N).filter(Boolean);
-    const had = p ? await mench.interactions(q, { entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: '(c.id = :p OR c.intent_in = :p)', given: { p: p.id } }, 'c.entity_app AS app, ' + (title ? "split_part(c.value, E'\\n', 2) AS title" : 'c.value'), 'c.id DESC', 100) : [];
+    const had = p ? await mench.interactions(q, { entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: '(c.id = :p OR c.intent_in = :p)', given: { p: p.id } }, 'c.id, c.entity_app AS app, ' + (title ? "split_part(c.value, E'\\n', 2) AS title" : 'c.value'), 'c.id DESC', 100) : [];
     const first = had.findIndex((c, i) => !had[i + 1] || of(had[i + 1]) !== of(c));      // the oldest of the versions that carry it
     return first >= 0 && apps.includes(N(had[first].app)) === title;
   }
+
+  // the administrators a task names, if its words have such a line at all (given.js)
+  const headsOf = async (tag, text) => new Set(!/^\s*_@/m.test(text) ? [] : (await mench.links(q, { with: { p: 'intent_in', u: 'entity_in' }, type: given.RUNS, entity_out: mench.NONE, intent_out: mench.NONE, if: 'lower(p.hashtag) = lower(:tag) AND NOT ' + given.WORKS('l'), given: { tag } }, 'lower(u.handle) AS h')).map(r => r.h));
 
   // whether the guest of a reservation could be in before it was cancelled or, `elsewhere`, moved to another listing: whichever came first, as its PMS
   // wrote it here (the link to its status, the link to its listing), on the clock where the home stands. Where Mench does not say when, it is asked of now
@@ -291,7 +294,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     };
     // whose a cleaning is follows the field of its room while it is open (not begun, its time ahead), unless somebody gave it to someone on a screen: that stays theirs
     const followed = async (tag, text, l, open) => {
-      const g = open ? await groupFor(l) : null, anew = g ? regiven(text, g.handle, [...groups.values()].filter(Boolean).map(x => x.handle), whoCleans(g)) : text;
+      const g = open ? await groupFor(l) : null, anew = g ? regiven(text, g.handle, [...groups.values()].filter(Boolean).map(x => x.handle), whoCleans(g), await headsOf(tag, text)) : text;
       if (anew === text) return { text };
       return await byHand(tag, 'whom') ? { text, byHand: true } : { text: anew, to: { to: whoCleans(g), space: g.handle } };
     };
@@ -362,7 +365,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsSpaceIsNotOnMench8ui6', "its {space} {} is not on {Mench}", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning {Task} Group") }); continue; }
       const { words, refs } = fromTemplate(t, dueH, startH);
       const text = [titleOf(x, l, minutesIn(t.text)), ...words, ...instructionsOf(l, namesOf(x, l), sites),
-        '', ...refs, '@' + startH + ' ' + x.start, '@' + dueH + ' ' + x.due, '@' + g.handle, ...whoCleans(g).map(h => given.MARK + h), '@' + l.handle, '@' + x.b.handle, ...(loop ? ['+#' + loop] : [])]
+        '', ...refs, '@' + startH + ' ' + x.start, '@' + dueH + ' ' + x.due, '@' + g.handle, ...whoCleans(g).map(h => given.now.mark + h), '@' + l.handle, '@' + x.b.handle, ...(loop ? ['+#' + loop] : [])]
         .join('\n').replace(/\n{3,}/g, '\n\n');
       try {
         const made = dry ? { hashtag: '' } : await tasks.create(site, me, { text, private: true, importing: true });

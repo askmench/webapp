@@ -27,7 +27,7 @@
    So nothing is lost when a server stops: the next one reads where a run stands and goes on (`due`). One server at a time does (apps/6172865.claims.js). */
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const Mench = require('../engine/mench.js'), harness = require('./5705434'), entities = require('../entities'), zones = require('../zones'), spaces = require('../spaces'), memory = require('../memory');
+const Mench = require('../engine/mench.js'), harness = require('./5705434'), entities = require('../entities'), zones = require('../zones'), spaces = require('../spaces'), memory = require('../memory'), given = require('../given');
 const { inert } = /** @type {any} */ (require('./7663199')), { FORM_SETTINGS, MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids'), { isRef } = require('../listed');
 const N = Number, MOST = require('../numbers')({ words: 'CharactersOfAStepToldToTheNext', named: 'ValuesAStepChanges', runs: 'RunsOfAWorkflowShown' });
 const skill = require('../skills').reads({ DoOneStepOfAWorkflow: { needs: 'words', may: 'workflow, title, member, total, n, step', lists: { done: 'n?, step?, title?, by?, answer, task?, state?, message?, changed?, words' } } });
@@ -130,7 +130,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
     if (s.does === 'task') {
       const t = await at(), map = await spaces.now(), here = [...Mench.tokenize(text).flatMap((/** @type {any} */ ln) => ln.segs.filter((/** @type {any} */ x) => x.ref && x.sign === '@').map((/** @type {any} */ x) => N(x.name))), ...s.named.map((/** @type {any} */ x) => x.id)].find(id => map.byId.has(id)), today = zones.dayIn((await zones.now(q)).of(here || 0)), [mark] = await nameOf([t.run]);
       const lines = text.split('\n').map(l => { const m = /^([ \t]*@(\d+)[ \t]+)(\S.*)$/.exec(l); return m && [t.due, t.start].includes(N(m[2])) ? m[1] + inDays(m[3], today) : l; });
-      return { text: await named([...lines, ...s.named.map((/** @type {any} */ x) => (x.mark || (map.byId.has(x.id) ? '' : '_')) + '@' + x.id), '@' + mark.handle + ' ' + harness.flowStepSays(r.steps.indexOf(s) + 1, r.steps.length, s.title, r.w.title || '#' + r.w.hashtag)].join('\n')) };
+      return { text: await named([...lines, ...s.named.map((/** @type {any} */ x) => (x.mark || map.byId.has(x.id) ? x.mark + '@' : given.now.mark) + x.id), '@' + mark.handle + ' ' + harness.flowStepSays(r.steps.indexOf(s) + 1, r.steps.length, s.title, r.w.title || '#' + r.w.hashtag)].join('\n')) };
     }
     if (s.does === 'value') {
       const fields = new Set((await memory.made('the fields there are', () => entities.under(q, FORM_SETTINGS))).map((/** @type {any} */ u) => u.id)), sets = [];

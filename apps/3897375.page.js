@@ -48,7 +48,7 @@
     return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' tmine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? Tx('SayOnTheClock5q44', ": {} on the clock", (k.live.map(x => '@' + x.handle).join(', '))) : '')) + '">'
       + (since.length ? '<i class="tdot"></i>' : '') + '<b>' + (since.length ? clockOf(spentNow(k.spent, since)) : spanOf(k.spent)) + '</b></span>'; };
   setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
-  // A task is given to the members it names with _@. Nobody, and it is unassigned: it shows the user-plus where its people would
+  // A task is given to the members it names with +@. Nobody, and it is unassigned: it shows the user-plus where its people would
   // be, and whoever has it in front of them gives it to themselves or to someone else from there (no "Unassigned", no "Assign to
   // me"). Only the people it is given to change its status.
   const nobody = () => '<span class="tfree" title="' + Hx('SayNobodyYet', "Nobody yet") + '">' + (icon('user-plus') || icon('user')) + '</span>';
@@ -136,7 +136,7 @@
   // the way in: a box written like an intent, that grows with its lines. What stands under it is drawn by taskAddSync.
   function taskAdd() {
     return '<form class="tadd" data-tadd novalidate><div class="taddbox"><span class="tnewst" aria-hidden="true">' + stateIcon('Pending') + '</span>'
-      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('message') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0wea', "A new {task}: its title on the first line, then anything else about it. _@ gives it to someone, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
+      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('message') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
       + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
       + '<div class="taddrow" data-taddrow></div>'
       + '<p class="hint tprivsay" data-tprivsay hidden></p>'

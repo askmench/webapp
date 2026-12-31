@@ -22,7 +22,7 @@
 // record is seen when it is saved and not when it has spread.
 const mench = require('../interactions');
 const { may } = require('../rights');
-const together = require('../together');
+const together = require('../together'), given = require('../given');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('./7694841.oauth');
 const Sx = require('../say');
@@ -300,7 +300,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
       Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The {site} is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
       Sx('SayDomain90qv', "{Domain}: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", a.kind), ...(a.intent ? [Sx('SayFirstIntent7ke4', "First {intent}: {}", quiet(a.intent.split('\n')[0]).slice(0, 200))] : []),
       a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The {domain} is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", a.provider) : '', '',
-      '@' + c.handle, '@' + list, ...people.map(p => '_@' + p.handle), '@' + due + ' ' + dayOf(day)].filter((l, i, all) => l || all[i - 1]).join('\n');
+      '@' + c.handle, '@' + list, ...people.map(p => given.now.mark + p.handle), '@' + due + ' ' + dayOf(day)].filter((l, i, all) => l || all[i - 1]).join('\n');
     await tasks.create(site, me, { text, private: true });
   }
   const dayOf = said => { const t = new Date(now()), m = /^\d{4}-\d{2}-\d{2}$/.test(String(said || '')) ? Date.parse(said + 'T00:00:00Z') : NaN; return Math.abs(m - Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())) <= DAY ? String(said) : t.toISOString().slice(0, 10); };      // the member's own day

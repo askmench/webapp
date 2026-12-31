@@ -7,7 +7,7 @@
 
      What is chosen stands beside the words and not in them (tk.add), so it is as it was once the task is added, and the next one
      needs its title and nothing else. It belongs to the list it was chosen in: another list has choices of its own, and words
-     that are still being written take theirs along. What the words say themselves (@DueDate 2026-12-31, _@Ana) counts first. */
+     that are still being written take theirs along. What the words say themselves (@DueDate 2026-12-31, +@Ana) counts first. */
   const addNone = () => ({ who: [], due: '', space: '', priv: null, me: null });
   const addChose = () => !!(tk.add.who.length || tk.add.due || (tk.add.space && !wsHere()) || tk.add.priv !== null || tk.add.me !== null);
   function addHere() {
@@ -60,7 +60,7 @@
   // what the words of a task that was added said, chosen for the next one as if it had been pressed: who has it, when it is due, its space
   function addKeep(text) {
     const who = [...tk.add.who], ws = addWs(text);
-    for (const m of text.matchAll(/(?:^|[^A-Za-z0-9_.])[_+|]@([A-Za-z0-9_]+)/g)) { const u = addPerson(m[1]); if (u && u.handle !== ME.handle && !who.some(x => x.handle === u.handle)) who.push(u); }
+    for (const m of text.matchAll(/(?:^|[^A-Za-z0-9_.])[+|]@([A-Za-z0-9_]+)/g)) { const u = addPerson(m[1]); if (u && u.handle !== ME.handle && !who.some(x => x.handle === u.handle)) who.push(u); }
     Object.assign(tk.add, { who, due: addField(text, H('DueDate')) || tk.add.due, space: ws && !wsHere() ? ws.handle : tk.add.space, me: givesMe(text) || tk.add.me });
   }
   // the day chosen in the calendar, in the place of one the words say ("@DueDate 2026-12-31" on a line of its own)
@@ -204,8 +204,8 @@
       if (!text.trim()) { msg.textContent = Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); f.elements.text.focus(); return; }
       if (f.dataset.busy) return;
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
-      // what was chosen is written under its words (whom it is given to is written with one mark, whichever is typed: given.js)
-      const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '_@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
+      // what was chosen is written under its words (whom it is given to with +@: given.js)
+      const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
         due: tk.add.due || undefined, space: (here || wsMine().find(w => w.handle === tk.add.space) || {}).handle || '', private: taskAddPriv(text) }).catch(() => null);
       delete f.dataset.busy;
       if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your {task} is still here: try again"); return; }

@@ -6,7 +6,7 @@
 
    What it is called here, and which interaction says it. Which of them make a conversation new, and which are only shown in it, two lists on Mench say
    (@ActionsThatCount, @ActionsOnlyShown): moving one from the one to the other is all it takes, and one that stands in neither is not shown
-     task      gave them a task                      +@ or _@ (given.js) at an intent that references @todo
+     task      gave them a task                      +@, or an older _@ (given.js), at an intent that references @todo
      sign      asks them to sign                     any other reference to them, where the intent asks for a signature
      mention   named them                            any other reference to them. Not a message of a chat, nor what a connection brought in, nor what an AI model read for them, nor what an AI feature kept
      reply     answered an intent of theirs          or commented on a task that is theirs to do. One that names them too is told once, as this
@@ -38,8 +38,8 @@ const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a 
 const KEEP = 600000;                                          // how long what was read for a member is added to, before it is read whole again
 
 module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, menu, aiSets, stops = async () => [], runs = async () => [] }) => {
-  // the references that put somebody on an intent, and the ones among them that give a task
-  const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = () => given.TYPES();
+  // the references that put somebody on an intent, and the ones among them that give a task (given.js)
+  const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = given.WORKS;      // (GIVES('l'): the link gives a task; GIVES('c', 'entity_type') of an interaction)
   const known = () => made('what Messages reads of what was done', async () => {
     const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'ToldNobodyHasIt', 'Loops']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
@@ -54,13 +54,13 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
      member toward them. With nobody named it is anybody else. Gives { id, kind, line: who wrote that interaction, by, whom, intent, about, said, how: its type } */
   function questions(k, { mine, named, run, erases = false }) {
     const them = col => (named ? `${col} = ANY($3::bigint[])` : `(${col} <> $1 AND $3::bigint[] IS NULL)`), did = col => (mine ? `${col} = $1` : them(col)), to = col => (mine ? them(col) : `${col} = $1`), and = '\n        AND ';
-    const gives = ids$(GIVES()), task = at => `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = ${at} AND t.entity_in = ${k.todo} AND ${AT('t')})`, theirs = at => `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = ${at} AND ${to('g.entity_in')} AND g.type = ANY(${gives}) AND ${AT('g')})`;
+    const task = at => `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = ${at} AND t.entity_in = ${k.todo} AND ${AT('t')})`, theirs = at => `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = ${at} AND ${to('g.entity_in')} AND ${GIVES('g')} AND ${AT('g')})`;
     const ask = (kind, { line = 'c.entity_creator', by = 'c.entity_creator', whom, intent = 'NULL', about = 'NULL', val = 'NULL' }, from, ...where) => `SELECT c.id, '${kind}' AS kind, ${line} AS line, ${by} AS by, ${whom} AS whom, ${intent}::bigint AS intent, ${about}::bigint AS about, ${val}::text AS said, c.entity_type AS how FROM ${from} WHERE c.id > $2${and}${where.join(and)}`;
     const answer = `c.entity_type = ANY(${ids$(ANSWERS)}) AND c.entity_in IS NULL AND c.entity_out IS NULL AND NOT coalesce(${WHEN('c')}, false)`;      // (a message a connection brought in answers the first of its thread, with the second it was sent)
     const out = [
       ask('named', { by: 'p.creator', whom: 'c.entity_in', intent: 'c.intent_in' }, 'mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in', to('c.entity_in'), `c.entity_type = ANY(${ids$(MARKS())})`, AT('c'), mine ? 'c.entity_creator = $1' : `c.entity_creator <> $1 AND (${them('c.entity_creator')} OR ${them('p.creator')})`),
       ask('reply', { line: 'r.creator', by: 'r.creator', whom: 'o.creator', intent: 'c.intent_in', about: 'c.intent_out' }, 'mench.active_intents o JOIN mench.interactions c ON c.intent_out = o.id JOIN mench.active_intents r ON r.id = c.intent_in', to('o.creator'), answer, did('r.creator')),
-      ask('reply', { line: 'r.creator', by: 'r.creator', whom: 'o.whom', intent: 'c.intent_in', about: 'c.intent_out' }, `(SELECT DISTINCT g.intent_in AS id, g.entity_in AS whom FROM mench.active_links g WHERE ${to('g.entity_in')} AND g.type = ANY(${gives}) AND ${AT('g')} OFFSET 0) o JOIN mench.interactions c ON c.intent_out = o.id JOIN mench.active_intents r ON r.id = c.intent_in`, answer, did('r.creator')),
+      ask('reply', { line: 'r.creator', by: 'r.creator', whom: 'o.whom', intent: 'c.intent_in', about: 'c.intent_out' }, `(SELECT DISTINCT g.intent_in AS id, g.entity_in AS whom FROM mench.active_links g WHERE ${to('g.entity_in')} AND ${GIVES('g')} AND ${AT('g')} OFFSET 0) o JOIN mench.interactions c ON c.intent_out = o.id JOIN mench.active_intents r ON r.id = c.intent_in`, answer, did('r.creator')),
       ask('like', { by: 'c.entity_in', whom: 'o.creator', about: 'c.intent_out' }, 'mench.active_intents o JOIN mench.interactions c ON c.intent_out = o.id', to('o.creator'), `c.entity_type = ${LIKE} AND c.entity_out IS NULL AND c.intent_in IS NULL`, did('c.entity_in')),
       ask('follow', { by: 'c.entity_out', whom: 'c.entity_in' }, 'mench.interactions c', to('c.entity_in'), `c.entity_type = ${FOLLOW} AND ${BARE('c')}`, did('c.entity_out')),
       ask('paid', { by: 'c.entity_in', whom: 'p.creator', intent: 'c.intent_in', val: `split_part(c.value, E'\\n', 1)` }, 'mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in', to('p.creator'), `c.entity_type = ${PAID} AND c.value ~ E'^[A-Z]{3} [0-9.]+\\nINV'`, did('c.entity_in')),      // (the earlier platform's payments name no invoice of PayPal's, and are not told)
@@ -72,14 +72,14 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     // (the task that asks which of two values stands is on the list of changes for the thing, the connection it goes through its number: apps/3900164.changes.js)
     if (k.changes && !mine && !named) out.push(ask('sides', { line: 'c.num', by: 'c.num', whom: '$1::bigint', intent: 'c.intent_in' }, 'mench.interactions c', `c.entity_type = ${LISTED} AND c.entity_out = ${k.changes} AND c.entity_in IS NOT NULL AND c.intent_in IS NOT NULL AND c.num IS NOT NULL AND c.entity_creator = $1 AND $3::bigint[] IS NULL`));
     if (k.todo && k.states.length) out.push(ask('state', { whom: 'p.creator', intent: 'c.intent_in', about: putOn('c') }, 'mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in', `${wasPut('c', ids$(k.states))} AND c.intent_out = c.intent_in`, did('c.entity_creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`),
-      ask('handed', { whom: 'p.creator', intent: 'c.intent_in', about: 'c.entity_in' }, 'mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in', `c.entity_type = ANY(${gives}) AND c.entity_in IS NOT NULL AND ${AT('c')}`, to('p.creator'), did('c.entity_creator'), `NOT ${to('c.entity_in')} AND ${task('c.intent_in')}`, 'NOT EXISTS (SELECT 1 FROM mench.interactions o WHERE o.id = c.replaces AND o.entity_in = c.entity_in)'));
+      ask('handed', { whom: 'p.creator', intent: 'c.intent_in', about: 'c.entity_in' }, 'mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in', `${GIVES('c', 'entity_type')} AND c.entity_in IS NOT NULL AND ${AT('c')}`, to('p.creator'), did('c.entity_creator'), `NOT ${to('c.entity_in')} AND ${task('c.intent_in')}`, 'NOT EXISTS (SELECT 1 FROM mench.interactions o WHERE o.id = c.replaces AND o.entity_in = c.entity_in)'));
     if (k.todo && k.due) out.push(ask('moved', { whom: 'p.creator', intent: 'c.intent_in', val: 'c.value' }, 'mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in JOIN mench.interactions o ON o.id = c.replaces AND o.entity_in = c.entity_in AND o.value IS DISTINCT FROM c.value', `c.entity_in = ${k.due} AND ${AT('c')} AND c.value ~ '^\\d{4}-\\d\\d-\\d\\d'`, did('c.entity_creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`, task('c.intent_in')));
     return out;
   }
   /* The tasks in these spaces that nobody has: those somebody else put there and gave to nobody as they wrote them, one line each; and those whose last member stepped off or was taken off, a
      line each time that happens; and those the agent of their site says are still free, a line each time it does. Every interaction has a moment of its own, so what one change wrote is what the same writer wrote within a few seconds of it (`same`) */
   const same = (a, b) => `${a}.entity_creator = ${b}.entity_creator AND ${a}.time < ${b}.time + interval '5 seconds'`;
-  const freeOnes = (k, me, since, places) => { const gives = ids$(GIVES()), task = `t.entity_in = ${k.todo} AND ${AT('t')}`, holds = (a, by) => `${a}.intent_in = p.id AND ${a}.entity_type = ANY(${gives}) AND ${a}.entity_in IS NOT NULL AND ${AT(a)}${by ? ' AND ' + by : ''}`;
+  const freeOnes = (k, me, since, places) => { const task = `t.entity_in = ${k.todo} AND ${AT('t')}`, holds = (a, by) => `${a}.intent_in = p.id AND ${GIVES(a, 'entity_type')} AND ${a}.entity_in IS NOT NULL AND ${AT(a)}${by ? ' AND ' + by : ''}`;
     return !k.todo ? [] : Promise.all([places.length ? q(`SELECT DISTINCT ON (c.intent_in) c.id, 'free' AS kind, p.creator AS line, p.creator AS by, NULL::bigint AS whom, c.intent_in AS intent, c.entity_in AS about, NULL::text AS said, c.entity_type AS how
         FROM mench.active_links t JOIN mench.active_intents p ON p.id = t.intent_in JOIN mench.interactions c ON c.intent_in = p.id AND c.entity_in = ANY($3::bigint[]) AND ${AT('c')} AND c.id > $2
         WHERE ${task} AND p.creator <> $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions g JOIN mench.interactions b ON b.id = p.id WHERE ${holds('g', same('g', 'b'))}) ORDER BY c.intent_in, c.id`, [me.id, since, places]) : [],
@@ -115,7 +115,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
       if (r.kind === 'like' && (!on || !on.may)) continue;
       if (mine && models.has(r.whom) && ['named', 'reply'].includes(r.kind)) continue;      // (what they asked it: a message)
       if (r.kind === 'named') {
-        const task = !!p && p.refs.includes(k.todo), gives = GIVES().includes(r.how);
+        const task = !!p && p.refs.includes(k.todo), gives = given.works({ type: r.how, id: r.id });
         if (isChat(p, models)) continue;                    // (a task sent to a chat is a message of it)
         if (task && gives) { r.kind = 'task'; r.by = r.line; } else if (answers.has(r.intent) || (models.has(r.by) && !else$.has(r.intent))) continue; else r.kind = p.refs.includes(k.sign) ? 'sign' : 'mention';
         if (mine ? r.by !== me.id : r.by === me.id) continue;
@@ -174,7 +174,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     const read = [...new Set(list.flatMap(r => [r.intent, ['reply', 'like'].includes(r.kind) ? r.about : 0]).filter(Boolean))], who = [...new Set(list.flatMap(r => [r.by, r.whom, ['handed', 'placed', 'left', 'asks', 'free', 'state', 'closed'].includes(r.kind) ? r.about : 0]).filter(Boolean))];
     const asked = list.filter(r => ['erase', 'erasing', 'sides'].includes(r.kind)), how = asked.some(r => r.kind === 'erase') ? await spaces.of(me) : null;
     const [shown, names, times, has, stands, likes, follows, requests, ends] = await Promise.all([read.length ? mench.intents(q, { id: read }, CARD).then(rows => present(rows)) : [], people(who), mench.interactions(q, { id: list.map(r => r.id) }, 'id, time'),
-      onTask.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.active_links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(GIVES())}) AND l.entity_in IS NOT NULL AND ${AT('l')} ORDER BY l.id`, [onTask]) : [],
+      onTask.length ? mench.links(q, { intent_in: onTask, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: GIVES('l') }, 'l.intent_in, l.entity_in', 'l.id') : [],
       onTask.length ? mench.links(q, { type: LISTED, entity_out: k.states, intent_in: onTask, if: 'l.intent_out = l.intent_in' }, 'DISTINCT ON (l.intent_in) l.intent_in, l.entity_out AS state', 'l.intent_in, l.id DESC') : [],
       like.length ? mench.links(q, { type: LIKE, intent_out: like.map(r => r.about), entity_in: like.map(r => r.by) }, 'entity_in, intent_out') : [],
       us.length ? mench.links(q, { type: FOLLOW, entity_in: us, entity_out: us, alone: true }, 'entity_in, entity_out') : [], stillAsked(asked), answered(list.filter(r => r.kind === 'erasing'))]);

@@ -27,7 +27,7 @@
    twenty minutes unasked, it is let go. */
 const mench = require('../interactions');
 const { may } = require('../rights');
-const together = require('../together');
+const together = require('../together'), given = require('../given');
 const Sx = require('../say');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const born = require('../born'), { made } = require('../memory');
@@ -1562,7 +1562,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     return { K, space, spaces, byName, name, first, rooms, off, offNames, set, takes, seen, pageless, resetless, cellOf, roomsOf };
   }
   /* Tasks from what needs attention. Each task Channels makes is an intent that references @todo, @ChannelTask, its property and
-     its channel, written by the member and given to them (_@), in their Channels space in Tasks (an entity under @Space,
+     its channel, written by the member and given to them (+@), in their Channels space in Tasks (an entity under @Space,
      listed under @ChannelTaskSpaces), private to that space. A task is open until its state is one @CompletedTasks lists
      (Finished, Cancelled); while one is open for a property and a channel, no other is made for them. */
   // this member's open Channels tasks, by property id|channel id → hashtag
@@ -1981,7 +1981,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
         n.kind === 'reset' ? Sx('SayItsLiveRatingOnIsBelowResetTheListingThereSo8s3v', "Its live {rating} on {} is {}%, below {}%: reset the {listing} there, so its {rating} starts fresh.", chan, n.reset, WARNS.reset) : '',
         n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live {rating} cannot be read: add the address in {Channels}.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The {PMS} says {}.", inert(n.pms)) : '',
         n.kind === 'missing' ? Sx('SayConnectItToOrSetTheCellToNotApplicableInChan85md', "Connect it to {}, or set the cell to not applicable in {Channels} if it does not qualify.", chan) : ''].filter(Boolean).join(' ');
-      const text = [title, ...(why ? ['', why] : []), '', '@' + t.o.handle, '@' + (handles.get(t.cid) || t.cid), '@' + (handles.get(K.task) || 'ChannelTask'), '_@' + who.handle].join('\n');
+      const text = [title, ...(why ? ['', why] : []), '', '@' + t.o.handle, '@' + (handles.get(t.cid) || t.cid), '@' + (handles.get(K.task) || 'ChannelTask'), given.now.mark + who.handle].join('\n');
       await tasks.create(site, me, { text, private: true, space: ws, importing: may(me, 'MayGoPastLimits') });
       made++;
     }

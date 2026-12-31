@@ -92,8 +92,8 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     const E = await born.idsOf(q, ['todo', 'StartAfter', 'DueDate']), todo = N(E.todo) || 0, days = [E.startafter, E.duedate].map(N).filter(Boolean), out = new Map();
     if (!todo || !ids.length) return out;
     const says = new Map(ids.map(id => [N(id), new Set()]));
-    for (const l of await mench.links(q, { intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, if: '(l.entity_in = ANY(:named::bigint[]) OR l.type = ANY(:gives::bigint[]))', given: { named: [todo, ...days], gives: given.TYPES() } }, 'l.intent_in, l.entity_in, l.type, l.value'))
-      says.get(N(l.intent_in)).add(N(l.entity_in) === todo ? 'task' : days.includes(N(l.entity_in)) ? (String(l.value || '').trim() ? 'day' : '') : given.TYPES().map(N).includes(N(l.type)) ? 'given' : '');
+    for (const l of await mench.links(q, { intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, if: '(l.entity_in = ANY(:named::bigint[]) OR ' + given.WORKS('l') + ')', given: { named: [todo, ...days] } }, 'l.id, l.intent_in, l.entity_in, l.type, l.value'))
+      says.get(N(l.intent_in)).add(N(l.entity_in) === todo ? 'task' : days.includes(N(l.entity_in)) ? (String(l.value || '').trim() ? 'day' : '') : given.works(l) ? 'given' : '');
     for (const [id, s] of says) if (s.has('task')) { if (s.has('day')) out.set(id, 'day'); else if (!s.has('given')) out.set(id, 'template'); }
     return out;
   }

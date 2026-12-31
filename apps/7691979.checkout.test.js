@@ -70,7 +70,8 @@ t('a task says whose it is: its space, and whom it is given to', () => {
   assert.strictEqual(regiven(had, 'CleanWest', ['CleanEast', 'CleanWest'], ['Dina']), 'Clean it\n\n@EstimatedMinutes 105\n;@CleanWest\n+@Dina\n@Loft1', 'another space takes the place of the one it was in');
   assert.strictEqual(regiven('Clean it\n+@Ann\n@CleanEast', 'CleanEast', ['CleanEast'], ['Dina']), 'Clean it\n+@Dina\n@CleanEast');
   assert.strictEqual(regiven('Clean it\n@Loft1', 'CleanEast', ['CleanEast'], ['Dina']), 'Clean it\n@Loft1\n;@CleanEast\n+@Dina');
-  assert.deepStrictEqual([givenIn(had), givenIn('#T\nx\n_@12\n+@7\n;@3\n@4')], ['ann cora', '12 7']);
+  assert.deepStrictEqual([givenIn(had), givenIn('#T\nx\n_@12\n+@7\n;@3\n@4')], ['ann cora', '12 7']); assert.strictEqual(givenIn('#T\nx\n_@12\n+@7', false), '7', 'since a task names administrators, _@ gives it to nobody');
+  const led = 'Clean it\n;@CleanEast\n_@Payman\n+@Ann'; assert.strictEqual(regiven(led, 'CleanEast', ['CleanEast'], ['Ann'], new Set(['payman'])), led, 'its administrator does not have it'); assert.strictEqual(regiven(led, 'CleanEast', ['CleanEast'], [], new Set(['payman'])), 'Clean it\n;@CleanEast\n_@Payman', 'and stays when who has it changes');
 });
 
 const { fillTitle, standing, hoursOf, without } = require('./7691979.checkout');

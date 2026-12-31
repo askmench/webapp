@@ -24,7 +24,7 @@ const { onList, wasPut } = require('../listed');
 const Sx = require('../say');
 const { REMOVAL, MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const RT = require('./3900252.ratings');
-const born = require('../born');
+const born = require('../born'), given = require('../given');
 
 const READS = require('../numbers')({ once: 'QuestionsAboutReviewsAtOnce' });
 module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {} }) => {
@@ -133,8 +133,8 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       if (!isTask) {
         const [p] = await mench.intents(q, { id: t.intent }, 'body'); if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
         await undo();
-        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (_@), theirs to hand on
-        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n_@' + me.id, edit: t.intent, trusted: true });
+        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (+@), theirs to hand on
+        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n' + given.now.mark + me.id, edit: t.intent, trusted: true });
         log('[ratings] member ' + me.id + ' made a suggested task a task');
       }
     } else if (what === 'dismiss') {

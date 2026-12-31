@@ -52,7 +52,7 @@ const listOrder = require('../listorder');      // the one order of a list on Me
 const entities = require('../entities');
 
 const spaces = require('../spaces');      // which spaces there are, who is in each and what they open
-const given = require('../given');      // who the work of an intent is given to: +@, and _@ on the older ones
+const given = require('../given');      // who has the work of an intent, +@, and who are its administrators, _@
 const { units } = require('./4592');      // what a number counts: minutes, or money in a currency
 const { onList } = require('../listed');      // an intent on a list: a task on that of its state, or put away
 // a line that is one reference to an entity, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
@@ -103,7 +103,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -114,6 +114,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.archive = got.archivedtasks || 0;
     // +@, who a task is given to without being made its admin (given.js), with the mark Mench has for it today
     const ty = (await pub.types(q)).byId.get(given.WORK); given.now.mark = ty && ty.prefix && ty.sign === '@' ? ty.prefix + '@' : given.MARK;
+    given.now.line = N(got.taskadministrators) || Infinity;      // from which link on _@ names an administrator of a task, and gives nobody its work
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
     k.homes = got.listings || 0;                                    // what the listings stand under: the one a task is for is said at its top (one)
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
@@ -339,16 +340,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   const endStretch = async (run, site, me, k, stretch, at) => { await mench.write(run, site.id, me.id, INCLUDE, { entity_in: k.time.to, entity_out: stretch.id, value: at }); return 1; };
 
-  // Who a task is given to: the members it names with +@, or _@ on the older ones (given.js), and nobody else.
+  // Who a task is given to: the members it names with +@, or with _@ on an older one (given.js), and nobody else.
   //   named: its references that put an entity on it; folk: which of those entities are members
-  const givenTo = (named, folk) => [...new Set(named.filter(x => given.TYPES().includes(N(x.type))).map(x => N(x.entity_in)).filter(id => folk.has(id)))];
+  const givenTo = (named, folk) => [...new Set(named.filter(given.works).map(x => N(x.entity_in)).filter(id => folk.has(id)))];
   // A member's own open tasks, in SQL: `col` is a task's id, `who` the member. The same rules as the list's: given to them
   // (givenTo), its latest state not one of those that are done, and not put away. What asks this is the calendar, for its
   // number and for what it shows. '' until Mench holds what the app needs.
   async function mineOpen(col, who) {
     const k = await ids(); if (!k) return '';
     const closed = STATES.filter(isClosed).map(s => N(k.state[s]));
-    return `EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${col} AND ga.type = ANY('{${given.TYPES().map(N).join(',')}}'::bigint[]) AND ga.entity_in = ${who} AND ga.entity_out IS NULL AND ga.intent_out IS NULL)
+    return `EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${col} AND ${given.WORKS('ga')} AND ga.entity_in = ${who} AND ga.entity_out IS NULL AND ga.intent_out IS NULL)
       AND coalesce((SELECT ts.entity_out FROM mench.active_links ts WHERE ts.intent_out = ${col} AND ts.intent_in = ${col} AND ts.type = ${LISTED} AND ts.entity_out = ANY(${`'{${k.stateIds.map(N).join(',')}}'::bigint[]`}) ORDER BY ts.id DESC LIMIT 1) <> ALL('{${closed.join(',')}}'::bigint[]), true)
       ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.active_links tr WHERE ${onList('tr', N(k.archive))} AND tr.intent_out = ${col} AND tr.intent_in = ${col})` : ''}`;
   }
@@ -356,12 +357,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //   state   set its state, go through its steps: the people it is given to, and whoever runs its space
   //   time    track time on it: the people it is given to, and nobody else
   //   due     say when it is due: the people it is given to, and whoever may change it
-  //   set     change when it may start, its space and its steps: its creator, and whoever runs its space
-  //   edit    change the intent itself, its words, what it pays, the minutes it should take and who reads it: its creator, and whoever runs its space
-  //   give    change who it is given to: its creator, and whoever runs its space
+  //   set     change when it may start, its space and its steps: its creator, its administrators, and whoever runs its space
+  //   edit    change the intent itself, its words, what it pays, the minutes it should take and who reads it: the same
+  //   give    change who it is given to: the same
   //   pick    take it themselves: anyone who has it in front of them, while it is given to nobody
   //   leave   step off it: the people it is given to
-  //   shelve  put it away: its creator, and whoever runs its space
+  //   shelve  put it away: the same as change it
+  // Its administrators are whom it names with _@ (given.js): they do with it what its creator does, and do not have it by that.
   // So whoever has a task does the work of it, and what the work is and what it pays is said by whoever gave it.
   // Whoever may change any intent changes a task that is not private as they change any intent.
   // A task a connection brought in (its creator is not a member) is kept where it came from: its words, its dates and its
@@ -372,14 +374,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // whoever they add must be one of the space's people.
   // How one member stands with one task, read inside whatever is being written
   async function standing(run, me, intent, k) {
-    const refs = await mench.links(run, { intent_in: intent.id, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, type: [...new Set([...ASSIGN(), ...LIMITS])] }, 'l.type, l.entity_in');
+    const refs = await mench.links(run, { intent_in: intent.id, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, type: [...new Set([...ASSIGN(), ...LIMITS])] }, 'l.id, l.type, l.entity_in');
     const named = refs.filter(r => ASSIGN().includes(N(r.type))), ids = [...new Set(named.map(r => N(r.entity_in)))];
     const folk = new Set((await mench.links(run, { type: INCLUDE, entity_in: await members(), entity_out: [...ids, N(intent.creator)], alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     // a space it is in, that this member opens or follows (read as it was held before Mench was locked: spaces.js)
     const p = spaces.held(), theirs = ids.filter(id => p.byId.has(id)), { opens, runs } = spaces.stand(p, me.id), priv = refs.some(r => LIMITS.includes(N(r.type)));
     const [near] = theirs.some(id => opens.has(id)) ? [1] : theirs.length ? await mench.links(run, { type: FOLLOW, entity_out: me.id, entity_in: theirs, alone: true }, '1', '', 1) : [];
     const who = givenTo(named, folk), mine = N(intent.creator) === me.id;
-    const s = { who, forMe: who.includes(me.id), mine, circle: mine || ids.includes(me.id) || !!near, priv, kept: !folk.has(N(intent.creator)),
+    const s = { who, forMe: who.includes(me.id), mine, admins: named.filter(given.runs).map(r => N(r.entity_in)), admin: named.some(r => given.runs(r) && N(r.entity_in) === me.id), circle: mine || ids.includes(me.id) || !!near, priv, kept: !folk.has(N(intent.creator)),
       space: theirs.length > 0, leads: refs.some(r => runs.has(N(r.entity_in)) && (!priv || LIMITS.includes(N(r.type)))) };
     return { ...s, may: rightsOf(s, me) };
   }
@@ -388,7 +390,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function describe(rows, me, k, known) {
     if (!rows.length) return [];
     const ids = rows.map(r => r.id), cards = new Map((await present(rows)).map(c => [String(c.id), c]));
-    const refs = await mench.links(q, { intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.type, l.entity_in, l.value', listOrder.LEADS('l'));
+    const refs = await mench.links(q, { intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.intent_in, l.type, l.entity_in, l.value', listOrder.LEADS('l'));
     const spent = await stretchesOf(q, k, ids);
     const entityIds = [...new Set([...refs.map(r => N(r.entity_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => N(x.creator))])];
     const entities = new Map((await mench.entities(q, { id: entityIds }, `id, handle, name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
@@ -419,7 +421,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // its steps: how many are done (a status DONE lists), of all of them
       const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.length, done = stepStates.filter(isClosed).length;
       const priv = own.some(x => LIMITS.includes(N(x.type))), near = named.some(x => theirsOf(known.get(N(x.entity_in))));
-      const stand = { who, forMe: who.includes(me.id), mine: creator === me.id, circle: creator === me.id || named.some(x => N(x.entity_in) === me.id) || near, priv, kept: !people.has(creator),
+      const admins = named.filter(given.runs).map(x => N(x.entity_in));      // its administrators, who do with it what its writer does
+      const stand = { who, forMe: who.includes(me.id), mine: creator === me.id, admin: admins.includes(me.id), circle: creator === me.id || named.some(x => N(x.entity_in) === me.id) || near, priv, kept: !people.has(creator),
         leads: named.some(x => (known.get(N(x.entity_in)) || {}).runs && (!priv || LIMITS.includes(N(x.type)))) }, can = rightsOf(stand, me);
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
@@ -427,7 +430,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         live: live.map(x => ({ handle: (entities.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
         due, start, state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
-        people: who.map(id => entities.get(id)).filter(Boolean), private: priv || undefined, tracked,
+        people: who.map(id => entities.get(id)).filter(Boolean), admins: admins.length ? admins.map(id => entities.get(id)).filter(Boolean) : undefined, private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, leads: stand.leads || undefined, unassigned: !who.length || undefined,
         // what the reader may do with it (rightsOf). on: sets its state; dates: says when it is due; set: changes when it may start, its space and its steps; edit: changes the intent; give: changes who it is given to; pick: may take it; shelve: puts it away
         on: can.state, dates: can.due, set: can.set, edit: can.edit, give: can.give || undefined, giveGroup: can.group || undefined, pick: can.pick || undefined, shelve: can.shelve || undefined });
@@ -513,7 +516,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const rows = [...new Map([...byRef, ...byDay].map(r => [String(r.id), r])).values()];
     if (!rows.length) return { tasks: [], hidden: [] };
     const ids$ = rows.map(r => r.id);
-    const refsAll = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.type, l.entity_in, l.value', 'l.id');
+    const refsAll = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.intent_in, l.type, l.entity_in, l.value', 'l.id');
     const refsOf = new Map(); for (const l of refsAll) { const key = String(l.intent_in); if (!refsOf.has(key)) refsOf.set(key, []); refsOf.get(key).push(l); }
     const shown = rows.filter(r => may(r, me)), hidden = rows.filter(r => !may(r, me)).map(r => ({ refs: [...new Set((refsOf.get(String(r.id)) || []).map(l => N(l.entity_in)))] }));
     if (!shown.length) return { tasks: [], hidden };
@@ -850,8 +853,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // A new task. It is written the way an intent is: `text` is its words as its author typed them, its title on the first
   // line, and every @name and #hashtag in it a reference like any other. What makes it a task is added when it is not
   // there already: the reference to @todo, and (given beside the text) `space`, the space the list was opened in.
-  //   +@Name          a member the task is given to (_@Name is read the same, and written so: given.js). @Name is a mention, and
-  //                   ;@Name opens a private task to them: neither gives it to anyone
+  //   +@Name          a member the task is given to. _@Name makes them an administrator of it (given.js), @Name is a mention, and
+  //                   ;@Name opens a private task to them: none of these gives it to anyone
   //   @Name           the space it is in (one the author opens or follows), or a mention
   //   @DueDate …      when it is due, and @StartAfter … when it may be started: a day, with an hour if you like
   //   #hashtag        a step. One that nobody has yet is started here, as a task of its own in the same space and
@@ -897,11 +900,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const known = await theirSpaces(q, me), byHandle = new Map([...known.values()].map(w => [w.handle.toLowerCase(), w])), usable = theirsOf;
     if (body.under) {
       const [up] = await mench.intents(q, { named: tag(body.under), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
-      parent = up && may(up, me) && (await standing(q, me, up, k)).may.set ? await read(site, up.hashtag, me) : null;
+      const at = up && may(up, me) ? await standing(q, me, up, k) : null; parent = at && at.may.set ? await read(site, up.hashtag, me) : null;
       if (!parent) throw new Refuse(Sx('SayOnlyTheCreatorOfATaskAndWhoeverRunsItsSpaceA4hbi', "Only the creator of {a task}, and whoever runs its {space}, add {steps} to it"));
       if (!(await mench.links(q, { intent_in: parent.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", parent.hashtag));
       // what it takes from the task above it: its limits, the people it is given to (both lines of their own), and its space
-      const theirs = String(parent.text).split('\n'), limits = theirs.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; });
+      const theirs = String(parent.text).split('\n'), heads = new Set(at.admins.length ? (await mench.entities(q, { id: at.admins }, 'lower(handle) AS h')).map(u => u.h) : []);
+      const limits = theirs.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest && !(r.mark === '_' && heads.has(r.handle) && r.handle === me.handle.toLowerCase()); })      // (its writer needs no line that says they run it)
+        .map(l => (refOf(l).mark === '_' && !heads.has(refOf(l).handle) ? l.replace('_@', GIVE()) : l));      // (an older task gives its work with _@: given.js)
       const said = handlesIn(lines.join('\n'));
       for (const l of [...limits, ...theirs.filter(l => { const r = refOf(l); return !!r && r.mark === '' && !r.rest && byHandle.has(r.handle); })]) if (!said.has(refOf(l).handle)) { add(l.trim()); said.add(refOf(l).handle); }
     }
@@ -1057,7 +1062,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     let interactions = 0;
     if (['start', 'due', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
       const stand = await standing(q, me, intent, k);
-      const only = () => (stand.space ? Sx('SayOnlyWhoeverWroteThisTaskAndWhoeverRunsItsSpa5c6n', "Only whoever wrote this {task}, and whoever runs its {space}, change that") : Sx('SayOnlyWhoeverWroteThisTaskChangesThat', "Only whoever wrote this {task} changes that")), more = ['start', 'space', 'addStep'].some(f => body[f] !== undefined);
+      const only = () => (stand.space ? Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd3isv', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} change that") : Sx('SayOnlyWhoeverWroteThisTaskChangesThat', "Only whoever wrote this {task} changes that")), more = ['start', 'space', 'addStep'].some(f => body[f] !== undefined);
       if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn16u8', "This {task} is kept by the {connection} that brought it in: its dates, its {space} and its {steps} are changed where it came from"));
       if ((body.title !== undefined && !stand.may.edit) || (more && !stand.may.set)) throw new Refuse(only());
       if (!stand.may.due) throw stand.who.length ? new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToItsCreatorAndW45wb', "Only the people this {task} is given to, its creator and whoever runs its {space} change it")) : await notYours(q, stand, Sx('SayChangeIt63cy', "change it"));
@@ -1133,7 +1138,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const asked = body.take ? [...new Set([...nowH, mine])] : body.leave ? nowH.filter(h => h !== mine) : asHandles(body.people);
       if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) return { ok: true, hashtag: intent.hashtag, interactions: 0, people: now.map(u => u.handle) };
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
-      if (!stand.may.give && !self && !body.leave) throw stand.who.length ? new Refuse(stand.space ? Sx('SayOnlyWhoeverWroteThisTaskAndWhoeverRunsItsSpa3pan', "Only whoever wrote this {task}, and whoever runs its {space}, change who it is given to") : Sx('SayOnlyWhoeverWroteThisTaskChangesWhoItIsGivenT7w2h', "Only whoever wrote this {task} changes who it is given to"))
+      if (!stand.may.give && !self && !body.leave) throw stand.who.length ? new Refuse(stand.space ? Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd56g7', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} change who it is given to") : Sx('SayOnlyWhoeverWroteThisTaskChangesWhoItIsGivenT7w2h', "Only whoever wrote this {task} changes who it is given to"))
         : new Refuse(Sx('SayOnlyTheMembersOfItsSpaceTakeThisTask', "Only the {members} of its {space} take this {task}"));
       // whoever runs its space, or every one, who may only as that: whoever they add is one of the people of its space
       const added = asked.filter(h => !nowH.includes(h));
@@ -1152,10 +1157,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (!src) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
       let lines = String(src.text).split('\n');
       // every line of its own that names someone it was given to, or is given to now, goes: who it is given to is written again below
-      const touched = new Set([...nowH, ...asked]), gone = nowH.filter(h => !asked.includes(h));
-      lines = lines.filter(l => { const r = refOf(l); return !(r && !r.rest && MARKS().includes(r.mark) && touched.has(r.handle)); });
+      const touched = new Set([...nowH, ...asked]), gone = nowH.filter(h => !asked.includes(h)), runs = new Set(stand.admins.length ? (await mench.entities(run, { id: stand.admins }, 'lower(handle) AS h')).map(u => u.h) : []);      // (runs: its administrators, whose lines say nothing of who has it)
+      lines = lines.filter(l => { const r = refOf(l); return !(r && !r.rest && MARKS().includes(r.mark) && touched.has(r.handle) && !(r.mark === '_' && runs.has(r.handle))); });
       // someone it is no longer given to, still named in its words in a way that would keep them on it: that is for whoever edits the intent
-      const words = lines.join('\n'), givenIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[_|+]@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'i').test(text);
+      const words = lines.join('\n'), givenIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[' + (runs.has(h) ? '' : '_') + '|+]@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'i').test(text);
       const still = gone.find(h => givenIn(words, h));
       if (still) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa1pa2', "@{} is named in the words of the {task} itself. Open {[Edit]} to take them out", still));
       for (const f of found) if (!givenIn(lines.join('\n'), f.handle.toLowerCase())) lines.push(GIVE() + f.handle);
@@ -1186,22 +1191,23 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (may$(me, 'MayChangeIntents') || N(intent.creator) === me.id) return;                 // whoever may change any intent (and an import, which writes as one) changes a task as any
     const todo = (await idsOf(q, ['todo'])).todo;
     if (!todo || !before.some(l => N(l.entity_in) === todo)) return;      // not a task before this change: nothing more is read for it
-    const { runs } = spaces.stand(spaces.held(), me.id); if (before.some(l => l.entity_in && runs.has(N(l.entity_in)))) return;      // who runs its space gives its tasks
+    const { runs } = spaces.stand(spaces.held(), me.id); if (before.some(l => l.entity_in && (runs.has(N(l.entity_in)) || (N(l.entity_in) === me.id && given.runs(l))))) return;      // who runs its space gives its tasks, and so do its administrators
     const k = await ids();
     if (!k) return;
-    const named = list => list.filter(l => l.entity_in && ASSIGN().includes(N(l.type))), b = named(before), w = named(want), all = [...new Set([...b, ...w].map(l => N(l.entity_in)))];
+    const named = list => list.filter(l => l.entity_in && ASSIGN().includes(N(l.type))), b = named(before), w = named(want).map(x => ({ ...x, id: (b.find(l => N(l.type) === N(x.type) && N(l.entity_in) === N(x.entity_in)) || {}).id })), all = [...new Set([...b, ...w].map(l => N(l.entity_in)))];
     if (!all.length) return;
     const folk = new Set((await mench.links(run, { type: INCLUDE, entity_in: await members(), entity_out: all, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     const was = givenTo(b, folk), now = givenTo(w, folk);
     if ((was.length === now.length && was.every(id => now.includes(id))) || !was.length) return;
-    throw new Say(Sx('SayOnlyTheCreatorOfThisTaskAndWhoeverRunsItsSpa2l0k', "Only the creator of this {task}, and whoever runs its {space}, change who it is given to. Leave their lines as they are, and the rest of your change can be saved"));
+    throw new Say(Sx('SayOnlyTheCreatorOfThisTaskItsAdministratorsAnd47s2', "Only the creator of this {task}, its {administrators} and whoever runs its {space} change who it is given to. Leave their lines as they are, and the rest of your change can be saved"));
   }
-  //   And no intent names its own writer as its admin (given.js): on a task that line says the work is theirs, which is what it meant, and on a new one it says so of everybody.
-  async function ownWords(run, { text, author, fresh }) {
+  //   And no intent names its own writer as its admin (given.js): on a task that line says the work is theirs, which is what it meant. So does the line of an older task that names somebody it is given to.
+  async function ownWords(run, { text, author, fresh, intent = 0 }) {
     const k = await ids(), [u] = await mench.entities(run, { id: author }, 'id, handle');
     if (!k || !u) return text;
     const [todo] = await mench.entities(run, { id: k.todo }, 'handle'), said = handlesIn(text), task = (!!todo && said.has(todo.handle.toLowerCase())) || said.has(String(k.todo));
-    return given.own(text, { handle: u.handle, id: N(u.id), task, fresh, mark: GIVE() });
+    const had = task && intent && given.now.line < Infinity ? await mench.links(run, { with: { u: 'entity_in' }, intent_in: intent, type: given.RUNS, entity_out: mench.NONE, intent_out: mench.NONE, if: given.WORKS('l') }, 'u.id, u.handle') : [];
+    return given.own(text, { handle: u.handle, id: N(u.id), task, fresh, had, mark: GIVE() });
   }
   if (pub.editWith) pub.editWith({ editors: adminOf, guard: guardEdit, own: ownWords });
 
@@ -1230,7 +1236,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!k.archive) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
     const [intent] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!intent || !may(intent, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
-    if (!(await standing(q, me, intent, k)).may.shelve) throw new Refuse(Sx('SayOnlyWhoeverWroteThisTaskAndWhoeverRunsItsSpa4bqf', "Only whoever wrote this {task}, and whoever runs its {space}, put it away"));
+    if (!(await standing(q, me, intent, k)).may.shelve) throw new Refuse(Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd0ies', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} put it away"));
     const on = body.on !== false;
     return together(pool, async run => {
       const live = await mench.links(run, { type: LISTED, entity_out: k.archive, intent_in: intent.id, intent_out: intent.id }, 'l.id');
@@ -1313,9 +1319,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   return { STATES, known: ids, states, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
-   of those), mine (they wrote it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a
+   of those), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a
    limit), kept (a connection brought it in). Whoever may change any intent does so with a task that has no limit, and whoever may run every space gives any (rights.js) */
-const rightsOf = (s, me) => { const boss = may$(me, 'MayChangeIntents') && !s.priv, sup = may$(me, 'MayRunEverySpace') && !me.viaKey, leads = !!s.leads, runs = s.mine || leads || boss;
-  return { state: s.forMe || leads, time: s.forMe, due: !s.kept && (runs || s.forMe), set: !s.kept && runs, edit: !s.kept && runs, give: runs || sup, group: !s.mine && !boss && (leads || sup),
+const rightsOf = (s, me) => { const boss = may$(me, 'MayChangeIntents') && !s.priv, sup = may$(me, 'MayRunEverySpace') && !me.viaKey, leads = !!s.leads, own = !!(s.mine || s.admin), runs = own || leads || boss;
+  return { state: s.forMe || leads, time: s.forMe, due: !s.kept && (runs || s.forMe), set: !s.kept && runs, edit: !s.kept && runs, give: runs || sup, group: !own && !boss && (leads || sup),
     pick: !s.who.length && (s.circle || boss), leave: s.forMe, shelve: runs }; };
 Object.assign(module.exports, { asSent, retitle, rightsOf, closes, closed, sealed });

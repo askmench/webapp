@@ -41,11 +41,11 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
     const teams = new Set((await mench.entities(q, { named: book.teams.map(groupHandle).filter(Boolean) }, 'id')).map(u => N(u.id))), byHome = new Map(), known = new Map(book.stays.map(s => [s.id, s]));
     for (const s of book.stays) { const l = byHome.get(s.home); if (l) l.push(s); else byHome.set(s.home, [s]); }
     const sorted = new Map(), staysAt = home => { if (!sorted.has(home)) sorted.set(home, (byHome.get(home) || []).sort((a, b) => (a.in < b.in ? -1 : a.in > b.in ? 1 : a.id - b.id))); return sorted.get(home); };      // (the few homes that were cleaned, of all there are)
-    const says = grouped(await mench.links(q, { intent_in: done, entity_in: SOME, entity_out: NONE, intent_out: NONE }, 'l.intent_in, l.type, l.entity_in, l.value', 'l.id'), 'intent_in');
+    const says = grouped(await mench.links(q, { intent_in: done, entity_in: SOME, entity_out: NONE, intent_out: NONE }, 'l.id, l.intent_in, l.type, l.entity_in, l.value', 'l.id'), 'intent_in');
     const all = done.flatMap(id => { const of = says.get(id) || [], names = of.filter(l => N(l.type) === MENTION && !l.value).map(l => N(l.entity_in)), has = e => of.some(l => N(l.entity_in) === e), own = names.filter(x => known.has(x)), said = f => dayIn((of.find(l => N(l.entity_in) === f) || {}).value);
       const place = names.map(x => [x, book.home(x)]).find(x => x[1]) || [0, (known.get(own[0]) || {}).home]; if (!has(k.todo) || !own.length || !place[1] || !of.some(l => teams.has(N(l.entity_in)))) return [];
       const day = said(k.start) || said(k.due) || known.get(own[0]).out, next = nextStay(staysAt(place[1]), { day, own }), zone = book.zone(place[0]);
-      return [{ id, given: of.filter(l => given.TYPES().includes(N(l.type))).map(l => N(l.entity_in)), stay: next && C.begun(next, C.here(zone || undefined, now()).at) ? next.id : 0 }]; });
+      return [{ id, given: of.filter(given.works).map(l => N(l.entity_in)), stay: next && C.begun(next, C.here(zone || undefined, now()).at) ? next.id : 0 }]; });
     // whoever has one, and what each of them did on it
     const tasks = all.map(x => x.id), folk = new Set(tasks.length ? (await mench.links(q, { type: INCLUDE, entity_in: await members(), entity_out: [...new Set(all.flatMap(x => x.given))], alone: true }, 'DISTINCT l.entity_out')).map(r => N(r.entity_out)) : []);
     const worked = grouped(!tasks.length ? [] : [...await mench.links(q, { type: LISTED, intent_out: tasks, entity_out: k.states, entity_in: SOME }, 'l.intent_out AS task, l.entity_in AS who'), ...(k.time ? await mench.links(q, { with: { u: 'entity_in' }, type: LISTED, entity_out: k.time, intent_in: tasks }, 'l.intent_in AS task, u.creator AS who') : [])], 'task');

@@ -2,7 +2,7 @@
 'use strict';
 /* Nothing is written to keep this. Every change of a task is an interaction, and an interaction is never written over, so the whole of it is read from the interactions themselves, each with who wrote it and when:
 
-     made, changed   a version of its intent, and the references that came and went with it: whom it was given to and who was taken off it, when it is due and when it may start, what it
+     made, changed   a version of its intent, and the references that came and went with it: whom it was given to and who was taken off it, whom it names an administrator of it, when it is due and when it may start, what it
                      pays, its space, who reads it, its steps, what it names, its title and its words
      state, step     a status that was set, on it or on one of its steps. `spent`: the time on the clocks that this stopped
      update          what was written under it
@@ -16,10 +16,10 @@ const REF = /^\s*[-+!?:;.,|=_~^*]{0,2}[@#]\d+(\s.*)?$/;      // a line of an int
 
 /** What one change did, of the links that came and went with it. `means`: what a link says of the task, as [kind, number, value, whether the value is told] each; the same said before and
     after is no change. Gives, by kind, each with on (it came), off (it went), or the value it has now and had before
-    @param {{ type: any, e: any, p: any, value: any, wType: any, wE: any, wP: any, was: any }[]} rows */
+    @param {{ id: any, type: any, e: any, p: any, value: any, wId: any, wType: any, wE: any, wP: any, was: any }[]} rows */
 function turned(rows, means) {
   const came = new Map(), went = new Map(), put = (to, said) => { for (const x of said) to.set(x.slice(0, 3).join(' '), x); };
-  for (const r of rows) { if (N(r.type) !== REMOVAL) put(came, means({ type: N(r.type), e: N(r.e), p: N(r.p), value: r.value })); if (r.wType) put(went, means({ type: N(r.wType), e: N(r.wE), p: N(r.wP), value: r.was })); }
+  for (const r of rows) { if (N(r.type) !== REMOVAL) put(came, means({ type: N(r.type), id: N(r.id), e: N(r.e), p: N(r.p), value: r.value })); if (r.wType) put(went, means({ type: N(r.wType), id: N(r.wId), e: N(r.wE), p: N(r.wP), value: r.was })); }
   for (const key of [...came.keys()]) if (went.delete(key)) came.delete(key);
   const out = {};
   for (const [list, on] of [[went, false], [came, true]]) for (const [kind, id, value, told] of list.values()) {
@@ -40,9 +40,9 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
     // a status was a type of its own once: such an interaction says it by its type, unless it was written again as one on a list, with the time it had
     const STATE = `CASE WHEN c.entity_type = ${LISTED} THEN c.entity_out ELSE c.entity_type END AS state`, SET = `((c.entity_type = ${LISTED} AND c.entity_out = ANY($2::bigint[])) OR (c.entity_type = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id AND v.entity_type = ${LISTED})))`;
     const [refs, set, shelf, said, spans] = await Promise.all([
-      q(`SELECT c.id, c.time, c.entity_creator AS creator, c.entity_type AS type, c.entity_in AS e, c.intent_out AS p, c.value, v.entity_type AS "wType", v.entity_in AS "wE", v.intent_out AS "wP", v.value AS was FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces
+      q(`SELECT c.id, c.time, c.entity_creator AS creator, c.entity_type AS type, c.entity_in AS e, c.intent_out AS p, c.value, v.entity_type AS "wType", v.entity_in AS "wE", v.intent_out AS "wP", v.value AS was, v.id AS "wId" FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces
           WHERE c.intent_in = $1 AND ((c.entity_type = ${INTENT} AND num_nonnulls(c.entity_in, c.entity_out, c.intent_out) = 0) OR (${REFS('c')}))
-        UNION ALL SELECT c.id, c.time, c.entity_creator, c.entity_type, NULL, NULL, NULL, v.entity_type, v.entity_in, v.intent_out, v.value FROM mench.interactions v JOIN mench.interactions c ON c.replaces = v.id AND c.entity_type = ${REMOVAL} WHERE v.intent_in = $1 AND ${REFS('v')} ORDER BY 1`, [id, types]),
+        UNION ALL SELECT c.id, c.time, c.entity_creator, c.entity_type, NULL, NULL, NULL, v.entity_type, v.entity_in, v.intent_out, v.value, v.id FROM mench.interactions v JOIN mench.interactions c ON c.replaces = v.id AND c.entity_type = ${REMOVAL} WHERE v.intent_in = $1 AND ${REFS('v')} ORDER BY 1`, [id, types]),
       q(`SELECT c.id, c.time, c.entity_creator AS creator, c.intent_in AS p, ${STATE} FROM mench.interactions c WHERE c.intent_out = $1 AND ${SET}
         UNION ALL SELECT c.id, c.time, c.entity_creator, c.intent_in, ${STATE} FROM mench.interactions c WHERE c.intent_out = ANY($3::bigint[]) AND c.intent_in = c.intent_out AND ${SET} ORDER BY 1`, [id, states, subs]),
       k.archive ? q(`SELECT c.id, c.time, c.entity_creator AS creator, true AS on FROM mench.interactions c WHERE c.entity_type = ${LISTED} AND c.entity_out = $2 AND c.intent_out = $1
@@ -50,7 +50,7 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
       mench.links(q, { intent_out: id, type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE, intent_in: mench.SOME }, 'l.id, l.creator, l.intent_in AS p, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time'),
       k.time ? q(`SELECT c.id, c.time, c.entity_creator AS creator, c.entity_in AS s, x.id AS gone, x.time AS "goneAt", x.entity_creator AS "goneBy" FROM mench.interactions c LEFT JOIN mench.interactions x ON x.replaces = c.id AND x.entity_type = ${REMOVAL} WHERE c.intent_in = $1 AND c.entity_type = ${LISTED} AND c.entity_out = $2 ORDER BY 1`, [id, k.time.link]) : []]);
     const held = spaceIds(), named = [...new Set(refs.flatMap(r => [N(r.e), N(r.wE)]).filter(Boolean))], folk = new Set(named.length ? (await mench.links(q, { type: INCLUDE, entity_in: await members(), entity_out: named, alone: true }, 'entity_out')).map(r => N(r.entity_out)) : []);
-    const means = ({ type, e, p, value }) => p ? (type === NEXT ? [['step', p]] : []) : !e || e === k.todo ? [] : fields.has(e) ? [['field', e, value || '', true]] : given.TYPES().includes(type) && folk.has(e) ? [['given', e]]
+    const means = ({ type, id, e, p, value }) => p ? (type === NEXT ? [['step', p]] : []) : !e || e === k.todo ? [] : fields.has(e) ? [['field', e, value || '', true]] : given.works({ type, id }) && folk.has(e) ? [['given', e]] : given.runs({ type, id }) ? [['runs', e]]
       : [...(held.has(e) ? [['space', e]] : []), ...(limits.includes(type) ? [['reads', e]] : []), ...(held.has(e) || limits.includes(type) ? [] : [[value ? 'field' : 'names', e, value || '']])];
     const out = []; let at = null, before = null;
     for (const r of refs) {

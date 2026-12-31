@@ -84,13 +84,14 @@
     const none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past', when = v => whenBoth(v) || none, real = refsOf(t.known);
     // what it pays and how long it should take: changed by whoever may edit the task, as in the words of any intent (page/fieldvalues.js)
     const term = x => { const face = '<a class="tterm" href="/@' + esc(x.handle) + '" title="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'tag') + '</a>', F = fieldOf(real, x.handle); return (t.edits && F && fieldLine(face, F, x.handle, x.value, 0, true)) || face + '<b>' + esc(termSays(x)) + '</b>'; };
-    const folk = t.people.length ? '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>' : nobody() + '<span class="dim">' + Hx('SayNobodyYet', "Nobody yet") + '</span>';
+    const faces = list => '<span class="tfolk">' + list.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>', folk = t.people.length ? faces(t.people) : nobody() + '<span class="dim">' + Hx('SayNobodyYet', "Nobody yet") + '</span>';
     const rows = [
       [W('TaskStatus'), stateBtn(t) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')
         + (t.on || t.unassigned ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.space ? Hx('SayOnlyThePeopleItIsGivenToAndWhoeverRunsItsSpa1nti', "Only the people it is given to, and whoever runs its {space}, change its status.") : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
       ...(taskHomes(t).length ? [[Tx('SayListing', "{Listing}"), '<span class="thome">' + taskHome(t) + '</span>']] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayStepOff', "Step off") + '</button>' : '')],
+      ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),
       [W('DueDate'), t.dates ? fieldCell(t, 'due', late, true) : t.due ? '<span class="twhen' + (late ? ' late' : '') + '">' + when(t.due) + '</span>' : none],
       ...(t.terms || []).map(x => [x.name, term(x)]),
@@ -217,6 +218,7 @@
     const says = [...(given.length ? [given.every(self) ? Hx('SayTookIt9ajv', "took it") : Hx('SayGaveItTo080p', "gave it to {}", all(given.map(u)))] : []), ...(off.length ? [off.every(self) ? Hx('SaySteppedOffIt83on', "stepped off it") : Hx('SayTookOffIt45aw', "took {} off it", all(off.map(u)))] : []),
       ...(did.field || []).map(x => x.now && x.was ? Hx('SayChangedFromTo4kmt', "changed {} from {} to {}", u(x), value(x, x.was), value(x, x.now)) : x.now ? Hx('SaySetTo0a41', "set {} to {}", u(x), value(x, x.now)) : x.was ? Hx('SayTookAwayWhichWas4wm6', "took away {}, which was {}", u(x), value(x, x.was)) : Hx('SayChanged558q', "changed {}", u(x))),
       ...pick('space', 'on').map(x => Hx('SayPutItIn27sc', "put it in {}", u(x))), ...(pick('space', 'on').length ? [] : pick('space', 'off').map(x => Hx('SayTookItOutOf21m5', "took it out of {}", u(x)))),
+      ...pick('runs', 'on').map(x => Hx('SayMadeAnAdministratorOfIt22bt', "made {} {an administrator} of it", u(x))), ...pick('runs', 'off').map(x => Hx('SayTookOffItsAdministrators7cur', "took {} off its {administrators}", u(x))),
       ...pick('reads', 'on').map(x => Hx('SayLetReadIt5ezv', "let {} read it", u(x))), ...pick('reads', 'off').map(x => Hx('SayTookOffItsReaders97q8', "took {} off its readers", u(x))),
       ...pick('step', 'on').map(x => Hx('SayAddedToTheChecklist9ji1', "added {} to the checklist", step(x))), ...pick('step', 'off').map(x => Hx('SayTookOffTheChecklist8mis', "took {} off the checklist", step(x))),
       ...pick('names', 'on').map(x => Hx('SayNamedInIt63nc', "named {} in it", u(x))), ...pick('names', 'off').map(x => Hx('SayTookOutOfItsWords8936', "took {} out of its words", u(x))),

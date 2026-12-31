@@ -79,7 +79,7 @@ const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
 const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
-const givenTo = require('../given');                            // the marks that give a task to a member: _@ and +@
+const givenTo = require('../given');                            // the marks that put a member on a task: +@ gives it to them, _@ makes them its administrator
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
 const OWNED = (intent, conn) => `EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = ${intent} AND o.entity_in = ${conn} AND o.type = ${ONLY} AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
@@ -1077,7 +1077,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
                 if (had && had.print === print) { if (part.k === 1) { head = had.intent; if (t.mark) wrote.changed++; } continue; }      // (given again after it was deleted: its words stand, its state is set below)
                 // written the way a member's intent is: read, limited, and wired by the site's own publishing. One brought in by an
-                // earlier connection to this account is changed in place A task someone took: being given a task is a _@ line on
+                // earlier connection to this account is changed in place. A task someone took: being given a task is a +@ line on
                 // its intent, added by the member, not by the connection. When the PMS changes the task and it is written again,
                 // those lines are written with it, at its end where they were, so who has it stays as it was. They are no part of
                 // its print.

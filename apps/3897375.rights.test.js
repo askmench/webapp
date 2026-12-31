@@ -11,6 +11,10 @@ test('the people it is given to do the work of it, track their time on it, say w
 test('its writer changes everything about it, and gives it to anybody; its status and its clock are for whoever has it', () => {
   assert.strictEqual(can(at({ mine: true })), 'due edit give set shelve'); assert.strictEqual(can(at({ mine: true, forMe: true, who: [9] })), 'due edit give leave set shelve state time');
 });
+test('whom it names its administrator changes it as its writer does, and does not have it by that', () => {
+  assert.strictEqual(can(at({ admin: true })), 'due edit give set shelve'); assert.strictEqual(can(at({ admin: true, who: [] })), 'due edit give pick set shelve'); assert.strictEqual(can(at({ admin: true, forMe: true, who: [9] })), 'due edit give leave set shelve state time');
+  assert.strictEqual(can(at({ admin: true, kept: true })), 'give shelve', 'one a connection brought in is changed where it came from');
+});
 test('whoever runs its space, or a space above it, does all of that and sets its status, and gives it to somebody of the space; its clock is not theirs', () => {
   assert.strictEqual(can(at({ leads: true })), 'due edit give group set shelve state');
   assert.strictEqual(can(at({ leads: true, who: [], circle: true })), 'due edit give group pick set shelve state');
