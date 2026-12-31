@@ -1,37 +1,21 @@
-// App 5700030 on mench.com: Render (@Render).
-// Render, the first DevOps app Connectors speaks to (apps/3900164.js). Like apps/43017.js, this file knows how to ask one service
-// and nothing about Mench: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
+// App 5700030 on mench.com: Render (@Render), the first DevOps app Connectors speaks to (apps/3900164.js). What Mench is, in full: https://mench.com/about
 //
-//   What it is     hosting. An account runs services: web services, static sites, private services, background workers
-//                  and cron jobs. Nothing here is a listing, a guest or a booking
-//   What is read   the account's services, each with what it is, where it runs and what it is built from. That is all
-//                  that is brought onto Mench. A service's deploys and its logs change by the minute, so they are
-//                  read from Render when they are asked for and never written
-//   What it is for being asked of by an AI app (apps/5699954.js). A member writes an intent that names the connection and an AI
-//                  app; the model is told what the connection holds and what may be done through it (`acts`, below),
-//                  reads what it needs at once, and proposes what would change something: a deploy, a restart, a
-//                  rollback, a cancelled deploy, a suspension. A change is carried out only once its member has read
-//                  it and approved it, signed in on the site
-//   What is never  read: the value of an environment variable. Render sends each beside its name; the value is dropped
-//                  in this file, the moment it arrives, and goes no further: not to Mench, not to the log and not
-//                  to a model. Nor is anything here that makes, deletes or resizes a service or a database: those cost
-//                  money or cannot be undone, and are done at Render
-//   The key        an API key made in the Render Dashboard, sent with every request. It opens every workspace its
-//                  maker belongs to. There is no token to ask for and none to keep: `keyed` tells apps/3900164.js to read the
-//                  kept key each time
-//   The limits     Render refuses an account that asks too often (429); one request at a time is asked here, a moment
-//                  apart, and a refusal is waited out
+// How Render is asked is not here. An intent on Mench says it, #ReadTheServicesOfRender: its address, how a key is sent and what it begins with, the list of an account's services, which of Render's names
+// fills which field, how often it is read, and where its key is made (apps/3900164.said.js). This file stands on what that makes (`on`) and asks through it. It holds what no list says:
+//
+//   What it is for being asked of by an AI app (apps/5699954.js). A member writes an intent that names the connection and an AI app; the model is told what the connection holds and what may be done
+//                  through it (`acts`, below), reads what it needs at once, and proposes what would change something: a deploy, a restart, a rollback, a cancelled deploy, a suspension. A change is
+//                  carried out only once its member has read it and approved it, signed in on the site. A service's deploys and its logs change by the minute, so they are read from Render when they
+//                  are asked for and never written
+//   What is never  read: the value of an environment variable. Render sends each beside its name; the value is dropped in this file, the moment it arrives, and goes no further: not to Mench, not to
+//                  the log and not to a model. Nor is anything here that makes, deletes or resizes a service or a database: those cost money or cannot be undone, and are done at Render
+//   The account    a key opens every workspace its maker belongs to: the account is known by the first of them, and called what they are called
+//   The limits     Render refuses an account that asks too often (429); a refusal is waited out where nothing would change
 //
 // Read from Render's own description of its API (api-docs.render.com, its OpenAPI document), December 2026:
-//   every request  Authorization: Bearer <key>. A list answers [{ <thing>, cursor }], a hundred at most; the next page is
-//                  asked for with the last cursor. An error answers { id, message }
-//   GET  /v1/owners                                    [{ owner: { id, name, email, type: entity | team }, cursor }]
-//   GET  /v1/services?limit=&cursor=                   [{ service: { id, name, ownerId, type: web_service | static_site |
-//                                                         private_service | background_worker | cron_job, repo, branch,
-//                                                         autoDeploy: yes | no, suspended: suspended | not_suspended,
-//                                                         createdAt, updatedAt, slug, dashboardUrl, rootDir,
-//                                                         serviceDetails: { url, plan, region, runtime, env, numInstances } }, cursor }]
-//   GET  /v1/services/{id}                             that service
+//   every list     answers [{ <thing>, cursor }], a hundred at most; the next page is asked for with the last cursor. An error answers { id, message }
+//   GET  /v1/owners                                    [{ owner: { id, name, email, type: user | team }, cursor }]
+//   GET  /v1/services/{id}                             { id, name, ownerId, type, repo, branch, autoDeploy, suspended: suspended | not_suspended, serviceDetails: { url, plan, region, runtime, env } }
 //   GET  /v1/services/{id}/deploys?limit=              [{ deploy: { id, status: created | queued | build_in_progress |
 //                                                         update_in_progress | live | deactivated | build_failed |
 //                                                         update_failed | canceled | pre_deploy_in_progress |
@@ -49,33 +33,13 @@
 //   GET  /v1/logs?ownerId=&resource=&startTime=&endTime=&direction=backward&limit=&type=&text=&level=
 //                                                      { hasMore, logs: [{ id, timestamp, message, labels: [{ name, value }] }] }
 'use strict';
-const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const crypto = require('crypto');
 const { PmsError } = require('./43017'), { means } = require('../theirwords');
+const N = Number, enc = encodeURIComponent;
 
-const BASE = 'https://api.render.com/v1';
-const N = Number;
-const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
-const enc = encodeURIComponent;
-
-/* ---------- Render's answers, in the one shape (apps/3900164.pmsmodel.js) ---------- */
+/* ---------- Render's answers ---------- */
 const text = v => typeof v === 'string' && v.trim() ? v.trim() : undefined;
 const when = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : undefined; };
-const typeOf = t => ({ web_service: () => Sx('SayWebService', "Web service"), static_site: () => Sx('SayStaticSite', "Static site"), private_service: () => Sx('SayPrivateService', "Private service"), background_worker: () => Sx('SayBackgroundWorker', "Background worker"), cron_job: () => Sx('SayCronJob', "Cron job") }[t] || (() => ''))();
-// The repository a service is built from, as its owner and its name: never the whole address, which may carry a token.
-const repoOf = url => { const m = /^(?:https?:\/\/|ssh:\/\/|git@)?(?:[^/@\s]+@)?(?:github\.com|gitlab\.com|bitbucket\.org)[/:]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(String(url || '').trim()); return m ? m[1] + '/' + m[2] : undefined; };
-// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
-const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { service: 'a Render service has' });
-const link = v => { const s = text(v); return s && /^https:\/\/[^\s]+$/.test(s) ? s : undefined; };
-// One service as Render gives it, alone or beside its cursor in a list.
-function service(s) {
-  if (s && typeof s === 'object' && s.service && typeof s.service === 'object') s = s.service;
-  if (!s || typeof s !== 'object' || !text(s.id)) return null;
-  return { id: String(s.id).trim(), at: { id: String(s.id).trim(), owner: text(s.ownerId) || '' }, name: text(s.name) || String(s.id).trim(),
-    fields: { ...F.read('service', s, { any: text, url: link, time: when, Repository: repoOf }), ServiceType: typeOf(s.type) || text(s.type),
-      AutoDeploy: s.autoDeploy === 'yes' ? 'Yes' : s.autoDeploy === 'no' ? 'No' : undefined, Active: s.suspended === 'suspended' ? 'No' : s.suspended === 'not_suspended' ? 'Yes' : undefined }, options: {}, links: {} };
-}
 // A deploy, as a model and a member are told it: never more of a commit's message than its first line.
 function deploy(d) {
   if (d && typeof d === 'object' && d.deploy && typeof d.deploy === 'object') d = d.deploy;
@@ -100,41 +64,70 @@ function domain(d) {
   return { id: text(d.id) || '', name: String(d.name).trim().toLowerCase(), root: d.domainType === 'apex', verified: d.verificationStatus === 'verified', goesTo: text(d.redirectForName) || '', created: when(d.createdAt) || '' };
 }
 
-module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
-  const laneFor = lanes({ gap, sleep, now });                // one for each key (apps/3900164.lanes.js)
+/* ---------- what an AI app may be asked to do through a connection (apps/5699954.js) ----------
+   Each: `key` what a model asks for it by; `is` the skill that tells it (skills.js); `kind` the kind of thing it is about, whose word (read, or read and write)
+   decides whether it is offered; `takes` what it is given, a `?` after the name of one that may be left out. What it does
+   and what each thing it is given means stands in that skill, an intent under #WorkInRender. One that reads has `run(client, given)`: what it found, as
+   plain words and numbers, never a secret. One that changes something has `plan(client, given)`: what would be done,
+   looked up and said in one line for the member who has to approve it, with what `run` then needs; and
+   `run(client, planned)`: done, and what came of it. */
+// The service a model means: by its id, or by its name when one service alone goes by it.
+async function found(client, given) {
+  const want = String(given && given.service !== undefined ? given.service : '').trim(), all = await client.services();
+  if (!want) throw new PmsError(Sx('SaySayWhichServiceByItsNameOrItsId2jti', "Say which service: by its name or its id"), { kind: 'asked' });
+  const hits = all.filter(s => String(s.id) === want), named = hits.length ? hits : all.filter(s => String(s.name || '').toLowerCase() === want.toLowerCase());
+  if (named.length > 1) throw new PmsError(Sx('SayServicesAreCalledSayWhichByItsId4uot', "{} services are called {}: say which by its id", named.length, want.slice(0, 80)), { kind: 'asked' });
+  if (!named.length) throw new PmsError(Sx('SayThisConnectionHoldsNoServiceCalled2p29', "This {connection} holds no service called {}", want.slice(0, 80)), { kind: 'missing' });
+  return named[0];
+}
+const told = (client, s) => { const r = client.as(s), f = r.fields; return { id: r.id, name: r.name, type: f.ServiceType || '', plan: f.ServicePlan || '', region: f.Region || '', address: f.WebAddress || '', repository: f.Repository || '', branch: f.Branch || '', deploys_by_itself: f.AutoDeploy || '', suspended: f.Active === 'No', updated: f.UpdatedAt || '' }; };
+const newest = async (client, id) => (await client.deploys(id, 1))[0] || null;
+// each is told by a skill of its own (`is`, the hashtag it was born with): what it does, and what each thing it is given means. They are named as this file is read, so that the server reads those skills with all the others as it starts
+const ACTS = require('../skills').actions([
+  { key: 'services', is: 'SeeEveryServiceAtRender', kind: 'PMSServices', takes: [], run: async client => ({ services: (await client.services(true)).map(s => told(client, s)) }) },
+  { key: 'service', is: 'SeeOneServiceAtRender', kind: 'PMSServices', takes: ['service'], run: async (client, given) => { const s = await found(client, given), fresh = await client.one(s.id).catch(() => s); return { service: told(client, fresh || s), newest_deploy: await newest(client, s.id) }; } },
+  { key: 'deploys', is: 'SeeHowTheDeploysWent', kind: 'PMSServices', takes: ['service', 'limit?'], run: async (client, given) => { const s = await found(client, given); return { service: s.name, deploys: await client.deploys(s.id, given.limit) }; } },
+  { key: 'logs', is: 'ReadTheLogOfAService', kind: 'PMSServices', takes: ['service', 'minutes?', 'says?', 'type?', 'level?', 'limit?'],
+    run: async (client, given) => { const s = await found(client, given); const type = ['app', 'build', 'request'].includes(String(given.type)) ? String(given.type) : '', level = ['error', 'warning', 'info', 'debug'].includes(String(given.level)) ? String(given.level) : '';
+      const got = await client.logs(s, { minutes: given.minutes, limit: given.limit, type, says: given.says, level }); return { service: s.name, lines: got.lines, older_lines_left: got.more }; } },
+  { key: 'environment_names', is: 'SeeWhichVariablesAServiceHas', kind: 'PMSServices', takes: ['service'], run: async (client, given) => { const s = await found(client, given); return { service: s.name, names: await client.envNames(s.id) }; } },
+  { key: 'deploy', is: 'DeployAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service', 'commit?', 'clear_cache?'],
+    plan: async (client, given) => { const s = await found(client, given), commit = /^[0-9a-f]{7,64}$/i.test(String(given.commit || '')) ? String(given.commit).toLowerCase() : '', clear = given.clear_cache === true || given.clear_cache === 'true';
+      if (given.commit && !commit) throw new PmsError(Sx('SayThatIsNotTheIdOfACommit', "That is not the id of a commit"), { kind: 'asked' });
+      const says = commit ? (clear ? Sx('SayDeployFromCommitBuildingWithoutTheCache6115', "Deploy {} from commit {}, building without the cache", s.name, commit.slice(0, 7)) : Sx('SayDeployFromCommit5dsq', "Deploy {} from commit {}", s.name, commit.slice(0, 7)))
+        : text(s.branch) ? (clear ? Sx('SayDeployFromTheNewestCommitOfBuildingWithoutTh42r8', "Deploy {} from the newest commit of {}, building without the cache", s.name, s.branch) : Sx('SayDeployFromTheNewestCommitOf1kca', "Deploy {} from the newest commit of {}", s.name, s.branch))
+        : clear ? Sx('SayDeployAsItStandsBuildingWithoutTheCache7ref', "Deploy {} as it stands, building without the cache", s.name) : Sx('SayDeployAsItStands6pan', "Deploy {} as it stands", s.name);
+      return { on: s.name, with: { id: s.id, commit, clear }, says }; },
+    run: async (client, w) => { const d = deploy(await client.deploy(w.id, { clearCache: w.clear ? 'clear' : 'do_not_clear', ...(w.commit ? { commitId: w.commit } : {}) })); return { said: d ? Sx('SayRenderStartedDeploy9o75', "{Render} started deploy {}: {}", d.id, d.status || '–') : Sx('SayRenderQueuedTheDeploy', "{Render} queued the deploy") }; } },
+  { key: 'restart', is: 'RestartAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); return { on: s.name, with: { id: s.id }, says: Sx('SayRestart6i9d', "Restart {}", s.name) }; },
+    run: async (client, w) => { await client.restart(w.id); return { said: Sx('SayRenderIsRestartingIt', "{Render} is restarting it") }; } },
+  { key: 'rollback', is: 'PutAnEarlierDeployBackOnceApproved', kind: 'PMSServices', changes: true, takes: ['service', 'deploy'], plan: async (client, given) => { const s = await found(client, given), d = (await client.deploys(s.id, 50)).find(x => x.id === String(given.deploy || '').trim());
+      if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
+      return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayRollBackToDeploy6r2e', "Roll {} back to deploy {} ({})", s.name, d.id, [d.commit.slice(0, 7), d.message, d.created.slice(0, 10)].filter(Boolean).join(', ') || d.status) }; },
+    run: async (client, w) => { const d = deploy(await client.rollback(w.id, w.deploy)); return { said: d ? Sx('SayRenderStartedDeploy9o75', "{Render} started deploy {}: {}", d.id, d.status || '–') : Sx('SayRenderIsRollingItBack', "{Render} is rolling it back") }; } },
+  { key: 'cancel_deploy', is: 'StopADeployOnceApproved', kind: 'PMSServices', changes: true, takes: ['service', 'deploy?'], plan: async (client, given) => { const s = await found(client, given), all = await client.deploys(s.id, 20), d = given.deploy ? all.find(x => x.id === String(given.deploy).trim()) : all[0];
+      if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
+      if (means('deployed', d.status, true)) throw new PmsError(Sx('SayDeployOfIsOver9uh4', "Deploy {} of {} is over: {}", d.id, s.name, d.status), { kind: 'asked' });
+      return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayCancelDeployOfWhichIsUnderWay7h14', "Cancel deploy {} of {}, which is under way", d.id, s.name) }; },
+    run: async (client, w) => { const d = deploy(await client.cancel(w.id, w.deploy)); return { said: d ? Sx('SayRenderSaysTheDeployIs5vr1', "{Render} says the deploy is {}", d.status || '–') : Sx('SayRenderCancelledTheDeploy', "{Render} cancelled the deploy") }; } },
+  { key: 'suspend', is: 'SuspendAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended === 'suspended') throw new PmsError(Sx('SayIsSuspendedAlready4z9x', "{} is suspended already", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SaySuspendItStopsAnsweringUntilItIsResumed51ab', "Suspend {}: it stops answering until it is resumed", s.name) }; },
+    run: async (client, w) => { await client.suspend(w.id); return { said: Sx('SayRenderIsSuspendingIt', "{Render} is suspending it") }; } },
+  { key: 'resume', is: 'ResumeAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended !== 'suspended') throw new PmsError(Sx('SayIsNotSuspended3kxu', "{} is not suspended", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SayResume423h', "Resume {}", s.name) }; },
+    run: async (client, w) => { await client.resume(w.id); return { said: Sx('SayRenderIsResumingIt', "{Render} is resuming it") }; } }]);
+// What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.
+const holds = async client => (await client.services()).slice(0, 60).map(s => { const t = told(client, s); return t.name + ' (' + [t.id, t.type, t.suspended ? Sx('SaySuspended890p', "suspended") : '', t.repository ? Sx('SayBuiltFrom345y', "built from {}", t.repository + (t.branch ? ' ' + t.branch : '')) : ''].filter(Boolean).join(', ') + ')'; });
 
-  // What a member is asked for, by the handle the field was born with on Mench.
-  const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];
-  const looksRight = c => /^rnd_[A-Za-z0-9_-]{16,200}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeARenderAPIKeyItStartsWith7wl5', "That does not look like {a Render} API key: it starts with rnd_");
-  // The key is what Render takes on every request: nothing is exchanged for it, and it does not run out until it is revoked there.
-  const issue = async c => ({ token: String(c.apiKey).trim(), until: now() + 3650 * 86400000 });
+/** What Render's description makes, with what no description says @param {any} a the adapter it made (apps/3900164.said.js) @param {{ now?: () => number }} [more] */
+function on(a, { now = Date.now } = {}) {
+  const its = a.kinds.find(k => k.born === 'PMSServices');
+  // One service, as its description reads it out of a list, where it stands beside its cursor
+  const service = s => (s && typeof s === 'object' ? its.shape(s.service ? s : { service: s }) : null);
 
-  // What Render said went wrong, in its own few words: about the request, never about the key.
-  const saidBy = body => { let b = null; try { b = JSON.parse(body); } catch (e) { return ''; } const e = b && (b.message || b.error); return typeof e === 'string' ? e.replace(/\s+/g, ' ').trim().slice(0, 200) : ''; };
-
-  // A way to ask one account. `lane` names it; `token` is its key.
-  function open({ lane: laneKey, token }) {
-    const lane = laneFor(String(laneKey)), key = String(token || '');
+  // A way to ask one account
+  function open(at) {
+    const client = a.open({ ...at, wait: 120 });
     let kept = null, mine = null;                            // its services and its workspaces, as last read through this way of asking
-    async function call(method, path, body) {
-      for (let attempt = 1; ; attempt++) {
-        let res, got = '';
-        try { await lane.enter(); res = await ask(base + path, { method, headers: { authorization: 'Bearer ' + key, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); got = await res.text(); }
-        catch (e) { res = null; }
-        // a change that got no answer is not sent a second time: Render may have taken it
-        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayRenderDidNotAnswer', "{Render} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status >= 200 && res.status < 300) { if (!got.trim()) return null; try { return JSON.parse(got); } catch (e) { if (method !== 'GET') return null; throw new PmsError(Sx('SayRenderAnsweredWithSomethingThatIsNotJSON8bv2', "{Render} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
-        if (res.status === 429) {
-          const s = N(res.headers.get('retry-after')) || N(res.headers.get('ratelimit-reset'));
-          lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, s > 0 ? s : 5 * attempt) * 1000);
-          if (attempt >= 5 || method !== 'GET') throw new PmsError(Sx('SayRenderKeptRefusingForBeingAskedTooOften', "{Render} kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
-          continue;
-        }
-        if (res.status >= 500 && method === 'GET' && attempt < 3) { await sleep(900 * attempt); continue; }
-        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? Sx('SayRenderDidNotAcceptThisAPIKeyMakeANewOneInThe30hj', "{Render} did not accept this API key. Make a new one in the {Render} Dashboard, under Account Settings, API Keys") : Sx('SayRenderDoesNotLetThisAPIKeyDoThat5uf9', "{Render} does not let this API key do that"), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
-        throw new PmsError(Sx('SayRenderAnswered0bry', "{Render} answered {}", res.status), { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status, said: key ? saidBy(got).split(key).join('…') : saidBy(got) });      // its own words, and never the key, should it ever repeat
-      }
-    }
+    const call = async (method, path, body) => (await client.ask(method, client.root + path, {}, body, undefined, method === 'GET' ? {} : { wait: 0 })).data;
     // Every page of a list, a hundred at a time, up to `most` of them.
     async function pages(path, params, pick, most = 2000) {
       const all = []; let cursor = '';
@@ -148,11 +141,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
       return all.slice(0, most);
     }
     const owners = async () => mine || (mine = await pages('/owners', {}, r => r.owner && typeof r.owner === 'object' && text(r.owner.id) ? r.owner : null, 200));
-    // Every service the key reaches. Previews of a pull request are left out: they come and go by themselves.
+    // Every service the key reaches
     async function services(fresh = false) {
       if (kept && !fresh) return kept;
-      kept = await pages('/services', { includePreviews: 'false' }, r => r.service && typeof r.service === 'object' && text(r.service.id) ? r.service : null);
-      return kept;
+      const all = []; for await (const rows of its.pull(client, {})) all.push(...rows.map(r => r && r.service).filter(s => s && typeof s === 'object' && text(s.id)));
+      return (kept = all);
     }
     const one = id => call('GET', '/services/' + enc(id));
     const deploys = async (id, limit = 10) => { const r = await call('GET', '/services/' + enc(id) + '/deploys?limit=' + Math.min(50, Math.max(1, Math.round(N(limit)) || 10))); return (Array.isArray(r) ? r : []).map(deploy).filter(Boolean); };
@@ -177,12 +170,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
     const checkDomain = async (id, name) => { await call('POST', names(id) + '/' + enc(name) + '/verify'); return oneDomain(id, name); };      // looks at its DNS again, and asks for its certificate
     const dropDomain = async (id, name) => { try { await call('DELETE', names(id) + '/' + enc(name)); return true; } catch (e) { if (e.kind === 'missing' || e.status === 404) return false; throw e; } };
     const change = async (path, body) => { const r = await call('POST', path, body); kept = null; return r; };
-    return { owners, services, one, deploys, envNames, logs, domains, addDomain, oneDomain, checkDomain, dropDomain,
+    return { ...client, as: service, owners, services, one, deploys, envNames, logs, domains, addDomain, oneDomain, checkDomain, dropDomain,
       deploy: (id, what) => change('/services/' + enc(id) + '/deploys', what || {}),
       cancel: (id, dep) => change('/services/' + enc(id) + '/deploys/' + enc(dep) + '/cancel'),
       rollback: (id, dep) => change('/services/' + enc(id) + '/rollback', { deployId: String(dep) }),
-      restart: id => change('/services/' + enc(id) + '/restart'), suspend: id => change('/services/' + enc(id) + '/suspend'), resume: id => change('/services/' + enc(id) + '/resume'),
-      spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('render:' + key).digest('hex').slice(0, 32) };
+      restart: id => change('/services/' + enc(id) + '/restart'), suspend: id => change('/services/' + enc(id) + '/suspend'), resume: id => change('/services/' + enc(id) + '/resume') };
   }
 
   // Which account the key opens: the workspaces its maker belongs to. It is known by the first of them, and called what they are called.
@@ -193,68 +185,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
   }
 
   // The one kind a hosting account is read for: its services.
-  const kinds = [{ born: 'PMSServices', read: async c => { const all = await c.services(true); return { total: all.length, exact: true, sample: all.slice(0, 20), weigh: all.slice(0, 20) }; }, pull: async function* (c) { yield await c.services(true); }, shape: service }];
+  const kinds = a.kinds.map(k => (k === its ? { ...k, read: async c => { const all = await c.services(true); return { total: all.length, exact: true, sample: all.slice(0, 20), weigh: all.slice(0, 20) }; }, pull: async function* (c) { yield await c.services(true); }, shape: service } : k));
   const one = { PMSServices: async (c, ctx, id) => c.one(id) };
   const sends = { PMSServices: true };                      // read and write is offered for its services: what lets a change be proposed at all
 
-  /* ---------- what an AI app may be asked to do through a connection (apps/5699954.js) ----------
-     Each: `key` what a model asks for it by; `is` the skill that tells it (skills.js); `kind` the kind of thing it is about, whose word (read, or read and write)
-     decides whether it is offered; `takes` what it is given, a `?` after the name of one that may be left out. What it does
-     and what each thing it is given means stands in that skill, an intent under #WorkInRender. One that reads has `run(client, given)`: what it found, as
-     plain words and numbers, never a secret. One that changes something has `plan(client, given)`: what would be done,
-     looked up and said in one line for the member who has to approve it, with what `run` then needs; and
-     `run(client, planned)`: done, and what came of it. */
-  // The service a model means: by its id, or by its name when one service alone goes by it.
-  async function found(client, given) {
-    const want = String(given && given.service !== undefined ? given.service : '').trim(), all = await client.services();
-    if (!want) throw new PmsError(Sx('SaySayWhichServiceByItsNameOrItsId2jti', "Say which service: by its name or its id"), { kind: 'asked' });
-    const hits = all.filter(s => String(s.id) === want), named = hits.length ? hits : all.filter(s => String(s.name || '').toLowerCase() === want.toLowerCase());
-    if (named.length > 1) throw new PmsError(Sx('SayServicesAreCalledSayWhichByItsId4uot', "{} services are called {}: say which by its id", named.length, want.slice(0, 80)), { kind: 'asked' });
-    if (!named.length) throw new PmsError(Sx('SayThisConnectionHoldsNoServiceCalled2p29', "This {connection} holds no service called {}", want.slice(0, 80)), { kind: 'missing' });
-    return named[0];
-  }
-  const told = s => { const r = service(s), f = r.fields; return { id: r.id, name: r.name, type: f.ServiceType || '', plan: f.ServicePlan || '', region: f.Region || '', address: f.WebAddress || '', repository: f.Repository || '', branch: f.Branch || '', deploys_by_itself: f.AutoDeploy || '', suspended: f.Active === 'No', updated: f.UpdatedAt || '' }; };
-  const newest = async (client, id) => (await client.deploys(id, 1))[0] || null;
-  const acts = require('../skills').actions([      // each is told by a skill of its own (`is`, the hashtag it was born with): what it does, and what each thing it is given means
-    { key: 'services', is: 'SeeEveryServiceAtRender', kind: 'PMSServices', takes: [], run: async client => ({ services: (await client.services(true)).map(told) }) },
-    { key: 'service', is: 'SeeOneServiceAtRender', kind: 'PMSServices', takes: ['service'], run: async (client, given) => { const s = await found(client, given), fresh = await client.one(s.id).catch(() => s); return { service: told(fresh || s), newest_deploy: await newest(client, s.id) }; } },
-    { key: 'deploys', is: 'SeeHowTheDeploysWent', kind: 'PMSServices', takes: ['service', 'limit?'], run: async (client, given) => { const s = await found(client, given); return { service: s.name, deploys: await client.deploys(s.id, given.limit) }; } },
-    { key: 'logs', is: 'ReadTheLogOfAService', kind: 'PMSServices', takes: ['service', 'minutes?', 'says?', 'type?', 'level?', 'limit?'],
-      run: async (client, given) => { const s = await found(client, given); const type = ['app', 'build', 'request'].includes(String(given.type)) ? String(given.type) : '', level = ['error', 'warning', 'info', 'debug'].includes(String(given.level)) ? String(given.level) : '';
-        const got = await client.logs(s, { minutes: given.minutes, limit: given.limit, type, says: given.says, level }); return { service: s.name, lines: got.lines, older_lines_left: got.more }; } },
-    { key: 'environment_names', is: 'SeeWhichVariablesAServiceHas', kind: 'PMSServices', takes: ['service'], run: async (client, given) => { const s = await found(client, given); return { service: s.name, names: await client.envNames(s.id) }; } },
-    { key: 'deploy', is: 'DeployAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service', 'commit?', 'clear_cache?'],
-      plan: async (client, given) => { const s = await found(client, given), commit = /^[0-9a-f]{7,64}$/i.test(String(given.commit || '')) ? String(given.commit).toLowerCase() : '', clear = given.clear_cache === true || given.clear_cache === 'true';
-        if (given.commit && !commit) throw new PmsError(Sx('SayThatIsNotTheIdOfACommit', "That is not the id of a commit"), { kind: 'asked' });
-        const says = commit ? (clear ? Sx('SayDeployFromCommitBuildingWithoutTheCache6115', "Deploy {} from commit {}, building without the cache", s.name, commit.slice(0, 7)) : Sx('SayDeployFromCommit5dsq', "Deploy {} from commit {}", s.name, commit.slice(0, 7)))
-          : text(s.branch) ? (clear ? Sx('SayDeployFromTheNewestCommitOfBuildingWithoutTh42r8', "Deploy {} from the newest commit of {}, building without the cache", s.name, s.branch) : Sx('SayDeployFromTheNewestCommitOf1kca', "Deploy {} from the newest commit of {}", s.name, s.branch))
-          : clear ? Sx('SayDeployAsItStandsBuildingWithoutTheCache7ref', "Deploy {} as it stands, building without the cache", s.name) : Sx('SayDeployAsItStands6pan', "Deploy {} as it stands", s.name);
-        return { on: s.name, with: { id: s.id, commit, clear }, says }; },
-      run: async (client, w) => { const d = deploy(await client.deploy(w.id, { clearCache: w.clear ? 'clear' : 'do_not_clear', ...(w.commit ? { commitId: w.commit } : {}) })); return { said: d ? Sx('SayRenderStartedDeploy9o75', "{Render} started deploy {}: {}", d.id, d.status || '–') : Sx('SayRenderQueuedTheDeploy', "{Render} queued the deploy") }; } },
-    { key: 'restart', is: 'RestartAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); return { on: s.name, with: { id: s.id }, says: Sx('SayRestart6i9d', "Restart {}", s.name) }; },
-      run: async (client, w) => { await client.restart(w.id); return { said: Sx('SayRenderIsRestartingIt', "{Render} is restarting it") }; } },
-    { key: 'rollback', is: 'PutAnEarlierDeployBackOnceApproved', kind: 'PMSServices', changes: true, takes: ['service', 'deploy'], plan: async (client, given) => { const s = await found(client, given), d = (await client.deploys(s.id, 50)).find(x => x.id === String(given.deploy || '').trim());
-        if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
-        return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayRollBackToDeploy6r2e', "Roll {} back to deploy {} ({})", s.name, d.id, [d.commit.slice(0, 7), d.message, d.created.slice(0, 10)].filter(Boolean).join(', ') || d.status) }; },
-      run: async (client, w) => { const d = deploy(await client.rollback(w.id, w.deploy)); return { said: d ? Sx('SayRenderStartedDeploy9o75', "{Render} started deploy {}: {}", d.id, d.status || '–') : Sx('SayRenderIsRollingItBack', "{Render} is rolling it back") }; } },
-    { key: 'cancel_deploy', is: 'StopADeployOnceApproved', kind: 'PMSServices', changes: true, takes: ['service', 'deploy?'], plan: async (client, given) => { const s = await found(client, given), all = await client.deploys(s.id, 20), d = given.deploy ? all.find(x => x.id === String(given.deploy).trim()) : all[0];
-        if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
-        if (means('deployed', d.status, true)) throw new PmsError(Sx('SayDeployOfIsOver9uh4', "Deploy {} of {} is over: {}", d.id, s.name, d.status), { kind: 'asked' });
-        return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayCancelDeployOfWhichIsUnderWay7h14', "Cancel deploy {} of {}, which is under way", d.id, s.name) }; },
-      run: async (client, w) => { const d = deploy(await client.cancel(w.id, w.deploy)); return { said: d ? Sx('SayRenderSaysTheDeployIs5vr1', "{Render} says the deploy is {}", d.status || '–') : Sx('SayRenderCancelledTheDeploy', "{Render} cancelled the deploy") }; } },
-    { key: 'suspend', is: 'SuspendAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended === 'suspended') throw new PmsError(Sx('SayIsSuspendedAlready4z9x', "{} is suspended already", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SaySuspendItStopsAnsweringUntilItIsResumed51ab', "Suspend {}: it stops answering until it is resumed", s.name) }; },
-      run: async (client, w) => { await client.suspend(w.id); return { said: Sx('SayRenderIsSuspendingIt', "{Render} is suspending it") }; } },
-    { key: 'resume', is: 'ResumeAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended !== 'suspended') throw new PmsError(Sx('SayIsNotSuspended3kxu', "{} is not suspended", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SayResume423h', "Resume {}", s.name) }; },
-      run: async (client, w) => { await client.resume(w.id); return { said: Sx('SayRenderIsResumingIt', "{Render} is resuming it") }; } }]);
-  // What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.
-  const holds = async client => (await client.services()).slice(0, 60).map(s => { const t = told(s); return t.name + ' (' + [t.id, t.type, t.suspended ? Sx('SaySuspended890p', "suspended") : '', t.repository ? Sx('SayBuiltFrom345y', "built from {}", t.repository + (t.branch ? ' ' + t.branch : '')) : ''].filter(Boolean).join(', ') + ')'; });
-
-  return { born: 'Render', get who() { return Sx('SayRender', "{Render}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, acts, holds, pace: { PMSServices: 30 },      /* its services read whole every half hour: a request or two (apps/3900164.js, in step by itself) */
-    get steps() { return [Sx('SayOpenAccountSettingsThenAPIKeys038y', "Open Account Settings, then API Keys"), Sx('SayPressCreateAPIKeyAndCopyItRenderShowsItOnceI0hja', "Press Create API Key, and copy it: {Render} shows it once. It opens every team you belong to. Connecting changes nothing at {Render}.")]; },
-    get where() { return Sx('SayInTheRenderDashboardAccountSettingsThenAPIKe9y4w', "In the {Render} Dashboard: Account Settings, then API Keys, then Create API Key. Copy the key here: {Render} shows it once. It opens every team you belong to. Connecting changes nothing at {Render}."); } };      // read when it is said, never at load
-};
-module.exports.service = service;
-module.exports.deploy = deploy;
-module.exports.line = line;
-module.exports.repoOf = repoOf;
-module.exports.domain = domain;
+  return { ...a, born: 'Render', before: module.exports.before, open, account, kinds, one, sends, acts: [...(a.acts || []), ...ACTS], holds };
+}
+// `before`: where the key of a connection went that was made before Mench held that
+module.exports = { born: 'Render', kinds: [{ born: 'PMSServices' }], before: ['api.render.com'], on, deploy, line, domain };

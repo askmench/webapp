@@ -1,25 +1,27 @@
 // Tests for apps/5700030.js: what Render's answers become, what is asked of it, and what never leaves this file. Run: node apps/5700030.test.js
+// How Render is asked is said by an intent on Mench: apps/3900164.said.test.json holds it, as it was on the day it was written.
 'use strict';
 const assert = require('assert');
-const render = require('./5700030');
+const render = require('./5700030'), Said = require('./3900164.said');
 const { PmsError } = require('./43017');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
+const said = Said.read(require('./3900164.said.test.json').Render, n => ({ id: n.length, born: n.toLowerCase() }));
 const KEY = 'rnd_abcdefghijklmnopqrstuvwx', SECRET = 'postgres://the-value-that-must-not-leave';
 const svc = (id, name, more = {}) => ({ id, name, ownerId: 'tea-1', type: 'web_service', repo: 'https://github.com/askmench/webapp', branch: 'main', autoDeploy: 'yes', suspended: 'not_suspended', createdAt: '2026-12-03T10:00:00Z', updatedAt: '2026-12-09T17:33:00Z',
   serviceDetails: { url: 'https://' + name + '.onrender.com', plan: 'starter', region: 'oregon', runtime: 'node' }, ...more });
 // A pretend Render: what it holds, what it was asked, and how it answers.
 function pretend({ services = [svc('srv-1', 'mench'), svc('srv-2', 'genie')], fails = {} } = {}) {
   const domains = [], sent = [], deploys = [{ id: 'dep-2', status: 'live', trigger: 'new_commit', commit: { id: 'd8fcbb9' + '0'.repeat(33), message: 'Second\n\nbody' }, createdAt: '2026-12-09T17:32:40Z', finishedAt: '2026-12-09T17:33:10Z' }, { id: 'dep-1', status: 'deactivated', commit: { id: '5fee373' + '0'.repeat(33), message: 'First' }, createdAt: '2026-12-09T17:04:20Z' }];
-  const j = (x, status = 200, headers = {}) => ({ status, headers: { get: k => headers[k.toLowerCase()] ?? null }, text: async () => (x === undefined ? '' : JSON.stringify(x)) });
-  const fetch = async (url, o) => {
-    const u = new URL(url), p = u.pathname; sent.push({ method: o.method, path: p, query: u.search, body: o.body ? JSON.parse(o.body) : undefined, auth: o.headers.authorization });
-    if (fails[o.method + ' ' + p]) { const f = fails[o.method + ' ' + p]; if (f === 'silent') throw new Error('no answer'); return typeof f === 'function' ? f(sent) : j(f.body, f.status, f.headers || {}); }
+  const j = (data, status = 200, headers = {}) => ({ status, data: data === undefined ? null : data, headers });
+  const call = async (url, o) => {
+    const u = new URL(url), p = u.pathname.replace(/^\/v1/, ''); sent.push({ method: o.method, path: p, query: u.search, body: o.body, auth: o.headers.authorization });
+    if (fails[o.method + ' ' + p]) { const f = fails[o.method + ' ' + p]; if (f === 'silent') return { status: 0, data: null }; return typeof f === 'function' ? f(sent) : j(f.body, f.status, f.headers || {}); }
     if (o.headers.authorization !== 'Bearer ' + KEY) return j({ message: 'Unauthorized' }, 401);
     if (p === '/owners') return j([{ owner: { id: 'tea-2', name: 'Second', email: 'b@example.test', type: 'team' }, cursor: 'o2' }, { owner: { id: 'tea-1', name: 'First', email: 'a@example.test', type: 'entity' }, cursor: 'o1' }]);
-    if (p === '/services') { const page = u.searchParams.get('cursor') ? services.slice(100) : services.slice(0, 100); return j(page.map((s, i) => ({ service: s, cursor: 'c' + i + (u.searchParams.get('cursor') || '') }))); }
+    if (p === '/services') { const from = services.findIndex(s => s.id === u.searchParams.get('cursor')) + 1; return j(services.slice(from, from + 100).map(s => ({ service: s, cursor: s.id }))); }
     let m;
     if ((m = /^\/services\/([^/]+)$/.exec(p))) return j(services.find(s => s.id === m[1]));
     if (/\/deploys$/.test(p) && o.method === 'GET') return j(deploys.map(d => ({ deploy: d, cursor: d.id })));
@@ -28,7 +30,7 @@ function pretend({ services = [svc('srv-1', 'mench'), svc('srv-2', 'genie')], fa
     if ((m = /^\/services\/srv-1\/custom-domains(?:\/([^/]+))?(\/verify)?$/.exec(p))) {      // a root domain brings its www, which is sent on to it
       const out = d => ({ id: 'cdm-' + d.name, name: d.name, domainType: d.name.startsWith('www.') ? 'subdomain' : 'apex', redirectForName: d.name.startsWith('www.') ? d.name.slice(4) : '', verificationStatus: d.ok ? 'verified' : 'unverified', createdAt: '2026-12-22T20:00:00Z' }), had = domains.find(d => d.name === m[1]);
       if (!m[1] && o.method === 'GET') return j(domains.map(d => ({ customDomain: out(d), cursor: d.name })));
-      if (!m[1] && o.method === 'POST') { const name = JSON.parse(o.body).name; if (domains.some(d => d.name === name)) return j({ message: 'custom domain already exists' }, 409); const made = [{ name }, { name: 'www.' + name }]; domains.push(...made); return j(made.map(out), 201); }
+      if (!m[1] && o.method === 'POST') { const name = o.body.name; if (domains.some(d => d.name === name)) return j({ message: 'custom domain already exists' }, 409); const made = [{ name }, { name: 'www.' + name }]; domains.push(...made); return j(made.map(out), 201); }
       if (!had) return j({ message: 'not found' }, 404);
       if (m[2]) { had.ok = true; return j(undefined, 202); }
       if (o.method === 'DELETE') { domains.splice(domains.indexOf(had), 1); return j(undefined, 204); }
@@ -38,22 +40,22 @@ function pretend({ services = [svc('srv-1', 'mench'), svc('srv-2', 'genie')], fa
     if (/\/(restart|suspend|resume|rollback|cancel)$/.test(p)) return j(/rollback|cancel/.test(p) ? { id: 'dep-4', status: /cancel/.test(p) ? 'canceled' : 'update_in_progress' } : undefined, /restart/.test(p) ? 200 : 202);
     return j({ message: 'not found' }, 404);
   };
-  const A = render({ fetch, base: 'http://render.test', gap: 0, sleep: async () => {} });
-  return { A, sent, client: A.open({ lane: 'test', token: KEY }), act: k => A.acts.find(a => a.key === k) };
+  const A = render.on(Said.adapter(said, { born: 'render', name: 'Render' }, { call, gap: 0, sleep: async () => {} }));
+  return { A, sent, client: A.open({ lane: 'test', creds: { pmsapikey: KEY } }), act: k => A.acts.find(a => a.key === k) };
 }
 const refused = async (work, like) => { try { await work(); } catch (e) { assert.ok(e instanceof PmsError, 'refused in words, not with a fault: ' + e.message); assert.ok(like.test(e.message), e.message); return e; } assert.fail('it was not refused'); };
 
 (async () => {
   await test('a service becomes the one shape, and its repository is its owner and name alone', () => {
-    const r = render.service({ service: svc('srv-1', 'mench'), cursor: 'c' });
+    assert.deepStrictEqual(said.wrong, []); const service = pretend().A.kinds[0].shape, r = service({ service: svc('srv-1', 'mench'), cursor: 'c' });
     assert.deepStrictEqual(r.fields, { Title: 'mench', ServiceType: 'Web service', ServicePlan: 'starter', Region: 'oregon', Runtime: 'node', WebAddress: 'https://mench.onrender.com', Repository: 'askmench/webapp', Branch: 'main', AutoDeploy: 'Yes', Active: 'Yes', CreatedAt: '2026-12-03T10:00:00.000Z', UpdatedAt: '2026-12-09T17:33:00.000Z' });
-    assert.strictEqual(r.id, 'srv-1'); assert.deepStrictEqual(r.at, { id: 'srv-1', owner: 'tea-1' });
-    assert.strictEqual(render.service(svc('srv-9', 'x', { suspended: 'suspended', autoDeploy: 'no', type: 'cron_job' })).fields.Active, 'No');
-    assert.strictEqual(render.service({}), null); assert.strictEqual(render.service(null), null);
+    assert.deepStrictEqual([r.id, r.name], ['srv-1', 'mench']);
+    const off = service(svc('srv-9', 'x', { suspended: 'suspended', autoDeploy: 'no', type: 'cron_job' })).fields; assert.deepStrictEqual([off.Active, off.AutoDeploy, off.ServiceType], ['No', 'No', 'Cron job']); assert.strictEqual(service(svc('srv-8', 'y', { type: 'something_new' })).fields.ServiceType, 'something_new', 'a word nothing is said of stands as it is');
+    assert.strictEqual(service({}), null); assert.strictEqual(service(null), null); const repoOf = repo => service(svc('srv-1', 'x', { repo })).fields.Repository;
     // an address that carries a token keeps nothing of it; one that is not a code host is not kept at all
-    assert.strictEqual(render.repoOf('https://x-access-token:ghs_secret@github.com/askmench/webapp.git'), 'askmench/webapp');
-    assert.strictEqual(render.repoOf('git@github.com:askmench/webapp.git'), 'askmench/webapp');
-    assert.strictEqual(render.repoOf('https://example.test/a/b'), undefined);
+    assert.strictEqual(repoOf('https://x-access-token:ghs_secret@github.com/askmench/webapp.git'), 'askmench/webapp');
+    assert.strictEqual(repoOf('git@github.com:askmench/webapp.git'), 'askmench/webapp');
+    assert.strictEqual(repoOf('https://example.test/a/b'), undefined);
   });
 
   await test('a line of a log loses the address of whoever asked, and a request is said by its method, path and status', () => {
@@ -65,8 +67,8 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 
   await test('a key is tried by how it looks before anything is asked', () => {
     const { A } = pretend();
-    assert.strictEqual(A.looksRight({ apiKey: KEY }), ''); assert.ok(/rnd_/.test(A.looksRight({ apiKey: 'sk-something-else-0000000000' }))); assert.ok(A.looksRight({ apiKey: '' }));
-    assert.strictEqual(A.keyed, true); assert.deepStrictEqual(A.asks, [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }]);
+    assert.strictEqual(A.looksRight({ pmsapikey: KEY }), ''); assert.strictEqual(A.looksRight({ pmsapikey: 'sk-something-else-0000000000' }), 'That does not look like a key of Render: one begins with rnd_'); assert.ok(A.looksRight({ pmsapikey: '' }));
+    assert.strictEqual(A.keyed, true); assert.deepStrictEqual(A.asks.map(a => [a.key, a.born]), [['pmsapikey', 'pmsapikey']]); assert.deepStrictEqual([A.born, A.hosts, A.before, A.pace], ['Render', ['api.render.com'], ['api.render.com'], { PMSServices: 30 }]);
   });
 
   await test('the account is the workspaces the key opens, known by the first of them', async () => {
@@ -77,8 +79,8 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
   await test('every service is read, a hundred at a time, and the one kind is services', async () => {
     const many = Array.from({ length: 130 }, (_, i) => svc('srv-' + i, 's' + i)), { A, client, sent } = pretend({ services: many });
     const got = await A.kinds[0].read(client);
-    assert.strictEqual(got.total, 130); assert.strictEqual(got.exact, true); assert.strictEqual(A.kinds[0].born, 'PMSServices'); assert.strictEqual(A.kinds[0].shape, render.service);
-    assert.strictEqual(sent.filter(s => s.path === '/services').length, 2); assert.ok(/cursor=c99/.test(sent.filter(s => s.path === '/services')[1].query));
+    assert.strictEqual(got.total, 130); assert.strictEqual(got.exact, true); assert.strictEqual(A.kinds[0].born, 'PMSServices'); assert.strictEqual(A.kinds.length, 1);
+    assert.deepStrictEqual(sent.filter(s => s.path === '/services').map(s => s.query), ['?includePreviews=false&limit=100', '?includePreviews=false&limit=100&cursor=srv-99', '?includePreviews=false&limit=100&cursor=srv-129'], 'until nothing more comes');
     assert.deepStrictEqual(A.sends, { PMSServices: true });
   });
 
@@ -135,13 +137,13 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
     const a = pretend({ fails: { 'POST /services/srv-1/restart': 'silent' } });
     await refused(() => a.act('restart').run(a.client, { id: 'srv-1' }), /Render did not answer/);
     assert.strictEqual(a.sent.filter(s => s.method === 'POST').length, 1);
-    const b = pretend({ fails: { 'GET /owners': () => { if (++n < 3) throw new Error('no answer'); return { status: 200, headers: { get: () => null }, text: async () => JSON.stringify([{ owner: { id: 'tea-1', name: 'First' } }]) }; } } });
+    const b = pretend({ fails: { 'GET /owners': () => { return ++n < 3 ? { status: 0, data: null } : { status: 200, headers: {}, data: [{ owner: { id: 'tea-1', name: 'First' } }] }; } } });
     assert.strictEqual((await b.A.account(b.client)).id, 'tea-1'); assert.strictEqual(n, 3);
   });
 
   await test('a key Render refuses is said in words, and the key is in nothing that is said', async () => {
-    const { A } = pretend(), wrong = A.open({ lane: 'w', token: 'rnd_wrongwrongwrongwrongwrong' });
-    const e = await refused(() => A.account(wrong), /did not accept this API key/); assert.strictEqual(e.kind, 'pair');
+    const { A } = pretend(), wrong = A.open({ lane: 'w', creds: { pmsapikey: 'rnd_wrongwrongwrongwrongwrong' } });
+    const e = await refused(() => A.account(wrong), /Render did not accept this key\. Open Account Settings, then API Keys/); assert.strictEqual(e.kind, 'pair');
     const echo = pretend({ fails: { 'GET /services/srv-1': { status: 400, body: { message: 'bad request for ' + KEY } } } });
     const said = await refused(() => echo.client.one('srv-1'), /Render answered 400/); assert.ok(!String(said.said).includes(KEY) && /bad request for …/.test(said.said));
   });
@@ -151,10 +153,10 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
     for (const a of A.acts) { assert.ok(a.key && a.kind === 'PMSServices' && Array.isArray(a.takes) && typeof a.run === 'function', a.key); assert.strictEqual(!!a.changes, typeof a.plan === 'function', a.key + ': a plan for a change, and for nothing else'); }
     assert.deepStrictEqual(A.acts.filter(a => a.changes).map(a => a.key), ['deploy', 'restart', 'rollback', 'cancel_deploy', 'suspend', 'resume']);
     assert.ok(!A.acts.some(a => /delete|create|scale|env|plan$/i.test(a.key) && a.changes), 'nothing makes, deletes or resizes, and no variable is written');
-    assert.ok(!Object.keys(A.open({ lane: 'x', token: KEY })).some(k => /delete|create|scale|update|patch/i.test(k)));
+    assert.ok(!Object.keys(A.open({ lane: 'x', creds: { pmsapikey: KEY } })).some(k => /delete|create|scale|update|patch/i.test(k)));
   });
 
-  await test('a domain is added to a service, looked at, and taken off again (Domains, 22 December 2026)', async () => {
+  await test('a domain is added to a service, looked at, and taken off again', async () => {
     const { client, sent } = pretend();
     assert.strictEqual(await client.oneDomain('srv-1', 'mybrand.com'), null, 'one that is not there is no fault');
     assert.deepStrictEqual((await client.addDomain('srv-1', 'mybrand.com')).map(d => [d.name, d.root, d.verified, d.goesTo]), [['mybrand.com', true, false, ''], ['www.mybrand.com', false, false, 'mybrand.com']]);

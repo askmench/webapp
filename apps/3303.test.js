@@ -1,8 +1,9 @@
 // Tests for apps/3303.js: the sign-in, what is read, and how a commit is proposed and made. Run: node apps/3303.test.js
+// How GitHub is asked is said by an intent on Mench: apps/3900164.said.test.json holds it, as it was on the day it was written.
 'use strict';
 const assert = require('assert');
 const crypto = require('crypto');
-const github = require('./3303');
+const github = require('./3303'), Said = require('./3900164.said');
 const { PmsError } = require('./43017');
 
 let passed = 0;
@@ -10,25 +11,26 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 const refused = async (work, like) => { try { await work(); } catch (e) { assert.ok(e instanceof PmsError, 'refused in words, not with a fault: ' + e.message); assert.ok(like.test(e.message), e.message); return e; } assert.fail('it was not refused'); };
 
 const b64 = s => Buffer.from(s, 'utf8').toString('base64'), hex = n => String(n).padStart(40, '0');
-const CLIENT = { clientId: 'Ov23liABCDEFGHIJKLMN', clientSecret: '0123456789abcdef0123456789abcdef01234567' };
+const CLIENT = { clientid: 'Ov23liABCDEFGHIJKLMN', clientsecret: '0123456789abcdef0123456789abcdef01234567' };
+const said = Said.read(require('./3900164.said.test.json').GitHub, n => ({ id: n.length, born: n.toLowerCase() }));
 // A pretend GitHub: one repository that may be written to, one that is archived, one that is read only; and what it was sent.
 function pretend({ expires = false } = {}) {
   const state = { files: { 'README.md': 'Mench\n=====\n', 'web/app.js': "const greeting = 'Hello';\nconsole.log(greeting);\nconsole.log(greeting);\n", 'logo.png': '\u0000PNG' }, branches: { main: hex(1) }, sent: [], n: 10, tokens: 0, commit: null, refused: 0 };
   const blobs = new Map(), blobSha = c => { const h = crypto.createHash('sha1').update(c).digest('hex'); blobs.set(h, c); return h; };
-  const j = (x, status = 200, headers = {}) => ({ status, ok: status < 300, headers: { get: k => headers[k.toLowerCase()] ?? null }, text: async () => JSON.stringify(x), json: async () => x });
+  const j = (data, status = 200, headers = {}) => ({ status, data, headers });
   const repo = (id, full, more = {}) => ({ id, full_name: full, private: false, description: 'A repository', language: 'JavaScript', default_branch: 'main', html_url: 'https://github.com/' + full, archived: false, pushed_at: '2026-12-10T05:43:00Z', created_at: '2025-01-01T00:00:00Z', permissions: { push: true }, ...more });
-  const fetch = async (url, o = {}) => {
-    const u = new URL(url), p = u.pathname, body = o.body ? (String(o.headers['content-type']).includes('json') ? JSON.parse(o.body) : Object.fromEntries(new URLSearchParams(o.body))) : null;
-    state.sent.push({ method: o.method, path: p, query: u.search, body, auth: o.headers.authorization });
+  const call = async (url, o = {}) => {
+    const u = new URL(url), p = u.pathname, body = o.form ? { ...o.form } : o.body || null;
+    state.sent.push({ method: o.method, path: p, query: u.search, body, auth: (o.headers || {}).authorization, host: u.host });
     if (p === '/login/oauth/access_token') {
-      if (body.client_secret !== CLIENT.clientSecret) return j({ error: 'incorrect_client_credentials' });
+      if (body.client_secret !== CLIENT.clientsecret) return j({ error: 'incorrect_client_credentials' });
       if (body.grant_type === 'refresh_token') return body.refresh_token === 'ghr_1' ? j({ access_token: 'ghu_' + (++state.tokens), expires_in: 28800, refresh_token: 'ghr_1' }) : j({ error: 'bad_refresh_token' });
       return body.code === 'good' ? j({ access_token: 'gho_' + (++state.tokens), token_type: 'bearer', scope: 'repo', ...(expires ? { expires_in: 28800, refresh_token: 'ghr_1' } : {}) }) : j({ error: 'bad_verification_code' });
     }
     if (o.headers.authorization === 'Bearer stale' && state.refused++ < 5) return j({ message: 'Bad credentials' }, 401);
     if (!/^Bearer (gho_|ghu_|fresh)/.test(o.headers.authorization || '')) return j({ message: 'Bad credentials' }, 401);
     if (p === '/user') return j({ id: 4242, login: 'shervin', name: 'Shervin Enayati' });
-    if (p === '/user/repos') return j(u.searchParams.get('page') === '1' ? [repo(99, 'askmench/webapp'), repo(100, 'askmench/old', { archived: true }), repo(101, 'other/lib', { permissions: { push: false } }), { id: 5, full_name: 'not a name' }] : []);
+    if (p === '/user/repos') return u.searchParams.get('page') !== '2' ? j([repo(99, 'askmench/webapp'), repo(100, 'askmench/old', { archived: true })], 200, { link: '<https://api.github.com/user/repos?per_page=100&sort=pushed&page=2>; rel="next", <https://api.github.com/user/repos?per_page=100&sort=pushed&page=2>; rel="last"' }) : j([repo(101, 'other/lib', { permissions: { push: false } }), { id: 5, full_name: 'not a name' }]);
     if (p === '/search/code') return j({ total_count: 1, items: [{ path: 'web/app.js', text_matches: [{ fragment: "const greeting = 'Hello';" }] }] });
     const m = /^\/repos\/askmench\/webapp(\/.*)?$/.exec(p); if (!m) return j({ message: 'Not Found' }, 404);
     const rest = m[1] || ''; let x;
@@ -45,15 +47,15 @@ function pretend({ expires = false } = {}) {
     if (rest === '/pulls/7/merge') return j({ merged: true, sha: hex(++state.n) });
     return j({ message: 'Not Found' }, 404);
   };
-  const A = github({ fetch, base: 'http://gh.test', tokenUrl: 'http://gh.test/login/oauth/access_token', authUrl: 'http://gh.test/login/oauth/authorize', gap: 0, sleep: async () => {} });
-  return { A, state, client: A.open({ lane: 'conn:1', token: 'gho_first' }), act: k => A.acts.find(a => a.key === k), wrote: () => state.sent.filter(s => s.method !== 'GET' && s.path !== '/login/oauth/access_token') };
+  const A = github.on(Said.adapter(said, { born: 'github', name: 'GitHub' }, { call, gap: 0, sleep: async () => {} }));
+  return { A, state, client: A.open({ lane: 'conn:1', token: 'gho_first', creds: CLIENT }), act: k => A.acts.find(a => a.key === k), wrote: () => state.sent.filter(s => s.method !== 'GET' && s.path !== '/login/oauth/access_token') };
 }
 
 (async () => {
   await test('a repository becomes the one shape, and a path or a branch is taken only when it is one', () => {
-    const r = github.repository({ id: 99, full_name: 'askmench/webapp', private: true, description: ' Mench ', language: 'JavaScript', default_branch: 'main', html_url: 'https://github.com/askmench/webapp', archived: false, pushed_at: '2026-12-10T05:43:00Z', created_at: '2025-01-01T00:00:00Z' });
-    assert.deepStrictEqual(r, { id: '99', at: { full: 'askmench/webapp' }, name: 'askmench/webapp', fields: { Title: 'askmench/webapp', About: 'Mench', Visibility: 'Private', CodeLanguage: 'JavaScript', Branch: 'main', WebAddress: 'https://github.com/askmench/webapp', Active: 'Yes', PushedAt: '2026-12-10T05:43:00.000Z', CreatedAt: '2025-01-01T00:00:00.000Z' }, options: {}, links: {} });
-    assert.strictEqual(github.repository({ id: 1, full_name: 'no/slash/here' }), null); assert.strictEqual(github.repository({ id: 1, full_name: 'a/b', archived: true }).fields.Active, 'No');
+    assert.deepStrictEqual(said.wrong, []); const { A } = pretend(), shape = A.kinds[0].shape, r = shape({ id: 99, full_name: 'askmench/webapp', private: true, description: ' Mench ', language: 'JavaScript', default_branch: 'main', html_url: 'https://github.com/askmench/webapp', archived: false, pushed_at: '2026-12-10T05:43:00Z', created_at: '2025-01-01T00:00:00Z' });
+    assert.deepStrictEqual(r, { id: '99', name: 'askmench/webapp', fields: { Title: 'askmench/webapp', About: 'Mench', Visibility: 'Private', CodeLanguage: 'JavaScript', Branch: 'main', WebAddress: 'https://github.com/askmench/webapp', Active: 'Yes', PushedAt: '2026-12-10T05:43:00.000Z', CreatedAt: '2025-01-01T00:00:00.000Z' }, options: {}, links: {} });
+    assert.strictEqual(shape({ id: 1, full_name: 'no/slash/here' }), null); for (const no of ['archived', 'disabled']) assert.strictEqual(shape({ id: 1, full_name: 'a/b', archived: false, [no]: true }).fields.Active, 'No');
     for (const bad of ['', '../x', 'a/../b', 'a/./b', '.git/config', 'a\\b', 'a/', 'a\nb', 'x'.repeat(301)]) assert.strictEqual(github.pathOf(bad), '', JSON.stringify(bad));
     assert.strictEqual(github.pathOf('/web/app.js'), 'web/app.js'); assert.strictEqual(github.pathOf('.github/workflows/ci.yml'), '.github/workflows/ci.yml');
     for (const bad of ['', 'a..b', 'a b', '-x', 'x.lock', 'a//b', 'a/', 'x@{1}']) assert.strictEqual(github.branchOf(bad), '', JSON.stringify(bad));
@@ -72,17 +74,17 @@ function pretend({ expires = false } = {}) {
 
   await test('the sign-in: where the member is sent, and the code exchanged for a token that is kept', async () => {
     const { A, state } = pretend();
-    const at = new URL(A.signin.url(CLIENT, 'https://mench.com/api/pms/oauth', 'STATE', 'shervin'));
-    assert.strictEqual(at.origin + at.pathname, 'http://gh.test/login/oauth/authorize');
-    assert.deepStrictEqual(Object.fromEntries(at.searchParams), { client_id: CLIENT.clientId, redirect_uri: 'https://mench.com/api/pms/oauth', scope: 'repo offline_access', state: 'STATE', allow_signup: 'false', login: 'shervin' });
-    assert.ok(!at.toString().includes(CLIENT.clientSecret), 'the secret is never part of an address');
+    const at = new URL(A.signin.url(CLIENT, 'https://mench.com/api/pms/oauth', 'STATE'));
+    assert.strictEqual(at.origin + at.pathname, 'https://github.com/login/oauth/authorize');
+    assert.deepStrictEqual(Object.fromEntries(at.searchParams), { client_id: CLIENT.clientid, redirect_uri: 'https://mench.com/api/pms/oauth', scope: 'repo offline_access', state: 'STATE', allow_signup: 'false', response_type: 'code' });
+    assert.ok(!at.toString().includes(CLIENT.clientsecret), 'the secret is never part of an address');
     const t = await A.signin.exchange(CLIENT, 'good', 'https://mench.com/api/pms/oauth');
-    assert.strictEqual(t.token, 'gho_1'); assert.strictEqual(t.refresh, ''); assert.ok(t.until > Date.now() + 3000 * 86400000, 'a token that does not run out is kept');
+    assert.strictEqual(t.token, 'gho_1'); assert.strictEqual(t.refresh, undefined); assert.ok(t.until > Date.now() + 3000 * 86400000, 'a token that does not run out is kept');
     assert.strictEqual(A.signin.lasts, true);
-    assert.deepStrictEqual(state.sent[0].body, { client_id: CLIENT.clientId, client_secret: CLIENT.clientSecret, code: 'good', redirect_uri: 'https://mench.com/api/pms/oauth' });
+    assert.deepStrictEqual(state.sent[0].body, { client_id: CLIENT.clientid, client_secret: CLIENT.clientsecret, grant_type: 'authorization_code', code: 'good', redirect_uri: 'https://mench.com/api/pms/oauth' });
     await refused(() => A.signin.exchange(CLIENT, 'bad', 'x'), /no longer takes this sign-in/);
-    await refused(() => A.signin.exchange({ ...CLIENT, clientSecret: 'wrongwrongwrongwrongwrong' }, 'good', 'x'), /did not accept this client ID and secret/);
-    assert.strictEqual(A.looksRight(CLIENT), ''); assert.ok(A.looksRight({ clientId: 'x', clientSecret: CLIENT.clientSecret })); assert.ok(A.looksRight({ clientId: CLIENT.clientId, clientSecret: 'short' }));
+    await refused(() => A.signin.exchange({ ...CLIENT, clientsecret: 'wrongwrongwrongwrongwrong' }, 'good', 'x'), /did not accept this client ID and secret/);
+    assert.strictEqual(A.looksRight(CLIENT), ''); assert.ok(A.looksRight({ clientid: 'x', clientsecret: CLIENT.clientsecret })); assert.ok(A.looksRight({ clientid: CLIENT.clientid, clientsecret: 'short' }));
   });
 
   await test('a token that runs out is renewed with the one kept for it, and without one the member signs in again', async () => {
@@ -98,15 +100,15 @@ function pretend({ expires = false } = {}) {
     const { A } = pretend(); let asked = 0;
     const c = A.open({ lane: 'conn:2', token: 'stale', renew: async () => { asked++; return 'fresh'; } });
     assert.strictEqual((await A.account(c)).id, '4242'); assert.strictEqual(asked, 1);
-    const never = A.open({ lane: 'conn:3', token: 'stale', renew: async () => { throw new PmsError('no'); } });
-    await refused(() => A.account(never), /Sign in at GitHub again/);
+    const never = A.open({ lane: 'conn:3', token: 'stale' });
+    await refused(() => A.account(never), /no longer takes this sign-in/);
   });
 
   await test('the account is the login, and the one kind is the repositories it reaches', async () => {
-    const { A, client } = pretend();
-    assert.deepStrictEqual(await A.account(client), { id: '4242', name: 'Shervin Enayati (shervin)', raw: { login: 'shervin' } });
+    const { A, client, state } = pretend();
+    assert.deepStrictEqual(await A.account(client), { id: '4242', name: 'shervin', raw: { id: '4242', name: 'shervin' } });
     const got = await A.kinds[0].read(client);
-    assert.strictEqual(got.total, 3, 'one that is not a repository is left out'); assert.strictEqual(A.kinds[0].born, 'PMSRepositories'); assert.deepStrictEqual(A.sends, { PMSRepositories: true });
+    assert.strictEqual(got.total, 3, 'one that is not a repository is left out'); assert.deepStrictEqual(state.sent.filter(s => s.path === '/user/repos').map(s => [s.host, s.query]), [['api.github.com', '?per_page=100&sort=pushed'], ['api.github.com', '?per_page=100&sort=pushed&page=2']], 'a page after the other, as GitHub says where the next one is'); assert.strictEqual(A.kinds[0].born, 'PMSRepositories'); assert.deepStrictEqual(A.sends, { PMSRepositories: true });
     assert.deepStrictEqual(await A.holds(client), ['askmench/webapp (public, JavaScript, default branch main)', 'askmench/old (public, JavaScript, default branch main, archived)', 'other/lib (public, JavaScript, default branch main, read only)']);
   });
 
@@ -180,11 +182,21 @@ function pretend({ expires = false } = {}) {
   await test('a pull request is opened between two branches, and merged only while it is open and not a draft', async () => {
     const { client, act } = pretend();
     await refused(() => act('open_pull_request').plan(client, { repository: 'askmench/webapp', from: 'main', into: 'main', title: 'x' }), /which branch holds the changes/);
-    await refused(() => act('open_pull_request').plan(client, { repository: 'askmench/webapp', from: 'nowhere', title: 'x' }), /GitHub answered 404/);
+    await refused(() => act('open_pull_request').plan(client, { repository: 'askmench/webapp', from: 'nowhere', title: 'x' }), /GitHub does not have that/);
     const m = await act('merge_pull_request').plan(client, { repository: 'askmench/webapp', number: 7, method: 'squash' });
     assert.deepStrictEqual([m.says, m.with], ['Merge pull request #7 of askmench/webapp into main: Greeting', { full: 'askmench/webapp', number: 7, method: 'squash', sha: hex(5) }]);
     assert.deepStrictEqual(await act('merge_pull_request').run(client, m.with), { said: 'GitHub merged pull request #7 of askmench/webapp' });
     await refused(() => act('merge_pull_request').plan(client, { repository: 'askmench/webapp', number: 8 }), /is a draft/);
+  });
+
+  await test('what GitHub does not let a sign-in do is told apart from a sign-in it no longer takes, and it is not waited for long', async () => {
+    const at = answers => { const sent = []; let t = 1800000000000; const A = github.on(Said.adapter(said, { born: 'github', name: 'GitHub' }, { gap: 0, sleep: async ms => { t += Math.max(1, ms); }, now: () => t, call: async (url, o) => { const p = new URL(url).pathname; sent.push(o.method + ' ' + p); return p === '/user' ? { status: 200, data: { id: 1, login: 'x' }, headers: {} } : answers(p, sent.length); } })); return { sent, client: A.open({ lane: 'l', token: 't', creds: CLIENT }) }; };
+    const no = at(() => ({ status: 403, data: { message: 'Resource not accessible by integration' }, headers: {} })), e = await refused(() => no.client.one('a/b'), /GitHub does not let this connection do that/);
+    assert.deepStrictEqual([e.kind, e.status, e.said, no.sent], ['refused', 403, 'Resource not accessible by integration', ['GET /repos/a/b', 'GET /user']], 'its account is asked for once, to be sure that the sign-in stands');
+    const soon = at((p, n) => (n < 2 ? { status: 403, data: { message: 'You have exceeded a secondary rate limit' }, headers: { 'retry-after': '30' } } : { status: 200, data: { id: 7 }, headers: {} })); assert.strictEqual((await soon.client.one('a/b')).id, 7, 'half a minute is waited for');
+    const late = at(() => ({ status: 403, data: { message: 'API rate limit exceeded' }, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800001800' } })); assert.strictEqual((await refused(() => late.client.one('a/b'), /asked too often/)).kind, 'busy'); assert.strictEqual(late.sent.length, 1, 'half an hour is not');
+    const write = at(() => ({ status: 429, data: {}, headers: {} })); await refused(() => write.client.call('POST', '/repos/a/b/pulls', {}), /asked too often/); assert.strictEqual(write.sent.length, 1, 'what changes something is not sent again by itself');
+    const clash = at(() => ({ status: 422, data: { message: 'Validation Failed' }, headers: {} })), c = await refused(() => clash.client.call('POST', '/repos/a/b/pulls', {}), /GitHub answered 422/); assert.deepStrictEqual([c.kind, c.said, Object.keys(c).includes('data')], ['refused', 'Validation Failed', false]);
   });
 
   await test('every action says what it is for, and one that changes something can only be planned and then run', () => {

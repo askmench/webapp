@@ -1,7 +1,7 @@
 // node apps/3904406.codecheck.test.js: what a run of a loop that references @CodeCheck does with the code
 'use strict';
 const assert = require('assert'), crypto = require('crypto'), test = require('node:test');
-const check = require('./3904406.codecheck'), github = require('./3303'), pub = require('../publish');
+const check = require('./3904406.codecheck'), github = require('./3303'), Said = require('./3900164.said'), pub = require('../publish');
 require('../skills').stub();
 const { codeOf, cut, sum, answerOf, wrongIn, apply, mayChange, guards } = check;
 
@@ -10,12 +10,12 @@ const hex = n => String(n).padStart(40, '0'), NOW = Date.parse('2026-12-25T22:00
 function pretend(files) {
   const state = { branches: { main: hex(1) }, pulls: [], commits: [], sent: [], n: 10 }, blobs = new Map(), held = new Map([[hex(1), files]]);      // held: a commit or a tree → its files
   const sha = words => { const h = crypto.createHash('sha1').update(words).digest('hex'); blobs.set(h, words); return h; };
-  const j = (x, status = 200) => ({ status, ok: status < 300, headers: { get: () => null }, text: async () => JSON.stringify(x), json: async () => x });
-  state.fetch = async (url, o = {}) => {
-    const u = new URL(url), rest = u.pathname.replace('/repos/askmench/webapp', ''), body = o.body ? JSON.parse(o.body) : null;
+  const j = (data, status = 200) => ({ status, data, headers: {} });
+  state.call = async (url, o = {}) => {
+    const u = new URL(url), rest = u.pathname.replace('/repos/askmench/webapp', ''), body = o.body || null;
     state.sent.push({ method: o.method, path: u.pathname, body });
     let x;
-    if (u.pathname === '/user/repos') return j(u.searchParams.get('page') === '1' ? [{ id: 99, full_name: 'askmench/webapp', default_branch: 'main' }] : []);
+    if (u.pathname === '/user/repos') return j([{ id: 99, full_name: 'askmench/webapp', default_branch: 'main' }]);
     if (rest === '/pulls' && o.method === 'GET') return j(state.pulls.filter(p => p.state !== 'closed'));
     if ((x = /^\/compare\/main\.\.\.(.+)$/.exec(rest))) { const all = []; for (let c = state.commits.find(y => y.sha === state.branches[x[1]]); c; c = state.commits.find(y => y.sha === c.parent)) all.unshift({ sha: c.sha, commit: { message: c.message } }); return j({ commits: all }); }
     if ((x = /^\/pulls\/(\d+)$/.exec(rest)) && o.method === 'GET') return j(state.pulls.find(p => p.number === Number(x[1])));
@@ -45,7 +45,7 @@ function pretend(files) {
 // A loop's run over that stand-in, with a model that answers each part with what `answers` says of it, and a second look with what `looks` does. `read`: what stands on the list of what was read,
 // [file, what the part adds up to, minutes ago]; `line`: how many the loop says a run reads; `live`: it says that its changes go live by themselves; `way`: what is on its way
 function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }) } = {}) {
-  const gh = pretend(files), asked = [], wrote = [], gone = [], adapter = github({ fetch: gh.fetch, gap: 0, sleep: async () => {} });
+  const gh = pretend(files), asked = [], wrote = [], gone = [], said = Said.read(require('./3900164.said.test.json').GitHub, n => ({ id: n.length, born: n.toLowerCase() })), adapter = github.on(Said.adapter(said, { born: 'github', name: 'GitHub' }, { call: gh.call, gap: 0, sleep: async () => {} }));
   const q = async (sql, args) => /^SELECT mench\.append\(\$1, \$2, \$3/.test(sql) ? (wrote.push(Object.fromEntries([...sql.matchAll(/p_(\w+) => \$(\d+)/g)].map(m => [m[1], args[m[2] - 1]]))), [{ id: 900 + wrote.length }]) : /^SELECT mench\.append\(/.test(sql) ? (gone.push(args[2]), [{ id: 1 }])
     : /^SELECT l\.id, l\.num, l\.value, c\.time/.test(sql) ? read.map(([value, num, ago = 9999], i) => ({ id: 10 + i, num: String(num), value, time: new Date(NOW - ago * 60000).toISOString() })) : /^SELECT l\.id, l\.intent_out, l\.num/.test(sql) ? way
     : /^SELECT id FROM mench\.active_links/.test(sql) ? (live ? [{ id: 1 }] : []) : /^SELECT value FROM mench\.active_links/.test(sql) ? (line ? [{ value: line }] : []) : /SELECT u\.handle/.test(sql) ? [{ handle: 'CodeCheck' }, { handle: 'Claude' }] : /SELECT handle FROM/.test(sql) ? [{ handle: 'CodeCheck' }] : [];
@@ -221,7 +221,7 @@ test('where none of them passes, where somebody closed it and where the loop no 
 
 test('what went live is taken back where the live code fails its tests since, file by file as it was, and never over what somebody changed after it', async () => {
   const was = FILES(), is = { ...was, 'a.js': 'broken', 'new.test.js': 'x' }; delete is['b.js'];
-  const live = (runs, before = [], today = is) => { const t = setUp(was, () => nothing, { live: true }); t.gh.merges = is; t.gh.pulls.push({ number: 7 }); return t.gh.fetch('https://api.github.com/repos/askmench/webapp/pulls/7/merge', { method: 'PUT', body: '{}' }).then(() => { t.gh.at = new Date(NOW - 1200000).toISOString(); t.gh.runs = { [hex(500)]: runs, [hex(1)]: before }; if (today !== is) t.gh.push({ ...is, ...today }); t.gh.sent.length = 0; return t; }); };
+  const live = (runs, before = [], today = is) => { const t = setUp(was, () => nothing, { live: true }); t.gh.merges = is; t.gh.pulls.push({ number: 7 }); return t.gh.call('https://api.github.com/repos/askmench/webapp/pulls/7/merge', { method: 'PUT', body: {} }).then(() => { t.gh.at = new Date(NOW - 1200000).toISOString(); t.gh.runs = { [hex(500)]: runs, [hex(1)]: before }; if (today !== is) t.gh.push({ ...is, ...today }); t.gh.sent.length = 0; return t; }); };
   const run = (name, conclusion, status = 'completed') => ({ name, conclusion, status });
   let t = await live([run('tests', 'success'), run('proof', null, 'in_progress')]); assert.strictEqual(await t.settle(hex(500)), null); assert.deepStrictEqual(t.gone, [], 'GitHub is not done');
   t = await live([run('tests', 'success'), run('proof', 'success')]); assert.strictEqual(await t.settle(hex(500)), null); assert.deepStrictEqual(t.gone, [77], 'all is well, and nothing waits');

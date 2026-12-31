@@ -1823,11 +1823,11 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form
     // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a
     // member asks reads and proposes changes through (apps/5700030.js, apps/3303.js) a payment account: what Genie Billing
     // charges its clients through (apps/20326.js, apps/5733853.js)
-    require('./apps/20326')({ base: standIn('PMS_BASE_STRIPE') }),
+    require('./apps/20326'),
     // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js)
     require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL'), sandbox: standIn('PMS_BASE_PAYPAL_SANDBOX') }),
     require('./apps/7964246')({ base: standIn('PMS_BASE_SAID') }),      // Claude Code, which writes down how an app is asked that somebody connects first (apps/7964246.js, apps/3900164.builds.js)
-    require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
+    require('./apps/5700030'), require('./apps/3303'),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the
     // connection (apps/5707023.js)
     mcpServer,
