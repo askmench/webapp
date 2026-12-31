@@ -139,23 +139,24 @@ FL|hoa-old|718.110;720.306||In a condominium a new limit binds only who agreed t
 FL|lost-cap|509.111|$1,000 for what is in the safe, and $500 for the rest|
 FL|traf-both|509.096||
 FL|other-rule|509.201||Post the rates of the home inside it in Florida~A place that rents to transient guests shows its rates in each unit, and may not ask for more.
-HI|lic-tax|237D-4||A certificate of registration for the transient accommodations tax, before anything is let.
-HI|city-ban|46-4||Counties may also end short stays in homes where they were allowed before.
-HI|num-host|237D-4||The tax number, on every advertisement.
-HI|tax-both|237D-2;237-13|4% general excise tax and 11% transient accommodations tax|
-HI|long-days|237D-1|180 days in a row or more|
-HI|ten-out|521-7||
-HI|eject-inn|486K-8||
-HI|skip-crime|708-830||
-HI|fair-wide|489-3||
-HI|animal-fine|347-2.6||
-HI|cam-crime|711-1110.9||
-HI|leak-soon|487N-2||
-HI|rec-one|803-42||
-HI|mgr-estate|467-1;467-7||
-HI|work-abc|383-6||
-HI|comp-one|386-121||
-HI|lost-cap|486K-4;486K-5|?|
+HI|lic-tax|237D-4||A certificate of registration for the transient accommodations tax, before anything is let: $5 once for up to five units, $15 for more. It hangs in the home, with the name, phone number and email address of a local contact. {read=2026-12-31}
+HI|city-ban|46-4||Counties may also end short stays, of less than 180 days, in homes where they were allowed before. {read=2026-12-31}
+HI|num-host|237D-4||The number of the tax registration, or a link to it, on every advertisement. The fine starts at $500 a day. {read=2026-12-31}
+HI|tax-both|237D-2;237-13|4% general excise tax and 11% transient accommodations tax|The 11% are set until the end of 2030. {read=2026-12-31} {change=2031-01-01 the transient accommodations tax falls to 10%}
+HI|long-days|237D-1|180 days in a row or more|{read=2026-12-31}
+HI|ten-out|521-7||The act leaves out day-to-day stays in a hotel or a motel. It does not name homes let for a holiday. {read=2026-12-31}
+HI|eject-inn|486K-8||A guest who stays past the agreed day without written approval counts as a trespasser. {read=2026-12-31}
+HI|skip-crime|708-830||{read=2026-12-31}
+HI|fair-wide|489-3||{read=2026-12-31}
+HI|animal-fine|347-2.6||The fine is $100 to $250 the first time, and at least $500 each time after that. {read=2026-12-31}
+HI|cam-crime|711-1110.9||{read=2026-12-31}
+HI|leak-soon|487N-2||{read=2026-12-31}
+HI|rec-one|803-42||{read=2026-12-31}
+HI|mgr-estate|467-1;467-7||{read=2026-12-31}
+HI|work-abc|383-6||{read=2026-12-31}
+HI|comp-one|386-121||{read=2026-12-31}
+HI|lost-cap|486K-4;486K-5|$500 for what was handed over for the safe|A notice in the room says that there is a safe, and the receipt says the limit. Where the loss is your own fault, the limit falls. {read=2026-12-31}
+HI|ctax-cap|46-20.7;237D-2.5|3% at the most|Each county decides for itself, and it comes on top of both taxes of the state. {read=2026-12-31}
 IL|lic-tax|35 ILCS 145/6||
 IL|city-ban|65 ILCS 5/11-13-1||
 IL|tax-lodging|35 ILCS 145/3|5.64%|It is 6% of 94% of what the guest pays.

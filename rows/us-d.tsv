@@ -124,23 +124,23 @@ NY|comp-one|WKC 3;WKC 50||
 NY|sub-ask|RPP 226-B||
 NY|lost-cap|GBS 200;GBS 201|$1,500 for what is in the safe, and $500 for the rest|
 NY|traf-both|GBS 205;GBS 206-F||
-OH|lic-local|713.07||The state itself licenses only a place with more than five sleeping rooms.
+OH|lic-local|713.07||The state itself licenses only a place with more than five sleeping rooms. {read=2026-12-31}
 OH|other-rule|3731.03;3731.01||Get the hotel licence of the state in Ohio from six sleeping rooms up~A place with more than five sleeping rooms, let to travellers for 30 days or less, is a transient hotel. The state fire marshal licenses it, and the licence ends on 31 December of each year. A home with five sleeping rooms or fewer needs none from the state.
-OH|city-ban|713.07||
+OH|city-ban|713.07||{read=2026-12-31}
 OH|tax-sales|5739.01;5739.02|5.75%|!Charge the sales tax of 5.75% on a short stay in Ohio only where you let five rooms or more~The tax is on lodging in a hotel, and a hotel in this law has five rooms or more for guests, in one building or in several. Below that the state taxes no stay. Where it is due, the county’s sales tax comes on top.
 OH|ctax-cap|5739.09;5739.091;5739.08|3%|A city or a township may add one too, and some counties go higher. For this tax they may count a home with fewer than five rooms as a hotel: ask yours whether it does.
 OH|long-days|5739.01|30 days in a row or more|
-OH|ten-out|5321.01||
-OH|skip-crime|2913.41||
-OH|fair-base|4112.02||
-OH|animal-right|955.43||
-OH|cam-crime|2907.08||
-OH|leak-days|1349.19|45 days|
-OH|rec-one|2933.52||
+OH|ten-out|5321.01||Tourist homes, hotels, motels and similar places are left out where the stay is plainly a short one. {read=2026-12-31}
+OH|skip-crime|2913.41||To get the room by deception, or to take it knowing that one cannot pay for it, is taken as proof of the intent. {read=2026-12-31}
+OH|fair-base|4112.02||Age, disability and military status count as well. {read=2026-12-31}
+OH|animal-right|955.43||To turn the dog away or to charge for it is a misdemeanour. {read=2026-12-31}
+OH|cam-crime|2907.08||{read=2026-12-31}
+OH|leak-days|1349.19|45 days|It counts as a breach where the data may really be used for fraud or in somebody’s name. {read=2026-12-31}
+OH|rec-one|2933.52||{read=2026-12-31}
 OH|mgr-estate|4735.01||It speaks of renting or managing buildings for their owners to the public as tenants. Whether that takes in homes let to guests, ask the Division of Real Estate.
-OH|trust-yes|4735.18||
-OH|work-ctrl|4141.01||
-OH|comp-one|4123.35;4123.01||
+OH|trust-yes|4735.18||A broker who manages homes for others keeps one account for rents and deposits alone. {read=2026-12-31}
+OH|work-ctrl|4141.01||{read=2026-12-31}
+OH|comp-one|4123.01;4123.35||{read=2026-12-31}
 OH|lost-cap|4721.01;4721.02|$500 for what was handed over for the safe|More can be agreed in writing. It holds where there is a safe, the doors lock, and the section hangs where guests see it.
 OK|lic-lodging|63 § 1-1201||
 OK|city-ban|11 § 43-101||
