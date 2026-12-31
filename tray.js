@@ -164,7 +164,16 @@ module.exports = {
     { handle: 'InEveryAnswer', name: 'In Every Answer', cover: 'far fa-infinity', under: [['AISettingsMenus', 11]], bio: '{A skill} that references this may be used by {an AI model} in every answer that its {member} alone reads, whichever app is asked about.' },
     // a loop that starts when something happens (apps/3904406.happens.js)
     { handle: 'LoopWhenSomethingHappens', name: 'When something happens', cover: 'far fa-bolt', under: [['LoopTimes', 6]], bio: 'Each time that happens, whatever is chosen beside it, such as a {message} of {a guest}.' },
-    { handle: 'TimesALoopIsStartedInAnHour', name: 'Times {a Loop} Is Started in an Hour', cover: 'far fa-bolt', under: [['LoopLimits', 42, '25']], bio: 'How often what happens may start one {loop} within an hour. Once more and it is paused, and whoever wrote it is told: to resume it is their yes.' }
+    { handle: 'TimesALoopIsStartedInAnHour', name: 'Times {a Loop} Is Started in an Hour', cover: 'far fa-bolt', under: [['LoopLimits', 42, '25']], bio: 'How often what happens may start one {loop} within an hour. Once more and it is paused, and whoever wrote it is told: to resume it is their yes.' },
+    // the email of somebody's day (apps/3904406.day.js)
+    { handle: 'YourDay', name: 'Your Day by Email', cover: 'far fa-envelope', under: [['Loops', 10]], bio: 'Reference @YourDay in {a loop}: each run emails whoever wrote it, and nobody else, what waits for them and what is new to them. It asks no {AI model}, so it costs nothing, and where there is nothing to say no email comes. What it says, and in which order, is the list @YourDaySays.' },
+    { handle: 'YourDaySays', name: 'What Your Day by Email Says', cover: 'far fa-list', under: [['LoopsMenus', 2]], bio: 'The parts of that email, from the top. Sort them, rename them or take one out, and the next email follows.' },
+    { handle: 'YourDayWaits', name: 'Waits for your yes', cover: 'far fa-circle-check', under: [['YourDaySays', 1]], bio: 'How much waits for your word, as At Work counts it.' },
+    { handle: 'YourDayMessages', name: 'Nobody has answered yet', cover: 'far fa-comments', under: [['YourDaySays', 2]], bio: 'The {conversations} with people that are pending, those that have waited longest first. What {an AI model} or an app said is left out.' },
+    { handle: 'YourDayTasks', name: 'Your {tasks}', cover: 'far fa-list-check', named: 'tasks', under: [['YourDaySays', 3]], bio: 'What was given to you and is late, or due today.' },
+    { handle: 'YourDayHomes', name: 'Your homes today', cover: 'far fa-house', under: [['YourDaySays', 4]], bio: 'How many {guests} arrive and leave at the {listings} you look after, and what needs somebody there.' },
+    { handle: 'YourDayNews', name: 'New from whom you follow', cover: 'far fa-sparkles', under: [['YourDaySays', 5]], bio: 'What those you follow wrote since the email before.' },
+    { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' }
   ],
   /** @type {any[][]} */ links: [
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
@@ -381,6 +390,8 @@ module.exports = {
     { intent: 'LetWorkRunByItself', was: '0 9 * * * is every day at nine.', now: '0 9 * * * is every day at nine. Reference what happens in place of a time, such as @WhenAGuestWrites, and it runs each time that does.' },
     { intent: 'WriteALoopFromPlainWords', by: '', was: 'an intent that an AI model is asked anew at set times, by itself.', now: 'an {intent} that {an AI model} is asked anew at set times, or whenever something happens, by itself.' },
     { intent: 'WriteALoopFromPlainWords', by: '', was: 'unless they ask for that.\n4. Write in the language', now: 'unless they ask for that. Leave it empty where it is to run when something happens.\n4. "starts": the number of what starts it, where they want it done whenever that happens and not at set times. One of these, or empty:\n{{each groups}}\n{{n}}. {{name}}: {{about}}\n{{end}}\n5. Write in the language' },
+    // the email of somebody's day (apps/3904406.day.js)
+    { intent: 'ChooseWhatMenchEmailsYou', was: 'Only a sign-in code always comes, because you asked for it.', now: 'Only a sign-in code always comes, because you asked for it.\n\nThere you can also ask for one email a day with what matters to you: what waits for your yes, who waits for an answer, your {tasks} of the day, your homes, and what those you follow wrote. It comes at the time you choose, uses no {AI model}, and stays away on a day with nothing to say.' },
     { intent: 'WriteALoopFromPlainWords', by: '', was: '"times": ""}', now: '"times": "", "starts": ""}' }
   ],
   /** @type {Record<string, string>} */ texts: {},

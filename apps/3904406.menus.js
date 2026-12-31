@@ -6,4 +6,6 @@ module.exports = {
   LoopTimes: { _: 'names', daily: 'LoopEveryDay', weekdays: 'LoopEveryWeekday', weekly: 'LoopEveryWeek', monthly: 'LoopEveryMonth', hourly: 'LoopEveryHour', happens: 'LoopWhenSomethingHappens' },
   // how a run of a loop stands, which are the filters of its views too. The two last are no filter: a run under way, and one that was cut off
   LoopViewKinds: { _: 'names', '': 'LoopViewsAll', said: 'LoopViewsSaid', found: 'LoopViewsFound', trouble: 'LoopViewsTrouble', none: 'LoopViewsNone', open: 'LoopViewsUnderWay', cut: 'LoopViewsCutOff' },
+  // the parts of the email of somebody's day, from the top (apps/3904406.day.js)
+  YourDaySays: { _: 'server', waits: 'YourDayWaits', messages: 'YourDayMessages', tasks: 'YourDayTasks', homes: 'YourDayHomes', news: 'YourDayNews' },
 };

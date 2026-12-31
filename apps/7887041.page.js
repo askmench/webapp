@@ -25,8 +25,12 @@
     const parts = menuChoices('AtWorkStates').filter(e => r[e.key] && (r[e.key].length || e.key === 'waits'));
     ready = () => phoneDraw();
     return appHead('AtWork') + parts.map(e => '<section class="work"><h2>' + esc(e.name) + (r[e.key].length ? ' <i>' + n(r[e.key].length) + '</i>' : '') + '</h2>' + (r[e.key].length ? '<ul class="notes">' + r[e.key].map(x => workLine(e.key, x)).join('') + '</ul>' : '<p class="hint pad">' + esc(e.about) + '</p>') + '</section>' + (e.key === 'waits' ? '<section class="work" data-phone></section>' : '')).join('')
+      + '<section class="work"><h2>' + esc(W('YourDay')) + '</h2><p class="hint pad">' + (r.day ? Hx('SayOneEmailADayComesToYou1k1f', "One email a day comes to you.") + ' <a class="u" href="/' + esc(r.day.hashtag) + '">' + (r.day.paused ? Hx('SayItIsPausedHaveItAgain91dn', "It is paused: have it again") : Hx('SayChangeItsTimeOrPauseIt0spi', "Change its time, or pause it")) + '</a>'
+        : Hx('SayWhatWaitsForYouAndWhatIsNewToYouInOneEmailAD2h7o', "What waits for you and what is new to you, in one email a day. Nothing to say, no email.") + '</p><p class="pad"><button type="button" class="btn small" data-dayon>' + Hx('SayOneEmailADay', "One email a day") + '</button>') + '</p></section>'
       + '<p class="hint pad nmail"><a class="u" href="/api/stop" target="_self">' + pic('EmailsYouGet', 'envelope') + ' ' + Hx('SayChooseWhichEmailsYouGet', "Choose which emails you get") + '</a></p>';      // (the page an email's own link opens: apps/7817864.reach.js)
   };
+  // the email of a day is a loop of their own (apps/3904406.day.js): its words stand ready in the window an intent is written in, and it is theirs once they publish it
+  document.addEventListener('click', e => { if (e.target.closest('[data-dayon]')) { e.preventDefault(); late('loopAdd', { says: Tx('SayEmailMeOnceADayWhatMattersToMe', "Email me once a day what matters to me"), lines: ['@' + H('YourDay'), ';@' + ME.handle], at: '07:00' }); } });
   /* The phones and computers that are told while Mench is not open on them (apps/3541686.phone.js on the server, web/sw.js in the browser). A browser is asked for its leave when the member presses, never before */
   const deviceKind = () => { const ua = navigator.userAgent; return /iPhone/.test(ua) ? 'iphone' : onApple() ? 'ipad' : /Android/.test(ua) ? 'android' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'other'; };
   const canTell = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

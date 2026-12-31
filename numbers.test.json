@@ -515,6 +515,7 @@
  "TimesARunIsTakenUpAgain": 2,
  "ChangesALoopFollowsOneByOne": 300,
  "TimesALoopIsStartedInAnHour": 25,
+ "LinesOfAPartOfYourDay": 5,
  "CharactersOfCodeInOneQuestion": 40000,
  "PartsOfTheCodeReadInARun": 3,
  "PartsOfTheCodeReadAtTheMost": 30,

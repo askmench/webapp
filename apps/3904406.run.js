@@ -16,11 +16,12 @@ const toldOf = engine.reads({ SayWhatHappenedToALoop: { needs: 'what, at', may: 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', told: 'CharactersFoundByAnAction' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
-  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '' }) => {
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '', day = null }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   // when one ends by itself (apps/3904406.ends.js)
   const ends = require('./3904406.ends')({ q, born, under: steps, goals, Say: pub.Say, spent: intent => ai.paidFor(intent),
     titles: async ids => { const rows = await mench.intents(q, { id: ids }, 'id, hashtag, body'), names = await lookup(rows.map(r => String(r.body || '').split('\n')[0])); return new Map(rows.map(r => [Number(r.id), { tag: r.hashtag, title: parse(named(String(r.body || '').split('\n')[0], names)).name }])); } });
+  const theDay = day && require('./3904406.day')({ ...day, writeTo, log: line => console.log(line) });      // the email of somebody's day
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop of a member says why: `skill` (an instruction the site works by, about
   // loops), `model` (an AI model wrote it), `ours` (Mench keeps it for itself: 6172865.kept.js, which `ours()` gives), `update` (an update of the site, which names @Loops as an app it changed)
@@ -47,6 +48,11 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   const ALONE = { entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE };
   const canHappen = () => made('what can start a loop', async () => new Map((((await entities.tree(q, 'WhatAChangeSetsOff', 1)) || { kids: [] }).kids).map(e => [e.born, { id: Number(e.id), handle: e.handle, name: e.name || e.handle, cover: e.cover || '', about: e.about || e.bio || '' }])));
   const loopLinks = async only => (await loopNamed(only)).filter(l => !l.why);      // the loops among them
+  /** The loop that emails a member their day, where they have one: { hashtag, paused } @param {any} me */
+  async function loopOfDay(me) {
+    const id = me && !me.viaKey ? Number(await born.idOf(q, 'YourDay').catch(() => 0)) : 0, own = id ? await loopLinks(me.id) : [], named = own.length ? new Set((await mench.links(q, { intent_in: own.map(l => l.intent), entity_in: id, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => Number(r.intent_in))) : new Set();
+    const its = own.filter(l => named.has(Number(l.intent))), off = its.length ? await loopPaused(its.map(l => l.intent)) : new Set(), one = its.find(l => !off.has(l.intent)) || its[0]; return one ? { hashtag: one.hashtag, paused: off.has(one.intent) || undefined } : null;
+  }
   const isSet = l => !!l.spec || (l.starts.length > 0 && !l.value);                 // it says when it runs: at its times, or when something happens
   // the entities a loop's intent references, each once
   const loopRefs = async intent => (await mench.links(q, { intent_in: intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in')).map(r => Number(r.entity_in));
@@ -201,7 +207,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
       catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: '', added: [], found: [], trouble: [Sx('SayNewModelsWereNotLookedForItDidNotWorkThisTim9uxw', "new {models} were not looked for: it did not work this time")] }; }
     // and what else a loop does by itself, by the entities its intent references
     const refs = run.why ? [] : await loopRefs(loop.intent).catch(() => []), at = refs.length ? await born.idsOf(q, WORKS.map(w => w[0])).catch(() => ({})) : {};
-    for (const [handle, work, undone] of WORKS) if (refs.includes(at[handle.toLowerCase()])) try { run.more = [...(run.more || []), await work(site, me, loop, refs, minute)]; }
+    for (const [handle, work, undone] of WORKS) if (refs.includes(at[handle.toLowerCase()])) try { run.more = [...(run.more || []), await work(site, me, loop, refs, minute, was ? Number(was.num) : 0)]; }
       catch (e) { console.error('[loops] #' + loop.hashtag + ' did not do the work of @' + handle + ': ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [e instanceof pub.Say ? e.message : undone()] }]; }
     const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
     const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
@@ -235,6 +241,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     ['NewEmojis', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
     ['LawCheck', async (site, me) => (lawCheck ? lawCheck.run(site, me) : { found: [], trouble: [] }), () => Sx('SayTheOfficialTextsOfTheLawWereNotLookedAtItDid5u5a', "the official texts of the law were not looked at: it did not work this time")],      // the pages the rules of Genie Law stand on (apps/9347229.check.js)
     ['LawSecondLook', async (site, me, loop) => (lawSecond ? lawSecond.run(site, me, loop, await codeCheck.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayTheRulesOfTheLawWereNotReadItDidNotWorkThisT4bga', "the rules of the law were not read: it did not work this time")],      // the same rules beside those pages, read by an AI model (apps/9347229.second.js)
+    ['YourDay', async (site, me, loop, refs, minute, before) => (theDay ? theDay.loopRun(site, me, loop, before * 60000) : { found: [], trouble: [] }), () => Sx('SayYourDayWasNotSentItDidNotWorkThisTime9g85', "your day was not sent: it did not work this time")],      // one email to its writer, with what waits for them and what is new to them (apps/3904406.day.js)
     ['CodeCheck', (site, me, loop, refs, minute) => codeCheck.loopRun(site, me, loop, minute * 60000), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time")]      // parts of the code read by an AI model, its changes in a pull request that waits, or goes live by itself (apps/3904406.codecheck.js, codeDue)
   ];
   // What the check of the code put on its way: merged once every test passes, and taken back where the live code fails since (apps/3904406.codecheck.js, settle). As the writer of its loop. Nothing more of a
@@ -637,5 +644,5 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, happening, canHappen };
+  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, happening, canHappen, loopOfDay };
 };
