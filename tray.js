@@ -77,11 +77,6 @@ module.exports = {
     { handle: 'WebsiteConcierge', name: 'Website Concierge', cover: 'far fa-bell-concierge', under: [['LeadAgents', 9, '@@Guests']], bio: 'Helps a visitor of your booking site choose a home. It writes each answer for you to send.' },
     { handle: 'EventAndGroupFinder', name: 'Event and Group Finder', cover: 'far fa-calendar-star', under: [['LeadAgents', 11, '@@Guests']], bio: 'Finds events that bring groups to your cities, and who organizes them.' },
     { handle: 'CompanyStayFinder', name: 'Company Stay Finder', cover: 'far fa-briefcase', under: [['LeadAgents', 12, '@@Guests']], bio: 'Finds companies that need homes for a month or longer.' },
-    // under the three dots of a key result (apps/9884069.page.js)
-    { handle: 'KeyResultActions', name: 'What can be done with a key result', cover: 'far fa-ellipsis', under: [['GoalsMenus', 2]], bio: 'Under the three dots of a key result.' },
-    { handle: 'ChangeAKeyResult', name: 'Change it', cover: 'far fa-pen', under: [['KeyResultActions', 1]], bio: 'What is to be reached, and its numbers.' },
-    { handle: 'LeaveOutAKeyResult', name: 'Leave it out', cover: 'far fa-ban', under: [['KeyResultActions', 2]], bio: 'It counts for nothing from then on, and stays to be seen.' },
-    { handle: 'CountAKeyResultAgain', name: 'Count it again', cover: 'far fa-rotate-left', under: [['KeyResultActions', 3]], bio: 'One that was canceled counts as before.' },
     // what everybody names, and what is said of it for everybody to read (apps/5736774.facts.js)
     { handle: 'Encyclopedia', name: 'Encyclopedia', cover: 'far fa-book-atlas', bio: 'What people everywhere name: the places of the world, its languages, and whatever else everybody knows, each once, so it is there to be referenced. Each kind is a list of its own, the best known first: the number of each is a million divided by how many Wikipedias write of it.' },
     { handle: 'Facts', name: 'Facts', cover: 'far fa-list-check', under: [['Encyclopedia', 99]], bio: 'What is said of {an entity} for everybody to read, in this order: how many people live there, how large it is, when it began. What a link here says is what the numbers of that fact count.' },
@@ -107,8 +102,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    // a key result can be changed, and left out
-    { intent: 'ReachWhatYouSetOutToReach', was: 'and a small line shows how they went.', now: 'and a small line shows how they went. The three dots of a key result change its words and its numbers, or leave it out.' },
+    // of what Marketplace holds, these three say how many skills they have
+    { intent: 'OpenTheAppsYouNeed', was: '- Each of them says how many {skills} it has', now: '- Each {app}, {connector} and {agent} says how many {skills} it has' },
     // what somebody sends a company through one of the pages that need no account
     { intent: 'PrivacyWhatWeKeep', was: 'Whoever connected it decides who sees them.', now: 'Whoever connected it decides who sees them.\n- What you send a company through one of its pages here (Join our team, What would my home earn?, Direct {guest} list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. They can remove it, and so can we if you ask.' },
     { intent: 'PrivacyPolicy', was: 'Last changed on December 30, 2026.', now: 'Last changed on December 31, 2026.' },
