@@ -1737,6 +1737,9 @@ async function freeHandle(run, wanted) {                   // made from the name
 // Managing entities, intents and links by hand (apps/31912.js). The entities this code finds by id are kept from being removed there.
 const HELD = new Set(ID.all);
 const fonts = fontsOf({ q });      // what each font and size draws, and what a member or a site chose
+// The fonts and the icons, sent from here (apps/42582.fontfiles.js, apps/3898679.iconfiles.js). No page asks for them yet
+const fontFiles = require('./apps/42582.fontfiles')({ offered: async () => { const all = await fonts.catalog(); return [...all.head, ...all.body].map(f => f.href.replace('https://fonts.googleapis.com', '/fonts')).filter(Boolean); }, log: line => console.error('[fonts] ' + line) });
+const iconFiles = require('./apps/3898679.iconfiles')({ log: line => console.error('[icons] ' + line) });
 const homePage = require('./apps/14565')({ q, title: pub.TITLE_PLAIN('p.body'), open: OPEN.replace('$L', ':limits'), limits: LIMITS, esc: s => esc(s) });      // what stands under the left menu of Mench's own home page
 const discoveryApps = require('./apps/7989085')({ q, closed: b => !!appShut(null, b) });      // which app a tree opens in, as a member or a site chose
 // Unique per Entity: the fields that follow @UniquePerEntity hold values no two entities share (apps/7660794.js)
@@ -2533,6 +2536,7 @@ async function takeOver() {
   const had = await handover.ask(from + '/api/handover', sign); console.log('[handover] ' + (had.length ? 'taken over: ' + had.join(', ') : 'the server before had nothing to give'));
 }
 async function warmUp() {
+  Promise.all([fontFiles.begin(), iconFiles.begin()]).then(([f, i]) => console.log('[fonts] the fonts are ' + (f ? 'here' : 'not here') + ', and the icons are ' + (i ? 'here' : 'not here')));
   const inner = http.createServer(answer); await new Promise((done, fail) => { inner.once('error', fail); inner.listen(0, '127.0.0.1', done); });
   const port = inner.address().port, admins = [...ADMINS].map(id => ({ id, admin: true }));
   const work = [
@@ -3719,6 +3723,11 @@ const serve = async (req, res) => {
       res.writeHead(200, { 'content-type': (md ? 'text/markdown' : 'application/json') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
       return res.end(text);
     }
+    if (/^\/fonts\/(css2?$|s\/)|^\/icons\/\d/.test(url) && (req.method === 'GET' || req.method === 'HEAD')) {      // the fonts a page is drawn in, and its icons, from here (apps/42582.fontfiles.js, apps/3898679.iconfiles.js)
+      const css = /^\/fonts\/css/.test(url), got = css ? await fontFiles.sheet(url.slice(6) + u.search) : await (url.startsWith('/icons/') ? iconFiles : fontFiles).file(url.slice(6)); if (!got) { res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(Sx('SayNotFound', "Not found")); }
+      const [out, enc] = css ? await squeeze(req, Buffer.from(got), 9) : [got, '']; res.writeHead(200, { 'content-type': css ? 'text/css; charset=utf-8' : 'font/woff2', 'cache-control': css ? 'public, max-age=86400' : 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*', ...(css ? { vary: 'Accept-Encoding' } : {}), ...(enc ? { 'content-encoding': enc } : {}), 'content-length': out.length, 'x-powered-by': PLATFORM });
+      return res.end(req.method === 'HEAD' ? undefined : out);
+    }
     if (url === '/fork.sql' && pool && state.mench) {                             // the basic Mench, to start one of your own from (apps/5705313.js): open to everyone
       try {
         const f = await forkOf().get();
@@ -3934,14 +3943,14 @@ const serve = async (req, res) => {
     if (!FILES[url] && !file.startsWith(WEB + path.sep) && file !== WEB) { res.writeHead(403); return res.end(); }
     // some of what a page is drawn with is no file as it lies: its code is its parts, joined (pageparts.js), what every page shares or one app's own; the stylesheet is in the colors of now.
     // A page that knows an app as it was before an update is told so, and loads itself anew (page/bring.js)
-    const code = /^\/app(?:\.(\d{1,18}(?:\.browser)?))?\.js$/.exec(url), its = code && (code[1] ? pageparts.said().v[code[1]] : pageparts.shared()), styles = (/^\/app\.(\d{1,18})\.css$/.exec(url) || [])[1], dressed = file === SHEET ? sheet() : styles && pageparts.said().css.includes(styles) ? sheet(styles) : null;
+    const code = /^\/app(?:\.(\d{1,18}(?:\.browser)?))?\.js$/.exec(url), its = code && (code[1] ? pageparts.said().v[code[1]] : pageparts.shared()), styles = (/^\/app\.(\d{1,18})\.css$/.exec(url) || [])[1], dressed = file === SHEET ? sheet() : styles && pageparts.said().css.includes(styles) ? sheet(styles) : iconFiles.sheet(url);
     // what Mench says comes with it, so a menu is named from the first moment: to every page as /words.js, and what one app alone names with that app's code (toldNow)
     const told = (!asset || url === '/words.js' || (code && code[1])) && pool && state.mench ? await toldNow().catch(e => { console.error('[legend] ' + e.message); return null; }) : null, asked = u.searchParams.get('v') || '', say = its && told && (!asked || asked.includes('-')) ? told.own.get(code[1]) : null;      // (a page open since before an app was told anything asks for its code alone)
     const joined = its ? { v: its + (say ? '-' + say.v : ''), text: () => pageparts.sent(code[1], say && say.text) } : url === '/words.js' ? { v: told ? told.every.v : '', text: () => told ? told.every.text : Buffer.alloc(0) } : dressed ? { v: dressed.v, text: () => dressed.text } : null;
     if (its && code[1] && asked && asked.split('-')[0] !== its) { res.writeHead(409, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end('Another version'); }
     const readIt = joined ? (f, done) => { let text = null, bad = null; try { text = joined.text(); } catch (x) { bad = x; console.error('[page] ' + x.message); } done(bad, text); } : fs.readFile;
     fs.stat(file, (err, stat) => {
-      if ((code || styles) && !joined) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
+      if ((code || styles || /^\/icons(\.more)?\.css$/.test(url)) && !joined) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
       if (!joined && (err || stat.isDirectory())) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
       readIt(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }

@@ -58,6 +58,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
 ## AI
 
 - `skills.js` the instructions the site works by: each a skill on Mench, an intent that references `@Skill`, read from memory. How: `#TellAModelSomethingThroughASkill`.
+- `fromhere.js` what a page needs of another company, such as a font or an icon: asked for once by the server, and sent from here.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 
 ## Hospitality (what the PMS connections brought in)
