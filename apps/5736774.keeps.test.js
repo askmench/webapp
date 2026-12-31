@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 class Say extends Error {} class Refuse extends Error {}
-const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7 };
+const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7, editorcolumnwidths: 8 };
 // a stand-in Mench: links that are written and taken back, and never changed
 function world(fields = FIELD) {
   const links = []; let id = 100;
@@ -25,6 +25,12 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     assert.deepStrictEqual((await w.at.of(ME)).widths, { tasks: 260, messages: 320 }); assert.strictEqual(w.live()[0].value, 'tasks=260 messages=320');
     for (const bad of [{ tasks: 20 }, { tasks: 'wide' }, { other: 300 }]) await assert.rejects(w.at.keep(SITE, ME, 'widths', bad), Say);
     assert.strictEqual(w.live().length, 1, 'one link, whatever was tried');
+  });
+  await test('the columns of Editor are as wide as they were drawn, each by its entity, and the ones not touched stay', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'sheet', { 711: 240, 712: 90.4 }); await w.at.keep(SITE, ME, 'sheet', { 711: 300 });
+    assert.deepStrictEqual([w.live()[0].value, (await w.at.of(ME)).sheet], ['712=90 711=300', { 711: 300, 712: 90 }]);
+    for (const bad of [{ 711: 20 }, { 711: 900 }, { 711: 'wide' }, { Title: 200 }, { 0: 200 }]) await assert.rejects(w.at.keep(SITE, ME, 'sheet', bad), Say);
+    await w.at.keep(SITE, ME, 'sheet', Object.fromEntries(Array.from({ length: 210 }, (x, i) => [i + 1, 100]))); assert.strictEqual(w.live()[0].value.split(' ').length, 200, 'the last 200 that were drawn');
   });
   await test('the menus folded are kept, each beside the left menu open and folded, and the left menu open leaves no link', async () => {
     const w = world(); await w.at.keep(SITE, ME, 'folds', { menu: true, 'tasks.wide': false, 'messages.slim': true, other: true, 'tasks.slim': 'yes' });
@@ -67,6 +73,7 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     const page = require('../pageparts').code(), kept = [...page.matchAll(/localStorage\.setItem\(([^,]+),/g)].map(m => m[1]).filter((k, i, a) => a.indexOf(k) === i).sort();
     // k: what store() is given, how a visitor's screen stands (the left menu folded, the theme before the page is drawn, a copy of the guide's names); REF_KEY: a copy of the names a reference completes to
     assert.deepStrictEqual(kept, ['REF_KEY', 'k'], 'a choice of a member goes to apps/5736774.keeps.js: ' + kept.join(', '));
+    const given = [...new Set([...page.matchAll(/\bstore\('([^']+)'/g)].map(m => m[1]))].sort(); assert.deepStrictEqual(given, ['mench.fold', 'mench.guide', 'mench.theme'], 'and so does what store() is given: ' + given.join(', '));
   });
   console.log('keeps: ' + passed + ' tests passed');
 })();

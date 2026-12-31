@@ -88,7 +88,7 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   ok('a .json is taken too, by how it opens', /^s[0-9a-f]{64}\.json$/.test(j.name) && j.type === 'application/json');
   ok('a picture, a page or plain words sent as an export are refused', await turned(() => media.takeData(req(Buffer.from('GIF89a' + 'x'.repeat(60))), 'https://site.test/uploads', sealing)) && await turned(() => media.takeData(req(Buffer.from('<!doctype html><html>' + 'x'.repeat(60))), 'https://site.test/uploads', sealing))
     && await turned(() => media.takeData(req(Buffer.from('only some words, nothing that was exported')), 'https://site.test/uploads', sealing)));
-  ok('an export is never kept unsealed', await turned(() => media.takeData(req(zip), 'https://site.test/uploads', null)));
+  ok('an export is never kept unsealed, nor is a file of a message', await turned(() => media.takeData(req(zip), 'https://site.test/uploads', null)) && await turned(() => media.takeSealed(req(zip), 'https://site.test/uploads', null)));
   ok('and what takes a photo or a video takes no export', await turned(() => media.take(req(zip), 'https://site.test/uploads')) && await turned(() => media.takeSealed(req(zip), 'https://site.test/uploads', sealing)) && await turned(() => media.takeBytes(zip, 'https://site.test/uploads')));
   ok('its name is a sealed file\'s, never an open one\'s', media.SEALED_NAME.test(kept.name) && !media.NAME.test(kept.name.slice(1)) && await media.where(kept.name.slice(1)) === null);
   // A receipt may be a PDF: only where the sender says so, only sealed, and never opened here

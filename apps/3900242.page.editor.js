@@ -66,7 +66,7 @@
     return ed.data.cols.map((c, i) => i).filter(i => { const c = ed.data.cols[i]; return c.by.some(b => held.has(b)) && (ed.every || c.n || (c.p === 'Listings' && !c.ro) || mine.has(c.p + c.k)) && want.every(w => low(c.name).includes(w)); }); };
   const edOne = v => String(v).replace(/\s*\n\s*/g, ' ⏎ ');      // on one line
   function edWidth(i) {      // as wide as most of what it holds, unless it was dragged to another width
-    const c = ed.data.cols[i], own = ed.wides[c.p + c.k]; if (own) return own; if (c.is === 'marks') return 34; if (c.is !== 'words') return 88;
+    const c = ed.data.cols[i], own = ed.wides[c.e]; if (own) return own; if (c.is === 'marks') return 34; if (c.is !== 'words') return 88;
     const long = ed.rows.map(r => edOne(edIs(r, i)).length).sort((a, b) => a - b), most = long[Math.floor(long.length * .9)] || 0; return Math.max(110, Math.min(most > 90 ? 230 : 390, Math.round(most * 6.7) + 20));
   }
   function edCell(r, i) {
@@ -168,14 +168,14 @@
     f.addEventListener('paste', e => { const t = e.clipboardData ? e.clipboardData.getData('text/plain') : ''; if (ed.open || !t) return; e.preventDefault(); edPaste(t); });
   }
   function edReady() {
-    const box = $('edbox'), bar = $('edfx'); try { ed.wides = JSON.parse(stored('mench.sheet.widths') || '{}') || {}; } catch (e) { ed.wides = {}; } $('edq').value = ed.q; ed.drawn = ''; edDraw(); edPoll();
+    const box = $('edbox'), bar = $('edfx'); ed.wides = { ...((ME.kept || {}).sheet || {}) }; $('edq').value = ed.q; ed.drawn = ''; edDraw(); edPoll();
     const on = $('edparts').querySelector('[aria-current]'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     box.addEventListener('scroll', () => edBody(), { passive: true });
     // the mouse chooses as it goes down, and as far as it is dragged; a finger moves the sheet, and chooses as it is lifted
     const spot = e => { const td = e.target.closest('td[data-ed]'), tr = td && td.closest('tr[data-edy]'); return tr ? [Number(tr.dataset.edy), ed.cols.indexOf(Number(td.dataset.ed))] : null; }, under = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? spot({ target: el }) : null; };
     box.addEventListener('pointerdown', e => {
       if (e.button || e.target.closest('#edin.on, input')) return; const grip = e.target.closest('[data-edgrip]'), fill = e.target.closest('[data-edfill]'), head = e.target.closest('th[data-edcol]'), at = spot(e), mouse = e.pointerType !== 'touch';
-      if (grip) { e.preventDefault(); const k = Number(grip.dataset.edgrip), x = e.clientX, w = ed.wide[k], c = ed.data.cols[ed.cols[k]]; ed.drag = { move: ev => { ed.wides[c.p + c.k] = Math.max(60, Math.min(700, Math.round(w + ev.clientX - x))); edDraw(); }, end: () => store('mench.sheet.widths', JSON.stringify(ed.wides)) }; return; }
+      if (grip) { e.preventDefault(); const k = Number(grip.dataset.edgrip), x = e.clientX, w = ed.wide[k], c = ed.data.cols[ed.cols[k]]; ed.drag = { move: ev => { ed.wides[c.e] = Math.max(60, Math.min(700, Math.round(w + ev.clientX - x))); edDraw(); }, end: () => keepSoon('sheet', { ...ed.wides }) }; return; }
       if (fill) { e.preventDefault(); const s = edSpan(); if (!s) return; const to = { ...s }; ed.drag = { move: ev => { const p = under(ev); if (!p) return; const down = Math.max(p[0] - s.y1, s.y0 - p[0]), side = Math.max(p[1] - s.x1, s.x0 - p[1]); Object.assign(to, { y0: s.y0, y1: s.y1, x0: s.x0, x1: s.x1 }); if (down >= side) { to.y0 = Math.min(s.y0, p[0]); to.y1 = Math.max(s.y1, p[0]); } else { to.x0 = Math.min(s.x0, p[1]); to.x1 = Math.max(s.x1, p[1]); }
         edPlace($('edsel'), to.y0, to.x0, to.y1, to.x1); }, end: () => { const h = s.y1 - s.y0 + 1, w = s.x1 - s.x0 + 1, from = (at, first, size) => first + ((at - first) % size + size) % size, list = []; for (let y = to.y0; y <= to.y1; y++) for (let x = to.x0; x <= to.x1; x++) if (y < s.y0 || y > s.y1 || x < s.x0 || x > s.x1) list.push([ed.rows[y], ed.cols[x], edIs(ed.rows[from(y, s.y0, h)], ed.cols[from(x, s.x0, w)])]);
           if (!list.length) return edSel(); const r = edPut(list); edPick(to.y0, to.x0, false, true); edPick(to.y1, to.x1, true, true); if (r.not) toast(edSaid(r.k, r.not)); } }; return; }

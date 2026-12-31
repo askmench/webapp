@@ -12,6 +12,7 @@
      blind    @ArenaNamesHidden   Model Arena keeps back who wrote each answer until the best is picked: the link is there, or it is not
      calendar @MultiCalendarKept  what they narrowed Multi Calendar to: "pms=inactive listed=listed tags=123,456", the tags by the ids of
                                   their entities. None is its first view, the listings their PMS keeps active
+     sheet    @EditorColumnWidths how wide they drew the columns of Editor, each by the number of its entity, in pixels, the last one changed at the end: "5710276=240 7703504=180"
      columns  @ReviewColumnsKept  which columns the table of Reviews shows them, by the keys of @ReviewColumns: "came listing rating words". None is its first view
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
      phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3541686.phone.js)
@@ -28,6 +29,8 @@ const Sx = require('../say');                                  // what the serve
 const { INCLUDE, REMOVAL } = require('../ids'), phone$ = /** @type {any} */ (require('./3541686.phone'));
 const N = Number, WIDE = ['tasks', 'messages'], FOLDS = ['menu', ...WIDE.flatMap(k => [k + '.wide', k + '.slim'])];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
+/** @returns {[string, number][]} */
+const drawnIn = v => [...String(v || '').matchAll(/(\d{1,18})=(\d{2,3})\b/g)].map(m => [m[1], N(m[2])]);
 const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(e) && !/[\s<>&"']/.test(e);
 
 // what Multi Calendar is narrowed to, as the page has it
@@ -51,6 +54,10 @@ const KEEPS = {
   calendar: { born: 'MultiCalendarKept', read: narrowed, write: given => {
     const g = given || {}, pms = ['', 'inactive'].includes(g.pms) ? g.pms : 'active', listed = ['listed', 'unlisted'].includes(g.listed) ? g.listed : '', tags = [...new Set((Array.isArray(g.tags) ? g.tags : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 20);
     return [pms === 'active' ? '' : 'pms=' + pms, listed && 'listed=' + listed, tags.length ? 'tags=' + tags.join(',') : ''].filter(Boolean).join(' ') || null; } },
+  sheet: { born: 'EditorColumnWidths', read: v => Object.fromEntries(drawnIn(v)), write: (given, had) => {
+    const now = /** @type {[string, number][]} */ (Object.entries(given || {}).map(([k, w]) => [k, Math.round(N(w))])), said = new Set(now.map(x => x[0]));
+    if (!now.every(([k, w]) => /^[1-9]\d{0,17}$/.test(k) && w >= 60 && w <= 700)) throw new RangeError(Sx('SayAColumnIs60To700PixelsWide428o', "A column is 60 to 700 pixels wide"));
+    return [...drawnIn(had).filter(([k]) => !said.has(k)), ...now].slice(-200).map(x => x.join('=')).join(' ') || null; } },
   columns: { born: 'ReviewColumnsKept', read: v => v.split(' ').filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).filter(k => /^[A-Za-z]{2,20}$/.test(String(k))))].slice(0, 40).join(' ') || null },
   canvas: { born: 'CanvasLayoutKept', read: v => v, write: given => (given === 'columns' ? 'columns' : null) },
   phone: { born: 'PhoneForCalls', read: v => v, write: (given, had, tidy) => tidy(given) || had || null },
@@ -66,7 +73,7 @@ module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
   const had = (run, fields, member) => mench.links(run, { entity_in: fields, entity_out: N(member), type: INCLUDE, alone: true }, 'id, entity_in, value', 'id');
   const fields = async () => { const at = await idsOf(q, Object.values(KEEPS).map(k => k.born)); return new Map(Object.entries(KEEPS).map(([what, k]) => [what, N(at[k.born.toLowerCase()]) || 0])); };
 
-  /** All that this member keeps, but what is told only when asked for: { widths, folds, shut, emoji, blind, calendar } */
+  /** All that this member keeps, but what is told only when asked for: { widths, folds, shut, emoji, blind, calendar, sheet, ... } */
   async function of(me) {
     const at = await fields(), out = {}; if (!me) return out;
     const rows = await had(q, [...at].filter(([what, id]) => id && !SHUT.includes(what)).map(x => x[1]), me.id);

@@ -8,7 +8,7 @@
   const phAll = new Map(), phOf = key => { if (!phAll.has(key)) phAll.set(key, { list: [], said: '', how: {} }); return phAll.get(key); };
   const photosIn = key => phOf(key).list.filter(f => f.handle).map(f => f.handle);
   const photosThere = async key => { while (phOf(key).list.some(f => !f.handle)) await new Promise(done => setTimeout(done, 200)); };
-  const photosGone = key => { for (const f of phOf(key).list) if (f.url) URL.revokeObjectURL(f.url); phAll.delete(key); };
+  const photosGone = key => { const s = phOf(key); for (const f of s.list) if (f.url) URL.revokeObjectURL(f.url); s.list = []; phAll.delete(key); };      // (and what was still on its way is not sent)
   const photoField = (key, how) => { const s = phOf(key); s.how = how; return '<div class="phbox" data-photos="' + esc(key) + '">' + phInside(s) + '</div>'; };
   const PH_PHOTO = 'image/jpeg,image/png,image/webp,image/gif', PH_VIDEO = ',video/mp4,video/quicktime,video/webm', PH_PAPER = ',application/pdf';
   function phInside(s) {
@@ -30,7 +30,7 @@
     }
     phPut(key, s, bad);
     for (const f of mine) {                                   // one after another, each until it is there or taken out
-      if (!s.list.includes(f)) continue; const out = said => { s.list = s.list.filter(x => x !== f); if (f.url) URL.revokeObjectURL(f.url); phPut(key, s, said); }, large = f.video ? lim.video : lim.photo, blob = f.video || f.paper ? f.file : await smaller(f.file);
+      if (!s.list.includes(f)) continue; const out = said => { s.list = s.list.filter(x => x !== f); if (f.url) URL.revokeObjectURL(f.url); phPut(key, s, said); }, large = f.video ? lim.video : lim.photo, blob = f.video || f.paper ? f.file : await smaller(f.file); if (!s.list.includes(f)) continue;      // (taken out while it was made smaller)
       if (blob.size > large) { out(Tx('SayThatFileIsTooLargeUpTo1uv5', "That file is too large: up to {}", sizeOf(large))); continue; }
       const r = await sendFile(blob, part => { f.part = Math.round(part * 100); const at = document.querySelectorAll('[data-photos="' + CSS.escape(key) + '"] .phone')[s.list.indexOf(f)], says = at && at.querySelector('.phpart'); if (says) says.textContent = f.part + '%'; }, true, false, f.paper);
       if (!s.list.includes(f)) continue; if (!r || !r.ok) { out((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); continue; } f.handle = r.handle; f.file = null; phPut(key, s, s.said);

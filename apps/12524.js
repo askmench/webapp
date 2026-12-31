@@ -9,7 +9,7 @@
 //   MEDIA_PREFIX   the folder inside it (default "m/")
 //   MEDIA_DIR      development only: keep files in this local folder instead, served at the address of the app @Media
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
+const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path'), { pipeline } = require('stream/promises');
 
 const MB = 1024 * 1024;
 const LIMIT = require('../numbers')({ photo: ['LargestPhotoInMB', 1048576], video: ['LargestVideoInMB', 1048576], audio: ['LargestSoundInMB', 1048576], data: ['LargestFileInMB', 1048576] });
@@ -226,18 +226,15 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   }
   // A file sent sealed (a photo or a video in a message): cleaned the same way, then sealed before it is kept, and named by a
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
-  // read an intent that shows it. `paper`: it may be a PDF as well.
-  async function takeSealed(req, base, sealing, voice, paper) {
-    if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
-    return store(await receive(req, voice, false, paper), base, sealing);
-  }
-  // The file of an import, sent as the body of a request: kept sealed or not at all, and named by a fingerprint that says
-  // nothing about it. Only the server opens it, for the member whose import it is (apps/7663199.js, fileMay).
-  async function takeData(req, base, sealing) {
+  // read an intent that shows it. `paper`: it may be a PDF as well. Kept sealed or not at all.
+  async function takeSealed(req, base, sealing, voice, paper, data) {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     if (!sealing) throw new Refuse(Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 500);
-    return store(await receive(req, false, true), base, sealing);
+    return store(await receive(req, voice, data, paper), base, sealing);
   }
+  // The file of an import, sent as the body of a request: kept the same way, and named by a fingerprint that says
+  // nothing about it. Only the server opens it, for the member whose import it is (apps/7663199.js, fileMay).
+  const takeData = (req, base, sealing) => takeSealed(req, base, sealing, false, false, true);
   const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
   // A voice note as sound alone, with its length written in (a recording made in a page carries none, so a player cannot
   // show how long it is) and nothing else the recorder wrote into it. Where the server has no ffmpeg it is kept as it came.
@@ -260,7 +257,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
         if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; }
         const sha = await hashOf(tmp), blind = sealing.name(sha), name = 's' + blind + '.' + ext;
         sealedTmp = tmp + '.sealed';
-        await new Promise((resolve, reject) => fs.createReadStream(tmp).pipe(crypto.createCipheriv('aes-256-ctr', sealing.key(blind), ivAt(0))).pipe(fs.createWriteStream(sealedTmp, { mode: 0o600 })).on('finish', resolve).on('error', reject));
+        await pipeline(fs.createReadStream(tmp), crypto.createCipheriv('aes-256-ctr', sealing.key(blind), ivAt(0)), fs.createWriteStream(sealedTmp, { mode: 0o600 }));      // (one that breaks off anywhere is refused, and nobody waits for it)
         await keep(sealedTmp, name, 'application/octet-stream', size);
         return { ok: true, url: base + '/' + name, kind, type, bytes: size, name, sha: blind, sealed: true, wide: 0, high: 0 };
       } catch (e) {

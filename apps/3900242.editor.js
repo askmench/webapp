@@ -66,7 +66,7 @@ module.exports = ({ q, pub, pms, portfolio, born }) => {
     const waits = new Map(), key = at === 'content' ? (await E.ids()).field : new Map(); for (const c of conns) for (const w of (await pms.waitsOf(c.id)).filter(w => kinds.includes(w.part || OWN))) waits.set(w.obj, [...(waits.get(w.obj) || []), ...said$(w, id => col.get(id), key)]);
     return { ok: true, ready: true, may: true, part: at, connections: conns.map(c => ({ h: c.handle, name: c.name, pms: c.pms, own: c.own, running: c.running, perm: Object.fromEntries(kinds.map(k => [k, c.perm[k] || 'none'])), can: kinds.filter(k => (c.can.get(k) || {}).size) })),
       kinds: await calledOf(kinds.filter(k => k !== OWN)),
-      cols: list.map(id => { const { key, p, is, must, ro, n, by } = of(id), u = said.get(id); return { k: key, p, h: u.handle, name: u.name, about: p === OWN ? u.about : '', is, must: must || undefined, ro, most: key === 'Title' ? MOST.title : undefined, n, by }; }),
+      cols: list.map(id => { const { key, p, is, must, ro, n, by } = of(id), u = said.get(id); return { k: key, p, e: id, h: u.handle, name: u.name, about: p === OWN ? u.about : '', is, must: must || undefined, ro, most: key === 'Title' ? MOST.title : undefined, n, by }; }),
       rows: rows.map(l => ({ h: l.h, t: l.t, up: l.up ? (rows.find(x => x.id === l.up) || {}).h : undefined, multi: l.multi, c: l.c, off: l.off, inactive: l.inactive, where: l.where,
         v: !cells.has(l.id) ? undefined : lists ? [...cells.get(l.id).keys()].filter(id => col.has(id)).map(id => col.get(id)) : Object.fromEntries([...cells.get(l.id)].filter(([id]) => col.has(id)).map(([id, v]) => [col.get(id), v])), w: waits.get(l.id) })) };
   }
