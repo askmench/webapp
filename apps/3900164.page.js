@@ -210,7 +210,7 @@
       if (steps.length || (a.steps.full && ME)) sec(Hx('SayHowToConnectIt', "How to connect it"), steps.map(agentSteps).join('') + (a.steps.full ? agentAddress(d) : ''));
       return;
     }
-    const c = r.connections; if (!c || !c.ready || !ME) return; start.push(cnLive(c, plainly(x.handle)));
+    const c = r.connections; if (!c || !c.ready || !ME) return; start.push(cnLive(c, plainly(x.handle))); if (cnNext()) { sec('', cnNext()); start.push(cnNextSay); }
     const p = (c.pmss || [])[0], rows = cnRows(c), shared = cnShared(c);
     if (c.allowed && p && p.connectable) go.push('<button type="button" class="btn" data-pmsopen="' + h + '">' + pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect')) + '</button>');
     if (rows.length) sec(title, '<div class="pmscs cnx">' + [...rows.filter(y => y.bad), ...rows.filter(y => !y.bad)].map(y => y.html).join('') + '</div>', rows.length);
@@ -237,17 +237,19 @@
       + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn((r && r.connections) || []) + (live.length ? cnxClock() : '') + '</h2>'
       + (live.length ? groups.map(g => part(g, live.filter(x => x.group === g.handle))).join('') + part(null, live.filter(x => !groups.some(g => g.handle === x.group))) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No {connections} yet"), Tx('SayChooseAConnectorInConnectorsToAddYourFirstCo4jn4', "Choose {a connector} in {Connectors} to add your first {connection}.")))
       + cnShared(r) + '<div class="cnfoot">' + (ag && ag.address ? agentAddress(ag) : '') + here + '</div>'
-      + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsTriedWithTheAppWhereMenchCanAs0wow', "What you enter is tried with the app, where {Mench} can ask it, and kept locked: it is never shown again, here or anywhere. {A connection} reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p></div>';
+      + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsTriedWithTheAppWhereMenchCanAs180y', "What you enter is tried with the app, where {Mench} can ask it, and kept locked: it is never shown again, here or anywhere. {A connection} reads and changes only what you gave it, and removing it keeps what it brought in, unless you say that this goes too.") + '</p></div>';
   }
   // The connectors, in Marketplace. An agent sends a member here to be let in (?connect=): the page asks that and nothing else
   views.pms = async () => {
     const at = new URLSearchParams(location.search), asking = at.get('connect') || ''; if (!asking || !ME) return stPage('pms');
     document.title = W('PMSImporter') + ' | ' + SITE.name; return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
   };
+  // what a host does next, on a site whose home page shows what Genie does (apps/3901319.page.js)
+  const cnNext = () => (ME && SITE.homeKind === 'genie' ? '<div data-hostnext></div>' : ''), cnNextSay = () => { if (document.querySelector('[data-hostnext]')) late('hostNext'); };
   const cnRefused = at => { const why = agentRefused(at.get('refused') || ''); return why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : ''; };
   const cnAllLink = () => { const k = stApps.data ? stApps.data.all.reduce((t, x) => t + (stLinks(x) ? x.n || 0 : 0), 0) : 0; return k ? '<a class="btn small line" href="' + esc(appOn('apps', '@' + H('PMSConnections'))) + '">' + pic('PMSConnections', 'link') + '<span>' + Hx('SayAllConnections', "All {connections}") + '</span><b>' + n(k) + '</b></a>' : ''; };
   // What an address of Connectors may say besides: a sign-in that came back, and how booked the listings are, whose window opens once
-  const cnOver = at => ({ extra: cnAllLink(), over: cnRefused(at), ready: () => cnCame(at) });      // what Apps shows over the connectors, and over every app (apps/6287.page.js)
+  const cnOver = at => ({ extra: cnAllLink(), over: cnRefused(at) + cnNext(), ready: () => { cnCame(at); cnNextSay(); } });      // what Apps shows over the connectors, and over every app (apps/6287.page.js)
   function cnCame(at) {
     if (at.has('signed')) return go(appOn('apps', '@' + H('PMSConnections')) + '?signed=' + plainly(at.get('signed')));
     const d = $('dlg'); if (at.has('occupancy') && !pmsOccAuto && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: at.get('occupancy') || '', syncing: at.get('syncing') !== '0' }); }

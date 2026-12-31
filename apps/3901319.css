@@ -19,3 +19,5 @@
 .ftag .btn { flex: none; }
 .fend { margin-top: 18px; text-align: center; }
 @media (max-width: 560px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
+.hostnext { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.hostnext b { flex: 1; min-width: 180px; }

@@ -1,9 +1,11 @@
 // App 3901319 on mench.com: First Steps (@FirstSteps).
-// What a new member can do first, each ticked once Mench says it is done.
+// What a new member can do first, each ticked once Mench says it is done. What Mench is, in full: https://mench.com/about
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), born = require('../born'), spaces = require('../spaces'), { INCLUDE } = require('../ids');
+const FEATURE = 'GenieGuestReplies';
 
-module.exports = ({ ai, api, q, social, trending }) => {
+// readable(me): the connections somebody reads what was brought in of (apps/3900164.js)
+module.exports = ({ ai, api, q, social, trending, readable = async () => [] }) => {
   // First steps: what a new member has done so far, and what to offer for the rest.
   async function firstSteps(site, me) {
     const [n] = await q(`SELECT (SELECT count(*) FROM mench.active_links WHERE entity_type = $2 AND entity_out = $1 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL) AS people,
@@ -18,5 +20,16 @@ module.exports = ({ ai, api, q, social, trending }) => {
       people: sug.entities.filter(u => !u.ai).slice(0, 8), apps: (await ai.apps()).filter(a => a.service).slice(0, 8).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, following: followed.has(a.id) })),
       tags: t.tags.slice(0, 8).map(x => ({ ...x, on: mineTags.has(x.hashtag.toLowerCase()) })) };
   }
-  return { firstSteps };
+  /* What a host has done of what it takes to begin, where the home page shows what Genie does (@GenieHome). Read from Mench, so what was done elsewhere, or by somebody else of the company, counts:
+       company   they run a space            connect   a booking system is connected, by them or for a space they open         genie   Genie is on for one of its homes
+       ai        an AI model answers them    answers   it writes an answer to each guest by itself (@GenieGuestReplies)
+     `systems`: where the booking systems stand among the connectors */
+  async function hostSteps(me) {
+    const at = await born.idsOf(q, ['PMSConnectors', 'GenieActivated']), [how, conns, by, [list]] = await Promise.all([spaces.of(me), readable(me), ai.featureBy(me, FEATURE, true).catch(() => null), at.pmsconnectors ? mench.entities(q, { id: at.pmsconnectors }, 'handle') : []]), of = conns.flatMap(c => [c.id, ...(c.kin || [])]);
+    const has = async (list, rule) => !!(of.length && list) && (await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true, if: rule, given: { of } }, '1', '', 1)).length > 0;
+    const [connect, genie] = await Promise.all([has(at.pmsconnectors, `EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = l.entity_out AND c.entity_out = ANY(:of::bigint[]) AND c.entity_type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL)`),
+      has(at.genieactivated, `EXISTS (SELECT 1 FROM mench.active_links h WHERE h.entity_out = l.entity_out AND h.entity_in = ANY(:of::bigint[]) AND h.entity_type = ${INCLUDE} AND h.intent_in IS NULL AND h.intent_out IS NULL)`)]);
+    return { ok: true, host: true, done: { company: how.runs.size > 0, connect, genie, ai: !!by, answers: !!(by && by.on) }, systems: list ? list.handle : '' };
+  }
+  return { firstSteps, hostSteps };
 };

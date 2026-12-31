@@ -45,6 +45,13 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what a host does first, where the home page shows what Genie does (apps/3901319.js)
+    { handle: 'FirstStepsOfAHost', name: 'The first steps of a host', cover: 'far fa-shoe-prints', named: 'FirstSteps', under: [['FirstStepsMenus', 2]], bio: 'What {First Steps} lists for whoever runs short-term rentals, on {a site} whose home page shows what {Genie} does. Each is ticked once {Mench} says it is done, and the next one is said where it is done.' },
+    { handle: 'HostStepCompany', name: 'Name your company', cover: 'far fa-building', under: [['FirstStepsOfAHost', 1]], bio: 'It is your first {space}, and holds everything that follows.' },
+    { handle: 'HostStepConnect', name: 'Connect your booking system', cover: 'far fa-plug', under: [['FirstStepsOfAHost', 2]], bio: 'Your homes, {reservations} and {guests} come in from there. Nothing changes for your {guests}.' },
+    { handle: 'HostStepGenie', name: 'Switch {Genie} on, home by home', cover: 'far fa-toggle-on', under: [['FirstStepsOfAHost', 3]], bio: '{Genie} looks after the homes it is on for, and no other.' },
+    { handle: 'HostStepAI', name: 'Connect {an AI model}', cover: 'far fa-microchip', under: [['FirstStepsOfAHost', 4]], bio: '{Genie} thinks with it, on a key of your own. Its maker bills you for what it used, and you say how much it may spend.' },
+    { handle: 'HostStepAnswers', name: 'Let {Genie} write the answers', cover: 'far fa-comment-dots', under: [['FirstStepsOfAHost', 5]], bio: 'It reads each new {message} of {a guest} and writes an answer, which waits for you.' },
     { handle: 'LinksRemovedWithAConnection', name: 'Links Removed With a Connection', cover: 'far fa-hashtag', under: [['HospitalityLimits', 143, '500,000']], bio: 'How many links {a connection} can have brought in, at the most, to be removed together with them. One that brought in more is removed alone.' },
     // what a connection brought in goes with it, where whoever removes it says so (apps/3900164.leaves.js)
     { handle: 'LeavesWithAllOfIt', name: '{Connections} Leaving With All They Brought In', cover: 'far fa-broom', under: [['PMSImporter', 48], ['SaysOfTwo']], bio: 'Whoever kept each of these removed it together with what it brought in, which {Mench} takes away in the background. The number of the link is who asked for it. Once nothing is left, the {connection} leaves this list. Written by the {site} itself, and only then.' },
@@ -260,6 +267,7 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    { handle: 'FirstSteps', was: 'Where a new member starts: ', now: 'Where a new {member} starts. A host, on {a site} whose home page shows what {Genie} does: name a company, connect its booking system, switch {Genie} on home by home, connect {an AI model}, and let {Genie} write the answers. Everybody else: ' },
     { intent: 'ConnectAServiceAndSetItsLimits', was: '- Removing a connection takes its keys away. What it brought in stays.', now: '- Removing {a connection} takes its keys away. What it brought in stays, unless you say that it goes too: its {listings}, {reservations}, {guests} and {messages} then leave {Mench} in the background. What another {connection} brought in as well, and what you and others wrote yourselves, stays.' },
     // a number the page decides by is read there by its handle (decides, page/start.js)
     { intent: 'GiveANumberThatDecidesItsEntity', by: '', was: 'hand over what reads it: `often(() => MAY.intents)`.', now: "hand over what reads it: `often(() => MAY.intents)`. The page's own code reads one by its handle, written out there: `decides('RatingThatIsGood')`. The server tells the page of it because it is written there." },

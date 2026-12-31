@@ -2214,7 +2214,7 @@ async function welcomed(site, me) {
 }
 Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, greet: () => greet, LIMITS, NAMED, OPEN, T, ai, api,
   after: (...a) => sets.after(...a), made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
-const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
+const { firstSteps, hostSteps } = require('./apps/3901319')({ ai, api, q, social, trending, readable: me => pms.readable(me) });      // First Steps, a host's too
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
 // here, and the AI assistant of a WhatsApp number, asked with its member's own key.
 const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, reach, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: pms.hookBase, wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined,
@@ -3553,7 +3553,7 @@ const READS = new Map(Object.entries({
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
     work: async (site, me, arg) => { const [r, day] = await Promise.all([atWork.of(site, me, arg('day')), loopOfDay(me).catch(() => null)]); return r && { ...r, day }; },      // (day: the loop that emails them their day)
     phone: (site, me) => phone.devices(me),
-    drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))), 'loginas/links': (site, me) => told(byLink.list(site, me)),
+    drafts: (site, me) => drafts(me), firststeps: (site, me) => site.homeKind === 'genie' ? hostSteps(me) : firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))), 'loginas/links': (site, me) => told(byLink.list(site, me)),
     vault: (site, me) => told(vaultList(me)), created: async (site, me, arg) => createdBy(me, arg('before'), arg('n') || await widgets.lines('recentlycreated')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
     agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: async (site, me, arg) => aiChats(me, { ...some(arg, 'before', 'n'), ...(arg('n') ? {} : { n: await widgets.lines('aichats') }) }),
     calendar: (site, me, arg) => told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only'))),

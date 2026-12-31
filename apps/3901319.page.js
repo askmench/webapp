@@ -14,10 +14,30 @@
     const say = document.querySelector('.fsay'); if (say) say.textContent = s.say;
     const end = document.querySelector('.fend a'); if (end) { end.classList.toggle('line', !!s.left); end.textContent = s.left ? Tx('SaySkipToTheFeed', "Skip to the {feed}") : Tx('SayOpenTheFeed', "Open the {feed}"); }
   }
+  /* A host's steps, where the home page shows what Genie does (@FirstStepsOfAHost): each leads to the page where it is done, and the last is done here. Which one is next stands on those pages too (hostNext), until none is left */
+  const hostKeys = r => menuChoices('FirstStepsOfAHost').filter(e => e.key in r.done), hostTo = (key, r) => ({ company: '/', connect: r.systems ? urlOf('pms') + (urlOf('pms').includes('?') ? '&' : '?') + 'group=' + plainly(r.systems) : urlOf('pms'), genie: urlOf('listings'), ai: urlOf('pms') + '#aimodels' })[key];
+  const hostDo = (e, r) => (e.key === 'answers' ? '<button type="button" class="btn small" data-hostanswers>' + Hx('SayTurnItOn', "Turn it on") + '</button>' : '<a class="btn small" href="' + esc(hostTo(e.key, r)) + '">' + (e.key === 'genie' ? esc(W('Listings')) : e.key === 'company' ? Hx('SayStart', "Start") : Hx('SayConnect', "Connect")) + '</a>');
+  let hostAll = false;                                       // nothing is left: not asked again while this page is open
+  async function hostNext() {
+    const at = document.querySelector('[data-hostnext]'); if (!at || !ME || hostAll) return;
+    const r = await get('/api/firststeps').catch(() => null); if (!r || !r.host || !document.body.contains(at)) return;
+    const all = hostKeys(r), left = all.filter(e => !r.done[e.key]); hostAll = !left.length;
+    at.innerHTML = hostAll ? '' : '<p class="hostnext"><a class="at" href="' + esc(urlOf('firststeps')) + '">' + Hx('SayOfStepsDone5au1', "{} of {} {steps} done", all.length - left.length, all.length) + '</a><b>' + esc(left[0].name) + '</b>' + hostDo(left[0], r) + '</p>';
+  }
+  function hostPage(r) {
+    const all = hostKeys(r), left = all.filter(e => !r.done[e.key]);
+    return appHead('FirstSteps') + '<div class="fsteps"><p class="fsay">' + (left.length ? Hx('SayWelcomeOfStepsAreDone59cm', "Welcome, {}. {} of {} {steps} are done.", esc(ME.name || ME.handle), all.length - left.length, all.length) : Hx('SayAllDoneGenieIsAtWork0ozf', "All done. {Genie} is at work.")) + '</p>'
+      + all.map(e => '<section class="fstep' + (r.done[e.key] ? ' ok' : '') + '"><h2>' + checkMark(r.done[e.key]) + '<span>' + esc(e.name) + '</span></h2><p class="dim fline">' + esc(e.about || '') + '</p>' + (r.done[e.key] ? '' : '<p>' + hostDo(e, r) + '</p>') + '</section>').join('') + '</div>';
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-hostanswers]'); if (!b || b.disabled) return;
+    if (!(await sure(Tx('SayLetGenieWriteAnAnswerToEachGuest3619', "Let {Genie} write an answer to each {guest}?"), Tx('SayTurnItOn', "Turn it on"), Tx('SayEachMessageOfAGuestIsThenOneQuestionToYourAI28n3', "Each {message} of {a guest} is then one question to your {AI model}, paid on your own key. The answer waits for you, and nothing is sent by itself. {AI Settings} turns it off again."), true))) return;
+    b.disabled = true; const r = await post('/api/ai/feature', { feature: 'GenieGuestReplies', to: '' }).catch(() => null); b.disabled = false; if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); toast(Tx('SayGenieAnswersFromNowOn', "{Genie} answers from now on")); render();
+  });
   views.firststeps = async () => {
     document.title = W('FirstSteps') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = await get('/api/firststeps'), s = firstSay(r.done);
+    const r = await get('/api/firststeps'); if (r.host) return hostPage(r); const s = firstSay(r.done);
     const step = (i, body) => '<section class="fstep' + (s.all[i] ? ' ok' : '') + '" data-fstep="' + i + '"><h2>' + checkMark(s.all[i]) + '<span>' + esc(s.steps[i][0]) + '</span></h2><p class="dim fline">' + esc(s.steps[i][1]) + '</p>' + body + '</section>';
     const person = u => '<div class="frow"><a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '<span><b>' + esc(u.name || u.handle) + '</b><small>@' + esc(u.handle) + '</small></span></a>'
       + '<button type="button" class="btn small" data-act="follow" data-entity="' + esc(u.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button></div>';

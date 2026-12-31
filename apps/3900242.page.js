@@ -9,8 +9,8 @@
     // The first time the app is opened: the listings Genie is on for, where there is one; only when it is on for none,
     // the ones it is off for. What the member chooses after that stays as they chose it.
     if (!pf.l.opened) { pf.l.opened = true; pf.l.genie = r.listings.some(x => x.genie) ? 'on' : 'off'; }
-    ready = () => { pfListDraw(); const i = $('pflq'); if (i) i.value = pf.l.q; };
-    return appHead('Listings', '<span class="pfsum" id="pflsum"></span>') + '<div class="pf"><div class="pfbarq">' + '<div class="tfind pffind">' + icon('search') + '<input type="search" id="pflq" class="field" placeholder="' + Hx('SaySearchByNameCityOrTag1u1v', "Search by name, city or tag") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>'
+    ready = () => { pfListDraw(); const i = $('pflq'); if (i) i.value = pf.l.q; if (SITE.homeKind === 'genie') late('hostNext'); };      // (what a host does next: apps/3901319.page.js)
+    return appHead('Listings', '<span class="pfsum" id="pflsum"></span>') + '<div data-hostnext></div><div class="pf"><div class="pfbarq">' + '<div class="tfind pffind">' + icon('search') + '<input type="search" id="pflq" class="field" placeholder="' + Hx('SaySearchByNameCityOrTag1u1v', "Search by name, city or tag") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>'
       + '<div id="pflchips"></div></div><div id="pflist"></div></div>';
   };
   const pfListHas = (x, tag) => x.tags.some(t => t.toLowerCase() === tag);
