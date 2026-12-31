@@ -292,6 +292,14 @@ A task that is given to a project and to nobody in it waits for whoever takes it
 
 #TellAProjectWhatNobodyTook @JobFreeTasks
 
+### Put the code live that passed every test, and take back what fails
+
+What a loop with @GoesLiveOnceTested changes in the code waits while GitHub runs every test on each change. Those that pass are merged, and the site runs them a minute later. When the tests of the live code fail after that and did not before, all of it is taken back. The loop says what went live, what did not and what was taken back. Pause it, and nothing more goes live.
+
+- @Loops 120
+
+#PutLiveWhatPassedEveryTest @JobCodeOnItsWay
+
 ## Look at what was reported
 
 Any member can report an intent or an entity from its menu and say why. Each report is an intent that only the moderators can read. Moderation lists them, the newest first.
