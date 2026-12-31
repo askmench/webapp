@@ -29,7 +29,7 @@ dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); }
 .sap .sapopt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
 .sap .saphead { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sap .saphead h3 { margin: 0 0 3px; font-size: 15px; font-weight: 650; }
-.sap .sapabout { margin: 0; padding: 14px 16px 0; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+.sap .sapabout { margin: 0; padding: 14px 16px 12px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
 .sap .sapbtns { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; }
 .sap #saplist + .sapbtns { padding: 0 16px 24px; }
 .sap .sapfind { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 16px 10px; }
@@ -40,6 +40,8 @@ dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); }
 .sap .saptab td { vertical-align: top; }
 .sap .saptab td:first-child { font-weight: 600; }
 .sap .saptab a { color: inherit; }
+.sap .saptab a:has(> .av) { display: flex; align-items: center; gap: 10px; }
+.sap .saptab .av { flex: none; width: 24px; height: 24px; font-size: 11px; }
 .sap .saptab td small { color: var(--muted); }
 .sap .sapnone { padding: 6px 16px 24px; }
 @media (max-width: 690px) { .sap .sapfind select { flex: 1 1 calc(50% - 4px); max-width: none; min-width: 0; } }

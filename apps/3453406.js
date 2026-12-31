@@ -216,13 +216,13 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   }
 
   // A report is an intent: its first line says why, a line "?@handle" or "?#hashtag" names what is reported, and a line
-  // ":@moderators" limits it to whoever holds @SuperpowerOfIdeation, and a second one to whoever was given the key action @MayReadReports
-  // (rights.js): they moderate. It is the reporter's own intent, on Mench.
+  // ";@moderators" lets whoever holds @SuperpowerOfIdeation read it, and a second one whoever was given the key action @MayReadReports
+  // (rights.js): they moderate, and nobody else reads it. It is the reporter's own intent, on Mench.
   async function report(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (reported.did(me.id).length >= HOUR.reports) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
-    const mods = (await mench.entities(q, { id: [MODERATORS, N(await require('../born').idOf(q, 'MayReadReports').catch(() => 0)) || 0] }, 'handle', 'id')).map(r => '\n:@' + r.handle).join('');
+    const mods = (await mench.entities(q, { id: [MODERATORS, N(await require('../born').idOf(q, 'MayReadReports').catch(() => 0)) || 0] }, 'handle', 'id')).map(r => '\n;@' + r.handle).join('');
     if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisMench2y31', "Reports are not set up on this {Mench}"));
     let target, line;
     if (body.entity) {
@@ -239,21 +239,11 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     const done = await pub.publish(pool, q, { site, me, text: Sx('SayReport9o98', "Report: {}", why || Sx('SayNoReasonGiven98uh', "no reason given")) + '\n' + line + mods });
     return { ok: true, reported: target, interactions: done.interactions };
   }
-  // The reports, newest first, for whoever may read them: who reported what, and why.
-  async function reports(me, lookup, named, TITLE) {
-    needs(me, 'MayReadReports');
-    const rows = await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator', 'u2?': 'entity_in', 'p2?': 'intent_out' }, entity_type: [TYPE.reportEntity, TYPE.reportIntent] }, `l.id, l.entity_type AS type, l.value, p.id AS pid, p.body, p.entity_creator AS creator, p.hashtag, ${TITLE('p.body')} AS title, u.handle AS by_handle, u.name AS by_name, u2.handle AS about_entity, p2.hashtag AS about_intent, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, 'l.id DESC', 200);
-    // (a report is limited to the moderators, so no list says its words: this is theirs)
-    for (const r of rows) if (r.title === null) r.title = String(r.body || '').split('\n')[0] || '#' + r.hashtag;
-    const names = await lookup(rows.map(r => r.title));
-    return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_entity ? '@' + r.about_entity : r.about_intent ? '#' + r.about_intent : Sx('SaySomethingThatWasRemoved5kyg', "something that was removed") })) };
-  }
-
   // The entities whose messages this member takes without being asked: those they follow, and those they accepted
   async function welcome(me) {
     return new Set((await q(`SELECT entity_in AS id FROM mench.active_links WHERE entity_type = $1 AND entity_out = $2 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL UNION SELECT l.num FROM mench.active_links l WHERE ${saysOf('l', '$3')} AND l.entity_out = $2 AND l.num IS NOT NULL`, [TYPE.follow, me.id, accepted])).map(r => N(r.id)));
   }
   let accepted = 0;                                          // @MessageAccepted, once the server has found it on Mench
   const found = at => { accepted = N(at.accepted) || 0; };
-  return { TYPE, REPOSTED, found, welcome, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, kin, around, apart, hidden, unheard, unmet, guard, shut, report, reports };
+  return { TYPE, REPOSTED, found, welcome, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, kin, around, apart, hidden, unheard, unmet, guard, shut, report };
 };

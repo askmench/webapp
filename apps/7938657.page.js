@@ -4,17 +4,20 @@
      rest is written in. The list is narrowed by what is typed and by what its lines say, and put in order by a press on a heading; the lists of the other reports are drawn by it as well (sapList) */
   const sapAll = new Map(), sapOf = key => { if (!sapAll.has(key)) sapAll.set(key, { key, space: undefined, given: {}, home: null, to: null, hot: -1, busy: false, data: null, rows: [], more: 0, by: '', down: false, find: '', only: {} }); return sapAll.get(key); };
   const sapAt = el => { const b = el && el.closest ? el.closest('.sap[data-sap]') : null; return b ? sapOf(b.dataset.sap) : null; };      // whose something is: its page may stand behind the window of another
+  const sapTotal = r => (typeof r.total !== 'number' ? '' : '<b class="hnum"' + (r.parts ? ' title="' + Hx('SayEntitiesAndIntents0m5a', "{} {entities} and {} {intents}", n(r.parts.entities), n(r.parts.intents)) + '"' : '') + '>' + n(r.total) + '</b>');      // how many there are, and of what that is made
   async function saidApp(key) {
     const s = sapOf(key); document.title = W(key) + ' | ' + SITE.name;
     const r = await get('/api/app/' + key + (repDone() ? '?done=1' : ''));
     if (r && r.signin) return signInFirst(); if (!r || !r.ok) return appHead(key) + empty((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    Object.assign(s, { data: r, rows: r.rows, more: r.more || 0 }); const steps = r.form || [], work = r.pending !== undefined; repNamed(key, r.mayFill);
+    Object.assign(s, { data: r, rows: r.rows || [], more: r.more || 0 }); const steps = r.form || [], work = r.pending !== undefined; repNamed(key, r.mayFill);
     if (steps.some(x => r.picks[x.hashtag] === null)) setTimeout(() => { if (sapAt(document.querySelector('#main .sap[data-sap]')) === s && !document.querySelector('dialog[open]')) render(); }, 4000);
     const add = steps.length && r.mayFill ? repNew(key, work ? W(key) : steps[0].title || W(key)) : '';
-    return appHead(key, work ? repBar(key, r, add) : add) + '<div class="pf ex sap" data-sap="' + esc(key) + '">' + (r.about ? '<p class="sapabout">' + esc(r.about) + '</p>' : '') + (r.buttons.length ? '<div class="sapbtns">' + r.buttons.map(b => '<a class="btn small line" href="' + esc(b.href) + '">' + (b.cover ? coverIcon(b.cover, 'grid') + ' ' : '') + esc(b.name) + '</a>').join('') + '</div>' : '')
+    return appHead(key, work ? repBar(key, r, add) : sapTotal(r) + add) + '<div class="pf ex sap" data-sap="' + esc(key) + '">' + (r.about ? '<p class="sapabout">' + esc(r.about) + '</p>' : '') + (r.buttons.length ? '<div class="sapbtns">' + r.buttons.map(b => '<a class="btn small line" href="' + esc(b.href) + '">' + (b.cover ? coverIcon(b.cover, 'grid') + ' ' : '') + esc(b.name) + '</a>').join('') + '</div>' : '')
       + (steps.length && !r.mayFill ? '<p class="hint pad">' + (ME ? (r.homes ? Hx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}") : Hx('SayItIsFilledInForASpaceYouBelongToAskWhoeverRu2ih7', "It is filled in for {a space} you belong to. Ask whoever runs one to add you to it in {Spaces}.")) : Hx('SaySignInToFillItIn54s2', "Sign in to fill it in.")) + '</p>' : '')
-      + (work ? repList(s) : '<div id="saplist">' + sapList(s) + '</div>') + (r.edits ? '<div class="sapbtns"><a class="btn small line" href="/' + esc(r.by) + '">' + Hx('SayChangeWhatThisPageShows', "Change what this page shows") + '</a></div>' : '') + '</div>';
+      + (work ? repList(s) : r.intents ? sapWhole(key, r) : '<div id="saplist">' + sapList(s) + '</div>') + (r.edits ? '<div class="sapbtns"><a class="btn small line" href="/' + esc(r.by) + '">' + Hx('SayChangeWhatThisPageShows', "Change what this page shows") + '</a></div>' : '') + '</div>';
   }
+  // Intents it shows whole, as any other list does: the rest loads by itself as its end comes near (page/lists.js)
+  const sapWhole = (key, r) => (r.intents.length ? '<div class="sapwhole">' + listOf(r) + (r.more ? moreAt('/api/app/' + key + '?before=' + r.more) : '') + '</div>' : sapNone());
   /* The form of such an app, in a window over whatever page it is opened from. `home`: the one it is about ({ h, t }), where that is known already */
   async function sapOpen(key, home = null) {
     const s = sapOf(key), [r, is] = await Promise.all([get('/api/app/' + key + '?form=1' + (s.space === undefined ? '' : '&space=' + encodeURIComponent(s.space))).catch(() => null), home ? homeIs(home, true) : null]);
@@ -95,13 +98,13 @@
   }
   /* ---------- what it lists ----------
      `s.data.columns`: { key, name, how }, and `s.rows`: { hashtag, title, task: whether it is one, href: where else it leads, cells: one for each column }. A cell: { t: words, h: the entity they name, d: a day, w: a moment, n: a number, f: photos, s: how a
-     task stands, v: what it is put in order by, x: HTML of its own }. The lists of Log Expense, Inventory and Payroll are drawn by this too */
+     task stands, v: what it is put in order by, u: an entity whose picture stands before it, tag: the intent it leads to, x: HTML of its own }. The lists of Log Expense, Inventory and Payroll are drawn by this too */
   const sapPlain = c => !c ? '' : c.f ? c.f.length : c.w ? c.w : c.t !== undefined ? c.t : c.on ? '1' : c.n !== undefined ? c.n : '', sapNarrow = c => ['choice', 'entity', 'by', 'given', 'state', 'linked'].includes(c.how);
   function sapCell(c, r, i) {
     const to = esc(r.href || (r.task ? appOn('tasks', r.hashtag) : '/' + r.hashtag)) + '"' + (r.task && !r.href ? ' data-reptask="' + esc(r.hashtag) : ''); if (!c) return i ? '' : '<a href="' + to + '">' + esc(r.title) + '</a>'; if (c.x !== undefined) return c.x; if (c.s) return repChip(c);
     if (c.f) return '<span data-media="' + esc(JSON.stringify(c.f)) + '"><button type="button" class="btn small line" data-zoom="0" aria-label="' + Hx('SayOpenThePhotos', "Open the photos") + '">' + icon('image') + ' ' + n(c.f.length) + '</button></span>';
     const what = c.w ? '<span class="repwhen">' + esc(tmStamp(c.w)) + '</span>' : c.on ? icon('check') : c.t !== undefined ? esc(c.t) + (c.d ? ' <small>' + esc(sapDay(c.d)) + '</small>' : c.wait ? ' <small>' + Hx('SayNotBookedYet0b7m', "not booked yet") + '</small>' : '') : (c.n !== undefined ? n(c.n) : '') + (c.also ? (c.n !== undefined ? ' ' : '') + '<small>' + Hx('SayWrittenIn7v5l', "{} written in", n(c.also)) + '</small>' : '');
-    return i && c.h ? '<a href="/@' + esc(c.h) + '" data-glance="@' + esc(c.h) + '">' + what + '</a>' : i ? '<span' + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '>' + what + '</span>' : '<a href="' + to + '">' + what + '</a>';
+    return i && c.h ? '<a href="/@' + esc(c.h) + '" data-glance="@' + esc(c.h) + '">' + what + '</a>' : i && c.tag ? '<a href="/' + esc(c.tag) + '">' + what + '</a>' : i ? '<span' + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '>' + what + '</span>' : '<a href="' + to + '">' + (c.u ? avatar(c.u) : '') + what + '</a>';
   }
   function sapRows(s) {
     const cols = s.data.columns, words = low(s.find).split(/\s+/).filter(Boolean), at = cols.findIndex(c => c.key === s.by), num = v => /^-?[\d.,]+$/.test(String(v)) ? Number(String(v).replace(/,/g, '')) : NaN;
@@ -109,8 +112,9 @@
     if (at < 0) return out; const v = r => { const c = r.cells[at]; return c && c.v !== undefined ? c.v : c && c.d ? c.d : sapPlain(c); };
     return out.sort((a, b) => { const x = v(a), y = v(b); if (x === '' || y === '') return x === y ? 0 : x === '' ? 1 : -1; const d = !isNaN(num(x)) && !isNaN(num(y)) ? num(x) - num(y) : String(x).localeCompare(String(y)); return s.down ? -d : d; });
   }
+  const sapNone = () => '<p class="dim sapnone">' + Hx('SayNothingIsListedHereYet7qxh', "Nothing is listed here yet.") + '</p>';
   function sapList(s) {
-    const cols = s.data.columns || []; if (!cols.length) return ''; if (!s.rows.length) return '<p class="dim sapnone">' + Hx('SayNothingIsListedHereYet7qxh', "Nothing is listed here yet.") + '</p>';
+    const cols = s.data.columns || []; if (!cols.length) return ''; if (!s.rows.length) return sapNone();
     const narrow = cols.map((c, i) => [c, sapNarrow(c) ? [...new Set(s.rows.map(r => sapPlain(r.cells[i])).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : []]).filter(([, v]) => v.length > 1 && v.length <= 60);
     const many = s.rows.length > 5, find = (many || s.find ? '<input class="field" type="search" data-sapfind value="' + esc(s.find) + '" placeholder="' + Hx('SayFindInTheList', "Find in the list") + '" aria-label="' + Hx('SayFindInTheList', "Find in the list") + '">' : '')
       + narrow.filter(([c]) => many || s.only[c.key]).map(([c, v]) => '<select class="field" data-saponly="' + esc(c.key) + '" aria-label="' + esc(c.name) + '"><option value="">' + esc(c.name) + '</option>' + v.map(x => '<option' + (s.only[c.key] === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>').join('') ;

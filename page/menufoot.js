@@ -72,10 +72,3 @@
     box.setAttribute('aria-label', on.name);
     footPut(box, rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + wdgTitle('recentlycreated', on.name, rc.total) + '</span></a></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '');
   }
-  document.addEventListener('click', async e => {
-    const more = e.target.closest('[data-recentmore]');
-    if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/created?n=50&before=' + encodeURIComponent(more.dataset.recentmore)).catch(() => null);
-      if (!r || !r.rows) { more.disabled = false; return; }
-      $('rclist').insertAdjacentHTML('beforeend', r.rows.map(rcLine).join('')); if (r.more) { more.dataset.recentmore = r.more; more.disabled = false; } else more.parentNode.remove(); }
-  });
-  const rcLine = x => '<li><a href="' + (x.kind === 'entity' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'entity' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
