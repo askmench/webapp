@@ -2,7 +2,7 @@
 // Everything the page of an intent shows: its words, the intents inside it, where it leads next, and each kind of link it has.
 'use strict';
 const mench = require('../interactions'); const { may } = require('../rights');
-const born = require('../born'), conversation = require('./7723776.conversation'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish');
+const born = require('../born'), conversation = require('./7723776.conversation'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), { narrowed } = require('./31916'), listOrder = require('../listorder'), pub = require('../publish');
 
 module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, COUNTS_ONLY, EVERY_LIST, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named, present, q, quiet,
@@ -40,6 +40,7 @@ module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, 
     //   @Views                       what people did on it
     //   @Follows                     who follows its hashtag (its author, and whoever may read private values)
     //   @Context                     what an AI model is told when an intent leads to it, and what a question in it brings
+    // and any list that is said on Mench alone, a part of one of these (`parts`, apps/31916.js).
     // An entry with nothing in it is not offered; the first that holds something opens first.
     const typeTree = await typesNow();
     const every = Number(p.creator) === mine || may(me, 'MayReadPrivateValues'), set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
@@ -62,11 +63,12 @@ module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, 
     const other = w => `EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id = l.other AND CASE WHEN ${opens() ? 'true' : READABLE(me)} THEN ${intentHolds('p', w)} ELSE p.hashtag ILIKE ${w.like} END)`, value = (w, may = true) => (shut || !may ? 'false' : `(l.value !~ '${NOISE.source}' AND ${valueHolds('l.value', w)})`);
     const ends = w => `EXISTS (SELECT 1 FROM mench.active_entities o WHERE o.id = l.entity_out AND ${entityHolds('o', w)}) OR EXISTS (SELECT 1 FROM mench.active_intents y WHERE y.id = l.intent_out AND y.id <> $1 AND y.hashtag ILIKE ${w.like})`;
     const KNOWN = {
-      [at.nextintents]: { open: true, shape: 'next', holds: other, types: () => kindTypes('ideas'), from: both(heard(0, '<>'), names$(1, '=')), byNum: true },
-      [at.previousintents]: { open: true, shape: 'previous', holds: other, types: () => kindTypes('ideas'), from: both(names$(0, '<>'), heard(1, '=')), byNum: true },
-      [K.mentions]: { open: true, shape: 'mentions', holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, types: () => kindTypes('mentions'), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [K.views]: { shape: 'views', holds: w => `(${entityHolds('u', w)} OR ${ends(w)} OR ${value(w, every)})`, types: () => kindTypes('views'), from: `mench.active_links l JOIN mench.active_entities u ON u.id = coalesce(l.entity_in, l.entity_creator) WHERE l.intent_in = $1 AND l.entity_type = ANY($2) AND l.entity_out IS DISTINCT FROM ${Number(at.pagemenu) || 0} AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' },      // (what its own menu holds is no view of it)
-      [K.follows]: { shape: 'views', holds: w => entityHolds('u', w), closed: true, types: async () => [social.TYPE.follow], from: `mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.intent_out = $1 AND l.intent_in IS NULL AND l.entity_out IS NULL AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${every}`, at: 'l.id' } };
+      [at.nextintents]: { open: true, shape: 'next', what: ['#', 'l.other'], holds: other, types: () => kindTypes('ideas'), from: both(heard(0, '<>'), names$(1, '=')), byNum: true },
+      [at.previousintents]: { open: true, shape: 'previous', what: ['#', 'l.other'], holds: other, types: () => kindTypes('ideas'), from: both(names$(0, '<>'), heard(1, '=')), byNum: true },
+      [K.mentions]: { open: true, shape: 'mentions', what: ['@', 'o.id'], holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, types: () => kindTypes('mentions'), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [K.views]: { shape: 'views', what: ['@', 'u.id'], holds: w => `(${entityHolds('u', w)} OR ${ends(w)} OR ${value(w, every)})`, types: () => kindTypes('views'), from: `mench.active_links l JOIN mench.active_entities u ON u.id = coalesce(l.entity_in, l.entity_creator) WHERE l.intent_in = $1 AND l.entity_type = ANY($2) AND l.entity_out IS DISTINCT FROM ${Number(at.pagemenu) || 0} AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' },      // (what its own menu holds is no view of it)
+      [K.follows]: { shape: 'views', what: ['@', 'u.id'], holds: w => entityHolds('u', w), closed: true, types: async () => [social.TYPE.follow], from: `mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.intent_out = $1 AND l.intent_in IS NULL AND l.entity_out IS NULL AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${every}`, at: 'l.id' } };
+    narrowed(KNOWN, await pageMenu.parts('intent'));
     // its Context, which the page asks for when it is opened (apps/7723776.js)
     const ctx = tab === COUNTS_ONLY || shut ? 0 : await context.tabOf(0); if (ctx) KNOWN[ctx] = { open: true, shape: 'context', types: () => [] };
     // Every entry is open to whoever can open the intent, with the types Mench hides (@HiddenLinks) left out; its
@@ -82,7 +84,7 @@ module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, 
       const k = KNOWN[e.id];
       e.types = await k.types();
       e.hidden = e.types.filter(t => HIDE.has(t));
-      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === at.nextintents && marks.includes(T.startEntity)));      // (the steps of a walk are met one at a time: apps/7766231.js)
+      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && (k.of || e.id) === at.nextintents && marks.includes(T.startEntity)));      // (the steps of a walk are met one at a time: apps/7766231.js)
       e.args = [p.id, e.types, LIMITS]; counts[e.id] = e.id === ctx || lone ? null : await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
     }
     const tells = new Map(await Promise.all([at.nextintents, at.previousintents, K.follows].map(async id => [Number(id), await pageMenu.holds('intent', id)])));      // (the others say of themselves what they list)

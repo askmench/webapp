@@ -43,7 +43,7 @@ async function whole(url) {
     const under = async id => (await mench.links(q, { with: { u: 'entity_out' }, entity_in: N(id), entity_type: INCLUDE, alone: true }, 'u.id, u.handle, u.name', listOrder.UNDER('l'))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: '', about: '' }));
     // a site, and what its phone app can hold: three apps
     const shop = await entity('Shop'), apps = []; for (const h of ['PhoneApps', 'AppMenu', 'Tasks', 'Talks', 'Works']) apps.push(await entity(h)); for (const [i, id] of apps.slice(2).entries()) await under$(E.PhoneApps, id, i + 1);
-    let pulses = 0; const menus = require('./31916')({ q, pool, under, Say, Refuse, owns: async (me, u) => N(u.id) === inn && me.id === E.Ann, moved: () => { pulses++; }, pages: {
+    let pulses = 0; const menus = require('./31916')({ q, pool, under, types: async () => ({ byId: new Map() }), Say, Refuse, owns: async (me, u) => N(u.id) === inn && me.id === E.Ann, moved: () => { pulses++; }, pages: {
       entity: async (site, me, name) => (name === 'OldInn' ? { moved: 'Inn' } : name !== 'Inn' ? null : { id: inn, name: '@Inn', tabs: can.entity.slice(0, 3).concat(ID.MENTIONS).map((id, i) => ({ id, count: i })), customizes: await menus.mayOf('entity', me, { id: inn, creator: E.Ann }) }),
       phone: async (site, me, name) => (name !== 'Shop' ? null : { id: shop, name: 'The Shop', customizes: !!me && me.id === E.Ann }),
       intent: async (site, me, name) => (name !== 'Idea' ? null : { id: idea, name: '#Idea', tabs: can.intent.map(id => ({ id, count: 1 })), customizes: await menus.mayOf('intent', me, { id: idea, creator: E.Bo }) }) } });

@@ -7,7 +7,18 @@
                   kinds of link the @Intents it wrote, the @Entities it made, what it made others follow (@Follows), and its @Context
      an intent    @PreviousIntents and @NextIntents, the links between two intents from both of their ends; @Views, @Mentions, @Follows; and its @Context
 
-   What a menu can hold stands under @EntityMenuChoices and @IntentMenuChoices. What it holds is said in one of two places:
+   What a menu can hold stands under @EntityMenuChoices and @IntentMenuChoices. The code knows those above. Any other entity placed there is a list that is said on Mench alone (`parts`), a part of
+   one of them. What stands under it says what it lists:
+
+     a type of link       only what is linked by it (@LocateEntity: what lies in a place), or by one of several
+     what a link says     only what is linked by a link whose value names it, or one of several: a field of @Facts, or an entity of @WhatLinksSay (of these a reader is shown the links whose value is theirs to read)
+     anything else        only what stands under that (@Listings), or under one of several; and of intents only those that reference it (@todo)
+
+   Its value there names the list it is a part of, where that is not plain: @Followings is what an entity stands under, by those types, and @Followers, what stands under it, is meant where nothing
+   is said. Of intents @NextIntents is meant, and @PreviousIntents can be said. It shows no more than that list shows the same reader, is searched and added to as that one is, and may be put in the
+   default menu, or in the menu of one page, as every other. So the homes of a city are a list of its page, and no line of code says so.
+
+   What a menu holds is said in one of two places:
 
      the default          what stands under @EntityMenu, and under @IntentMenu, in its order. Whoever may take the key action @MayChangeMenus changes it, in the
                           Entity Editor of @Entities and of @Intents, where it shows as the field @DefaultMenu (`said`, apps/42145.js)
@@ -27,7 +38,9 @@
 
      offers(kind)                what a menu of this kind ('entity', 'intent' or 'phone') can hold
      of(kind, id)                what the page of this one holds: { entries, own }
-     holds(kind, id)             what one of them lists on such a page, in a few words
+     holds(kind, id)             what one of them lists on such a page, in a few words; '' where that is said on Mench alone
+     parts(kind)                 those: [{ id, of: the list it is a part of, types, says, open, among }], by their numbers. Where it names no type it shows every one of that list. `says`: what its links have to say,
+                                 `open` those of these anybody may read, and `among` what else stands under it
      mayOf(kind, me, row)        may this member say what the page of this one holds? `row` is { id, creator }
      state(site, me, kind, name) what the window opens with (apps/31916.page.js): one page's, by its handle or its hashtag, or the default where no name is given
      save(site, me, kind, name, { entries: [ids in their order] } or { reset: true })
@@ -41,6 +54,8 @@ const { onList, saysOf } = require('../listed');
 const N = Number, FIELD = 'PageMenu', DEFAULTS = 'MayChangeMenus';
 // `first`: the older list that said which entry opens first. `all` and `app`: the two entities that stand for every one of them, @Entities with its app @Profile, and @Intents with @Intent
 const KINDS = { entity: { menu: ID.ENTITY_MENU, first: ID.ENTITY_ORDER, choices: 'EntityMenuChoices', all: ID.ENTITY, app: 'Profile' }, intent: { menu: ID.INTENT_MENU, first: ID.INTENT_ORDER, choices: 'IntentMenuChoices', all: ID.INTENT, app: 'Post' }, phone: { field: 'AppMenu', choices: 'PhoneApps' } };
+// the list that one said on Mench is a part of, where its value names none: by the kind of link it shows, or by nothing but what it lists (`_`)
+const PART_OF = { entity: { _: ID.FOLLOWERS, mentions: ID.MENTIONS, views: ID.VIEWS, ideas: ID.IDEAS }, intent: { _: 'nextintents', mentions: ID.MENTIONS, views: ID.VIEWS, follows: ID.FOLLOWS } };
 // what each list holds, as the window says it, by the number of its entity or the handle that was born with
 const HOLDS = {
   entity: { [ID.FOLLOWINGS]: Sx.late(() => Sx('SayWhatItStandsUnderAndWhomItFollows8ez7', "What it stands under, and whom it follows")), [ID.FOLLOWERS]: Sx.late(() => Sx('SayWhatStandsUnderItAndWhoFollowsIt9sin', "What stands under it, and who follows it")), [ID.VIEWS]: Sx.late(() => Sx('SayWhatItDidOnIntentsOpenedLikedSavedAnsweredAS87ns', "What it did on {intents}: opened, liked, saved, answered {a step} of {a form}")),
@@ -52,7 +67,7 @@ const HOLDS = {
 
 /* pages { entity, intent, phone }: (site, me, name) → what its page can list for this reader: { id, name, tabs, customizes }, or null, { locked } or { moved }. owns(me, u): who changes an entity besides
    whoever may change any. under(id): what stands under an entity, in its order. Say, Refuse: publish.js */
-module.exports = ({ q, pool, under, pages, owns, Say, Refuse, moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () => {}, log = () => {} }) => {
   const field = async kind => N(await born.idOf(q, KINDS[kind].field || FIELD).catch(() => 0)) || 0, byDefault = async kind => (KINDS[kind].menu ? under(KINDS[kind].menu) : []);
   const offers = async kind => { const id = await born.idOf(q, KINDS[kind].choices).catch(() => 0); return id ? under(id) : []; };
   const base = async kind => { const can = new Set((await offers(kind)).map(e => e.id)); return (await byDefault(kind)).filter(e => can.has(e.id)); };
@@ -71,6 +86,18 @@ module.exports = ({ q, pool, under, pages, owns, Say, Refuse, moved = () => {}, 
     if (!me || me.viaKey || me.viaLoop) return false;
     if (kind === 'entity') return N(row.id) === N(me.id) || may(me, 'MayChangeEntities') || !!(await owns(me, row));
     return N(row.creator) === N(me.id) || may(me, 'MayChangeIntents') || (await mench.links(q, { intent_in: row.id, entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;      // (its writer, whoever may change any, and whom it names as its administrator)
+  }
+
+  async function parts(kind) {
+    const all = await offers(kind), known = await Promise.all(all.map(e => holds(kind, e.id))), news = all.filter((e, i) => !known[i]); if (!news.length) return [];
+    const { byId } = await types(q), at = await born.idsOf(q, ['NextIntents', 'Facts', 'WhatLinksSay']), [facts, said] = await Promise.all([at.facts, at.whatlinkssay].map(async id => new Set(id ? (await under(N(id))).map(x => x.id) : []))), its = new Set(all.filter((e, i) => known[i]).map(e => e.id)), out = [];
+    for (const e of news) {
+      const says = await under(e.id), named = N((/^@(\d+)$/.exec(e.value || '') || [])[1]), linked = says.filter(x => byId.has(x.id)).map(x => byId.get(x.id)); if (!says.length && !its.has(named)) continue;      // (one that says nothing is no list)
+      const of = its.has(named) ? named : PART_OF[kind][linked.length ? linked[0].kind : '_'] || PART_OF[kind]._;
+      const rest = says.map(x => x.id).filter(id => !byId.has(id)), spoken = rest.filter(id => facts.has(id) || said.has(id));
+      out.push({ id: e.id, of: N(of === 'nextintents' ? at.nextintents : of), types: linked.map(t => t.id), says: spoken, open: spoken.filter(id => facts.has(id)), among: rest.filter(id => !spoken.includes(id)) });
+    }
+    return out;
   }
 
   /** the page a name leads to, for whoever may say what it holds */
@@ -133,5 +160,21 @@ module.exports = ({ q, pool, under, pages, owns, Say, Refuse, moved = () => {}, 
     const r = await field('phone') ? await pages.phone(null, me, u.handle) : null; if (!r) return null;
     const { entries } = await of('phone', r.id); return { may: !!r.customizes, on: entries.length > 0, page: 'phone', of: u.handle, names: entries.map(e => e.name) };
   }
-  return { offers, of, mayOf, holds, state, save, said, saidOfPhone };
+  return { offers, of, mayOf, holds, parts, state, save, said, saidOfPhone };
+};
+/** SQL that is true of what stands under one of these entities, or of an intent that references one of them. `what`: [@ or #, the number of what is listed, as SQL] */
+module.exports.among = ([sign, id], ids) => { const list = `'{${ids.map(N).join(',')}}'::bigint[]`;
+  return sign === '#' ? `EXISTS (SELECT 1 FROM mench.active_links am WHERE am.intent_in = ${id} AND am.entity_in = ANY(${list}) AND am.entity_out IS NULL AND am.intent_out IS NULL)`
+    : `EXISTS (SELECT 1 FROM mench.active_links am WHERE am.entity_out = ${id} AND am.entity_in = ANY(${list}) AND am.entity_type = ${INCLUDE} AND am.intent_in IS NULL AND am.intent_out IS NULL)`; };
+/** SQL that is true of a link `l` whose value names one of these. `open`: those anybody may read; of the others only what `reads` allows, SQL that is true of a link whose value this reader may read */
+module.exports.saying = (says, open, reads) => { const names = ids => `coalesce(l.value ~ '(^|\\s)@(${ids.map(N).join('|')})(?![0-9])', false)`, kept = says.filter(id => !open.includes(id));
+  return '(' + [...(open.length ? [names(open)] : []), ...(kept.length ? [`(${names(kept)} AND ${reads})`] : [])].join(' OR ') + ')'; };
+/** The lists of a page that are said on Mench, added to the ones it knows (`known`, by their numbers): each is one of those, narrowed. `shut`: the entities whose links say what is private, and which narrow no
+    list; `reads`: as `saying` has it, for the lists whose links say something (`says`) */
+module.exports.narrowed = (known, parts, { shut = new Set(), reads = 'false' } = {}) => {
+  for (const p of parts) {
+    const k = known[p.of], among = p.among.filter(id => !shut.has(id)), says = p.says.filter(id => !shut.has(id)); if (!k || known[p.id] || k.shape === 'context' || (p.among.length && !(among.length && k.what)) || (p.says.length && !(says.length && k.says))) continue;
+    known[p.id] = { ...k, of: p.of, types: k.types && (async () => (await k.types()).filter(t => !p.types.length || p.types.includes(t))), from: k.from + (says.length ? ' AND ' + module.exports.saying(says, p.open, reads) : '') + (among.length ? ' AND ' + module.exports.among(k.what, among) : '') };
+  }
+  return known;
 };

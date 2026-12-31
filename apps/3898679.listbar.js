@@ -19,6 +19,9 @@
                   Previous                 the other way round
                   Mentions                 its own
 
+   A list that is said on Mench alone (`parts`, apps/31916.js) takes what the one it is a part of takes, by its own types of link. One that lists only what stands under something, or what its links say
+   something of, is searched, and takes nothing: what is added to it would not show there until it stood under that, or said that, as well.
+
    Who may add, then, is who may change those words: whoever wrote the intent, whoever it names as its admin, and whoever may change any (`writes`, apps/4592.js). Two entities are joined by
    whoever may place any entity, and by a member where both are theirs; whom they follow, mute or block themselves is their own press (apps/3453406.js). A new intent is anybody's to write. */
 const mench = require('../interactions'), { may } = require('../rights');
@@ -67,9 +70,10 @@ const valueHolds = (v, w) => `CASE WHEN ${v} ~ '^@[0-9]{1,18}$' THEN ${called(`s
 /* What the line asks of the rest of the server: runs(me, u): whether an entity is this member's own to change; led(me): the spaces they run, by their numbers; makes(me): whether they may make entities; once(me):
    counts one more they make, and throws where that is too many; manage, social, fields: how each link is written; write(site, me, { text }): a new intent; importedBy(like, me, most): what a connection brought in, by what it is called;
    reads(me): SQL that is true of the intents `p` a member may read; suggest(sign, typed, me, among): the names that begin so, as they are suggested everywhere; as(app, work): what is done, through one of the apps */
-module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, fields, write, importedBy, reads, suggest, as }) => {
+module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, once, manage, social, fields, write, importedBy, reads, suggest, as }) => {
   const { Say, Refuse } = pub, onSite = me => !!me && !me.viaKey && !me.viaLoop;
-  const listOf = async (kind, id) => { const L = LISTS[kind][id]; if (L || kind === 'entity') return L || null; const at = await idsOf(q, ['NextIntents', 'PreviousIntents']); return LISTS.intent[Object.keys(at).find(h => N(at[h]) === N(id))] || null; };
+  const known = async (kind, id) => { const L = LISTS[kind][id]; if (L || kind === 'entity') return L || null; const at = await idsOf(q, ['NextIntents', 'PreviousIntents']); return LISTS.intent[Object.keys(at).find(h => N(at[h]) === N(id))] || null; };
+  const listOf = async (kind, id) => { const L = await known(kind, id); if (L) return L; const p = (await parts(kind)).find(x => x.id === N(id)), of = p && !p.among.length && !p.says.length ? await known(kind, p.of) : null; return of && of.kind ? { ...of, types: p.types } : null; };
 
   /** The words of a search as SQL for one list (`clause`), or null where nothing is looked for. `size`: how many entries that list has, counted up to the number it is given */
   async function finds(text, holds, me, at, size) {
@@ -88,7 +92,7 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
     const L = onSite(me) ? await listOf(kind, id) : null; if (!L) return null;
     const self = kind === 'entity' && N(row.id) === N(me.id), may$ = (what, ask) => asked[what] === undefined ? (asked[what] = ask()) : asked[what], maker = () => may$('makes', () => makes(me));
     if (L.by === 'new') return self && (L.sign === '#' || await maker()) ? { sign: L.sign, by: L.by, makes: true, fresh: true, types: [{ id: 0, mark: L.sign, key: L.sign, name: '', about: '' }] } : null;
-    const all = (await pub.types(q)).kinds.find(k => k.key === L.kind).types.filter(t => t.prefix !== null), said = t => ({ id: t.id, mark: t.prefix + t.sign, key: t.prefix + L.sign, name: t.name, about: t.about || '' });
+    const all = (await pub.types(q)).kinds.find(k => k.key === L.kind).types.filter(t => t.prefix !== null && (!L.types || !L.types.length || L.types.includes(t.id))), said = t => ({ id: t.id, mark: t.prefix + t.sign, key: t.prefix + L.sign, name: t.name, about: t.about || '' });
     if (L.kind === 'follows') {
       const places = may(me, 'MayPlaceEntities'), theirs = places || self || await may$('runs', () => runs(me, row));
       const types = all.filter(t => places || (theirs && t.id === INCLUDE) || (self && L.by === 'above' && PRESS[t.id])).map(t => ({ ...said(t), mine: !places && !PRESS[t.id] || undefined, press: self && L.by === 'above' && !!PRESS[t.id] || undefined }));

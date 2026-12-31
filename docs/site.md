@@ -407,6 +407,8 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=N
 
 **Who says what a menu holds.** What a page knows how to list stands under `@EntityMenuChoices` and `@IntentMenuChoices`. An entry placed under a menu that is not among them is passed over.
 
+**A list can be said on Mench alone** (`parts` in `apps/31916.js`). An entity placed under those choices that the code does not know is a part of one of the lists above: what stands under it narrows that list. A type of link lists only what is linked by it. A field of `@Facts`, or an entity of `@WhatLinksSay`, lists only what is linked by a link whose value names it (`@Founder`), of the second for whoever may read that value. Anything else lists only what stands under that, and of intents only those that reference it. The value of its link under the choices names the list it is a part of (`@Followings`, `@Mentions`, `@PreviousIntents`); where it names none, that is Followers, Next, or the list its types of link stand in. `@ListingsHere` is `@LocateEntity` and `@Listings`: the listings of a city. Both pages add such lists to the ones they know (`narrowed`), so each is read, counted, searched, limited to its reader and added to exactly as the list it is a part of. One that a private field would narrow is no list, and one that lists only what stands under something, or what its links say something of, takes nothing in its line.
+
 | Menu | Who | Where | On Mench |
 |---|---|---|---|
 | the default, of every entity or every intent | whoever may take the key action `@MayChangeMenus` | the field Default Menu in the Entity Editor of `@Entities` or `@Profile`, and of `@Intents` or `@Intent` | what stands under `@EntityMenu`, `@IntentMenu`, by number |

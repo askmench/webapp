@@ -79,7 +79,7 @@ test('what a connection brought in is listed for who reads it, on its page and o
       lookup: async () => new Map(), merging: { mergedInto: async () => new Map() }, named: x => x, ownContact: none, pms: { isPms: async () => false }, portfolio: { keepersOf: async me => me.reads || [] }, present: async x => x,
       privateFields: async () => {}, privateValues: { imported: new Set(), kinds: new Map() }, q, realPeople: async () => ({ human: new Set(), followed: new Set() }), sideTypes: async () => [INCLUDE, LOCATE_ENTITY],
       social: { unheard: async () => '', around: none, TYPE: { follow: 2 } }, spacesApp: { runsSpace: async () => false }, typesNow: async () => ({ kinds: ['views', 'ideas', 'mentions', 'follows'].map(key => ({ key, types: key === 'follows' ? [{ id: INCLUDE }] : [] })) }),
-      under: async () => [], viaOf: () => ({ name: 'Include' }), viewless: empty, websiteOf: async () => '', pageMenu: { of: async () => ({ entries: menu }), offers: async () => menu, mayOf: async () => false },
+      under: async () => [], viaOf: () => ({ name: 'Include' }), viewless: empty, websiteOf: async () => '', pageMenu: { parts: async () => [], of: async () => ({ entries: menu }), offers: async () => menu, mayOf: async () => false },
       listBar: { empties: async () => [], takes: none, finds: none }, opensAll: () => false, HIDDEN_VALUE: () => 'FALSE', READABLE: () => 'TRUE', EVERY_LIST: {} };
     const api = require('./5736774')(deps);
     const visitor = null, stranger = { id: U.Stranger }, reader = { id: U.Reader, reads: [U.Guesty] }, owner = { id: U.Owner, powers: ['mayreadprivatevalues'] };
@@ -98,6 +98,11 @@ test('what a connection brought in is listed for who reads it, on its page and o
       assert.deepStrictEqual([(await rows('Rosa', 'Followings', me)).list.sort(), (await rows('English', 'Followers', me)).list], [['English', 'Owner', 'Owners'], ['Rosa']]);
       assert.strictEqual((await rows('Guesty', 'Follows', me)).n, 7, 'the links the connection wrote between others');
     }
+    // the homes of a town: a list that is said on Mench alone (apps/31916.js), a part of Followers. It shows nobody more than Followers does
+    await entity('Homes'); await entity('School'); await link('Homes', HOME, 'Owner'); await link('Town', 'School', 'Owner', LOCATE_ENTITY); await link('Homes', 'Owner', 'Owner'); await link('Town', 'Owner', 'Owner'); menu.push(entry(99, 'HomesHere')); deps.pageMenu.parts = async () => [{ id: 99, of: LEGEND.followers, types: [LOCATE_ENTITY], says: [], open: [], among: [U.Homes] }];
+    const here = async (me, tab = 'HomesHere') => (await rows('Town', tab, me)); for (const me of [reader, owner]) assert.deepStrictEqual([await here(me), (await here(me, 'Followers')).n], [{ n: 1, list: [HOME] }, 3], 'what lies in the town and is a home: no school, and nobody who is one of its homes in another way'); for (const me of [visitor, stranger]) assert.deepStrictEqual(await here(me), { n: 0, list: [] });
+    assert.strictEqual((await api.entity({ id: 1 }, 'Town', { ...owner, powers: [...owner.powers, 'mayreadhistory'] }, 'HomesHere')).rest, undefined, 'what it leaves out stands in the list it is a part of, and not in History alone'); menu.pop(); deps.pageMenu.parts = async () => [];
+
     /* An entity with a great deal under it: one of its lists takes long to count. A page of the site opens without that number and says so (`late`), opens on a list that holds something, and is told
        the numbers by themselves; whoever else asks waits for all of them */
     const many = [], ofFollows = sql => /^SELECT l\.entity_type AS type, count[^]*JOIN mench\.active_entities i ON/.test(sql); let done = () => {}, counting = null; const slow = () => { counting = new Promise(r => { done = r; }); };      // (that count is there when the test says so, and not after some time)

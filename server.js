@@ -2415,7 +2415,7 @@ const { IMPORTED, BROUGHT_IN, importedNames, importedBy, searchReady, ...searchA
 const suggested = async (sign, typed, me, among = '') => pub.suggest(q, sign, typed, me, { reads: READABLE(me), names: [...given.TYPES(), NAMED], among: among + (sign === '#' ? await social.unheard(me) : await social.unmet(me, 'u', typed)), skip: quietEntities('u', typed, me && { id: me.id }), last: await things.unused('u', require('./apps/3895805.tally').SAYS),
   rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined });      // (whom they blocked, and who blocked them, is not among them; after: a skill of an app, behind what people wrote)
 // The line over each list on the page of an entity and of an intent: what its words find there, and what it adds (apps/3898679.listbar.js)
-const listBar = require('./apps/3898679.listbar')({ q, pub, idsOf: born.idsOf, runs: changesEntity, led: me => [...spaces.stand(spaces.held(), me.id).runs], makes: me => mayMakeEntities.make(me), once: async me => { if (!may(me, 'MayGoPastLimits') && await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw manyChanges(); },
+const listBar = require('./apps/3898679.listbar')({ q, pub, idsOf: born.idsOf, parts: kind => pageMenu.parts(kind), runs: changesEntity, led: me => [...spaces.stand(spaces.held(), me.id).runs], makes: me => mayMakeEntities.make(me), once: async me => { if (!may(me, 'MayGoPastLimits') && await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw manyChanges(); },
   manage, social, fields, write: (...a) => writeIntent(...a), importedBy, reads: me => READABLE(me), suggest: suggested, as: asApp });
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
@@ -2602,7 +2602,7 @@ async function fileEntity(site, me, kept) {
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.intent asked for one intent to open where it stands, with the intents inside it (apps/7766231.js)
 const COUNTS_ONLY = '\u0000counts', EVERY_LIST = '\u0000every';                         // api.entity and api.intent asked for their menu's counts alone (a glance); and for every list their page could show
 // which lists the page of an entity and of an intent shows, and who says so (apps/31916.js)
-const pageMenu = require('./apps/31916')({ q, pool, under, owns: changesEntity, Say: pub.Say, Refuse: pub.Refuse, moved: () => { beat.at = 0; }, log: line => console.log(line),
+const pageMenu = require('./apps/31916')({ q, pool, under, types: pub.types, owns: changesEntity, Say: pub.Say, Refuse: pub.Refuse, moved: () => { beat.at = 0; }, log: line => console.log(line),
   pages: { entity: (site, me, name) => api.entity(site, name, me, EVERY_LIST), intent: (site, me, name) => api.intent(site, name, me, EVERY_LIST),
     phone: async (site, me, name) => { const s = (await loadSites()).find(x => String(x.handle).toLowerCase() === String(name).replace(/^@/, '').toLowerCase()); return s ? { id: Number(s.id), name: s.name || '@' + s.handle, customizes: (await leftMenus.rights({ ...s, id: Number(s.id) }, me)).site } : null; } } });
 // what a phone app holds of Mench, and what was done on a phone without signal (apps/3901682.phone.js)
