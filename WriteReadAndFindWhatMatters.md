@@ -55,6 +55,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
 - Filters narrows the list by project, one person or one group, where a guest writes, day, listing, kind, or who has it, and groups it the same ways. Which filters there are is a list on Mench: @MessagesFilters. Choose several conversations to change them at once.
