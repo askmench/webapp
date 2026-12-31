@@ -7,7 +7,7 @@
 
      finder(q)                a function (city, state, country) that says the nearest of the three Mench holds, by its number: the city, else the state or the province, else the country; 0 where it holds none. Each is looked up once
      due(homes, links, by)    which links are missing, and which takes the place of another. Pure
-     lay(q, c, homes)         writes those: at the end of each run of the import that read listings
+     lay(q, c, homes)         writes those: at the end of each run of the import that read listings, and at the first look at the listings after each start of the server (glance, apps/3900164.js)
 
    A country and a state go by their name, or by the letters ISO has for them (@ISOCode: US, and CA-BC, of which a state says the last part); a city by its name, among those that lie in its state. Where Mench does not hold a city
    its homes lie in the state, until somebody adds it.

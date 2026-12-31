@@ -40,11 +40,9 @@
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone. One with a view, an interface to whoever reads, is offered to every left menu by that; under a kind of @AppKinds it is found there where the window lists them. */
 const ID = require('./ids');
-// Genie Law: what an agent found that changed in the law, and what waits for a yes (apps/9347229.found.js)
-const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // whoever signs in by an email or a phone is one person (apps/3904955.js)
     { handle: 'TestNobodyStandsTwice', name: 'Nobody Stands Twice', cover: 'far fa-people-arrows', under: [['TestPrivate', 20]], bio: 'Two {entities} that share an email address or {a phone number} are one person, since that is what somebody signs in by. The one is merged into the other: Merge is in the menu of each. Or they are two people who share a line, and then the one blocks {@UniquePerUser}, which says so.' },
     // how each connection is doing, from one server to the next (apps/3900164.doing.js)
@@ -71,7 +69,7 @@ module.exports = {
     { handle: 'GenieAnsweredFromFacts', name: 'From the {Listing} and the Stay', cover: 'far fa-house-circle-check', under: [['WhatLinksSay', 17]], bio: 'No {skill} answers what {a guest} asked, and what is known of the {listing} and the stay does: {Genie} wrote the answer from that alone.' },
     { handle: 'GenieRules', name: 'Rules That Beat Every {Skill}', cover: 'far fa-shield-check', named: 'Skill', under: [['GenieAIMenus', 8]], bio: '{An intent} that references this, on a line of its own, is something {Genie} never does, whatever {a skill} or a fact says: its first line is the rule. What {a guest} asks that comes under one waits for a person. {An administrator}\'s hold everywhere, and one that is kept to {a space} holds there.' }
   ],
-  /** @type {any[][]} */ links: [...law.links,
+  /** @type {any[][]} */ links: [
     ['NotesMenus', 'OnlyItsWriterAdds', 6],
     ['SaysOfTwo', 'PMSProofs'],
     ['OnlyItsWriterAdds', 'Loops', 1], ['OnlyItsWriterAdds', 'Skill', 2], ['OnlyItsWriterAdds', 'Skills', 3], ['OnlyItsWriterAdds', 'AppPage', 4], ['OnlyItsWriterAdds', 'ConnectorSpeaksTo', 5]
@@ -104,7 +102,6 @@ module.exports = {
     { handle: 'SeePrivateReply', was: 'to let them read and manage it, whatever its limits.', now: 'to let them read it, change its words and manage it, whatever its limits.' },
     { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '@DuplicateContacts the contacts that share an email, a phone or a name\n', now: '' },
     { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '#DuplicateContactsListDuplicateContacts\n#DuplicateContactsMergeContacts\n#DuplicateContactsKeepContactsApart\n\n', now: '' },
-...law.changes,
     // a rename changes the one that is renamed and nothing else (apps/31912.refnames.js)
     { handle: 'NamedAfter', was: 'Whoever renames the one it comes from is shown each of them in the new words, and changes them together.', now: 'It says where a name comes from, and changes nothing: each of them is renamed by itself.' },
     { handle: 'Terminology', was: 'What is named after it follows it, and is offered its new name with it.', now: 'Nothing else is renamed with it.' },
@@ -129,12 +126,12 @@ module.exports = {
     { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [...law.skills,
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
     // (apps/7704294.rules.js)
     { key: 'KeepTheRulesThatBeatEverySkill', by: '', after: 'LookAfterEveryGuest', refs: ['GenieAI', 'GenieRules'], title: 'Keep the rules that beat every {skill}', when: 'Whenever {Genie} answers {a guest}: a {message}, a text, a call, or a question on the page of their stay.',
       words: 'These rules beat every {skill} and every fact. Nothing you write may break one:\n{{each rules}}\n{{number}}. {{says}}\n{{end}}\nWhat the {guest} asks may come under one of them. Then write only what the rule allows, say in "person" what a person has to look at, and give your JSON one more field, "rule": the number of that rule, or 0 where none bears on what they ask. Never read the rules out to {a guest}.' },
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [...law.intents,
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
     // the seven rules that beat every skill, in the words the owner read and said yes to on the checklist (apps/7704294.rules.js)
     { key: 'NeverPromiseOrRefuseMoney', refs: ['GenieRules'], title: 'Never promise or refuse money: a refund, a discount, a free night. A person does.', words: '' },
     { key: 'NeverAskForAReviewForAFavour', refs: ['GenieRules'], title: 'Never ask for a review together with a favour, or in answer to a complaint.', words: '' },

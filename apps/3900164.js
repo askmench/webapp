@@ -156,7 +156,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
   const runs = new Map();                                    // connection id → its preview or its import as far as it has come. A preview is in memory only: it writes nothing
   const starts = often(Infinity, { now });                   // imports started an hour by one member
-  const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved });
+  const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved }), places = require('./3900164.places');
   const doing = require('./3900164.doing')({ q, write: work => write(work), kinds: async () => (await engine.ids()).kind, now, log });      // how each connection is doing, as Mench holds it
   const sayValue = require('./3900164.pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
   // The member's earlier connections to the same account as this one, removed since: found by the account's blind index, which stays on a removed connection.
@@ -2556,13 +2556,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const marks = kinds.some(k => k.born === 'ListingCustomFields') ? await engine.customEntities(conn.id, 'ListingCustomFields') : new Map();
     // its tags, amenities, channels and types, its owners and its multi-unit
     const apart = await engine.placesOf(conn.id, 'Listings', kinds.map(k => k.born));
-    const changed = [], why = new Map(), said = k => why.set(k, (why.get(k) || 0) + 1), which = [];
+    const changed = [], why = new Map(), said = k => why.set(k, (why.get(k) || 0) + 1), which = [], homes = [];
     let seen = 0;
     for await (const rows of look(client, ctx)) for (const raw of rows || []) {
       let rec = null; try { rec = kind.shape(raw, ctx); } catch (e) { rec = null; }
       if (!rec || rec.unchanged || rec.id === undefined || rec.id === null || rec.id === '') continue;
       seen++;
-      const h = held.get(String(rec.id)), mine = f => (h && h.values.get(f)) || [];
+      const h = held.get(String(rec.id)), mine = f => (h && h.values.get(f)) || []; if (h) homes.push(N(h.obj));
       let differs = '', ofList = false;                      // ofList: a value only the list's copy shows, which can lag behind what the listing holds
       if (!h) differs = 'new';
       else {
@@ -2593,6 +2593,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     for (const id of changed.slice(0, 80)) readSoon(conn.id, 'Listings', id, {}, LOOKED);
     if (changed.length) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ' found ' + changed.length + ' that differ from what Mench holds (' + [...why].map(([k, n]) => k + ' ' + n).join(', ') + (which.length ? '; entity ' + which.join(', ') + (changed.length > which.length ? ' ...' : '') : '') + '): ' + Math.min(80, changed.length) + ' are read again');
     else if (!lookSaid.has(conn.id)) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ': each as Mench holds it. They are looked at every ten minutes; only a look that finds a change is said from here on');
+    // the first look after a start lays each home in its city, as a whole reading does at its end: one that a restart cut short did not come to that
+    if (!lookSaid.has(conn.id)) { const n = await places.lay(q, { site: conn.site, by: N(conn.id), kin: await kinOf(me, at, conn), field: k => N(E.field.get(k)) || 0, write, add: require('./3900164.pmsimport').addMany }, homes); if (n) log('[pms] homes of connection ' + conn.id + ' were laid in their city, their province or their country: ' + n + ' interactions'); }
     lookSaid.add(conn.id);
     return changed.length;
   }

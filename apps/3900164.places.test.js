@@ -13,6 +13,10 @@ test('a link is written once, a new address takes the place of the old one, and 
   assert.deepStrictEqual([of(50), of(50, link(9, 1, 50)), of(51, link(9, 1, 50)), of(51, link(9, 1, 50, 6)), of(0, link(9, 1, 50)), of(0)], [[[50, 0]], [], [[51, 9]], [[51, 9]], [[0, 9]], []]);
   assert.deepStrictEqual([of(50, link(8, 1, 51, 2)), of(50, link(8, 1, 51, 2), link(9, 1, 50)), of(50, link(9, 1, 50), link(10, 1, 50)), of(50, link(9, 1, 51), link(10, 1, 52))], [[], [[0, 9]], [[0, 10]], [[50, 9], [0, 10]]], 'of two of its own one is left');
 });
+test('homes are laid at the end of a whole reading, and at the first look after a start, which makes up for a reading that was cut short', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'); assert.match(read('3900164.pmsimport.js'), /if \(whole && !theirs\) \{ const n = await places\.lay\(q, \{ site: c\.site, by: c\.by,/);
+  const look = read('3900164.js').split('async function glance(')[1].split('lookSaid.add(')[0]; assert.match(look, /if \(!lookSaid\.has\(conn\.id\)\) \{ const n = await places\.lay\(q, \{ site: conn\.site, by: N\(conn\.id\),[^\n]*\}, homes\);/); assert.match(look, /if \(h\) homes\.push\(N\(h\.obj\)\)/);
+});
 if (process.env.MENCH_TEST_PG) test('on a Mench: each home lies in its city, or in its province where the city is not there yet, and a second time nothing is written', async () => {
   const { Pool } = require('pg'), { addMany } = require('./3900164.pmsimport'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows;
   try {
