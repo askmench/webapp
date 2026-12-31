@@ -322,7 +322,8 @@
       return false;
     }
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
-    if (body.state === 'Finished') { ribbons(); toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished'))); }
+    if (r.left) toast(r.left === 1 ? Tx('SayItIsOneOfItsStepsIsStillOpen89zi', "It is {}. One of its {steps} is still open", W('Finished')) : Tx('SayItIsOfItsStepsAreStillOpen6cpe', "It is {}. {} of its {steps} are still open", W('Finished'), r.left));      // finished early, by whoever may
+    else if (body.state === 'Finished') { ribbons(); toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished'))); }
     // a check that was taken off opens what is above it again (apps/3897375.js)
     else if (r.opened) toast(r.opened.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", stepCalled(r.opened[0])) : Tx('SayOpenAgain92x3', "Open again: {}", r.opened.map(stepCalled).join(', ')));
     await taskAfter();

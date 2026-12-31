@@ -74,4 +74,11 @@ test('ribbons fly for a finished task alone, and for nobody who asks for less mo
   assert.strictEqual((page.match(/\bribbons\(\)/g) || []).length, 2); assert.ok(cut('  async function taskSet(body) {', '  const stepCalled = ').includes("if (body.state === 'Finished') { ribbons();")); let made = 0;
   new Function('matchMedia', 'document', cut('  function ribbons() {', '  // Stepping off a task') + ' ribbons();')(() => ({ matches: true }), { createElement: () => { made++; } }); assert.strictEqual(made, 0);
 });
-console.log('a task in its window: ' + passed + ' tests passed');
+// a status set on the page: what is said of it, and whether ribbons fly
+(async () => {
+  const set = async (answer, state = 'Finished') => { const says = [], names = ['post', 'taskBusy', 'taskAfter', 'toast', 'leftSay', 'tk', 'route', 'history', 'taskHref', 'taskOpen', 'ribbons', 'Tx', 'W', 'stepCalled'], none = async () => {};
+    const done = await new Function(...names, cut('  async function taskSet(body) {', '  const stepCalled = ') + ' return taskSet;')(async () => answer, none, none, x => says.push(x), k => k + ' open', { open: 'Clean' }, () => ['tasks'], {}, same, none, () => says.push('ribbons'), said, same, same)({ task: 'Clean', state }); return [done, ...says]; };
+  assert.deepStrictEqual([await set({ ok: true }), await set({ ok: true, left: 1 }), await set({ ok: true, left: 3 }), await set({ ok: true }, 'Working'), await set({ ok: false, open: 2 })],
+    [[true, 'ribbons', 'Well done! It is Finished'], [true, 'It is Finished. One of its steps is still open'], [true, 'It is Finished. 3 of its steps are still open'], [true], [false, '2 open']]); passed++;
+  console.log('a task in its window: ' + passed + ' tests passed');
+})().catch(e => { console.error('FAILED: a status set on the page\n', e); process.exit(1); });

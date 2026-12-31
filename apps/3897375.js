@@ -722,7 +722,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // it: not its creator, not the rest of its space. A task nobody has taken is taken first.
   //
   // A task is finished after its steps. Setting it to Finished while one of its steps is still Pending or Working is
-  // answered with `open` (how many) and nothing is written. A step that is a task counts whether or not this member may
+  // answered with `open` (how many) and nothing is written. Whoever may finish tasks early (@MayFinishTasksEarly, rights.js) does so
+  // all the same: its steps stay as they are, and the answer says how many are open (`left`). A step that is a task counts whether or not this member may
   // open it: every task on the checklist is done before the task is. A step that is itself a task has the one state it has as a
   // task: setting it as a step sets the task it is, for whoever is on that task.
   //
@@ -773,12 +774,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       }
       const stand = await standing(run, me, task, k);
       if (!stand.may.state) throw await notYours(run, stand, Sx('SayChangeItsStatus7oi6', "change its status"));
-      // finished after its steps: each of them Finished, or Cancelled and so out of the way
-      if (node === task && want === 'Finished') {
+      // finished after its steps: each of them Finished, or Cancelled and so out of the way. Early only for whoever was given that
+      let early = 0; if (node === task && want === 'Finished') {
         const own = (await stepsOf(run, [task.id], me, k, true)).get(String(task.id));
         const all = own.list.length ? await statesOf(run, [String(task.id), ...own.tasks], k) : null;
         const open = own.list.filter(id => !isClosed(stepState(all, task.id, id, own.tasks.has(id)))), left = open.length, unseen = open.filter(id => own.shut.has(id)).length;
-        if (left) {
+        if (may$(me, 'MayFinishTasksEarly')) early = left;
+        else if (left) {
           return { ok: false, open: left, hidden: unseen || undefined, hashtag: task.hashtag, error: (left === 1 ? Sx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its {steps} is still open. {A task} is finished after its {steps}") : Sx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its {steps} are still open. {A task} is finished after its {steps}", left))
             + (unseen ? '. ' + (unseen === 1 ? Sx('SayOneOfThemIsATaskYouCannotOpen', "One of them is {a task} you cannot open") : Sx('SayOfThemAreTasksYouCannotOpen6tue', "{} of them are {tasks} you cannot open", unseen)) : '') };
         }
@@ -820,7 +822,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const named = async ids => ids.length ? (await mench.intents(run, { id: ids }, 'id, hashtag')).sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id))).map(r => r.hashtag) : [];
       const closed = await named(moved.closed), opened = await named(moved.opened);
       const [now] = last ? await mench.interactions(run, { id: last }, 'time') : [];      // the moment it was recorded, which its line in the checklist shows
-      return { ok: true, hashtag: task.hashtag, interactions, at: now ? now.time : undefined, state: task_state, step: node !== task ? want : undefined, tracking: since,
+      return { ok: true, hashtag: task.hashtag, interactions, at: now ? now.time : undefined, state: task_state, step: node !== task ? want : undefined, left: early || undefined, tracking: since,
         closed: closed.length ? closed : undefined, opened: opened.length ? opened : undefined };
     });
     if (done) await after('WhenTheStatusOfATaskChanges', { site, me, done, state: want });      // (a step that is checked off sets nothing off)

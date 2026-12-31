@@ -76,6 +76,14 @@ async function whole(url) {
     is((await tasks.history(site, me('Cy'), tag)).history.filter(h => h.what === 'time').map(h => [h.how, h.start && h.start.slice(11, 13), h.end && h.end.slice(11, 13), h.was && h.was.end.slice(11, 13), h.whose && h.whose.handle]), [['removed', '08', '12', undefined, undefined], ['changed', '08', '12', '12', 'Bo'], ['changed', '09', '12', '11', undefined], ['added', '09', '11', undefined, undefined]]);
     is((await tasks.history(site, me('Cy'), tag)).history.filter(h => h.what === 'state' && h.state === 'Finished' && h.spent !== undefined).length, 1, 'the status that stopped a clock says how long it ran');
     const own = await tasks.create(site, me('Ann'), { text: 'Between us\n_@Di', private: true }); is([(await tasks.history(site, me('Bo'), own.hashtag)).locked, (await tasks.history(site, me('Di'), own.hashtag)).history.length, await tasks.history(site, me('Bo'), 'NoSuchTask'), (await tasks.history(site, null, tag)).signin], [true, 1, null, true], 'and it is read by whoever reads the task');
+
+    // finished early, by whoever may: what is open on its checklist stays open, and they are told how much that is
+    const door = (await tasks.create(site, me('Ann'), { text: 'Paint the door\n@Homes\n_@Bo\n#' + areas.hashtag + '\n#WindowsShut' })).hashtag, to = (who, state, step) => tasks.setState(site, who, { task: door, state, step }), stands = async () => { const t = await tasks.one(site, me('Bo'), door); return [t.state, t.progress]; };
+    const given = h => ({ ...me(h), powers: ['mayfinishtasksearly'] }), boss = { ...me('Ann'), admin: true }; for (const who of [me('Bo'), me('Ann'), { ...given('Ann'), viaKey: true }]) assert.match(await no(to(who, 'Finished')), /^3 of its .* still open/);
+    assert.match(await no(to(given('Cy'), 'Finished')), /given to @Bo/, 'where they may not change its status they do not finish it either'); is(await stands(), ['Pending', [1, 4]]);
+    for (const who of [given('Bo'), given('Ann'), boss]) { is([(await to(who, 'Finished')).left, await stands()], [3, ['Finished', [1, 4]]]); await to(who, 'Pending'); }
+    await to(boss, 'Finished'); is([(await to(me('Bo'), 'Finished', 'KitchenSink')).ok, await stands()], [true, ['Finished', [2, 4]]], 'a check that comes later leaves it finished'); assert.match(await no(to(boss, 'Finished', areas.hashtag)), /One item under it/, 'an area is still checked by what is under it');
+    await to(me('Bo'), 'Finished', 'KitchenFloor'); await to(me('Bo'), 'Pending'); is([(await to(boss, 'Finished')).left, await stands()], [undefined, ['Finished', [4, 4]]], 'with nothing open there is nothing to say');
     is((await q('SELECT * FROM mench.compare()')).filter(r => N(r.held) !== N(r.same)), []);
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
