@@ -7,8 +7,8 @@
      the agent      an entity: its name, its picture and what it is for
      its group      the entity it stands under, which stands under @AgentGroups. The first of a group leads it
      its intents    as many as it needs. Each references the agent and @Skill, each on a line of its own with nothing behind it, and says one part of how it works. What such an intent names is what the agent works with, and the line
-                    that names it says what for: "@Reservations who arrives and who leaves". So an app is named, another agent, an entity of any kind; a category of the apps or an industry, which names whatever stands in it
-                    ("@AppsForHospitality the tools they have connected"); and an intent it leads to (#Hashtag) is a skill the agent has as well
+                    that names it says what for: "@Reservations who arrives and who leaves". So an app is named, another agent, an entity of any kind; a category of the apps, a group of agents or an industry, which names whatever stands
+                    in it ("@AppsForHospitality the tools they have connected", "@CleaningAgents whatever a cleaning needs"); and an intent it leads to (#Hashtag) is a skill the agent has as well
      what to ask    each line of them that references @YouCouldAsk is a question somebody could begin with ("@YouCouldAsk Who arrives today?"): its page and a conversation with it offer them
      a loop         one of those intents that says when it would run, in plain words that start nothing: "@Loops 0 15 * * *" with a sign in it that keeps it from being a reference. A member starts it for themselves, with one press
 
@@ -19,7 +19,7 @@
 const mench = require('../interactions'), born = require('../born'), { made } = require('../memory'), { UNDER, LEADS } = require('../listorder');
 const Sx = require('../say');
 const { INCLUDE, MENTION, NEXT } = require('../ids');
-const N = Number, LIST = 'AgentGroups', KINDS = ['Skill', 'Skills'], ASK = 'YouCouldAsk', SOON = 20000, SHELVES = ['ConnectorGroups', 'AppKinds', 'AppIndustries'];
+const N = Number, LIST = 'AgentGroups', KINDS = ['Skill', 'Skills'], ASK = 'YouCouldAsk', SOON = 20000, SHELVES = ['ConnectorGroups', 'AppKinds', 'AppIndustries', LIST];
 
 /* q         asks the database
    makers    whose words are an agent's own, besides whoever made it: [ids];  LIMITS: the types of link that keep an intent to some */
@@ -27,18 +27,18 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
   // The groups, in Mench's order, and the agents in each, in theirs: { groups: [{ id, handle, name, cover, about }], of: Map(an agent's id → it) }. Read from memory
   const held = () => made('the agents everybody may ask, in their groups', async () => {
     const root = N(await born.idOf(q, LIST)) || 0, under = async (of, more = '') => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, type: INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about${more}`, UNDER('l')) : []);
-    const groups = (root ? await under([root]) : []).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about })), of = new Map(), rows = await under(groups.map(g => g.id), `, u.creator, (SELECT w.handle FROM mench.entities w WHERE w.id = u.creator) AS maker`);
+    const groups = (root ? await under([root]) : []).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about })), of = new Map(), rows = await under(groups.map(g => g.id), `, u.creator, (SELECT w.handle FROM mench.active_entities w WHERE w.id = u.creator) AS maker`);
     for (const g of groups) { const its = rows.filter(r => N(r.at) === g.id && !of.has(N(r.id))); its.forEach((r, i) => of.set(N(r.id), { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: r.maker || '', makerId: N(r.creator), group: g.id, first: !i, store: true })); }
     return { groups, of };
   });
-  // What stands in each category of the apps, and in each industry, which holds categories of either kind and single apps: Map(its id → { apps: [ids], links: whether it is one of connectors })
+  // What stands in each category of the apps, in each group of agents, and in each industry, which holds any of these and single apps: Map(its id → { apps: [ids], links: whether it is one of connectors, agents: whether it is a group of agents })
   const shelves = () => made('what stands in each category of the apps', async () => {
-    const at = await born.idsOf(q, SHELVES), [links, views, trades] = SHELVES.map(h => N(at[h.toLowerCase()]) || 0), under = async of => (of.length ? (await mench.links(q, { entity_in: of, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_in AS at, l.entity_out AS id')).map(r => ({ at: N(r.at), id: N(r.id) })) : []);
-    const tops = await under([links, views, trades].filter(Boolean)), out = new Map(tops.map(t => [t.id, { apps: [], links: t.at === links }])), rows = await under([...out.keys()]), trade = new Set(tops.filter(t => t.at === trades).map(t => t.id));
+    const at = await born.idsOf(q, SHELVES), [links, views, trades, crews] = SHELVES.map(h => N(at[h.toLowerCase()]) || 0), under = async of => (of.length ? (await mench.links(q, { entity_in: of, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_in AS at, l.entity_out AS id')).map(r => ({ at: N(r.at), id: N(r.id) })) : []);
+    const tops = await under([links, views, trades, crews].filter(Boolean)), out = new Map(); for (const t of tops) out.set(t.id, { apps: [], links: t.at === links || (out.get(t.id) || {}).links === true, agents: t.at === crews || (out.get(t.id) || {}).agents === true }); const rows = await under([...out.keys()]), trade = new Set(tops.filter(t => t.at === trades).map(t => t.id));
     for (const r of rows) if (!trade.has(r.at)) out.get(r.at).apps.push(r.id);
     for (const r of rows) if (trade.has(r.at)) { const its = out.get(r.at), held = out.get(r.id); its.apps.push(...(held ? held.apps : [r.id])); if (held && held.links) its.links = true; } return out;
   });
-  /** Those of these entities that are a category or an industry, each with what stands in it: Map(id → { apps, links }) @param {number[]} ids */
+  /** Those of these entities that are a category, a group of agents or an industry, each with what stands in it: Map(id → { apps, links, agents }) @param {number[]} ids */
   const within = async ids => { const all = await shelves(); return new Map(ids.filter(id => all.has(N(id))).map(id => [N(id), all.get(N(id))])); };
   const kinds = async () => { const at = await born.idsOf(q, KINDS); return KINDS.map(h => N(at[h.toLowerCase()])).filter(Boolean); };
   // a link by which an intent references an entity by itself, with nothing behind it
@@ -51,10 +51,10 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
   async function linked(agents, { me = 0 } = {}) {
     const out = new Map(agents.map(a => [a.id, { own: [], names: [], skills: [], asks: [] }])); if (!agents.length) return out;
     const kind = await kinds(), ask = N(await born.idOf(q, ASK)) || 0, by = [...new Set([...(await makers()).map(N), ...agents.map(a => N(a.makerId))])].filter(Boolean), self = new Set([...kind, ...agents.length === 1 ? [agents[0].id] : []]);
-    const rows = await q(`WITH own AS (SELECT DISTINCT a.entity_in AS agent, a.intent_in AS id FROM mench.links a WHERE a.entity_in = ANY($1::bigint[]) AND ${PLAIN('a')}
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.intent_in AND k.entity_in = ANY($2::bigint[]) AND ${PLAIN('k')} OFFSET 0)
-        AND EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = a.intent_in AND (p.creator = $5 OR (p.creator = ANY($3::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($4::bigint[]))))))
-      SELECT own.agent, own.id, l.type, l.entity_in, l.intent_out, l.value FROM own LEFT JOIN mench.links l ON l.intent_in = own.id AND ((${ALONE('l')} AND NOT l.type = ANY($4::bigint[])) OR (l.type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY own.id, ${LEADS('l')}`, [agents.map(a => a.id), kind, by, LIMITS, N(me) || 0]);
+    const rows = await q(`WITH own AS (SELECT DISTINCT a.entity_in AS agent, a.intent_in AS id FROM mench.active_links a WHERE a.entity_in = ANY($1::bigint[]) AND ${PLAIN('a')}
+        AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = a.intent_in AND k.entity_in = ANY($2::bigint[]) AND ${PLAIN('k')} OFFSET 0)
+        AND EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id = a.intent_in AND (p.creator = $5 OR (p.creator = ANY($3::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY($4::bigint[]))))))
+      SELECT own.agent, own.id, l.type, l.entity_in, l.intent_out, l.value FROM own LEFT JOIN mench.active_links l ON l.intent_in = own.id AND ((${ALONE('l')} AND NOT l.type = ANY($4::bigint[])) OR (l.type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY own.id, ${LEADS('l')}`, [agents.map(a => a.id), kind, by, LIMITS, N(me) || 0]);
     for (const r of rows) { const x = out.get(N(r.agent)); if (!x.own.includes(N(r.id))) x.own.push(N(r.id));
       if (r.intent_out) { if (!x.skills.includes(N(r.intent_out))) x.skills.push(N(r.intent_out)); continue; }
       const id = N(r.entity_in), says = String(r.value || '').trim(); if (!id || self.has(id) || id === N(r.agent)) continue; if (id === ask) { if (says && !x.asks.includes(says)) x.asks.push(says); continue; } const had = x.names.find(y => y.id === id); if (!had) x.names.push({ id, says }); else if (!had.says) had.says = says; }

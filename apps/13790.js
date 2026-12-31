@@ -58,7 +58,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
     let cols = [];                                         // ['u', id] or ['p', id], in the order they are shown
     if (pins.length) {
       const us = await mench.links(q, { entity_in: pins, entity_out: mench.SOME, alone: true, type: pub.INCLUDE, given: { pins } }, 'l.entity_out AS id', `array_position(:pins::bigint[], l.entity_in), ${listOrder.UNDER('l')}`);
-      const ps = await mench.intents(q, { id: { not: intent }, if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = ANY(:pins) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.type = ANY(:mentionTypes))', given: { pins, mentionTypes } }, 'p.id', 'p.hashtag');
+      const ps = await mench.intents(q, { id: { not: intent }, if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = ANY(:pins) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.type = ANY(:mentionTypes))', given: { pins, mentionTypes } }, 'p.id', 'p.hashtag');
       cols = [...us.map(r => ['u', N(r.id)]), ...ps.map(r => ['p', N(r.id)])];
     } else {
       const own = await mench.links(q, { intent_in: intent, entity_out: mench.NONE, if: '((l.type = ANY(:x) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL) OR (l.type = ANY(:x2) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL AND NOT l.entity_in = ANY(:x3)))', given: { x: under(T.sheetIntents), x2: under(T.sheetEntities), x3: [T.single, T.multi, T.text, T.required, T.startEntity] } }, 'l.type, l.entity_in, l.intent_out', listOrder.LEADS('l'));
@@ -86,7 +86,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
       cells.get(N(r.entity_out))['u' + field] = hiddenValue({ type: pub.INCLUDE, entity_in: field }) ? { s: 1 } : !v ? 1 : /^https?:\/\/\S+$/.test(v) ? { u: v.slice(0, 500) } : { t: v.slice(0, 500) };
     }
     if (intentCols.length && members.length) {
-      for (const r of await mench.links(q, { intent_in: intentCols, entity_in: members, type: went, if: `NOT (l.type = ${T.choose} AND coalesce(l.num, 0) > 0)` }, `l.type, l.entity_in, l.intent_in, l.intent_out, ${answersOf.SAID('l')} AS value, (SELECT x.creator FROM mench.intents x WHERE x.id = l.intent_out) AS top_by`, 'l.id')) {      // (a choice with a number is one among new versions of the intent: apps/7775451.js)
+      for (const r of await mench.links(q, { intent_in: intentCols, entity_in: members, type: went, if: `NOT (l.type = ${T.choose} AND coalesce(l.num, 0) > 0)` }, `l.type, l.entity_in, l.intent_in, l.intent_out, ${answersOf.SAID('l')} AS value, (SELECT x.creator FROM mench.active_intents x WHERE x.id = l.intent_out) AS top_by`, 'l.id')) {      // (a choice with a number is one among new versions of the intent: apps/7775451.js)
         if (!all && !ownIntent(N(r.intent_in)) && N(r.top_by) !== me.id) continue;
         const row = cells.get(N(r.entity_in)), key = 'p' + r.intent_in, cell = row[key] && row[key] !== 1 ? row[key] : {};
         const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers read as their parts; a signature as its name)      // a drawn signature (apps/7660434.js) is its name here: the drawing is shown in Agreements
@@ -95,7 +95,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
         row[key] = cell.t || cell.c ? cell : 1;
       }
       // an answer written as an intent of the member's own, linked to the question
-      const answers = await q(`SELECT l.intent_out, l.creator, b.id AS bid, left(b.body, 600) AS body FROM mench.links l JOIN mench.intents b ON b.id = l.intent_in AND b.creator = l.creator
+      const answers = await q(`SELECT l.intent_out, l.creator, b.id AS bid, left(b.body, 600) AS body FROM mench.active_links l JOIN mench.active_intents b ON b.id = l.intent_in AND b.creator = l.creator
           WHERE l.type = $1 AND l.intent_out = ANY($2) AND l.creator = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id`, [T.next, intentCols, members]), shut = await limitedOf(answers.map(r => r.bid));
       for (const r of answers) {
         if (!all && !ownIntent(N(r.intent_out))) continue;

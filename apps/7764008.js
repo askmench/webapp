@@ -31,7 +31,7 @@ module.exports = ({ q, idsOf }) => {
     const w = await worthNow(), had = held.get(id); if (!w.found) return null;
     const [r] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: id, type: GONE, 'p.creator': { not: id } }, 'count(DISTINCT l.intent_in) AS n');
     let mine = had && Date.now() - had.at < AGAIN.points ? had.n : -1;
-    if (mine < 0) { const [x] = await q(`SELECT count(DISTINCT (l.entity_in, l.intent_in)) AS n FROM mench.intents p JOIN mench.links l ON l.intent_in = p.id AND l.type = ANY($2) WHERE p.creator = $1 AND p.stats ?| $3::text[] AND l.entity_in <> $1`, [id, GONE, GONE.map(String)]);
+    if (mine < 0) { const [x] = await q(`SELECT count(DISTINCT (l.entity_in, l.intent_in)) AS n FROM mench.active_intents p JOIN mench.active_links l ON l.intent_in = p.id AND l.type = ANY($2) WHERE p.creator = $1 AND p.stats ?| $3::text[] AND l.entity_in <> $1`, [id, GONE, GONE.map(String)]);
       mine = Number(x.n); if (held.size > 2000) held.clear(); held.set(id, { at: Date.now(), n: mine }); }
     const reading = Number(r.n) * w.reading, written = mine * w.written;
     return { points: Math.round(reading + written), reading: Math.round(reading), written: Math.round(written) };

@@ -75,9 +75,9 @@ function unzip(buf) {
   let next = 100;
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => String(l.id) === String(c.replaces)), 1); else links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;
-    if (/FROM mench\.links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ id: l.id, value: l.value, time: l.time, member: l.entity_out }));
-    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
-    if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
+    if (/FROM mench\.active_links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ id: l.id, value: l.value, time: l.time, member: l.entity_out }));
+    if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
+    if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
     throw new Error('not in this test: ' + sql.slice(0, 60));
   };
   class Say extends Error {}
@@ -137,6 +137,9 @@ function unzip(buf) {
     const k = JSON.parse(decodeURIComponent(a.split('#keep=')[1]));
     assert.deepStrictEqual([k.u, k.t, k.d, k.s.length], ['https://example.com/a?b=1#c', 'A title', 'About it', 9000]);
     assert.deepStrictEqual(JSON.parse(decodeURIComponent(keepAddress('https://x.test', {}).split('#keep=')[1])), { u: '', t: '', s: '', d: '' });
+    const lead = keepAddress('https://x.test', { url: 'https://homes.test/1', title: 'Three beds', text: 'Call Ana (604) 555-0142, ana@homes.test. Free from 2027-01-05 10:00' }, 'lead'); assert.ok(lead.startsWith('https://x.test/#lead=')); assert.ok(keepAddress('https://x.test', {}, 'other').startsWith('https://x.test/#keep='));
+    const page = fs.readFileSync(path.join(__dirname, '7722704.page.snap.js'), 'utf8'), leadOf = new Function(page.slice(page.indexOf('  const leadOf = '), page.indexOf('  function leadWaiting')) + 'return leadOf;')(), of = leadOf(JSON.parse(decodeURIComponent(lead.split('#lead=')[1])));
+    assert.deepStrictEqual([of.name, of.link, of.email, of.phone, of.details], ['Three beds', 'https://homes.test/1', 'ana@homes.test', '(604) 555-0142', 'Call Ana …, …. Free from 2027-01-05 10:00'], 'an address and a number that stand in what was selected go into their own fields'); assert.deepStrictEqual([leadOf({ s: '$2,950 from 2027-01-05 10:00 to 12:00' }).phone, leadOf({ s: 'or +44 7990 579 001' }).phone, leadOf({ d: 'Says of itself' }).details], ['', '+44 7990 579 001', 'Says of itself']);
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
     assert.ok(!m.permissions.includes('tabs') && !m.permissions.includes('clipboardRead'), 'it asks for no new permission');
   });

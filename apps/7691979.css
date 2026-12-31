@@ -1,56 +1,100 @@
-/* Task Mapper: the checkouts of the Genie listings beside their cleaning tasks */
-.tm .tmhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 16px 6px; }
-.tm .tmhead p { margin: 0; flex: 1 1 320px; line-height: 1.5; }
-.tm .tmhead p small { display: block; margin-top: 4px; font-size: 12.5px; }
-.tm .tmlook { color: var(--warn); }
-.tm .tmdays { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
-.tm .tmdays select { width: auto; padding: 5px 8px; }
-.tm .tmchips { flex-wrap: wrap; gap: 6px; }
-.tm .tmchips small { opacity: .62; font-size: 12px; }
-.tm .tmh { margin: 18px 16px 6px; font-size: 15px; font-weight: 650; }
-.tm .tmh small { margin-left: 4px; color: var(--muted); font-weight: 500; }
-.tm .tmnone { margin: 4px 16px 24px; }
-.tmgrid td small, .tmgrid th small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); white-space: normal; }
-.tmgrid .tmday b { font-weight: 600; }
-.tmgrid tr.tm-warn > td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
-.tmres { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.tmres b { color: var(--blue); font-weight: 600; }
-.tmres:hover b { text-decoration: underline; }
-.tmres small { color: var(--muted); font-size: 12px; }
-.tmgrid .tmrs { margin-top: 3px; text-transform: capitalize; }
-.tmtask + .tmtask { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.tmgrid .tmday { white-space: nowrap; }
-.tmgrid tbody th { min-width: 130px; max-width: 190px; }
-.tmgrid td.tmrc { min-width: 120px; white-space: normal; }
-.tmgrid td.tmtc { min-width: 190px; max-width: 280px; white-space: normal; }
-.tmgrid td.tmsc { min-width: 140px; max-width: 220px; white-space: normal; }
-.tmgrid .tmmade { margin-top: 3px; }
-.tmwhat { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
-.tmwhat .ic { width: 12px; height: 12px; margin-top: 3px; fill: currentColor; flex: none; }
-.tmwhat.warn { color: var(--warn); }
-.tmwhat.info { color: var(--muted); }
-.tmtask a { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--blue); font-weight: 600; text-decoration: none; white-space: normal; }
-.tmtask a:hover span { text-decoration: underline; }
-.tmtask a .ic { width: 13px; height: 13px; margin-top: 3px; fill: currentColor; flex: none; }
-.tmmade { display: block; }
-.tmts { font-style: normal; font-weight: 600; }
-.tmts { color: var(--st, var(--muted)); }
-.tmst { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.tmst .ic { width: 12px; height: 12px; fill: currentColor; flex: none; }
-.tmst.ok { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
-.tmst.warn { color: var(--warn); background: color-mix(in srgb, var(--yellow) 22%, transparent); }
-.tmst.info { color: var(--muted); background: var(--soft); }
-.tmgrid .tmwhy { display: none; margin-top: 4px; }
-.tmgrid tr.tm-warn .tmwhy { display: block; }
-/* on a phone, each checkout a card: its day at the side, and the listing, the reservation, the task and how it stands under one another */
+/* Task Mapper: a line a home: its name, what is said of it, a column a day, and in a day the cleaning tasks of who leaves, each by the day it
+   was made. All of it is in sight at once: in .tmtight a day has room for a date alone, in .tmshort for the day of the month, in .tmtwo the days
+   stand under what is said of the home, and only in .tmside does it scroll sideways, beside the names (tmFit). The page scrolls up and down, and
+   the days and the totals stay in sight */
+.tm .tmhead { margin: 0; padding: 14px 16px 0; line-height: 1.5; }
+.tmlook { color: var(--warn); font-style: normal; }
+.tmfind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 8px; }
+.tmfind .tfind { flex: 1 1 220px; min-width: 0; }
+.tmfind .fline { min-width: 0; }
+.tmkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
+.tmkey > span { display: inline-flex; align-items: center; gap: 5px; }
+.tmkey .tmk { cursor: default; }
+.tm { --tmn: 141px; --tm-intents: 173px; --tm-entities: 212px; --tmd: 50px; --tmt: 40px; }
+.tm.tmtight { --tmd: 35px; --tmt: 37px; }
+.tm.tmshort { --tmd: 17px; --tmt: 34px; }
+.tm.tmside { --tmd: 24px; }
+.tmcal { border-top: 1px solid var(--line); }
+.tmside .tmcal { overflow-x: auto; overscroll-behavior-x: contain; }
+.tmcal table { width: 100%; min-width: calc(var(--tmn) + var(--tm-intents) + var(--tm-entities) + var(--tmt) + var(--tmdays) * var(--tmd)); table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.tmcal .tmcn { width: var(--tmn); }
+.tmcal .tmct { width: var(--tmt); }
+/* (what room is left goes to the names there, and to the days everywhere else) */
+.tmtight .tmcal .tmcd { width: var(--tmd); }
+.tmtight .tmcal .tmcn { width: auto; }
+.tmcal th, .tmcal td { height: 24px; padding: 2px 0; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 11.5px; font-weight: 400; line-height: 1.2; text-align: center; white-space: nowrap; }
+.tmcal .we { background: color-mix(in srgb, var(--muted) 7%, var(--bg)); }
+.tmcal .tmt { font-weight: 600; }
+.tmcal .tmz { color: var(--muted); font-weight: 400; }
+.tmcal .tmn { position: sticky; left: 0; z-index: 1; padding: 0 5px 0 14px; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+.tmcal .tmf { padding: 0 5px 0 3px; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+.tmside .tmcal .tmn { box-shadow: 1px 0 0 var(--line); }
+.tmcal .tmn div, .tmcal .tmf div { display: flex; align-items: center; gap: 4px; }
+.tmcal .tmf div { flex-wrap: wrap; gap: 1px 6px; }
+.tmcal .tmn button, .tmcal .tmf a { display: flex; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.tmcal .tmn button { font-weight: 600; }
+.tmcal .tmf div > * { max-width: 100%; box-sizing: border-box; font-size: 10.5px; }
+/* a name with no room is cut in its middle, then from its left: its end says which it is */
+.tmcal .tmn button > *, .tmcal .tmf a > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.tmcal .tmn button b, .tmcal .tmf a b { flex: none; font-weight: inherit; direction: rtl; text-align: left; }
+.tmcal .tmn button:hover, .tmcal .tmf a:hover { color: var(--blue); text-decoration: underline; }
+.tmcal .tmn small { color: var(--muted); font-size: 10.5px; }
+.tmcal .tmoff .tmn button { color: var(--muted); font-weight: 500; }
+.tmcal thead th { position: sticky; top: var(--tmtop, 0px); z-index: 2; height: 38px; font-weight: 600; font-size: 11px; line-height: 1.25; }
+.tmcal thead th small { display: block; color: var(--muted); font-size: 10.5px; font-weight: 500; }
+.tmcal thead .today, .tmcal thead .today small { color: var(--blue); }
+.tmcal thead .tmn small { display: inline; }
+.tmcal .tmend th, .tmcal .tmend td { position: sticky; bottom: var(--tmend, 0px); z-index: 2; height: 30px; border-top: 1px solid var(--line); background: var(--soft); font-weight: 600; }
+.tmcal thead .tmn, .tmcal .tmend .tmn { z-index: 3; }
+.tmside .tmcal thead th { top: 0; }
+.tmcal tbody:not(.tmend) tr:hover > * { background: color-mix(in srgb, var(--muted) 12%, var(--bg)); }
+/* two lines for a home: what is said of it, and its days */
+.tmtwo .tmcal :is(table, thead, tbody) { display: block; }
+.tmtwo .tmcal table { min-width: calc(var(--tmt) + var(--tmdays) * var(--tmd)); }
+.tmtwo .tmcal tr { display: flex; flex-wrap: wrap; }
+.tmtwo .tmcal tr > * { position: static; box-sizing: border-box; flex: 1 1 var(--tmd); min-width: 0; height: auto; min-height: 23px; }
+.tmtwo .tmcal tr > .tmn, .tmtwo .tmcal tr > .tmf { min-height: 18px; padding-top: 4px; border-bottom: 0; }
+.tmtwo .tmcal tr > .tmn { flex: 0 0 37%; font-size: 11px; }
+.tmtwo .tmcal tr > .tmf { flex: 0 0 calc(63% / var(--tmsays)); }
+.tmtwo .tmcal tr > .tmt { flex: 0 0 var(--tmt); line-height: 19px; }
+.tmtwo .tmcal thead, .tmtwo .tmcal .tmend { position: sticky; top: var(--tmtop, 0px); z-index: 3; }
+.tmtwo .tmcal .tmend { top: auto; bottom: var(--tmend, 0px); }
+.tmtwo .tmcal .tmend tr > .tmf { display: none; }
+.tmtwo .tmcal .tmend tr > .tmn { flex-basis: 100%; }
+/* a task in its day; two of one day stand one under the other */
+.tmk { display: flex; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; width: max-content; min-width: 40px; height: 19px; margin: 0 auto; padding: 0 2px; border: 0; border-radius: 5px; background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue); font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.tmk + .tmk { margin-top: 2px; }
+.tmk :is(.ic, i) { flex: none; width: 8px; height: 8px; font-size: 8px; line-height: 1; fill: currentColor; }
+.tmk.working { background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); }
+.tmk.finished { background: color-mix(in srgb, var(--green) 13%, transparent); color: var(--green); }
+.tmk.cancelled { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red); text-decoration: line-through; }
+.tmk.moved, .tmk.none, .tmk.shut { background: none; color: var(--muted); font-weight: 500; }
+.tmk.look { box-shadow: inset 0 0 0 1.5px var(--amber); }
+.tmcal .tmk:hover, .tmcal .tmk:focus-visible { outline: 1.5px solid currentColor; outline-offset: -1px; }
+/* as much of a date as there is room for */
+.tmk b, .tmcal thead b { display: none; font-weight: inherit; }
+.tmshort .tmk b, .tmshort .tmcal thead b { display: inline; }
+.tmshort .tmk span, .tmshort .tmcal thead th:not(.tmn) span { display: none; }
+.tmtight .tmcal thead th { font-size: 10px; }
+.tmtight .tmcal thead :is(.tmn, .tmf, .tmt) { font-size: 11px; }
+.tmtight .tmcal .tmk { min-width: 35px; padding: 0; font-size: 10.5px; letter-spacing: -.01em; }
+.tmtight .tmcal .tmk:not(.shut, .moved) :is(.ic, i), .tmtight .tmcal .tmk.moved span { display: none; }
+.tmtight .tmcal .tmk.moved b { display: inline; }
+.tmshort .tmk { min-width: 16px; padding: 0 1px; font-size: 10.5px; }
+.tmshort .tmcal .tmk:not(.shut, .moved) :is(.ic, i), .tmshort .tmcal .tmk.moved b { display: none; }
+/* what one of them says, whole */
+.tmcard > p { margin: 0; overflow-wrap: anywhere; }
+.tmcard > p + p { margin-top: 8px; }
+.tmcard small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.tmcard small i { color: var(--st); font-style: normal; font-weight: 600; }
+.tmcard a, .tmcard button { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.tmcard a:hover, .tmcard button:hover { text-decoration: underline; }
+.tmcard .ic { width: 12px; height: 12px; fill: currentColor; }
 @media (max-width: 640px) {
-  .tmgrid { padding: 0 12px 16px; }
-  .tmgrid table, .tmgrid tbody, .tmgrid tbody th, .tmgrid td { display: block; }
-  .tmgrid thead { display: none; }
-  .tmgrid tr { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .tmgrid tbody th, .tmgrid td { grid-column: 2; padding: 0; border: 0; min-width: 0 !important; max-width: none !important; }
-  .tmgrid td.tmday { grid-column: 1; grid-row: 1 / span 4; }
-  .tmgrid tr.tm-warn { box-shadow: inset 3px 0 0 var(--amber); padding-left: 10px; }
-  .tmgrid tr.tm-warn > td:first-child { box-shadow: none; }
-  .tmgrid td.tmtc.none { display: none; }
+  .tmcal thead th:not(.tmn) small { font-size: 9.5px; }
+  /* (a name is said whole, on as many lines as it takes) */
+  .tmtwo .tmcal .tmf a { display: block; white-space: normal; overflow-wrap: anywhere; }
+  .tmtwo .tmcal .tmf a > * { white-space: inherit; }
+  /* the totals stand above the bar of the phone and what pulls the menu up, with nothing between them */
+  body:has(#tabpull) .tmtwo .tmcal .tmend { box-shadow: 0 20px 0 var(--soft); }
 }

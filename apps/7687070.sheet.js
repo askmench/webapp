@@ -13,7 +13,7 @@
      @PayrollEnd 2026-12-31
      @PayrollPaidOn 2027-01-07
      @Payroll
-     @todo _@<who runs the project> @DueDate 2027-01-07   (a line each)
+     @todo +@<who runs the project> @DueDate 2027-01-07   (a line each)
      +#<the loop that made it>
      ;@<the project>
 
@@ -23,7 +23,7 @@
    Once it is paid, everything it paid back or took off once is finished, and a reply on each says on which day, how much, and with which payroll. Marked as not paid after all, they wait for it again, and a reply says
    so (settled). */
 const Sx = require('../say');
-const mench = require('../interactions'), spaces = require('../spaces'), past = require('./7687070.past'), { REPLY } = require('../ids'), { parts } = require('./7687070.skill'), { cents, addTo } = require('./7687070.work');
+const mench = require('../interactions'), spaces = require('../spaces'), past = require('./7687070.past'), given = require('../given'), { REPLY } = require('../ids'), { parts } = require('./7687070.skill'), { cents, addTo } = require('./7687070.work');
 const N = Number, low = h => String(h || '').replace(/^[@#]/, '').trim().toLowerCase(), SUMS = ['PayrollSumPayout', 'PayrollSumHours', 'PayrollSumExpenses'];
 
 /** What a payroll pays one person, in parts, each in the currencies it is in: the hours that are paid by the hour, the tasks with a fixed payout, what they are paid back, what they are paid besides, what is taken off, and what
@@ -72,7 +72,7 @@ const make = ({ q, pool, pub, tasks, read, accounts, log = () => {} }) => {
     const all = totalOf(each.map(e => e.b)), said = [sums(all.net, x.code), String(all.hours), sums(all.expenses, x.code)];
     const lines = [...SUMS.map((h, i) => (k[h] ? u.at(k[h]) + ' ' + said[i] : '')), ...each.filter(e => u.at(e.id)).sort((a, b) => u.name(a.id).localeCompare(u.name(b.id))).map(e => u.at(e.id) + ' ' + saysOf(e.b, x.code))].filter(Boolean), by = { id: me.id, handle: me.handle };
     if (!period.hashtag) {
-      const text = [Sx('SayPayrollTo9ko1', "{Payroll}: {}, {} to {}, {}", x.name, short(period.start), short(period.end), parts(period.end)[0]), '', ...lines, '', u.at(k.PayrollStart) + ' ' + period.start, u.at(k.PayrollEnd) + ' ' + period.end, u.at(k.PayrollPayDate) + ' ' + period.pay, u.at(k.Payroll), u.at(k.todo), ...who.map(id => (id === me.id ? '+' : '_') + u.at(id)), u.at(k.DueDate) + ' ' + period.pay, ...(loop ? ['+#' + loop] : []), ';@' + x.handle].join('\n');
+      const text = [Sx('SayPayrollTo9ko1', "{Payroll}: {}, {} to {}, {}", x.name, short(period.start), short(period.end), parts(period.end)[0]), '', ...lines, '', u.at(k.PayrollStart) + ' ' + period.start, u.at(k.PayrollEnd) + ' ' + period.end, u.at(k.PayrollPayDate) + ' ' + period.pay, u.at(k.Payroll), u.at(k.todo), ...who.map(id => given.now.mark + u.at(id).slice(1)), u.at(k.DueDate) + ' ' + period.pay, ...(loop ? ['+#' + loop] : []), ';@' + x.handle].join('\n');
       const done = await pub.publish(pool, q, { site, me: by, text, language: 'en' }); log('[payroll] member ' + me.id + ' made the payroll of project ' + x.id + ' for ' + period.start + ' to ' + period.end + ' as #' + done.hashtag + (loop ? ', for the loop #' + loop : '')); return { hashtag: done.hashtag, made: true, ...all };
     }
     const src = await read(site, period.hashtag, me); if (!src) return { hashtag: period.hashtag, ...all };
@@ -84,7 +84,7 @@ const make = ({ q, pool, pub, tasks, read, accounts, log = () => {} }) => {
 
   /** What a payroll paid once, now that it is paid: finished, with a reply that says so. And where it is not paid after all, the same back. `list`: every item of its project, `h` whose word counts, `items` 7687070.items.js; how many changed */
   async function settled(site, me, k, x, b, period, { list, h, items }) {
-    const by = { id: me.id, handle: me.handle, site: site.id }, told = new Set((list.length && period.id ? await mench.links(q, { with: { p: 'intent_in' }, type: REPLY, intent_out: list.map(i => i.id), 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.intent_out = :payroll)', given: { payroll: period.id } }, 'DISTINCT l.intent_out') : []).map(l => N(l.intent_out))); let count = 0;
+    const by = { id: me.id, handle: me.handle, site: site.id }, told = new Set((list.length && period.id ? await mench.links(q, { with: { p: 'intent_in' }, type: REPLY, intent_out: list.map(i => i.id), 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.intent_out = :payroll)', given: { payroll: period.id } }, 'DISTINCT l.intent_out') : []).map(l => N(l.intent_out))); let count = 0;
     const codes = await items.codes(), sum = s => sums({ [s.refs.map(e => codes.get(e)).filter(Boolean).pop() || x.code]: Math.abs(s.amount) }), leads = '\n\n#' + period.hashtag;
     for (const i of list) {
       const on = items.on(i, k, h, b), is = past.standing(i.spells, Infinity), finished = !!is && is.state === k.Finished; if (!on || on.start !== period.start) continue;

@@ -31,7 +31,7 @@ const ACCEPTED = {
     '/^@?personal$/i', '/^last (\\d{1,4})$/', '/,\\s*default$/i', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/texts/',
     '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const APP_VIEWS = \\{([^}]*)\\}/', '/const OPENS = \\{([^}]*)\\}/g',      // how the page's code is written, which pageparts.js reads
-    '/^#(compose|keep)=/',                                     // the addresses Mench for Chrome opens the site at
+    '/^#(compose|keep|lead)=/',                                     // the addresses Mench for Chrome opens the site at
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
     '/\\{\\{today(?:([+-])(\\d{1,4}))?(?::(time|seconds|ms))?\\}\\}/gi',      // a day, as an intent that describes a connector asks for one
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
@@ -51,8 +51,8 @@ const acorn = require('./tools/words.js').findAcorn(), files = [];
 if (!acorn) { console.log('wordsdecide: not read (no parser here: npm install brings acorn)'); process.exit(0); }
 for (const dir of ['.', 'apps', 'page']) for (const f of fs.readdirSync(path.join(__dirname, dir)).sort()) if (/\.js$/.test(f) && !/\.test\.js$|^tray\.js$/.test(f)) files.push(dir === '.' ? f : dir + '/' + f);
 
-// the words of a language a pattern looks for: its runs of four letters and more, with classes, escapes and the names of groups left out
-const wordsIn = src => (src.replace(/\\[pP]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\[a-zA-Z]|\(\?<[^>]+>|\[[^\]]*\]/g, ' ').match(/[A-Za-z]{4,}/g) || []).filter(w => !FORMAT.has(w.toLowerCase()));
+// the words of a language a pattern looks for: its runs of four letters and more, with classes, escapes, the names of groups and of the database's tables left out
+const wordsIn = src => (src.replace(/\bactive_(?:entities|intents|links)\b|\\[pP]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\[a-zA-Z]|\(\?<[^>]+>|\[[^\]]*\]/g, ' ').match(/[A-Za-z]{4,}/g) || []).filter(w => !FORMAT.has(w.toLowerCase()));
 const deciding = src => { const bare = src.replace(/\\[bsw]/g, ''); return wordsIn(src).length > 0 && (/[A-Za-z]{3,}\??\)?\|\(?[A-Za-z]{3,}/.test(bare) || /[A-Za-z]{3,}(\\s[+*]?| )[A-Za-z]{2,}/.test(src) || /[a-z]{4,}\)?\$$/.test(src) || /^\^?[a-z]{4,}/i.test(src)); };
 function found(src) {
   const out = []; let ast;

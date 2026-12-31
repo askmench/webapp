@@ -7,7 +7,7 @@
 //                      who read its connections) see its billing and may add, order and remove its cards and pay it
 //   Stripe             the account every company is a customer of is the Stripe connection whoever manages the billing chose
 //                      for it, one an administrator made (@BillingAccount). No other is ever charged through: an account
-//                      may be connected to read what guests paid (Reconciliation), and that money is another business's.
+//                      may be connected to read what guests paid (Payout Monitor), and that money is another business's.
 //                      Without one, Billing shows what is owed and asks for Stripe to be connected; cards wait
 //   a card             is entered on Stripe's own page and kept there. Mench holds the order the cards are tried in
 //                      (@BillingCards: the default first, then the backups) and the id of the company's customer
@@ -83,7 +83,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // The invoices of a company, newest first, each with what was paid: [{ intent, tag, month, currency, amount, state, paid, card, said, tries, last }]
   async function invoicesOf(K, company) {
     if (!K.GenieInvoice) return [];
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
     // every try, in its order, with what stands right after it
     const tries = new Map(), of = new Map([[K.BillingPayment, 'state'], ...Object.entries(FACTS).map(([h, k]) => [K[h], k])]);
     for (const l of rows.length ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: [...of.keys()].filter(Boolean), intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
@@ -138,7 +138,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // for whoever may manage the billing: every company whose invoices are on Mench, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
-    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
+    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.active_links m JOIN mench.active_links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
     const out = [];
     for (const r of rows.slice(0, 200)) {
       const [u] = await mench.entities(q, { id: r.company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
@@ -335,7 +335,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     try {
       const last = await lastMonth(), K = await ids(), gid = doneFor === last || !K.GenieInvoice ? 0 : N(await born.idOf(q, 'GenieActivated').catch(() => 0));
       if (gid) {
-        const who = (await mench.interactions(q, { entity_in: gid, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT creator')).map(r => N(r.creator)); let waiting = false;
+        const who = (await mench.interactions(q, { entity_in: gid, entity_type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT entity_creator AS creator')).map(r => N(r.creator)); let waiting = false;
         for (const id of who) if ((await makeFor(site, { id }, last).catch(e => { log('[billing] invoices were not made as member ' + id + ': ' + String(e && e.message).slice(0, 160)); return { waiting: true }; })).waiting) waiting = true;
         if (!waiting) doneFor = last;
       }

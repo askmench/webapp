@@ -27,25 +27,25 @@ t('the file it makes starts the schema in an empty database and loads the intera
   require('../spaces').stub();
   const rows = {
     entities: [{ id: 2738, born: 'mench' }, { id: 4230, born: 'include' }, { id: 12274, born: 'entities' }, { id: 9001, born: 'somebody' }],
-    interactions: [{ id: 2738, time: new Date('2026-01-01'), domain: 2738, creator: 1, type: 12274, entity_in: 2738, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@MENCH\n\nMench' },
-      { id: 4230, time: new Date('2026-01-01'), domain: 2738, creator: 1, type: 12274, entity_in: 4230, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@Include\n\nInclude' }]
+    interactions: [{ id: 2738, time: new Date('2026-01-01'), entity_domain: 2738, entity_creator: 1, entity_type: 12274, entity_in: 2738, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@MENCH\n\nMench' },
+      { id: 4230, time: new Date('2026-01-01'), entity_domain: 2738, entity_creator: 1, entity_type: 12274, entity_in: 4230, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@Include\n\nInclude' }]
   };
-  const q = async sql => /FROM mench\.entities u$/.test(sql.trim()) ? rows.entities : /SELECT id, creator FROM mench\.interactions/.test(sql) ? [{ id: 2738, creator: 1 }, { id: 4230, creator: 1 }]
-    : /SELECT id, version FROM mench\.entities/.test(sql) ? [{ id: 2738, version: 2738 }, { id: 4230, version: 4230 }] : /FROM mench\.interactions c WHERE c\.id = ANY/.test(sql) ? rows.interactions : [];
+  const q = async sql => /FROM mench\.active_entities u$/.test(sql.trim()) ? rows.entities : /SELECT id, entity_creator AS creator FROM mench\.interactions/.test(sql) ? [{ id: 2738, creator: 1 }, { id: 4230, creator: 1 }]
+    : /SELECT id, version FROM mench\.active_entities/.test(sql) ? [{ id: 2738, version: 2738 }, { id: 4230, version: 4230 }] : /FROM mench\.interactions c WHERE c\.id = ANY/.test(sql) ? rows.interactions : [];
   const fork = f({ q, born: { BORN: () => "'x'", idOf: async () => 0 }, HOME: 2738, INCLUDE: 4230, FOLLOW: 1, ACTIVE: 2, NOTIFY: 3, CONTACTS: [4], SECRET: [5], KINDS: [], LIMITS: [], privateFields: async () => new Set(), hiddenTypes: async () => new Set() });
   const { sql, about } = await fork.get();
   assert.ok(sql.includes('CREATE SCHEMA mench;') && sql.includes('COPY mench.interactions') && /\nCOMMIT;\n$/.test(sql));
-  assert.ok(sql.indexOf('CREATE SCHEMA') < sql.indexOf('COPY mench.interactions') && sql.indexOf('\\.') < sql.indexOf('INSERT INTO mench.entities'));
+  assert.ok(sql.indexOf('CREATE SCHEMA') < sql.indexOf('COPY mench.interactions') && sql.indexOf('\\.') < sql.indexOf('INSERT INTO mench.active_entities'));
   assert.ok(sql.includes('@Include') && !sql.includes('somebody'), 'an entity the code does not name is not in it');
   assert.strictEqual(about.entities, 2);
 });
 t('a connection a member made stays here, though its list comes along whole', async () => {
   require('../spaces').stub();
-  const row = (id, value) => ({ id, time: new Date('2026-01-01'), domain: 2738, creator: 1, type: 12274, entity_in: id, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value });
+  const row = (id, value) => ({ id, time: new Date('2026-01-01'), entity_domain: 2738, entity_creator: 1, entity_type: 12274, entity_in: id, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value });
   const all = { 2738: row(2738, '@MENCH\n\nMench'), 3900172: row(3900172, '@PMSConnections\n\nConnections'), 9001: row(9001, '@GuestyOfSomebody\n\nGuesty of somebody'), 9002: row(9002, '@AWord\n\nA word') }, placed = [[3900172, 9001], [3900172, 9002]];
   const q = async (sql, args = []) => { const s = sql.trim(), ids = (args.flat().map(Number));
-    if (/FROM mench\.entities u$/.test(s)) return [{ id: 2738, born: 'mench' }, { id: 3900172, born: 'pmsconnections' }, { id: 9001, born: 'guestyofsomebody' }, { id: 9002, born: 'aword' }];
-    if (/SELECT id, creator FROM mench\.interactions/.test(s)) return Object.keys(all).map(id => ({ id, creator: 1 })); if (/SELECT id, version FROM mench\.entities/.test(s)) return ids.filter(id => all[id]).map(id => ({ id, version: id }));
+    if (/FROM mench\.active_entities u$/.test(s)) return [{ id: 2738, born: 'mench' }, { id: 3900172, born: 'pmsconnections' }, { id: 9001, born: 'guestyofsomebody' }, { id: 9002, born: 'aword' }];
+    if (/SELECT id, entity_creator AS creator FROM mench\.interactions/.test(s)) return Object.keys(all).map(id => ({ id, creator: 1 })); if (/SELECT id, version FROM mench\.active_entities/.test(s)) return ids.filter(id => all[id]).map(id => ({ id, version: id }));
     if (/FROM mench\.interactions c WHERE c\.id = ANY/.test(s)) return ids.filter(id => all[id]).map(id => all[id]);
     if (/^SELECT DISTINCT entity_out AS id/.test(s) && /entity_in = ANY/.test(s) && ids.includes(3900172)) return [{ id: 9001 }];      // what stands under the sites and the connections
     if (/l\.entity_in = ANY/.test(s)) return placed.filter(p => ids.includes(p[0])).map(([list, id]) => ({ list, id })); return []; };
@@ -56,7 +56,7 @@ t('a fork inside this database: the schema under a postfix names nothing of this
   const fork = f({ q: async () => [], born: { BORN: () => "'x'", idOf: async () => 0 }, HOME: 2738, INCLUDE: 4230, FOLLOW: 1, ACTIVE: 2, NOTIFY: 3, CONTACTS: [4, 5], SECRET: [], KINDS: [], LIMITS: [], privateFields: async () => [], hiddenTypes: async () => [] });
   const schema = require('fs').readFileSync(require('path').join(__dirname, '..', 'db', 'schema.sql'), 'utf8'), sql = fork.under(schema, 'genie');
   assert.ok(!/CREATE SCHEMA/.test(sql), 'the schema itself is there already');
-  for (const name of ['interactions', 'entities', 'intents', 'links']) assert.ok(sql.includes('CREATE TABLE mench.' + name + '_genie ('), name + ' is made under the postfix');
+  for (const name of ['interactions', 'active_entities', 'active_intents', 'active_links']) assert.ok(sql.includes('CREATE TABLE mench.' + name + '_genie ('), name + ' is made under the postfix');
   // every object the schema makes, and every mention of one, carries the postfix: nothing is left that names this Mench's own
   const made = [...schema.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TABLE|SEQUENCE|FUNCTION|VIEW)\s+mench\.([a-z_0-9]+)/gi)].map(m => m[1]);
   assert.ok(made.length >= 15, 'the tables, the sequence and the functions are found');
@@ -87,6 +87,14 @@ if (process.env.MENCH_TEST_PG) t('an intent the site works by keeps what it refe
     assert.deepStrictEqual([birth(ID.INTERACTION_UP), birth(ID.CALLED.InteractionApp), birth(at.Loops)], ['@InteractionUp\\nfar fa-x\\nIts name', '@InteractionApp\\nfar fa-x\\nIts name', '@Loops\\n\\nLoops'], 'one known by its number is born with its handle of today, one the code calls by a name with that');
     const said = sql.split('\n').map(l => l.split('\t')).filter(c => c.length === 12 && c[7] === String(intent) && c[5] !== '\\N').map(c => [N(c[5]), c[11]]);
     assert.deepStrictEqual(said.sort(), [[at.Loops, '660'], [at.JobPictures, '\\N']].sort()); assert.ok(sql.includes('@Loops 660') && !sql.includes('laid by Boris') && !sql.includes('@Boris'));
+  } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE'); await pool.end(); }
+});
+if (process.env.MENCH_TEST_PG) t('the forks a database holds are found, each with its four tables', async () => {
+  const schema = require('fs').readFileSync(require('path').join(__dirname, '..', 'db', 'schema.sql'), 'utf8'), { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows;
+  const fork = f({ q, born: { BORN: () => "'x'", idOf: async () => 0 }, HOME: 2738, INCLUDE: 4230, FOLLOW: 1, ACTIVE: 2, NOTIFY: 3, CONTACTS: [4, 5], SECRET: [], KINDS: [], LIMITS: [], privateFields: async () => [], hiddenTypes: async () => [] });
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(schema); assert.deepStrictEqual(await fork.forks(), []); await q(fork.under(schema, 'genie'));
+    assert.deepStrictEqual((await fork.forks()).map(x => [x.postfix, x.tables, x.interactions, x.entities, x.intents, x.links]), [['genie', ['mench.interactions_genie', 'mench.active_entities_genie', 'mench.active_intents_genie', 'mench.active_links_genie'], 0, 0, 0, 0]]);
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE'); await pool.end(); }
 });
 (async () => {

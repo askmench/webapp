@@ -13,7 +13,7 @@ function stand({ says = {}, wrote = T0 - 5 * MINUTE, faster = 1 } = {}) {
   const w = { t: T0, asked: [], read: [], soon: [], line: new Set(), said: [], links: [], ids: 1000 };
   const q = async (sql, args) => {
     const made = writes(sql, args, c => { const id = ++w.ids; if (c.replaces) w.links = w.links.filter(l => l.id !== c.replaces); if (c.type !== REMOVAL) w.links.push({ ...c, id, creator: c.by, at: new Date(w.t) }); return id; }); if (made) return made;
-    if (/FROM mench\.interactions/.test(sql) && !/FROM mench\.links/.test(sql)) return [{ time: new Date(wrote) }];
+    if (/FROM mench\.interactions/.test(sql) && !/FROM mench\.active_links/.test(sql)) return [{ time: new Date(wrote) }];
     return w.links.filter(fits(sql, args)).map(l => ({ ...l }));
   };
   const looks = Object.fromEntries(Object.keys(says).map(b => [b, async (app, since) => { w.asked.push(b + ' ' + since.slice(11, 16)); const x = says[b]; if (x instanceof Error) throw x; return typeof x === 'function' ? x(since) : x; }]));
@@ -98,7 +98,7 @@ const min = m => new Date(T0 + m * MINUTE).toISOString();
     const made = [], sent = [], links = [], add = c => { links.push({ entity_in: null, entity_out: null, intent_in: null, intent_out: null, num: null, value: null, creator: 1, ...c, id: links.length + 1 }); return links.length; };
     const start = () => { links.length = 0; for (const c of Changes.linksOf(E, lists, { c: 7, obj: 9, state: 'asks', set: { Title: 'New', MinNights: '3' }, from: { Title: 'Old', MinNights: '2' }, both: { Title: 'Theirs' } })) add(c); add({ type: LISTED, entity_out: 80, entity_in: 9, intent_in: 500, num: 7, task: 'WhichOne' }); };
     let pick = 502; const q = async (sql, args) => { const did = writes(sql, args, c => { if (!c.replaces) return add({ ...c, creator: c.by }); links.find(l => l.id === Number(c.replaces)).gone = true; return 0; }); if (did) return did;
-      if (/FROM mench\.intents/.test(sql) && !/JOIN/.test(sql)) return [{ id: 500 }]; if (/intent_out/.test(sql) && args.map(String).includes(String(NEXT)) || new RegExp('type = ' + NEXT).test(sql)) return [{ id: 501 }, { id: 502 }]; if (new RegExp('type = ' + CHOOSE).test(sql) || args.map(String).includes(String(CHOOSE))) return [{ intent_out: pick }];
+      if (/FROM mench\.active_intents/.test(sql) && !/JOIN/.test(sql)) return [{ id: 500 }]; if (/intent_out/.test(sql) && args.map(String).includes(String(NEXT)) || new RegExp('type = ' + NEXT).test(sql)) return [{ id: 501 }, { id: 502 }]; if (new RegExp('type = ' + CHOOSE).test(sql) || args.map(String).includes(String(CHOOSE))) return [{ intent_out: pick }];
       const got = links.filter(l => !l.gone).filter(fits(sql, args)); return /DISTINCT l\.entity_out AS obj/.test(sql) ? [...new Set(got.map(l => l.entity_out))].map(obj => ({ obj })) : got; };
     const both = sides({ q, write: f => f(q), changes: Changes({ engine }), engine, entitiesSaid: async () => new Map([[1, { handle: 'Ann' }], [9, { name: 'x' }]]),
       task: async (site, me, body, form) => { made.push({ by: me.handle, ...body, ...form }); return { hashtag: 'WhichOne' }; }, send: id => sent.push(id), moved: () => {}, log: () => {} });

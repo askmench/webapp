@@ -23,14 +23,14 @@ function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answ
       const id = (/split_part\(l\.value, E'\\n', 1\) = \$(\d+)/.exec(sql) || [])[1], rows = about().filter(l => !id || l.value.split('\n')[0] === args[id - 1]).sort((a, b) => (/ORDER BY l\.id DESC/.test(sql) ? b.id - a.id : a.id - b.id));
       return rows.slice(0, Number((/ LIMIT (\d+)$/.exec(sql) || [])[1] || 1000));
     }
-    if (/SELECT count\(\*\)::int AS n FROM mench\.links/.test(sql)) return [{ n: about().length }];
-    if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
-    if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
-    if (/SELECT p\.id, p\.hashtag, p\.body, u\.handle, u\.name, c\.time FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
-    if (/SELECT p\.hashtag FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
+    if (/SELECT count\(\*\)::int AS n FROM mench\.active_links/.test(sql)) return [{ n: about().length }];
+    if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
+    if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT p\.id, p\.hashtag, p\.body, u\.handle, u\.name, c\.time FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
+    if (/SELECT p\.hashtag FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
     if (/^SELECT l\.value, c\.time/.test(sql)) return about();
-    if (/^SELECT 1 FROM mench\.links l/.test(sql)) return about().slice(0, 1);
-    if (/SELECT p\.body FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.ideaOf === args[0]).sort((a, b) => a.id - b.id).map(p => ({ body: p.body }));
+    if (/^SELECT 1 FROM mench\.active_links l/.test(sql)) return about().slice(0, 1);
+    if (/SELECT p\.body FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return [...intents.values()].filter(p => p.ideaOf === args[0]).sort((a, b) => a.id - b.id).map(p => ({ body: p.body }));
     throw new Error('not asked for here: ' + sql.slice(0, 120));
   };
   const intent = (creator, body, more = {}) => { const id = ++nextId; intents.set(id, { id, creator, hashtag: 'P' + id, body, time: new Date(clock), ...more }); return intents.get(id); };

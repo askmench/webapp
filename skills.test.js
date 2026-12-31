@@ -44,9 +44,9 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   });
 
   // A pretend Mench: skill 10 (@Skill) and 11 (@MENCH); intent 100 is TestAnswer, by member 1, who is an administrator
-  const world = (intents, interactions = []) => { let asked = 0, slow = null; const q = async (sql, args) => { asked++; if (/FROM mench\.intents p WHERE/.test(sql) && slow) { const now = intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p })), then = slow; slow = null; await then(); return now; }
+  const world = (intents, interactions = []) => { let asked = 0, slow = null; const q = async (sql, args) => { asked++; if (/FROM mench\.active_intents p WHERE/.test(sql) && slow) { const now = intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p })), then = slow; slow = null; await then(); return now; }
     if (/split_part\(c\.value/.test(sql)) return intents.filter(p => args[0].includes('#' + p.hashtag.toLowerCase())).map(p => ({ born: p.hashtag.toLowerCase(), id: p.id, creator: p.creator }));
-    if (/FROM mench\.intents p WHERE/.test(sql)) return intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
+    if (/FROM mench\.active_intents p WHERE/.test(sql)) return intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
     if (/ORDER BY id DESC LIMIT 40/.test(sql)) return interactions; return []; };
     return { q, pub: { lookup: async () => new Map(), named: t => t }, by: async () => [1], count: () => asked, intents, during: work => { slow = work; } }; };
   await test('read by the name it was born with, only where an administrator wrote it, and again when it changes', async () => {
@@ -69,7 +69,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   await test('the intents of the tray are written once: what leads to others after them, an entity by its handle of today, a sign that is no reference kept from being one', async () => {
     const born = require('./born'), was = born.idsOf, tray = require('./tray'), entities = tray.entities, wrote = [], logs = [], ids = { [born.OWNER]: 1, doc: 2, about: 3 };
     born.idsOf = async () => ids; tray.entities = [{ handle: 'NewSource', name: 'New', cover: 'c' }];
-    const q = async sql => /SELECT id, handle FROM mench\.entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /AS born FROM mench\.interactions/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
+    const q = async sql => /SELECT id, handle FROM mench\.active_entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /AS born FROM mench\.interactions/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.active_intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
     const pub = { publish: async (pool, asked, n) => { wrote.push(n); return { hashtag: n.hashtag }; } }, site = { id: 9 };
     const all = [{ key: 'Top', title: 'See what it is', words: 'Read on.', refs: ['doc'], leads: ['Leaf', 'Old', 'ThereAlready'] }, { key: 'Leaf', title: 'Name it with an @', words: 'Open @@doc at mench.com/@documents, or write @start. See ##ThereAlready. Write to help@mench.com.', refs: ['doc', 'NewSource', 'Gone'] }, { key: 'Old', title: 'Old', words: 'x' }];
     try {

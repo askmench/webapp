@@ -123,7 +123,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   /** Every version of an intent, the newest first, for whoever may change it: [{ id, n, at, by, app, text, from: [{ hashtag, by }] }] */
   async function list(me, tag) {
     const n = await intentOf(me, tag); if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeAnIntentReadsItsEarlierV3bfa', "Only whoever may change {an intent} reads its earlier {versions}"));
-    const rows = await mench.interactions(q, { with: { 'u?': 'creator', 'u2?': 'app' }, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, `c.id, c.time, c.value, c.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(u2.name, ''), u2.handle) AS app, count(*) OVER () AS all_of`, 'c.id DESC', MOST.list);
+    const rows = await mench.interactions(q, { with: { 'u?': 'entity_creator', 'u2?': 'entity_app' }, intent_in: n.row.id, entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, `c.id, c.time, c.value, c.entity_creator AS creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(u2.name, ''), u2.handle) AS app, count(*) OVER () AS all_of`, 'c.id DESC', MOST.list);
     const bodies = rows.map(r => String(r.value).split('\n').slice(1).join('\n')), names = await pub.lookup(q, bodies, []);
     const from = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: CHOSE, intent_in: n.row.id, num: { over: 0 } }, `l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id');
     const all = N(rows[0] && rows[0].all_of) || 0;
@@ -134,7 +134,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   /** An earlier version is the intent's words again: a new version, read by whoever reads the intent now. What it said of its readers then is not brought back */
   async function back(site, me, { intent, to, version }) {
     const n = await intentOf(me, intent); unlessChanged(n, version);
-    const [r] = /^\d{1,18}$/.test(String(to || '')) ? await mench.interactions(q, { id: to, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value') : [];
+    const [r] = /^\d{1,18}$/.test(String(to || '')) ? await mench.interactions(q, { id: to, intent_in: n.row.id, entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value') : [];
     if (!r || N(r.id) === N(n.row.version)) throw new Say(Sx('SayThatIsNotAnEarlierVersionOf6adp', "That is not an earlier {version} of #{}", n.row.hashtag));
     const body = String(r.value).split('\n').slice(1).join('\n'), was = await openly(String(pub.named(body, await pub.lookup(q, [body], []))));
     return was === (await openly(n.text)) ? { ok: true, hashtag: n.row.hashtag, same: true, interactions: 0 } : put(site, me, n, was, []);

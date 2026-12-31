@@ -12,6 +12,7 @@
      blind    @ArenaNamesHidden   Model Arena keeps back who wrote each answer until the best is picked: the link is there, or it is not
      calendar @MultiCalendarKept  what they narrowed Multi Calendar to: "pms=inactive listed=listed tags=123,456", the tags by the ids of
                                   their entities. None is its first view, the listings their PMS keeps active
+     columns  @ReviewColumnsKept  which columns the table of Reviews shows them, by the keys of @ReviewColumns: "came listing rating words". None is its first view
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
      phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3541686.phone.js)
      snap     @SnapWithMyAI       their own AI finds the ideas of every page they snap in Mench for Chrome: the link is there, or it is not
@@ -49,6 +50,7 @@ const KEEPS = {
   calendar: { born: 'MultiCalendarKept', read: narrowed, write: given => {
     const g = given || {}, pms = ['', 'inactive'].includes(g.pms) ? g.pms : 'active', listed = ['listed', 'unlisted'].includes(g.listed) ? g.listed : '', tags = [...new Set((Array.isArray(g.tags) ? g.tags : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 20);
     return [pms === 'active' ? '' : 'pms=' + pms, listed && 'listed=' + listed, tags.length ? 'tags=' + tags.join(',') : ''].filter(Boolean).join(' ') || null; } },
+  columns: { born: 'ReviewColumnsKept', read: v => v.split(' ').filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).filter(k => /^[A-Za-z]{2,20}$/.test(String(k))))].slice(0, 40).join(' ') || null },
   phone: { born: 'PhoneForCalls', read: v => v, write: (given, had, tidy) => tidy(given) || had || null },
   phones: { born: 'PhonesToTell', read: v => v, write: (given, had) => { const now = phone$.written(given, had); if (now === undefined) throw new RangeError(Sx('SayThisBrowserGaveNoAddressItCanBeToldAt', "This browser gave no address it can be told at")); return now || null; } }
 };

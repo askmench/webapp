@@ -1,5 +1,5 @@
 // App 20144 on mench.com: Google Drive (@GoogleDrive), a connector of Connectors.
-// Two things of a member's own Google Drive, either or both: a spreadsheet that holds the transactions of their bank accounts, read for Reconciliation (apps/7930782.js), and a folder whose documents
+// Two things of a member's own Google Drive, either or both: a spreadsheet that holds the transactions of their bank accounts, read for Payout Monitor (apps/7930782.js), and a folder whose documents
 // Knowledge keeps in step (apps/20144.folder.js). What Mench is: https://mench.com/about
 //
 //   how it connects   as the Gmail connector does (apps/12193.js): an application of the member's own, then a sign-in at Google; and the address of the spreadsheet, of the folder, or of both

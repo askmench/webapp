@@ -16,7 +16,7 @@
   {"handle":"LawTabsWho","name":"By who enforces it","cover":"far fa-building-columns","under":[["LawTabs",3]],"bio":"The rules by whom somebody has to do with."},
   {"handle":"LawTabsCompare","name":"Compare","cover":"far fa-code-compare","under":[["LawTabs",4]],"bio":"Two places beside each other, or how every place settles one question."},
   {"handle":"GenieLawAnswers","name":"Genie Law Answers","cover":"far fa-scale-balanced","under":[["AIFeatures",9,"80"]],"bio":"When you ask {Genie Law} a question, your AI answers it from the rules of the place you ask about, and names those it rests on. Each question is one to your AI, paid with your own key. Without one, the rules that fit your words are shown."},
-  {"handle":"MaySeeLaw","name":"Open {Genie Law}","cover":"far fa-eye","named":"GenieLaw","under":[["OpenToEveryone",25]]},
+  {"handle":"MaySeeLaw","name":"Open {Genie Law}","cover":"far fa-eye","named":"GenieLaw","under":[["OpenToEveryone",27]]},
   {"handle":"MayDoLaw","name":"Ask {Genie Law} a question","cover":"far fa-pen","named":"GenieLaw","under":[["OpenToPeople",11]],"bio":"The {AI model} of whoever asks answers it, with their own key."},
   {"handle":"LawCheck","name":"Law Check","cover":"far fa-scale-balanced","bio":"Reference @LawCheck in {a loop}: each run opens some of the official pages the rules of {Genie Law} stand on, sees whether their text changed since the last look, and says which rules are to be read again. It asks no {AI model}."},
   {"handle":"CharactersOfAQuestionOnTheLaw","name":"Characters of a Question on the Law","cover":"far fa-hashtag","under":[["GenieLimits",60,"1000"]],"bio":"How long a question to {Genie Law} may be."},

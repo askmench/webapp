@@ -142,7 +142,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   const lists = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, over: [at[BORN.done], at[BORN.ended]].filter(Boolean) }; };
   // The record of one task, as its link keeps it: { link, intent, context, at, messageId, asked: [handles], flags }.
   const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), intent: N(r.intent_out), context: N(r.num) || N(r.intent_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
-  const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL`;
+  const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL`;
   async function recordBy(me, intentId) { const t = await lists(); if (!t.task || !/^\d{1,18}$/.test(String(intentId))) return null; const [r] = await q(ROWS + ` AND l.intent_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(intentId)]); return r ? recordOf(r) : null; }
   async function recordSent(me, messageId) { const t = await lists(); if (!t.task) return null; const [r] = await q(ROWS + ` AND split_part(l.value, E'\\n', 1) = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
   // An intent's words as a reader reads them: the entities and intents it names by what they are called now.
@@ -152,7 +152,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
     const t = await lists(), [intent] = await mench.intents(q, { id: rec.intent, creator: me.id }, 'p.id, p.hashtag, p.body');
     // the answers this member asked for, oldest first; and the answers that failed
-    const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
+    const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
     const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
     const flow = rec.flags.includes('w');
     // the run this intent set off, where it is done or ended (apps/5706747.js)
@@ -187,7 +187,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   async function tipOf(me, context) {
     const t = await lists(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
     if (!r) return null;
-    const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.hashtag', 'p.id + 0 DESC', 1);
+    const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.hashtag', 'p.id + 0 DESC', 1);
     if (a) return a.hashtag;
     const [p] = await mench.intents(q, { id: N(r.intent_out), creator: me.id }, 'hashtag');
     return p ? p.hashtag : null;
@@ -258,7 +258,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const size = p.pageSize || 50, history = historyOf(p.historyLength), filtered = p.status !== undefined || after > 0;
     if (!t.task) return { tasks: [], nextPageToken: '', pageSize: size, totalSize: 0 };
     const where = (p.contextId !== undefined ? ` AND l.num = ${N(p.contextId)}` : '');
-    const [{ n: total }] = await q(`SELECT count(*)::int AS n FROM mench.links l WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL` + where, [t.task, me.id]);
+    const [{ n: total }] = await q(`SELECT count(*)::int AS n FROM mench.active_links l WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL` + where, [t.task, me.id]);
     // newest first. Filtered by state or by time, the newest MOST.list are all read: what fits is counted, and a page of it is given
     const rows = await q(ROWS + where + (from && !filtered ? ` AND l.id < ${from}` : '') + ` ORDER BY l.id DESC LIMIT $3`, [t.task, me.id, filtered ? MOST.list : size + 1]);
     const tasks = []; let next = '', fits = 0, lastId = 0;

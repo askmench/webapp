@@ -61,7 +61,7 @@ function versionOf(raw, had) {
 }
 
 // In SQL, whether an intent is what a model read through a connection: it references @PMSActions so (apps/5699954.js). `at`: which argument is that entity
-const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND ${ACTS.at('x.value', 'read')} AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
+const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND ${ACTS.at('x.value', 'read')} AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
 
 module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
   const { Say } = pub;
@@ -138,7 +138,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     if (!id || !(await ai.answeredFor(me, [id])).has(id)) return out;      // written for somebody else: what it was told is theirs
     const told = await context.toldTo(me, id), k = await known(), [l] = k.line ? await mench.links(q, { intent_in: id, entity_in: k.line, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1) : [];
     out.line = l ? N(String(l.value || '').trim()) || 0 : 0;      // told its member's connections, in a line for each (apps/5699954.js)
-    const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.intents p JOIN mench.entities w ON w.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
+    const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.active_intents p JOIN mench.active_entities w ON w.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
     const entities = new Map((await context.readEntities(told.filter(x => x.entity).map(x => x.entity), N(me.id))).map(u => [u.id, u])), say = await about(ids, me);
     for (const x of told) {
       out.tokens += tokensOf(x.chars); if (x.cost !== null) out.cost = (out.cost || 0) + x.cost;
@@ -153,7 +153,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   // What a model read through their connections for one answer, taken off: asked once more, and removed as the connection that wrote it. The answer stays
   async function dropRead(site, me, body) {
     onSite(me); const p = await intentAt(me, body.answer), k = await known(), theirs = p && (await ai.answeredFor(me, [N(p.id)])).has(N(p.id)) ? (await context.toldTo(me, N(p.id))).map(x => x.intent).filter(Boolean) : [];
-    const rows = theirs.length ? await q(`SELECT p.id, p.hashtag, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL AND ${READ('p.id', 2)} ORDER BY p.id`, [theirs, k.read]) : [], alone = await readers.limitsOf(rows.map(r => N(r.id)));
+    const rows = theirs.length ? await q(`SELECT p.id, p.hashtag, p.creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL AND ${READ('p.id', 2)} ORDER BY p.id`, [theirs, k.read]) : [], alone = await readers.limitsOf(rows.map(r => N(r.id)));
     const own = rows.filter(r => alone.get(N(r.id)) === ANY + ':' + N(me.id) + ':'); if (!own.length) throw new Say(Sx('SayNothingItReadIsKept', "Nothing it read is kept"));
     if (body.confirmed !== true) return { ok: false, ask: own.length === 1 ? Sx('SayRemoveTheOneThingItReadInYourAppsTheAnswerSt58aq', "Remove the one thing it read in your {apps}? The answer stays. This cannot be taken back.") : Sx('SayRemoveTheThingsItReadInYourAppsTheAnswerStay61nm', "Remove the {} things it read in your {apps}? The answer stays. This cannot be taken back.", own.length) };
     for (const r of own) await manage.removeIntent(site, { id: N(r.creator), admin: false }, String(r.id), { confirm: '#' + r.hashtag });

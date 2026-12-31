@@ -46,7 +46,7 @@ function site({ body = 'Hello\nAsk @Ann\n;@Crew', me = { id: 1 }, creator = 1, v
   const wrote = [], interactions = versions || [{ id: 10, value: '#Plan\n' + body, time: 't', creator, handle: 'S', name: 'S', app: '' }];
   const intent = () => ({ id: 10, hashtag: 'Plan', body: interactions[interactions.length - 1].value.split('\n').slice(1).join('\n'), creator, version: interactions[interactions.length - 1].id });
   const q = async (sql, args) => {
-    if (/FROM mench\.intents p WHERE lower\(p\.hashtag\) = \$1/.test(sql)) return args[0].toLowerCase() === 'plan' ? [intent()] : [];
+    if (/FROM mench\.active_intents p WHERE lower\(p\.hashtag\) = \$1/.test(sql)) return args[0].toLowerCase() === 'plan' ? [intent()] : [];
     if (/^SELECT version FROM/.test(sql)) return [{ version: intent().version }];
     if (/count\(\*\) OVER/.test(sql)) return [...interactions].reverse().map(c => ({ ...c, all_of: interactions.length }));
     if (/^SELECT id, value FROM mench\.interactions c WHERE c\.id/.test(sql)) return interactions.filter(c => String(c.id) === String(args[0]));

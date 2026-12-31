@@ -65,7 +65,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   const findEntity = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^@/, '');
     if (!s) return null;
-    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, handle, name, cover, bio, creator FROM mench.entities WHERE id = $1` : `SELECT id, version, handle, name, cover, bio, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [s]))[0] || null;
+    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, handle, name, cover, bio, creator FROM mench.active_entities WHERE id = $1` : `SELECT id, version, handle, name, cover, bio, creator FROM mench.active_entities WHERE lower(handle) = lower($1)`, [s]))[0] || null;
   };
   const followTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'follows').types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign }));
   const viewTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'views').types.map(t => t.id);
@@ -198,8 +198,8 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   // phone (each belongs to one entity: apps/7660794.js), and a value kept private (credentials, keys, drafts), a link whose
   // other end or type is no longer an entity, and a place the member may not put anything in (a key action, a space: `placing`). Said back: how many were copied, and how many were not, and why.
   async function copyLinks(run, site, me, from, fromHandle, to, views = new Set()) {
-    const links = await run(`SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_in = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
-      UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_out = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_in IS NOT NULL ORDER BY id`, [from]);
+    const links = await run(`SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_in = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
+      UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_out = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_in IS NOT NULL ORDER BY id`, [from]);
     if (links.length > MAY.copied) throw new Say(Sx('SayHasMoreThanLinksToOtherEntitiesTooManyToCopy3x5d', "@{} has more than {} {links} to other {entities}: too many to copy at once", fromHandle, MAY.copied));
     const swap = x => (N(x) === from ? to : N(x));
     const live = new Set((await mench.entities(run, { id: [...new Set(links.flatMap(l => [l.type, l.entity_in, l.entity_out]).map(N))] }, 'id')).map(r => N(r.id)));
@@ -381,18 +381,18 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   async function removerOf(run, u, me) {
     if (may(me, 'MayRemoveEntities')) return !mayAll(me) && await powered(run, N(u.id)) ? theirs() : '';
     if (N(u.creator) !== me.id) return null;                                             // not theirs: refused outright
-    const [c] = await run(`SELECT EXISTS (SELECT 1 FROM mench.links m WHERE m.entity_out = $1 AND m.entity_in = ANY($2)) AS member,
-      (SELECT count(*) FROM mench.links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND l.creator <> $3) AS others`, [u.id, CONTACT, me.id]);
+    const [c] = await run(`SELECT EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_out = $1 AND m.entity_in = ANY($2)) AS member,
+      (SELECT count(*) FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND l.creator <> $3) AS others`, [u.id, CONTACT, me.id]);
     return c.member ? Sx('SayAMemberIsRemovedByWhoeverMayDeleteAnyEntity', "{A member} is removed by whoever may delete any {entity}") : N(c.others) ? Sx('SayOthersHaveLinkedToSoOnlyWhoeverMayDeleteAnyE81xc', "Others have linked to @{}, so only whoever may delete any {entity} can remove it now", u.handle) : '';
   }
   /* What is deleted opens nothing. A link that keeps an intent to an entity, or to whoever saw another intent, stands when that one is deleted: nobody stands behind it
      any more, and the intent is read by whoever wrote it. Taken back with the rest, it would leave a message to somebody, or the work of a space, open to everyone (publish.js, goneReaders) */
   const KEEPS = side => `(l.type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL AND ${side === 'intent' ? 'l.intent_out = $1 AND l.intent_in <> $1' : 'l.entity_in = $1'})`;
   // Where the entity is a type of link, the links of that type that stand go with it: no link is left without a type.
-  const OF_TYPE = `SELECT t.id FROM mench.interactions t WHERE t.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = t.id)`;
+  const OF_TYPE = `SELECT t.id FROM mench.interactions t WHERE t.entity_type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = t.id)`;
   async function entityRemoval(run, u, me) {
-    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.links l WHERE ${KEEPS('entity')}) AS closed,
-        (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents, EXISTS (SELECT 1 FROM mench.links d WHERE d.entity_in = $3 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,
+    const [c] = await run(`SELECT (SELECT count(*) FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.active_links l WHERE ${KEEPS('entity')}) AS closed,
+        (SELECT count(*) FROM mench.active_intents WHERE creator = $1) AS intents, EXISTS (SELECT 1 FROM mench.active_links d WHERE d.entity_in = $3 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,
         (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MAY.removed + 1}) x) AS typed, $1 = ANY($4::bigint[]) AS typing`, [u.id, limits, DOMAINS, [ENTITY, INTENT, REMOVAL]]);
     const typed = N(c.typed), links = N(c.links) + typed, intents = N(c.intents);
     const mine = await removerOf(run, u, me);
@@ -408,14 +408,14 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return { kind: 'entity', id: N(u.id), name: '@' + u.handle, may: !why, why, links, closed: N(c.closed) || undefined, ofType: typed || undefined, intents, typed: links > MAY.typed };
   }
   async function intentRemoval(run, p) {
-    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.links l WHERE ${KEEPS('intent')}) AS closed`, [p.id, limits]);
+    const [c] = await run(`SELECT (SELECT count(*) FROM mench.active_links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.active_links l WHERE ${KEEPS('intent')}) AS closed`, [p.id, limits]);
     const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MAY.removed ? Sx('SayHasLinksMoreThanOneRemovalMayTakeWithIt1miy', "#{} has {} {links}, more than one removal may take with it ({})", p.hashtag, links.toLocaleString('en'), MAY.removed.toLocaleString('en')) : '';
     return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, closed: N(c.closed) || undefined, intents: 0, typed: links > MAY.typed };
   }
   const findIntent = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^#/, '');
     if (!s) return null;
-    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, hashtag, creator FROM mench.intents WHERE id = $1` : `SELECT id, version, hashtag, creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [s]))[0] || null;
+    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, hashtag, creator FROM mench.active_intents WHERE id = $1` : `SELECT id, version, hashtag, creator FROM mench.active_intents WHERE lower(hashtag) = lower($1)`, [s]))[0] || null;
   };
   async function removalOf(me, kind, ref) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -439,7 +439,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
       if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
       const typed = r.ofType ? (await run(OF_TYPE, [u.id])).map(x => x.id) : [];
-      const links = (await run(`SELECT l.id FROM mench.links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')} AND l.id <> ALL($3::bigint[])`, [u.id, limits, typed])).map(x => x.id);
+      const links = (await run(`SELECT l.id FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')} AND l.id <> ALL($3::bigint[])`, [u.id, limits, typed])).map(x => x.id);
       const interactions = await removeAll(run, site, me, typed) + await removeAll(run, site, me, links) + await removeAll(run, site, me, [u.version]);
       return { ok: true, name: r.name, interactions };
     });
@@ -455,7 +455,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
       if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
-      const links = (await run(`SELECT l.id FROM mench.links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}`, [p.id, limits])).map(x => x.id);
+      const links = (await run(`SELECT l.id FROM mench.active_links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}`, [p.id, limits])).map(x => x.id);
       const interactions = await removeAll(run, site, me, links) + await removeAll(run, site, me, [p.version]);
       return { ok: true, name: r.name, interactions };
     });

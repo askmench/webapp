@@ -48,7 +48,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
   async function stepsFor(about, kinds) {
     const said = new Map(); if (!kinds.length || !about.length) return said;
     const rows = await q(`SELECT DISTINCT ON (a.entity_in, k.entity_in) a.entity_in AS agent, k.entity_in AS kind, ${CARD}
-      FROM mench.links k JOIN mench.links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.intents p ON p.id = k.intent_in
+      FROM mench.active_links k JOIN mench.active_links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.active_intents p ON p.id = k.intent_in
       WHERE k.entity_in = ANY($2) AND k.type = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND p.creator = ANY($4) AND ${OPEN.replace('$L', '$5')}
       ORDER BY a.entity_in, k.entity_in, p.id DESC`, [about, kinds, mention, await byWhom(), LIMITS]);
     const cards = await present(rows); rows.forEach((r, i) => said.set(r.agent + ':' + r.kind, cards[i])); return said;

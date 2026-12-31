@@ -123,12 +123,12 @@ function laid(said, kind) {
 }
 
 /* The answer a model was asked for, read from what it wrote:
-     { kind, title, summary, writing, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, shaped }
+     { kind, title, summary, writing, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, leads, shaped }
    `kind` is one of `kinds` or null (of an entity: what the model called it); `about` the name of the entity an idea speaks of; `under` the place in
-   `ideas` of the one it belongs to, or -1.
+   `ideas` of the one it belongs to, or -1. `leads`: whom it found, as it wrote them, where it was asked for that (apps/5699101.found.js, which reads them): never a word of the answer.
    An answer that is no such object is taken as it is: its first line the title, the rest the summary. */
 function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.videos, seconds = v => v } = {}) {
-  const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '' };
+  const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '', leads: [] };
   if (!j || !(j.title || j.summary || j.writing)) { const [first, ...rest] = words.split('\n'); return { ...none, title: line(first, MOST.title), summary: body(rest.join('\n'), MOST.plain), shaped: false }; }
   const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []), told = list(j.ideas).length ? list(j.ideas) : list(j.intents);
   const at = new Map(), said = [];      // at: the place a model gave an idea, and the one it has here
@@ -146,7 +146,7 @@ function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.video
   const code = String(j.language || '').trim().toLowerCase(), writing = body(j.writing, MOST.writing), summary = body(j.summary, MOST.summary);
   return { kind: kindOf(j.kind, kinds), title: line(j.title, MOST.title) || line(summary || writing, MOST.title), summary, writing, entities: things, ideas,
     pictures: list(j.pictures).map(piece).filter(x => x.prompt).slice(0, pictures), videos: list(j.videos).map(x => ({ ...piece(x), seconds: seconds(x.seconds) })).filter(x => x.prompt).slice(0, videos),
-    language: /^[a-z]{2}$/.test(code) ? code : '', notebook: typeof j.notebook === 'string' ? body(j.notebook, MOST.notebook) : '', shaped: true };
+    language: /^[a-z]{2}$/.test(code) ? code : '', notebook: typeof j.notebook === 'string' ? body(j.notebook, MOST.notebook) : '', leads: list(j.leads).slice(0, 200).map(x => Object.fromEntries(Object.entries(x).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => [k, body(v, MOST.text)]))), shaped: true };
 }
 /* What a reply has said so far while it is written, in whole sentences: { title, text, ideas: [{ title, text }] }, or null where there is nothing of it yet. A title waits until it
    is whole, and a sentence until it has ended: whoever reads along reads no half thought, and nothing of a word that may have to be held back. The addresses a model writes
@@ -161,7 +161,7 @@ function soFar(raw) {
   return out.title || out.text || ideas.length ? out : null;
 }
 // everything an answer says, as one text: what a word its member never wants is looked for in
-const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption)].filter(Boolean).join('\n');
+const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption), ...(plan.leads || []).flatMap(x => Object.values(x))].filter(Boolean).join('\n');
 // the ideas that stand on their own, and those under each: { top: [place], under: Map(place → [place]) }
 function treeOf(ideas) { const under = new Map(), top = []; ideas.forEach((x, i) => { if (x.under < 0) top.push(i); else under.set(x.under, [...(under.get(x.under) || []), i]); }); return { top, under }; }
 

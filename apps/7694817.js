@@ -120,8 +120,8 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     // the conversation or the document the intent is in: from its first intent down, by what answers an intent and what an intent leads to
     const path = await ai.pathUp(N(p.id)), root = path[path.length - 1], order = [root], seen = new Set(order);
     for (let i = 0; i < order.length && order.length < MOST.intents; i++) {
-      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
-        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
+      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.active_links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
+        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.active_links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.intents) { seen.add(id); order.push(id); } }
     }
     const rows = await mench.intents(q, { with: { u: 'creator' }, id: order }, 'p.id, p.hashtag, p.body, p.creator, u.handle'), by = new Map(rows.map(r => [N(r.id), r]));

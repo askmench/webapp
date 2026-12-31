@@ -25,9 +25,9 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
   async function translationsOf(intentId) {
     const L = await pub.languages(q);
     const rows = await q(`SELECT t.id, t.hashtag, t.creator, cu.handle AS by, cu.name AS byname,
-        (SELECT array_agg(l.entity_in) FROM mench.links l WHERE l.intent_in = t.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs
-      FROM mench.links r JOIN mench.intents t ON t.id = r.intent_in JOIN mench.entities cu ON cu.id = t.creator
-      WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = t.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL)
+        (SELECT array_agg(l.entity_in) FROM mench.active_links l WHERE l.intent_in = t.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs
+      FROM mench.active_links r JOIN mench.active_intents t ON t.id = r.intent_in JOIN mench.active_entities cu ON cu.id = t.creator
+      WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = t.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL)
       ORDER BY t.id`, [intentId, REPLY, (await idsOf(q, [TRANSLATION]))[TRANSLATION] || 0]);
     return rows.map(r => { const lang = (r.refs || []).map(N).map(id => L.byId.get(id)).find(Boolean); return { hashtag: r.hashtag, by: { handle: r.by, name: r.byname || r.by }, lang: lang ? { handle: lang.handle, name: lang.name, code: lang.code } : { handle: 'English', name: Sx('SayEnglish', "{English}"), code: 'en' } }; });
   }

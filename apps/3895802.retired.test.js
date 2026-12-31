@@ -10,7 +10,7 @@ const known = rows => new Map(rows.map(([id, day, next = 0, also = '']) => [id, 
 function world(links, handles = {}) {
   const w = { links: links.map(([entity_in, entity_out, value], i) => ({ id: 100 + i, type: 4230, entity_in, entity_out, value })), wrote: [] };
   const run = async (sql, args) => writes(sql, args, c => { w.wrote.push([c.site, c.by, c.type, c.entity_in, c.entity_out, c.value, c.replaces || null]); return 900; }) || w.links.filter(fits(sql, args)).reverse().slice(0, 1);
-  const q = async (sql, args) => /AS h FROM mench\.entities/.test(sql) ? args[0].filter(h => handles[h]).map(h => ({ id: handles[h], h })) : /FROM mench\.entities u WHERE u\.id = \$1/.test(sql) ? [{ handle: 'M' + args[0], name: 'Model ' + args[0] }] : w.links.filter(fits(sql, args));
+  const q = async (sql, args) => /AS h FROM mench\.active_entities/.test(sql) ? args[0].filter(h => handles[h]).map(h => ({ id: handles[h], h })) : /FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql) ? [{ handle: 'M' + args[0], name: 'Model ' + args[0] }] : w.links.filter(fits(sql, args));
   return Object.assign(w, { of: retirement({ q, write: work => work(run) }) });
 }
 

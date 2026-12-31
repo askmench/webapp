@@ -20,14 +20,14 @@ const SEEN_ONLY = [SEEN_ENTITY, LISTED_ENTITY, SEEN_APP];      // View Entity, a
 // the one question: the newest interaction, the newest since $1 that is more than a view, what the interactions since $1 are about: [an entity, null, "@its handle"], or [an entity, an entity],
 // and which of the members $3 they are by or about
 const ASK = `SELECT tip.last,
-    (SELECT c.id FROM mench.interactions c WHERE c.id > $1::bigint AND c.type <> ALL($2::bigint[]) AND c.type <> ${SEEN_INTENT} ORDER BY c.id DESC LIMIT 1) AS moved,
+    (SELECT c.id FROM mench.interactions c WHERE c.id > $1::bigint AND c.entity_type <> ALL($2::bigint[]) AND c.entity_type <> ${SEEN_INTENT} ORDER BY c.id DESC LIMIT 1) AS moved,
     (SELECT json_agg(json_build_array(n.a, n.b, n.h, n.va, n.vb)) FROM (SELECT c.entity_in AS a, c.entity_out AS b, CASE WHEN c.entity_in IS NOT NULL AND c.entity_out IS NULL THEN lower(left(split_part(c.value, E'\\n', 1), 130)) END AS h, v.entity_in AS va, v.entity_out AS vb
-       FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces AND v.intent_in IS NULL AND v.intent_out IS NULL AND v.type <> ALL($2::bigint[])
-      WHERE c.id > $1::bigint AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.type <> ALL($2::bigint[]) AND (c.entity_in IS NOT NULL OR v.id IS NOT NULL)
+       FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces AND v.intent_in IS NULL AND v.intent_out IS NULL AND v.entity_type <> ALL($2::bigint[])
+      WHERE c.id > $1::bigint AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.entity_type <> ALL($2::bigint[]) AND (c.entity_in IS NOT NULL OR v.id IS NOT NULL)
       ORDER BY c.id LIMIT ${MOST + 1}) n) AS about,
-    (SELECT json_agg(DISTINCT w.member) FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.creator), (c.entity_in), (c.entity_out), (v.creator), (v.entity_in), (v.entity_out),
-        ((SELECT p.creator FROM mench.intents p WHERE p.id = coalesce(c.intent_in, v.intent_in))), ((SELECT p.creator FROM mench.intents p WHERE p.id = coalesce(c.intent_out, v.intent_out)))) w(member)
-      WHERE c.id > $1::bigint AND w.member = ANY($3::bigint[]) AND c.type <> ALL($2::bigint[]) AND c.type <> ${SEEN_INTENT}) AS whose
+    (SELECT json_agg(DISTINCT w.member) FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.entity_creator), (c.entity_in), (c.entity_out), (v.entity_creator), (v.entity_in), (v.entity_out),
+        ((SELECT p.creator FROM mench.active_intents p WHERE p.id = coalesce(c.intent_in, v.intent_in))), ((SELECT p.creator FROM mench.active_intents p WHERE p.id = coalesce(c.intent_out, v.intent_out)))) w(member)
+      WHERE c.id > $1::bigint AND w.member = ANY($3::bigint[]) AND c.entity_type <> ALL($2::bigint[]) AND c.entity_type <> ${SEEN_INTENT}) AS whose
   FROM (SELECT id AS last FROM mench.interactions ORDER BY id DESC LIMIT 1) tip`;
 
 /* q        asks the database

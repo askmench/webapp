@@ -7,7 +7,7 @@
      on Mench    @PMSTrouble leads to a connection somebody was asked about: the link names what repairs it, and says since when and what its app answered. Written by the site, and taken
                       back once it works again, so that a new server knows of it too */
 const mench = require('../interactions');
-const { INCLUDE, REMOVAL, MENTION } = require('../ids');
+const { INCLUDE, REMOVAL, MENTION } = require('../ids'), given = require('../given');
 const Sx = require('../say');
 const N = Number, TELLS = require('../numbers')({ key: ['MinutesUntilTroubleIsTold', 60000], wait: ['HoursUntilAnAppAwayIsTold', 3600000] });
 const REPAIR = require('../named')({ key: 'RepairedByANewKey', signin: 'RepairedByASignIn', wait: 'RepairsItself' });
@@ -58,7 +58,7 @@ module.exports.tasks = ({ q, home, create, finish, as, whom, stand }) => {
   async function ask(list, conn, { title, says, to, due = '' }) {
     const people = [...new Set(await whom(to))]; if (!list || !people.length || await open(list, conn)) return '';
     const [u] = await mench.entities(q, { id: list }, 'handle');
-    return as((site, me) => create(site, me, { private: true, text: [inert(title), '', ...says.map(inert), '', '@' + conn.handle, '@' + u.handle + ' ' + conn.handle, ...people.flatMap(h => ['_@' + h, ';@' + h]), ...(due ? ['@DueDate ' + due] : [])].join('\n') })).then(made => (made && made.hashtag) || '');
+    return as((site, me) => create(site, me, { private: true, text: [inert(title), '', ...says.map(inert), '', '@' + conn.handle, '@' + u.handle + ' ' + conn.handle, ...people.flatMap(h => [given.now.mark + h, ';@' + h]), ...(due ? ['@DueDate ' + due] : [])].join('\n') })).then(made => (made && made.hashtag) || '');
   }
   async function end(list, conn, text) { const tag = await open(list, conn); if (tag) await as((site, me) => finish(site, me, tag, text)); return tag; }
   return { ask, end };

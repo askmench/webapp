@@ -35,7 +35,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
   // every account a link opens, or did: Map(id → { link: the interaction that says so, at: when it was written, site, u: the last day, d, t })
   const all = () => made('the accounts a link opens', async () => {
     const out = new Map(), field = N(await born.idOf(q, 'SignInLinks').catch(() => 0)) || 0; if (!field) return out;
-    for (const r of await mench.interactions(q, { entity_in: field, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'c.id, c.entity_out, c.value, c.domain, c.time, EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AS live', 'c.id')) {
+    for (const r of await mench.interactions(q, { entity_in: field, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'c.id, c.entity_out, c.value, c.entity_domain AS domain, c.time, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id) AS live', 'c.id')) {
       const id = N(r.entity_out), site = N(r.domain); let v = null; try { v = JSON.parse(r.value); } catch (e) { /* not one of these */ }
       if (v && same(String(v.s || ''), await signed(id, site, v))) out.set(id, { link: N(r.id), at: new Date(r.time).getTime(), site, u: r.live ? String(v.u || '') : '', d: String(v.d || ''), t: String(v.t || '') });
     }

@@ -20,7 +20,7 @@ test('a case that fails for sure is one task, given to whoever may run them, wit
   const w = world();
   assert.deepStrictEqual(await w.look(['TestA'], []), [], 'not for sure yet');
   const [[what, text], ...rest] = await w.look(['TestA']); assert.strictEqual(what, 'create'); assert.deepStrictEqual(rest, []);
-  const lines = text.split('\n'); assert.ok(lines[0].endsWith('Name of TestA')); assert.deepStrictEqual(lines.slice(-5), ['@TestCases TestA', '_@Ana', ';@Ana', '_@Ben', ';@Ben']); assert.ok(!/@this|#that/.test(text), 'nothing it found is a reference');
+  const lines = text.split('\n'); assert.ok(lines[0].endsWith('Name of TestA')); assert.deepStrictEqual(lines.slice(-5), ['@TestCases TestA', '+@Ana', ';@Ana', '+@Ben', ';@Ben']); assert.ok(!/@this|#that/.test(text), 'nothing it found is a reference');
   assert.deepStrictEqual(await w.look(['TestA']), [], 'and it is made once');
 });
 test('it is finished by itself once the case has not failed for as long as all has to be well, and set going when it fails anew', async () => {

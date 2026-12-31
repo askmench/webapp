@@ -192,13 +192,13 @@ const state = { at: 0, busy: null, timer: null, troubles: new Map(), all: new Se
 async function read({ q, pub, by = async () => [], log = () => {} }) {
   const want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set((await by()).map(N));
   if (!state.of.length) { const at = await born.idsOf(q, OF); state.of = OF.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean); if (state.of.length < OF.length) state.of = []; }
-  if (lost.length) for (const r of await mench.interactions(q, { type: [INTENT, ENTITY], replaces: mench.NONE, if: `lower(left(split_part(c.value, E'\n', 1), 130)) = ANY(:x) AND c.type = ${INTENT} AND c.intent_in = c.id`, given: { x: lost.map(k => '#' + k) } }, `lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.creator`, 'c.id')) {
+  if (lost.length) for (const r of await mench.interactions(q, { entity_type: [INTENT, ENTITY], replaces: mench.NONE, if: `lower(left(split_part(c.value, E'\n', 1), 130)) = ANY(:x) AND c.entity_type = ${INTENT} AND c.intent_in = c.id`, given: { x: lost.map(k => '#' + k) } }, `lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.entity_creator AS creator`, 'c.id')) {
     // only what one of those wrote (`by`: the site itself, and whoever may change any intent) is an instruction of the site's: an intent of that name by anybody else is theirs
     if (!ids.has(r.born) && mine.has(N(r.creator))) ids.set(r.born, N(r.id));
   }
   // every skill of the core engine: the ones the code reads by name, and any other one of those wrote that references what they all reference
-  const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
-  const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.links k WHERE k.entity_in = $${state.of.length + 1}) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
+  const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
+  const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.active_links k WHERE k.entity_in = $${state.of.length + 1}) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
   // of a skill whose lines stand for entities: what each of them is called today, and the handle it was born with
   const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(lined.length ? (await mench.links(q, { with: { u: 'entity_in' }, intent_in: lined, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, `u.id, u.handle, u.name, ${born.BORN('u')} AS born`)).map(u => [String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }]) : []);
   for (const [id, key] of byId) {
@@ -207,7 +207,7 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
     let words = row ? told(row.body, t => pub.named(t, names)) : '', bad = row ? wrong(spec, words) : Sx('SayItWasRemoved9pfe', "it was removed"), version = row ? N(row.version) : 0;
     if (bad) {                                               // the newest version that holds what the code needs, read in its place
       troubles.set(key, bad); words = '';
-      for (const v of await mench.interactions(q, { intent_in: id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value', 'id DESC', 40)) {
+      for (const v of await mench.interactions(q, { intent_in: id, entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value', 'id DESC', 40)) {
         const body = String(v.value).split('\n').slice(1).join('\n'), t = told(body, x => pub.named(x, names)); if (wrong(spec, t)) continue;
         const nm = await pub.lookup(q, [body], []); words = told(body, x => pub.named(x, nm)); version = N(v.id); break;
       }
@@ -285,7 +285,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   all = ready;
   if (!all.length) return { written: [], led: 0 };
   const today = new Map((await mench.entities(q, { id: handles.map(h => at[h.toLowerCase()]).filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
-  const had = new Set((await mench.interactions(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:x) AND type = ${INTENT}`, given: { x: all.map(n => '#' + n.key.toLowerCase()) } }, `DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born`)).map(r => r.born));
+  const had = new Set((await mench.interactions(q, { entity_type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:x) AND entity_type = ${INTENT}`, given: { x: all.map(n => '#' + n.key.toLowerCase()) } }, `DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born`)).map(r => r.born));
   const tags = [...new Set(all.flatMap(tagsOf))], beside = tags.filter(k => !all.some(x => x.key === k)), there = new Set((tags.length ? await mench.intents(q, { named: tags.map(k => k.toLowerCase()) }, 'hashtag') : []).map(r => r.hashtag.toLowerCase())), written = [];
   // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so, but in an address
   // (mench.com/@handle, or a mailbox: help@mench.com), which is no reference and has to stay one that can be copied. @@Name is a reference to an entity (or @@6683, by the number the code knows it by), and ##Name to an intent that is there
@@ -302,7 +302,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   // one written later than the one that gathers its like is led to by that one too, last
   let led = 0;
   for (const n of all.filter(x => x.after && written.includes(x.key))) {
-    const [first] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :x AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { x: '#' + String(n.after).toLowerCase() } }, 'p.id, p.body'), [up] = first ? [first] : await mench.intents(q, { named: n.after }, 'p.id, p.body');      // by the hashtag it was born with, or the one it goes by today
+    const [first] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :x AND c.entity_type = ${INTENT} AND c.intent_in = c.id)`, given: { x: '#' + String(n.after).toLowerCase() } }, 'p.id, p.body'), [up] = first ? [first] : await mench.intents(q, { named: n.after }, 'p.id, p.body');      // by the hashtag it was born with, or the one it goes by today
     if (!up) continue;
     await pub.publish(pool, q, { site, me, text: String(up.body).replace(/\s+$/, '') + '\n#' + n.key, edit: N(up.id), language: 'en', trusted: true }).then(() => { led++; }, e => log('#' + n.key + ' is not led to by #' + n.after + ': ' + String(e && e.message).slice(0, 160)));
   }

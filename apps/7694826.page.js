@@ -6,20 +6,20 @@
   views.customagents = () => stPage('customagents');
   // Something its intents name: its picture, its name, what for, and, of a connector, whether it is connected
   function agWorks(w) {
-    const link = w.does === 'connector' || !!w.links, to = w.does === 'category' ? stUrl(w.links ? 'pms' : 'views', { group: w.handle }) : stOn(w), at = !link || !ME ? '' : w.bad ? '<span class="agst no">' + Hx('SayNeedsYou', "Needs you") + '</span>' : w.n ? '<span class="agst yes">' + icon('check') + ' ' + Hx('SayConnected', "Connected") + '</span>' : '<a class="btn small line" href="' + esc(to) + '">' + esc(W('PMSConnect')) + '</a>';
-    return stLine(w, { to: w.to || to, says: esc(w.says || ''), side: w.does === 'agent' ? stTalk(w) : at });
+    const link = w.does === 'connector' || !!w.links, to = w.does === 'category' ? stUrl(w.agents ? 'customagents' : w.links ? 'pms' : 'views', { group: w.handle }) : stOn(w), at = !link || !ME ? '' : w.bad ? '<span class="agst no">' + Hx('SayNeedsYou', "Needs you") + '</span>' : w.n ? '<span class="agst yes">' + icon('check') + ' ' + Hx('SayConnected', "Connected") + '</span>' : '<a class="btn small line" href="' + esc(to) + '">' + esc(W('PMSConnect')) + '</a>';
+    return stLine(w, { to: w.to || to, says: esc(w.says || ''), side: w.agents ? '<span class="dim">' + Hx('SayAgents5t7c', "{} {agents}", n(w.n || 0)) + '</span>' : w.does === 'agent' ? stTalk(w) : at });
   }
   // A loop it could run: what it does and when, in the reader's own clock, and the press that begins it. One the reader has begun stands among their loops
   const agLoop = (x, handle) => stLine(x, { to: '/' + x.tag, pic: false, says: esc(loopOften(x)) + (x.does ? ' · ' + esc(x.does.split('\n')[0]) : ''),
     side: !ME ? '' : '<button type="button" class="btn small line" data-agloop="' + esc(x.tag) + '" data-agof="' + esc(handle) + '">' + Hx('SayStart', "Start") + '</button>' });
   // Its page: what it is linked to, before its skills, and then how it answers whoever reads this. Gives what draws the second (apps/6287.page.js)
   function agApp(r, go, sec) {
-    const x = r.app, a = r.agent; if (!a) return () => {}; ag.data = ME ? a : null; const works = a.works || [], loops = a.loops.filter(l => !l.on), apps = works.filter(w => w.does !== 'agent'), asks = works.filter(w => w.does === 'agent'), own = !!ME && !a.store && !a.maker;
+    const x = r.app, a = r.agent; if (!a) return () => {}; ag.data = ME ? a : null; const works = a.works || [], loops = a.loops.filter(l => !l.on), apps = works.filter(w => w.does !== 'agent' && !w.agents), asks = works.filter(w => w.does === 'agent' || w.agents), own = !!ME && !a.store && !a.maker;
     go.push(ME ? '<a class="btn" href="' + esc(appOn('messages', '@' + x.handle)) + '">' + icon('comment') + ' ' + Hx('SayMessage', "{Message}") + '</a>' : '<a class="btn" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a>');
     if (own) go.push('<button type="button" class="btn line" data-agedit="' + esc(x.handle) + '">' + icon('pen') + ' ' + Hx('SayEdit', "Edit") + '</button>', '<button type="button" class="btn line" data-agremove="' + esc(x.handle) + '">' + icon('times') + ' ' + Hx('SayRemove', "Remove") + '</button>');
     if (a.asks.length) sec(esc(W('YouCouldAsk')), '<p class="agtry">' + a.asks.map(t => '<a class="btn small line" href="' + esc(ME ? appOn('messages', '@' + x.handle, { say: t }) : loginFor()) + '">' + esc(t) + '</a>').join('') + '</p>');
     if (apps.length) sec(Hx('SayWhatItWorksWith', "What it works with"), stLines(apps.map(agWorks)), apps.length);
-    if (asks.length) sec(Hx('SayAgentsItAsks', "{Agents} it asks"), stLines(asks.map(agWorks)), asks.length);
+    if (asks.length) sec(Hx('SayAgentsItAsks', "{Agents} it asks"), stLines(asks.map(agWorks)), asks.reduce((t, w) => t + (w.agents ? w.n || 0 : w.among ? 0 : 1), 0));
     if (loops.length) sec(Hx('SayLoopsItCanRunForYou', "{Loops} it can run for you"), stLines(loops.map(l => agLoop(l, x.handle))), loops.length);
     return () => ME && sec(Hx('SayHowItAnswersYou', "How it answers you"), agHow(a));
   }
@@ -27,7 +27,7 @@
     const nb = a.notebook, own = !a.maker && !a.store, models = '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>', row = (name, body, more = '') => '<div class="agr"><span class="agl">' + name + '</span>' + body + more + '</div>';
     return '<div class="agc">' + (a.maker ? '<p class="dim small">' + Hx('SayMadeByAndSharedWith3lvm', "Made by {} and shared with {}.", '<a class="u" href="/@' + esc(a.maker) + '">@' + esc(a.maker) + '</a>', a.spaces.map(t => esc(t.name)).join(', ')) + '</p>' : '')
       + row(Hx('SayAnswersWith', "Answers with"), a.connected ? agModel(a.model ? a.model.to : '', a.choices, 'data-agmodel="' + esc(a.handle) + '" data-was="' + esc(a.model ? a.model.to : '') + '" aria-label="' + Hx('SayTheModelThatAnswersAs5xjc', "The {model} that answers as {}", esc(a.name)) + '"') + (a.model && !a.model.to ? '<small class="dim">' + Hx('SayNow7hiz', "now {}", esc(a.model.name)) + '</small>' : '')
-        : '<span class="dim">' + (a.maker ? Hx('SayAnAIModelSharedWithTheSpaceWhereThereIsOneOr7fx5', "{An AI model} shared with the {space}, where there is one. Or connect your own in {}.", models) : Hx('SayNobodyYetConnectAnAIModelWithYourOwnKeyIn9o5f', "Nobody yet: connect {an AI model} with your own key in {}.", models)) + '</span>')
+        : '<span class="dim">' + (a.lent ? Hx('SaySharedWithOrConnectYourOwnIn9cy8', "{}, shared with {}. Or connect your own in {}.", esc(a.lent.name), esc(a.lent.by), models) : a.maker ? Hx('SayAnAIModelSharedWithTheSpaceWhereThereIsOneOr7fx5', "{An AI model} shared with the {space}, where there is one. Or connect your own in {}.", models) : Hx('SayNobodyYetConnectAnAIModelWithYourOwnKeyIn9o5f', "Nobody yet: connect {an AI model} with your own key in {}.", models)) + '</span>')
       + (own || a.store ? agUses(a) + agSpend(a) : '') + (own ? agSpaces(a) : '')
       + row(esc(W('Skill')), '<span>' + (a.intents ? Hx('SaySkillsToldWithEveryAnswerItWrites2skb', "{} {skills}, told with every answer it writes", n(a.intents)) : Hx('SayNoneYetASkillSaysHowItAnswersAndWhatItKnows1ska', "None yet: {a skill} says how it answers and what it knows")) + (a.store ? '. ' + Hx('SayOneYouAddIsForYouAlone21dz', "One you add is for you alone.") : '') + '</span>',
         a.maker ? '' : '<button type="button" class="btn small line" data-agadd="' + esc(a.handle) + '">' + icon('plus') + ' ' + Hx('SayAddASkill', "Add {a skill}") + '</button>')

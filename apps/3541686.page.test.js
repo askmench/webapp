@@ -34,6 +34,15 @@ test('a list drawn again keeps every row that reads the same, and draws only the
   l.rowsInto(on, 'bo=yes, read|dee=new|ana=hi'); assert.strictEqual(on.end, null, 'the list was read to its end, and still offers more');
 });
 
+test('a question an agent\'s page brought is put in the box once, and until it is answered the conversation says who is at it', () => {
+  const talk = read('apps/3541686.page.conversation.js'), from = talk.indexOf('  // What the address brought to be asked'), to = talk.indexOf('  /* A conversation of the member\'s own', from); assert.ok(from > 0 && to > from);
+  const shown = [], at = { pathname: '/messages/@Genie', search: '?say=What%20needs%20me%3F&space=Homes' }, history = { state: { y: 4 }, replaceState: (state, t, url) => { shown.push([state, url]); at.search = url.includes('?') ? url.slice(url.indexOf('?')) : ''; } };
+  const { chatBrought, chatAtIt } = vm.runInNewContext(talk.slice(from, to) + ';({ chatBrought, chatAtIt })', { location: at, history, URLSearchParams, Date });
+  assert.deepStrictEqual([chatBrought(), chatBrought()], ['What needs me?', ''], 'once it was sent it came back into the box'); assert.deepStrictEqual(shown, [[{ y: 4 }, '/messages/@Genie?space=Homes']]);
+  const now = Date.parse('2026-12-30T12:00:00Z'), of = (last, more) => chatAtIt({ kind: 'ai', connected: true, items: [{ time: '2026-12-30T10:00:00Z' }, last], ...more }, now), mine = { mine: true, time: '2026-12-30T11:59:20Z' };
+  assert.deepStrictEqual([of(mine), of({ time: mine.time }), of(mine, { kind: 'people' }), of(mine, { connected: false }), of({ ...mine, price: {} }), of({ ...mine, time: '2026-12-30T11:20:00Z' }), chatAtIt({ kind: 'ai', connected: true, items: [] }, now)], [true, false, false, false, false, false, false]);
+});
+
 // Messages with its list on the page, and what is asked of it as a conversation is opened
 function messages({ at = '/messages/@Ana', before = '', list = true, me = { handle: 'me' }, part = 'talks', now = '' } = {}) {
   const did = [], right = { html: 'what was open', scrollTop: 300, set innerHTML(v) { did.push('column: ' + v); this.html = v; }, get innerHTML() { return this.html; } }, side = { scrollTop: 640 };

@@ -12,7 +12,7 @@ function make({ members = {} } = {}) {
     const wrote = writes(sql, a, c => { if (c.type === REMOVAL) L.links = L.links.filter(l => l.id !== c.replaces); else L.links.push({ id: ++L.n, creator: c.by, entity_in: null, entity_out: null, intent_in: null, num: null, value: null, ...c }); return L.n; }); if (wrote) return wrote;
     if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(x => x.entity_in === a[0])) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
-    if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.(entities|intents)/.test(sql)) return [];
+    if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.active_(entities|intents)/.test(sql)) return [];
     if (/ AS what, /.test(sql)) return L.links.filter(l => (l.type === INCLUDE ? l.entity_in === a[1] && a[0].includes(l.entity_out) : l.type === LISTED && l.entity_out === a[1] && a[0].includes(l.entity_in))).map(l => ({ id: l.id, who: l.type === INCLUDE ? l.entity_out : l.entity_in, what: l.type === INCLUDE ? l.num : null, intent: l.intent_in }));
     const rows = L.links.filter(fits(sql, a)); return / DESC/.test(sql) ? rows.reverse() : rows;
   };

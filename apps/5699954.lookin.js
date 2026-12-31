@@ -1,6 +1,7 @@
 // What an AI model may look up on Mench itself of a rental day, as the member who asks it, and only to read. What Mench is, in full: https://mench.com/about
 'use strict';
-/* The one app every member has without connecting it (apps/5699954.js): who arrives and who leaves, which homes there are and which nights of theirs are free, who somebody is, what is to be done, and what stands in the calendar.
+/* The one app every member has without connecting it (apps/5699954.js): who arrives and who leaves, which homes there are, which nights of theirs are free and what they earned, who somebody is, what is to be
+   done, and what stands in the calendar.
 
      as the member      each is asked of the function the page of its app is made of, so a model is told nothing its member could not open there
      theirs alone       it is offered where nobody but that member reads the answer: whom they host is not for everybody who reads an intent (apps/5699954.js, ours)
@@ -21,7 +22,7 @@ const some = (rows, most = MOST.rows) => ({ found: rows.length, rows: rows.slice
 const bare = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
 const KINDS = { guest: 'Guests', owner: 'HomeOwners', staff: 'TeamUsers' }, BY = { arriving: 'in', leaving: 'out', staying: 'stay', booked: 'booked' };
 
-module.exports = ({ portfolio, tasks, calendar, more = [], today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] }, more = [], today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
   // what a page of the connections says, waited for where it is being read for the first time
   async function read(ask) {
     for (let i = 0; ; i++) { const got = await ask(); if (!got || !got.loading) return got || {}; if (i > 11) refuse(Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute")); await sleep(1500); }
@@ -50,6 +51,10 @@ module.exports = ({ portfolio, tasks, calendar, more = [], today = async () => n
       }
       rows.sort((a, b) => b.free.length - a.free.length); const open = rows.filter(x => x.free.length);
       return { from, to, nights: n, listings: rows.length, with_a_free_night: open.length, free_every_night: rows.filter(x => x.free.length === n).length, ...some(open.map(x => x.row)) };
+    } },
+    { key: 'earnings', is: 'SeeWhatTheHomesEarned', kind: 'Listings', takes: ['words?'], run: async ({ me }, g) => {
+      const rows = (await read(async () => (all => (all ? { rows: all } : { loading: true }))(await earns.table(me)))).rows || [];
+      return { of: 'the last 365 nights', ...some(rows.filter(x => !g.words || fits(g.words, x.city)).map(x => bare({ city: x.city, bedrooms: x.beds, homes: x.homes, 'a night': x.rate + ' ' + x.cur, 'nights booked': x.booked + '%', 'a month, low': x.low + ' ' + x.cur, 'a month, middle': x.middle + ' ' + x.cur, 'a month, high': x.high + ' ' + x.cur }))) };
     } },
     { key: 'people', is: 'FindSomebody', kind: 'people', takes: ['words', 'who?'], run: async ({ me }, g) => {
       if (!words(g.words).length) refuse(Sx('SayWriteANameToLookFor', "Write a name to look for")); const got = await read(() => portfolio.people(me, { q: String(g.words).slice(0, 120), ...(KINDS[String(g.who)] ? { kind: KINDS[String(g.who)] } : {}) })), as = k => Object.keys(KINDS).find(x => KINDS[x] === k) || '';

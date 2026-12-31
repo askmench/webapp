@@ -49,7 +49,7 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
     return (app && await ofEntity('u.id = $1', app, { ...own, at }, site, origin)) || own;
   }
   async function ofEntity(where, value, own, site, origin) {
-    const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio FROM mench.entities u WHERE ${where} LIMIT 1`, [value]);
+    const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio FROM mench.active_entities u WHERE ${where} LIMIT 1`, [value]);
     const url = u ? absolute(u.cover, origin) : '';
     if (!u || ((url || /^https?:\/\//.test(u.bio)) && await shut(Number(u.id)))) return null;
     return { ...own, title: flat(u.name, 110), about: flat(String(u.bio).split('\n').find(l => l.trim()), 200) || Sx('SayOn2isv', "@{} on {}", u.handle, site.name), image: url ? { url, wide: false } : own.image, md: '/@' + u.handle + '.md' };

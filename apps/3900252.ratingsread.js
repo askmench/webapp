@@ -24,7 +24,7 @@ const { onList, wasPut } = require('../listed');
 const Sx = require('../say');
 const { REMOVAL, MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const RT = require('./3900252.ratings');
-const born = require('../born');
+const born = require('../born'), given = require('../given');
 
 const READS = require('../numbers')({ once: 'QuestionsAboutReviewsAtOnce' });
 module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {} }) => {
@@ -133,8 +133,8 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       if (!isTask) {
         const [p] = await mench.intents(q, { id: t.intent }, 'body'); if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
         await undo();
-        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (_@), theirs to hand on
-        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n_@' + me.id, edit: t.intent, trusted: true });
+        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (+@), theirs to hand on
+        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n' + given.now.mark + me.id, edit: t.intent, trusted: true });
         log('[ratings] member ' + me.id + ' made a suggested task a task');
       }
     } else if (what === 'dismiss') {
@@ -157,22 +157,22 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     if (!kind || !reason) return out;
     // the review intents taken back, by the fingerprint they carried, and the live one that carries it now
     const pairs = await q(`SELECT DISTINCT ON (o.intent_in) o.intent_in AS old, n.intent_in AS new
-      FROM mench.interactions o JOIN mench.links n ON n.entity_in = o.entity_in AND n.type = o.type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
-      JOIN mench.intents np ON np.id = n.intent_in AND np.body IS NOT NULL
-      WHERE o.entity_in = $1 AND o.type = $2 AND o.intent_in IS NOT NULL AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.value IS NOT NULL AND o.intent_in <> n.intent_in
-        AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = o.id)
-        AND NOT EXISTS (SELECT 1 FROM mench.intents op WHERE op.id = o.intent_in AND op.body IS NOT NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = n.intent_in AND ${onList('r', '$3')})
+      FROM mench.interactions o JOIN mench.active_links n ON n.entity_in = o.entity_in AND n.type = o.entity_type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
+      JOIN mench.active_intents np ON np.id = n.intent_in AND np.body IS NOT NULL
+      WHERE o.entity_in = $1 AND o.entity_type = $2 AND o.intent_in IS NOT NULL AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.value IS NOT NULL AND o.intent_in <> n.intent_in
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = o.id)
+        AND NOT EXISTS (SELECT 1 FROM mench.active_intents op WHERE op.id = o.intent_in AND op.body IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = n.intent_in AND ${onList('r', '$3')})
       ORDER BY o.intent_in, n.id DESC`, [kind, MENTION, reason]);
     if (!pairs.length) return out;
     const to = new Map(pairs.map(x => [N(x.old), N(x.new)])), olds = [...to.keys()];
     // the reasons written on the old intents and taken back with them
-    const reasons = await mench.interactions(q, { intent_in: olds, entity_in: mench.SOME, intent_out: mench.NONE, if: wasPut('c', ':list::bigint[]') + ' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.interactions v WHERE v.type = :removal AND v.replaces = c.id)', given: { list: [reason], removal: REMOVAL } }, 'c.id, c.domain, c.creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
+    const reasons = await mench.interactions(q, { intent_in: olds, entity_in: mench.SOME, intent_out: mench.NONE, if: wasPut('c', ':list::bigint[]') + ' AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.interactions v WHERE v.entity_type = :removal AND v.replaces = c.id)', given: { list: [reason], removal: REMOVAL } }, 'c.id, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
     // the suggested tasks that answered them: still there, and answering nothing live
-    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.domain, p.creator, p.body FROM mench.interactions c JOIN mench.intents p ON p.id = c.intent_in AND p.body IS NOT NULL
-      WHERE c.type = $1 AND c.intent_out = ANY($2::bigint[]) AND c.intent_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
-        AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = c.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = c.intent_in AND a.type = $1 AND a.intent_out IS NOT NULL)
+    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.entity_domain AS domain, p.creator, p.body FROM mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in AND p.body IS NOT NULL
+      WHERE c.entity_type = $1 AND c.intent_out = ANY($2::bigint[]) AND c.intent_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id)
+        AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = c.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = c.intent_in AND a.type = $1 AND a.intent_out IS NOT NULL)
       ORDER BY c.intent_in, c.id DESC`, [REPLY, olds, marker]) : [];
     const done = new Set();
     for (const r of reasons) {

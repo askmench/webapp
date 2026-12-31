@@ -87,6 +87,8 @@ button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover
 .tstate { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 11px 4px 8px; border: 1px solid transparent; border-radius: 999px; background: var(--st, var(--muted)); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tstate svg, .tstate i { width: 14px; height: 14px; font-size: 14px; }
 .tstate[disabled] { cursor: default; }
+.tstate.ttake { --st: var(--ink); }
+.tstate.ttake:hover { background: color-mix(in srgb, var(--ink) 80%, var(--bg)); }
 .tfree { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--muted); font-size: 14px; }
 .tfree > svg { width: 15px; height: 15px; fill: currentColor; }
 button:hover > .tfree { color: var(--ink); }

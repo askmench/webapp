@@ -53,7 +53,7 @@ test('a kept piece as an intent: its limit right under its words, what it is, wh
 test('a name kept: the entity it was found as, or one made once with its member\'s own line; and only by who makes entities here', async () => {
   class Say extends Error {}
   const kinds = [{ id: 71, handle: 'Person', name: 'Person', cover: 'far fa-user', born: 'person' }, { id: 72, handle: 'Place', name: 'Place', cover: 'far fa-location-dot', born: 'place' }, { id: 73, handle: 'Thing', name: 'Thing', cover: 'far fa-cube', born: 'thing' }], wrote = []; let next = 900, mayMake = true, had = [];
-  const q = async (sql, a) => (/SELECT min\(u\.id\) AS id/.test(sql) ? kinds.filter(k => a[0].includes(k.born)).map(k => ({ born: k.born, id: k.id })) : /FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? kinds.filter(k => a[0].map(Number).includes(k.id)) : /SELECT l\.value, l\.num FROM mench\.links l/.test(sql) ? had : []);
+  const q = async (sql, a) => (/SELECT min\(u\.id\) AS id/.test(sql) ? kinds.filter(k => a[0].includes(k.born)).map(k => ({ born: k.born, id: k.id })) : /FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql) ? kinds.filter(k => a[0].map(Number).includes(k.id)) : /SELECT l\.value, l\.num FROM mench\.active_links l/.test(sql) ? had : []);
   const run = async (sql, a) => { if (/mench\.append/.test(sql)) { wrote.push(a); return [{ id: ++next }]; } return q(sql, a); };
   const w = W({ q, pub: { Say }, freeHandle: async (r, n) => n, may: { make: async () => mayMake, once: async () => true } }), me = { id: 5 }, site = { id: 1 };
   const got = await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'Fixes @gates' }, { n: 2, kind: 'l', name: 'The Lodge', use: 40, says: 'not written' }]);
@@ -75,11 +75,11 @@ test('a model is asked once, at a press, for its member alone: never through a k
   const intents = [{ id: 1, hashtag: 'Open', body: 'Open words', creator: 5, handle: 'ann' }, { id: 2, hashtag: 'Closed', body: 'Closed words', creator: 6, handle: 'bob' }];
   const q = async (sql, args) => {
     if (/SELECT min\(u\.id\) AS id/.test(sql)) return [{ born: 'distill', id: 12 }, { born: 'distilled', id: 13 }, { born: 'aimemory', id: 14 }, { born: 'todo', id: 15 }].filter(u => args[0].includes(u.born));      // (born.js: entities by the handle they were born with)
-    if (/SELECT id FROM mench\.intents p WHERE lower\(p\.hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT id FROM mench\.active_intents p WHERE lower\(p\.hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
     if (/SELECT x FROM/.test(sql)) return args[0] === 1 ? [{ x: 2 }] : [];
-    if (/FROM mench\.intents p JOIN mench\.entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
-    if (/SELECT DISTINCT intent_in FROM mench\.links/.test(sql)) return [];
-    if (/SELECT handle FROM mench\.entities u WHERE u\.id/.test(sql)) return [{ handle: 'Distill' }];
+    if (/FROM mench\.active_intents p JOIN mench\.active_entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
+    if (/SELECT DISTINCT intent_in FROM mench\.active_links/.test(sql)) return [];
+    if (/SELECT handle FROM mench\.active_entities u WHERE u\.id/.test(sql)) return [{ handle: 'Distill' }];
     if (/mench\.append/.test(sql)) { appended.push(args); return [{}]; }
     return [];
   };
@@ -115,11 +115,11 @@ async function whole(url) {
     let answer = '{"pieces":[{"k":"f","t":"The gate is broken."},{"k":"f","t":"Sam fixes it."}]}';
     const ai = { resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'm', handle: 'Claude', name: 'Claude' }), modelChoices: async () => [], readAs: async r => r.body, pathUp: async id => [id],
       aside: async (at, who, o) => { const said = o.reshape(answer), r = await pub.publish(pool, q, { site: at, me: { id: U.Claude }, text: [o.title, ...o.limits, said, ...o.refs.map(h => '@' + h)].join('\n') }); return { id: r.id, hashtag: r.hashtag, by: { handle: 'Claude', name: 'Claude' } }; } };
-    const d = D({ pool, q, pub, ai, knowledge, webPages, about: { list: async () => [], id: async () => U.Me }, LIMITS: [ids.INCLUDES_ANY], things: { idOf: async () => null }, freeHandle }), body = async tag => (await q(`SELECT id, body FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]))[0], count = async () => Number((await q('SELECT count(*) AS n FROM mench.intents'))[0].n);
+    const d = D({ pool, q, pub, ai, knowledge, webPages, about: { list: async () => [], id: async () => U.Me }, LIMITS: [ids.INCLUDES_ANY], things: { idOf: async () => null }, freeHandle }), body = async tag => (await q(`SELECT id, body FROM mench.active_intents WHERE lower(hashtag) = lower($1)`, [tag]))[0], count = async () => Number((await q('SELECT count(*) AS n FROM mench.active_intents'))[0].n);
     const pasted = 'Notes of the @gate meeting\n\n' + 'The gate is broken and Sam fixes it on Monday. '.repeat(60), one = await d.act(site, me, { do: 'distill', from: pasted }), [first] = (await d.page(site, me)).list;
     assert.strictEqual(first.source.kind, 'text'); const doc = await body(first.source.intent), lines = doc.body.split('\n'), leads = lines.filter(l => /^#\d+$/.test(l));
     assert.ok(lines[1] === ';@' + U.Me && new RegExp('^@' + U.Distill + ' ' + W.SAYS.source + ' [0-9a-f]{16}$').test(lines[2]) && leads.length === 2 && !/[@#](?=[A-Za-z])/.test(doc.body), 'its first line, who reads it, where it came from, its parts: ' + doc.body);
-    const parts = await q(`SELECT body FROM mench.intents WHERE id = ANY($1::bigint[]) ORDER BY id`, [leads.map(l => l.slice(1))]);
+    const parts = await q(`SELECT body FROM mench.active_intents WHERE id = ANY($1::bigint[]) ORDER BY id`, [leads.map(l => l.slice(1))]);
     assert.ok(parts.every(p => p.body.split('\n')[1] === ';@' + U.Me) && parts.map(p => p.body.slice(p.body.indexOf('\n\n') + 2)).join(' ').replace(/\s+/g, ' ').replace(/\u2060/g, '') === pasted.replace(/\s+/g, ' ').trim(), 'all of its words, each part as closed as the whole');
     const at = await count(), again = await d.act(site, me, { do: 'distill', from: pasted }); assert.strictEqual(await count(), at + 1, 'the same words are kept once'); assert.strictEqual((await d.page(site, me)).list[0].source.intent, first.source.intent);
     // a piece kept to its member is an answer to it; one that is open to everyone names nothing that is closed
@@ -127,7 +127,7 @@ async function whole(url) {
     assert.strictEqual((await body(mine.intents[0])).body.split('\n').pop(), '+#' + doc.id); assert.ok(open.alone === false && !/#\d/.test((await body(open.intents[0])).body));
     for (const tag of [one.intent, again.intent]) { assert.match((await d.act(site, me, { do: 'remove', intent: tag })).ask, /pieces you kept stay yours/); await d.act(site, me, { do: 'remove', intent: tag, confirmed: true }); } assert.ok(await body(first.source.intent), 'a kept piece leads back to it, so it stays');
     // a page: its document references the entity that page is, and goes with a distillation nothing was kept of
-    const web = await d.act(site, me, { do: 'distill', from: 'https://city.example/bylaws/12' }), [w] = (await d.page(site, me)).list, kept = await body(w.source.intent), [page] = await q(`SELECT id FROM mench.entities WHERE bio LIKE 'https://city.example/bylaws/12%'`);
+    const web = await d.act(site, me, { do: 'distill', from: 'https://city.example/bylaws/12' }), [w] = (await d.page(site, me)).list, kept = await body(w.source.intent), [page] = await q(`SELECT id FROM mench.active_entities WHERE bio LIKE 'https://city.example/bylaws/12%'`);
     assert.deepStrictEqual([w.source.kind, w.source.url], ['web', 'https://city.example/bylaws/12']); assert.ok(page && kept.body.split('\n')[2] === '@' + page.id, kept.body);
     assert.match((await d.act(site, me, { do: 'remove', intent: web.intent })).ask, /The words it read go with it/); await d.act(site, me, { do: 'remove', intent: web.intent, confirmed: true }); assert.strictEqual(await body(w.source.intent), undefined);
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }

@@ -67,15 +67,15 @@ const RUN = {
       : pass(Sx('SayTheGuardIsOnAnInteractionOnceWrittenIsNeverC36je', "The guard is on: {an interaction}, once written, is never changed or deleted"));
   },
   async TestInteractionsRead(x) {
-    const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id)) AS links,
-      (SELECT count(*) FROM (SELECT version FROM mench.entities ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version)) AS entities,
-      (SELECT count(*) FROM (SELECT version FROM mench.intents ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = p.version)) AS intents`);
+    const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.active_links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id)) AS links,
+      (SELECT count(*) FROM (SELECT version FROM mench.active_entities ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version)) AS entities,
+      (SELECT count(*) FROM (SELECT version FROM mench.active_intents ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = p.version)) AS intents`);
     const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.entities) && (N(r.entities) === 1 ? Sx('Say1Entity3xke', "1 {entity}") : Sx('SayEntities8fr6', "{} {entities}", N(r.entities))), N(r.intents) && (N(r.intents) === 1 ? Sx('Say1Intent2zao', "1 {intent}") : Sx('SayIntents0htp', "{} {intents}", N(r.intents)))].filter(Boolean);
     return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoInteract06kl', "Among the newest the pages read, {} go back to no {interaction}: what the pages show and what {Mench} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents0cka', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {interaction}"));
   },
   // every interaction says through which app it was written (apps/6287.layer.js)
   async TestInteractionsNameTheirApp(x) {
-    const [r] = await mench.interactions(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.app = 0) AS none, max(c.id) FILTER (WHERE c.app = 0) AS last');
+    const [r] = await mench.interactions(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.entity_app = 0) AS none, max(c.id) FILTER (WHERE c.entity_app = 0) AS last');
     return N(r.none) ? fail(Sx('SayOfTheInteractionsOfTheLastHourDoNotSayThroug193t', "{} of the {} {interactions} of the last hour do not say through which {app} they were made. The last is {}", N(r.none), N(r.n), String(r.last))) : pass(Sx('SayEachOfTheInteractionsOfTheLastHourSaysThroug7b1v', "Each of the {} {interactions} of the last hour says through which {app} it was made", N(r.n)));
   },
   async TestInteractionWriter(x) {
@@ -238,7 +238,7 @@ const RUN = {
     return shell(got, '/@' + site.handle);
   },
   async TestPagePost(x) {
-    const [p] = await mench.intents(x.q, { body: mench.SOME, hashtag: { match: '^[A-Za-z0-9_]+$' }, if: 'NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY(:x::bigint[]))', given: { x: x.limits || [] } }, 'p.hashtag', 'p.id DESC', 1);
+    const [p] = await mench.intents(x.q, { body: mench.SOME, hashtag: { match: '^[A-Za-z0-9_]+$' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.type = ANY(:x::bigint[]))', given: { x: x.limits || [] } }, 'p.hashtag', 'p.id DESC', 1);
     if (!p) return pass(Sx('SayMenchHoldsNoIntentEveryoneMayRead', "{Mench} holds no {intent} everyone may read"));
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },

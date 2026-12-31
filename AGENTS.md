@@ -24,13 +24,15 @@ code; what follows here is only what someone changing the code needs on top of i
 One Node.js process answers for many domains; each domain is an entity on Mench.
 
 **One table is everything.** It is append-only, `mench.interactions`, and holds every entity, intent and link ever written.
+Each of its columns that names an entity begins with `entity_`, and each that names an intent with `intent_`.
 Nothing in it is updated or deleted: a change is a new interaction that names the interaction it replaces (`replaces`). What an interaction says is
 blanked for one reason only: whoever it is about asked for it (`mench.takedown()`; `apps/7663199.erase.js`, a password its owner
-deletes). Three tables are caches of it (`mench.entities`, `mench.intents`, `mench.links`), kept by the database. There is one way to
-write, `mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is who or what: a person, a place, a page, an app. An intent
-(`#hashtag`) is why: what somebody means to say, ask or do. A message, a reply, a task and an AI's answer are each an intent, called by
-what they are where they stand. What happens between them is a link of a type that is itself an entity, under one of the four kinds
-(`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses a link of any other type, and a new type from anybody but the owner.
+deletes). Three tables are caches of it, `mench.active_entities`, `mench.active_intents` and `mench.active_links`: each holds only what stands
+today, and the database keeps it. There is one way to write, `mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is who or what: a
+person, a place, a page, an app. An intent (`#hashtag`) is why: what somebody means to say, ask or do. A message, a reply, a task and an AI's
+answer are each an intent, called by what they are where they stand. What happens between them is a link of a type that is itself an entity, under
+one of the four kinds (`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses a link of any other type, and a new type from anybody
+but the owner.
 
 **Everything on screen is on Mench.** A label, a menu entry, an icon, a list, a setting, an app: each is an entity,
 read live with its own name, picture and description. A list is the entities placed under another entity, in the order of
@@ -71,7 +73,7 @@ files leads its text, `https://mench.com/@Handle.md`. `layout.test.js` takes no 
 | `pageparts.js` | Joins the parts as a browser asks for them, and leaves out the comments and the spaces lines begin with; every line stays where it was. What every page shares is `/app.js`; what is one app's own is `/app.<id>.js`, which comes when a page of the app opens, something it does is called, or something it answers is pressed. Its styles come with it: `apps/<id>.css` dresses what that app's parts alone draw, `web/styles.css` what several do (`sheets.test.js`). So do the names and menus of Mench that it alone says (`told`), which is why a name is written out whole: `W('TaskStatus')`. So **a shared part says no name of an app's own, and an app's part says another app's only through `late('taskOpen', …)`, or with that app beside its own in `page/needs.json`** (`#ChangeAPageInItsPart`; `page/bring.test.js` names each line that does otherwise). `node pageparts.js <line>` says which part a line of `/app.js` is in, `node pageparts.js <id>:<line>` of an app's own; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css` (the styles every page shares; an app's own are `apps/<id>.css`), the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
-| `db/` | The schema (`schema.sql`), the interactions a test's Mench begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what Mench weighs and whether its caches are right (`measure.js`). |
+| `db/` | The schema (`schema.sql`), the interactions a test's Mench begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives one made under older names those of today (`rename.js`), and what Mench weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (`#GiveATextOfTheSiteItsEntity`). `guide.js` prints the rules and the ways of working from mench.com. `test.js` runs every check there is before a push, and `pushed.js` waits for GitHub's after it. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `interactions.js` finds a question or a write still said in SQL that the root's `interactions.js` can say, and says it (`node tools/interactions.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `proof.js` changes ten things on a new Mench and waits for the site to follow (after every push whose tests pass, `.github/workflows/proof.yml`). `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. `connector.js` says whether a text that describes a connector can work, and how it is understood. |
 | `docs/` | What no app owns: `files.md` (what each shared file is), `interactions.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares), `connector.md` (a connector described from its first line to its last, for an app that does not exist). |
 | `types.d.ts`, `jsconfig.json` | The shapes of Mench for type notes, and what `npm run types` checks. |
@@ -94,7 +96,7 @@ follows is only which rules there are, so that you know what to look for:
 - **Speak in words Mench holds, and call each thing by one name** (`#SpeakInTheWordsOfMench`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
 - **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.
 - **Keep secrets secret, and every other setting on Mench** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
-- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#KeepEveryPageInOneColumn`, `#LetEveryHandleLeadToItsEntity`, `#GiveEveryAppOneKindOfAddress`, `#PinOnlyAppsWithAView`.
+- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#KeepEveryPageInOneColumn`, `#LetEveryHandleLeadToItsEntity`, `#GiveEveryAppOneKindOfAddress`, `#PinOnlyAppsWithAnInterface`.
 - **Keep the code small, plain and tested, so anyone can follow it** (`#KeepTheCodeSmallAndPlain`): `#MakeTheCodeAsSmallAsItCanBe`, `#NameAnAppsFilesByItsNumber`, `#AddNoFrameworkAndNoBuildStep`, `#TestEveryChangeBesideWhatItTests`, `#PushKnowingItIsLive`.
 
 ## How each thing is done here

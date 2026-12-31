@@ -23,7 +23,7 @@ const { for$, isRef, leftOut } = require('../listed'), code = require('./6287.co
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on Mench (apps/7938657.js)
   // An app that is hidden from everybody but an administrator is blocked from @apps, as whatever a list leaves out is: `u` names the app
-  const HIDDEN = `EXISTS (SELECT 1 FROM mench.links x WHERE ${leftOut('x', APPS_HOME)} AND x.entity_out = u.id)`;
+  const HIDDEN = `EXISTS (SELECT 1 FROM mench.active_links x WHERE ${leftOut('x', APPS_HOME)} AND x.entity_out = u.id)`;
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on Mench. An app under one of them is
   // opened with that: one entity, one intent, two intents, an intent and an entity, or either an intent or an entity.
   const INPUTS = { [INPUTS_NOTHING]: '', [INPUTS_ENTITY]: 'entity', [INPUTS_INTENT]: 'intent', [INPUTS_TWO_INTENTS]: 'intent intent', [INPUTS_BOTH]: 'intent entity', [INPUTS_EITHER]: 'intent|entity' };
@@ -54,8 +54,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const opensOn = () => made('the apps that open on an intent or an entity', async () => {
     const all = [...new Set([...stand.on.intent.keys(), ...stand.on.entity.keys()])].filter(b => howOf(b)), lists = await born.idsOf(q, [...all, ...Object.keys(ROWS), 'RequireMemberApps', ...Object.keys(KINDS)]), of = new Map(all.map(b => [Number(lists[b]) || 0, b]));
     const kinds = new Map(Object.entries(KINDS).map(([b, kind]) => [Number(lists[b]), kind]));
-    const under = id => `EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = ${Number(id) || 0} AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL)`;
-    const rows = await mench.entities(q, { id: [...of.keys(), ...Object.keys(ROWS).map(b => Number(lists[b]))].filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`, 'lower(u.name)'), handleOf = b => (rows.find(r => Number(r.id) === Number(lists[b])) || {}).handle;
+    const under = id => `EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = ${Number(id) || 0} AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL)`;
+    const rows = await mench.entities(q, { id: [...of.keys(), ...Object.keys(ROWS).map(b => Number(lists[b]))].filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`, 'lower(u.name)'), handleOf = b => (rows.find(r => Number(r.id) === Number(lists[b])) || {}).handle;
     return new Map(rows.filter(r => of.has(Number(r.id)) && !r.hidden && isOpen(of.get(Number(r.id)))).map(r => { const b = of.get(Number(r.id)), { intent, entity } = stand.on, at = to => (to ? spelled(to, b, handleOf) : undefined);
       return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent.has(b) && (APP_OPEN[b] || ON.intent(b))), entity: at(entity.has(b) && ON.entity(b)) }, needs: intent.get(b) || 0, only: b === 'sheet' ? 'sheet' : kinds.get(entity.get(b)) || '', asks: howOf(b) === 'inside', members: !!r.members, gated: r.gated ? b : '' }]; }));
   });
@@ -67,7 +67,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   async function appsOnIntent() {
     const at = drawn().filter(b => isOpen(b) && !NO_LOAD.has(b)).map(b => [b, /^\/[^:{]+\{intent\}/.test(APP_OPEN[b] || '') ? APP_OPEN[b] : hasPage(b) ? '/' + b : '']).filter(([, to]) => to);
     const ids = await born.idsOf(q, [...at.map(([b]) => b), ...Object.keys(ROWS), 'AppReads']), idOf = b => Number(ids[b] || ids[b.toLowerCase()]) || 0;
-    const rows = await mench.entities(q, { id: [...at.map(([b]) => b), ...Object.keys(ROWS)].map(idOf).filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`), handleOf = b => (rows.find(x => Number(x.id) === idOf(b)) || {}).handle;
+    const rows = await mench.entities(q, { id: [...at.map(([b]) => b), ...Object.keys(ROWS)].map(idOf).filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, EXISTS (SELECT 1 FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`), handleOf = b => (rows.find(x => Number(x.id) === idOf(b)) || {}).handle;
     const out = {}, opens = new Map();
     for (const [b, to] of at) {
       const r = rows.find(x => Number(x.id) === idOf(b)); if (!r) continue;
@@ -88,7 +88,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
      a tab of the app in whose row of tabs it stands. `inside`: a window, or a page of the intent or the entity it is opened
      on, and the home page. What an app is, its description on Mench says */
   const DRAWN = {
-    page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces customfields ' +
+    page: 'join earn guestlist chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces customfields ' +
       'today geniehome taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
@@ -110,16 +110,16 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     const ids = await born.idsOf(q, [...GROUPS.keys(), ...Object.values(ROWS), ...Object.values(LISTS)]), idOf = h => Number(ids[h.toLowerCase()]) || 0, keyOf = new Map([...GROUPS].filter(([b]) => ids[b]).map(([b, k]) => [Number(ids[b]), k])), powers = (await mench.entities(q, { if: `${born.BORN('u')} LIKE 'superpowerof%'` }, 'u.id')).map(r => Number(r.id));
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...new Set([...keyOf.keys(), ...powers, ...[...Object.values(ROWS), ...Object.values(LISTS)].map(idOf)])].filter(Boolean), type: pub.INCLUDE, alone: true }, `${born.BORN('u')} AS born, u.id, l.entity_in AS at, l.value`, listOrder.UNDER('l'));
     const under = h => rows.filter(r => idOf(h) && Number(r.at) === idOf(h)), names = h => new Set(under(h).map(r => r.born)), takes = h => new Map(under(h).map(r => [r.born, isRef(r.value) ? Number(String(r.value).slice(1)) : 0]));
-    const tabs = tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), inRows = new Set(Object.values(ROWS).map(idOf)), bornAs = new Map(rows.filter(r => inRows.has(Number(r.at)) && tabs.has(r.born)).map(r => [Number(r.id), r.born])), OLD = "lower(substr(split_part(c.value, E'\\n', 1), 2))";
-    // every handle a tab had before, and has no more: a link that was given to somebody opens it by that one (page/start.js, WERE)
-    const were = bornAs.size ? await mench.interactions(q, { with: { u: 'entity_in' }, entity_in: [...bornAs.keys()], type: ENTITY, if: OLD + ' <> lower(u.handle)' }, `DISTINCT ${OLD} AS handle, c.entity_in AS id`) : [];
+    const tabs = tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), inRows = new Set(Object.values(ROWS).map(idOf)), bornAs = new Map(rows.filter(r => inRows.has(Number(r.at)) && (tabs.has(r.born) || tabs.has(low(keyed(r.born))))).map(r => [Number(r.id), r.born])), OLD = "lower(substr(split_part(c.value, E'\\n', 1), 2))";
+    // every handle a tab had before, and has no more: a link that was given to somebody opens it by that one (page/start.js, WERE). The page knows the one an app was born with; of a part of an app it is told that one too
+    const were = bornAs.size ? await mench.interactions(q, { with: { u: 'entity_in' }, entity_in: [...bornAs.keys()], entity_type: ENTITY, if: OLD + ' <> lower(u.handle)' }, `DISTINCT ${OLD} AS handle, c.entity_in AS id`) : [];
     const any = takes(LISTS.any), seers = [...any.values()].filter(Boolean), keys = new Map((seers.length ? await mench.entities(q, { id: seers }, `u.id, ${born.BORN('u')} AS born`) : []).map(r => [Number(r.id), r.born]));
     return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)),
-      tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && h !== b)), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
+      tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && (h !== b || keyed(b) !== b))), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
   /** what the page is told of it, with every other name: the menu of tabs of each app, those whose tabs are parts of one page (`whole`), and which tabs stand alone or only while they have something (`sees`: the key action that sees one
       always), and which tab a handle of before was (`were`). A tab that is no app goes by the word this code has for it */
   const keyed = b => Object.values(ROWS).map(menu => (KEYS[menu.toLowerCase()] || {})[b]).find(Boolean) || b;
-  const tabsNow = () => ({ rows: ROWS, whole: WHOLE, alone: [...stand.alone], any: [...stand.any.keys()].map(keyed), sees: Object.fromEntries([...stand.any].filter(x => x[1]).map(([b, by]) => [keyed(b), by])), were: Object.fromEntries(stand.were) });
+  const tabsNow = () => ({ rows: ROWS, whole: WHOLE, alone: [...stand.alone], any: [...stand.any.keys()].map(keyed), sees: Object.fromEntries([...stand.any].filter(x => x[1]).map(([b, by]) => [keyed(b), by])), were: Object.fromEntries([...stand.were].map(([h, b]) => [h, keyed(b)])) });
   const isOpen = b => (stand.group.get(b) || 'live') === 'live';
   // why an app is shut to somebody, in words, or ''. Whoever is not signed in is told to sign in, where they come to
   const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');
@@ -129,14 +129,14 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   async function views() {
     // an app and the lists it is under are known by the handles they were born with, so a renamed app keeps its page and its place
     const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
-        ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL) AS groups,
-        ARRAY(SELECT g.name FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
-        ARRAY(SELECT x.entity_in FROM mench.links x WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS ids,
-        ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.links x JOIN mench.links gx ON gx.entity_out = x.entity_in AND gx.entity_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.intent_in IS NULL AND gx.intent_out IS NULL
+        ARRAY(SELECT ${born.BORN('g')} FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL) AS groups,
+        ARRAY(SELECT g.name FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
+        ARRAY(SELECT x.entity_in FROM mench.active_links x WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS ids,
+        ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.active_links x JOIN mench.active_links gx ON gx.entity_out = x.entity_in AND gx.entity_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.intent_in IS NULL AND gx.intent_out IS NULL
           WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS connector
-      FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
+      FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out
       WHERE l.entity_in = $1 AND l.type = ${pub.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link is not
-        AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = u.id AND c.entity_in = ANY($2))         -- a person listed under @apps is not an app
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
     // Apps and connectors are apart. An app that needs a connection to something outside Mench is a connector, and is in
@@ -167,7 +167,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   /* The views a member uses, by the handles they were born with: those they opened in the last days (@DaysAViewIsInUse). Each interaction says the app it was made through, and opening an app is an interaction of its own (View App,
      apps/3453406.js), so that says it and nothing else has to be kept. A tab is a part of the app its address leads to, which is in use with it */
   async function opened(me) {
-    const at = me ? (await mench.interactions(q, { type: SEEN_APP, creator: me.id, if: 'c.time > now() - make_interval(days => :days)', given: { days: LATELY.days } }, 'DISTINCT c.app')).map(r => Number(r.app)).filter(Boolean) : [], names = at.length ? await mench.entities(q, { id: at }, `${born.BORN('u')} AS born`) : [];
+    const at = me ? (await mench.interactions(q, { entity_type: SEEN_APP, entity_creator: me.id, if: 'c.time > now() - make_interval(days => :days)', given: { days: LATELY.days } }, 'DISTINCT c.entity_app AS app')).map(r => Number(r.app)).filter(Boolean) : [], names = at.length ? await mench.entities(q, { id: at }, `${born.BORN('u')} AS born`) : [];
     return new Set(names.flatMap(r => [r.born, overOf(r.born)]));
   }
   /* ---------- everything Mench can do ---------- */
@@ -228,9 +228,9 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const knows = async (site, me) => { const [k, all] = await Promise.all([known(site, me), parts.counts()]); return k.intents.filter(a => inPlace(a) && !a.does.includes('loop')).length + all.n; };
   // What a view does, in full: the intent about it among those that say what each app does (#SeeWhatEachAppDoes, in its groups). One that names several apps is about the last, on the lines that wire it
   const saidOf = async id => { const root = (await born.intentsOf(q, ['SeeWhatEachAppDoes'])).get('seewhateachappdoes'); if (!root) return null;
-    const rows = await q(`WITH of AS (SELECT a.intent_out AS id FROM mench.links a WHERE a.type = $2 AND a.intent_out IS NOT NULL AND (a.intent_in = $1 OR a.intent_in IN (SELECT b.intent_out FROM mench.links b WHERE b.intent_in = $1 AND b.type = $2 AND b.intent_out IS NOT NULL)))
-      SELECT m.intent_in AS id, (SELECT array_agg(x.entity_in ORDER BY x.num NULLS LAST, x.id) FROM mench.links x WHERE x.intent_in = m.intent_in AND x.type = $4 AND x.entity_in IS NOT NULL AND x.intent_out IS NULL AND x.entity_out IS NULL) AS refs
-      FROM mench.links m WHERE m.entity_in = $3 AND m.type = $4 AND m.intent_out IS NULL AND m.entity_out IS NULL AND m.intent_in IN (SELECT id FROM of) ORDER BY m.intent_in`, [root, NEXT, id, MENTION]);
+    const rows = await q(`WITH of AS (SELECT a.intent_out AS id FROM mench.active_links a WHERE a.type = $2 AND a.intent_out IS NOT NULL AND (a.intent_in = $1 OR a.intent_in IN (SELECT b.intent_out FROM mench.active_links b WHERE b.intent_in = $1 AND b.type = $2 AND b.intent_out IS NOT NULL)))
+      SELECT m.intent_in AS id, (SELECT array_agg(x.entity_in ORDER BY x.num NULLS LAST, x.id) FROM mench.active_links x WHERE x.intent_in = m.intent_in AND x.type = $4 AND x.entity_in IS NOT NULL AND x.intent_out IS NULL AND x.entity_out IS NULL) AS refs
+      FROM mench.active_links m WHERE m.entity_in = $3 AND m.type = $4 AND m.intent_out IS NULL AND m.entity_out IS NULL AND m.intent_in IN (SELECT id FROM of) ORDER BY m.intent_in`, [root, NEXT, id, MENTION]);
     const best = rows.find(r => Number((r.refs || []).at(-1)) === Number(id)) || rows.find(r => (r.refs || []).length === 1); return best ? parts.reads(Number(best.id)) : null; };
   /* GET /api/apps/@Handle: one entity's app. `app` is what `store` lists of it, whole; then the same of every one: who made it (`by`), since when, who may open it (`open`), and the skills and loops
      whose intents reference it (`with`). And what it does: `says` of a view, `connections` or `model` of a connector, with `acts`, what an AI model can do through it; `code`, the files that are its own; and `agents`, those that work with
@@ -241,7 +241,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     const app = all.find(a => low(a.handle) === key), link = app && app.does.includes('connector') ? app : null, view = own.apps.find(a => low(a.handle) === key); if (!app) return me ? null : { signin: true };
     const service = link && !link.model ? services.list.find(p => p.id === link.id) : null, lists = await born.idsOf(q, ['RequireMemberApps']);
     const [[u], says, again, connections, model] = await Promise.all([
-      mench.entities(q, { with: { u2: 'creator' }, id: app.id, given: { x: Number(lists.requirememberapps) || 0 } }, `coalesce(u.bio, '') AS about, u2.handle, coalesce(nullif(u2.name, ''), u2.handle) AS name, (SELECT c.time FROM mench.interactions c WHERE c.id = u.id) AS since, EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = :x AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members`),
+      mench.entities(q, { with: { u2: 'creator' }, id: app.id, given: { x: Number(lists.requirememberapps) || 0 } }, `coalesce(u.bio, '') AS about, u2.handle, coalesce(nullif(u2.name, ''), u2.handle) AS name, (SELECT c.time FROM mench.interactions c WHERE c.id = u.id) AS since, EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = :x AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members`),
       view ? saidOf(app.id).catch(() => null) : null, me ? from('loop', () => parts.loops(me, app.handle)) : null, service ? parts.connections(site, me, service.handle, req) : undefined, link && link.model ? parts.model(here, req, link.handle) : undefined]);
     const [agent, working] = await Promise.all([app.does.includes('agent') ? parts.agent(here, app.id, Number(new URL((req && req.url) || '/', 'http://x').searchParams.get('clock')) || 0) : null, parts.working(app.id).catch(() => [])]);
     // what an agent works with that is neither a view nor an agent is a connector: read with how it stands for this reader (one page reads its own app's alone)
@@ -251,11 +251,11 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       agent: agent ? { ...agent, names: undefined, works } : undefined, agents: working.length ? working.filter(a => a.id !== app.id).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, says: a.says })) : undefined,
       with: joined([((knows && knows.skills) || []).filter(s => (s.tags || []).includes(at)).map(asSkill(me)), (again || []).map(asLoop(me))]), group: g ? { handle: g.handle, name: g.name } : undefined, says: says || undefined, connects: service ? !!services.may : undefined, connections, model, acts: service && service.acts ? can : undefined, code: code.of(app.id).filter(f => !/\.test\./.test(f)).map(f => ({ file: f, to: code.address(f) })) };
   }
-  // What an agent's intents name, as what each is here: [{ handle, name, cover, says: what for, does, to: where it opens, n: how many connections of the reader's, bad }], in the order they name them. `category`: one of the apps', or an industry, `links` where it holds connectors. Whatever is no app (a language, a list) is an entity
+  // What an agent's intents name, as what each is here: [{ handle, name, cover, says: what for, does, to: where it opens, n: how many connections of the reader's, bad }], in the order they name them. `category`: one of the apps', or an industry, `links` where it holds connectors, `agents` where it is a group of those, with how many; `among`: an agent of one of those groups. Whatever is no app (a language, a list) is an entity
   async function namedBy(names, { all, own, agents }) {
     const rest = names.filter(x => !all.some(a => a.id === x.id) && !own.apps.some(a => a.id === x.id)).map(x => x.id), others = new Map((rest.length ? await mench.entities(q, { id: rest }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [Number(u.id), u]));
-    return names.map(({ id, says, shelf, links, n }) => { const a = all.find(x => x.id === id), tab = a ? null : own.apps.find(x => x.id === id), u = a || tab || others.get(id); if (!u || (tab && !tab.tab)) return null;
-      const does = a ? a.does[0] : tab ? 'view' : shelf ? 'category' : ''; return { handle: u.handle, name: u.name, cover: u.cover, says: says || undefined, does, to: does === 'view' ? u.href || '/' + low(u.handle) : does ? '' : '/@' + u.handle, n: (a && a.n) || n || undefined, links: links || undefined, bad: (a && a.bad) || undefined }; }).filter(Boolean);
+    return names.map(({ id, says, shelf, links, agents: crew, among, n }) => { const a = all.find(x => x.id === id), tab = a ? null : own.apps.find(x => x.id === id), u = a || tab || others.get(id); if (!u || (tab && !tab.tab)) return null;
+      const does = a ? a.does[0] : tab ? 'view' : shelf ? 'category' : ''; return { handle: u.handle, name: u.name, cover: u.cover, says: says || undefined, does, to: does === 'view' ? u.href || '/' + low(u.handle) : does ? '' : '/@' + u.handle, n: (a && a.n) || n || undefined, links: links || undefined, agents: crew || undefined, among: among || undefined, bad: (a && a.bad) || undefined }; }).filter(Boolean);
   }
   // the app a tab stands in, by the handles both were born with; and where an app that this code draws is opened, by the handles Mench gives today
   const placeOf = (b, handleOf, on = '') => spelled('/' + b + on, b, handleOf);

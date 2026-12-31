@@ -1,9 +1,9 @@
 // Names that follow a rename
 //
 // How a reference is kept. An intent written through the engine (publish.js) stores each reference as an id, @123 or #456,
-// in its body on the interaction and in mench.intents, and the name is put back whenever the intent is shown: a rename needs nothing
+// in its body on the interaction and in mench.active_intents, and the name is put back whenever the intent is shown: a rename needs nothing
 // there. The cache tables follow a rename in the same transaction (mench.project writes the new handle or hashtag into
-// mench.entities or mench.intents). What does not follow by itself is a name kept as text:
+// mench.active_entities or mench.active_intents). What does not follow by itself is a name kept as text:
 //   - an intent written by other code, or brought in from the earlier platform, that names an entity or an intent by its name;
 //   - an entity's description (bio), where names are kept as written, since everything that shows a description shows it
 //     as it is.
@@ -48,7 +48,7 @@ const namesIn = text => Mench.tokenize(String(text || '')).flatMap(ln => ln.code
 async function whoHad(q, names) {
   const want = [...new Set(names.map(n => String(n).toLowerCase()))].filter(n => /^[@#][a-z0-9]{1,119}$/.test(n)), last = new Map(); if (!want.length) return last;
   // (no ORDER BY and LIMIT here: with them the planner walks every interaction of an entity backward instead of reading the index of names)
-  for (const c of await mench.interactions(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:want)`, given: { want } }, `c.id, c.entity_in, c.intent_in, lower(left(split_part(c.value, E'\\n', 1), 130)) AS name`))
+  for (const c of await mench.interactions(q, { entity_type: [INTENT, ENTITY], if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:want)`, given: { want } }, `c.id, c.entity_in, c.intent_in, lower(left(split_part(c.value, E'\\n', 1), 130)) AS name`))
     if (!(N((last.get(c.name) || {}).id) > N(c.id))) last.set(c.name, c);
   const out = new Map([...last].map(([name, c]) => [name, N((name[0] === '@' ? c.entity_in : c.intent_in) || c.id)])), into = await mergedInto(q, [...out].filter(([name]) => name[0] === '@').map(x => x[1]));
   for (const [name, id] of out) if (name[0] === '@' && into.has(id)) out.set(name, into.get(id));
@@ -65,11 +65,11 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
       if (!mine.length) continue;
       const type = sign === '@' ? ENTITY : INTENT, col = sign === '@' ? 'entity_in' : 'intent_in';
       // (the same expression as the index interactions_old_name, so the lookup is by index)
-      const hit = await mench.interactions(q, { type, if: `c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:mine)`, given: { mine } }, `DISTINCT coalesce(c.${col}, c.id) AS t`);
+      const hit = await mench.interactions(q, { entity_type: type, if: `c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:mine)`, given: { mine } }, `DISTINCT coalesce(c.${col}, c.id) AS t`);
       const ts = hit.map(r => N(r.t));
       if (!ts.length) continue;
       const rows = await q(`SELECT coalesce(c.${col}, c.id) AS t, c.id, lower(substr(split_part(left(c.value, 200), E'\\n', 1), 2)) AS n FROM mench.interactions c
-        WHERE c.type = $2 AND (c.${col} = ANY($1::bigint[]) OR c.id = ANY($1::bigint[])) AND c.entity_out IS NULL AND c.intent_out IS NULL AND (c.value LIKE '@%' OR c.value LIKE '#%') ORDER BY c.id`, [ts, type]);
+        WHERE c.entity_type = $2 AND (c.${col} = ANY($1::bigint[]) OR c.id = ANY($1::bigint[])) AND c.entity_out IS NULL AND c.intent_out IS NULL AND (c.value LIKE '@%' OR c.value LIKE '#%') ORDER BY c.id`, [ts, type]);
       const by = new Map();
       for (const r of rows) { const t = N(r.t); if (!by.has(t)) by.set(t, []); by.get(t).push({ id: N(r.id), n: r.n }); }
       for (const [t, list] of by) list.forEach((c, i) => {
@@ -86,8 +86,8 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
   // What would be written, for the texts that name by text (`names`: only these names, or every one): nothing is written here
   async function plan(names = null) {
     const only = names && names.length ? `(^|[[:space:](\\[{"'])[-+!?:;.,|=_~^*]?(${names.map(k => esc(k[0]) + esc(k.slice(1))).join('|')})([^A-Za-z0-9]|$)` : null;
-    const intents = await q(`SELECT id, version, hashtag, body FROM mench.intents WHERE body ~ $1 ${only ? 'AND body ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
-    const bios = await q(`SELECT id, version, handle, name, cover, bio FROM mench.entities WHERE bio ~ $1 ${only ? 'AND bio ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
+    const intents = await q(`SELECT id, version, hashtag, body FROM mench.active_intents WHERE body ~ $1 ${only ? 'AND body ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
+    const bios = await q(`SELECT id, version, handle, name, cover, bio FROM mench.active_entities WHERE bio ~ $1 ${only ? 'AND bio ~* $2' : ''}`, only ? [ANY_NAMED, only] : [ANY_NAMED]);
     const want = names && names.length ? new Set(names.map(k => k.toLowerCase())) : null;
     const keys = [...new Set([...intents.map(p => p.body), ...bios.map(u => u.bio)].flatMap(namesIn))].filter(k => !want || want.has(k));
     const held = await holders(keys);
@@ -170,7 +170,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
 
   // The renames since `last`: a new version of an entity or an intent written under another name than the version it replaces
   async function renames(last, upto) {
-    return (await mench.interactions(q, { with: { c2: 'replaces' }, id: { over: last }, type: [INTENT, ENTITY], replaces: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `c.id <= :upto AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(c2.value, 200), E'\\n', 1)`, given: { upto } }, `c.id, c.domain, c.creator, c.type, split_part(left(c.value, 200), E'\\n', 1) AS now, split_part(left(c2.value, 200), E'\\n', 1) AS was`, 'c.id'))
+    return (await mench.interactions(q, { with: { c2: 'replaces' }, id: { over: last }, entity_type: [INTENT, ENTITY], replaces: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `c.id <= :upto AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(c2.value, 200), E'\\n', 1)`, given: { upto } }, `c.id, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_type AS type, split_part(left(c.value, 200), E'\\n', 1) AS now, split_part(left(c2.value, 200), E'\\n', 1) AS was`, 'c.id'))
       .filter(r => /^[@#][A-Za-z0-9]/.test(r.was) && r.was[0] === r.now[0] && r.was.toLowerCase() !== r.now.toLowerCase()).map(r => ({ id: N(r.id), domain: N(r.domain), by: N(r.creator), was: r.was, now: r.now }));
   }
   // After a rename, the texts that named the old name are written again, as whoever renamed (it follows from their edit)

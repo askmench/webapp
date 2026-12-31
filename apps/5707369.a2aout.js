@@ -66,7 +66,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   async function agentsAmong(me, ids) {
     if (!me || !me.id || !ids.length) return [];
     const app = (await idsOf(q, [BORN.app]))[BORN.app]; if (!app) return [];
-    const rows = await q(`SELECT DISTINCT l.entity_out AS id FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out AND u.creator = $4
+    const rows = await q(`SELECT DISTINCT l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out AND u.creator = $4
       WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL LIMIT 12`, [app, ids, INCLUDE, me.id]);
     const out = [];
     for (const { id } of rows) {
@@ -79,7 +79,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   // The record an answer of this connection carries, when the member replies to it: the task and the context its agent gave.
   async function recordAt(me, connId, intents) {
     const list = await listOf(); if (!list || !intents.length) return null;
-    const [r] = await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: connId, intent_out: intents, creator: me.id, num: [STATE.answered, STATE.asks], intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id + 0 DESC', 1);
+    const [r] = await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: connId, intent_out: intents, creator: me.id, num: [STATE.answered, STATE.asks], intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.entity_domain AS domain, c.time', 'l.id + 0 DESC', 1);
     return r ? recordOf(r) : null;
   }
   // The words of an intent for one agent, as they would be sent now.
@@ -206,7 +206,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   // The tasks agents are still working at, as Mench holds them: the waiting records, oldest first.
   async function waiting() {
     const list = await listOf(); if (!list) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);
+    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.entity_domain AS domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);
   }
   // One waiting task looked at: 'answered', 'dropped', or '' while its agent still works. `me`: the member who asked.
   async function lookAt(site, me, run) {

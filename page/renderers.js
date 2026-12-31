@@ -14,14 +14,17 @@
   const isOrg = u => { if (orgsOf !== LEGEND.orgs) { orgsOf = LEGEND.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.entity || '').toLowerCase(); return !!h && orgSet.has(h); };
   // The picture of a person, an entity or a site: an image, an icon, an emoji, or failing those a first letter. An
   // organisation's is square, everyone else's round: the one view serves both, and the shape says which it is.
+  const isEmoji = c => !!c && c.length <= 16 && !/[\w<>&\s]/.test(c);
   const avatar = (u, size = '') => {
     const c = String(u.cover || '').trim(), letter = esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
     const inner = /^https:\/\/\S+$/.test(c) && isVideo(c) ? icon('play')      // an entity that stands for a video
       : /^(https:\/\/|\/)\S+$/.test(c) ? '<img src="' + esc(c) + '" alt="" loading="lazy" data-letter="' + letter + '">'
       : ICON_CLASS.test(c) ? kit ? iconBy(c) : '<span data-fa="' + esc(c) + '">' + letter + '</span>'
-      : c && c.length <= 16 && !/[\w<>&\s]/.test(c) ? esc(c) : letter;
+      : isEmoji(c) ? esc(c) : letter;
     return '<span class="av ' + size + (isOrg(u) ? ' org' : '') + '">' + inner + '</span>';
   };
+  // A site's own logo: wherever it stands it has no line around it, and one that is an emoji stands by itself (web/styles.css)
+  const siteLogo = (size = '', site = SITE) => avatar({ cover: site.logo, name: site.name }, size + ' logo' + (isEmoji(String(site.logo || '').trim()) ? ' emoji' : ''));
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
   const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u);
   /* Whoever keeps a picture learns from its address that the intent was opened, by whom it was asked for, and whatever words were put

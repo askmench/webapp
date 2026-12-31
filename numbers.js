@@ -75,13 +75,13 @@ async function ask(q) {
     const laid = (process.env.MENCH_DEV && heldOf().get(h)) || [], ids = laid.length ? await born.idsOf(q, laid.map(x => x.born)) : {}; of.set(h, laid.filter(x => ids[x.born]).map(x => ({ ...x, id: N(ids[x.born]) }))); if (!(of.get(h) || []).length) missing.push(lists.get(h) || h);
   }
   // (its list is asked for too: that is how the memory knows that a change of one of its lines is a change of this)
-  const rows = list ? await q(`SELECT l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value FROM mench.links g JOIN mench.links l ON l.entity_in = g.entity_out JOIN mench.entities u ON u.id = l.entity_out
+  const rows = list ? await q(`SELECT l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value FROM mench.active_links g JOIN mench.active_links l ON l.entity_in = g.entity_out JOIN mench.active_entities u ON u.id = l.entity_out
     WHERE g.entity_in = $1 AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [list]) : [];
   for (const r of rows) { const n = readOf(r.value); if (n !== null) now.set(low(r.born), n); }
   const without = [...asked.keys()].filter(h => !now.has(h));
   if (without.length) {                                        // the last Mench ever had for one that has none today
     const ids = await born.idsOf(q, without), handleOf = new Map(without.filter(h => ids[h]).map(h => [ids[h], h]));
-    if (handleOf.size) for (const r of await mench.interactions(q, { type: INCLUDE, entity_out: [...handleOf.keys()], alone: true, value: { match: '^\\s*[0-9]' } }, 'c.entity_out AS id, c.value', 'c.id')) {
+    if (handleOf.size) for (const r of await mench.interactions(q, { entity_type: INCLUDE, entity_out: [...handleOf.keys()], alone: true, value: { match: '^\\s*[0-9]' } }, 'c.entity_out AS id, c.value', 'c.id')) {
       const h = handleOf.get(N(r.id)) || '', n = readOf(r.value); if (n === null) continue; if (!now.has(h)) lost.push(asked.get(h) || h); now.set(h, n); }
     const laid = new Map([...(process.env.MENCH_DEV ? held() : []), ...inTray()]); for (const h of without) if (!now.has(h)) { if (laid.has(h)) now.set(h, laid.get(h)); else missing.push(asked.get(h) || h); }
   }

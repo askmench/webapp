@@ -20,7 +20,7 @@ module.exports = ({ LEGEND, beat, pool, q, quiet }) => {
   const DRAFT_ROWS = saysOf('l', '$1');
   async function drafts(me) {
     const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) return { ok: true, drafts: [] };
-    const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.entity_out = $2 ORDER BY l.id DESC LIMIT ${MAY.drafts}`, [t, me.id]);
+    const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.entity_out = $2 ORDER BY l.id DESC LIMIT ${MAY.drafts}`, [t, me.id]);
     const out = [];
     for (const r of rows) { const j = await draftRead(me.id, r.value); if (!j) continue;
       out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', options: j.options || null, multi: !!j.multi, when: null, late: j.late || null, error: j.error || '', saved: r.time }); }
@@ -38,7 +38,7 @@ module.exports = ({ LEGEND, beat, pool, q, quiet }) => {
       kept = await draftKey(me.id, { text, hashtag, options, multi: !!body.multi, host: site.host });
     }
     return together(pool, async run => {
-      const have = await run(`SELECT l.id FROM mench.links l WHERE ${DRAFT_ROWS} AND l.entity_out = $2`, [t, me.id]);
+      const have = await run(`SELECT l.id FROM mench.active_links l WHERE ${DRAFT_ROWS} AND l.entity_out = $2`, [t, me.id]);
       if (id && !have.some(h => String(h.id) === id)) { if (body.remove) return { ok: true, interactions: 0 }; }
       else if (id) await mench.takeBack(run, site.id, me.id, id);
       let made = null;

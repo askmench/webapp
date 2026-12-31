@@ -65,7 +65,7 @@ async function whole(url) {
 }
 
 // where an address leads that no intent has any more. `had`: who had each name before ('@name' an entity, '#name' an intent) and what it is called now; `apps`: the entities that are apps
-const page = ({ had = {}, apps = [] }) => require('./5736771')({ q: async (sql, args) => (/FROM mench\.entities/.test(sql) && apps.includes(args[0]) ? [{ handle: args[0] }] : []), formerly: async (sign, name) => had[sign + name.toLowerCase()] || null,
+const page = ({ had = {}, apps = [] }) => require('./5736771')({ q: async (sql, args) => (/FROM mench\.active_entities/.test(sql) && apps.includes(args[0]) ? [{ handle: args[0] }] : []), formerly: async (sign, name) => had[sign + name.toLowerCase()] || null,
   LIMITS: [], OPEN: '$L', GRANTED: () => 'false', CARD: 'p.id', TITLE: '', T: {}, APPS_HOME: 1 }).intent({ id: 9 }, 'reports', null);
 const moved = () => test('an address no intent has any more leads to the app or the intent that had it', async () => {
   assert.deepStrictEqual(await page({ had: { '@reports': 'Operations', '#reports': 'ReportsPost' }, apps: ['Operations'] }), { movedApp: 'Operations' }, 'the old address of an app leads to the app, also where an intent once had that name');

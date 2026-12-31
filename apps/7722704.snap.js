@@ -90,8 +90,8 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
   // The ideas on Mench that speak of the same things or stand on the same page, and the last ones this member wrote (`own`: how many), the newest first: [{ id, hashtag, title, mine, time, version, body }]
   async function around(me, entities, { most = READ, own = 0 } = {}) {
     const of = [...new Set(entities.map(N).filter(Boolean))].slice(0, 30); if (!of.length && !own) return [];
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, c.time FROM (SELECT DISTINCT n.id FROM (SELECT x.intent_in AS id FROM unnest($1::bigint[]) AS e(id) CROSS JOIN LATERAL (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = e.id AND l.type = ${MENTION} AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.intent_in DESC LIMIT ${READ}) x
-      UNION ALL (SELECT o.id FROM mench.intents o WHERE o.creator = $3 ORDER BY o.id DESC LIMIT $4)) n) f JOIN mench.intents p ON p.id = f.id JOIN mench.interactions c ON c.id = p.id WHERE p.body IS NOT NULL ORDER BY p.id DESC LIMIT $2`, [of, most, N(me.id), own]);
+    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, c.time FROM (SELECT DISTINCT n.id FROM (SELECT x.intent_in AS id FROM unnest($1::bigint[]) AS e(id) CROSS JOIN LATERAL (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = e.id AND l.type = ${MENTION} AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.intent_in DESC LIMIT ${READ}) x
+      UNION ALL (SELECT o.id FROM mench.active_intents o WHERE o.creator = $3 ORDER BY o.id DESC LIMIT $4)) n) f JOIN mench.active_intents p ON p.id = f.id JOIN mench.interactions c ON c.id = p.id WHERE p.body IS NOT NULL ORDER BY p.id DESC LIMIT $2`, [of, most, N(me.id), own]);
     const open = await bodies(rows, me), read = rows.map(r => ({ r, words: open.get(String(r.id)) ?? open.get(N(r.id)) })).filter(x => x.words), names = await pub.lookup(q, read.map(x => String(x.words).split('\n').find(l => l.trim()) || ''), []);
     return read.map(({ r, words }) => ({ id: N(r.id), hashtag: r.hashtag, title: titleOf(words, names), mine: N(r.creator) === N(me.id), time: r.time, version: N(r.version), body: r.body })).filter(x => x.title);
   }
@@ -237,12 +237,12 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     const r = await opened(b.undo), out = () => new Say(Sx('SayThatHasRunOut58t6', "That has run out.")); if (!r || r.me !== me.id || Date.now() - r.at > MOST.undo) throw out();
     const own = { ...me, admin: false }, there = async (table, all, name = "''") => (all.length ? (await q(`SELECT id, ${name} AS name FROM mench.${table} WHERE id = ANY($1::bigint[]) ORDER BY id`, [all])).map(x => ({ id: N(x.id), name: x.name })) : []); let took = 0, kept = 0;
     const take = async does => { try { await does(); took++; } catch (e) { kept++; } };
-    for (const x of await there('intents', r.intents, "'#' || hashtag")) await take(() => manage.removeIntent(site, own, x.id, { confirm: x.name }));      // (one with many links asks for its name)
+    for (const x of await there('active_intents', r.intents, "'#' || hashtag")) await take(() => manage.removeIntent(site, own, x.id, { confirm: x.name }));      // (one with many links asks for its name)
     for (const [id, was, now] of r.edits) await take(() => together(pool, async run => {      // (changed since: what it says now stands)
-      const [p] = await run(`SELECT p.version, c.value FROM mench.intents p JOIN mench.interactions c ON c.id = $2 AND c.intent_in = p.id AND c.type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
+      const [p] = await run(`SELECT p.version, c.value FROM mench.active_intents p JOIN mench.interactions c ON c.id = $2 AND c.intent_in = p.id AND c.entity_type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
       await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: String(p.value).split('\n').slice(1).join('\n'), edit: id }); }));
-    for (const x of await there('links', r.links)) await take(() => mench.takeBack(q, site.id, me.id, x.id));
-    for (const x of (await there('entities', r.entities, "'@' || handle")).reverse()) await take(() => manage.removeEntity(site, own, x.id, { confirm: x.name }));      // (one somebody else used since stays)
+    for (const x of await there('active_links', r.links)) await take(() => mench.takeBack(q, site.id, me.id, x.id));
+    for (const x of (await there('active_entities', r.entities, "'@' || handle")).reverse()) await take(() => manage.removeEntity(site, own, x.id, { confirm: x.name }));      // (one somebody else used since stays)
     if (!took && !kept) throw out(); moved(); log('member ' + me.id + ' took back what they put of a page' + (kept ? ', but for ' + kept + ' that others use or that changed since' : ''));
     return { ok: true, kept };
   }

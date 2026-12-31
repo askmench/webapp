@@ -1,7 +1,7 @@
 // App 33292 on mench.com: Stats (@stats).
 // How many interactions are active on Mench, and under that number the parts they are made of; beside it, how many are archived and how many both make. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Every interaction there is counts once. One that says how something stands today is a row of mench.entities, mench.intents or mench.links, and is counted there: the nodes and the
+/* Every interaction there is counts once. One that says how something stands today is a row of mench.active_entities, mench.active_intents or mench.active_links, and is counted there: the nodes and the
    links, which together are what is active. Every other one is archived: an earlier version, what was taken back, the removal that took it back, and the emails and texts of the earlier
    platform. All of it is counted in one question, so the parts always add up to what is active, and that and what is archived to all there are. Which parts the page shows, and in what
    order, is what Mench lists under @stats. */
@@ -12,8 +12,8 @@ module.exports = ({ LEGEND, asWord, legend, q, quiet, typesNow, under }) => {
   // No interaction is ever deleted, and each is written after the one before it: what was counted once stays counted, and only what came since is counted
   const ever = { upto: 0, n: 0 };
   async function counted() {
-    const from = { ...ever }, [r] = await q(`SELECT (SELECT max(id) FROM mench.interactions) AS upto, (SELECT count(*) FROM mench.interactions WHERE id > $1) AS since, (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.intents) AS intents,
-        (SELECT json_object_agg(l.type, l.n) FROM (SELECT type, count(*) AS n FROM mench.links GROUP BY type) l) AS links`, [from.upto]);
+    const from = { ...ever }, [r] = await q(`SELECT (SELECT max(id) FROM mench.interactions) AS upto, (SELECT count(*) FROM mench.interactions WHERE id > $1) AS since, (SELECT count(*) FROM mench.active_entities) AS entities, (SELECT count(*) FROM mench.active_intents) AS intents,
+        (SELECT json_object_agg(l.type, l.n) FROM (SELECT type, count(*) AS n FROM mench.active_links GROUP BY type) l) AS links`, [from.upto]);
     const total = from.n + N(r.since), by = new Map(Object.entries(r.links || {}).map(([type, n]) => [N(type), N(n)])); if (N(r.upto) > ever.upto) Object.assign(ever, { upto: N(r.upto), n: total });
     return { total, by, entities: N(r.entities), intents: N(r.intents), links: [...by.values()].reduce((t, n) => t + n, 0) };
   }

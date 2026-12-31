@@ -48,13 +48,16 @@
     return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' tmine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? Tx('SayOnTheClock5q44', ": {} on the clock", (k.live.map(x => '@' + x.handle).join(', '))) : '')) + '">'
       + (since.length ? '<i class="tdot"></i>' : '') + '<b>' + (since.length ? clockOf(spentNow(k.spent, since)) : spanOf(k.spent)) + '</b></span>'; };
   setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
-  // A task is given to the members it names with _@. Nobody, and it is unassigned: it shows the user-plus where its people would
+  // A task is given to the members it names with +@. Nobody, and it is unassigned: it shows the user-plus where its people would
   // be, and whoever has it in front of them gives it to themselves or to someone else from there (no "Unassigned", no "Assign to
   // me"). Only the people it is given to change its status.
   const nobody = () => '<span class="tfree" title="' + Hx('SayNobodyYet', "Nobody yet") + '">' + (icon('user-plus') || icon('user')) + '</span>';
   // the status of a task, which is the only way a task is done
   const stateBtn = t => '<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(t.hashtag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this {task} yet") : (t.space ? Hx('SayOnlyThePeopleThisTaskIsGivenToAndWhoeverRuns7et4', "Only the people this {task} is given to, and whoever runs its {space}, change its status") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this {task} is given to change its status"))) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>';
+  // One that nobody has, for whoever may take it and not give it to somebody else: taken with a press, where its status stands once somebody has it
+  const canTake = t => !!t.unassigned && !!t.pick && !t.give && !taskClosed(t);
+  const takeBtn = t => '<button type="button" class="tstate ttake" data-ttake="' + esc(t.hashtag) + '">' + pic('UnassignedTasks', 'hand') + '<span>' + Hx('SayTakeIt', "Take it") + '</span></button>';
   // who a task is given to, side by side (with more than three, a + and how many more). Resting on them names everyone.
   const peopleOf = list => '<span class="tppl" title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '">' + list.slice(0, list.length > 3 ? 2 : 3).map(u => avatar(u, 's')).join('') + (list.length > 3 ? '<span class="av s">+</span>' : '') + '</span>';
   // a space under its own picture: an emoji or a photo once its maker gave it one, the folder until then
@@ -123,7 +126,7 @@
       // and last the space. A task that is not to be started before a day says that day first, before when it is due:
       // the two dates read in the order they come, and only the day it is due is changed here
       + '<div class="tinfo">'
-      + '<span class="ts">' + stateBtn(t) + '</span>'
+      + '<span class="ts">' + (canTake(t) ? takeBtn(t) : stateBtn(t)) + '</span>'
       + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : '')
       + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.dates ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'
       + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
@@ -133,7 +136,7 @@
   // the way in: a box written like an intent, that grows with its lines. What stands under it is drawn by taskAddSync.
   function taskAdd() {
     return '<form class="tadd" data-tadd novalidate><div class="taddbox"><span class="tnewst" aria-hidden="true">' + stateIcon('Pending') + '</span>'
-      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('message') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0wea', "A new {task}: its title on the first line, then anything else about it. _@ gives it to someone, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
+      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('message') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
       + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
       + '<div class="taddrow" data-taddrow></div>'
       + '<p class="hint tprivsay" data-tprivsay hidden></p>'
@@ -179,6 +182,8 @@
     const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe), myStored = storedAll.filter(t => t.forMe || t.archivedMine);
     // Unassigned: the open tasks nobody has taken, that the reader could take or give to someone
     const waiting = liveAll.filter(t => t.unassigned && (t.pick || t.give) && !taskClosed(t)), freeName = W('UnassignedTasks') || Tx('SayUnassigned', "Unassigned");
+    // and under what the reader has to do stands what they could take. Whoever may give it to anybody has the list Unassigned for that
+    const pool = ws || closed || shelf || free ? [] : waiting.filter(canTake).sort(byDue);
     const all = (free ? waiting : shelf ? stored : live).filter(inWs), cur = r.spaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
     // to do: what is Pending or Working, and what was closed since the page was loaded. Done: what is Finished or
     // Cancelled, the latest first, and what was taken back since the page was loaded.
@@ -228,13 +233,13 @@
     const finder = '<div class="tfind">' + icon('search') + '<input type="search" id="tfind" class="field" placeholder="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" aria-label="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" value="' + esc(taskFind) + '" autocomplete="off"></div>';
     const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
     const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + doneStates().map(st => section(st === 'Finished' ? 'fin' : st === 'Cancelled' ? 'can' : st.toLowerCase(), W(st), shown.filter(t => t.state === st).sort(latest))).join('')
-      : tGroups().map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
+      : tGroups().map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('') + section('free', freeName, pool);
     const columns = '', columnsWere = '<div class="thead" aria-hidden="true"><span></span><span>' + Hx('SayTask', "{Task}") + '</span><span class="tw">' + esc(name) + '</span><span class="tp">' + Hx('SayPeople', "People") + '</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
     const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt3ide', "{A task} nobody has taken shows here for the people of its {space}. Whoever assigns it to themselves works on it."))
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "{A task} or {a space} put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsSetToFinishedOrCancell45sr', "{A task} shows here once it is set to {Finished} or {Cancelled}, the latest first."))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every {task} here is done: {}. They are under {}.", doneStates().map(W).join(', '), W('CompletedTasks')))
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name) : Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWriteOneAboveATaskIsAnIntentThatReferencesIt2dqt', "Write one above. {A task} is {an intent} that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {spaces}.", H('todo')));
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups + '<p class="hint pad" data-tnone hidden>' + Hx('SayNoTaskHereHoldsThat2vip', "No {task} here holds that.") + '</p>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length || pool.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length || pool.length ? columns + groups + '<p class="hint pad" data-tnone hidden>' + Hx('SayNoTaskHereHoldsThat2vip', "No {task} here holds that.") + '</p>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
   }
   async function tasksView(arg) {
     if (!ME) return signInFirst();

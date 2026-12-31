@@ -4,6 +4,8 @@
 .hero .hfact span { font-size: 13px; opacity: .85; }
 .hero .hfact b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .hero .hfact:hover, .hero .hfact:focus-visible { background: rgba(255, 255, 255, .24); }
+body.lit .hero .hfact { background: color-mix(in srgb, var(--menu-back) 50%, transparent); }
+body.lit .hero .hfact:hover, body.lit .hero .hfact:focus-visible { background: color-mix(in srgb, var(--menu-back) 66%, transparent); }
 
 /* ---------- a home page that is a tree to walk (a site Mench lists under @HomeTree) ---------- */
 .grove { --y: var(--yellow); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(300px, 1fr); min-height: 100vh; min-height: 100svh;
@@ -20,7 +22,7 @@ body.lit .grove { background: none; }
 .grove .hero { background: none; color: inherit; }
 .grove .hero h2 { margin: 14px 0 6px; font-size: clamp(46px, 13vw, 76px); line-height: .95; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .grove .hero p { font-size: 19px; line-height: 1.35; }
-.grove .go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; text-shadow: none; }
+.grove .go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .grove.beside .go .btn.line { display: none; }             /* beside the menu, which has the same button */
 .grove .go .btn { min-height: 44px; padding: 0 22px; background: #fff; color: #000; box-shadow: 0 2px 14px rgba(0, 0, 0, .25); }
 .grove .go .btn svg, .grove .go .btn i { font-size: 14px; width: 14px; height: 14px; transition: transform .2s ease; }
@@ -34,7 +36,7 @@ body.lit .grove { background: none; }
 .crumbs li + li::after { content: ""; position: absolute; right: calc(100% - 1px); top: 50%; width: 13px; height: 2px; margin-top: -1px; background: var(--y); }
 .crumbs li.gap { padding-left: 0; opacity: .8; }
 .crumbs li.gap::before { display: none; }
-.crumbs button { padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; font-size: 14px; text-shadow: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; opacity: .82; }
+.crumbs button { padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; opacity: .82; }
 .crumbs button:hover { opacity: 1; text-decoration: underline; }
 .crumbs .here button { opacity: 1; font-weight: 700; cursor: default; text-decoration: none; }
 .grove.beside .trail { padding-top: 8px; }
@@ -51,7 +53,8 @@ body.lit .grove { background: none; }
 .canopy path.choice { stroke: rgba(255, 255, 255, .62); stroke-width: 1.6; }
 .canopy path.walked { stroke: var(--y); stroke-width: 2.6; }
 .canopy .sig { fill: var(--y); }
-.nd .lb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: var(--lw, 240px); font-weight: 600; font-size: 15px; line-height: 1.25; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 12px rgba(0, 0, 0, .6); }
+.nd .lb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: var(--lw, 240px); font-weight: 600; font-size: 15px; line-height: 1.25; }
+body.lit .nd .lb { filter: var(--halo); }
 .canopy.tight .nd .lb { -webkit-line-clamp: 1; }
 .canopy.few .nd.next .g { width: 24px; height: 24px; border-radius: 6px; }
 .canopy.few .nd .lb { font-size: 19px; }
@@ -68,7 +71,6 @@ body.lit .grove { background: none; }
 .grove .down:hover { opacity: 1; background: rgba(255, 255, 255, .14); }
 .grove.beside .down { left: 165px; }
 body.ink-dark .grove { color: #000; }
-body.ink-dark .nd .lb { text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
 body.ink-dark .canopy path { stroke: rgba(0, 0, 0, .4); }
 body.ink-dark .canopy path.choice { stroke: rgba(0, 0, 0, .7); }
 body.ink-dark .canopy .edges { filter: drop-shadow(0 0 2px rgba(255, 255, 255, .7)); }
@@ -84,3 +86,4 @@ body.ink-dark .grove .down { color: #000; filter: none; }
 }
 @media (prefers-reduced-motion: reduce) { .grove .down { animation: none; } }
 @keyframes nd-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+.grove .hero p.law { font-size: 14px; }      /* the privacy policy and the terms, on a phone (heroLaw) */

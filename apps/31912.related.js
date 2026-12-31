@@ -81,12 +81,12 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   const COLS = `u.id, u.version, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`;
   // what the platform wrote: born on its own site, last written there, or named after another. A photo, a video or a sound is somebody's
   // own, and the texts of the site say their terms by reference
-  const OURS = async () => `(EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version AND c.domain = ${N(home)})
-    OR EXISTS (SELECT 1 FROM mench.links f WHERE f.entity_out = u.id AND ${for$('f', FOLLOW, await mark())})) AND NOT ${file()} AND u.handle !~ '^Say[A-Z0-9]'`;
+  const OURS = async () => `(EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.id AND c.entity_domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version AND c.entity_domain = ${N(home)})
+    OR EXISTS (SELECT 1 FROM mench.active_links f WHERE f.entity_out = u.id AND ${for$('f', FOLLOW, await mark())})) AND NOT ${file()} AND u.handle !~ '^Say[A-Z0-9]'`;
   // the AI models, makers and versions: under the picture of its maker, what each is said to be is the platform's own words
   const models = async () => { const ai = N(await born.idOf(q, 'AIApps').catch(() => 0)); if (!ai) return new Set();
-    return new Set((await q(`WITH m AS (SELECT entity_out AS id FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)
-      SELECT id FROM m UNION SELECT l.entity_out FROM mench.links l JOIN m ON l.entity_in = m.id WHERE l.type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL`, [ai])).map(r => N(r.id))); };
+    return new Set((await q(`WITH m AS (SELECT entity_out AS id FROM mench.active_links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)
+      SELECT id FROM m UNION SELECT l.entity_out FROM mench.active_links l JOIN m ON l.entity_in = m.id WHERE l.type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL`, [ai])).map(r => N(r.id))); };
 
   /** the entities named after one, in the order they stand @param {number} id @returns {Promise<any[]>} */
   async function followers(id) {
@@ -110,7 +110,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   // "#intent", "@entity": where an intent or an entity goes by it, it is a reference and follows that one (apps/31912.refnames.js). Where none does, it is said for any of its kind
   async function shown(/** @type {Words} */ w) {
     const tags = [...new Set([...w.to.keys()].filter(f => /^[A-Za-z0-9]+$/.test(f)).map(f => f.toLowerCase()))];
-    const held = new Set((tags.length ? await q(`SELECT '#' || lower(hashtag) AS t FROM mench.intents WHERE lower(hashtag) = ANY($1) UNION SELECT '@' || lower(handle) FROM mench.entities WHERE lower(handle) = ANY($1)`, [tags]) : []).map(r => r.t));
+    const held = new Set((tags.length ? await q(`SELECT '#' || lower(hashtag) AS t FROM mench.active_intents WHERE lower(hashtag) = ANY($1) UNION SELECT '@' || lower(handle) FROM mench.active_entities WHERE lower(handle) = ANY($1)`, [tags]) : []).map(r => r.t));
     return tags.flatMap(t => ['#' + t, '@' + t]).filter(t => !held.has(t));
   }
 
@@ -135,7 +135,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     const plainly = as.term || /\s/.test(u.name || '') || terms.CALLED.some(c => terms.bornOf(c).toLowerCase() === birth);
     const near = await followers(N(top.id)), mine = new Map([...(root ? [root] : []), ...near].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), r]));
     const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([mench.entities(q, { if: `(u.name ~ :pattern OR u.bio ~ :pattern) AND ${ours}`, given: { pattern: w.pattern } }, COLS, 'u.id', MAY.related),
-      q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out JOIN mench.entities x ON x.id = l.entity_in
+      q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.value, u.handle, u.name, x.handle AS up FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out JOIN mench.active_entities x ON x.id = l.entity_in
         WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value ~ $1 AND ${ours} ORDER BY l.id LIMIT ${MAY.related}`, [w.pattern]), intentsSaying(w, plainly)]);
     const all = new Map([...found, ...mine.values()].map(r => [N(r.id), r])), people = (await realPeople([...all.keys()])).human, ofAI = await models(), moves = to.handle.toLowerCase() !== String(u.handle).toLowerCase();
     // the handles: each has to be free, and an app's may be no intent's
@@ -164,12 +164,12 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   // The intents that say it, among those the platform or its administrators wrote on its own site. Those that speak of the site are ticked: what
   // references it (@MENCH: a skill, a rule) or one of its apps, and About, the tree under #about. Any other may mean something else by the word, and is only offered.
   async function intentsSaying(/** @type {Words} */ w, /** @type {boolean} */ plainly) {
-    const rows = await mench.intents(q, { with: { c: 'id' }, body: { match: w.pattern }, 'c.domain': home, if: '(p.creator = :home OR p.creator IN (SELECT entity_out FROM mench.links WHERE entity_in = :x AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL))', given: { home, x: N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0 } }, 'p.id, p.hashtag, p.body, p.creator', 'p.id', MAY.related);
+    const rows = await mench.intents(q, { with: { c: 'id' }, body: { match: w.pattern }, 'c.entity_domain': home, if: '(p.creator = :home OR p.creator IN (SELECT entity_out FROM mench.active_links WHERE entity_in = :x AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL))', given: { home, x: N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0 } }, 'p.id, p.hashtag, p.body, p.creator', 'p.id', MAY.related);
     if (!rows.length) return { platform: [], other: [] };
     const top = (await born.intentsOf(q, ['about'])).get('about') || 0;
-    const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.intent_out, t.deep + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.intent_out IS NOT NULL WHERE t.deep < 8)
-      SELECT id FROM t UNION SELECT l.intent_in FROM mench.links l WHERE l.intent_in = ANY($3::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL
-        AND (l.entity_in = $1 OR l.entity_in IN (SELECT entity_out FROM mench.links WHERE entity_in = ${APPS} AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL))`, [home, top, rows.map(r => r.id)])).map(r => N(r.id)));
+    const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.intent_out, t.deep + 1 FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.intent_out IS NOT NULL WHERE t.deep < 8)
+      SELECT id FROM t UNION SELECT l.intent_in FROM mench.active_links l WHERE l.intent_in = ANY($3::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL
+        AND (l.entity_in = $1 OR l.entity_in IN (SELECT entity_out FROM mench.active_links WHERE entity_in = ${APPS} AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL))`, [home, top, rows.map(r => r.id)])).map(r => N(r.id)));
     const platform = [], other = [];
     for (const p of rows) { const t = said(p.body, w), tag = tagged(p.hashtag, w); if (!t.spots.length) continue; const sure = plainly && own.has(N(p.id));
       (sure ? platform : other).push({ key: 'p' + p.id, hashtag: p.hashtag, name: String(p.body).split('\n').map(l => l.trim()).find(l => l && !/^[@#]\d+$/.test(l)) || '#' + p.hashtag, to: tag !== p.hashtag ? { hashtag: tag } : undefined, say: glimpse(p.body, t.spots), n: t.spots.length, sure }); }
@@ -208,7 +208,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     if (!w || !ids.length) return out;
     for (const p of await mench.intents(q, { id: ids }, 'id, hashtag, body', 'id')) {
       const t = said(p.body, w); if (!t.spots.length) continue; const tag = tagged(p.hashtag, w);
-      try { const free = tag === p.hashtag || !(await q(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) AND id <> $2 UNION ALL SELECT 1 FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ${APPS} AND l.type = ${INCLUDE} AND lower(u.handle) = lower($1)`, [tag, p.id])).length;
+      try { const free = tag === p.hashtag || !(await q(`SELECT 1 FROM mench.active_intents WHERE lower(hashtag) = lower($1) AND id <> $2 UNION ALL SELECT 1 FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = ${APPS} AND l.type = ${INCLUDE} AND lower(u.handle) = lower($1)`, [tag, p.id])).length;
         const r = await pub.publish(pool, q, { site, me, text: t.now, edit: N(p.id), hashtag: free ? tag : p.hashtag, language: 'en', trusted: true }); out.interactions += r.interactions || 0; out.intents++; }
       catch (e) { out.left.push('#' + p.hashtag); log('#' + p.hashtag + ' was not written in the new words: ' + String(e && e.message).slice(0, 200)); }
     }

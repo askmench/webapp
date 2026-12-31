@@ -25,11 +25,11 @@ const waits = [(async () => {
   const client = { query: async (sql, args) => {
     if (sql === 'BEGIN' || sql === 'ROLLBACK' || /pg_advisory_xact_lock/.test(sql)) return { rows: [] };
     if (sql === 'COMMIT') { committed++; return { rows: [] }; }
-    if (/SELECT 1 FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: [] };
-    if (/SELECT id, handle FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: String(args[0]).toLowerCase() === 'ana' ? [{ id: ANA, handle: 'ana' }] : [] };
+    if (/SELECT 1 FROM mench\.active_entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: [] };
+    if (/SELECT id, handle FROM mench\.active_entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: String(args[0]).toLowerCase() === 'ana' ? [{ id: ANA, handle: 'ana' }] : [] };
     const interaction = writes(sql, args, c => { wrote.push(c.type === 12274 ? { entity: c.value, by: c.by } : { by: c.by, type: c.type, in: c.entity_in, out: c.entity_out, num: c.num ?? null, value: c.value ?? null }); return 500; }); if (interaction) return { rows: interaction };
-    if (/FROM mench\.links WHERE entity_in = \$1 AND intent_in IS NULL/.test(sql)) return { rows: args[0] === ANA ? LINKS : [] };
-    if (/SELECT id FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return { rows: args[0].filter(id => LIVE.has(id)).map(id => ({ id })) };
+    if (/FROM mench\.active_links WHERE entity_in = \$1 AND intent_in IS NULL/.test(sql)) return { rows: args[0] === ANA ? LINKS : [] };
+    if (/SELECT id FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return { rows: args[0].filter(id => LIVE.has(id)).map(id => ({ id })) };
     throw new Error('not stood in for: ' + sql.slice(0, 90));
   }, release: () => {} };
   const pool = { connect: async () => client };

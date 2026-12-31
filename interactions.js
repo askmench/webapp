@@ -7,12 +7,13 @@
 
      const mench = require('./interactions');
 
-   Reading. `q` asks the database (server.js), or is the `run` of a change under way (together.js). Each gives the rows:
+   Reading. `q` asks the database (server.js), or is the `run` of a change under way (together.js). The first three give what stands today (the tables mench.active_entities,
+   mench.active_intents and mench.active_links), the last all that ever happened (mench.interactions). Each gives the rows:
 
      mench.entities(q, where, what, order, limit)       mench.intents(…)       mench.links(…)       mench.interactions(…)
 
      what       the columns, as SQL says them: 'id, handle'. Left out: all of them. A table's own letter stands before a column where two tables meet:
-                u an entity, p an intent, l a link, c an interaction
+                u an entity, p an intent, l a link, c an interaction. What an interaction says of an entity is called so: entity_type, entity_creator, entity_domain, entity_app
      where      what each column is to be, all of it at once:
                   type: 5            it is that                        entity_in: [5, 6]          it is one of these
                   value: SOME        it holds something               value: NONE                it holds nothing
@@ -36,11 +37,12 @@
      mench.entityOf({ handle, cover, name, bio })       → the value of an interaction that writes an entity */
 const { REMOVAL } = require('./ids');
 const SOME = Symbol('something'), NONE = Symbol('nothing');
-const TABLE = /** @type {Record<string, string>} */ ({ u: 'entities', p: 'intents', l: 'links', c: 'interactions' }), NAME = /** @type {Record<string, string>} */ ({ u: 'handle', p: 'hashtag' });
+const TABLE = /** @type {Record<string, string>} */ ({ u: 'active_entities', p: 'active_intents', l: 'active_links', c: 'interactions' }), NAME = /** @type {Record<string, string>} */ ({ u: 'handle', p: 'hashtag' });
 const TEXT = new Set(['handle', 'hashtag', 'name', 'cover', 'bio', 'body', 'value']);
 const THAN = /** @type {Record<string, string>} */ ({ over: '>', from: '>=', under: '<', upto: '<=', like: 'LIKE', unlike: 'NOT LIKE', match: '~', unmatch: '!~' });
 
 // The types of link and interaction are said in the statement itself: the indexes that hold a few types alone are found by them
+const KINDS = new Set(['type', 'entity_type']);
 const kind = /** @param {any} v */ v => Number.isSafeInteger(v) ? ' = ' + v : Array.isArray(v) && v.length && v.length < 100 && v.every(Number.isSafeInteger) ? " = ANY('{" + v.join(',') + "}'::bigint[])" : '';
 // A rule with an OR of its own is held together, so that what is asked beside it is asked of all of it
 const whole = /** @param {string} v */ v => { let deep = 0; for (const [w] of v.matchAll(/[()]|\bOR\b/gi)) { if (w === '(') deep++; else if (w === ')') deep--; else if (!deep) return '(' + v + ')'; } return v; };
@@ -50,7 +52,7 @@ function asked(a, where, what, order = '', limit) {
   const args = /** @type {any[]} */ ([]), put = /** @param {any} v */ v => '$' + args.push(v); let beside = '', rules = ''; const rule = /** @param {string} sql */ sql => { rules += (rules ? ' AND ' : ' WHERE ') + sql; };
   const at = /** @param {string} k */ k => (k.includes('.') ? k : a + '.' + k), list = /** @param {string} k */ k => (TEXT.has(k.slice(k.indexOf('.') + 1)) ? '::text[]' : '::bigint[]');
   /** @param {string} k @param {any} v @returns {string} */
-  const is = (k, v) => k.slice(k.lastIndexOf('.') + 1) === 'type' && kind(v) ? at(k) + kind(v) : v === SOME ? at(k) + ' IS NOT NULL' : v === NONE ? at(k) + ' IS NULL' : Array.isArray(v) ? at(k) + ' = ANY(' + put(v) + list(k) + ')'
+  const is = (k, v) => KINDS.has(k.slice(k.lastIndexOf('.') + 1)) && kind(v) ? at(k) + kind(v) : v === SOME ? at(k) + ' IS NOT NULL' : v === NONE ? at(k) + ' IS NULL' : Array.isArray(v) ? at(k) + ' = ANY(' + put(v) + list(k) + ')'
     : v && typeof v === 'object' && !(v instanceof Date) ? Object.entries(v).map(([how, x]) => how !== 'not' ? at(k) + ' ' + THAN[how] + ' ' + put(x) : Array.isArray(x) ? at(k) + ' <> ALL(' + put(x) + list(k) + ')' : at(k) + ' <> ' + put(x)).join(' AND ')
     : at(k) + ' = ' + put(v);
   for (const [k, v] of Object.entries(where)) {

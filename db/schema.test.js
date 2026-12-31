@@ -28,20 +28,20 @@ async function whole(url) {
     const intent = v => add(ada, INTENT, { v }), root = await intent('#JoinCamp\nJoining our camp\nPick what fits you.'), a = await intent('#Builder\nI want to build'), b = await intent('#Guest\nI want to visit'), c = await intent('#BuildWeek\nBuild week starts on the 20th');
     await add(ada, mention, { pi: root, ui: field, num: 0 }); await add(ada, next, { pi: root, po: a, num: 1 }); const toB = await add(ada, next, { pi: root, po: b, num: 2 }); await add(ada, next, { pi: a, po: c, num: 0 });
     await add(ben, start, { ui: ben, pi: root }); await add(ben, choose, { ui: ben, pi: root, po: a });
-    assert.deepStrictEqual((await one('SELECT stats FROM mench.intents WHERE id = $1', root)).stats, { [mention]: 1, [start]: 1, [choose]: 1 });
-    assert.strictEqual((await one('SELECT name FROM mench.entities WHERE id = $1', scoped)).name, 'Dusty Lantern', 'an entity of another platform');
+    assert.deepStrictEqual((await one('SELECT stats FROM mench.active_intents WHERE id = $1', root)).stats, { [mention]: 1, [start]: 1, [choose]: 1 });
+    assert.strictEqual((await one('SELECT name FROM mench.active_entities WHERE id = $1', scoped)).name, 'Dusty Lantern', 'an entity of another platform');
 
     // a change keeps the id; a removal takes a link away, or a whole intent
     const edited = await add(ada, INTENT, { pi: a, replaces: a, v: '#Builder\nI want to build things' }); await add(ada, REMOVAL, { replaces: toB }); await add(ada, REMOVAL, { replaces: b });
-    assert.deepStrictEqual(await q('SELECT id::int, version::int, body FROM mench.intents WHERE id = ANY($1)', [[a, b]]), [{ id: a, version: edited, body: 'I want to build things' }]);
-    assert.deepStrictEqual((await q('SELECT p.hashtag, t.depth FROM mench.tree($1, $2) t JOIN mench.intents p ON p.id = t.id ORDER BY t.depth', [root, [next]])).map(r => r.hashtag + r.depth), ['JoinCamp0', 'Builder1', 'BuildWeek2']);
+    assert.deepStrictEqual(await q('SELECT id::int, version::int, body FROM mench.active_intents WHERE id = ANY($1)', [[a, b]]), [{ id: a, version: edited, body: 'I want to build things' }]);
+    assert.deepStrictEqual((await q('SELECT p.hashtag, t.depth FROM mench.tree($1, $2) t JOIN mench.active_intents p ON p.id = t.id ORDER BY t.depth', [root, [next]])).map(r => r.hashtag + r.depth), ['JoinCamp0', 'Builder1', 'BuildWeek2']);
     const receipt = (await one(`SELECT mench.takedown($1, $2, $3, 'asked for by its writer') AS id`, c, S, REMOVAL)).id;      // the words go, the name stays, and a receipt says why
-    assert.deepStrictEqual([(await one('SELECT body FROM mench.intents WHERE id = $1', c)).body, (await one('SELECT value FROM mench.interactions WHERE id = $1', c)).value, (await one('SELECT value FROM mench.interactions WHERE id = $1', receipt)).value], [null, null, 'asked for by its writer']);
+    assert.deepStrictEqual([(await one('SELECT body FROM mench.active_intents WHERE id = $1', c)).body, (await one('SELECT value FROM mench.interactions WHERE id = $1', c)).value, (await one('SELECT value FROM mench.interactions WHERE id = $1', receipt)).value], [null, null, 'asked for by its writer']);
 
     // the app an interaction was written through: one that is no entity is written as none, and so is a writer that says nothing of it
     const app = await entity('Reader\nR\nReader'), via = [await add(ben, start, { ui: ben, pi: a }, app), await add(ben, start, { ui: ben, pi: root }, 999999), await add(ben, IN, { ui: field, uo: ben })];
-    assert.deepStrictEqual((await q('SELECT app::int FROM mench.interactions WHERE id = ANY($1) ORDER BY id', [via])).map(r => r.app), [app, 0, 0]);
-    await q('BEGIN; INSERT INTO mench.interactions (id, time, domain, creator, type, entity_in, entity_out, app) VALUES (1000000, now(), 12274, 12274, 4230, 12274, 4230, NULL); ROLLBACK');
+    assert.deepStrictEqual((await q('SELECT entity_app::int AS app FROM mench.interactions WHERE id = ANY($1) ORDER BY id', [via])).map(r => r.app), [app, 0, 0]);
+    await q('BEGIN; INSERT INTO mench.interactions (id, time, entity_domain, entity_creator, entity_type, entity_in, entity_out, entity_app) VALUES (1000000, now(), 12274, 12274, 4230, 12274, 4230, NULL); ROLLBACK');
 
     // an interaction is an entity, an intent, a removal, or a link of a type under one of the four kinds
     await no('MT001', ben, field, { ui: field, uo: ben });                 // an entity that is no type
@@ -60,15 +60,15 @@ async function whole(url) {
     await assert.rejects(people.unlink(site, me, waves), e => e instanceof pub.Say && /stays under one of the four kinds of link/.test(e.message));
     assert.deepStrictEqual((({ may, links, ofType }) => ({ may, links, ofType }))(await people.removalOf(me, 'entity', 'Wave')), { may: true, links: 3, ofType: 2 }, 'its place, and the two links of it that stand');
     const went = await people.removeEntity(site, me, wave, { confirm: 'asked' });
-    assert.strictEqual(went.interactions, 4); assert.deepStrictEqual(await q('SELECT 1 FROM mench.entities WHERE id = $1 UNION ALL SELECT 1 FROM mench.links WHERE type = $1', [wave]), []);
+    assert.strictEqual(went.interactions, 4); assert.deepStrictEqual(await q('SELECT 1 FROM mench.active_entities WHERE id = $1 UNION ALL SELECT 1 FROM mench.active_links WHERE type = $1', [wave]), []);
     assert.deepStrictEqual((await q('SELECT type::int, ok FROM mench.types_carried() ORDER BY 1')).filter(t => !t.ok), []);
 
     await no('23514', ada, REMOVAL); await no(/entity 999 does not exist/, ada, start, { ui: 999, pi: root }); await no(new RegExp('intent ' + b + ' does not exist'), ada, next, { pi: root, po: b }); await no(/type 999 is not an entity/, ada, 999, { pi: root, po: a });
     await no('23505', S, S, { v: '@ADA\nA\nImpostor' }); await no('23514', ada, INTENT, { v: '#12345\nAll digits' }); await no('23514', S, S, { v: '@Instagram.\nx\nx' }); await no('23514', S, S, { v: '@bad_name\nx\nx' });
-    for (const change of ['UPDATE mench.interactions SET creator = 99', `UPDATE mench.interactions SET value = E'#Edited\\nIn place'`, 'UPDATE mench.interactions SET app = 12', 'DELETE FROM mench.interactions']) await assert.rejects(q(change + ' WHERE id = ' + root), /append-only/, change);
+    for (const change of ['UPDATE mench.interactions SET entity_creator = 99', `UPDATE mench.interactions SET value = E'#Edited\\nIn place'`, 'UPDATE mench.interactions SET entity_app = 12', 'DELETE FROM mench.interactions']) await assert.rejects(q(change + ' WHERE id = ' + root), /append-only/, change);
 
     // the caches, made again from the interactions alone, hold what they held
-    const snap = async () => JSON.stringify(await q(`SELECT (SELECT json_agg(u ORDER BY id) FROM mench.entities u) AS u, (SELECT json_agg(p ORDER BY id) FROM mench.intents p) AS p, (SELECT json_agg(l ORDER BY id) FROM mench.links l) AS l`)), before = await snap();
+    const snap = async () => JSON.stringify(await q(`SELECT (SELECT json_agg(u ORDER BY id) FROM mench.active_entities u) AS u, (SELECT json_agg(p ORDER BY id) FROM mench.active_intents p) AS p, (SELECT json_agg(l ORDER BY id) FROM mench.active_links l) AS l`)), before = await snap();
     assert.deepStrictEqual((await q('SELECT cache, held = same AND lacks + extra + differ = 0 AS right FROM mench.compare()')).map(r => r.cache + ' ' + r.right), ['entities', 'intents', 'links', 'counts of entities', 'counts of intents', 'types of links'].map(x => x + ' true'));
     await q('SELECT mench.rebuild()'); assert.strictEqual(await snap(), before);
     return whys.length;

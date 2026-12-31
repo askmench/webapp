@@ -1,4 +1,4 @@
-// App 7930782 on mench.com: Reconciliation (@Reconciliation). Its arithmetic: which money pays for which stay, and nothing of Mench. What Mench is, in full: https://mench.com/about
+// App 7930782 on mench.com: Payout Monitor (born @Reconciliation). Its arithmetic: which money pays for which stay, and nothing of Mench. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Money is in cents and a day is a number, so nothing is rounded.
 
@@ -23,13 +23,13 @@ function ruleOf(r) {
   const to = k => { const d = r.does.find(x => x.key === k); return d ? d.to ?? 0 : null; };
   return { ...r, ch: new Set(r.does.filter(d => d.key.startsWith('ch ')).map(d => d.key.slice(3))), via: ['bank', 'stripe'].filter(k => r.does.some(d => d.key === k)), in: to('in'), out: to('out'), arrives: to('arrives') || 0, less: Math.min(99, to('less') || 0), every: to('every') || 0 };
 }
-/* When the money of a stay may come, by the rules that hold for it: [{ rule, via, from, to, less, parts }]. What goes through Stripe can be charged from the day the stay was booked */
+/* When the money of a stay may come, by the rules that hold for it: [{ rule, via, sent, from, to, less, parts, every }]. What goes through Stripe can be charged from the day the stay was booked */
 function termsFor(s, rules, holds) {
   const out = [];
   for (const r of rules) {
     if (!r.ch.has(s.ch) || (r.in === null && r.out === null) || !holds(r, { nights: s.nights })) continue;
     const sent = r.in !== null ? s.a + r.in : s.z + r.out, parts = r.every ? Math.max(1, Math.ceil(s.nights / r.every)) : 1, to = sent + (parts - 1) * r.every + r.arrives;
-    for (const via of r.via) out.push({ rule: r.h, via, sent, from: (via === 'stripe' ? Math.min(s.b, sent) : sent) - 1, to, less: r.less, parts });
+    for (const via of r.via) out.push({ rule: r.h, via, sent, from: (via === 'stripe' ? Math.min(s.b, sent) : sent) - 1, to, less: r.less, parts, every: r.every });
   }
   return out;
 }

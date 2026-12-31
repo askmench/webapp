@@ -91,7 +91,8 @@ chrome.tabs.onRemoved.addListener(tabId => forgetTyped(tabId));
 // What is selected is read from the page itself (the menu hands over only its beginning), with what the page says of
 // itself. Nothing is sent to Mench from here: a tab opens on Mench with it after the #, and the member reads the intent
 // in the writing window there. A page Chrome lets no script into is saved by its title, or by what the menu handed over.
-async function keep(tab, selected = '') {
+// `as` a lead, the window of a new lead opens with it: whoever the page is about, to be won.
+async function keep(tab, selected = '', as = 'keep') {
   if (!tab || !/^https?:/.test(tab.url || '')) return { ok: false, error: Tx('SayOnlyAWebPageCanBeSaved9ved', "Only a web page can be saved.") };
   let page = { selection: '', description: '' };
   try {
@@ -99,7 +100,7 @@ async function keep(tab, selected = '') {
       description: String((document.querySelector('meta[name="description"], meta[property="og:description"]') || {}).content || '').slice(0, 500) }) });
     if (r && r.result) page = r.result;
   } catch (e) { /* not let in: what the menu handed over is used */ }
-  await chrome.tabs.create({ url: keepAddress(await server(), { url: tab.url, title: tab.title || '', text: page.selection || selected || '', description: page.description || '' }), index: tab.index + 1, openerTabId: tab.id });
+  await chrome.tabs.create({ url: keepAddress(await server(), { url: tab.url, title: tab.title || '', text: page.selection || selected || '', description: page.description || '' }, as), index: tab.index + 1, openerTabId: tab.id });
   return { ok: true };
 }
 async function menus() {
@@ -107,10 +108,11 @@ async function menus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'snap', title: Tx('SaySnapThisPageToMench0dzk', "Snap this page to {Mench}"), contexts: ['page', 'selection', 'link', 'image'] });
     chrome.contextMenus.create({ id: 'keep', title: Tx('SaySaveToMyContextOnMench4hei', "Save to my {context} on {Mench}"), contexts: ['page', 'selection'] });
+    chrome.contextMenus.create({ id: 'lead', title: Tx('SaySaveToMyLeadsOnMench88ps', "Save to my {leads} on {Mench}"), contexts: ['page', 'selection'] });
   });
 }
 chrome.runtime.onInstalled.addListener(() => { menus(); });
-chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === 'snap') { if (tab) openPanel(tab.id); } else if (info.menuItemId === 'keep') keep(tab, info.selectionText || ''); });
+chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === 'snap') { if (tab) openPanel(tab.id); } else if (['keep', 'lead'].includes(info.menuItemId)) keep(tab, info.selectionText || '', info.menuItemId); });
 chrome.commands.onCommand.addListener((command, tab) => { if (command === 'snap' && tab) openPanel(tab.id); });
 
 // ---- connecting this browser ----
@@ -262,7 +264,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         const e = await reveal(f.id, f.at); await yesFor(siteOf(f.at).base); return put(e, f).catch(() => ({ ok: false, error: Tx('SayThatPageIsNoLongerThere5scv', "That page is no longer there.") }));
       }
       case 'add': await vault.keep(msg.entry); return { ok: true };
-      case 'keep': return keep(await chrome.tabs.get(msg.tab));
+      case 'keep': return keep(await chrome.tabs.get(msg.tab), '', msg.as);
       case 'setServer': { const v = String(msg.server || '').trim().replace(/\/+$/, ''); if (v && !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v)) return { ok: false, error: Tx('SayWriteItAsHttpsAndTheHost66tv', "Write it as https:// and the host.") };
         await disconnect(); if (v) await chrome.storage.local.set({ server: v }); else await chrome.storage.local.remove('server'); return { ok: true }; }
       default: return null;

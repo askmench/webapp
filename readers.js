@@ -102,7 +102,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   }
   /** The intents a deletion opened: their words name a reader who is gone, and the link that kept them closed was taken back with that reader. A deletion leaves such a link standing
       (apps/31912.js), so there is none since. Every limit ever written is looked through, so it is asked once a night (apps/7880109.js). Their hashtags, the newest first */
-  const opened = async (run = q) => (await mench.interactions(run, { with: { p: 'intent_in' }, type: LIMITS, if: `((c.entity_in IS NOT NULL AND c.entity_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.entity_in) AND p.body ~ ('@' || c.entity_in || '(?![0-9])')) OR (c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.intents o WHERE o.id = c.intent_out) AND p.body ~ ('#' || c.intent_out || '(?![0-9])'))) AND ${OPEN.replace('$L', ':limits')}`, given: { limits: LIMITS } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 500)).map(r => r.hashtag);
+  const opened = async (run = q) => (await mench.interactions(run, { with: { p: 'intent_in' }, entity_type: LIMITS, if: `((c.entity_in IS NOT NULL AND c.entity_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.entity_in) AND p.body ~ ('@' || c.entity_in || '(?![0-9])')) OR (c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_intents o WHERE o.id = c.intent_out) AND p.body ~ ('#' || c.intent_out || '(?![0-9])'))) AND ${OPEN.replace('$L', ':limits')}`, given: { limits: LIMITS } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 500)).map(r => r.hashtag);
   /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
       (but that it goes no further than its space, where the intent it answers does not), where it answers no intent, and where
       the intents it answers are open. An intent they may not open tells them nothing here. */
@@ -111,7 +111,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     if (says && !(parsed.refs.some(r => r.as && LIMITS.includes(N(r.as.id)) && p.byId.has(at(r))) && !spaces.farOf(parsed.refs.map(at)))) return [];
     const to = [...new Set(parsed.refs.filter(r => r.sign === '#' && !r.creates && r.node && r.as && ANSWERS.includes(N(r.as.id))).map(r => N(r.node.id)))].slice(0, 20);
     if (!to.length) return [];
-    const closed = await run(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.creator = $3 OR $4 OR ${GRANTED('p', '$3', me.id)}) ORDER BY p.id`, [to, LIMITS, me.id, await opens(me)]);
+    const closed = await run(`SELECT p.id, p.creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.creator = $3 OR $4 OR ${GRANTED('p', '$3', me.id)}) ORDER BY p.id`, [to, LIMITS, me.id, await opens(me)]);
     const out = new Map();
     for (const c of closed) for (const x of await of(c, me, run)) if ((x.stop || !says) && !out.has(x.line.toLowerCase())) out.set(x.line.toLowerCase(), x);
     return [...out.values()];
@@ -119,7 +119,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   /** The same, for the window of a reply to the intent of this hashtag: the lines, and whom they name. Empty for an open intent,
       for a visitor, and for an intent that is not open to them. */
   async function to(tag, me) {
-    const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2', me.id)})`, [String(tag || '').replace(/^#/, ''), me.id, await opens(me), LIMITS]) : [];
+    const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2', me.id)})`, [String(tag || '').replace(/^#/, ''), me.id, await opens(me), LIMITS]) : [];
     const all = p ? await of(p, me) : [], kept = all.filter(x => !x.stop), stop = all.find(x => x.stop);
     return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), n: await count(all, me) || undefined, stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its space; the window counts by it)
   }
@@ -158,7 +158,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     await spaces.now();
     let { by = 0, limits = '', work = [], runs = [] } = ask, stop = ask.stop || spaces.farOf(ask.about || []);
     if (ask.id) {
-      const names = t => `ARRAY(SELECT l.entity_in FROM mench.links l WHERE l.intent_in = p.id AND l.type = ${t} AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
+      const names = t => `ARRAY(SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = p.id AND l.type = ${t} AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
       const [p] = await mench.intents(run, { id: ask.id }, `p.creator, ${names(given.RUNS)} AS runs, ${names(given.WORK)} AS work`);
       by = p ? N(p.creator) : 0; work = p ? p.work : []; runs = p ? p.runs : []; limits = (await limitsOf([ask.id], run)).get(N(ask.id)) || ''; stop = (limits && (await noFurther([ask.id], run)).get(N(ask.id))) || 0;
     }
@@ -184,7 +184,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   }
   async function readBy(them, ids, run) {
     const want = [...new Set(ids.map(N).filter(Boolean))]; if (!want.length) return new Set();
-    const may = new Set((await run(`SELECT p.id FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND ${OPEN.replace('$L', '$2')}`, [want, LIMITS])).map(r => N(r.id))); let rest = want.filter(id => !may.has(id));
+    const may = new Set((await run(`SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND ${OPEN.replace('$L', '$2')}`, [want, LIMITS])).map(r => N(r.id))); let rest = want.filter(id => !may.has(id));
     if (them.open || !rest.length || !(them.who || []).length) return may;
     // reader after reader, each with one question (whom a reader stands with is worked out once for a question: spaces.js), until no intent is left
     const each = async who => { for (const w of who) { if (!rest.length) break; await spaces.ready(w); rest = (await mench.intents(run, { id: rest, if: `(p.creator = :w OR ${GRANTED('p', ':w', w)})`, given: { w } }, 'p.id')).map(r => N(r.id)); } for (const id of rest) may.add(id); return may; };
@@ -200,7 +200,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
 };
 /* In SQL, whether the intent `p` is a choice of a question its own writer asked: a part of that intent, and no message of a chat
    and nothing to tell those it names of, whoever may read it. */
-module.exports.CHOICE = p => `EXISTS (SELECT 1 FROM mench.links cn JOIN mench.links ck ON ck.intent_in = cn.intent_in AND ck.entity_in IN (${SINGLE}, ${MULTI}) AND ck.entity_out IS NULL AND ck.intent_out IS NULL JOIN mench.intents cq ON cq.id = cn.intent_in AND cq.creator = ${p}.creator
+module.exports.CHOICE = p => `EXISTS (SELECT 1 FROM mench.active_links cn JOIN mench.active_links ck ON ck.intent_in = cn.intent_in AND ck.entity_in IN (${SINGLE}, ${MULTI}) AND ck.entity_out IS NULL AND ck.intent_out IS NULL JOIN mench.active_intents cq ON cq.id = cn.intent_in AND cq.creator = ${p}.creator
   WHERE cn.intent_out = ${p}.id AND cn.type = ${NEXT} AND cn.entity_in IS NULL AND cn.entity_out IS NULL)`;
 module.exports.linesOf = linesOf;
 module.exports.ANSWERS = ANSWERS;

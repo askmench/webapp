@@ -5,7 +5,7 @@
    Each case has one task, however often it fails: a line of it references @TestCases, and says which case by the handle it goes by. The task is finished by itself once
    the case has passed for as long as all has to be well (@MinutesBeforeAllIsWell), and set to Pending again when the case fails anew. One that somebody cancelled is left
    as it is. When more fail at once than are told one by one (@FailuresThatAreToldAgain) that is one trouble, and one task. */
-const mench = require('../interactions'), { MENTION } = require('../ids'), N = Number;
+const mench = require('../interactions'), { MENTION } = require('../ids'), given = require('../given'), N = Number;
 const Sx = require('../say');
 const TELLS = require('../numbers')({ well: ['MinutesBeforeAllIsWell', 60000], many: 'FailuresThatAreToldAgain' });
 const inert = (/** @type {any} */ v) => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');      // what a case found is words: nothing in it is a reference
@@ -25,7 +25,7 @@ module.exports = ({ q, app, who, tasks, log = () => {}, now = Date.now }) => {
     for (const c of sure) {
       const t = had.get(c.handle), s = t && stand(t);
       if (!t) {
-        const made = await tasks.create(site, me, { private: true, text: [c.title || Sx('SayGetThisTestCaseToPassAgain3s6n', "Get this {test case} to pass again: {}", inert(c.name)), '', inert(c.says), '', Sx('SayThisTaskIsFinishedByItselfOnceTheTestCasePas5d3e', "This {task} is finished by itself once the {test case} passes again and has not failed for a while."), '', '@' + at.handle + ' ' + c.handle, ...(await who()).flatMap(h => ['_@' + h, ';@' + h])].join('\n') });      // (given to each of them, and kept to them)
+        const made = await tasks.create(site, me, { private: true, text: [c.title || Sx('SayGetThisTestCaseToPassAgain3s6n', "Get this {test case} to pass again: {}", inert(c.name)), '', inert(c.says), '', Sx('SayThisTaskIsFinishedByItselfOnceTheTestCasePas5d3e', "This {task} is finished by itself once the {test case} passes again and has not failed for a while."), '', '@' + at.handle + ' ' + c.handle, ...(await who()).flatMap(h => [given.now.mark + h, ';@' + h])].join('\n') });      // (given to each of them, and kept to them)
         log('[testcases] @' + c.handle + ' fails: #' + made.hashtag + ' was written');
       } else if (s.state === 'Finished' && c.since > new Date(s.at).getTime()) await say(site, me, t, 'Pending', Sx('SayItFailsAgain5dg3', "It fails again: {}", inert(c.says)));
     }

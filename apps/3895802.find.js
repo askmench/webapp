@@ -106,8 +106,8 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
       // again. One that a route made an entity for the first time it answered there (@OpenRouter) is not written again
       // either: that entity is taken up as this maker's version, with its id, its handle and its intents, listed here
       // under the maker's own model id, and taken off the route's list.
-      const routes = kind === 'chat' && routeApps.length ? (await run(`SELECT u.id, u.handle, u.name, u.version, lu.id AS link, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
-          JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
+      const routes = kind === 'chat' && routeApps.length ? (await run(`SELECT u.id, u.handle, u.name, u.version, lu.id AS link, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out
+          JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
         WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lu.id`, [routeApps, INCLUDE])).map(r => ({ ...r, id: N(r.id) })) : [];
       for (const m of todo) {
         const name = nameOf(m), base = (name.replace(/[^A-Za-z0-9]/g, '') || 'Model').slice(0, 50);

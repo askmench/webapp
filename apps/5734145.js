@@ -95,7 +95,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       for (const k of kids) row(k, depth + 1); };
     for (const t of top(p, how, await sorted(me))) row(t.id, 0);
     if (reads) {
-      const mine = out.filter(w => !w.shut), often = new Map((await q(`SELECT t.id, count(*) AS n FROM unnest($1::bigint[]) t(id), LATERAL (SELECT l.creator, l.type FROM mench.links l WHERE l.entity_in = t.id AND l.intent_in IS NOT NULL ORDER BY l.intent_in DESC LIMIT 400) x
+      const mine = out.filter(w => !w.shut), often = new Map((await q(`SELECT t.id, count(*) AS n FROM unnest($1::bigint[]) t(id), LATERAL (SELECT l.creator, l.type FROM mench.active_links l WHERE l.entity_in = t.id AND l.intent_in IS NOT NULL ORDER BY l.intent_in DESC LIMIT 400) x
           WHERE x.creator = $2 AND x.type = ${KEPT} GROUP BY t.id`, [mine.map(w => w.id), me.id])).map(r => [N(r.id), N(r.n)]));
       for (const w of mine) { w.reach = await reached(me, [w.id]); w.used = often.get(w.id) || 0; }
     }
@@ -104,7 +104,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   /* The spaces drawn at the top for a member: those with no space above them that they open. Everyone sees the spaces under one in
      the same order; the order of the ones at the top is each member's own, as @SpaceOrder says it of them: a link
      for each space they sorted, its number the space and its value the place. What they never sorted stands after, as the list of spaces has it. [{ id, num, link }] */
-  const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await q(`SELECT l.id, l.num AS space, l.value FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [at.teamorder, me.id])).map(l => [N(l.space), { id: N(l.space), num: N(l.value) || 0, link: N(l.id) }])); };
+  const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await q(`SELECT l.id, l.num AS space, l.value FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [at.teamorder, me.id])).map(l => [N(l.space), { id: N(l.space), num: N(l.value) || 0, link: N(l.id) }])); };
   function top(p, how, mine) {
     const rows = [...p.byId.values()].filter(t => how.opens.has(t.id) && !spaces.above(p, t.id).some(a => how.opens.has(a))), own = t => mine.get(t.id) || { id: t.id, num: 0, link: 0 };
     const [sorted, rest] = [t => own(t).num, t => !own(t).num].map(f => rows.filter(f)), order = (list, at) => listOrder.under(list.map(t => ({ ...at(t), t }))).map(x => own(x.t));      // (two with one number: the newer first, as in every list)
@@ -130,7 +130,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const p = await spaces.now(), how = await spaces.of(me), want = only ? [p.byId.get(only)] : (await brief(me)).map(t => p.byId.get(t.id));
     if (!want.length) return [];
     const at = await ids(), conns = await connections(me), who = await named(want.flatMap(t => [...t.people.keys()])), z = await zones.now(q);
-    const set = new Map(); for (const l of await q(`SELECT l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysAnyOf('l', '$2::bigint[]')} ORDER BY l.id`,
+    const set = new Map(); for (const l of await q(`SELECT l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysAnyOf('l', '$2::bigint[]')} ORDER BY l.id`,
       [want.map(t => t.id), [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean)])) set.set(N(l.says) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
     const letters = new Map((await choices()).currencies.map(c => [c.id, c.code])), inIts = c => c ? { ...c, code: letters.get(c.id) || '' } : null;      // a currency with its letters
     return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
@@ -141,7 +141,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   // The currency each of these spaces says it works in: Map(space → { id, handle, name, code })
   async function money(list) {
     const at = await ids(), letters = new Map((await choices()).currencies.map(c => [c.id, c.code]));
-    return new Map((at.projectcurrency && list.length ? await q(`SELECT l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysOf('l', '$2')} ORDER BY l.id`, [list, at.projectcurrency]) : []).map(l => [N(l.space), { id: N(l.id), handle: l.handle, name: l.name, code: letters.get(N(l.id)) || '' }]));
+    return new Map((at.projectcurrency && list.length ? await q(`SELECT l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysOf('l', '$2')} ORDER BY l.id`, [list, at.projectcurrency]) : []).map(l => [N(l.space), { id: N(l.id), handle: l.handle, name: l.name, code: letters.get(N(l.id)) || '' }]));
   }
   /* One space as whoever opens it sees it:
        members   placed in it, each with their role. `also`: a space above it they are in too; `places`: how many spaces under it
@@ -313,7 +313,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       mustRun(t); if (!at.archivedtasks) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
       if (t.archived === (what === 'archive')) return { ok: true, already: true, handle: t.handle, interactions: 0 };
       const interactions = await write(async run => { if (what === 'archive') { await add(run, site, me, IN, { entity_in: at.archivedtasks, entity_out: t.id }); return 1; }
-        const rows = await run(`SELECT l.id FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2`, [at.archivedtasks, t.id]); for (const l of rows) await take(run, site, me, l.id); return rows.length; });
+        const rows = await run(`SELECT l.id FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2`, [at.archivedtasks, t.id]); for (const l of rows) await take(run, site, me, l.id); return rows.length; });
       return done((what === 'archive' ? 'put away' : 'brought back') + ' space ' + t.id, { handle: t.handle, interactions });
     }
     // A new space like this one: its name (and "copy"), picture and description, and the same people, under the same space where
@@ -343,7 +343,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       const zone = 'zone' in body ? oneLine(body.zone, 60) : null; if (zone && !zones.ok(zone)) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
       if (!want.length && zone === null) throw new Say(Sx('SayNothingToChange', "Nothing to change"));
       if (want.some(([says]) => !says) || (zone !== null && !at.spacetimezone)) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
-      await write(async run => { for (const [says, to] of want) { const had = await run(`SELECT l.id, l.num FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [says, t.id]);
+      await write(async run => { for (const [says, to] of want) { const had = await run(`SELECT l.id, l.num FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [says, t.id]);
         if (had.length === 1 && N(had[0].num) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, IN, { entity_in: says, entity_out: t.id, num: to }); }
         // its time zone is the value of the link that places it under the field; another takes the place of the one before in one interaction
         const had = zone === null ? [] : await mench.links(run, { type: IN, entity_in: at.spacetimezone, entity_out: t.id, alone: true }, 'id, value', 'id'), last = had[had.length - 1];

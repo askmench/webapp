@@ -92,10 +92,10 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {} }) => {
   /* What Mench holds of the law, read whole and kept: again as soon as one of its intents changed, which is looked at every few seconds behind whoever asks */
   async function read() {
     const ids = await born.idsOf(q, BORN), at = h => N(ids[low(h)]) || 0, law = at('GenieLaw'); if (!law || !at('LawCitation')) return EMPTY;
-    const its = `p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = ${law} AND l.type = ${MENTION} AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
+    const its = `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = ${law} AND l.type = ${MENTION} AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
     const [m] = await mench.intents(q, { if: its }, 'count(*) AS n, max(p.version) AS v'), mark = m.n + ':' + m.v; if (held.of.mark === mark) return held.of;
     const fields = new Map(Object.entries(FIELDS).map(([h, what]) => [at(h), what])), hands = new Set((await byWhom()).map(N)), nodes = new Map();
-    for (const r of await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: its }, 'p.id, p.hashtag, p.body, p.creator, c.creator AS hand')) if (hands.has(N(r.creator)) && hands.has(N(r.hand))) nodes.set(N(r.id), { id: N(r.id), hashtag: r.hashtag, ...readLaw(r.body, fields) });
+    for (const r of await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: its }, 'p.id, p.hashtag, p.body, p.creator, c.entity_creator AS hand')) if (hands.has(N(r.creator)) && hands.has(N(r.hand))) nodes.set(N(r.id), { id: N(r.id), hashtag: r.hashtag, ...readLaw(r.body, fields) });
     const all = [...nodes.values()], root = all.find(x => x.law === 0) || null, lists = at('LawAuthorities') ? new Set((await mench.links(q, { entity_in: at('LawAuthorities'), type: pub.INCLUDE, alone: true }, 'entity_out')).map(l => N(l.entity_out))) : new Set();
     const apps = new Set(all.map(x => x.app).filter(Boolean)), odd = new Set([law, at('Skill'), ...apps]), kids = x => x.kids.map(id => nodes.get(id)).filter(Boolean);
     // the subjects, their questions and answers: what the first of all leads to and is no place

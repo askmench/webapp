@@ -196,7 +196,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
       const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
       let invitedBy = '';
       if (invited) {
-        const [host] = await mench.entities(run, { named: inv, if: 'EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_in = ANY(:x::bigint[]) AND a.entity_out = u.id AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL)', given: { x: await members(), include: pub.INCLUDE } }, 'u.id, u.handle');
+        const [host] = await mench.entities(run, { named: inv, if: 'EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = ANY(:x::bigint[]) AND a.entity_out = u.id AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL)', given: { x: await members(), include: pub.INCLUDE } }, 'u.id, u.handle');
         if (host) {
           await add(id, social.TYPE.follow, { entity_in: Number(host.id), entity_out: id, num: await social.nextNum(run, Number(host.id)), value: '@' + invited });
           await add(Number(host.id), social.TYPE.follow, { entity_in: id, entity_out: Number(host.id), num: 0 });

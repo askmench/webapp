@@ -17,7 +17,7 @@ function world({ conns = {}, admins = [SHERVIN] } = {}) {
     const wrote = writes(sql, args, ({ site: domain, by: creator, type, replaces, ...c }) => { v++;
       if (replaces) { assert.strictEqual(type, REMOVAL); const l = links.find(x => x.id === replaces); assert.ok(l && l.live, 'a link is taken back once'); l.live = false; interactions.push({ domain, creator, type, replaces }); return 0; }
       links.push({ id: ++last, type, creator, ...c, live: true }); interactions.push({ domain, creator, type, value: null, ...c }); return last; }); if (wrote) return wrote;
-    if (/FROM mench\.links l/.test(sql)) return live().filter(fits(sql, args)).map(l => ({ id: l.id, conn: l.entity_in, site: l.entity_out, creator: l.creator, value: l.value || '' }));
+    if (/FROM mench\.active_links l/.test(sql)) return live().filter(fits(sql, args)).map(l => ({ id: l.id, conn: l.entity_in, site: l.entity_out, creator: l.creator, value: l.value || '' }));
     throw new Error('a question this Mench does not know: ' + sql.slice(0, 80));
   };
   const q = async (sql, args) => answer(sql, args);

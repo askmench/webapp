@@ -93,9 +93,9 @@ function app({ groups, values = [], admins = new Set(), refuse = {} } = {}) {
   const now = { groups: groups || [G(U(1, 5, 1), U(2, 30, 0)), G(U(10, 2), U(11, 9)), G(U(20, 1), U(21, 2), U(22, 3))] };
   const q = async (sql, args) => {
     asked.push(sql);
-    if (/FROM mench.intents p WHERE p.creator = u.id/.test(sql)) return args[0].map(id => ({ id, creator: id === 2 ? 700 : id, since: '2026-01-0' + (id % 9 + 1) + 'T10:00:00.000Z', intents: id === 1 ? 4 : 0 }));
-    if (/AS k FROM mench.links l/.test(sql)) return values.filter(v => args[1].includes(v.id));
-    if (/SELECT id, handle, name FROM mench.entities u WHERE u\.id = ANY/.test(sql)) return [{ id: 3288, handle: 'EmailAddress', name: 'Email Address' }, { id: 4783, handle: 'Phone', name: 'Phone' }, { id: 700, handle: 'Guesty', name: 'Guesty' }].filter(r => args[0].includes(r.id));
+    if (/FROM mench.active_intents p WHERE p.creator = u.id/.test(sql)) return args[0].map(id => ({ id, creator: id === 2 ? 700 : id, since: '2026-01-0' + (id % 9 + 1) + 'T10:00:00.000Z', intents: id === 1 ? 4 : 0 }));
+    if (/AS k FROM mench.active_links l/.test(sql)) return values.filter(v => args[1].includes(v.id));
+    if (/SELECT id, handle, name FROM mench.active_entities u WHERE u\.id = ANY/.test(sql)) return [{ id: 3288, handle: 'EmailAddress', name: 'Email Address' }, { id: 4783, handle: 'Phone', name: 'Phone' }, { id: 700, handle: 'Guesty', name: 'Guesty' }].filter(r => args[0].includes(r.id));
     throw new Error('a question the stand-in does not know: ' + sql.slice(0, 80));
   };
   const uniq = { overlaps: async () => ({ groups: now.groups }), fields: async () => new Set([3288, 4783]),
@@ -223,9 +223,9 @@ async function whole(url) {
     const merging = require('./7688806')({ pool, q, pub, Refuse, born: require('../born'), ENTITY, REMOVAL, holdsAll: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
     const apart = new Set();
     const read = async () => {                                 // what apps/7660794.js reads, on a Mench whose fields have other numbers
-      const rows = await q(`SELECT lower(btrim(l.value)) AS k, array_agg(DISTINCT l.entity_out) AS ids FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.entity_out <> ALL($2::bigint[]) GROUP BY 1 HAVING count(DISTINCT l.entity_out) > 1`, [FIELD, [...apart]]);
+      const rows = await q(`SELECT lower(btrim(l.value)) AS k, array_agg(DISTINCT l.entity_out) AS ids FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.entity_out <> ALL($2::bigint[]) GROUP BY 1 HAVING count(DISTINCT l.entity_out) > 1`, [FIELD, [...apart]]);
       const groups = [];
-      for (const r of rows) groups.push({ share: ['EmailAddress'], entities: (await q(`SELECT id, handle, name, cover, (SELECT count(*) FROM mench.links x WHERE x.entity_in = u.id OR x.entity_out = u.id)::int AS links, 0 AS intents FROM mench.entities u WHERE id = ANY($1::bigint[]) ORDER BY id`, [r.ids])).map(u => ({ ...u, id: N(u.id) })) });
+      for (const r of rows) groups.push({ share: ['EmailAddress'], entities: (await q(`SELECT id, handle, name, cover, (SELECT count(*) FROM mench.active_links x WHERE x.entity_in = u.id OR x.entity_out = u.id)::int AS links, 0 AS intents FROM mench.active_entities u WHERE id = ANY($1::bigint[]) ORDER BY id`, [r.ids])).map(u => ({ ...u, id: N(u.id) })) });
       return { groups };
     };
     const uniq = { overlaps: read, fields: async () => new Set([FIELD]), setApart: async (by, ids) => { for (const id of ids) apart.add(id); return ids.length; } };
@@ -245,9 +245,9 @@ async function whole(url) {
     const done = await a.submit(site, I, { confirmed: true, groups: [{ keep: dee2, merge: [dee] }, { keep: sam, merge: [sam2, sam3, boss] }] });
     assert.deepStrictEqual([done.merged, done.apart, done.groups, done.missing], [3, 0, 2, 0]);
     assert.deepStrictEqual(done.refused.map(r => [r.handle, r.into]), [['boss', 'sam']]); assert.match(done.refused[0].why, /superpower of Ideation/);
-    assert.deepStrictEqual((await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[dee, dee2, sam, sam2, sam3, boss]])).map(r => r.handle), ['boss', 'dee2', 'sam'], 'three entities ended');
-    assert.deepStrictEqual((await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2`, [FIELD, dee2])).map(r => r.value), ['Dee@Example.com'], 'the kept entity holds the address once, the first written');
-    assert.strictEqual(N((await q(`SELECT creator FROM mench.interactions WHERE type = 4230 AND value LIKE '% merged into %' ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
+    assert.deepStrictEqual((await q(`SELECT handle FROM mench.active_entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[dee, dee2, sam, sam2, sam3, boss]])).map(r => r.handle), ['boss', 'dee2', 'sam'], 'three entities ended');
+    assert.deepStrictEqual((await q(`SELECT value FROM mench.active_links WHERE entity_in = $1 AND entity_out = $2`, [FIELD, dee2])).map(r => r.value), ['Dee@Example.com'], 'the kept entity holds the address once, the first written');
+    assert.strictEqual(N((await q(`SELECT entity_creator AS creator FROM mench.interactions WHERE entity_type = 4230 AND value LIKE '% merged into %' ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
     assert.deepStrictEqual(done.left, { groups: 1, entities: 2 }, 'the boss and the entity kept still share the address');
     // set apart: the group is gone, and the app has nothing left
     const again = await a.page(site, I);

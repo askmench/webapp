@@ -47,26 +47,26 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
 
   const ONE = (/** @type {string} */ l) => `${l}.entity_in IS NULL AND ${l}.entity_out IS NULL`;      // a link between two intents
   // the intent x is a plan of this member's: it references @AIJob and replies to an intent of theirs, and to nobody else's (what came of a job replies to the plan too, and what came of a step to that step)
-  const PLAN = (/** @type {string} */ x, /** @type {any} */ t, /** @type {any} */ me) => `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = ${x}.id AND k.entity_in = ${N(t.job)} AND k.entity_out IS NULL AND k.intent_out IS NULL)
-      AND EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = ${x}.id AND r.type = ${REPLY} AND ${ONE('r')} HAVING bool_and(o.creator = ${N(me.id)}))`;
+  const PLAN = (/** @type {string} */ x, /** @type {any} */ t, /** @type {any} */ me) => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = ${x}.id AND k.entity_in = ${N(t.job)} AND k.entity_out IS NULL AND k.intent_out IS NULL)
+      AND EXISTS (SELECT 1 FROM mench.active_links r JOIN mench.active_intents o ON o.id = r.intent_out WHERE r.intent_in = ${x}.id AND r.type = ${REPLY} AND ${ONE('r')} HAVING bool_and(o.creator = ${N(me.id)}))`;
   const states = (/** @type {any} */ t) => [t.waits, t.now, t.done, t.closed].filter(Boolean);
-  const STANDS = (/** @type {any} */ t, /** @type {any} */ me, /** @type {string} */ plan) => `SELECT l.id, l.entity_out, l.num, l.value FROM mench.links l WHERE l.type = ${LISTED} AND l.entity_out IN (${states(t).join(', ')}) AND l.intent_out = ${plan} AND l.entity_in = ${N(me.id)} AND l.intent_in IS NULL ORDER BY l.id + 0 DESC LIMIT 1`;
+  const STANDS = (/** @type {any} */ t, /** @type {any} */ me, /** @type {string} */ plan) => `SELECT l.id, l.entity_out, l.num, l.value FROM mench.active_links l WHERE l.type = ${LISTED} AND l.entity_out IN (${states(t).join(', ')}) AND l.intent_out = ${plan} AND l.entity_in = ${N(me.id)} AND l.intent_in IS NULL ORDER BY l.id + 0 DESC LIMIT 1`;
 
   /** A job as it stands: { id, tag, name, model, app, state: 'plan' | 'now' | 'waits' | 'done' | 'closed', limit, why, spent, began, asked, steps: [{ id, hashtag, title, answer, at, cost, now, missed }], result }.
       Null where the intent is no plan written for this member @param {any} me @param {number} id */
   async function read(me, id) {
     const t = await at(); if (!t.job || !t.now || !me || !me.id) return null;
-    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, r.intent_out AS asked, o.hashtag AS question FROM mench.intents p JOIN mench.links r ON r.intent_in = p.id AND r.type = ${REPLY} AND ${ONE('r')} JOIN mench.intents o ON o.id = r.intent_out AND o.creator = ${N(me.id)}
+    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, r.intent_out AS asked, o.hashtag AS question FROM mench.active_intents p JOIN mench.active_links r ON r.intent_in = p.id AND r.type = ${REPLY} AND ${ONE('r')} JOIN mench.active_intents o ON o.id = r.intent_out AND o.creator = ${N(me.id)}
       WHERE p.id = $1 AND p.body IS NOT NULL AND ${PLAN('p', t, me)} ORDER BY r.id LIMIT 1`, [N(id)]);
     if (!p || !(await answeredFor(me, [N(p.id)])).has(N(p.id))) return null;
     const [w] = await writersOf([N(p.creator)], await apps()); if (!w) return null;
-    const led = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, 'p.body': mench.SOME, if: ONE('l'), given: { step: t.step } }, 'p.id, p.hashtag, p.body, p.creator, p.version, EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :step AND k.entity_out IS NULL AND k.intent_out IS NULL) AS step', listOrder.LEADS('l'));
+    const led = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, 'p.body': mench.SOME, if: ONE('l'), given: { step: t.step } }, 'p.id, p.hashtag, p.body, p.creator, p.version, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :step AND k.entity_out IS NULL AND k.intent_out IS NULL) AS step', listOrder.LEADS('l'));
     const steps = (led.some(s => s.step) ? led.filter(s => s.step) : led).slice(0, MOST.steps); if (!steps.length) return null;      // (what a plan holds besides its steps, a question say, is not one)
     const [run] = await q(STANDS(t, me, '$1'), [p.id]), is = run ? N(run.entity_out) : 0, state = !run ? 'plan' : is === t.now ? 'now' : is === t.done ? 'done' : is === t.waits ? 'waits' : 'closed';
     // the newest answer under each step and the one that came of them all, what each took, and what did not come since it began
-    const FOR = `a.body IS NOT NULL AND a.creator <> ${N(me.id)} AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = a.id AND w.entity_in = ${N(me.id)} AND w.entity_out IS NULL AND w.intent_out IS NULL AND w.value = ANY($2))`;
-    const of = new Map((await q(`SELECT DISTINCT ON (r.intent_out) r.intent_out AS step, a.id, a.hashtag FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in WHERE r.intent_out = ANY($1::bigint[]) AND r.type = ${REPLY} AND ${ONE('r')} AND ${FOR} ORDER BY r.intent_out, a.id DESC`, [steps.map(s => s.id), ASKS()])).map(a => [N(a.step), a]));
-    const [end] = await q(`SELECT a.id, a.hashtag FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in WHERE r.intent_out = $1 AND r.type = ${REPLY} AND ${ONE('r')} AND ${FOR} AND EXISTS (SELECT 1 FROM mench.links e WHERE e.intent_in = a.id AND e.type = ${REPLY} AND e.intent_out = $3 AND ${ONE('e')}) ORDER BY a.id DESC LIMIT 1`, [p.asked, ASKS(), p.id]);
+    const FOR = `a.body IS NOT NULL AND a.creator <> ${N(me.id)} AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = a.id AND w.entity_in = ${N(me.id)} AND w.entity_out IS NULL AND w.intent_out IS NULL AND w.value = ANY($2))`;
+    const of = new Map((await q(`SELECT DISTINCT ON (r.intent_out) r.intent_out AS step, a.id, a.hashtag FROM mench.active_links r JOIN mench.active_intents a ON a.id = r.intent_in WHERE r.intent_out = ANY($1::bigint[]) AND r.type = ${REPLY} AND ${ONE('r')} AND ${FOR} ORDER BY r.intent_out, a.id DESC`, [steps.map(s => s.id), ASKS()])).map(a => [N(a.step), a]));
+    const [end] = await q(`SELECT a.id, a.hashtag FROM mench.active_links r JOIN mench.active_intents a ON a.id = r.intent_in WHERE r.intent_out = $1 AND r.type = ${REPLY} AND ${ONE('r')} AND ${FOR} AND EXISTS (SELECT 1 FROM mench.active_links e WHERE e.intent_in = a.id AND e.type = ${REPLY} AND e.intent_out = $3 AND ${ONE('e')}) ORDER BY a.id DESC LIMIT 1`, [p.asked, ASKS(), p.id]);
     const f = await fields(), usd = f.usd ? f.costs.find((/** @type {any} */ c) => c.currency.id === N(f.usd.id)) : null, answers = [...of.values(), ...(end ? [end] : [])];
     const paid = new Map(usd ? (await mench.links(q, { intent_in: [p.id, ...answers.map(a => a.id)], entity_in: usd.id, entity_out: mench.NONE, intent_out: mench.NONE, by: '1' }, 'intent_in, max(value) AS value')).map(r => [N(r.intent_in), N(r.value) || 0]) : []);
     const missed = t.failed && run ? (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.failed, entity_in: me.id, intent_out: [p.asked, ...steps.map(s => s.id)], intent_in: mench.NONE, if: 'c.time >= to_timestamp(:x)', given: { x: N(run.num) * 60 } }, 'l.intent_out AS intent, l.num AS app, l.value, c.time', 'l.id DESC'))
@@ -145,20 +145,20 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** The jobs at these intents, a plan's own and those under the question it answers: Map(intent → [each as it stands]) @param {any} me @param {number[]} ids */
   async function atIntents(me, ids) {
     const t = await at(), out = new Map(); if (!t.job || !t.now || !ids.length) return out;
-    for (const r of await q(`SELECT x.id, x.at FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.links r WHERE r.intent_out = ANY($1::bigint[]) AND r.type = ${REPLY} AND ${ONE('r')}) x JOIN mench.intents a ON a.id = x.id AND a.creator <> ${N(me.id)}
+    for (const r of await q(`SELECT x.id, x.at FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.active_links r WHERE r.intent_out = ANY($1::bigint[]) AND r.type = ${REPLY} AND ${ONE('r')}) x JOIN mench.active_intents a ON a.id = x.id AND a.creator <> ${N(me.id)}
       WHERE ${PLAN('a', t, me)} ORDER BY x.id LIMIT 40`, [ids])) { const j = await read(me, N(r.id)); if (j) out.set(N(r.at), [...(out.get(N(r.at)) || []), j]); }
     return out;
   }
   /** Did this answer that did not come belong to one of these jobs, as what they were to end with? The job says so itself @param {any[]} jobs @param {{ app: number, at: any }} x */
   const isIts = (jobs, x) => (jobs || []).some(j => j.began && j.app === x.app && new Date(x.at).getTime() >= j.began);
   /** The steps among these intents @param {number[]} ids */
-  async function stepsAmong(ids) { const t = await at(); return new Set(!t.job || !ids.length ? [] : (await q(`SELECT DISTINCT l.intent_out AS id FROM mench.links l JOIN mench.links k ON k.intent_in = l.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL WHERE l.intent_out = ANY($1::bigint[]) AND l.type = ${NEXT} AND ${ONE('l')}`, [ids, t.job])).map(r => N(r.id))); }
+  async function stepsAmong(ids) { const t = await at(); return new Set(!t.job || !ids.length ? [] : (await q(`SELECT DISTINCT l.intent_out AS id FROM mench.active_links l JOIN mench.active_links k ON k.intent_in = l.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL WHERE l.intent_out = ANY($1::bigint[]) AND l.type = ${NEXT} AND ${ONE('l')}`, [ids, t.job])).map(r => N(r.id))); }
   /** The jobs of a member, for At Work: { waits, now, done }, each a line { kind: 'job', answer: the plan, intent: the question, name, at, job } @param {any} me */
   async function work(me) {
     const t = await at(), /** @type {Record<string, any[]>} */ out = { waits: [], now: [], done: [] }; if (!t.job || !t.now) return out;
     const stood = await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_in: me.id, intent_out: mench.SOME, intent_in: mench.NONE, entity_out: states(t) }, 'DISTINCT ON (l.intent_out) l.intent_out AS id, l.entity_out AS state, c.time', 'l.intent_out, l.id DESC');
     // the plans that wait for a yes: written lately, and not taken the place of by a newer one, which answers what its member said of it
-    const plans = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, entity_in: t.job, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': { not: N(me.id) }, 'c.time': { over: new Date(Date.now() - MOST.days) }, if: `NOT (p.id = ANY(:x::bigint[])) AND ${PLAN('p', t, me)} AND NOT EXISTS (SELECT 1 FROM mench.links a JOIN mench.intents i ON i.id = a.intent_in AND i.creator = ${N(me.id)} JOIN mench.links b ON b.intent_out = i.id AND b.type = ${REPLY} JOIN mench.links n ON n.intent_in = b.intent_in AND n.entity_in = :job AND n.entity_out IS NULL AND n.intent_out IS NULL WHERE a.intent_out = p.id AND a.type = ${REPLY} AND ${ONE('a')})`, given: { x: stood.map(r => N(r.id)), job: t.job } }, 'p.id, c.time', 'p.id DESC', 40);
+    const plans = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, entity_in: t.job, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': { not: N(me.id) }, 'c.time': { over: new Date(Date.now() - MOST.days) }, if: `NOT (p.id = ANY(:x::bigint[])) AND ${PLAN('p', t, me)} AND NOT EXISTS (SELECT 1 FROM mench.active_links a JOIN mench.active_intents i ON i.id = a.intent_in AND i.creator = ${N(me.id)} JOIN mench.active_links b ON b.intent_out = i.id AND b.type = ${REPLY} JOIN mench.active_links n ON n.intent_in = b.intent_in AND n.entity_in = :job AND n.entity_out IS NULL AND n.intent_out IS NULL WHERE a.intent_out = p.id AND a.type = ${REPLY} AND ${ONE('a')})`, given: { x: stood.map(r => N(r.id)), job: t.job } }, 'p.id, c.time', 'p.id DESC', 40);
     for (const r of [...plans, ...stood.filter(x => [t.waits, t.now].includes(N(x.state)) || (N(x.state) === t.done && Date.now() - new Date(x.time).getTime() < 86400000))].slice(0, 40)) {
       const j = await read(me, N(r.id)); if (!j) continue;
       (j.state === 'now' ? out.now : j.state === 'done' ? out.done : out.waits).push({ kind: 'job', answer: j.id, intent: j.asked, name: j.name, at: new Date(r.time).getTime(), job: shown(j) });
@@ -168,7 +168,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** How the job stands whose plan this intent of the member's replies to: null where it replies to none, '' where nobody said yes to it @param {any} me @param {number} id */
   async function above(me, id) {
     const t = await at(); if (!t.job || !t.now) return null;
-    const [p] = await q(`SELECT p.id FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out AND p.creator <> ${N(me.id)} WHERE l.intent_in = $1 AND l.type = ${REPLY} AND ${ONE('l')} AND ${PLAN('p', t, me)} LIMIT 1`, [N(id)]); if (!p) return null;
+    const [p] = await q(`SELECT p.id FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out AND p.creator <> ${N(me.id)} WHERE l.intent_in = $1 AND l.type = ${REPLY} AND ${ONE('l')} AND ${PLAN('p', t, me)} LIMIT 1`, [N(id)]); if (!p) return null;
     const [run] = await q(STANDS(t, me, '$1'), [p.id]), is = run ? N(run.entity_out) : 0; return is === t.now ? 'now' : is === t.waits ? 'waits' : is === t.done ? 'done' : '';
   }
   /** Is an intent of this member's something they say to a job that is under way or waits? It is told to the next step, and asks nobody @param {any} me @param {number} id */
@@ -176,7 +176,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** The jobs that are under way and that no server runs: what a restart left. [{ member, site, plan }] */
   async function due() {
     const t = await at(); if (!t.now) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.now, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.entity_in AS member, l.intent_out AS plan, c.domain AS site', 'l.id', 100)).map(r => ({ member: N(r.member), plan: N(r.plan), site: N(r.site) })).filter(r => !going.has(r.plan));
+    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.now, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.entity_in AS member, l.intent_out AS plan, c.entity_domain AS site', 'l.id', 100)).map(r => ({ member: N(r.member), plan: N(r.plan), site: N(r.site) })).filter(r => !going.has(r.plan));
   }
   /* What the commands of an intent ask of an answer, where a job is in play. What is said to a plan nobody has said yes to asks for a plan again, whatever it references; and a step, or
      the answer once every step is done, is no plan. `asked`: what the intent asks (apps/7661794.js); `command`: gives @AIJob as a command */

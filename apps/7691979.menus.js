@@ -2,14 +2,12 @@
 // What they are called, how they look and their order are Mench's (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  CheckoutsShow: { '': 'CheckoutsShowEveryCheckout', look: 'CheckoutsShowNeedsALook', task: 'CheckoutsShowWithATask', none: 'CheckoutsShowNoTask',
-    notemplate: 'CheckoutsShowNoTemplate' },
+  CheckoutsShow: { _: 'names', '': 'CheckoutsShowEveryCheckout', look: 'CheckoutsShowNeedsALook', task: 'CheckoutsShowWithATask', none: 'CheckoutsShowNoTask',
+    notemplate: 'CheckoutsShowNoTemplate', cancelled: 'CheckoutsShowCancelled' },
   CheckoutStates: { _: 'names tips', linked: 'CheckoutStatesLinked', byhand: 'CheckoutStatesMadeByHand', done: 'CheckoutStatesDone', extended: 'CheckoutStatesExtended',
     extendedopen: 'CheckoutStatesExtendedTaskOpen', later: 'CheckoutStatesNotYet', notemplate: 'CheckoutStatesNoTemplate', past: 'CheckoutStatesAlreadyPast',
     hidden: 'CheckoutStatesPrivateTask', missing: 'CheckoutStatesMissing', twice: 'CheckoutStatesTwoTasks', otherday: 'CheckoutStatesAnotherDay', elsewhere: 'CheckoutStatesAnotherListing',
     dropped: 'CheckoutStatesTaskCancelled' },
-  CheckoutColumns: { out: 'CheckoutColumnsCheckout', listing: 'Listings', booking: 'CheckoutColumnsReservation', task: 'CheckoutColumnsCleaningTask',
-    state: 'CheckoutColumnsHowItStands' },
-  ChangedTaskColumns: { out: 'ChangedTaskColumnsCheckout', listing: 'Listings', booking: 'ChangedTaskColumnsReservation', task: 'ChangedTaskColumnsCleaningTask',
-    what: 'ChangedTaskColumnsWhatHappened' },
+  // the columns before the days, in the order they stand in there, and the one after them
+  CheckoutColumns: { _: 'names', listing: 'Listings', intents: 'CheckoutColumnsIntents', entities: 'CheckoutColumnsEntities', task: 'tasks' },
 };

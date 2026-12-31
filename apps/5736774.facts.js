@@ -31,8 +31,8 @@ async function of(q, id) {
   const list = await fields(q), place = new Map(list.map((f, i) => [f.id, i]));
   const [said, up] = await Promise.all([
     list.length ? mench.links(q, { entity_out: id, entity_in: [...place.keys()], type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
-    q(`WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.links l WHERE l.entity_out = up.id AND l.type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})
-      SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
+    q(`WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.entity_out = up.id AND l.type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})
+      SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
   const named = [...new Set(said.flatMap(s => [...String(s.value).matchAll(/@(\d+)/g)].map(m => N(m[1]))))], by = new Map((named.length ? await mench.entities(q, { id: named }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
   return { where: up.slice(-SHOWN).map(u => ({ handle: u.handle, name: u.name, cover: u.cover })),
     facts: said.map(s => ({ f: list[place.get(N(s.entity_in)) ?? 0], at: place.get(N(s.entity_in)) ?? 0, value: String(s.value) })).sort((a, b) => a.at - b.at)
@@ -48,6 +48,6 @@ async function told(q, id) {
 /** @param {Mench.Query} q @param {string} u */
 async function rank(q, u) {
   const kinds = await made('the kinds of what everybody knows', async () => { const at = await idsOf(q, ['Encyclopedia']); return at.encyclopedia ? (await mench.links(q, { entity_in: N(at.encyclopedia), type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l'))).map(r => N(r.id)) : []; });
-  return kinds.length ? `(SELECT min(r.num) FROM mench.links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${kinds.join(',')}}'::bigint[]) AND r.type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
+  return kinds.length ? `(SELECT min(r.num) FROM mench.active_links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${kinds.join(',')}}'::bigint[]) AND r.type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
 }
 module.exports = { fields, of, told, rank };

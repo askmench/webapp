@@ -22,7 +22,7 @@ module.exports = ({ q, pool, pub, born, changed = () => {}, log = () => {} }) =>
     for (const x of asked) {
       if (!/^[A-Za-z0-9]{1,55}$/.test(x.h) || !x.text) { left.push([x.h, 'form']); continue; }
       const parsed = await pub.parse(run, x.text), none = parsed.refs.filter(r => r.creates || !r.node).map(r => r.sign + r.name); if (none.length || /(^|\n)@[A-Za-z]/.test(parsed.lines.filter(l => !l.segs.some(s => s.ref)).map(l => l.raw).join('\n'))) { left.push([x.h, 'names', none]); continue; }
-      const [p] = await mench.intents(run, { with: { c: 'version' }, named: x.h, given: { mention: MENTION, law } }, `p.id, p.body, p.creator, c.creator AS hand, EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = :mention AND l.entity_in = :law) AS its`);
+      const [p] = await mench.intents(run, { with: { c: 'version' }, named: x.h, given: { mention: MENTION, law } }, `p.id, p.body, p.creator, c.entity_creator AS hand, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.type = :mention AND l.entity_in = :law) AS its`);
       if (!p) { await pub.writeOne(run, { site, me: self, text: x.text, hashtag: x.h, language: 'en', trusted: true }); done.made++; continue; }
       if (!p.its || N(p.creator) !== N(site.id)) { left.push([x.h, 'taken']); continue; } if (String(p.body) === Mench.canonical(parsed, s => s.node.id)) { done.there++; continue; }
       if (N(p.hand) !== N(site.id)) { left.push([x.h, 'hand']); continue; } await pub.writeOne(run, { site, me: self, text: x.text, hashtag: x.h, edit: N(p.id), language: 'en', trusted: true }); done.changed++;

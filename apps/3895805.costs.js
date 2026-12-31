@@ -27,9 +27,9 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const of = h => rows.find(x => N(x.id) === ids[h]) || null;
     const f = { costs: [] }; for (const k of Object.keys(FIELD)) f[k] = of(FIELD[k]);
     // every cost entity, with its currency: an entity under @AIUsage that a currency lists as well
-    if (f.app) f.costs = (await q(`SELECT u.id, u.handle, u.name, c.id AS cid, c.handle AS chandle, c.name AS cname, coalesce(c.cover, '') AS ccover FROM mench.links a JOIN mench.entities u ON u.id = a.entity_out
-        JOIN mench.links b ON b.entity_out = u.id AND b.type = $2 AND b.intent_in IS NULL AND b.intent_out IS NULL JOIN mench.entities c ON c.id = b.entity_in
-        JOIN mench.links pc ON pc.entity_out = c.id AND pc.entity_in = $3 AND pc.type = $2 AND pc.intent_in IS NULL AND pc.intent_out IS NULL
+    if (f.app) f.costs = (await q(`SELECT u.id, u.handle, u.name, c.id AS cid, c.handle AS chandle, c.name AS cname, coalesce(c.cover, '') AS ccover FROM mench.active_links a JOIN mench.active_entities u ON u.id = a.entity_out
+        JOIN mench.active_links b ON b.entity_out = u.id AND b.type = $2 AND b.intent_in IS NULL AND b.intent_out IS NULL JOIN mench.active_entities c ON c.id = b.entity_in
+        JOIN mench.active_links pc ON pc.entity_out = c.id AND pc.entity_in = $3 AND pc.type = $2 AND pc.intent_in IS NULL AND pc.intent_out IS NULL
         WHERE a.entity_in = $1 AND a.type = $2 AND a.intent_in IS NULL AND a.intent_out IS NULL ORDER BY ${listOrder.UNDER('a')}`, [f.app.id, INCLUDE, CURRENCIES]))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, currency: { id: N(r.cid), handle: r.chandle, name: r.cname, cover: r.ccover } }));
     return f;
@@ -47,7 +47,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const tokenLists = [f.inPrice, f.outPrice, f.cachedPrice, f.writePrice].filter(Boolean).map(x => N(x.id));
     if (p.input === undefined || p.output === undefined) { from.splice(0, from.length, ...from.filter(id => !tokenLists.includes(id))); delete p.input; delete p.output; delete p.cached; delete p.wrote; }      // tokens are priced both ways or not at all, and the cache's prices only beside them
     if (!from.length) return null;
-    const cur = await q(`SELECT l.entity_out AS list, l.entity_in AS currency FROM mench.links l JOIN mench.links pc ON pc.entity_out = l.entity_in AND pc.entity_in = $2 AND pc.type = $3 AND pc.intent_in IS NULL AND pc.intent_out IS NULL
+    const cur = await q(`SELECT l.entity_out AS list, l.entity_in AS currency FROM mench.active_links l JOIN mench.active_links pc ON pc.entity_out = l.entity_in AND pc.entity_in = $2 AND pc.type = $3 AND pc.intent_in IS NULL AND pc.intent_out IS NULL
       WHERE l.entity_out = ANY($1) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [from, CURRENCIES, INCLUDE]);
     const sets = from.map(id => cur.filter(c => N(c.list) === id).map(c => N(c.currency))), both = sets[0].filter(c => sets.every(x => x.includes(c)));
     return both.length === 1 ? { ...p, currency: both[0] } : null;      // priced in one known currency, or not costed at all
@@ -60,13 +60,13 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, cached: 0, images: 0, seconds: 0, took: 0, timed: 0, priced: 0, cost: {} });
     if (!f.input || !f.output) return { ok: true, apps: [], months: [], days: [], total: zero(), currencies: [] };
-    const rows = await q(`WITH versions AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out AND ${BORN('v')} LIKE '%versions'
-          JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
+    const rows = await q(`WITH versions AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out AND ${BORN('v')} LIKE '%versions'
+          JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
           WHERE lv.entity_in = ANY($5) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL)
       SELECT a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, to_char((c.time AT TIME ZONE $6)::date, 'YYYY-MM-DD') AS day, l.entity_in AS field, count(*)::int AS n,
         sum(CASE WHEN l.value ~ '^[0-9]+(\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
-      FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
-        JOIN mench.links l ON l.intent_in = a.id AND l.entity_in = ANY($3) AND l.entity_out IS NULL AND l.intent_out IS NULL
+      FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
+        JOIN mench.active_links l ON l.intent_in = a.id AND l.entity_in = ANY($3) AND l.entity_out IS NULL AND l.intent_out IS NULL
       WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions)
         AND ($7::timestamptz IS NULL OR c.time >= $7) AND ($8::timestamptz IS NULL OR c.time < $8)
       GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, PAYS(), [f.input.id, f.output.id, ...[f.image, f.video, f.cached, f.time].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id), range.tz || 'UTC', range.from || null, range.to || null]);
@@ -111,12 +111,12 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const f = await fields(), all = await apps(), B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer, 'context']);
     const empty = { answers: [], failed: [], models: [] };
     if (!f.input || !all.length) return empty;
-    const rows = await q(`WITH versions AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out AND ${BORN('v')} LIKE '%versions'
-          JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
+    const rows = await q(`WITH versions AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out AND ${BORN('v')} LIKE '%versions'
+          JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
           WHERE lv.entity_in = ANY($4) AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL)
       SELECT a.id, a.hashtag, a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, c.time,
-        (SELECT b.hashtag FROM mench.links r JOIN mench.intents b ON b.id = r.intent_out WHERE r.intent_in = a.id AND r.type = $7 AND r.entity_in IS NULL AND r.entity_out IS NULL ORDER BY r.id LIMIT 1) AS question
-      FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
+        (SELECT b.hashtag FROM mench.active_links r JOIN mench.active_intents b ON b.id = r.intent_out WHERE r.intent_in = a.id AND r.type = $7 AND r.entity_in IS NULL AND r.entity_out IS NULL ORDER BY r.id LIMIT 1) AS question
+      FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
       WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions)
         AND ($5::timestamptz IS NULL OR c.time >= $5) AND ($6::timestamptz IS NULL OR c.time < $6)
       ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, PAYS(), INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
@@ -146,7 +146,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   }
   // an intent whose answer was emailed to its asker (@AIAnswerNotifications): once for an intent, as far as this server remembers (the last 2,000)
   // is this the first answer an AI wrote this member to the intent? Read from Mench, so a restart between two answers sends no second email
-  const firstToStand = async (me, asked, answer) => !(await q(`SELECT 1 FROM mench.links r JOIN mench.links k ON k.intent_in = r.intent_in AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)
+  const firstToStand = async (me, asked, answer) => !(await q(`SELECT 1 FROM mench.active_links r JOIN mench.active_links k ON k.intent_in = r.intent_in AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)
     WHERE r.intent_out = $1 AND r.type = $4 AND r.entity_in IS NULL AND r.entity_out IS NULL AND r.intent_in < $2 LIMIT 1`, [N(asked), N(answer), me.id, REPLY, ASKS()])).length;
   // @AIShowCost: the handles, as they are today, of the entities an answer says what it took with (its counts and its costs),
   // for a member who chose not to be shown them on intents; nothing for everyone else
@@ -162,15 +162,15 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function split(me, range = {}) {
     const f = await fields(), all = await apps(), none = { billed: [], askers: [] };
     if (!me || !f.costs.length || !all.length) return none;
-    const rows = await q(`WITH makers AS (SELECT lu.entity_out AS id FROM mench.links lv JOIN mench.entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
-          JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
+    const rows = await q(`WITH makers AS (SELECT lu.entity_out AS id FROM mench.active_links lv JOIN mench.active_entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
+          JOIN mench.active_links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
           WHERE lv.entity_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL UNION SELECT unnest($5::bigint[])),
-        mine AS (SELECT DISTINCT a.id FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
+        mine AS (SELECT DISTINCT a.id FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
           WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM makers)
             AND ($6::timestamptz IS NULL OR c.time >= $6) AND ($7::timestamptz IS NULL OR c.time < $7))
       SELECT t.value AS kind, t.entity_in AS who, n.entity_in AS cost, count(DISTINCT m.id)::int AS answers, coalesce(sum(CASE WHEN n.value ~ '^[0-9]+([.][0-9]+)?$' THEN n.value::numeric ELSE 0 END), 0)::float8 AS total
-      FROM mine m JOIN mench.links t ON t.intent_in = m.id AND t.entity_out IS NULL AND t.intent_out IS NULL AND t.value = ANY($8) AND t.entity_in <> $1
-        LEFT JOIN mench.links n ON n.intent_in = m.id AND n.entity_in = ANY($3::bigint[]) AND n.entity_out IS NULL AND n.intent_out IS NULL
+      FROM mine m JOIN mench.active_links t ON t.intent_in = m.id AND t.entity_out IS NULL AND t.intent_out IS NULL AND t.value = ANY($8) AND t.entity_in <> $1
+        LEFT JOIN mench.active_links n ON n.intent_in = m.id AND n.entity_in = ANY($3::bigint[]) AND n.entity_out IS NULL AND n.intent_out IS NULL
       GROUP BY 1, 2, 3`, [me.id, PAYS(), f.costs.map(c => c.id), INCLUDE, all.map(a => a.id), range.from || null, range.to || null, SAID.all('billed', 'shared')]);
     if (!rows.length) return none;
     const entities = await mench.entities(q, { id: [...new Set(rows.map(r => N(r.who)))] }, `id, handle, name, coalesce(cover, '') AS cover`);
@@ -215,15 +215,15 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!list) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     if (!picking(me.id, HOUR.picks)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // an answer: an intent by a version of an AI app, that says it was written for this member (the line that names who asked)
-    const [a] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '').slice(0, 80), if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks)) AND EXISTS (SELECT 1 FROM mench.links lu JOIN mench.entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.links lv ON lv.entity_out = v.id AND lv.entity_in = ANY(:x::bigint[]) AND lv.type = :include AND lv.intent_in IS NULL AND lv.intent_out IS NULL WHERE lu.entity_out = p.creator AND lu.type = :include AND lu.intent_in IS NULL AND lu.intent_out IS NULL)`, given: { me: me.id, asks: ASKS(), x: (await apps()).map(x => x.id), include: INCLUDE } }, 'p.id, p.hashtag');
+    const [a] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '').slice(0, 80), if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks)) AND EXISTS (SELECT 1 FROM mench.active_links lu JOIN mench.active_entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.entity_in = ANY(:x::bigint[]) AND lv.type = :include AND lv.intent_in IS NULL AND lv.intent_out IS NULL WHERE lu.entity_out = p.creator AND lu.type = :include AND lu.intent_in IS NULL AND lu.intent_out IS NULL)`, given: { me: me.id, asks: ASKS(), x: (await apps()).map(x => x.id), include: INCLUDE } }, 'p.id, p.hashtag');
     if (!a) throw new Say(Sx('SayOnlyTheMemberAnAnswerWasWrittenForPicksItAsT8x20', "Only the {member} an answer was written for picks it as the best"));
     return write(async run => {
       const has = await mench.links(run, { type: LISTED, entity_out: list, entity_in: me.id, intent_out: a.id, intent_in: mench.NONE }, 'l.id');
       pickedAll.at = 0;
       if (has.length) { for (const l of has) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); return { ok: true, intent: a.hashtag, on: false }; }
       // the other answers to the same question that this member picked before: let go, so each question has one
-      const others = await run(`SELECT b.id FROM mench.links b JOIN mench.links r1 ON r1.intent_in = b.intent_out AND r1.type = $4 AND r1.entity_in IS NULL AND r1.entity_out IS NULL
-          JOIN mench.links r0 ON r0.intent_in = $3 AND r0.type = $4 AND r0.intent_out = r1.intent_out AND r0.entity_in IS NULL AND r0.entity_out IS NULL
+      const others = await run(`SELECT b.id FROM mench.active_links b JOIN mench.active_links r1 ON r1.intent_in = b.intent_out AND r1.type = $4 AND r1.entity_in IS NULL AND r1.entity_out IS NULL
+          JOIN mench.active_links r0 ON r0.intent_in = $3 AND r0.type = $4 AND r0.intent_out = r1.intent_out AND r0.entity_in IS NULL AND r0.entity_out IS NULL
         WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND b.intent_out <> $3`, [list, me.id, a.id, REPLY]);
       for (const l of others) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: a.id });
@@ -241,8 +241,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const B = harness.BORN, at = await idsOf(q, [...harness.CHOSEN, ...Object.keys(harness.TWINS), B.lead]), ids = Object.values(at).filter(id => id !== at[B.lead]);
     // the AI app chosen to go first in a ranking (@AIOrchestrator): this entity is placed under one of the field's choices (the
     // newest, should there be two), and that choice is placed under its AI app (server.js, leadChoices)
-    const [lead] = at[B.lead] ? await q(`SELECT a.entity_in AS app FROM mench.links l JOIN mench.links o ON o.entity_in = $2 AND o.entity_out = l.entity_in AND o.type = ANY($3) AND o.intent_in IS NULL AND o.intent_out IS NULL
-        JOIN mench.links a ON a.entity_out = l.entity_in AND a.entity_in = ANY($4::bigint[]) AND a.type = ANY($3) AND a.intent_in IS NULL AND a.intent_out IS NULL
+    const [lead] = at[B.lead] ? await q(`SELECT a.entity_in AS app FROM mench.active_links l JOIN mench.active_links o ON o.entity_in = $2 AND o.entity_out = l.entity_in AND o.type = ANY($3) AND o.intent_in IS NULL AND o.intent_out IS NULL
+        JOIN mench.active_links a ON a.entity_out = l.entity_in AND a.entity_in = ANY($4::bigint[]) AND a.type = ANY($3) AND a.intent_in IS NULL AND a.intent_out IS NULL
       WHERE l.entity_out = $1 AND l.type = ANY($3) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [me.id, at[B.lead], PLACED, (await apps()).filter(x => x.service).map(x => x.id)]) : [];
     const rows = ids.length ? await mench.links(q, { entity_out: me.id, entity_in: ids, type: PLACED, alone: true }, 'l.entity_in, l.value', 'l.id') : [];
     return harness.settings(at, rows, intent && ids.length ? await refsIn(intent, ids) : [], { lead: lead ? N(lead.app) : null, byKey: !!me.viaKey });
@@ -268,12 +268,12 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, all = await apps();
     let v = { day: 0, week: 0, month: 0 };
     if (usd && all.length) {
-      const [r] = await q(`WITH makers AS (SELECT lu.entity_out AS id FROM mench.links lv JOIN mench.entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
-            JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
+      const [r] = await q(`WITH makers AS (SELECT lu.entity_out AS id FROM mench.active_links lv JOIN mench.active_entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
+            JOIN mench.active_links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
             WHERE lv.entity_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL UNION SELECT unnest($5::bigint[]))
         SELECT coalesce(sum(CASE WHEN c.time >= now() - interval '24 hours' THEN n.v ELSE 0 END), 0)::float8 AS day, coalesce(sum(CASE WHEN c.time >= now() - interval '7 days' THEN n.v ELSE 0 END), 0)::float8 AS week, coalesce(sum(n.v), 0)::float8 AS month
-        FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
-          JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.intent_in = a.id AND l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL) n ON true
+        FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
+          JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.active_links l WHERE l.intent_in = a.id AND l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL) n ON true
         WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)`, [me.id, kinds || PAYS(), usd.id, INCLUDE, all.map(a => a.id)]);
       v = { day: N(r.day), week: N(r.week), month: N(r.month) };
       if (!kinds) for (const x of await nothingBy(me, { from: new Date(Date.now() - 30 * 86400000) })) { const c = x.took.cost || 0, ago = Date.now() - x.at; v.month += c; if (ago < 7 * 86400000) v.week += c; if (ago < 86400000) v.day += c; }
@@ -320,12 +320,12 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const had = eachPaid.get(me.id); if (had && Date.now() - had.at < 20000) return had.v;
     const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, all = await apps(), v = { apps: new Map(), models: new Map() };
     if (usd && all.length) {
-      const rows = await q(`WITH makers AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.links lv JOIN mench.entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
-            JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
+      const rows = await q(`WITH makers AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.active_links lv JOIN mench.active_entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
+            JOIN mench.active_links lu ON lu.entity_in = x.id AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
             WHERE lv.entity_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL UNION SELECT a, a FROM unnest($5::bigint[]) a)
         SELECT a.creator AS model, (SELECT m.app FROM makers m WHERE m.id = a.creator ORDER BY m.app LIMIT 1) AS app, coalesce(sum(n.v), 0)::float8 AS v
-        FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
-          JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.intent_in = a.id AND l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL) n ON true
+        FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
+          JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.active_links l WHERE l.intent_in = a.id AND l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL) n ON true
         WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)
         GROUP BY a.creator`, [me.id, PAYS(), usd.id, INCLUDE, all.map(a => a.id)]);
       for (const r of rows) { const x = N(r.v) || 0; v.models.set(N(r.model), (v.models.get(N(r.model)) || 0) + x); if (r.app) v.apps.set(N(r.app), (v.apps.get(N(r.app)) || 0) + x); }
@@ -339,9 +339,9 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // What the answers written as an agent cost in the last 30 days, in US dollars, with what is in the air: whoever asked and whoever paid, or, of an agent everybody may ask, what one member paid
   async function paidAs(agentId, memberId = 0) {
     const f = await fields(), field = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, usd = field ? N(field.id) : 0; if (!usd) return 0;
-    const [r] = await q(`SELECT coalesce(sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END), 0)::float8 AS v FROM mench.links g JOIN mench.interactions c ON c.id = g.intent_in JOIN mench.links l ON l.intent_in = g.intent_in AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL
+    const [r] = await q(`SELECT coalesce(sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END), 0)::float8 AS v FROM mench.active_links g JOIN mench.interactions c ON c.id = g.intent_in JOIN mench.active_links l ON l.intent_in = g.intent_in AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL
       WHERE g.entity_in = $1 AND g.intent_in IS NOT NULL AND g.entity_out IS NULL AND g.intent_out IS NULL AND c.time >= now() - interval '30 days'
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = g.intent_in AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3) AND ($4 = 0 OR k.entity_in = $4))`, [N(agentId), usd, PAYS(), N(memberId)]);
+        AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = g.intent_in AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3) AND ($4 = 0 OR k.entity_in = $4))`, [N(agentId), usd, PAYS(), N(memberId)]);
     return (r ? N(r.v) || 0 : 0) + (flying.get(memberId ? N(agentId) + ':' + N(memberId) : N(agentId)) || 0);
   }
   // what is said where an agent's limit is reached, or ''
@@ -365,8 +365,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!u) throw new Say(Sx('SayNoSuchEntity', "No such {entity}"));
     const all = await apps(), app = all.find(a => a.id === N(u.id));
     let field = app ? t[B.appBudget] : 0;
-    if (!app) { const [v] = await q(`SELECT 1 FROM mench.links lv JOIN mench.entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
-        JOIN mench.links lu ON lu.entity_in = x.id AND lu.entity_out = $2 AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
+    if (!app) { const [v] = await q(`SELECT 1 FROM mench.active_links lv JOIN mench.active_entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
+        JOIN mench.active_links lu ON lu.entity_in = x.id AND lu.entity_out = $2 AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
       WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL LIMIT 1`, [all.map(a => a.id), u.id, INCLUDE]);
       if (v) field = t[B.modelBudget]; }
       if (!field) throw new Say(Sx('SayALimitIsSetOnAnAIModelOrOneOfItsVersions3okz', "A limit is set on {an AI model} or one of its {versions}"));
@@ -434,8 +434,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function picksOf(me, kind) {
     const list = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], none = { by: new Map(), kind: '' };
     if (!list) return none;
-    const rows = await q(`SELECT a.creator AS version, qp.hashtag FROM mench.links b JOIN mench.intents a ON a.id = b.intent_out JOIN mench.interactions c ON c.id = b.id
-        LEFT JOIN mench.links r ON r.intent_in = a.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL LEFT JOIN mench.intents qp ON qp.id = r.intent_out
+    const rows = await q(`SELECT a.creator AS version, qp.hashtag FROM mench.active_links b JOIN mench.active_intents a ON a.id = b.intent_out JOIN mench.interactions c ON c.id = b.id
+        LEFT JOIN mench.active_links r ON r.intent_in = a.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL LEFT JOIN mench.active_intents qp ON qp.id = r.intent_out
       WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND c.time >= now() - interval '180 days'`, [list, me.id, REPLY]);
     if (!rows.length) return none;
     const idOf = new Map();                                  // a version's entity → the candidate it is
@@ -447,7 +447,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // how many characters a model counts as one token, as Mench says for it or, where it says nothing, for its maker's models; null: four, as anywhere
   async function perToken(f, id) {
     if (!f.perToken || !id) return null;
-    const [r] = await mench.links(q, { entity_in: N(f.perToken.id), type: INCLUDE, alone: true, if: '(l.entity_out = :id OR l.entity_out IN (SELECT a.entity_in FROM mench.links v JOIN mench.links a ON a.entity_out = v.entity_in AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL WHERE v.entity_out = :id AND v.type = :include AND v.intent_in IS NULL AND v.intent_out IS NULL))', given: { id: N(id), include: INCLUDE } }, 'l.value', '(l.entity_out = :id) DESC, l.id DESC', 1), v = Number(r && r.value);
+    const [r] = await mench.links(q, { entity_in: N(f.perToken.id), type: INCLUDE, alone: true, if: '(l.entity_out = :id OR l.entity_out IN (SELECT a.entity_in FROM mench.active_links v JOIN mench.active_links a ON a.entity_out = v.entity_in AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL WHERE v.entity_out = :id AND v.type = :include AND v.intent_in IS NULL AND v.intent_out IS NULL))', given: { id: N(id), include: INCLUDE } }, 'l.value', '(l.entity_out = :id) DESC, l.id DESC', 1), v = Number(r && r.value);
     return v >= 1 && v <= 8 ? v : null;
   }
   return { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, paid, flying,

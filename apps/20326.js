@@ -7,7 +7,7 @@
 //                  are kept at Stripe, and its monthly invoice is charged to them
 //   What is read   onto Mench: the account itself (its name, country, currency and whether it can take charges),
 //                  as Guesty's account is; and, where its member lets it read them, the payments guests made through it,
-//                  for Reconciliation (apps/7930782.js): each charge that was taken, less what was given back, of the last
+//                  for Payout Monitor (apps/7930782.js): each charge that was taken, less what was given back, of the last
 //                  @DaysOfPaymentsRead days. Of who paid it keeps nothing but what tells one payer from another. Customers
 //                  and cards stay at Stripe and are asked for when wanted
 //   A card         is never seen here. It is entered on Stripe's own page (Checkout, in setup mode): Stripe keeps it and

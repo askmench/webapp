@@ -28,7 +28,7 @@ module.exports = ({ me, agent, agents, acts, acting, through, told, notebook, pa
     const got = await told(who, words), its = await acts.acting(me, acting.intent, { ...acting.how, among: await agents.usesOf(who, me), agent: await agents.armed(who, me), consult: null, within: through() });
     const asks = question({ role, words, entities: got.text, connections: '' }); let answer = null;
     for (;;) {
-      const said = its ? masks.out(its.said()) : ''; answer = await ask([rules, its && masks.out(its.rules)].filter(Boolean).join('\n\n'), [{ text: masks.out(asks), cache: !!its }, ...(said ? [{ text: said }] : [])], !!its);
+      answer = await ask([rules, its && masks.out(its.rules)].filter(Boolean).join('\n\n'), [{ text: masks.out(asks), cache: !!its }, ...(its ? its.turns(t => masks.out(t)) : [])], !!its);
       if (answer.used) used = plusUsed(used, answer.used); if (answer.error || !its) break;
       const wants = its.wants(answer.text); if (!wants) break; await its.round(masks.backIn(wants));
     }

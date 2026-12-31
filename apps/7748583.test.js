@@ -34,7 +34,7 @@ test('every key the page asks a menu of names for is a key of that menu, and a m
 
 // a stand-in for Mench: the entities it holds by the handle each was born with, and what the one read of the trees answers
 const world = ({ ids, rows = [], held = [] }) => { const asked = [], w = {};
-  const q = async (sql, args) => { asked.push(sql); if (/WITH RECURSIVE/.test(sql)) w.args = args; return /WITH RECURSIVE/.test(sql) ? rows : /FROM mench\.entities WHERE id = ANY/.test(sql) ? held.filter(r => args[0].includes(r.id)) : []; };
+  const q = async (sql, args) => { asked.push(sql); if (/WITH RECURSIVE/.test(sql)) w.args = args; return /WITH RECURSIVE/.test(sql) ? rows : /FROM mench\.active_entities WHERE id = ANY/.test(sql) ? held.filter(r => args[0].includes(r.id)) : []; };
   return { q, asked, get args() { return w.args; }, opt: { idsOf: async (run, handles) => Object.fromEntries(handles.filter(h => ids[h]).map(h => [h, ids[h]])), include: 4230, order: a => a + '.num' } }; };
 const R = (id, depth, pos, path, above, handle, name) => ({ id, depth, pos, path, above, handle, name, cover: 'far fa-star', about: 'About ' + name });
 

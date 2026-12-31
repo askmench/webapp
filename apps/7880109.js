@@ -25,12 +25,12 @@ const gzip = promisify(zlib.gzip), gunzip = promisify(zlib.gunzip), N = Number;
 
 const SIZE = 50000, HOUR = 3600000, GAP = 60, MARK = Buffer.from('MENCHCOPY1\n'), KEPT = require('../numbers')({ days: 'DaysACopyIsKept' });      // GAP: where so many days before those have no night, there is no older one
 // an interaction as a line: its time in microseconds, and its number (num) as text, since it can be longer than JavaScript counts
-const COLUMNS = ['id', 'time', 'domain', 'creator', 'app', 'type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
-const LINE = 'json_build_array(c.id, (extract(epoch FROM c.time) * 1000000)::bigint, c.domain, c.creator, c.app, c.type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num::text, c.replaces, c.value)::text';
+const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_app', 'entity_type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
+const LINE = 'json_build_array(c.id, (extract(epoch FROM c.time) * 1000000)::bigint, c.entity_domain, c.entity_creator, c.entity_app, c.entity_type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num::text, c.replaces, c.value)::text';
 const BLOCK = `WITH b AS (SELECT count(*) AS n, coalesce(string_agg(${LINE}, E'\\n' ORDER BY c.id), '') AS t FROM mench.interactions c WHERE c.id > $1 AND c.id <= $2), d AS (SELECT n, t, encode(sha256(convert_to(t, 'UTF8')), 'hex') AS sha FROM b)
   SELECT n, sha, CASE WHEN n > 0 AND sha IS DISTINCT FROM $3 THEN t END AS t FROM d`;
 // ...and back: the lines of a block as interactions, in one step ($1: a JSON list of them)
-const BACK = `INSERT INTO mench.interactions (id, time, domain, creator, app, type, entity_in, entity_out, intent_in, intent_out, num, replaces, value)
+const BACK = `INSERT INTO mench.interactions (id, time, entity_domain, entity_creator, entity_app, entity_type, entity_in, entity_out, intent_in, intent_out, num, replaces, value)
   SELECT (x->>0)::bigint, 'epoch'::timestamptz + (x->>1)::bigint * interval '1 microsecond', (x->>2)::bigint, (x->>3)::bigint, (x->>4)::bigint, (x->>5)::bigint, (x->>6)::bigint, (x->>7)::bigint, (x->>8)::bigint, (x->>9)::bigint, (x->>10)::bigint, (x->>11)::bigint, x->>12 FROM json_array_elements($1::json) x`;
 
 /** The night a moment belongs to: a day begins at ten in the morning, UTC, which is the small hours in Vancouver. @param {number} t */

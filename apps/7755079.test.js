@@ -28,8 +28,8 @@ const GROUPS = Object.entries(MENUS.EmojiGroups).filter(([k]) => k !== '_').map(
 function listed(held = [], ever = []) {
   const w = { links: held, ever: new Set([...ever, ...held.map(l => l.handle)].map(h => '@' + h.toLowerCase())), asked: [] };
   w.take = o => { for (const e of o.entities) { w.ever.add('@' + e.handle.toLowerCase()); const [at, num, edition] = e.under[0]; w.links.push({ at: GROUPS.find(g => g.h === at.toLowerCase()).id, num, edition, cover: e.cover, name: e.name, bio: e.bio, handle: e.handle }); } };
-  w.q = async (sql, args) => /LEFT JOIN mench\.entities u ON u\.id = c\.id/.test(sql) ? GROUPS.filter(g => args[0].includes('@' + g.h)).map(g => ({ born: g.h, id: g.id, live: true }))
-    : /SELECT DISTINCT/.test(sql) ? args[0].filter(h => w.ever.has(h)).map(h => ({ h })) : /FROM mench\.links l/.test(sql) ? [...w.links].sort((a, b) => a.at - b.at || a.num - b.num) : [];
+  w.q = async (sql, args) => /LEFT JOIN mench\.active_entities u ON u\.id = c\.id/.test(sql) ? GROUPS.filter(g => args[0].includes('@' + g.h)).map(g => ({ born: g.h, id: g.id, live: true }))
+    : /SELECT DISTINCT/.test(sql) ? args[0].filter(h => w.ever.has(h)).map(h => ({ h })) : /FROM mench\.active_links l/.test(sql) ? [...w.links].sort((a, b) => a.at - b.at || a.num - b.num) : [];
   w.fetch = async url => { w.asked.push(url); return { ok: !w.down, status: w.down || 200, text: async () => /emoji-test/.test(url) ? LONG : JSON.stringify(/derived/.test(url) ? { annotationsDerived: { annotations: { '🇨🇮': { default: ['flag'] } } } } : { annotations: { annotations: { '😀': { default: ['face', 'grin'] }, '☺': { default: ['relaxed'] }, '🫫': { default: ['breaking'] } } } }) }; };
   require('../born').forget(); world = w; writes.length = 0; return Object.assign(w, emojiOf({ q: w.q, pool: {}, fetch: w.fetch }));
 }

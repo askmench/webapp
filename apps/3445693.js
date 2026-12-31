@@ -9,7 +9,7 @@ const { may } = require('../rights'), { MARK } = require('./3541686.own');      
 
 // An interaction is live where it says how something stands today: the link it is, or what an entity or an intent says now, each a row of a cache. Every other one is archived,
 // as Stats counts it (33292.js): an earlier version, what was removed, the removal itself, and the emails and texts of the earlier platform
-const STANDS = ['links l WHERE l.id = c.id', 'entities u WHERE u.id = c.entity_in AND u.version = c.id', 'intents p WHERE p.id = c.intent_in AND p.version = c.id'].map(x => `EXISTS (SELECT 1 FROM mench.${x})`);
+const STANDS = ['active_links l WHERE l.id = c.id', 'active_entities u WHERE u.id = c.entity_in AND u.version = c.id', 'active_intents p WHERE p.id = c.intent_in AND p.version = c.id'].map(x => `EXISTS (SELECT 1 FROM mench.${x})`);
 const STATE = { live: '(' + STANDS.join(' OR ') + ')', archived: STANDS.map(x => 'NOT ' + x).join(' AND ') };
 
 module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, legend, limitedOf, loadSites,
@@ -60,15 +60,15 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     const args = [], put = v => '$' + args.push(v), where = [], on = {}, missing = [];
     const SLOTS = `num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
     // values no list shows (see hiddenValue), and the words of a limited intent and of its links: never matched, never shown here
-    const HIDDEN = (of = put(privates)) => `((c.type = ${Number(social.TYPE.follow)} AND coalesce(c.value, '') !~ '^@[0-9]+$') OR c.type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR ${MARK('c.value')} OR (c.type = ${LISTED} AND c.entity_out = ANY(${put(privates)}::bigint[])) OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
+    const HIDDEN = (of = put(privates)) => `((c.entity_type = ${Number(social.TYPE.follow)} AND coalesce(c.value, '') !~ '^@[0-9]+$') OR c.entity_type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR ${MARK('c.value')} OR (c.entity_type = ${LISTED} AND c.entity_out = ANY(${put(privates)}::bigint[])) OR EXISTS (SELECT 1 FROM mench.active_links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
 
     // 1. what was asked for
     const kinds = new Map(typeTree.kinds.map(k => [k.key, k])), kind = asked('kind');
     const SHAPE = { entity: `(c.entity_in IS NOT NULL AND c.entity_out IS NULL AND c.intent_in IS NULL AND c.intent_out IS NULL)`,
       intent: `(c.intent_in IS NOT NULL AND c.entity_in IS NULL AND c.entity_out IS NULL AND c.intent_out IS NULL)`, link: `${SLOTS} >= 2` };
     if (Object.hasOwn(SHAPE, kind)) { where.push(SHAPE[kind]); on.kind = kind; }
-    else if (kinds.has(kind)) { where.push(`${SLOTS} >= 2 AND c.type = ANY(${put(kinds.get(kind).types.map(t => t.id))})`); on.kind = kind; }
-    if (one.test(asked('type'))) { where.push(`c.type = ${put(asked('type'))}`); on.type = N(asked('type')); }
+    else if (kinds.has(kind)) { where.push(`${SLOTS} >= 2 AND c.entity_type = ANY(${put(kinds.get(kind).types.map(t => t.id))})`); on.kind = kind; }
+    if (one.test(asked('type'))) { where.push(`c.entity_type = ${put(asked('type'))}`); on.type = N(asked('type')); }
     // types left out. Each name is a type of interaction, or an entity Mench lists types under, which then stands for every one of them
     const outs = [...new Set(asked('not').split(',').map(s => s.trim().replace(/^@/, '').slice(0, 120)).filter(Boolean))].slice(0, 12);
     if (outs.length) {
@@ -81,7 +81,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
         for (const t of [id, ...held]) gone.add(String(t));
         on.not.push({ ref, id, name: u ? u.name || u.handle : ref, types: held.length || undefined });
       }
-      if (gone.size) where.push(`c.type <> ALL(${put([...gone])}::bigint[])`);
+      if (gone.size) where.push(`c.entity_type <> ALL(${put([...gone])}::bigint[])`);
     }
     // an entity is named by handle and an intent by hashtag; a number names one that was removed since, or the site 0 of the oldest interactions
     const find = async (v, sign) => {
@@ -92,8 +92,8 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     };
     // the app an interaction was written through: by its handle, or 0 for the interactions that name none (every interaction before then)
     const appField = await born.idOf(q, 'InteractionApp').catch(() => 0);
-    if (/^(0|none)$/i.test(asked('app'))) { where.push('c.app = 0'); on.app = '0'; }
-    for (const [key, sign, sql] of [...(!/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.app = ${x} AND c.app <> 0`]] : []), ['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.entity_in = ${x}`], ['down', '@', x => `c.entity_out = ${x}`],
+    if (/^(0|none)$/i.test(asked('app'))) { where.push('c.entity_app = 0'); on.app = '0'; }
+    for (const [key, sign, sql] of [...(!/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.entity_app = ${x} AND c.entity_app <> 0`]] : []), ['by', '@', x => `c.entity_creator = ${x}`], ['site', '@', x => `c.entity_domain = ${x}`], ['up', '@', x => `c.entity_in = ${x}`], ['down', '@', x => `c.entity_out = ${x}`],
       ['left', '#', x => `c.intent_in = ${x}`], ['right', '#', x => `c.intent_out = ${x}`], ['entity', '@', x => `(c.entity_in = ${x} OR c.entity_out = ${x})`], ['intent', '#', x => `(c.intent_in = ${x} OR c.intent_out = ${x})`]]) {
       const x = await find(asked(key), sign);
       if (x) { where.push(sql(put(x.id))); on[key] = x.name; }
@@ -113,9 +113,9 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     if (text.length >= 3) {                                 // a value this list does not show is never matched
       // Everything one entity or one intent ever said is looked through. Elsewhere words are found in what stands today, by the indexes of the caches
       const like = put('%' + text.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%'), one$ = ['entity', 'intent', 'up', 'down', 'left', 'right'].some(k => on[k] !== undefined), near = one$ ? '' : `to_tsquery('simple', ${put("'" + text.replace(/['\\\0]/g, ' ') + "':*")})`;
-      where.push(`c.value IS NOT NULL AND ${HIDDEN()} IS NOT TRUE AND lower(c.value) LIKE ${like}` + (one$ ? '' : ` AND c.id = ANY(ARRAY(SELECT l.id FROM mench.links l WHERE ${SAYS('l')} AND lower(l.value) LIKE ${like}
-        UNION ALL SELECT u.version FROM mench.entities u WHERE lower(u.handle) LIKE ${like} OR lower(coalesce(u.name, '')) LIKE ${like} OR to_tsvector('simple', coalesce(u.bio, '')) @@ ${near}
-        UNION ALL SELECT p.version FROM mench.intents p WHERE lower(p.hashtag) LIKE ${like} OR to_tsvector('simple', coalesce(p.body, '')) @@ ${near}))`));
+      where.push(`c.value IS NOT NULL AND ${HIDDEN()} IS NOT TRUE AND lower(c.value) LIKE ${like}` + (one$ ? '' : ` AND c.id = ANY(ARRAY(SELECT l.id FROM mench.active_links l WHERE ${SAYS('l')} AND lower(l.value) LIKE ${like}
+        UNION ALL SELECT u.version FROM mench.active_entities u WHERE lower(u.handle) LIKE ${like} OR lower(coalesce(u.name, '')) LIKE ${like} OR to_tsvector('simple', coalesce(u.bio, '')) @@ ${near}
+        UNION ALL SELECT p.version FROM mench.active_intents p WHERE lower(p.hashtag) LIKE ${like} OR to_tsvector('simple', coalesce(p.body, '')) @@ ${near}))`));
       on.q = text;
     }
     if (one.test(asked('id'))) { where.push(`c.id = ${put(asked('id'))}`); on.id = N(asked('id')); }
@@ -163,7 +163,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
       FROM mench.interactions c${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${ORDER} LIMIT ${PER + 1}`, args);
     const last = picked[PER - 1], more = picked.length > PER ? (order === 'new' || order === 'old' ? String(last.id) : (order === 'long' ? last.size : last.us) + '.' + last.id) : null;
     const whole = on.id !== undefined, CUT = whole ? 20000 : 1200;
-    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.replaces, c.app,
+    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_type AS type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.replaces, c.entity_app AS app,
         left(c.value, ${CUT + 1}) AS value, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
         b.id AS before, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS replaced_by${whole ? `,
         (SELECT min(n.id) FROM mench.interactions n WHERE n.id > c.id) AS next` : ''}

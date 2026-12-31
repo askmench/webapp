@@ -256,7 +256,9 @@ async function lookUp(who, root, key, model, system, parts, opts, include = '') 
 // maker: the app whose lines tell its models apart (by its id, or the handle it was born with), or '' for a service of any maker's models. tokens: what it calls the room of an answer.
 // draws, films: whether it is asked for pictures and videos here, bytes: that it hands a picture over as bytes only where asked to.
 // looks: how it looks things up: 'responses', as above, or the name of a tool of the same chat (OpenRouter's). shows: `include`, above
-const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = false, batches = false, draws = false, films = false, bytes: inBytes = false, edits = '', looks = '', shows = '' } = {}) => ({
+// turns: whether what each round of an answer's actions found is a message of its own (a part with `turn`). OpenAI keeps a question for half an hour and reads the next one from there, but only up to where a message ended: in one
+// message that grows, nothing of it is ever read again. Any other maker reads what stands the same from the beginning, however it is parted
+const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = false, batches = false, draws = false, films = false, bytes: inBytes = false, edits = '', looks = '', shows = '', turns = false } = {}) => ({
   who, video: false, url: true, draws, films, web: !!looks,
   mute: id => mute(maker, id),               // whether a model of this service plainly answers no intent
   // the model a key makes pictures or video with: Mench's list first (see drawModel)
@@ -366,8 +368,8 @@ const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = f
     } } } : {}),
   async ask(key, model, system, parts, opts = {}) {      // opts: what its member chose (harness.asking): most, the room for the answer in tokens; effort; ms, how long it is waited for. words: plain words come back, and no JSON. web: it may look things up, and what it is told of that
     const root = base(env, url), at = root + ' ' + model, may = !!(opts.web && looks && looksAt(at)); if (may && looks === 'responses') { const r = await lookUp(who, root, key, model, system, parts, opts, shows); if (r) { if (!r.error) looked(at, true); return r; } }
-    const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } }), asIs = [{ role: 'system', content: system }, { role: 'user', content }], tool = may && looks !== 'responses';
-    const body = { model, messages: tool ? [{ role: 'system', content: system + '\n\n' + opts.web }, asIs[1]] : asIs, ...(tool ? { tools: [{ type: looks }] } : {}), [tokens]: opts.most || ALLOWS.room, ...(opts.words ? {} : { response_format: { type: 'json_object' } }), ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
+    const from = turns ? parts.findIndex(p => p.turn) : -1, asked = (from < 0 ? [parts] : [parts.slice(0, from), ...parts.slice(from).map(p => [p])]).map(said => ({ role: 'user', content: said.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } }) }));
+    const asIs = [{ role: 'system', content: system }, ...asked], tool = may && looks !== 'responses', body = { model, messages: tool ? [{ role: 'system', content: system + '\n\n' + opts.web }, ...asked] : asIs, ...(tool ? { tools: [{ type: looks }] } : {}), [tokens]: opts.most || ALLOWS.room, ...(opts.words ? {} : { response_format: { type: 'json_object' } }), ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
     const send = () => call !== call0 ? call(base(env, url) + '/chat/completions', { method: 'POST', ms: opts.ms || ALLOWS.wait, headers: { authorization: 'Bearer ' + key }, body }) : askLong(base(env, url) + '/chat/completions', {      // (an address somebody typed is asked through its own guard, outbound.js)
       headers: { authorization: 'Bearer ' + key }, ms: opts.ms, shape: 'openai', hears: opts.hears, plain: body, body: { ...body, stream: true, stream_options: { include_usage: true } } });
     let r = await send();
@@ -444,7 +446,7 @@ const SERVICES = {
       const tools = () => [...(web ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: opts.searches || WEB.searches }, { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: opts.reads || WEB.reads, max_content_tokens: WEB.pageTokens, citations: { enabled: true } }] : []),
         ...(opts.code ? [{ type: 'code_execution_20250825', name: 'code_execution' }] : [])];
       // Where the same question is sent again within minutes (an answer that acts through a connection, round after
-      // round), the rules and the question are marked for Anthropic's cache: written once at a little more than the
+      // round), the rules, the question and what was found last are marked for Anthropic's cache: written once at a little more than the
       // input price, then read at a fraction of it. A question asked once is not marked, so it pays nothing more.
       if (opts.cache) parts.forEach((p, i) => { if (p.cache && content[i]) content[i].cache_control = { type: 'ephemeral' }; });
       const sys = () => { const rules = web ? system + '\n\n' + web : system; return opts.cache ? [{ type: 'text', text: rules, cache_control: { type: 'ephemeral' } }] : rules; };
@@ -484,7 +486,7 @@ const SERVICES = {
       return text.trim() ? { text, used: got, ...(short ? { short } : {}), ...(looked ? { web: true, pages, opened: seen, raw: is.map(c => String(c.text || '')).join('') } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
-  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }) },      // @ChatGPT
+  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', turns: true, shows: 'web_search_call.action.sources' }) },      // @ChatGPT
   [ID.GROK]: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', ID.GROK, 'max_tokens', { draws: true, films: true, bytes: true, edits: 'one', looks: 'responses' }) },      // @Grok
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
   muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', 'muse', 'max_completion_tokens', { draws: true, edits: 'file', looks: 'responses' }) },

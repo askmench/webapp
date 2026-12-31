@@ -96,12 +96,12 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // Ids are numbers read from Mench just above; words the reader typed go in as parameters.
     const follow = (await followTypes(personal)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
     // each is a list read once (the people under an entity, the intents that reference it, the intents joined to an intent), not a look-up for every row
-    const under = x => `(SELECT m.entity_out FROM mench.links m WHERE m.entity_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL)`;
+    const under = x => `(SELECT m.entity_out FROM mench.active_links m WHERE m.entity_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL)`;
     const belongs = { u: x => x.sign === '@' ? `(u.id = ${x.id} OR u.id IN ${under(x.id)})`
-        : (personal || (mine && x.owner === mine) ? `u.id IN (SELECT v.entity_in FROM mench.links v WHERE v.intent_in = ${x.id} AND v.entity_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed an intent is its author's to know
-      p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ${x.id} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL))`
-        : `(p.id = ${x.id} OR p.id IN (SELECT j.intent_out FROM mench.links j WHERE j.intent_in = ${x.id} AND j.intent_out IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL)
-            OR p.id IN (SELECT j.intent_in FROM mench.links j WHERE j.intent_out = ${x.id} AND j.intent_in IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL))` };
+        : (personal || (mine && x.owner === mine) ? `u.id IN (SELECT v.entity_in FROM mench.active_links v WHERE v.intent_in = ${x.id} AND v.entity_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed an intent is its author's to know
+      p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.intent_in FROM mench.active_links r WHERE r.entity_in = ${x.id} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL))`
+        : `(p.id = ${x.id} OR p.id IN (SELECT j.intent_out FROM mench.active_links j WHERE j.intent_in = ${x.id} AND j.intent_out IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL)
+            OR p.id IN (SELECT j.intent_in FROM mench.active_links j WHERE j.intent_out = ${x.id} AND j.intent_in IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL))` };
     const hay = { u: `lower(u.handle || ' ' || coalesce(u.name, '') || ' ' || coalesce(u.bio, ''))`, p: `lower(p.hashtag || ' ' || coalesce(p.body, ''))` };
     const likeAny = x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%';
     const narrow = (k, at, loose = false) => {                // k: 'u' or 'p'; at: the number of the next free parameter; loose: found by a value, which holds the quoted words itself
@@ -116,19 +116,19 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     };
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
-    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.intents c WHERE c.creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is, the smaller the better)
+    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.active_intents c WHERE c.creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is, the smaller the better)
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
     // (nobody the reader blocked or who blocked them, but by their whole handle; and nothing written by whom they muted or blocked)
     const unmet = await social.unmet(me, 'u', raw), unheard = await social.unheard(me), brought = BROUGHT(await born.idOf(q, 'Skill'));
     const entities = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
-      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.entities u WHERE (${where})${n.sql}${quietEntities('u', raw, me)}${unmet} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
+      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.active_entities u WHERE (${where})${n.sql}${quietEntities('u', raw, me)}${unmet} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
       if (rows.length >= L) capped.u = true;
       return rows; };
     const intents = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
       const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body', me)}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2', mine)}) AS may
-      FROM (SELECT p.id, ${tier} AS tier, ${brought} AS brought FROM mench.intents p WHERE (${where})${n.sql}${unheard} ORDER BY brought, ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
+      FROM (SELECT p.id, ${tier} AS tier, ${brought} AS brought FROM mench.active_intents p WHERE (${where})${n.sql}${unheard} ORDER BY brought, ${order} LIMIT ${L}) x JOIN mench.active_intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
       if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };
     if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
@@ -187,7 +187,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.entities.length + out.intents.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.entities u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietEntities('u', raw, me)}${unmet}
+          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.active_entities u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietEntities('u', raw, me)}${unmet}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
           noP ? [] : intents(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.entities.length + out.intents.length === 0;
@@ -252,7 +252,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   const DOC = text => `to_tsvector('simple', ${text})`;
   const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // trgm: the schema the pg_trgm extension lives in
   // The values on links. Every word of three letters or more must be in one value, read through the index on the words inside
-  // values (links_value_like, db/schema.sql: every link that stands, but for long numbers and moments). Which values a
+  // values (active_links_value_like, db/schema.sql: every link that stands, but for long numbers and moments). Which values a
   // reader may find is said just below. A value finds the intent it is on, or else the entity it was written to (a listing by its
   // nickname, say); an intent is shown only to whoever may open it (search's own check). Who finds what by a value:
   //   - a value any list shows: everyone, as before;
@@ -279,7 +279,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const MAY = `l.type <> $1 AND NOT ${MARK('l.value')} AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
           AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
             OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[]) OR ($8::bigint > 0 AND l.creator = $8)))
-            OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;
+            OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.active_entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;
     const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, all, mine];
     const SHOWN = `l.entity_in, l.entity_out, l.intent_in, l.intent_out, coalesce(l.entity_in = ANY($3::bigint[]), false) AS imported, coalesce(l.entity_in = ANY($6::bigint[]), false) AS contact`;
     // Mench's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
@@ -296,11 +296,11 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     try {
       await client.query('BEGIN');
       await client.query('SET LOCAL statement_timeout = 2500');      // a word in a great many values: the other passes answer without it
-      const { rows } = !words.length ? { rows: [] } : await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.links l
+      const { rows } = !words.length ? { rows: [] } : await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.active_links l
         WHERE ${SAYS('l')} AND ${words.map((w, i) => `lower(l.value) LIKE $${i + 9}`).join(' AND ')}
           AND ${MAY}
         LIMIT 600`, [...args, ...words.map(w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%')]);
-      const byDigits = !phones.length ? [] : (await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.links l
+      const byDigits = !phones.length ? [] : (await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.active_links l
         WHERE l.entity_in = ANY($9::bigint[]) AND l.value IS NOT NULL AND regexp_replace(l.value, '\\D', '', 'g') LIKE $10 AND ${MAY} LIMIT 200`, [...args, phones, '%' + digits + '%'])).rows;
       await client.query('COMMIT');
       // a word is found where a word starts (or where letters turn to digits, VAN2903), not in the middle of a number or a key;
@@ -352,7 +352,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   }
   // what the database offers a search, asked once at a start: the text indexes, and an extension that finds names spelled nearly the same (db/schema.sql)
   async function searchReady() {
-    const [x] = await q(`SELECT to_regprocedure('mench.words(text)') IS NOT NULL AND to_regclass('mench.intents_text_search') IS NOT NULL AS words, to_regclass('mench.entities_name_like') IS NOT NULL AS near, to_regclass('mench.links_value_like') IS NOT NULL AS vals,
+    const [x] = await q(`SELECT to_regprocedure('mench.words(text)') IS NOT NULL AND to_regclass('mench.active_intents_text_search') IS NOT NULL AS words, to_regclass('mench.active_entities_name_like') IS NOT NULL AS near, to_regclass('mench.active_links_value_like') IS NOT NULL AS vals,
       (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm') AS at`);
     Object.assign(searching, { ready: x.words, trgm: x.at || '', fuzzy: !!x.at && x.near, values: !!x.at && x.vals });
   }

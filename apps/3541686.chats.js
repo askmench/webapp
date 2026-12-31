@@ -6,7 +6,7 @@ const born = require('../born'), mail = require('./7817864'), pub = require('../
 const Sx = require('../say');
 const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat', goesOn: ['HoursATalkGoesOn', 3600000] }), N = Number;
 
-module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
+module.exports = ({ after, CARD, GRANTED, greet = null, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
   // Direct and group messages. A message is an intent limited with ;@ (Includes Any) to the members of its chat, its author among
   // them, and to nobody else: no other limit on it. A chat is every such intent that names the same members, in the order they were
@@ -19,19 +19,19 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   // `among`: a question whose answers are the only intents asked about, so that not every message of a member is gathered to tell which of a few are one
   async function messageSql(me, among = '') {
     const versions = await aiVersionIds();
-    return { sql: `WITH mine AS (SELECT DISTINCT intent_in AS id FROM mench.links WHERE type = ${NAMED} AND entity_in = $1 AND intent_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL${among ? ` AND intent_in IN (${among})` : ''}),
+    return { sql: `WITH mine AS (SELECT DISTINCT intent_in AS id FROM mench.active_links WHERE type = ${NAMED} AND entity_in = $1 AND intent_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL${among ? ` AND intent_in IN (${among})` : ''}),
       ${SETS('mine')}, ${MSGS}`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
   }
   // whom each of these intents (`from`, a list of `id`) is limited to with ;@: the people of its chat, and the space whose runners read it beside them; then the messages among them
-  const SETS = from => { const p = spaces.held(), runs = N(p.ids.onlywhorunstheteam) || 0, beside = `x.entity_in = ANY('{${[...p.byId.keys()].join(',')}}'::bigint[]) AND EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = m.id AND r.entity_in = ${runs} AND r.entity_out IS NULL AND r.intent_out IS NULL)`;
-    return `sets AS (SELECT m.id, array_agg(DISTINCT x.entity_in ORDER BY x.entity_in) FILTER (WHERE NOT (${beside})) AS who, (array_agg(x.entity_in ORDER BY x.id) FILTER (WHERE ${beside}))[1] AS under FROM ${from} m JOIN mench.links x ON x.intent_in = m.id AND x.type = ${NAMED} AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL GROUP BY m.id)`; };
-  const MSGS = `msgs AS (SELECT s.id, s.who, s.under FROM sets s JOIN mench.intents p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
-        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = s.id AND o.type = ANY($3::bigint[])) AND NOT ${CHOICE('p')})`;
+  const SETS = from => { const p = spaces.held(), runs = N(p.ids.onlywhorunstheteam) || 0, beside = `x.entity_in = ANY('{${[...p.byId.keys()].join(',')}}'::bigint[]) AND EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = m.id AND r.entity_in = ${runs} AND r.entity_out IS NULL AND r.intent_out IS NULL)`;
+    return `sets AS (SELECT m.id, array_agg(DISTINCT x.entity_in ORDER BY x.entity_in) FILTER (WHERE NOT (${beside})) AS who, (array_agg(x.entity_in ORDER BY x.id) FILTER (WHERE ${beside}))[1] AS under FROM ${from} m JOIN mench.active_links x ON x.intent_in = m.id AND x.type = ${NAMED} AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL GROUP BY m.id)`; };
+  const MSGS = `msgs AS (SELECT s.id, s.who, s.under FROM sets s JOIN mench.active_intents p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = s.id AND o.type = ANY($3::bigint[])) AND NOT ${CHOICE('p')})`;
   /* What two people, or a few, of these spaces wrote to each other for whoever runs one of them to read too (`places`: spaces the member runs): the messages, as `messageSql` gives
      them, that the member is not in */
   async function besideSql(me, places) {
     const runs = N(spaces.held().ids.onlywhorunstheteam) || 0;
-    return { sql: `WITH theirs AS (SELECT DISTINCT r.intent_in AS id FROM mench.links r JOIN mench.links l ON l.intent_in = r.intent_in AND l.type = ${NAMED} AND l.entity_in = ANY($4::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL WHERE r.entity_in = ${runs} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL),
+    return { sql: `WITH theirs AS (SELECT DISTINCT r.intent_in AS id FROM mench.active_links r JOIN mench.active_links l ON l.intent_in = r.intent_in AND l.type = ${NAMED} AND l.entity_in = ANY($4::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL WHERE r.entity_in = ${runs} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL),
       ${SETS('theirs')}, ${MSGS}`, args: [me.id, await aiVersionIds(), LIMITS.filter(t => t !== NAMED), places], if: `under = ANY($4::bigint[]) AND NOT ($1::bigint = ANY(who))` };
   }
   async function messageEntities(ids) {
@@ -42,7 +42,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     if (!me) return null;
     const m = await api.messageSql(me);
     const chats = await q(`${m.sql} SELECT s.who, max(s.id) AS last, count(*)::int AS n, bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
-      FROM msgs s JOIN mench.intents p ON p.id = s.id GROUP BY s.who ORDER BY max(s.id) DESC LIMIT 200`, m.args);
+      FROM msgs s JOIN mench.active_intents p ON p.id = s.id GROUP BY s.who ORDER BY max(s.id) DESC LIMIT 200`, m.args);
     // a request: a chat someone the member does not follow began, that the member has not answered and whose starter
     // they have not accepted. It waits apart from the rest until they accept, answer, or follow.
     const welcome = await api.welcomeFrom(me);
@@ -71,30 +71,32 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   // which references @PartialAccess or @FullAccess. Both are written in their writer's name. As a condition on `p`, the intent's number
   async function asksNothing(p) {
     const skill = N(await born.idOf(q, 'Skill').catch(() => 0)) || 0, guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
-    return `(${p} = ANY('{${skills.all().join(',')}}'::bigint[]) OR EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = ${p} AND (g.entity_in = ANY('{${guides.join(',')}}'::bigint[]) OR (g.entity_in = ${skill} AND coalesce(g.value, '') = '')) AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
+    return `(${p} = ANY('{${skills.all().join(',')}}'::bigint[]) OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = ${p} AND (g.entity_in = ANY('{${guides.join(',')}}'::bigint[]) OR (g.entity_in = ${skill} AND coalesce(g.value, '') = '')) AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
   }
   // Two intents of which one answers the other: `one`, each with what it answers ('in') or what answers it ('out'), called `other`. Looked up intent by intent (OFFSET 0): left to itself the database takes the replies on Mench for
   // a tenth of what they are, and reads them all
-  const ANSWERED = (one, way, other) => `mench.intents ${one} CROSS JOIN LATERAL (SELECT k.${way === 'in' ? 'intent_out' : 'intent_in'} AS id FROM mench.links k WHERE k.intent_${way} = ${one}.id AND k.type = ANY($3::bigint[]) AND k.entity_in IS NULL OFFSET 0) l JOIN mench.intents ${other} ON ${other}.id = l.id`;
+  const ANSWERED = (one, way, other) => `mench.active_intents ${one} CROSS JOIN LATERAL (SELECT k.${way === 'in' ? 'intent_out' : 'intent_in'} AS id FROM mench.active_links k WHERE k.intent_${way} = ${one}.id AND k.type = ANY($3::bigint[]) AND k.entity_in IS NULL OFFSET 0) l JOIN mench.active_intents ${other} ON ${other}.id = l.id`;
   // The intents of a member's talk with AI apps, with the AI entity each is to or from: what they asked (an intent of theirs that
   // references an app or a version, or answers an intent one wrote) and what was answered them. Read from the links, by
   // index, for every app at once. An intent that names another person with ;@ belongs to that chat instead; translations are not talk.
+  // What an agent said to them by itself is of that talk too: an intent the agent wrote ($6: the agents), kept to them (apps/7694826.greet.js).
   // `few`: the member wrote fewer intents than AI models did, so it goes by theirs; else by those of the models
   const aiPairsSql = few => `WITH asks AS (
-        SELECT l.intent_in AS id, l.entity_in AS who, NULL::bigint AS to_id FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in AND p.creator = $1
+        SELECT l.intent_in AS id, l.entity_in AS who, NULL::bigint AS to_id FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in AND p.creator = $1
           WHERE l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL
         UNION SELECT p.id, o.creator, o.id FROM ${few ? ANSWERED('p', 'in', 'o') : ANSWERED('o', 'out', 'p')} WHERE p.creator = $1 AND o.creator = ANY($2::bigint[])),
       answers AS (SELECT r.id, r.creator AS who, o.id AS to_id FROM ${few ? ANSWERED('o', 'out', 'r') : ANSWERED('r', 'in', 'o')} WHERE o.creator = $1 AND r.creator = ANY($2::bigint[])
-          AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = r.id AND t.entity_in = $5 AND t.entity_out IS NULL AND t.intent_out IS NULL)),
-      pairs AS (SELECT id, who, to_id, true AS mine FROM asks UNION SELECT id, who, to_id, false FROM answers)
-    SELECT x.id, x.who, x.to_id AS to, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])) OFFSET 0)`;
+          AND NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = r.id AND t.entity_in = $5 AND t.entity_out IS NULL AND t.intent_out IS NULL)),
+      pairs AS (SELECT id, who, to_id, true AS mine FROM asks UNION SELECT id, who, to_id, false FROM answers
+          UNION SELECT p.id, p.creator, NULL, false FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in AND p.creator = ANY($6::bigint[]) WHERE l.type = $4 AND l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL)
+    SELECT x.id, x.who, x.to_id AS to, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.active_links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])) OFFSET 0)`;
   /** { sets, byApp: Map(app → { ids: every intent of that talk, mine: the last they asked, theirs: the last it answered, first }) } */
   async function aiPairs(me) {
     const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
     for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
     if (!all.length) return { sets, byApp: new Map() };
-    const [n] = await q(`SELECT (SELECT count(*) FROM (SELECT 1 FROM mench.intents WHERE creator = $1 LIMIT 5000) m)::int AS mine, (SELECT count(*) FROM (SELECT 1 FROM mench.intents WHERE creator = ANY($2::bigint[]) LIMIT 5000) t)::int AS theirs`, [me.id, all]);
-    const rows = await q(api.aiPairsSql(!!n && n.mine <= n.theirs) + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0]);
+    const [n] = await q(`SELECT (SELECT count(*) FROM (SELECT 1 FROM mench.active_intents WHERE creator = $1 LIMIT 5000) m)::int AS mine, (SELECT count(*) FROM (SELECT 1 FROM mench.active_intents WHERE creator = ANY($2::bigint[]) LIMIT 5000) t)::int AS theirs`, [me.id, all]);
+    const rows = await q(api.aiPairsSql(!!n && n.mine <= n.theirs) + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0, sets.filter(s => s.agent).map(s => N(s.app.id))]);
     // in the order they were written, each stands with the maker it is to or from. What was asked through a route (`via`) stays with it: the answer a maker's model gave there, and what is said to that answer
     const byApp = new Map(), at = new Map();
     for (const r of rows.map(r => ({ ...r, id: Number(r.id), who: Number(r.who) })).sort((a, b) => a.id - b.id)) {
@@ -131,26 +133,28 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     // what each message answers: a +# line that names another message, shown above it as a quote
     const answers = new Map(), links = await mench.links(q, { intent_in: ids, type: T.reply, intent_out: mench.SOME, entity_in: mench.NONE }, 'l.intent_in, l.intent_out', 'l.intent_out');      // (of several, the last is the one it stands under)
     const here = new Map(cards.map(c => [String(c.id), c])), need = [...new Set(links.map(l => String(l.intent_out)).filter(id => !here.has(id)))];
-    for (const c of need.length ? await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', me.id)})`, [need, me.id, LIMITS])) : []) here.set(String(c.id), c);
+    for (const c of need.length ? await present(await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', me.id)})`, [need, me.id, LIMITS])) : []) here.set(String(c.id), c);
     for (const l of links) { const c = here.get(String(l.intent_out)); if (c && !c.closed) answers.set(String(l.intent_in), { hashtag: c.hashtag, by: c.author.handle, name: c.author.name || c.author.handle, text: messageText(c).replace(/^[+]#[A-Za-z0-9]+\s*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 140) || ((c.files || []).length ? Sx('SayAPhotoOrAVideo', "A photo or a video") : '') }); }
     const own = kind === 'ai' ? await ofItself() : null, as = own && ((await api.aiSets()).find(s => s.agent && N(s.app.id) === N(who[0])) || {}).app, said = new Map(own ? cards.filter(c => c.author.id !== me.id).map(c => [c.id, apart(own, c.text)]) : []);
-    const model = c => (as && c.author.id !== me.id ? [[c.author.handle, Sx('SayWrittenBy', "Written by"), c.author.name || c.author.handle]] : []);      // (what a model answered as an agent is the agent's, and how it was answered says which model that was)
+    const model = c => (as && c.author.id !== me.id && c.author.id !== N(as.id) ? [[c.author.handle, Sx('SayWrittenBy', "Written by"), c.author.name || c.author.handle]] : []);      // (what a model answered as an agent is the agent's, and how it was answered says which model that was)
     const runs = kind === 'ai' ? await loopsIn(cards.filter(c => c.author.id === me.id)) : new Map();
     const once = c => { const text = runs.has(c.id) ? runs.get(c.id).text : said.has(c.id) ? said.get(c.id).text : c.text; return kind === 'ai' ? unsaid(text, c.asked) : text; };      // (what it proposes has a card of its own under its words, and is not said twice)
     return cards.map(c => ({ id: Number(c.id), hashtag: c.hashtag, time: c.time, by: as && c.author.id !== me.id ? { ...c.author, ...as } : c.author, title: c.title, text: unmarked(once(c)), how: said.has(c.id) ? [...model(c), ...(said.get(c.id).how || []).filter(([h]) => !as || h.toLowerCase() !== as.handle.toLowerCase())] : undefined, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id || undefined, task: tasky.has(String(c.id)) || undefined,
-      reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)), runs: (runs.get(c.id) || {}).runs, asked: kind !== 'ai' || !c.asked ? undefined : as ? c.asked.map(a => ({ ...a, by: { handle: as.handle, name: as.name } })) : c.asked, public: open.get(String(c.id)) || undefined }));
+      reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)), runs: (runs.get(c.id) || {}).runs, asked: kind !== 'ai' || !c.asked ? undefined : as ? c.asked.map(a => ({ ...a, by: { handle: as.handle, name: as.name } })) : c.asked, found: kind === 'ai' ? c.found : undefined, public: open.get(String(c.id)) || undefined }));
   }
-  /** Did the member connect this AI model, with a key of their own? And of an agent: is there a model that answers as it for them? @param {any} me @param {number} app */
-  const connectedTo = async (me, app) => ((await api.aiSets()).some(s => s.agent && N(s.app.id) === N(app)) ? !!(await ai.agents.ready(me, app).catch(() => null)) : !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === Number(app)));
-  // What an agent is for, and what somebody could begin with, for the head of a conversation with it: { about, asks }
-  const agentSays = (me, id) => ai.agents.says(me, id).catch(() => null);
+  /** Who answers this member here. An AI model they connected with a key of their own: true. For an agent, whoever answers as it for them: { name, spaces }, where `spaces` says whose shared key it is. Nothing where nobody does @param {any} me @param {number} app */
+  const connectedTo = async (me, app) => ((await api.aiSets()).some(s => s.agent && N(s.app.id) === N(app)) ? ai.agents.ready(me, app).catch(() => null) : !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === Number(app)));
+  /** The agent this site chose, which welcomes whoever logs in there (apps/7694826.greet.js) and stands over everybody else one can write to. Null where it chose none @param {any} site */
+  const siteAgent = async site => (greet && site ? greet().on(site).catch(() => null) : null);
+  // What an agent is for, and what somebody could begin with, for a conversation with it: { about, asks }. On a site whose agent it is, what somebody like them could ask it first
+  const agentSays = async (site, me, id) => { const [says, first] = await Promise.all([ai.agents.says(me, id).catch(() => null), greet ? greet().asks(site, me, id).catch(() => []) : []]); return says && first.length ? { ...says, asks: first } : says; };
   // What is written to an agent within some hours of the last word there goes on from it: the hashtags of what the new one answers, so that it is told what was said (apps/7723776.conversation.js). The last word of
   // what the two said to each other comes first, and after it what loops brought since, each a talk of its own. None where it begins anew
   async function lastSaid(me, agent) {
     const x = (await api.aiPairs(me)).byApp.get(N(agent)); if (!x) return [];
-    const ran = a => `EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = ${a} AND w.entity_in = :loops AND w.entity_out IS NULL AND w.intent_out IS NULL AND coalesce(w.value, '') <> '')`;
+    const ran = a => `EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = ${a} AND w.entity_in = :loops AND w.entity_out IS NULL AND w.intent_out IS NULL AND coalesce(w.value, '') <> '')`;
     const rows = (await mench.intents(q, { with: { c: 'id' }, id: [...x.ids].sort((a, b) => b - a).slice(0, 40), if: 'c.time > now() - make_interval(secs => :secs)', given: { secs: Math.round(MAY.goesOn / 1000), loops: N(await born.idOf(q, 'loops')) || 0, answers: ANSWERS, me: me.id } },
-      `p.id, p.hashtag, p.creator = :me AS mine, (${ran('p.id')} OR EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.type = ANY(:answers) AND a.intent_out IS NOT NULL AND ${ran('a.intent_out')})) AS loop`)).sort((a, b) => N(b.id) - N(a.id));
+      `p.id, p.hashtag, p.creator = :me AS mine, (${ran('p.id')} OR EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.type = ANY(:answers) AND a.intent_out IS NOT NULL AND ${ran('a.intent_out')})) AS loop`)).sort((a, b) => N(b.id) - N(a.id));
     const talk = rows.find(r => !r.loop), since = rows.filter(r => r.loop && !r.mine && (!talk || N(r.id) > N(talk.id))).slice(0, 3).reverse(); return [...(talk ? [talk] : []), ...since].map(r => r.hashtag);
   }
   // a message: the words and files as typed, then a ;@ line for every member of the chat, the sender first. Published as
@@ -202,5 +206,5 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   const unmarked = text => { const { folk, own } = spaces.held().marks, lines = new Set([folk, own].filter(Boolean).map(l => l.toLowerCase())); return !lines.size ? String(text || '') : String(text || '').split('\n').filter(l => !lines.has(l.trim().toLowerCase())).join('\n'); };
   // The entities that stand for AI versions, whose answers in a chat belong to it
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
-  return { conversations, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, agentSays, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
+  return { conversations, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, agentSays, siteAgent, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

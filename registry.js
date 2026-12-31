@@ -12,9 +12,9 @@ const N = Number, low = h => String(h).toLowerCase();
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // an entity is read line by line, so no part of it may hold a line break
 // The handles of these that were ever written on Mench, whatever became of who held them: none is written again. With
 // `again`, one whose entity has left Mench is: a text of the site that is said again
-const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.interactions c${again ? ' JOIN mench.entities u ON u.id = c.entity_in' : ''} WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL`;
+const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.interactions c${again ? ' JOIN mench.active_entities u ON u.id = c.entity_in' : ''} WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.entity_type = ${ENTITY} AND c.entity_in IS NOT NULL`;
 // The placements of these that were ever made: the last time each was, and whether it stands now
-const EVER = `SELECT c.entity_in || ':' || c.entity_out AS k, max(c.id) AS last, bool_or(l.id IS NOT NULL) AS live FROM mench.interactions c LEFT JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND c.entity_in = ANY($2::bigint[]) AND c.entity_out = ANY($3::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL GROUP BY 1`;
+const EVER = `SELECT c.entity_in || ':' || c.entity_out AS k, max(c.id) AS last, bool_or(l.id IS NOT NULL) AS live FROM mench.interactions c LEFT JOIN mench.active_links l ON l.id = c.id WHERE c.entity_type = $1 AND c.entity_in = ANY($2::bigint[]) AND c.entity_out = ANY($3::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL GROUP BY 1`;
 
 /* entities   [{ handle, name, cover, bio, under: [[parent, place, value]], named }]: each written once, as `by` (the site itself where it names nobody), under those.
              `named`: the entity its name comes from (New: Intent), which it follows: a Follow whose value references @NamedAfter (listed.js)
@@ -49,8 +49,8 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   // sentence: where the new words stand already, the old ones among them are not said anew at every start)
   const untrue = async run => (changes.length ? await mench.entities(run, { id: changes.map(c => idOf(c.handle)).filter(Boolean) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [])
     .map(u => { const its = changes.filter(c => idOf(c.handle) === N(u.id)), now = its.find(c => c.to); return { ...u, says: /** @type {{ was: string, now: string }[]} */ (its.filter(c => c.was)).reduce(anew, u.name + '\n' + u.bio), to: now && now.to, only: !!now && !now.was && low(u.handle) === low(now.from || now.handle) }; }).filter(u => u.only || u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
-  const holding = async run => { const out = []; for (const [p, c, type = INCLUDE] of apart) { const pair = { type, entity_in: idOf(p), entity_out: idOf(c), alone: true }, now = pair.entity_in && pair.entity_out ? await mench.links(run, pair, 'id') : []; if (now.length && !(await mench.interactions(run, { type: REMOVAL, replaces: (await mench.interactions(run, pair, 'id')).map(x => N(x.id)) }, 'id', '', 1)).length) out.push(...now.map(x => N(x.id))); } return out; };
-  const unnamed = async run => { const out = [], AFTER = idOf('NamedAfter'); for (const [from, u] of named) { const pair = { type: FOLLOW, entity_in: idOf(from), entity_out: idOf(u), value: '@' + AFTER, alone: true }; if (AFTER && pair.entity_in && pair.entity_out && !(await mench.interactions(run, pair, 'id', '', 1)).length) out.push(pair); } return out; };
+  const holding = async run => { const out = []; for (const [p, c, type = INCLUDE] of apart) { const pair = { entity_in: idOf(p), entity_out: idOf(c), alone: true }, now = pair.entity_in && pair.entity_out ? await mench.links(run, { ...pair, type }, 'id') : []; if (now.length && !(await mench.interactions(run, { entity_type: REMOVAL, replaces: (await mench.interactions(run, { ...pair, entity_type: type }, 'id')).map(x => N(x.id)) }, 'id', '', 1)).length) out.push(...now.map(x => N(x.id))); } return out; };
+  const unnamed = async run => { const out = [], AFTER = idOf('NamedAfter'); for (const [from, u] of named) { const pair = { entity_in: idOf(from), entity_out: idOf(u), value: '@' + AFTER }; if (AFTER && pair.entity_in && pair.entity_out && !(await mench.interactions(run, { ...pair, entity_type: FOLLOW, alone: true }, 'id', '', 1)).length) out.push({ ...pair, type: FOLLOW, alone: true }); } return out; };
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
   if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !held(there, x, idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length && !(await unnamed(q)).length && !(await holding(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
@@ -134,9 +134,9 @@ async function write(pool, opts) {
 /** @param {any} pool @param {{ domain: number, creator: number, named: string, root: number, keep: number[], views?: number[] }} which */
 async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
   const ITS = 'l.entity_in = u.id OR l.entity_out = u.id', PLACED = `l.entity_out = u.id AND l.type = ${INCLUDE} AND l.entity_in IN (SELECT id FROM lists)`;
-  const FIND = `WITH lists AS (SELECT $1::bigint AS id UNION SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL)
-    SELECT u.version, ARRAY(SELECT l.id FROM mench.links l WHERE ${ITS} ORDER BY l.id) AS links FROM mench.entities u WHERE u.handle ~ $4 AND NOT (u.id = ANY($2::bigint[]))
-      AND EXISTS (SELECT 1 FROM mench.links l WHERE ${PLACED}) AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE (${ITS}) AND NOT (${PLACED}) AND NOT (l.type = ANY($3::bigint[]))) ORDER BY u.id LIMIT 100`;
+  const FIND = `WITH lists AS (SELECT $1::bigint AS id UNION SELECT entity_out FROM mench.active_links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL)
+    SELECT u.version, ARRAY(SELECT l.id FROM mench.active_links l WHERE ${ITS} ORDER BY l.id) AS links FROM mench.active_entities u WHERE u.handle ~ $4 AND NOT (u.id = ANY($2::bigint[]))
+      AND EXISTS (SELECT 1 FROM mench.active_links l WHERE ${PLACED}) AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE (${ITS}) AND NOT (${PLACED}) AND NOT (l.type = ANY($3::bigint[]))) ORDER BY u.id LIMIT 100`;
   for (let left = 0; ;) {
     if (!(await pool.query(FIND, [root, keep, views, named])).rows.length) return left;
     const found = await together(pool, async run => {

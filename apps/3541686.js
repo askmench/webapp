@@ -149,8 +149,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, creator, body')).map(p => [N(p.id), p])), deeper = [];
     for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), endOf([x], counts)); else deeper.push(r); }
     for (let i = 0; i < deeper.length; i += 200) { const part = deeper.slice(i, i + 200), of = new Map(part.map(r => [r.intent, []]));
-      for (const m of await q(`SELECT t.id AS thread, l.num, p.creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.links l WHERE l.intent_out = t.id AND l.type = ${REPLY} AND ${listOrder.WHEN('l')} AND l.creator = ANY($2::bigint[])
-          ORDER BY l.num DESC, l.id DESC LIMIT ${DEEP}) l JOIN mench.intents p ON p.id = l.intent_in ORDER BY l.num DESC, l.id DESC`, [part.map(r => r.intent), [...trusted]])) of.get(N(m.thread)).push(item(m, N(m.num)));
+      for (const m of await q(`SELECT t.id AS thread, l.num, p.creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.active_links l WHERE l.intent_out = t.id AND l.type = ${REPLY} AND ${listOrder.WHEN('l')} AND l.creator = ANY($2::bigint[])
+          ORDER BY l.num DESC, l.id DESC LIMIT ${DEEP}) l JOIN mench.active_intents p ON p.id = l.intent_in ORDER BY l.num DESC, l.id DESC`, [part.map(r => r.intent), [...trusted]])) of.get(N(m.thread)).push(item(m, N(m.num)));
       const firsts = new Map((await mench.intents(q, { id: part.map(r => r.intent) }, 'id, creator, body')).map(p => [N(p.id), p]));
       for (const r of part) { const list = of.get(r.intent), p = firsts.get(r.intent); if (p && list.length < DEEP) list.push(item(p, r.began)); ends.set(key(r), endOf(list, counts)); } }
     return ends;
@@ -161,7 +161,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const reviews = rows.filter(r => r.kind === 'GuestReviews'), talks = new Map(rows.filter(r => r.kind === 'Conversations').map(r => [r.intent, r])), kind = N(at.kind.get('Reservations')) || 0; if (!reviews.length || !talks.size || !kind) return;
     if (bookingOf.size > 100000) { bookingOf.clear(); threadOf.clear(); }
     const lack = reviews.filter(r => !bookingOf.has(r.intent)).map(r => r.intent);
-    if (lack.length) for (const l of await q(`SELECT l.intent_in, l.entity_in FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
+    if (lack.length) for (const l of await q(`SELECT l.intent_in, l.entity_in FROM mench.active_links l JOIN mench.active_links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
         WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [lack, MENTION, kind])) if (!bookingOf.has(N(l.intent_in))) bookingOf.set(N(l.intent_in), N(l.entity_in));
     const about = [...new Set(reviews.map(r => bookingOf.get(r.intent)).filter(b => b && !talks.has(threadOf.get(b))))];
     if (about.length) for (const l of await mench.links(q, { entity_in: about, type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.entity_in, l.intent_in', 'l.id')) if (talks.has(N(l.intent_in))) threadOf.set(N(l.entity_in), N(l.intent_in));
@@ -386,14 +386,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     for (const l of await mench.links(q, { entity_out: about, entity_in: F, creator: trusted, type: INCLUDE, alone: true }, 'l.entity_in, l.value', 'l.id')) f[F.indexOf(N(l.entity_in))] = String(l.value || '');
     const when = v => (v ? Date.parse(/T/.test(v) ? v : v.slice(0, 10) + 'T12:00:00Z') : NaN), from = when(f[0]), to = when(f[1]); if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
     const list = idsOf ? N((await idsOf(q, ['PMSReservationStatus']).catch(() => ({}))).pmsreservationstatus) : 0;
-    const [s] = list ? await q(`SELECT coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.links k ON k.entity_in = $2 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL JOIN mench.entities u ON u.id = l.entity_in
+    const [s] = list ? await q(`SELECT coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.active_links l JOIN mench.active_links k ON k.entity_in = $2 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL JOIN mench.active_entities u ON u.id = l.entity_in
       WHERE l.entity_out = ANY($1::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [about, list]) : [];
     await bookings.read(q); return { in: new Date(from).toISOString(), out: new Date(to).toISOString(), guests: N(f[2]) || undefined, sure: !!s && bookings.wasSure(s.name) };
   }
   // Who of the team looked at a thread, and when: each reading is a mark of its own (@ConversationRead), and what the marks before the last said stays in Mench's history. [{ who, at, upto: the second it was read at }]
   async function readsOf(me, f) {
     const k = await markIds(), who = await writersOf(me, f.ix.sources), had = new Map(); if (!k.ConversationRead) return [];
-    const rows = (await mench.interactions(q, { intent_in: f.row.intent, creator: who, value: { match: '^[1-9][0-9]{8,11}$' }, if: wasPut('c', ':list::bigint[]'), given: { list: [k.ConversationRead] } }, 'c.creator, c.time, c.value', 'c.id')).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
+    const rows = (await mench.interactions(q, { intent_in: f.row.intent, entity_creator: who, value: { match: '^[1-9][0-9]{8,11}$' }, if: wasPut('c', ':list::bigint[]'), given: { list: [k.ConversationRead] } }, 'c.entity_creator AS creator, c.time, c.value', 'c.id')).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
     for (const u of rows.length ? await mench.entities(q, { id: [...new Set(rows.map(r => r.who))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []) had.set(N(u.id), { handle: u.handle, name: u.name, you: N(u.id) === me.id || undefined });
     return rows.filter(r => had.has(r.who)).map(r => ({ ...r, ...had.get(r.who) }));
   }
@@ -665,7 +665,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   /* Since when a conversation is its assistant's to answer: the number of the last interaction that gave it back, or that said it was done. What was written or passed on before that is over.
      `person`: one of the team took it over since */
   async function turnOf(f) {
-    const at = await engine.ids(), [d] = at.done ? await mench.interactions(q, { intent_in: f.row.intent, entity_in: at.done, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'max(c.id) AS id') : [], done = N(d && d.id) || 0, t = f.row.turn;
+    const at = await engine.ids(), [d] = at.done ? await mench.interactions(q, { intent_in: f.row.intent, entity_in: at.done, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'max(c.id) AS id') : [], done = N(d && d.id) || 0, t = f.row.turn;
     return { since: Math.max(done, t && t.who === 'assistant' ? t.no : 0), person: t && t.who === 'person' && t.no > done ? t.by : 0 };
   }
 

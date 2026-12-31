@@ -50,8 +50,8 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   }
   // What stands in some homes ({ of: their listings, items }), into `items`: Map(a listing → its home)
   async function fill(homes, at) {
-    const home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x]))), mine = [...home.keys()], ITEMS = `(SELECT i.entity_out FROM mench.links i WHERE i.entity_in = $2 AND i.type = ${INCLUDE} AND i.entity_out IS NOT NULL AND i.intent_in IS NULL AND i.intent_out IS NULL)`;
-    const rows = mine.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL
+    const home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x]))), mine = [...home.keys()], ITEMS = `(SELECT i.entity_out FROM mench.active_links i WHERE i.entity_in = $2 AND i.type = ${INCLUDE} AND i.entity_out IS NOT NULL AND i.intent_in IS NULL AND i.intent_out IS NULL)`;
+    const rows = mine.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL
       AND ((l.entity_out = ANY($1::bigint[]) AND l.entity_in IN ${ITEMS}) OR (l.entity_in = ANY($1::bigint[]) AND l.entity_out IN ${ITEMS})) ORDER BY l.id`, [mine, at.list]) : [];
     const of = (x, item) => x.items.get(item) || x.items.set(item, { should: null, now: null, at: null, by: 0, links: [], counts: [] }).get(item);
     for (const r of rows) if (home.has(N(r.entity_out))) { const i = of(home.get(N(r.entity_out)), N(r.entity_in)); i.links.push(N(r.id)); i.should = numberOf(r.value) ?? null; }
@@ -223,7 +223,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     const open = new Set((await reports(me, at)).filter(r => !r.made && !r.done && r.people.some(u => low(u.handle) === low(who.handle))).map(r => low(r.listing))); let made = 0, had = 0;
     for (const [i, x] of homes.entries()) {
       if (x.of.some(l => open.has(low(l.h)))) { had++; continue; }
-      const text = [Sx('SayCountItsInventory6zwh', "{}: count its {inventory}", inert(x.top[0].t)), ...(note ? ['', inert(note)] : []), '', '@' + x.of.find(l => l.id === x.on).h, '@' + named.get(at.report), '_@' + who.handle].join('\n');
+      const text = [Sx('SayCountItsInventory6zwh', "{}: count its {inventory}", inert(x.top[0].t)), ...(note ? ['', inert(note)] : []), '', '@' + x.of.find(l => l.id === x.on).h, '@' + named.get(at.report), given.now.mark + who.handle].join('\n');
       try { await tasks.create(site, me, { text, private: true, space: p.byId.get(at$[i]).handle, due: body.due || undefined, importing: may(me, 'MayGoPastLimits') }); made++; }
       catch (e) { if (!made || !(e instanceof pub.Say)) throw e; return { ok: true, made, had, left: homes.length - made - had, why: e.message }; }      // (as many as an hour allows)
     }
@@ -247,7 +247,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   /* One is written, for the project `to`: a task of whoever runs it, pending where something is short and finished where nothing is. `answers`: the task that asked for it, which is finished then */
   async function send(site, me, { at, x, faces, to, answers = '' }, body) {
     const told = countsOf(x, faces, body.counts), heads = spaces.heads(await spaces.now(), to.id), who = new Map((await mench.entities(q, { id: [at.report, at.todo, ...heads].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])), { lines, short } = wordsOf({ word: who.get(at.report) }, x, told, body.note), by = { id: me.id, handle: me.handle, site: site.id };
-    const work = !at.todo ? [] : ['@' + who.get(at.todo), ...heads.filter(id => who.has(id)).map(id => (id === N(me.id) ? given.MARK : '_@') + who.get(id))], limits = [spaces.held().marks.kept, ';@' + to.handle].filter(Boolean);
+    const work = !at.todo ? [] : ['@' + who.get(at.todo), ...heads.filter(id => who.has(id)).map(id => given.now.mark + who.get(id))], limits = [spaces.held().marks.kept, ';@' + to.handle].filter(Boolean);
     const done = await write(site, me, [...lines, ...work, ...(answers ? ['+#' + answers] : []), ...limits].join('\n')); await store(site, me, x, told);
     if (!short) await tasks.settle(by, { task: done.hashtag, state: 'Finished' }); if (answers) await tasks.setState(site, me, { task: answers, state: 'Finished' });
     log('[inventory] member ' + me.id + ' checked ' + told.length + ' items of listing ' + x.on + ' (' + short + ' short)' + (answers ? ' for #' + answers : '')); return { ok: true, hashtag: done.hashtag, counted: told.length, short, for: short ? heads.length : 0 };

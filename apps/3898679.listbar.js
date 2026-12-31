@@ -54,7 +54,7 @@ function clause({ all, none }, holds, who, at) {
 }
 /** SQL: whether an intent `p` holds a word, for who may read it: in its hashtag, its words, who wrote it, or a name it references (which it keeps by its number) */
 const intentHolds = (p, w) => `(${p}.hashtag ILIKE ${w.like} OR ${w.digits ? `regexp_replace(${p}.body, '[@#][0-9]+', '', 'g')` : p + '.body'} ILIKE ${w.like} OR ${p}.creator = ANY(${w.who})
-  OR ${p}.id IN (SELECT nm.intent_in FROM mench.links nm WHERE nm.entity_in = ANY(${w.who}) AND nm.intent_in IS NOT NULL AND nm.entity_out IS NULL AND nm.intent_out IS NULL))`;
+  OR ${p}.id IN (SELECT nm.intent_in FROM mench.active_links nm WHERE nm.entity_in = ANY(${w.who}) AND nm.intent_in IS NOT NULL AND nm.entity_out IS NULL AND nm.intent_out IS NULL))`;
 /** SQL: whether an entity `u` is called so; and whether the value `v` holds the word, or is the entity that is called so (@123) */
 const entityHolds = (u, w) => `(${u}.handle ILIKE ${w.like} OR ${u}.name ILIKE ${w.like} OR ${u}.id = ANY(${w.who}))`;
 const valueHolds = (v, w) => `CASE WHEN ${v} ~ '^@[0-9]{1,18}$' THEN substr(${v}, 2)::bigint = ANY(${w.who}) ELSE ${v} ILIKE ${w.like} END`;
@@ -119,7 +119,7 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
     const at = await page(me, of, list), t = at.takes && at.takes.types.find(x => x.id === N(type)), text = String(typed || '').replace(/\s+/g, ' ').trimStart().slice(0, 233), said = text.trim(); if (!t || !said) return { ok: true, items: [] };
     const sign = at.takes.sign, mine = N(me.id), split = /^([A-Za-z0-9]{1,55}) (.*)$/.exec(text);
     // only what they may add: their own where they place no others, and the intents whose words they may change where the line goes into those
-    const among = sign === '@' ? (t.mine ? ` AND (u.id = ANY('{${[mine, ...led(me)].map(N)}}'::bigint[]) OR u.creator = ${mine})` : '') : t.own || may(me, 'MayChangeIntents') ? '' : ` AND (p.creator = ${mine} OR EXISTS (SELECT 1 FROM mench.links ad WHERE ad.intent_in = p.id AND ad.type = ${GRANT} AND ad.entity_in = ${mine} AND ad.entity_out IS NULL AND ad.intent_out IS NULL))`;
+    const among = sign === '@' ? (t.mine ? ` AND (u.id = ANY('{${[mine, ...led(me)].map(N)}}'::bigint[]) OR u.creator = ${mine})` : '') : t.own || may(me, 'MayChangeIntents') ? '' : ` AND (p.creator = ${mine} OR EXISTS (SELECT 1 FROM mench.active_links ad WHERE ad.intent_in = p.id AND ad.type = ${GRANT} AND ad.entity_in = ${mine} AND ad.entity_out IS NULL AND ad.intent_out IS NULL))`;
     const named = typed$ => at.takes.fresh ? [] : suggest(sign, typed$, me, among), [found, first] = await Promise.all([named(said), split ? named(split[1]) : []]);
     const exact = split ? first.find(x => x.name.toLowerCase() === split[1].toLowerCase()) : null, items = [...(exact ? [{ ...exact, value: split[2].trim() }] : []), ...found.filter(x => !exact || x.name !== exact.name)];
     const rows = !items.length ? [] : sign === '@' ? await mench.entities(q, { named: items.map(x => x.name) }, 'u.id, u.handle AS name') : await mench.intents(q, { named: items.map(x => x.name) }, 'p.id, p.hashtag AS name'), idOf = new Map(rows.map(r => [r.name.toLowerCase(), N(r.id)])), there = await here(at, t, [...idOf.values()]);

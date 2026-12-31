@@ -80,7 +80,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     // 2. what each part came to: the newest answer an AI wrote to it for this member since the team began
     const done = [];
     for (const [i, part] of parts.entries()) {
-      const [a] = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: part.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'c.time': { from: new Date(began - 2000) }, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, p.creator, u.handle, u.name', 'p.id + 0 DESC', 1);
+      const [a] = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: part.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'c.time': { from: new Date(began - 2000) }, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, p.creator, u.handle, u.name', 'p.id + 0 DESC', 1);
       if (!a) continue;
       const names = await pub.lookup(q, [a.body, part.body], []), words = pub.named(String(a.body || ''), names).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();      // its words, without the lines that reference
       done.push({ n: i + 1, part, id: N(a.id), hashtag: a.hashtag, by: a.handle, name: a.name || a.handle, words: words.slice(0, 3500), title: (pub.named(String(part.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140) });
@@ -164,7 +164,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
   async function thingsIn(p) {
     const list = (await idsOf(q, [harness.BORN.things]))[harness.BORN.things];
     if (!list) return [];
-    return (await mench.links(q, { with: { u: 'entity_in' }, intent_in: p.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_in = ANY(:x::bigint[]) AND t.entity_out = u.id AND t.type = ANY(:placed) AND t.intent_in IS NULL AND t.intent_out IS NULL)', by: 'u.id, u.handle, u.name', given: { x: [list, ...(things ? (await things.kinds()).filter(k => !k.hand).map(k => k.id) : [])], placed: PLACED } }, 'u.id, u.handle, u.name, min(l.num) AS at', '4 NULLS LAST, u.id', ranking.MOST.things * 2)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle }));
+    return (await mench.links(q, { with: { u: 'entity_in' }, intent_in: p.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links t WHERE t.entity_in = ANY(:x::bigint[]) AND t.entity_out = u.id AND t.type = ANY(:placed) AND t.intent_in IS NULL AND t.intent_out IS NULL)', by: 'u.id, u.handle, u.name', given: { x: [list, ...(things ? (await things.kinds()).filter(k => !k.hand).map(k => k.id) : [])], placed: PLACED } }, 'u.id, u.handle, u.name, min(l.num) AS at', '4 NULLS LAST, u.id', ranking.MOST.things * 2)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle }));
   }
   // What an AI model's words do not reference by a name: what changes what the site does with an intent, and the entities that say who is asked (@AllAIAgents, @AIRanking and the like). `fine`: the AI models themselves, which they may
   const noNames = async () => new Set([...await settings(), ...(await apps()).filter(a => !a.service).map(a => a.id)]);
@@ -197,10 +197,10 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     const ids = await rankIds();
     if (!ids) return null;
     const mine = me ? me.id : 0;
-    const [has] = await q(`SELECT 1 AS n FROM mench.links l JOIN mench.links k ON k.intent_in = l.intent_in AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL
+    const [has] = await q(`SELECT 1 AS n FROM mench.active_links l JOIN mench.active_links k ON k.intent_in = l.intent_in AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL
       WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL LIMIT 1`, [intentId, REPLY, ids.things]);
     if (!has) return null;
-    const replies = await q(`SELECT a.id, a.hashtag, a.creator, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.entities u ON u.id = a.creator
+    const replies = await q(`SELECT a.id, a.hashtag, a.creator, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_intents a ON a.id = l.intent_in JOIN mench.active_entities u ON u.id = a.creator
       WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
         AND ((${OPEN.replace('$L', '$3').replace(/p\.id/g, 'a.id')}) OR a.creator = $4 OR ${GRANTED('a', '$4', mine)})
       ORDER BY a.id`, [intentId, REPLY, LIMITS, mine]);
@@ -237,7 +237,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     if (!t) {
       const ids = await rankIds();
       if (!ids) return null;
-      const [up] = await mench.links(q, { with: { p: 'intent_out' }, intent_in: intentId, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = :intentId AND k.entity_in = ANY(:x::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { intentId, x: [ids.things, ids.rank] } }, 'p.id, p.hashtag', 'l.id', 1);
+      const [up] = await mench.links(q, { with: { p: 'intent_out' }, intent_in: intentId, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = :intentId AND k.entity_in = ANY(:x::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { intentId, x: [ids.things, ids.rank] } }, 'p.id, p.hashtag', 'l.id', 1);
       t = up ? await rankingOf(me, up.id) : null;
       if (!t || ![t.list.id, ...(t.sum ? [t.sum.id] : []), ...t.columns.map(c => c.id)].includes(N(intentId))) return null;
       of = up.hashtag;

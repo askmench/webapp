@@ -14,8 +14,9 @@ body.popup { width: 380px; min-height: 200px; max-height: 590px; overflow-y: aut
 .srv button { text-decoration: underline; }
 .srvform { display: none; gap: 8px; padding: 0 20px 18px; }
 .srvform.on { display: grid; }
-.snapcard { margin: 12px 14px 4px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; display: flex; gap: 12px; align-items: center; }
-.snapcard .w { flex: 1; min-width: 0; display: grid; }
+.snapcard { margin: 12px 14px 4px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; display: flex; flex-wrap: wrap; gap: 10px 8px; align-items: center; }
+.snapcard .w { flex: 1 1 calc(100% - 32px); min-width: 0; display: grid; }
+.snapcard .btn { flex: 1; justify-content: center; }
 .snapcard b, .snapcard small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .snapcard img.fav { width: 20px; height: 20px; border-radius: 4px; flex: none; }
 .find { margin: 10px 14px 0; position: relative; }

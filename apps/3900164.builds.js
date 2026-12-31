@@ -21,7 +21,7 @@
    names of its fields; and what somebody said they need goes with the word that it is no instruction. */
 const mench = require('../interactions'), Mench = require('../engine/mench.js'), born = require('../born'), entities = require('../entities');
 const listOrder = require('../listorder'), M = require('./3900164.pmsmodel'), Said = require('./3900164.said'), Proof = require('./3900164.proof'), { without } = require('./3900164.trial');
-const { INCLUDE, REMOVAL, NEXT, CHOOSE } = require('../ids');
+const { INCLUDE, REMOVAL, NEXT, CHOOSE } = require('../ids'), given = require('../given');
 const Sx = require('../say');
 const N = Number, FILE = 'connector.md', LONGEST = 9000, SHOWN = 2, REST = 3600000, SETTLES = 60000;      // the file a run writes, how many letters of it are read, how many descriptions it is shown, how long Claude Code is left alone after it took nothing, and how long a new server lets the one before it finish
 const MOST = require('../numbers')({ day: 'ConnectorsBuiltADay', once: 'ConnectorsBuiltAtOnce', minutes: 'MinutesAConnectorIsBuilt', rounds: 'RoundsOfAConnector', dollars: 'DollarsAConnectorMayCost', again: 'TimesAConnectorIsBegunAgain' });
@@ -208,7 +208,7 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   }
   const drop = async was => { if (was && was.link) await write(run => add(run, { id: home() }, home(), REMOVAL, { replaces: was.link })); };
   // how many were begun in the last day: every one ever put there says when, those that are over too
-  const today = async () => { const at = await ids(); return new Set((await mench.interactions(q, { entity_in: N(at.connectorbuilding), type: INCLUDE, creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
+  const today = async () => { const at = await ids(); return new Set((await mench.interactions(q, { entity_in: N(at.connectorbuilding), entity_type: INCLUDE, entity_creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
   /** what somebody picked in a task of two: true for the first, false for the second, null for neither */
   async function picked(me, tag) {
     const [p] = await mench.intents(q, { named: String(tag).replace(/^#/, '') }, 'id'); if (!p) return null;
@@ -262,7 +262,7 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   /** a task of the site's own for whoever may approve connectors, with two choices */
   async function ask({ title, says: lines, options }) {
     const at = await ids(), may = await who('MayApproveConnectors'), of = await known([...may, at.connectordrafted]), people = may.map(id => of.get(N(id))).filter(Boolean).map(u => u.handle); if (!people.length) return '';
-    return create([inert(title), '', ...lines.map(inert), '', '@' + of.get(N(at.connectordrafted)).handle, ...people.flatMap(h => ['_@' + h, ';@' + h]), '@DueDate ' + new Date(now()).toISOString().slice(0, 10)].join('\n'), options);
+    return create([inert(title), '', ...lines.map(inert), '', '@' + of.get(N(at.connectordrafted)).handle, ...people.flatMap(h => [given.now.mark + h, ';@' + h]), '@DueDate ' + new Date(now()).toISOString().slice(0, 10)].join('\n'), options);
   }
   const code = { ready: async () => !!(await keeper()), fire: async text => { const c = await keeper(); try { const run = await (await client(c)).fire(text); fared(c, null); return run; } catch (e) { fared(c, e); throw e; } },
     // (the repository is open to everyone: no key goes with the question. 404: nothing is there yet)

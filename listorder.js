@@ -18,13 +18,13 @@ const LEADS = (a = 'l') => `${at(a)}num NULLS LAST, ${at(a)}id`;
 const BACK = (a = 'l') => `${at(a)}num DESC NULLS LAST, ${at(a)}id DESC`;
 
 // A reply that says when it was sent has that second for its number, and no place in its intent's text ("+#Thread 1766690400.52188"): so the
-// messages of a thread, each a reply to its first, are read in their order by one index (links_thread, db/schema.sql), the newest first.
+// messages of a thread, each a reply to its first, are read in their order by one index (active_links_thread, db/schema.sql), the newest first.
 const WHEN = (a = 'l') => `${at(a)}num > 1000000000`;
 const sent = value => Number((/^(\d{10})(?:\.|$)/.exec(String(value || '')) || [])[1]) || 0;
 // ...and the newest of the thread that `head` begins, of what `writers` wrote (SQL for each): its intent, or whatever else `what` says of that reply.
-const NEWEST = (head, writers, what = a => a + '.intent_in') => `(SELECT ${what('nw')} FROM mench.links nw WHERE nw.intent_out = ${head} AND nw.type = ${REPLY} AND ${WHEN('nw')} AND nw.creator = ANY(${writers}::bigint[]) ORDER BY nw.num DESC, nw.id DESC LIMIT 1)`;
+const NEWEST = (head, writers, what = a => a + '.intent_in') => `(SELECT ${what('nw')} FROM mench.active_links nw WHERE nw.intent_out = ${head} AND nw.type = ${REPLY} AND ${WHEN('nw')} AND nw.creator = ANY(${writers}::bigint[]) ORDER BY nw.num DESC, nw.id DESC LIMIT 1)`;
 // ...and the one sent before a message, in its thread, by what the same connection wrote; `l` is the link by which the message answers the first.
-const BEFORE = (l = 'l') => `(SELECT bf.intent_in FROM mench.links bf WHERE ${WHEN(l)} AND bf.intent_out = ${l}.intent_out AND bf.type = ${l}.type AND ${WHEN('bf')} AND bf.creator = ${l}.creator AND (bf.num, bf.id) < (${l}.num, ${l}.id) ORDER BY bf.num DESC, bf.id DESC LIMIT 1)`;
+const BEFORE = (l = 'l') => `(SELECT bf.intent_in FROM mench.active_links bf WHERE ${WHEN(l)} AND bf.intent_out = ${l}.intent_out AND bf.type = ${l}.type AND ${WHEN('bf')} AND bf.creator = ${l}.creator AND (bf.num, bf.id) < (${l}.num, ${l}.id) ORDER BY bf.num DESC, bf.id DESC LIMIT 1)`;
 
 // The same order in JavaScript, for rows already read: [{ id, num }] sorted as UNDER sorts them.
 const under = rows => rows.slice().sort((x, y) => {

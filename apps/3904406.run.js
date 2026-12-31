@@ -22,7 +22,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   async function loopNamed(only) {
     const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
     const kinds = (await pub.types(q)).kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const rows = await q(`SELECT l.intent_in AS intent, l.value, p.hashtag, p.creator, p.version FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+    const rows = await q(`SELECT l.intent_in AS intent, l.value, p.hashtag, p.creator, p.version FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
       WHERE l.entity_in = $1 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''}
         ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
     // an intent a model wrote is never a loop, whatever its words: an answer may repeat the @Loops line of its question
@@ -49,9 +49,9 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   // Mench's totals now and seven days ago. "Before" counts what is here today and was already here then.
   async function menchWeek() {
     const [r] = await q(`SELECT (SELECT count(*) FROM mench.interactions) AS interactions, (SELECT count(*) FROM mench.interactions WHERE time <= now() - interval '7 days') AS interactions0,
-      (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.entities u JOIN mench.interactions c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS entities0,
-      (SELECT count(*) FROM mench.intents) AS intents, (SELECT count(*) FROM mench.intents p JOIN mench.interactions c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS intents0,
-      (SELECT count(*) FROM mench.links) AS links, (SELECT count(*) FROM mench.links l JOIN mench.interactions c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
+      (SELECT count(*) FROM mench.active_entities) AS entities, (SELECT count(*) FROM mench.active_entities u JOIN mench.interactions c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS entities0,
+      (SELECT count(*) FROM mench.active_intents) AS intents, (SELECT count(*) FROM mench.active_intents p JOIN mench.interactions c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS intents0,
+      (SELECT count(*) FROM mench.active_links) AS links, (SELECT count(*) FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
     return [[Sx('SayInteractions', "{Interactions}"), 'interactions'], [Sx('SayEntities', "{Entities}"), 'entities'], [Sx('SayIntents', "{Intents}"), 'intents'], [Sx('SayLinks', "{Links}"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
       return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
   }
@@ -124,7 +124,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   }
   // One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
   async function loopRun(loop, minute, by, o = {}) {
-    const [dom] = await mench.interactions(q, { id: loop.version }, 'domain');
+    const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
     return inNameOf(loop.creator, dom ? dom.domain : 0, (site, me) => runAs(site, me, loop, minute, by, o));      // a run reads and does what its writer may, whoever started it
   }
   async function runAs(site, me, loop, minute, by, { done = null }) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true })
@@ -132,7 +132,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     // the views so far that say how a run stands or ended (one that says a run was cut off and is made again does not): a
     // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
     // run since it was found owed
-    const [was] = states.lists.length ? await q(`SELECT l.num, l.creator, l.entity_out AS stood FROM mench.links l WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')} AND ${NOT_CUT('$3', '$4', '$5')} AND l.creator <> ALL($6::bigint[]) ORDER BY l.id + 0 DESC LIMIT 1`, [loop.intent, states.lists, states.of.cut || 0, states.run, loops.CUT + '%', await happenedIds()]) : [];
+    const [was] = states.lists.length ? await q(`SELECT l.num, l.creator, l.entity_out AS stood FROM mench.active_links l WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')} AND ${NOT_CUT('$3', '$4', '$5')} AND l.creator <> ALL($6::bigint[]) ORDER BY l.id + 0 DESC LIMIT 1`, [loop.intent, states.lists, states.of.cut || 0, states.run, loops.CUT + '%', await happenedIds()]) : [];
     if (!byHand && was && Number(was.num) >= minute) return null;
     // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
     if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
@@ -287,24 +287,24 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   // is a part of the loop's work alone, and takes no run of its times away
   async function loopLast(intents) {
     const states = await runStates(), out = new Map(); if (!states.lists.length || !intents.length) return out;
-    for (const r of await q(`SELECT DISTINCT ON (l.intent_out) l.intent_out, l.id, l.num, l.value, l.entity_out FROM mench.links l
+    for (const r of await q(`SELECT DISTINCT ON (l.intent_out) l.intent_out, l.id, l.num, l.value, l.entity_out FROM mench.active_links l
       WHERE ${onLists('l', '$1::bigint[]')} AND l.intent_out = ANY($2::bigint[]) AND ${NOT_CUT('$3', '$4', '$5')} AND l.creator <> ALL($6::bigint[]) ORDER BY l.intent_out, l.id DESC`, [states.lists, intents, states.of.cut || 0, states.run, loops.CUT + '%', await happenedIds()])) out.set(Number(r.intent_out), { id: Number(r.id), num: Number(r.num), value: r.value, state: states.at.get(Number(r.entity_out)) || '' });
     return out;
   }
   // the minute up to which a loop is owed nothing: when its intent was last written, or when it was last set going again
   async function loopFloor(loop) {
     const paused = Number(await born.idOf(q, 'LoopPaused').catch(() => 0));
-    const [r] = await q(`SELECT greatest((SELECT time FROM mench.interactions WHERE id = $1), (SELECT max(v.time) FROM mench.interactions p JOIN mench.interactions v ON v.replaces = p.id AND v.type = ${REMOVAL} WHERE p.intent_out = $2 AND ${wasPut('p', '$3::bigint[]')})) AS at`, [loop.version, loop.intent, [paused]]);
+    const [r] = await q(`SELECT greatest((SELECT time FROM mench.interactions WHERE id = $1), (SELECT max(v.time) FROM mench.interactions p JOIN mench.interactions v ON v.replaces = p.id AND v.entity_type = ${REMOVAL} WHERE p.intent_out = $2 AND ${wasPut('p', '$3::bigint[]')})) AS at`, [loop.version, loop.intent, [paused]]);
     return r && r.at ? Math.floor(new Date(r.at).getTime() / 60000) : 0;
   }
   const loopClock = loopClockOf({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, cron, loops, open: LOOP_OPEN, ready: () => !!state.ready, stopping: () => !!stopping.at,
     loopsOf: () => loopLinks(), lastOf: intents => loopLast(intents), pausedOf: intents => loopPaused(intents), floorOf: loop => loopFloor(loop),
     // how many times the run of that minute was already found cut off: each time left a view that says so
-    cutsOf: async (loop, num) => { const s = await runStates(); return s.lists.length ? Number((await q(`SELECT count(*)::int AS n FROM mench.links l WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')} AND l.num = $3 AND NOT (${NOT_CUT('$4', '$5', '$6')})`, [loop.intent, s.lists, num, s.of.cut || 0, s.run, loops.CUT + '%']))[0].n) : 0; },
+    cutsOf: async (loop, num) => { const s = await runStates(); return s.lists.length ? Number((await q(`SELECT count(*)::int AS n FROM mench.active_links l WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')} AND l.num = $3 AND NOT (${NOT_CUT('$4', '$5', '$6')})`, [loop.intent, s.lists, num, s.of.cut || 0, s.run, loops.CUT + '%']))[0].n) : 0; },
     // what became of an unfinished view is written in its place, by Loops, as the view of a run whose time came is
     writeCut: async (loop, view, { state, value }) => {
       const s = await runStates(), id = s.of[state] || 0, app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!s.run) throw new Error('@LoopRun is not on Mench');
-      const [dom] = await mench.interactions(q, { id: loop.version }, 'domain');
+      const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
       await asApp('Loops', () => mench.write(q, dom ? Number(dom.domain) : HOME.id, app || loop.creator, LISTED, { entity_in: loop.creator, entity_out: id || s.run, intent_out: loop.intent, num: view.num, value: id ? value : loops.asWords(state, value), replaces: view.id }));
       beat.at = 0;
     },
@@ -328,10 +328,10 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     // the things of its kind that an interaction written after one and up to another touched, or took a link from
     changed: async (e, from, to) => (await q(`WITH n AS (SELECT c.entity_out, c.replaces FROM mench.interactions c WHERE c.id > $1 AND c.id <= $2) SELECT DISTINCT k.entity_out AS id
       FROM (SELECT entity_out AS id FROM n WHERE entity_out IS NOT NULL UNION SELECT b.entity_out FROM n JOIN mench.interactions b ON b.id = n.replaces WHERE b.entity_out IS NOT NULL) x
-        JOIN mench.links k ON k.entity_out = x.id AND k.entity_in = $3 AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL`, [from, to, await born.idOf(q, HAPPENS[e.born])])).map(r => Number(r.id)),
+        JOIN mench.active_links k ON k.entity_out = x.id AND k.entity_in = $3 AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL`, [from, to, await born.idOf(q, HAPPENS[e.born])])).map(r => Number(r.id)),
     // a server that starts looks from the loop's newest view, and a little before it: what was written while that run read is looked at again, and found done
     sinceOf: async loop => { const { lists } = await runStates(), [r] = lists.length ? await mench.links(q, { with: { c: 'id' }, intent_out: loop.intent, type: LISTED, entity_out: lists }, 'max(' + firstId('c') + ') AS id') : []; return Math.max(r && r.id ? Number(r.id) - 2000 : 0, Number(loop.version)); },
-    run: async (loop, event, works, ids) => { const [dom] = await mench.interactions(q, { id: loop.version }, 'domain');
+    run: async (loop, event, works, ids) => { const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
       return asApp('Loops', () => inNameOf(loop.creator, dom ? dom.domain : 0, async (site, me) => {
         const more = []; if (await isFresh(me)) return '';
         for (const w of works) try { const r = await AT_ONCE[w.born](site, me, loop, ids); if (r) more.push(r); }
@@ -363,7 +363,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     const states = await runStates(), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!states.lists.length) return { views: [], more: false };
     const says = only === 'found' || only === 'trouble' || only === 'said', deep = only ? 1500 : limit + 1, args = [intent, states.lists, deep];      // a view that found something or met trouble says so: a blank one is neither
     if (before) args.push(before);
-    const rows = await q(`SELECT l.id, l.value, l.entity_out, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.interactions c ON c.id = l.id JOIN mench.entities u ON u.id = l.creator
+    const rows = await q(`SELECT l.id, l.value, l.entity_out, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_entities u ON u.id = l.creator
       WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')}${before ? ' AND l.id < $4' : ''}${says ? ` AND (coalesce(l.value, '') <> '' OR l.entity_out <> ${states.run})` : ''} ORDER BY l.id DESC LIMIT $3`, args);
     // the oldest runs were all written as the loop's writer: one by hand said so in its words. Since then who wrote it is who
     // started it
@@ -419,7 +419,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     if (own) { const seen = await loopViews(own.intent, { limit: 6 }); return { ...page, loops: [{ ...own, ours: true, ok: true, views: seen.views, more: seen.more, count: await loopCount(own.intent) }], others: [] }; }
     const every = (await loopNamed(may(me, 'MayManageLoops') ? null : me.id)).filter(l => !only || l.hashtag.toLowerCase() === only.toLowerCase()), list = every.filter(l => !l.why), bots = await ai.apps(), events = await happens().catch(() => []), paused = await loopPaused(list.map(l => l.intent));
     const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await mench.entities(q, { id: nm }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : [];      // New Models is asked too, by a loop that references it
-    const books = await ai.notebooks.loopBooks(me, list.filter(l => l.creator === me.id).map(l => l.intent)).catch(() => new Map()), said = a => { const b = bots.find(x => x.id === a); return b ? { handle: b.handle, name: b.name } : null; };      // the notebooks the member's own loops keep (apps/7694826.js)
+    const agents = list.length ? await ai.agents.usable(me).catch(() => []) : [], books = await ai.notebooks.loopBooks(me, list.filter(l => l.creator === me.id).map(l => l.intent)).catch(() => new Map()), said = a => { const b = bots.find(x => x.id === a); return b ? { handle: b.handle, name: b.name } : null; };      // the notebooks the member's own loops keep (apps/7694826.js)
     // each beside the others, in their order: what one needs waits for none of them
     const loopRow = async loop => {
       const [p] = await mench.intents(q, { with: { u: 'creator' }, id: loop.intent }, 'p.id, p.body, p.creator, u.handle, u.name, u.cover'); if (!p) return null;
@@ -430,9 +430,9 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
       const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full
       return { hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
         cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined, starts: loop.spec ? startsBy(events, refs) : [],
-        // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the AI
-        // apps, the connections, and New Models
-        asks: [...models, ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count,
+        // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the agents
+        // (apps/7694826.js), the AI apps, the connections, and New Models
+        asks: [...models, ...agents.filter(a => refs.includes(a.id)), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count,
         notebook: mine ? { on: books.has(loop.intent), books: ((books.get(loop.intent) || {}).books || []).map(b => ({ app: said(b.app), text: b.text, mine: b.mine })).filter(b => b.app) } : undefined };
     };
     // and what references @Loops without being a loop, so that the app shows every reference its entity counts
@@ -453,7 +453,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
      [{ id, kind: 'loop' | 'loopfail', by: @Loops, intent, said }], the oldest first */
   async function loopsDid(me, since = 0) {
     const by = Number(await born.idOf(q, 'Loops').catch(() => 0)), states = await runStates(); if (!states.run || !by) return [];
-    const rows = await q(`SELECT x.* FROM (SELECT ${firstId('c')} AS id, l.intent_out, l.value, l.entity_out, c.time, lag(l.value) OVER w AS was, lag(l.entity_out) OVER w AS stood FROM mench.intents p JOIN mench.links l ON l.intent_out = p.id AND ${onLists('l', '$2::bigint[]')} JOIN mench.interactions c ON c.id = l.id
+    const rows = await q(`SELECT x.* FROM (SELECT ${firstId('c')} AS id, l.intent_out, l.value, l.entity_out, c.time, lag(l.value) OVER w AS was, lag(l.entity_out) OVER w AS stood FROM mench.active_intents p JOIN mench.active_links l ON l.intent_out = p.id AND ${onLists('l', '$2::bigint[]')} JOIN mench.interactions c ON c.id = l.id
       WHERE p.creator = $1 WINDOW w AS (PARTITION BY l.intent_out ORDER BY l.id)) x WHERE x.id > $3 AND (coalesce(x.value, '') <> '' OR x.entity_out <> $4) ORDER BY x.id`, [me.id, states.lists, since, states.run]);
     return rows.flatMap(r => { const v = loopRead(r, states), kind = v.state === 'found' ? 'loop' : v.state === 'trouble' && loops.read(r.was, states.at.get(Number(r.stood))).state !== 'trouble' ? 'loopfail' : ''; return kind ? [{ id: Number(r.id), kind, by, intent: Number(r.intent_out), said: String(v.said || '').slice(0, 600) }] : []; });
   }

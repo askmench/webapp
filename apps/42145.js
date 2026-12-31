@@ -56,15 +56,15 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // `site` is the site being visited: the profiles pinned to that site come first, and open.
   async function of(run, me, u, site) {
     const id = N(u.id), out = { profiles: [], count: 0 };
-    const dyn = await run(`SELECT DISTINCT ON (d.entity_out) d.entity_out AS id, x.handle, x.name FROM mench.links m
-        JOIN mench.links d ON d.entity_in = $2 AND d.entity_out = m.entity_in AND d.type = ANY($3) AND ${LIVE('d')} JOIN mench.entities x ON x.id = d.entity_out
+    const dyn = await run(`SELECT DISTINCT ON (d.entity_out) d.entity_out AS id, x.handle, x.name FROM mench.active_links m
+        JOIN mench.active_links d ON d.entity_in = $2 AND d.entity_out = m.entity_in AND d.type = ANY($3) AND ${LIVE('d')} JOIN mench.active_entities x ON x.id = d.entity_out
       WHERE m.entity_out = $1 AND m.type = ANY($3) AND ${LIVE('m')}`, [id, DYNAMIC_ENTITIES, PLACED]);
     const universal = (await mench.links(run, { entity_in: UNIVERSAL, type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id));
     if (!dyn.length && !universal.length) return out;
     const dynOf = new Map(dyn.map(d => [N(d.id), d]));
     // the profiles those dynamic entities are listed under, in the order @DynamicProfiles keeps
-    const links = dyn.length ? await run(`SELECT p.entity_in AS id, p.entity_out AS via, p.type, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio, o.num, o.id AS place FROM mench.links p
-        JOIN mench.links o ON o.entity_in = $2 AND o.entity_out = p.entity_in AND o.type = ANY($3) AND ${LIVE('o')} JOIN mench.entities x ON x.id = p.entity_in
+    const links = dyn.length ? await run(`SELECT p.entity_in AS id, p.entity_out AS via, p.type, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio, o.num, o.id AS place FROM mench.active_links p
+        JOIN mench.active_links o ON o.entity_in = $2 AND o.entity_out = p.entity_in AND o.type = ANY($3) AND ${LIVE('o')} JOIN mench.active_entities x ON x.id = p.entity_in
       WHERE p.entity_out = ANY($1::bigint[]) AND p.type = ANY($3) AND ${LIVE('p')} ORDER BY ${listOrder.UNDER('o')}, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
     const profiles = new Map();
     for (const r of links) {
@@ -77,7 +77,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     if (universal.length) profiles.set(UNIVERSAL, { id: UNIVERSAL, handle: '', name: '', cover: '', about: '', via: [], here: false, universal: true, fields: [] });
     const pids = [...profiles.keys()].filter(p => p !== UNIVERSAL);
     // their fields: the entities under each profile that @FormSettings lists, in the profile's order (a field is shown once, where it first comes)
-    const rows = pids.length ? await mench.links(run, { with: { u: 'entity_out' }, entity_in: pids, type: PLACED, alone: true, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :fields AND s.entity_out = l.entity_out AND s.type = ANY(:placed) AND ${LIVE('s')})`, given: { fields: FIELDS, placed: PLACED } }, `l.entity_in AS profile, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.bio`, listOrder.UNDER('l')) : [];
+    const rows = pids.length ? await mench.links(run, { with: { u: 'entity_out' }, entity_in: pids, type: PLACED, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_in = :fields AND s.entity_out = l.entity_out AND s.type = ANY(:placed) AND ${LIVE('s')})`, given: { fields: FIELDS, placed: PLACED } }, `l.entity_in AS profile, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.bio`, listOrder.UNDER('l')) : [];
     const uni = universal.length ? await mench.entities(run, { id: universal, given: { universal: UNIVERSAL } }, `:universal::bigint AS profile, u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.bio`) : [];
     const seen = new Set([...dynOf.keys(), ...pids]), fields = [];
     for (const p of [...pids, UNIVERSAL]) for (const r of [...rows, ...uni].filter(x => N(x.profile) === p)) {
@@ -119,10 +119,10 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const choices = ready.filter(f => f.kind === 'choice').map(f => f.id);
     if (choices.length) {
       const opts = await run(`SELECT o.entity_in AS field, x.id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio,
-          EXISTS (SELECT 1 FROM mench.links s JOIN mench.links g ON g.entity_in = $3 AND g.entity_out = s.entity_in AND ${LIVE('g')} WHERE s.entity_out = x.id AND s.type = ANY($2) AND ${LIVE('s')}) AS power,
-          ARRAY(SELECT a.id FROM mench.links a WHERE a.entity_in = x.id AND a.entity_out = $4 AND a.type = ANY($2) AND ${LIVE('a')}) AS links
-        FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${listOrder.UNDER('o')}) AS place FROM mench.links o WHERE o.entity_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
-        JOIN mench.entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
+          EXISTS (SELECT 1 FROM mench.active_links s JOIN mench.active_links g ON g.entity_in = $3 AND g.entity_out = s.entity_in AND ${LIVE('g')} WHERE s.entity_out = x.id AND s.type = ANY($2) AND ${LIVE('s')}) AS power,
+          ARRAY(SELECT a.id FROM mench.active_links a WHERE a.entity_in = x.id AND a.entity_out = $4 AND a.type = ANY($2) AND ${LIVE('a')}) AS links
+        FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${listOrder.UNDER('o')}) AS place FROM mench.active_links o WHERE o.entity_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
+        JOIN mench.active_entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
       for (const f of ready) if (f.kind === 'choice') { const had = new Set();
         f.options = opts.filter(o => N(o.field) === f.id && (!o.power || mayAll(me)) && !had.has(N(o.id)) && had.add(N(o.id)))
           .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, links: o.links.map(String) })); }
@@ -246,10 +246,10 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   async function survey() {
     const kinds = (await mench.links(q, { entity_in: [DATA_TYPES, ALL_TYPES, CHOICE_TYPES], type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)).filter(t => t !== DATA_TYPES && t !== CHOICE_TYPES);
     const rows = await q(`SELECT pu.handle AS profile, cu.handle, c.entity_out AS id,
-        EXISTS (SELECT 1 FROM mench.links d WHERE d.entity_in = $2 AND d.entity_out = c.entity_out AND d.type = ANY($4) AND ${LIVE('d')}) AS dynamic,
-        EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = $3 AND s.entity_out = c.entity_out AND s.type = ANY($4) AND ${LIVE('s')}) AS field,
-        (SELECT string_agg(tu.handle || ':' || t.entity_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.entities tu ON tu.id = t.entity_in WHERE t.entity_out = c.entity_out AND t.entity_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
-      FROM mench.links p JOIN mench.entities pu ON pu.id = p.entity_out JOIN mench.links c ON c.entity_in = p.entity_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.entities cu ON cu.id = c.entity_out
+        EXISTS (SELECT 1 FROM mench.active_links d WHERE d.entity_in = $2 AND d.entity_out = c.entity_out AND d.type = ANY($4) AND ${LIVE('d')}) AS dynamic,
+        EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_in = $3 AND s.entity_out = c.entity_out AND s.type = ANY($4) AND ${LIVE('s')}) AS field,
+        (SELECT string_agg(tu.handle || ':' || t.entity_in, '+' ORDER BY t.id) FROM mench.active_links t JOIN mench.active_entities tu ON tu.id = t.entity_in WHERE t.entity_out = c.entity_out AND t.entity_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
+      FROM mench.active_links p JOIN mench.active_entities pu ON pu.id = p.entity_out JOIN mench.active_links c ON c.entity_in = p.entity_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.active_entities cu ON cu.id = c.entity_out
       WHERE p.entity_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${listOrder.UNDER('p')}, ${listOrder.UNDER('c')}`, [PROFILES, DYNAMIC_ENTITIES, FIELDS, PLACED, kinds]);
     const by = new Map(), menuOf = await menuTypes();
     for (const r of rows) { const e = by.get(r.profile) || { entities: [], fields: [], out: [] }; by.set(r.profile, e);

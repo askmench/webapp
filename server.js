@@ -114,7 +114,9 @@ const claimsOf = require('./apps/6172865.claims');
 const claims = claimsOf({ log: line => console.log('[claims] ' + line), open: async () => {
   const { Client } = require('pg'), url = process.env.DATABASE_URL; if (!url) throw new Error('there is no database');
   const c = new Client({ connectionString: url, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 8000, keepAlive: true, application_name: 'mench claims' });
-  await c.connect(); return c; } });
+  await c.connect();
+  await c.query('SELECT pg_try_advisory_lock_shared(64168)');      // a server of before that starts again while the older names answer (db/rename.js) finds the lock it asks for taken, and leaves the database's functions as they are
+  return c; } });
 const pub = require('./publish');
 const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on Mench, kept in memory. What a loop's agent is told is one
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { saidApps.changed(id); engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
@@ -156,7 +158,7 @@ const LIMITS = [ID.INCLUDES_ALL, ID.INCLUDES_ANY, ID.EXCLUDES_ALL, ID.EXCLUDES_A
 // Whether an intent is open, and whom a closed one opens to, are asked of the intents a list shows, one by one, from the index of what each
 // references: OFFSET 0 has the database do that. Without it the database gathers every limit on Mench first wherever it expects
 // many intents, a third of a second to show thirty of them.
-const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($L) OFFSET 0)`;
+const OPEN = `NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY($L) OFFSET 0)`;
 // Who may open an intent behind a limit, besides its author and whoever may open them all: whoever runs it, whom it names with _@ (Admin Entity), whatever else it says; a member its work is given to or whom it names with
 // ;@ (that is what a direct or a group message is, and an AI's answer to a limited intent names whoever asked), a member placed under
 // an entity it names with ;@ (Includes Any), and a member placed under every entity it names with :@ (Includes All). "Placed under" is
@@ -165,15 +167,15 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id A
 // An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it. Who is in which, and
 // what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
 // Whom an intent leaves out it opens to in no way, unless they run it, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
-// is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (links_left_out): so which leave this member out is asked once for a question.
+// is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (active_links_left_out): so which leave this member out is asked once for a question.
 const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, saysOf, isRef } = require('./listed');      // what a link says without a type of its own
 const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
-const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = type => `SELECT gx.intent_in FROM mench.links gx WHERE gx.type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
+const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = type => `SELECT gx.intent_in FROM mench.active_links gx WHERE gx.type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
   return `ARRAY(${of(ID.EXCLUDES_ANY)} AND ${at} UNION ALL ${of(ID.EXCLUDES_ALL)} GROUP BY gx.intent_in HAVING bool_and(${at}))`; };
 const GRANTED = (alias, who, id = Number(who)) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
-  return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND ((gr.type = ${given.RUNS} AND gr.entity_in = ${w}) OR (${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND (
+  return `EXISTS (SELECT 1 FROM mench.active_links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND ((gr.type = ${given.RUNS} AND gr.entity_in = ${w}) OR (${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND (
     (gr.type IN (${[given.WORK, NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w, id)})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))))) OFFSET 0)`; };
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))))) OFFSET 0)`; };
 /** Whether a reader may read an intent, as SQL over its row `a`: it is open, it is theirs, or it opens to them. A list asks this, and never whether they may open any (readFor, below) */
 const READABLE = (me, a = 'p') => `(${OPEN.replace('p.id', a + '.id').replace('$L', `'{${LIMITS}}'::bigint[]`)}${me && me.id ? ` OR ${a}.creator = ${Number(me.id)} OR ${GRANTED(a, me.id)}` : ''})`;
 
@@ -183,7 +185,7 @@ const READABLE = (me, a = 'p') => `(${OPEN.replace('p.id', a + '.id').replace('$
 // named `a`; `mine` is the reader's id, 0 for a visitor. A page of the web an AI model looked up is seen by the same rule (apps/7722709.js).
 const webPages = require('./apps/7722709')({ q, born, freeHandle });
 const FILE_SEEN = (a, mine) => { const w = Number(mine) || 0, lim = `'{${LIMITS.join(',')}}'::bigint[]`;
-  const shown = `EXISTS (SELECT 1 FROM mench.links fs JOIN mench.intents p ON p.id = fs.intent_in WHERE fs.entity_in = ${a}.id AND fs.entity_out IS NULL AND fs.intent_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''}) OFFSET 0)`;
+  const shown = `EXISTS (SELECT 1 FROM mench.active_links fs JOIN mench.active_intents p ON p.id = fs.intent_in WHERE fs.entity_in = ${a}.id AND fs.entity_out IS NULL AND fs.intent_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''}) OFFSET 0)`;
   return `((coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE().replace(/\bu\.id\b/g, a + '.id')}
     OR ${shown}) AND ${webPages.SEEN(a, w, shown)})`; };
 const fileShut = async (id, me) => !opensAny(me) && !(await mench.entities(q, { id, if: FILE_SEEN('u', me ? me.id : 0) }, '1')).length;      // a file, or a page an AI model looked up, that this reader may not see
@@ -219,7 +221,7 @@ const LEGEND = { stats: ID.STATS, nodes: ID.NODES, links: ID.LINKS, removal: ID.
   followings: ID.FOLLOWINGS, followers: ID.FOLLOWERS }; // entries of the first that are lists of types in their own right
 // The entities whose names the interface borrows. Each is kept by its id on Mench, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
-const WORDS = { ...ID.WORDS, YouCouldAsk: 0, Leads: 0, NewNotePublic: 0, NewNoteJustMe: 0, ArchivedInteractions: 0, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, slide: 0, tree: 0, AISources: 0, CheckAnswer: 0, PhonesToTell: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, NextIntents: 0, DefaultMenu: 0, CustomizeMenu: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarKinds: 0, LoopViewKinds: 0, TaskDueGroups: 0, AIBudgetWeekly: 0, AIAppBudget: 0, AIModelBudget: 0, BackgroundView: 0, AIRanking: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AINeverSend: 0, AIBudgetAnswer: 0, AILoopEvery: 0, BestAnswer: 0, FailedAnswer: 0, CachedInputTokens: 0, Auto: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { ...ID.WORDS, YouCouldAsk: 0, Leads: 0, Join: 0, Earn: 0, GuestList: 0, NewNotePublic: 0, NewNoteJustMe: 0, ArchivedInteractions: 0, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, slide: 0, tree: 0, AISources: 0, CheckAnswer: 0, PhonesToTell: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, NextIntents: 0, DefaultMenu: 0, CustomizeMenu: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarKinds: 0, LoopViewKinds: 0, TaskDueGroups: 0, AIBudgetWeekly: 0, AIAppBudget: 0, AIModelBudget: 0, BackgroundView: 0, AIRanking: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AINeverSend: 0, AIBudgetAnswer: 0, AILoopEvery: 0, BestAnswer: 0, FailedAnswer: 0, CachedInputTokens: 0, Auto: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   ConnectorRequestScope: 0, LeftMenu: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, Today: 0, HomeFile: 0, ListingStudio: 0, GenieScorecard: 0, YourStay: 0, Upsells: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, ListingEditor: 0, ListingsByTag: 0, Upcoming: 0, ExchangeRates: 0, GuestWants: 0, SkillFacts: 0, Expenses: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, Operations: 0, Financials: 0, GenieHome: 0, HostReports: 0, PaceReport: 0, OccupancyGoal: 0, Reconciliation: 0, AutomaticBilling: 0, BillingDetails: 0, Inventory: 0, InventoryReport: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesShow: 0, ConversationSummary: 0, CalendarViews: 0, CalendarSettings: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ReleasedOn: 0, RetiredOn: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, PMSImporter: 0, ConnectorPermissions: 0, PMSConnections: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSProofs: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenLinks: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesGroupBy: 0, MessagesByProperty: 0, MessagesByKind: 0, DownloadMyData: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, RecentlyCreated: 0, Credentials: 0, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, SourceDuplicates: 0, HomeTree: 0, LearnMore: 0 };
 // The fields of an interaction. Mench lists them under @Interactions, each an entity with its own name and icon; this says which
 // column of an interaction each of those entities stands for. History shows the fields Mench lists, in Mench's order.
@@ -244,7 +246,7 @@ async function contentPulse() {
   if (!pool) return '';
   if (Date.now() - cpMemo.at < 1500) return cpMemo.v;
   if (!cpMemo.busy) cpMemo.busy = (async () => {
-    try { const hide = [...await hiddenTypes()]; const [r] = await mench.interactions(q, { if: 'NOT (type = ANY(:x::bigint[]))', given: { x: hide.length ? hide : [0] } }, 'id', 'id DESC', 1); cpMemo.v = String(r ? r.id : 0); }
+    try { const hide = [...await hiddenTypes()]; const [r] = await mench.interactions(q, { if: 'NOT (entity_type = ANY(:x::bigint[]))', given: { x: hide.length ? hide : [0] } }, 'id', 'id DESC', 1); cpMemo.v = String(r ? r.id : 0); }
     catch (e) { /* keep the last reading */ }
     cpMemo.at = Date.now(); cpMemo.busy = null;
   })();
@@ -301,7 +303,7 @@ async function aiList() {
 // on when it is referenced. The composer's guide shows a form's settings once that form is chosen.
 // How many intents an intent leads to, itself included: each intent is visited once, however many paths lead to it, so intents
 // that lead back together cost no more than any others (following every path instead grows twice over at each such fork).
-const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ANY (ARRAY[$2]::bigint[]) AND l.intent_out IS NOT NULL) SELECT count(*) AS n FROM t`;
+const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = ANY (ARRAY[$2]::bigint[]) AND l.intent_out IS NOT NULL) SELECT count(*) AS n FROM t`;
 // Everything the writing window's menus hold that the legend does not, in one light read: the marks of the @ and # menus
 // (read from the type tree, where /api/stats counted all of Mench to give them), every form's settings, and what each
 // entry of every menu is, as its information button says it: the forms, the AI apps, their versions, the AI commands, the
@@ -356,7 +358,7 @@ async function orderOf(me, handle) {
   const madeIt = Number(u.creator) === me.id && !(await leftmenu.entities(q, [leftmenu.KINDS.site, leftmenu.KINDS.space])).has(Number(u.id));
   if (!(may(me, 'MayPlaceEntities') || me.id === Number(u.id) || madeIt)) throw new pub.Say(Sx('SayOnlyWhoeverMadeItOrWhoeverMayPlaceAnyEntityP84m8', "Only @{}, whoever made it, or whoever may place any {entity} puts its list in order", u.handle));
   const types = await followTypes(true);
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, type: types, alone: true }, `l.id, l.type, l.num, l.entity_out, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT c.time FROM mench.interactions c WHERE c.id = (SELECT min(f.id) FROM mench.interactions f WHERE f.type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS since`, listOrder.UNDER('l'), SHOWS.order + 1);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, type: types, alone: true }, `l.id, l.type, l.num, l.entity_out, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT c.time FROM mench.interactions c WHERE c.id = (SELECT min(f.id) FROM mench.interactions f WHERE f.entity_type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS since`, listOrder.UNDER('l'), SHOWS.order + 1);
   return { u, rows };
 }
 async function orderRead(me, handle) {
@@ -400,7 +402,7 @@ async function orderSave(site, me, body) {
 const loops = require('./apps/3904406');
 const { vaultList, vaultDo, sealed, sealedDo } = require('./apps/5840354.keep')({ beat, can: (...a) => rights.can(...a), keys, pool, q, told: (...x) => toldOfSafety(...x) });      // Credentials: kept as their member locked them
 // The number of a pin in the left menu: of an entity, the intents it wrote; of an intent, the intents in the tree it leads to, itself counted
-const pinCount = async (kind, id) => Number((await q(...(kind === 'entity' ? [`SELECT count(*) AS n FROM mench.intents WHERE creator = $1`, [id]] : [REACH, [id, T.next]])))[0].n);
+const pinCount = async (kind, id) => Number((await q(...(kind === 'entity' ? [`SELECT count(*) AS n FROM mench.active_intents WHERE creator = $1`, [id]] : [REACH, [id, T.next]])))[0].n);
 // the words an intent's writer wrote: its lines that do not open with a reference
 const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
 // Genie's commission on talktogenie.ai's home. The intents that say it are his, on Mench, in his words. Each says the
@@ -432,7 +434,7 @@ const menuCount = menuNumbers({
   CountConversationsWaiting: withSeen(async (site, me) => inbox.pending(me)),
   CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
   CountEntitiesAndIntents: async () => { const l = await api.numbers(); return Number(l.entities || 0) + Number(l.intents || 0); }, CountInteractions: async () => { const l = await api.numbers(); return l.entities + l.intents + l.links; },
-  CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+  CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)})`, [me.id, LIMITS, T.save, opensAny(me)]))[0].n),
   CountTasksOpen: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;      // (done: a status @CompletedTasks lists, apps/3897375.js)
     const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase())); return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; },
@@ -484,7 +486,7 @@ async function namesFollow() {
   if (r.written && (r.written.intents || r.written.bios)) beat.at = 0;
   // an intent whose words name who may read it, while no link does, is read by everybody: each is said here by its number, to be put right by an edit
   const marks = [...(await pub.types(q)).byId.values()].filter(x => LIMITS.includes(x.id) && x.sign === '@' && x.prefix).map(x => '\\' + x.prefix).join('');
-  const open = marks ? await mench.intents(q, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
+  const open = marks ? await mench.intents(q, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
   if (open.length) console.error('[refs] read by everybody, though their words name who may read them: intents ' + open.map(x => x.id).join(', '));
 }
 async function namesTick() {
@@ -641,7 +643,7 @@ async function underPower(app) {
 }
 const gates = () => made('the pages for members', async () => {
   const need = await born.idOf(q, 'RequireMemberApps').catch(() => 0);
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: APPS_HOME, type: pub.INCLUDE, alone: true, given: { x: Number(need) || 0, include: pub.INCLUDE } }, `u.handle, ${born.BORN('u')} AS born, EXISTS (SELECT 1 FROM mench.links m WHERE m.entity_in = :x AND m.entity_out = u.id AND m.type = :include AND m.intent_in IS NULL AND m.intent_out IS NULL) AS members`);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: APPS_HOME, type: pub.INCLUDE, alone: true, given: { x: Number(need) || 0, include: pub.INCLUDE } }, `u.handle, ${born.BORN('u')} AS born, EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_in = :x AND m.entity_out = u.id AND m.type = :include AND m.intent_in IS NULL AND m.intent_out IS NULL) AS members`);
   const login = rows.find(r => r.born === 'login');
   const data = { login: '/' + String(login ? login.handle : 'login').toLowerCase(), pages: new Set(rows.filter(r => r.members && hasPage(r.born)).map(r => String(r.handle).toLowerCase())) };
   return data;
@@ -649,11 +651,11 @@ const gates = () => made('the pages for members', async () => {
 
 const formSettings = () => made('the settings of forms', async () => {
   const rows = await q(`SELECT pl.entity_out AS form, s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about, fl.value AS says,
-      (SELECT dl.entity_in FROM mench.links dl JOIN mench.links dd ON dd.entity_in = $3 AND dd.entity_out = dl.entity_in AND dd.type = $2 AND dd.intent_in IS NULL AND dd.intent_out IS NULL
+      (SELECT dl.entity_in FROM mench.active_links dl JOIN mench.active_links dd ON dd.entity_in = $3 AND dd.entity_out = dl.entity_in AND dd.type = $2 AND dd.intent_in IS NULL AND dd.intent_out IS NULL
         WHERE dl.entity_out = s.id AND dl.type = $2 AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${listOrder.UNDER('dd')} LIMIT 1) AS kind
-    FROM mench.links pl JOIN mench.links fl ON fl.entity_in = pl.entity_out AND fl.type = $2 AND fl.intent_in IS NULL AND fl.intent_out IS NULL JOIN mench.entities s ON s.id = fl.entity_out
+    FROM mench.active_links pl JOIN mench.active_links fl ON fl.entity_in = pl.entity_out AND fl.type = $2 AND fl.intent_in IS NULL AND fl.intent_out IS NULL JOIN mench.active_entities s ON s.id = fl.entity_out
     WHERE pl.entity_in = $1 AND pl.type = $2 AND pl.intent_in IS NULL AND pl.intent_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = $4 AND x.entity_out = s.id AND x.type = $2 AND x.intent_in IS NULL AND x.intent_out IS NULL)
+      AND EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = $4 AND x.entity_out = s.id AND x.type = $2 AND x.intent_in IS NULL AND x.intent_out IS NULL)
     ORDER BY pl.entity_out, ${listOrder.UNDER('fl')}`, [ID.FORMS, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
   const kinds = new Map((await mench.links(q, { with: { u: 'entity_out' }, entity_in: DATA_TYPES, type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, l.value AS sample')).map(d => [Number(d.id), { k: fieldLines.KIND[Number(d.id)] || 'text', handle: d.handle, name: d.name, sample: d.sample || '' }]));
   const forms = {};
@@ -668,7 +670,7 @@ const formSettings = () => made('the settings of forms', async () => {
   // setting is: one placed under a data type takes a value of that type, one under none is a switch, on when it is
   // referenced. The writing window offers them once an intent asks an AI app.
   const cid = await ai.commandsId().catch(() => 0);
-  const cmds = cid ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: cid, type: pub.INCLUDE, alone: true, given: { data_types: DATA_TYPES, include: pub.INCLUDE } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, (SELECT dl.entity_in FROM mench.links dl JOIN mench.links dd ON dd.entity_in = :data_types AND dd.entity_out = dl.entity_in AND dd.type = :include AND dd.intent_in IS NULL AND dd.intent_out IS NULL WHERE dl.entity_out = u.id AND dl.type = :include AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${listOrder.UNDER('dd')} LIMIT 1) AS kind, (SELECT dl.value FROM mench.links dl JOIN mench.links dd ON dd.entity_in = :data_types AND dd.entity_out = dl.entity_in AND dd.type = :include AND dd.intent_in IS NULL AND dd.intent_out IS NULL WHERE dl.entity_out = u.id AND dl.type = :include AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${listOrder.UNDER('dd')} LIMIT 1) AS hint`, listOrder.UNDER('l')) : [];
+  const cmds = cid ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: cid, type: pub.INCLUDE, alone: true, given: { data_types: DATA_TYPES, include: pub.INCLUDE } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, (SELECT dl.entity_in FROM mench.active_links dl JOIN mench.active_links dd ON dd.entity_in = :data_types AND dd.entity_out = dl.entity_in AND dd.type = :include AND dd.intent_in IS NULL AND dd.intent_out IS NULL WHERE dl.entity_out = u.id AND dl.type = :include AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${listOrder.UNDER('dd')} LIMIT 1) AS kind, (SELECT dl.value FROM mench.active_links dl JOIN mench.active_links dd ON dd.entity_in = :data_types AND dd.entity_out = dl.entity_in AND dd.type = :include AND dd.intent_in IS NULL AND dd.intent_out IS NULL WHERE dl.entity_out = u.id AND dl.type = :include AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${listOrder.UNDER('dd')} LIMIT 1) AS hint`, listOrder.UNDER('l')) : [];
   const asked = [], known = new Map((await ai.apps().catch(() => [])).filter(a => a.command).map(a => [a.id, a]));      // `of`: the list one of holds at a time; `k`: the handle it was born with
   for (const r of cmds) { if (asked.some(x => x.handle === r.handle)) continue; const k = r.kind ? kinds.get(Number(r.kind)) : null;
     asked.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', k: (known.get(Number(r.id)) || {}).born || '', of: (known.get(Number(r.id)) || {}).of, kind: k ? { k: k.k, handle: k.handle, name: k.name, sample: String(r.hint || '').slice(0, 80) || k.sample } : undefined }); }
@@ -701,7 +703,7 @@ const SAYS = { want: null, keys: [], said: null, ids: new Map(), under: [], emoj
 // task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
 // by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
 // The same for every emoji (apps/7755079.js), which is chosen where one is written: a search for a house is not for five pictures of one
-const quietEntities = (alias, typed, me = null) => (lists => !lists.length ? '' : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.entity_out = ${alias}.id AND wl.entity_in IN (${lists.join(',')}))`)(
+const quietEntities = (alias, typed, me = null) => (lists => !lists.length ? '' : ` AND NOT EXISTS (SELECT 1 FROM mench.active_links wl WHERE wl.entity_out = ${alias}.id AND wl.entity_in IN (${lists.join(',')}))`)(
     [...(/^@?\s*(say|words)/i.test(String(typed || '').trim()) ? [] : SAYS.under), ...(/^@?\s*emoji/i.test(String(typed || '').trim()) ? [] : SAYS.emoji)])
   // The entries of the menus the same (apps/7748583.js: a tab, a column, a state, each an entity of its own): kept out of what an intent
   // references and of a member's search, and found by whoever changes them: who may place any entity, or a menu's own handle
@@ -760,7 +762,7 @@ async function meant(said) {
 // profile and the same lists serve both. A kind placed under @OrganizationTypes counts at once; placing an entity under a
 // kind makes it one. Lower-case handles, so the page can tell any entity it is handed by its handle.
 async function orgHandles() {
-  return (await q(`SELECT DISTINCT lower(u.handle) AS h FROM mench.links k JOIN mench.links m ON m.entity_in = k.entity_out JOIN mench.entities u ON u.id = m.entity_out
+  return (await q(`SELECT DISTINCT lower(u.handle) AS h FROM mench.active_links k JOIN mench.active_links m ON m.entity_in = k.entity_out JOIN mench.active_entities u ON u.id = m.entity_out
     WHERE k.entity_in = $1 AND k.type = ANY($2) AND k.entity_out IS NOT NULL AND k.intent_in IS NULL AND k.intent_out IS NULL
       AND m.type = ANY($2) AND m.intent_in IS NULL AND m.intent_out IS NULL ORDER BY 1`, [LEGEND.orgTypes, [ID.INCLUDE, ID.PIN_ENTITY]])).map(r => r.h);      // placed: Include or Pin
 }
@@ -832,7 +834,7 @@ const homeAddress = () => { if (!homeIs.host) throw new Error('Mench does not sa
 const homeIs = { host: '', ip: '', logo: '' };      // of Mench's own site, as Mench says it (loadSites): the first address it is at, the number a domain points to (@AddressOfTheServer), and its logo
 const HOME = { id: ID.MENCH, handle: 'MENCH', get name() { return Sx('SayMench', "{Mench}"); }, get host() { return homeIs.host || 'localhost'; }, tagline: '', cover: '', background: '' };
 const loadSites = async () => pool ? made('the sites', async () => {
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: T.domains, value: { match: '[.]' }, given: { background: T.background, blackFont: T.blackFont, logo: (await born.idOf(q, 'WebsiteLogo')) || 0, x: (await born.idOf(q, 'HomeTree')) || 0, y: (await born.idOf(q, 'GenieHome')) || 0, include: pub.INCLUDE } }, `l.entity_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(l.value) AS hosts, (SELECT b.value FROM mench.links b WHERE b.entity_in = :background AND b.entity_out = l.entity_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background, (SELECT g.value FROM mench.links g WHERE g.entity_in = :logo AND g.entity_out = l.entity_out AND g.value ~ '^https://' ORDER BY g.id DESC LIMIT 1) AS logo, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :blackFont AND k.entity_out = l.entity_out AND k.intent_in IS NULL AND k.intent_out IS NULL) AS dark, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :x AND k.entity_out = l.entity_out AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL) AS tree, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :y AND k.entity_out = l.entity_out AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL) AS genie`);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: T.domains, value: { match: '[.]' }, given: { background: T.background, blackFont: T.blackFont, logo: (await born.idOf(q, 'WebsiteLogo')) || 0, x: (await born.idOf(q, 'HomeTree')) || 0, y: (await born.idOf(q, 'GenieHome')) || 0, include: pub.INCLUDE } }, `l.entity_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(l.value) AS hosts, (SELECT b.value FROM mench.active_links b WHERE b.entity_in = :background AND b.entity_out = l.entity_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background, (SELECT g.value FROM mench.active_links g WHERE g.entity_in = :logo AND g.entity_out = l.entity_out AND g.value ~ '^https://' ORDER BY g.id DESC LIMIT 1) AS logo, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = :blackFont AND k.entity_out = l.entity_out AND k.intent_in IS NULL AND k.intent_out IS NULL) AS dark, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = :x AND k.entity_out = l.entity_out AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL) AS tree, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = :y AND k.entity_out = l.entity_out AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL) AS genie`);
   const home = rows.find(r => Number(r.id) === HOME.id) || {}, server = await born.idOf(q, 'AddressOfTheServer'), [at] = server ? await mench.links(q, { entity_out: server, type: pub.INCLUDE, alone: true, value: mench.SOME }, 'value', 'id DESC', 1) : [];
   Object.assign(homeIs, { host: hostsOf(home)[0] || homeIs.host, ip: String((at && at.value) || homeIs.ip).trim(), logo: [home.logo, home.cover].find(isPicture) || homeIs.logo });
   return rows;
@@ -858,9 +860,9 @@ async function factsOf(siteId) {
   try {
     const hf = await born.idOf(q, 'HomeFacts');
     if (hf) {
-      const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: siteId, type: pub.INCLUDE, alone: true, if: `coalesce(l.value, '') <> '' AND EXISTS (SELECT 1 FROM mench.links f WHERE f.entity_in = :hf AND f.entity_out = l.entity_out AND f.type = :include AND f.intent_in IS NULL AND f.intent_out IS NULL)`, given: { hf, include: pub.INCLUDE } }, `DISTINCT ON (l.entity_out) l.entity_out AS id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, l.value, (SELECT f.num FROM mench.links f WHERE f.entity_in = :hf AND f.entity_out = l.entity_out AND f.type = :include AND f.intent_in IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS place`, 'l.entity_out, l.id DESC');
+      const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: siteId, type: pub.INCLUDE, alone: true, if: `coalesce(l.value, '') <> '' AND EXISTS (SELECT 1 FROM mench.active_links f WHERE f.entity_in = :hf AND f.entity_out = l.entity_out AND f.type = :include AND f.intent_in IS NULL AND f.intent_out IS NULL)`, given: { hf, include: pub.INCLUDE } }, `DISTINCT ON (l.entity_out) l.entity_out AS id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, l.value, (SELECT f.num FROM mench.active_links f WHERE f.entity_in = :hf AND f.entity_out = l.entity_out AND f.type = :include AND f.intent_in IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS place`, 'l.entity_out, l.id DESC');
       for (const r of rows.sort((a, b) => (Number(a.place) || 0) - (Number(b.place) || 0) || Number(a.id) - Number(b.id))) {
-        const [p] = await mench.links(q, { with: { p: 'intent_out' }, type: T.pin, entity_in: siteId, if: 'EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.type = :mention AND m.entity_in = :r)', given: { mention: T.mention, r: r.id } }, 'p.hashtag', 'l.id', 1);
+        const [p] = await mench.links(q, { with: { p: 'intent_out' }, type: T.pin, entity_in: siteId, if: 'EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.type = :mention AND m.entity_in = :r)', given: { mention: T.mention, r: r.id } }, 'p.hashtag', 'l.id', 1);
         facts.push({ handle: r.handle, name: r.name, value: String(r.value).split('\n')[0].trim().slice(0, 60), intent: p ? p.hashtag : '' });
       }
     }
@@ -903,7 +905,7 @@ async function realPeople(ids, reader) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = { human: new Set(), followed: new Set() };
   if (!list.length) return out;
   const group = HUMANS, placed = [pub.INCLUDE, ID.PIN_ENTITY];
-  for (const r of await mench.links(q, { entity_out: list, type: placed, alone: true, if: '(l.entity_in = :active OR EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_in = :group AND g.entity_out = l.entity_in AND g.type = ANY(:placed) AND g.intent_in IS NULL AND g.intent_out IS NULL))', given: { active: ACTIVE, group, placed } }, 'DISTINCT l.entity_out AS id')) out.human.add(Number(r.id));
+  for (const r of await mench.links(q, { entity_out: list, type: placed, alone: true, if: '(l.entity_in = :active OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :group AND g.entity_out = l.entity_in AND g.type = ANY(:placed) AND g.intent_in IS NULL AND g.intent_out IS NULL))', given: { active: ACTIVE, group, placed } }, 'DISTINCT l.entity_out AS id')) out.human.add(Number(r.id));
   if (reader) for (const r of await mench.links(q, { entity_out: reader, entity_in: list, type: social.TYPE.follow, alone: true }, 'l.entity_in AS id')) out.followed.add(Number(r.id));
   return out;
 }
@@ -913,10 +915,10 @@ async function realPeople(ids, reader) {
 async function adminsOnMench(only) {
   const power = await born.idOf(q, 'SuperpowerOfIdeation');
   if (!power) return [];
-  return (await q(`SELECT DISTINCT p.entity_out AS id FROM mench.links p WHERE p.entity_in = $1 AND p.type = ANY($2::bigint[]) AND p.entity_out IS NOT NULL AND p.intent_in IS NULL AND p.intent_out IS NULL
+  return (await q(`SELECT DISTINCT p.entity_out AS id FROM mench.active_links p WHERE p.entity_in = $1 AND p.type = ANY($2::bigint[]) AND p.entity_out IS NOT NULL AND p.intent_in IS NULL AND p.intent_out IS NULL
       ${only ? 'AND p.entity_out = $6' : ''}
-      AND EXISTS (SELECT 1 FROM mench.links m WHERE m.entity_out = p.entity_out AND m.type = ANY($3::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL
-        AND (m.entity_in = $4 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_in = $5 AND g.entity_out = m.entity_in AND g.type = ANY($3::bigint[]) AND g.intent_in IS NULL AND g.intent_out IS NULL)))`,
+      AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_out = p.entity_out AND m.type = ANY($3::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL
+        AND (m.entity_in = $4 OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = $5 AND g.entity_out = m.entity_in AND g.type = ANY($3::bigint[]) AND g.intent_in IS NULL AND g.intent_out IS NULL)))`,
     [power, [pub.INCLUDE, social.TYPE.follow], [pub.INCLUDE, ID.PIN_ENTITY], ACTIVE, HUMANS, ...(only ? [Number(only)] : [])])).map(r => Number(r.id));
 }
 // the set, read again from Mench; a change is said in the log
@@ -979,7 +981,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   // the photos and videos an intent shows: the entities it references that stand for a file, in the order it names them. And the pages of the web
   // it names, each with its address (apps/7722709.js)
   const shows = new Map(), fileIds = new Set(), sites = new Map(), pagesUnder = await webPages.list(), told = id => !limited.has(id) || opened.has(id);
-  if (rows.length) for (const f of await mench.links(q, { with: { u: 'entity_in' }, intent_in: rows.map(r => r.id), entity_out: mench.NONE, intent_out: mench.NONE, type: T.mention, if: `(u.cover ~ '^https://' OR u.bio ~ '^https?://')`, given: { x: [...Object.values(FILE_KIND), pagesUnder], include: pub.INCLUDE } }, `l.intent_in, u.id AS uid, u.handle, u.cover, split_part(u.bio, E'\\n', 1) AS at, l.value, (SELECT k.entity_in FROM mench.links k WHERE k.entity_in = ANY(:x) AND k.entity_out = u.id AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 1) AS kind`, 'l.id'))
+  if (rows.length) for (const f of await mench.links(q, { with: { u: 'entity_in' }, intent_in: rows.map(r => r.id), entity_out: mench.NONE, intent_out: mench.NONE, type: T.mention, if: `(u.cover ~ '^https://' OR u.bio ~ '^https?://')`, given: { x: [...Object.values(FILE_KIND), pagesUnder], include: pub.INCLUDE } }, `l.intent_in, u.id AS uid, u.handle, u.cover, split_part(u.bio, E'\\n', 1) AS at, l.value, (SELECT k.entity_in FROM mench.active_links k WHERE k.entity_in = ANY(:x) AND k.entity_out = u.id AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 1) AS kind`, 'l.id'))
     if (!f.kind || !told(String(f.intent_in))) continue;
     else if (Number(f.kind) === pagesUnder) sites.set(String(f.intent_in), { ...sites.get(String(f.intent_in)), [f.handle]: f.at });
     else if (/^https:/.test(f.cover) && fileIds.add(Number(f.uid)))
@@ -990,21 +992,23 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
   // reposts and quotes: a repost is a member's own pin of it (apps/3453406.js); a quote is an intent by someone else that references this one, not as a reply
   const ids = rows.map(r => r.id), REPLY_TYPES = ANSWERS, quoted = new Map(), reposted = new Map();
-  if (ids.length) for (const r of await q(`SELECT l.intent_out, true AS quote, count(*) AS n FROM mench.links l JOIN mench.intents x ON x.id = l.intent_in JOIN mench.intents o ON o.id = l.intent_out
+  if (ids.length) for (const r of await q(`SELECT l.intent_out, true AS quote, count(*) AS n FROM mench.active_links l JOIN mench.active_intents x ON x.id = l.intent_in JOIN mench.active_intents o ON o.id = l.intent_out
       WHERE l.intent_out = ANY($1) AND l.intent_in <> l.intent_out AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type <> ALL($2) AND x.creator <> o.creator GROUP BY 1
-    UNION ALL SELECT l.intent_out, false, count(*) FROM mench.links l WHERE l.intent_out = ANY($1) AND ${social.REPOSTED('l')} GROUP BY 1`, [ids, REPLY_TYPES])) (r.quote ? quoted : reposted).set(String(r.intent_out), Number(r.n));
+    UNION ALL SELECT l.intent_out, false, count(*) FROM mench.active_links l WHERE l.intent_out = ANY($1) AND ${social.REPOSTED('l')} GROUP BY 1`, [ids, REPLY_TYPES])) (r.quote ? quoted : reposted).set(String(r.intent_out), Number(r.n));
   const polls = await pollsOf(ids);
-  // what an AI app proposed through a connection, on the answer that carries it (apps/5699954.js): shown to the member who made that
-  // connection, signed in on the site, and to nobody else. Who may connect no app has made none, and is not asked about
-  const asker = readerNow(), asks = asker && !asker.viaKey && may(asker, 'MayConnectApps') && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
+  // what an AI app proposed, on the answer that carries it (apps/5699954.js): through a connection it is shown to the member who made that connection, and of Mench itself to whoever asked, an app of their own connected or not;
+  // signed in on the site, and to nobody else
+  const asker = readerNow(), asks = asker && !asker.viaKey && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
   // which of these are answers an AI wrote for the reader: such an intent's dropdown offers what it was told (apps/7723776.js)
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
+  // whom an answer to the reader found, as leads that wait for their yes (apps/5699101.found.js): theirs to see, and nobody else's
+  const founds = forReader.size ? await leads.found.shown(asker, [...forReader]).catch(() => new Map()) : new Map();
   // which of these offer the reader a new version of an intent of theirs (apps/7723500.js)
   const offered = asker && asker.id && !asker.viaKey && ids.length ? await aiEdit.offers(asker, ids.map(Number)).catch(() => new Map()) : new Map();
   // the intents by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words to whoever may read them
   const quoting = new Map();
-  if (ids.length) for (const x of await q(`SELECT l.intent_in, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
-      JOIN mench.intents o ON o.id = l.intent_in JOIN mench.entities u ON u.id = p.creator
+  if (ids.length) for (const x of await q(`SELECT l.intent_in, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, u.handle, u.name, u.cover FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out
+      JOIN mench.active_intents o ON o.id = l.intent_in JOIN mench.active_entities u ON u.id = p.creator
       WHERE l.intent_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${READABLE(asker)} ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [ids, T.next])) {
     const k = String(x.intent_in), l = quoting.get(k) || [];
     if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
@@ -1024,7 +1028,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
       known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] || holds.get(k) : titled.get(k); return says ? k + ' ' + says : k; }), edits: may$ || undefined,      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, after a field what it holds, and after a code what its intent says first
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: reposted.get(String(r.id)) || 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), asked: asks.get(Number(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
+      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: reposted.get(String(r.id)) || 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), asked: asks.get(Number(r.id)), found: founds.get(Number(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined,
@@ -1058,7 +1062,7 @@ let typeTree = null;                                         // the last type tr
 const typesNow = async () => (typeTree = await pub.types(q));
 const viaOf = id => { const t = typeTree && typeTree.byId.get(Number(id)); return t ? { name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign } : undefined; };
 const CARD = `p.id, p.version, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time,
-  (SELECT count(*) FROM mench.links f WHERE f.intent_in = p.id AND f.type = ${T.next}) AS follows`;
+  (SELECT count(*) FROM mench.active_links f WHERE f.intent_in = p.id AND f.type = ${T.next}) AS follows`;
 // The apps as Mench lists them (apps/6287.layer.js): found by the handle each was born with, the one it has today, or the
 // page a request came from. PAGE_APPS: the three pages whose address is not their app's handle, by the handles the apps
 // were born with: the home page, a profile (/@handle) and an intent (/hashtag).
@@ -1073,7 +1077,8 @@ const sharecard = require('./apps/7763693.sharecard')({ q, pathOf, shut: id => f
 async function linkSays(site, u, url) {
   const next = u.searchParams.get('next') || '', to = /^\/[^/\\]/.test(next) && url.toLowerCase() === (await gates()).login ? decodeURIComponent(new URL(next, 'http://x').pathname) : url;
   const pitch = site.homeKind === 'genie' && !to.split('/').some(Boolean) ? await genieHome.pitch(site).catch(() => null) : null;      // (the home page of a site that shows what Genie does says its pitch)
-  return Promise.race([sharecard.link(site, to, hostOf(site)).then(l => pitch ? { ...l, ...pitch } : l), new Promise(done => setTimeout(done, 1500, null))]);
+  const page = pitch ? null : await leadPages.pitch(site, to).catch(() => null);      // (and a page a space has for whoever has no account, its own: apps/5699101.pages.js)
+  return Promise.race([sharecard.link(site, to, hostOf(site)).then(l => pitch || page ? { ...l, ...(pitch || page) } : l), new Promise(done => setTimeout(done, 1500, null))]);
 }
 // Work with no page behind it (a loop's minute, a connection's update, the month's invoices) is the doing of its app
 const asApp = async (born, work) => applayer.as(pool ? await appDir.find(born).catch(() => 0) : 0, work);
@@ -1104,7 +1109,7 @@ async function countsOf(ids, full) {
   if (!list.length) return out;
   const types = await followTypes(full), shut = [...await listedPrivate()], kin = full ? [] : await social.kin();      // (kin: what is named after another follows it, and is no follower)
   const named = new Map(kin.length ? (await mench.links(q, { entity_in: list, type: social.TYPE.follow, value: kin, alone: true, by: '1' }, 'entity_in, count(*) AS n')).map(r => [Number(r.entity_in), Number(r.n)]) : []);
-  for (const r of await mench.entities(q, { id: list, given: { types, shut, kin } }, 'u.id, u.stats, (SELECT count(*) FROM mench.links l WHERE l.entity_out = u.id AND l.type = ANY(:types) AND l.entity_in <> ALL(:shut::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, \'\') <> ALL(:kin::text[])) AS following, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS intents'))
+  for (const r of await mench.entities(q, { id: list, given: { types, shut, kin } }, 'u.id, u.stats, (SELECT count(*) FROM mench.active_links l WHERE l.entity_out = u.id AND l.type = ANY(:types) AND l.entity_in <> ALL(:shut::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, \'\') <> ALL(:kin::text[])) AS following, (SELECT count(*) FROM mench.active_intents p WHERE p.creator = u.id) AS intents'))
     out.set(Number(r.id), { followers: types.reduce((n, t) => n + Number((r.stats || {})[t] || 0), 0) - (named.get(Number(r.id)) || 0), following: Number(r.following), intents: Number(r.intents) });
   return out;
 }
@@ -1152,7 +1157,7 @@ const api = {
   async site(site) { return site; },
   // The totals. Counting every row takes most of a second, so that is done every five minutes, behind whoever asks, and the interactions written since are added
   async numbers() {
-    const all = await made('how much there is in all', async () => (await q(`SELECT (SELECT max(id) FROM mench.interactions) AS upto, (SELECT count(*) FROM mench.interactions) AS interactions, (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.intents) AS intents, (SELECT count(*) FROM mench.links) AS links`))[0]);
+    const all = await made('how much there is in all', async () => (await q(`SELECT (SELECT max(id) FROM mench.interactions) AS upto, (SELECT count(*) FROM mench.interactions) AS interactions, (SELECT count(*) FROM mench.active_entities) AS entities, (SELECT count(*) FROM mench.active_intents) AS intents, (SELECT count(*) FROM mench.active_links) AS links`))[0]);
     // (an entity or an intent made since is written under its own number; one that went away is an interaction that removes it and writes no other version of it)
     const gone = k => `count(*) FILTER (WHERE v.${k} IS NOT NULL AND num_nonnulls(v.entity_in, v.entity_out, v.intent_in, v.intent_out) = 1 AND (n.${k} IS DISTINCT FROM v.${k} OR num_nonnulls(n.entity_in, n.entity_out, n.intent_in, n.intent_out) > 1))`;
     const [{ since, entities, intents, ...last }] = await q(`SELECT c.id, c.time, n.since, n.entities, n.intents FROM (SELECT id, time FROM mench.interactions ORDER BY id DESC LIMIT 1) c,
@@ -1183,7 +1188,7 @@ const api = {
   async saved(me, before) {
     if (!me) return null;
     const PER = (await legend()).perPage, cut = /^\d{1,18}$/.test(before || '') ? ` AND l.id < ${before}` : '';
-    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, l.id AS link FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, l.id AS link FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, opensAny(me)]);
     return { shape: 'intents', intents: await present(rows.slice(0, PER), { embeds: 'else' }), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
   },
@@ -1210,18 +1215,18 @@ const api = {
     const raw = String(args.q || '').trim().replace(/^[@#]\s*/, '').slice(0, 80), name = raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 55), kind = ['entities', 'intents'].includes(args.kind) ? args.kind : 'all';
     const why = !raw ? '' : raw.length > 55 ? Sx('SayANameIs55CharactersAtMost38h2', "A name is 55 characters at most.") : name !== raw ? Sx('SayANameIsLettersAndDigitsOnlyNoSpacesAndNoPunc9emi', "A name is letters and digits only: no {spaces} and no punctuation.") : !/[A-Za-z]/.test(name) ? Sx('SayANameNeedsAtLeastOneLetter4cni', "A name needs at least one letter.") : '';
     const out = { q: raw, name, kind, valid: !!raw && !why, why, entities: null, intents: null };
-    if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.intents) AS intents`); out.totals = { entities: Number(t.entities), intents: Number(t.intents) }; return out; }
+    if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.active_entities) AS entities, (SELECT count(*) FROM mench.active_intents) AS intents`); out.totals = { entities: Number(t.entities), intents: Number(t.intents) }; return out; }
     const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${SHOWS.names}`;
     if (kind !== 'intents') {
       const FILES = any ? '' : ' AND ' + FILE_SEEN('u', mine);
       const [{ n }] = await mench.entities(q, { if: `lower(u.handle) LIKE '%' || :low || '%'${FILES}`, given: { low } }, 'count(*) AS n');
-      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${pub.INCLUDE} AND a.entity_in = ${WORDS.apps} AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL) AS app FROM mench.entities u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES} ${order('u.handle')}`, [low]);
+      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.type = ${pub.INCLUDE} AND a.entity_in = ${WORDS.apps} AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL) AS app FROM mench.active_entities u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES} ${order('u.handle')}`, [low]);
       const list = rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '', app: r.app || undefined }));
       out.entities = { count: Number(n), taken: list.find(r => r.handle.toLowerCase() === low) || null, rows: list };
     }
     if (kind !== 'entities') {
       const [{ n }] = await mench.intents(q, { if: `lower(p.hashtag) LIKE '%' || :low || '%'`, given: { low } }, 'count(*) AS n');
-      const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' ${order('p.hashtag')}`, [low, LIMITS]);
+      const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.active_intents p JOIN mench.active_entities u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' ${order('p.hashtag')}`, [low, LIMITS]);
       const tn = await lookup(rows.map(r => r.title), []);
       const list = rows.map(r => ({ hashtag: r.hashtag, title: named(r.title || '', tn), by: r.by, limited: !r.open || undefined }));
       out.intents = { count: Number(n), taken: list.find(r => r.hashtag.toLowerCase() === low) || null, rows: list };
@@ -1282,14 +1287,14 @@ const api = {
         // the same links the number on the row counts (countsOf): the Follow type for everyone, and for whoever may read what is
         // private every type Mench lists there. A number and what opens behind it must never be two different questions.
         const types = await followTypes(private$);
-        const base = `FROM mench.links l JOIN mench.entities u ON u.id = l.${theirs} WHERE l.${mineCol} = $1 AND l.type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL`;
+        const base = `FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.${theirs} WHERE l.${mineCol} = $1 AND l.type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL`;
         const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, types]);
         return { count: Number(n), rows: entities(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${SHOWS.glance}`, [u.id, types])) };
       }
       if (what === 'intents') {
         const seen = any ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
-        const [{ n }] = await q(`SELECT count(*) AS n FROM mench.intents p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL`, [u.id, LIMITS]);
-        const cards = await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${SHOWS.glance}`, [u.id, LIMITS]));
+        const [{ n }] = await q(`SELECT count(*) AS n FROM mench.active_intents p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL`, [u.id, LIMITS]);
+        const cards = await present(await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${SHOWS.glance}`, [u.id, LIMITS]));
         return { count: Number(n), rows: cards.map(c => ({ intent: c.hashtag, title: c.title || '#' + c.hashtag, time: c.time })) };
       }
       if (what === 'mentions') {                             // the intents that mention this entity, as this reader may open them: the count and the list are one question
@@ -1301,7 +1306,7 @@ const api = {
     }
     return null;
   },
-  mentionsOf: (any, mine, but = '') => `FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ${T.mention} AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${any ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`} AND $2::bigint[] IS NOT NULL${but}`,
+  mentionsOf: (any, mine, but = '') => `FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ${T.mention} AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${any ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`} AND $2::bigint[] IS NOT NULL${but}`,
   // who a member takes messages from without being asked: the entities they follow, and the ones they accepted
   welcomeFrom: me => social.welcome(me),
   // A reaction in a chat: a like (Vote Up) from a member on a message they can read, whose value is an emoji. The same emoji
@@ -1344,7 +1349,7 @@ const api = {
     const edges = [], met = new Set([String(root.id)]);
     let front = [String(root.id)], cut = false;
     for (let level = 0; front.length && !cut && level < 1000; level++) {
-      const rows = await q(`SELECT l.intent_in AS parent, l.intent_out AS id, l.num FROM mench.links l${own ? ' JOIN mench.intents p ON p.id = l.intent_in' : ''} WHERE l.type = $2 AND l.intent_in = ANY($1) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL${own ? ' AND ' + ON_A_LINE('l', 'p') : ''} ORDER BY ${listOrder.LEADS('l')}`, [front, T.next]);
+      const rows = await q(`SELECT l.intent_in AS parent, l.intent_out AS id, l.num FROM mench.active_links l${own ? ' JOIN mench.active_intents p ON p.id = l.intent_in' : ''} WHERE l.type = $2 AND l.intent_in = ANY($1) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL${own ? ' AND ' + ON_A_LINE('l', 'p') : ''} ORDER BY ${listOrder.LEADS('l')}`, [front, T.next]);
       front = [];
       for (const r of rows) {
         const id = String(r.id);
@@ -1577,10 +1582,13 @@ async function writeTo(id, { kind, one = '', subject, text, html = '', site = HO
   const all = (await contactsOf(EMAIL, Number(id))).map(siteKey.email).filter(Boolean); let to = '';
   for (const a of all) if (!(await reach.never(a))) { to = a; break; }      // the newest of theirs that takes mail
   if (!to) return all.length ? 'nomail' : 'noaddress';
-  const m = mail.stoppable({ text, html, link: hostOf(site) + '/api/stop/' + await reach.token(Number(id), kind, one) });
-  if (DEV) { console.log('[dev] email (' + kind + ') for member ' + id + ': ' + subject + '\n' + m.text); return ''; }
-  await sendEmail(to, subject, m.text, site, m.html, m.headers);
+  await mailOut(to, { subject, text, html, link: hostOf(site) + '/api/stop/' + await reach.token(Number(id), kind, one), site }, 'member ' + id + ' (' + kind + ')');
   return '';
+}
+// ...with the way to stop it: `link`, under the words and in the headers. Where that opens a page that asks for the address (`asks`), no mail service is told that it can press it by itself. `who`: for the log of a copy, where nothing is sent
+async function mailOut(to, { subject, text, html = '', link, asks = false, site = HOME }, who) {
+  const m = mail.stoppable({ text, html, link }); if (asks) m.headers.length = 1; if (DEV) return console.log('[dev] email for ' + who + ': ' + subject + '\n' + m.text);
+  await sendEmail(to, subject, m.text, site || HOME, m.html, m.headers);
 }
 /* ---------- the site key, and a member's email and phone number (see sitekey.js) ---------- */
 // Nothing on Mench is encrypted: a member's email and phone are written as they read, under @EmailAddress and @Phone,
@@ -1608,7 +1616,7 @@ function wrote() { kept.wrote(); const r = reader.getStore(); if (r && r.lists) 
 async function limitedOf(ids) {
   const list = [...new Set((ids || []).filter(Boolean).map(String))];
   if (!list.length) return new Set();
-  return new Set((await q(`SELECT p.id FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND NOT (${OPEN.replace('$L', '$2')})`, [list, LIMITS])).map(r => String(r.id)));
+  return new Set((await q(`SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND NOT (${OPEN.replace('$L', '$2')})`, [list, LIMITS])).map(r => String(r.id)));
 }
 // Which of these intents this member may open, by the intent's own links: the ones they wrote, and the ones that name them.
 async function mayOpen(rows, me) {
@@ -1616,7 +1624,7 @@ async function mayOpen(rows, me) {
   if (!me || !rows.length) return out;
   for (const r of rows) if (Number(r.creator) === me.id) out.add(String(r.id));
   const ids = rows.filter(r => !out.has(String(r.id))).map(r => r.id);
-  if (ids.length) for (const r of await q(`SELECT p.id FROM mench.intents p WHERE p.id = ANY($1) AND ${GRANTED('p', '$2', me.id)}`, [ids, me.id])) out.add(String(r.id));
+  if (ids.length) for (const r of await q(`SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1) AND ${GRANTED('p', '$2', me.id)}`, [ids, me.id])) out.add(String(r.id));
   return out;
 }
 // The words of intents for this reader: { bodies: row id → text (null for a limited intent they may not open), limited, opened }
@@ -1749,6 +1757,7 @@ async function freeHandle(run, wanted) {                   // made from the name
 // Managing entities, intents and links by hand (apps/31912.js). The entities this code finds by id are kept from being removed there.
 const HELD = new Set(ID.all);
 const fonts = fontsOf({ q });      // what each font and size draws, and what a member or a site chose
+const homePage = require('./apps/14565')({ q, title: pub.TITLE_PLAIN('p.body'), open: OPEN.replace('$L', ':limits'), limits: LIMITS, esc: s => esc(s) });      // what stands under the left menu of Mench's own home page
 const discoveryApps = require('./apps/7989085')({ q, closed: b => !!appShut(null, b) });      // which app a tree opens in, as a member or a site chose
 // Unique per Entity: the fields that follow @UniquePerEntity hold values no two entities share (apps/7660794.js)
 const uniq = require('./apps/7660794')({ pool, q, born, log: m => console.log('[unique] ' + m) });
@@ -1775,7 +1784,7 @@ function saidOf() {
 }
 // Who changes an entity, besides the entity itself and whoever may change any: whoever made it, for as long as it does nothing by itself (somebody who has signed in
 // since changes their own name), and whoever runs the space it is
-const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await mench.interactions(q, { creator: u.id, id: { not: u.id } }, '1', '', 1)).length) || spacesApp.runsSpace(me, u);
+const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await mench.interactions(q, { entity_creator: u.id, id: { not: u.id } }, '1', '', 1)).length) || spacesApp.runsSpace(me, u);
 const manage = require('./apps/31912')({ powered: rights.kept, related, leftMenus: { entities: run => leftmenu.entities(run), copy: (run, o) => leftmenu.copy(run, { ...o, freeHandle }) },      // the entities that keep a left menu, and a copied site's own
   idsOf: born.idsOf, pool, q, pub, limits: LIMITS, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, after: (...a) => sets.after(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await mench.intents(q, { id }, 'id, body, creator'); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
@@ -1842,9 +1851,11 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form
     require('./apps/3904529')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
     // a Google Calendar: its events are intents kept to the connection, shown in Calendar, and changed from there (apps/5711512.js, apps/44349.events.js)
     require('./apps/5711512')({ base: standIn('PMS_BASE_GCAL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
-    // where bank transactions come from, for Reconciliation: a spreadsheet at Google Drive, which holds a folder for Knowledge too, and a bank through Plaid (apps/20144.js, apps/7930792.js)
+    // where bank transactions come from, for Payout Monitor: a spreadsheet at Google Drive, which holds a folder for Knowledge too, and a bank through Plaid (apps/20144.js, apps/7930792.js)
     require('./apps/20144')({ base: standIn('PMS_BASE_GSHEETS'), files: standIn('PMS_BASE_GDRIVE'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }), require('./apps/7930792')({ base: standIn('PMS_BASE_PLAID') }),
     require('./apps/3904545'),
+    // a letter, printed and mailed once its member read it (apps/7994493.js)
+    require('./apps/7994493'),
     // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp
     // (apps/42935.js, apps/20382.js)
     require('./apps/42935')({ base: standIn('PMS_BASE_TWILIO') }), require('./apps/20382')({ base: standIn('PMS_BASE_WHATSAPP') }),
@@ -1953,19 +1964,20 @@ async function usesSaid(site, me) {
 }
 // AI actions: an AI app a member asks in an intent acts through the connections that intent names. It reads at once, and what would
 // change something waits on the answer for that member to approve it, signed in on the site (apps/5699954.js).
-const acts = require('./apps/5699954')({ q, pms, pub, log: m => console.log(m),
+const acts = require('./apps/5699954')({ q, pms, pub, clock: () => zones.tell(q), log: m => console.log(m),
   beside: require('./apps/5699954.hosts')({ q, pms, Say: pub.Say, Refuse: pub.Refuse, portfolio: { forBooking: (...a) => portfolio.forBooking(...a), reservations: (...a) => portfolio.reservations(...a), reservation: (...a) => portfolio.reservation(...a), people: (...a) => portfolio.people(...a) },      // what it may propose at Guesty, PriceLabs and Twilio
     rebook: { change: (...a) => rebook.change(...a), nights: (...a) => rebook.nights(...a), held: (...a) => rebook.held(...a), form: (...a) => rebook.form(...a), may: (...a) => rebook.may(...a) }, reserve: { make: (...a) => reserve.make(...a) }, editor: { act: (...a) => listingEditor.act(...a) }, inbox: { about: (...a) => inbox.about(...a) }, messaging: { send: (...a) => messaging.send(...a), about: (...a) => messaging.about(...a), froms: (...a) => messaging.froms(...a) } }),
   ours: require('./apps/5699954.lookin')({ portfolio: { reservations: (...a) => portfolio.reservations(...a), listings: (...a) => portfolio.listings(...a), people: (...a) => portfolio.people(...a), keepersOf: (...a) => portfolio.keepersOf(...a) },
-    tasks: { list: (...a) => tasks.list(...a) }, calendar: { range: (...a) => calendar.range(...a) }, today: () => zones.today(q, 0),
+    tasks: { list: (...a) => tasks.list(...a) }, calendar: { range: (...a) => calendar.range(...a) }, earns: { table: me => earns.table(me) }, today: () => zones.today(q, 0),
     // what the page of an app says, asked at the address that page itself is made of; and what may be proposed there, carried out as the member's own press is
     more: [...require('./apps/5699954.pages')({ page: async (me, site, path, args) => (path === 'search' ? api.search(site, args.q || '', me, 'page') : (await readAt(path, site, me, k => (args[k] === undefined ? null : String(args[k])), { headers: {}, socket: {} }))[1]),
       entity: async (me, site, handle) => { const u = await contextApp.find(handle, me), got = u && await context.entity(u, { me, them: { who: [Number(me.id)] }, alone: (await context.parts([u.id])).has(u.id) }); return got && { text: got.text }; },
       intent: async (me, site, tag) => { const read = await documents.read(site, tag, me); return read && !read.intents[0].closed ? { text: documents.markdown(read, 'https://' + HOME.host), open: read.intents.every(p => p.closed || !p.limited) } : null; },
-      skills: async (me, site, { words, app }) => { const at = app ? Number((await mench.entities(q, { named: app }, 'id'))[0]?.id) || 0 : 0, r = await skills.some({ words, of: app ? [at] : null }); return r.rows.map(s => ({ tag: s.tag, name: s.name, about: [s.when, s.how].filter(Boolean).join(' '), app: s.apps[0] })); } }),
+      skills: async (me, site, { words, app }) => { const at = app ? Number((await mench.entities(q, { named: app }, 'id'))[0]?.id) || 0 : 0, r = await skills.some({ words, of: app ? [at] : null }); return r.rows.map(s => ({ tag: s.tag, name: s.name, about: [s.when, s.how].filter(Boolean).join(' '), app: s.apps[0] })); },
+      agents: me => ai.agents.shelf(me) }),
     ...require('./apps/5699954.doing')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks: { list: (...a) => tasks.list(...a) },
       names: async (...borns) => { const at = await born.idsOf(q, borns), rows = await mench.entities(q, { id: Object.values(at).map(Number).filter(Boolean) }, 'id, handle'); return Object.fromEntries(Object.entries(at).map(([b, id]) => [b.toLowerCase(), (rows.find(u => Number(u.id) === Number(id)) || {}).handle])); },
-      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), publish: (...a) => writeIntent(...a) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
+      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), report: (site, me, w) => saidApps.report(site, me, w.what, { home: w.home, words: w.words, later: w.later }), publish: (...a) => writeIntent(...a) }, homes: { of: me => homes.of(me) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
 // This site as an agent other agents call, by the A2A protocol: a message is an intent written as the member whose key came with it,
 // and its task is that intent (apps/5707369.a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
@@ -1982,7 +1994,7 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
-const PAGE_DATA = { context: '/api/context', paypalinvoice: '/api/paypalinvoice', chromeextension: '/api/ext/browsers', payroll: '/api/payroll', customagents: '/api/customagents', superpowers: '/api/superpowers', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', operations: '/api/app/fix', financials: '/api/financials', inventory: '/api/inventory', expenses: '/api/expenses', directrentals: '/api/directrentals', pacereport: '/api/pacereport', hostreports: '/api/hostreports', reconciliation: '/api/reconciliation', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', homefile: '/api/homefile', listingstudio: '/api/listingstudio', geniescorecard: '/api/geniescorecard', yourstay: '/api/gueststay', upsells: '/api/upsells', taskmapper: '/api/taskmapper', today: '/api/today', geniehome: '/api/geniehome', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms?app=*',
+const PAGE_DATA = { join: null, earn: null, guestlist: null, context: '/api/context', paypalinvoice: '/api/paypalinvoice', chromeextension: '/api/ext/browsers', payroll: '/api/payroll', customagents: '/api/customagents', superpowers: '/api/superpowers', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', operations: '/api/app/fix', financials: '/api/financials', inventory: '/api/inventory', expenses: '/api/expenses', directrentals: '/api/directrentals', pacereport: '/api/pacereport', hostreports: '/api/hostreports', reconciliation: '/api/reconciliation', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', homefile: '/api/homefile', listingstudio: '/api/listingstudio', geniescorecard: '/api/geniescorecard', yourstay: '/api/gueststay', upsells: '/api/upsells', taskmapper: '/api/taskmapper', today: '/api/today', geniehome: '/api/geniehome', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms?app=*',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/interactions', sourceduplicates: null,
   messages: '/api/inbox', tasks: '/api/tasks', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -2055,7 +2067,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   names: async () => { const w = (await legend()).words, want = Object.keys(WORDS), said = [...new Set(SAYS.keys.map(terms.bornOf).filter(Boolean))], held = await born.idsOf(q, said);
     return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]), terms: said.length, bare: said.filter(h => !held[h.toLowerCase()]) }; },      // terms: the entities the texts say their words by (apps/7780728.js)
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await mench.entities(q, { id: want }, 'id')).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
-    loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
+    loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.active_entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
   menu: () => leftmenu.list(q), menuNumbers: () => menuCount.lacks(drawn().filter(b => hasPage(b))),
   numbers: async () => numbers.look(q),                       // the numbers the site decides by: how many Mench holds, and which it holds no more (numbers.js)
   whose: () => whoseCode.both(q, appStore.screens()),           // whose each file of the code is, and which app has none (apps/6287.code.js)
@@ -2154,9 +2166,12 @@ const sets = require('./apps/7931624')({ q, made, works: {
   EmailTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.requested(x.site, x.request) },
   TextTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.texted(x.site, x.request) },
   EmailWhoCanConnectItNow: { needs: ['site', 'built'], does: x => connectorTell.built(x.site, x.built) },
+  EmailTheLead: { needs: ['me', 'lead'], does: x => writeTo(x.me.id, { kind: 'leads', subject: x.lead.subject, text: Sx('SayTheyStandFirstInLeadsWithHowToReachThem7x5a', "They stand first in {Leads}, with how to reach them: {}", hostOf(x.lead.site || HOME) + x.lead.path), site: x.lead.site || HOME }) },
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) },
   BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) },      // (waited for: what a payroll paid is finished by the time it says that it was paid)
-  EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) }
+  EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) },
+  WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) },
+  TellWhoCouldTakeIt: { needs: ['me', 'task'], does: x => { freeTasks.stepped(x.me, x.task).catch(e => console.error('[tasks] nobody was told that task ' + x.task + ' is free: ' + quiet(e))); } }      // (never waited for)
 } });
 const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, byWhom,
   // what a step of a workflow does in its member's name, each as they would by hand (apps/5706747.js)
@@ -2168,6 +2183,7 @@ const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things,
   media: { read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file entity by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileEntity(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
+  leadsFound: { told: (...a) => leads.found.told(...a), keep: (...a) => leads.found.keep(...a) },      // whom an answer found, for whoever asked (apps/5699101.found.js)
   filesAmong: ids => filesAmong(ids),                         // which of these entities are files, for an intent still being written
   filesOf: async id => (await filesOn([id])).get(Number(id)) || [],      // the photos and videos an intent shows, in the order it references them
   // each version's score, as All Models adds it up from what Mench holds (apps/3895802.js): what @Auto's rules read
@@ -2179,10 +2195,17 @@ const { appsOnIntent, opensOn, drawn, hasPage, overOf, placeOf, shutTo: appShut,
   parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), linked: async me => new Set([...await pms.linked(me), ...(await agents.tiles(me)).filter(a => a.n).map(a => a.id)]), skills: me => skills.list(me, 1200), some: asked => skills.some(asked), counts: () => skills.counts(), loops: (me, app) => loopTiles(me, app),
     agents: me => ai.agents.shelf(me), agent: (me, id, clock) => ai.agents.one(me, id, clock), working: id => ai.agents.store.working(id),
     connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
-    reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
+    reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
 // An app has a view where it has a page of its own to open, the home page among them: only such an app stands in a left menu, and one without is not pinned as the entity or the intent it is either (apps/3904759.js)
 const hasView = b => b === 'home' || hasPage(b, true), viewless = (kind, ids) => leftmenu.viewless(q, kind, ids, hasView);
-Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api,
+// The agent that welcomes whoever signs in on a site for the first time, with a message (apps/7694826.greet.js). `welcomed`: whoever asks who they are is spoken to, where they have to be, and told where that stands
+const greet = require('./apps/7694826.greet')({ q, pool, pub, LIMITS, makers: byWhom, agents: { store: ai.agents.store, doer: (me, a) => ai.agentDoer(me, a, false) }, tasks: async (site, me) => { const r = await tasks.list(site, me); return (r && r.tasks) || []; },
+  today: async site => zones.today(q, Number(site.id)), dayOf: d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), log: line => console.log('[agents] ' + line) });
+async function welcomed(site, me) {
+  if (!(await greet.due(site, me).catch(() => false))) return undefined;
+  const { WelcomeWhoComesIn: by } = await Promise.race([sets.after('WhenSomebodyComesIn', { site, me }), new Promise(done => setTimeout(done, 2500, {}))]); return by ? await pathOf('Messages') + '/@' + by.agent.handle : undefined;      // (one that takes longer is written all the same, and waits in Messages)
+}
+Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, greet: () => greet, LIMITS, NAMED, OPEN, T, ai, api,
   after: (...a) => sets.after(...a), made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
@@ -2273,7 +2296,7 @@ function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was
 // Drive (apps/5990204.js): a member's files and the sheets, documents and presentations they opened of an intent
 const maySheet = async (me, p) => !!me && !!p && (Number(p.creator) === me.id || readsPrivate(me) || !!(await tasks.adminOf(me, p).catch(() => false)));      // whose sheet a member may open: of an intent they wrote or administer, and any for whoever may read private values
 const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startEntity, maySheet, log: m => console.log(m) });
-const IS_FILE = () => `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
+const IS_FILE = () => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are intents that reference @todo, their states links of the four types under @TaskStatus
@@ -2308,6 +2331,9 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   called: (me, rows) => calledFor(me, rows),      // what that home is called to them
   ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
+// A task nobody has: everybody in its space is told by the agent of their site, as somebody steps off it and when it starts soon (apps/3897375.free.js)
+const freeTasks = require('./apps/3897375.free')({ q, pool, idsOf: born.idsOf, tasks, agentOn: site => greet.on(site), siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s && hostsOf(s)[0] ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
+  email: (id, { subject, text, site }) => writeTo(id, { kind: 'free', subject, text, site }), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup, named,
   privateFields, q, tasks, typesNow }));      // Sheet
 // Mass Edit Links (apps/7686812.js): on an entity's page, the value of every line that gives it one in the intents that reference
@@ -2356,8 +2382,8 @@ const menuTabs = () => made('the apps that stand for their tabs', async () => { 
 const MENU_STEPS = { own: 'MayChangeTheirWholeMenu', space: 'MayChangeTheirSpacesMenu', site: 'MayChangeTheirSitesMenu' };
 // an intent has no picture of its own: a hashtag, or the picture of the AI model it references
 const { calledBy } = require('./apps/7697939');      // an intent by its hashtag, or by its title where that says nothing
-const menuCover = `(SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
-    JOIN mench.entities a ON a.id = m.entity_in WHERE m.type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`;
+const menuCover = `(SELECT coalesce(a.cover, '') FROM mench.active_links m JOIN mench.active_links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
+    JOIN mench.active_entities a ON a.id = m.entity_in WHERE m.type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`;
 const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, 'MayChangeMenus'), may: (step, me) => rights.may(me, MENU_STEPS[step]),
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: async id => { const u = await memberAs(id); return u && { ...u, ...(await rights.of(id)) }; }, bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
@@ -2393,8 +2419,8 @@ async function menuFind(site, me, text) {
 // Close at hand, to pin with nothing typed: the spaces the member is in, and the intents they opened last
 async function menuNear(site, me) {
   const how = await spaces.of(me), p = await spaces.now(), mine = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
-  const seen = await q(`SELECT p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
-      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen]), bare = await viewless('intent', seen.map(x => x.id));
+  const seen = await q(`SELECT p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.active_links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
+      JOIN mench.active_intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen]), bare = await viewless('intent', seen.map(x => x.id));
   return { ok: true, found: [...mine.map(t => ({ key: '@' + t.handle, name: t.name, cover: t.cover || '', pin: 'entity', space: t.people.size })), ...seen.filter(x => x.title && !bare.has(Number(x.id))).slice(0, 12).map(x => ({ key: '#' + x.hashtag, name: calledBy(x.hashtag, x.title), pin: 'intent', about: x.title }))] };
 }
 // What the field of the menu that pulls up on a phone finds (page/wholemenu.js): apps, then people, spaces and listings, then intents
@@ -2416,15 +2442,15 @@ const widgetRows = {
   // the intents open to everyone that the most members viewed among the latest views on Mench
   trendingposts: async () => {
     if (Date.now() - trend.at < 300000) return trend.rows;
-    const rows = await q(`WITH v AS (SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.id > (SELECT max(id) FROM mench.links) - 300000 AND l.type = ANY($1::bigint[]) AND l.intent_in IS NOT NULL AND l.entity_in IS NOT NULL AND l.entity_out IS NULL),
+    const rows = await q(`WITH v AS (SELECT l.intent_in, l.entity_in FROM mench.active_links l WHERE l.id > (SELECT max(id) FROM mench.active_links) - 300000 AND l.type = ANY($1::bigint[]) AND l.intent_in IS NOT NULL AND l.entity_in IS NOT NULL AND l.entity_out IS NULL),
         t AS (SELECT intent_in, count(DISTINCT entity_in)::int AS n FROM v GROUP BY 1 ORDER BY 2 DESC, 1 DESC LIMIT 40)
-      SELECT p.hashtag, ${TITLE('p.body')} AS title, t.n FROM t JOIN mench.intents p ON p.id = t.intent_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$2')} ORDER BY t.n DESC, p.id DESC LIMIT 8`, [[T.seen, T.start, T.cont], LIMITS]);
+      SELECT p.hashtag, ${TITLE('p.body')} AS title, t.n FROM t JOIN mench.active_intents p ON p.id = t.intent_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$2')} ORDER BY t.n DESC, p.id DESC LIMIT 8`, [[T.seen, T.start, T.cont], LIMITS]);
     await pub.titled(q, rows); trend.at = Date.now(); trend.rows = rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag, count: r.n }));
     return trend.rows;
   },
-  recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
-      JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
-  recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body', me)} AS title, count(*) OVER ()::int AS total FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+  recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.active_links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
+      JOIN mench.active_intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
+  recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body', me)} AS title, count(*) OVER ()::int AS total FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save, opensAny(me)]); await pub.titled(q, rows);
     return { total: rows.length ? rows[0].total : 0, rows: rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })) }; },
   // the member's open tasks that have a due date, the soonest first
@@ -2502,22 +2528,26 @@ async function domainLook(me, typed) { if (!mayLook('domain:' + me.id)) return {
 async function domainKinds() {
   return Promise.all((await domains.kinds()).map(async ({ apps, out, ...k }) => ({ ...k, menu: (await leftMenus.first(apps.map(a => a.id), out)).map(({ name, cover }) => ({ name, cover })) })));
 }
-const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), bosses, members, log: m => console.log(m) });
+const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), members, log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
 // Payroll (apps/7687070.js): the payrolls of a company, from what its people did and what was logged and approved. `accounts`: which of some entities have an account
 const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, tasks, read: (...a) => api.sourceRead(...a), accounts: async ids => new Set(ids.length ? (await mench.links(q, { type: pub.INCLUDE, entity_in: await members(), entity_out: ids, alone: true }, 'DISTINCT entity_out AS id')).map(r => Number(r.id)) : []), log: m => console.log(m) });
 // Leads, a tab of People: whom a member wants to win (apps/5699101.leads.js)
-const leads = require('./apps/5699101.leads')({ q, pool, pub, born, mine: me => spacesApp.brief(me), brings: async me => (await pms.around(me)).flatMap(c => c.spaces), reads: me => ({ sql: `(p.creator = :me OR ${GRANTED('p', ':me', me.id)})`, given: { me: me.id } }),
+const earns = require('./apps/5699101.earns')({ paces: (...a) => portfolio.paces(...a) });      // what homes of a kind earned: what an estimate rests on
+const leads = require('./apps/5699101.leads')({ q, pool, pub, born, mine: me => spacesApp.brief(me), homes: async me => ((await homes.of(me)) || {}).rows || [], crew: { held: () => ai.agents.store.held(), linked: (...a) => ai.agents.store.linked(...a), short: a => ai.agents.store.short(a) }, answers: async (me, a) => { const m = await ai.agents.modelOf(me, a); return m ? { h: m.handle, name: m.name } : null; }, reads: me => ({ sql: `(p.creator = :me OR ${GRANTED('p', ':me', me.id)})`, given: { me: me.id } }),
   remove: (...a) => manage.removeIntent(...a), log: m => console.log(m) });
 const homes = require('./apps/3900242.homes')({ q, around: me => pms.around(me), choices: (...a) => portfolio.genieChoices(...a) });      // the homes a report may be of
+// The pages a space has for whoever has no account, which send it leads (apps/5699101.pages.js)
+const leadPages = require('./apps/5699101.pages')({ q, pool, pub, born, leads, earns, homes: async me => ((await homes.of(me)) || {}).rows || [], memberAs, siteOf, pathOf, as: asApp, tell: what => sets.after('WhenALeadComesIn', what), log: m => console.log(m),
+  mail: async (to, x) => { if (!(await reach.never(to))) await mailOut(to, { ...x, asks: true }, 'a guest'); } });
 const expenses = require('./apps/7703504')({ q, pub, payroll, homes, asks: me => forms.says(me, 'Expenses'), kinds: async () => [FILE_KIND.photo, FILE_KIND.document].filter(Boolean), files: ids => filesAmong(ids), log: m => console.log(m) });      // Expenses
 const directRentals = require('./apps/7816010')({ q, pool, pub, portfolio, born });      // Arbitrage
 // what each currency is worth in US dollars, read once every few hours (apps/7970176.js, @JobExchangeRates), and Financials, which adds up by it
 const ratesOf = require('./apps/7970176'), rates = ratesOf({ q, pool, site: () => HOME.id, by: () => born.idOf(q, 'Financials'), moved: () => { beat.at = 0; return pulse(); }, turn: () => jobs.turn('JobExchangeRates'), ...(process.env.RATES_BASE ? { ask: require('./apps/3900164.said').stoodIn(process.env.RATES_BASE) } : {}) });
 const financials = require('./apps/7930776')({ pub, portfolio, rates });
-const reconcile = require('./apps/7930782')({ q, pool, pub, pms, portfolio, born, byWhom, log: m => console.log(m) });      // Reconciliation
+const reconcile = require('./apps/7930782')({ q, pool, pub, pms, portfolio, rates, born, byWhom, log: m => console.log(m) });      // Payout Monitor
 const pace = require('./apps/7930787')({ q, pool, pub, pms, portfolio, born, byWhom, log: m => console.log(m) });      // Pace Report
 const reports = require('./apps/7966592')({ pub, portfolio, goals: pace, rates });      // Monthly Report: a month of the homes, beside their goals
 const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });      // Mappings, a tab of Listings: what ties listings to one another, and where it comes from
@@ -2601,7 +2631,7 @@ const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, po
 async function readNewRatings() {
   const reasons = await born.idOf(q, 'RatingReason'); if (!reasons) return '';
   const sites = await loadSites().catch(() => []); let n = 0;
-  for (const r of await mench.interactions(q, { type: LISTED, entity_out: reasons }, 'DISTINCT ON (creator) creator, domain', 'creator, id DESC')) {
+  for (const r of await mench.interactions(q, { entity_type: LISTED, entity_out: reasons }, 'DISTINCT ON (entity_creator) entity_creator AS creator, entity_domain AS domain', 'entity_creator, id DESC')) {
     try {
       const me = await memberAs(r.creator); if (!me) continue; const now = ratingsRead.status(me);
       if (now && now.state === 'running') continue;
@@ -2656,7 +2686,7 @@ const fileUrl = url => { const m = SEALED_FILE.exec(String(url || '')); return m
 async function filesAmong(ids) {
   const out = new Map();
   if (!ids.length) return out;
-  for (const r of await mench.entities(q, { id: ids, cover: { match: '^https://' }, given: { x: Object.values(FILE_KIND), include: pub.INCLUDE } }, 'u.id, u.handle, u.cover, (SELECT k.entity_in FROM mench.links k WHERE k.entity_in = ANY(:x) AND k.entity_out = u.id AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 1) AS kind'))
+  for (const r of await mench.entities(q, { id: ids, cover: { match: '^https://' }, given: { x: Object.values(FILE_KIND), include: pub.INCLUDE } }, 'u.id, u.handle, u.cover, (SELECT k.entity_in FROM mench.active_links k WHERE k.entity_in = ANY(:x) AND k.entity_out = u.id AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 1) AS kind'))
     if (r.kind) out.set(Number(r.id), { handle: r.handle, url: fileUrl(r.cover), kind: kindOfFile(r.kind), sealed: SEALED_FILE.test(r.cover) || undefined });
   return out;
 }
@@ -2799,7 +2829,7 @@ async function testCasesByClock() {
 // Who is told when one fails for sure, and when all is well again (apps/3904955.watch.js). What was told is what @TestCasesTold says of
 // the home site: its value says since when, of how many, and whether it was told that it grew, then the cases themselves
 const toldAt = async () => { const at = await born.idsOf(q, ['TestCases', 'TestCasesTold']); if (!at.testcases || !at.testcasestold) return null;
-  const [l] = await q(`SELECT l.id, l.value FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [at.testcasestold, HOME.id]);
+  const [l] = await q(`SELECT l.id, l.value FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [at.testcasestold, HOME.id]);
   return { app: at.testcases, says: at.testcasestold, link: l ? Number(l.id) : 0, value: l ? String(l.value || '') : '' }; };
 const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), link: Sx.late(() => 'https://' + HOME.host + '/testcases'), log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
   read: async () => { const t = await toldAt(), m = t && /^(\S+) (\d+) ([01])/.exec(t.value); return m && Date.parse(m[1]) ? { since: Date.parse(m[1]), count: Number(m[2]), grew: m[3] === '1' } : null; },
@@ -2855,6 +2885,7 @@ jobs.add({ key: 'JobUpsellHolds', app: 'Upsells', single: true, run: async () =>
 jobs.add({ key: 'JobErasePhotoIDs', app: 'YourStay', single: true, run: () => guestStay.tidy({ id: HOME.id }) });      // the photo IDs of guests who left are deleted, and their cards taken off (apps/7966811.js)
 jobs.add({ key: 'JobNextCheckouts', app: 'Operations', single: true, run: () => saidApps.schedule({ id: HOME.id }) });      // what was ordered for a home's next checkout gets its day once there is one (apps/7938657.js)
 jobs.add({ key: 'JobExchangeRates', app: 'Financials', single: true, run: () => rates.read() });      // what each currency money is in is worth in US dollars (apps/7970176.js)
+jobs.add({ key: 'JobFreeTasks', app: 'tasks', single: true, run: () => freeTasks.look() });      // the tasks that start soon and that nobody took (apps/3897375.free.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
 jobs.add({ key: 'JobReviewsToCleaners', app: 'Channels', single: true, run: async () => { const did = await cleaned.look({ id: HOME.id }, memberAs); if (did) beat.at = 0; return did; } });      // each cleaning that is done is tied to whoever did it and to the guest who came next (apps/3900252.cleaned.js)
@@ -2878,6 +2909,9 @@ async function start() {
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
   try {
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
+    // a database made under older names takes those of today before anything is asked of it (db/rename.js), and answers by the older ones too for a day
+    const names = require('./db/rename'), said = line => console.log('[start] ' + line), older = () => names.older(pool, said).then(left => { if (left) setTimeout(older, left + 1000).unref(); }).catch(failed('start', 'the older names stay until the next start: '));
+    await names.rename(pool, said); await older();
     state.mench = true;
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
     console.log('[start] Mench: latest interaction ' + last.id);
@@ -3254,6 +3288,7 @@ const DOORS = new Map(Object.entries({
     'login/link': (site, me, body, x) => (body.go === true ? signingIn(() => byLink.enter(site, body), x.res) : byLink.look(site, body)),      // a link to a made-up account: whom it opens, and once that is pressed, signed in as them
     new: (site, me, body) => newIntent.choose(site, me, body.who),      // who may read their last new intent: where the next one begins
     order: (site, me, body) => orderSave(site, me, body),                 // an administrator puts the entities under one in an order
+    leadpage: (site, me, body, x) => leadPages.send(site, body, x.from),      // what somebody with no account sends a space through one of its pages
     gueststay: (site, me, body, x) => guestStay.guest(site, body, x.from, async () => whereAsked(x.req) + '/' + String(((await legend()).words.yourstay || {}).handle || 'GuestStay').toLowerCase())      // the page of one stay, by the word in its guest's link
   },
   member: {
@@ -3318,7 +3353,7 @@ const DOORS = new Map(Object.entries({
     genieai: (site, me, body) => genie.act(site, me, body), 'gueststay/set': (site, me, body) => guestStay.set(site, me, body), upsells: (site, me, body) => upsells.act(site, me, body), skills: (site, me, body) => skills.add(site, me, body), 'skills/decide': (site, me, body) => skills.decide(site, me, body),
     'inbox/act': async (site, me, body) => { const done = await inbox.act(site, me, body); if (done && done.ok && body.do === 'back') messaging.givenBack(site, me, [body.threads || body.thread].flat().slice(0, 100)).catch(e => console.error('[msg] what waits in a conversation that was given back was not answered: ' + quiet(e))); return done; }, 'inbox/summary': (site, me, body) => inbox.summarize(site, me, body), 'inbox/translate': (site, me, body) => inbox.translate(site, me, body), 'inbox/primary': (site, me, body) => inbox.setPrimary(site, me, body),
     // rentals
-    'listings/genie': (site, me, body) => portfolio.setGenie(site, me, body), 'listings/mapping': (site, me, body) => mapping.act(site, me, body), 'listings/editor': (site, me, body) => listingEditor.act(site, me, body), 'people/genie': (site, me, body) => portfolio.setPeopleGenie(site, me, body), 'people/leads': (site, me, body) => leads.act(site, me, body), listingchannels: (site, me, body) => portfolio.setChannels(site, me, body),
+    'listings/genie': (site, me, body) => portfolio.setGenie(site, me, body), 'listings/mapping': (site, me, body) => mapping.act(site, me, body), 'listings/editor': (site, me, body) => listingEditor.act(site, me, body), 'people/genie': (site, me, body) => portfolio.setPeopleGenie(site, me, body), 'people/leads': (site, me, body) => leads.act(site, me, body), 'people/pages': (site, me, body) => leadPages.set(site, me, body), listingchannels: (site, me, body) => portfolio.setChannels(site, me, body),
     licenses: (site, me, body) => (body.do === 'sync' ? portfolio.syncLicenses(site, me) : portfolio.setLicense(site, me, body)), unassign: (site, me, body) => unassign.act(site, me, body), app: (site, me, body, x) => (x.rest.length === 1 ? saidApps.add(site, me, x.rest[0], body) : !x.rest.length && body.make ? saidApps.make(site, me, body.make) : undefined), inventory: (site, me, body) => inventory.act(site, me, body), reconciliation: (site, me, body) => reconcile.act(site, me, body), homefile: (site, me, body) => homeFile.act(site, me, body), pacereport: (site, me, body) => pace.act(site, me, body), expenses: (site, me, body) => expenses.act(site, me, body), directrentals: (site, me, body) => directRentals.act(site, me, body),
     'channels/read': async (site, me, body) => ({ ok: true, reading: body.stop ? ratingsRead.stop(me) : await ratingsRead.start(site, me, { most: body.most }) }), 'channels/task': (site, me, body) => ratingsRead.task(site, me, body),
     'geniebilling/card/start': async (site, me, body, x) => stripe(genieBilling.cardStart(site, me, body, async space => whereAsked(x.req) + await pathOf('GenieBilling', '/@' + space))), 'geniebilling/card/done': (site, me, body) => stripe(genieBilling.cardDone(site, me, body)), 'geniebilling/card': (site, me, body) => stripe(genieBilling.card(site, me, body)),
@@ -3345,7 +3380,7 @@ const DOORS = new Map(Object.entries({
    Said by the first word of the address, or by the whole of it where that is another's. One that is not here is no single app's: writing, reading and changing intents and
    entities, signing in, a choice of who an intent is for. Or it says for itself who may, by what a connection was given (pms, which the rental apps read) */
 const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreements: 'agreements', drive: 'drive', invoices: 'paypalinvoice', paypalinvoice: 'paypalinvoice', work: 'messages', phone: 'messages', tasks: 'tasks', 'tasks/checkoutsync': '', 'tasks/checkoutsetup': '',
-  loops: 'loops', background: 'backgroundview', testcases: 'testcases', 'ai/usage': 'aiusage', 'ai/limit': 'aiusage', 'ai/feature': 'aiusage', contextserver: 'contextserver', reservations: 'reservations', listings: 'listings', people: 'people', listingchannels: 'listingchannels',
+  loops: 'loops', background: 'backgroundview', testcases: 'testcases', 'ai/usage': 'aiusage', 'ai/limit': 'aiusage', 'ai/feature': 'aiusage', contextserver: 'contextserver', reservations: 'reservations', listings: 'listings', people: 'people', leadpage: 'people', listingchannels: 'listingchannels',
   licenses: 'licenses', homefile: 'homefile', listingstudio: 'listingstudio', geniescorecard: 'geniescorecard', gueststay: 'yourstay', upsells: 'upsells', unassign: 'unassign', directrentals: 'directrentals', pacereport: 'pacereport', hostreports: 'hostreports', reconciliation: 'reconciliation', financials: 'financials', channels: 'channels', geniebilling: 'geniebilling', genieai: 'genieai', skills: 'skill', multicalendar: 'multicalendar', taskmapper: 'taskmapper', today: 'today', customfields: 'customfields',
   payroll: 'payroll', domains: 'domains', calendar: 'calendar', inventory: 'inventory', expenses: 'expenses', forms: 'forms', keys: 'api', duplicatecontacts: 'duplicatecontacts', duplicateentities: 'sourceduplicates', allmodels: 'allmodels', chromeextension: 'chromeextension', signin: 'chromeextension', customagents: 'customagents', shareresults: 'shareresults',
   modelarena: 'modelarena', distill: 'distill', knowledgesources: 'knowledgesources', mydata: 'mydata', fork: 'fork', loginas: 'loginas', 'loginas/back': '', vault: 'credentials', stats: 'stats', feed: 'feed', superpowers: 'superpowers', firststeps: 'firststeps', aichats: 'aichats',
@@ -3405,12 +3440,13 @@ const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooMa
 const READS = new Map(Object.entries({
   anyone: {
     // the site, and who is reading it
-    me: async (site, me, arg, rest, req) => ({ entity: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
+    me: async (site, me, arg, rest, req) => { const loginAs = !me || me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined; return ({ entity: me ? { ...me, loginAs, welcomed: loginAs ? undefined : await welcomed(site, me), aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
       menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), discovers: await discoveryApps.of(me.id).catch(() => ''),
-      kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }),
+      kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }); },
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
     law: (site, me, arg) => genieLaw.get(site, onSite(me), arg),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
+    leadpage: (site, me, arg) => leadPages.page(site, some(arg, 'of', 'space')),      // a page of a space for whoever has no account (apps/5699101.pages.js)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },
     menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: arg('said') || '' }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
     widgets: (site, me) => widgetsFor(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
@@ -3439,7 +3475,7 @@ const READS = new Map(Object.entries({
     searchguide: site => api.searchGuide(site),
     // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for whoever may change any entity)
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
-      const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
+      const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.active_links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !may(me, 'MayChangeEntities') ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
       const sign = arg('sign') === '#' ? '#' : '@'; return suggested(sign, arg('q'), me, sign === '#' ? '' : among); },
     // writing
@@ -3466,7 +3502,7 @@ const READS = new Map(Object.entries({
     'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way); },
-    inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee', 'space'), ids: arg('ids') === '1' }), 'inbox/people': (site, me, arg) => talks.near(me, arg('space')),      // the conversations the member's connections brought in, newest first
+    inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee', 'space'), ids: arg('ids') === '1' }), 'inbox/people': (site, me, arg) => talks.near(me, arg('space'), site),      // the conversations the member's connections brought in, newest first
     'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
     work: (site, me, arg) => atWork.of(site, me, arg('day')), phone: (site, me) => phone.devices(me),
@@ -3489,7 +3525,7 @@ const READS = new Map(Object.entries({
     shareresults: (site, me) => shareApp.page(site, me),
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('intent'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('intent') || '', arg('of') || '')), knowledgesources: (site, me, arg) => told(knowledge.page(site, me, some(arg, 'of'))), customagents: (site, me) => ai.agents.page(site, me),
     duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), kinds: await domainKinds() }, inventory: (site, me, arg) => arg('report') ? inventory.asked(me, arg('report')) : arg('home') ? inventory.ofHome(me, arg('home')) : inventory.page(me),
-    expenses: (site, me, arg) => arg('view') === 'for' ? expenses.where(me, some(arg, 'listing', 'space')) : expenses.page(me, some(arg, 'view', 'done')), forms: (site, me) => forms.all(me), homes: async (site, me, arg) => homes.page(me, { ...some(arg, 'find', 'next', 'is'), only: arg('of') === 'inventory' ? await inventory.sets(me) : undefined }), directrentals: (site, me, arg) => directRentals.page(me, some(arg, 'day')), financials: (site, me, arg) => financials.page(me, some(arg, 'day', 'channel', 'currency', 'q', 'skip')), reconciliation: (site, me, arg) => reconcile.page(me, some(arg, 'view', 'genie', 'pms', 'channel', 'month', 'state', 'q', 'order', 'skip', 'only')), 'reconciliation/one': (site, me, arg) => reconcile.one(me, some(arg, 'stay', 'pay', 'q')),
+    expenses: (site, me, arg) => arg('view') === 'for' ? expenses.where(me, some(arg, 'listing', 'space')) : expenses.page(me, some(arg, 'view', 'done')), forms: (site, me) => forms.all(me), homes: async (site, me, arg) => homes.page(me, { ...some(arg, 'find', 'next', 'is'), only: arg('of') === 'inventory' ? await inventory.sets(me) : undefined }), directrentals: (site, me, arg) => directRentals.page(me, some(arg, 'day')), financials: (site, me, arg) => financials.page(me, some(arg, 'day', 'channel', 'currency', 'q', 'skip')), reconciliation: (site, me, arg) => reconcile.page(me, some(arg, 'view', 'genie', 'pms', 'channel', 'month', 'state', 'q', 'order', 'skip', 'only', 'board', 'owed', 'days', 'from', 'to', 'tag', 'by')), 'reconciliation/one': (site, me, arg) => reconcile.one(me, some(arg, 'stay', 'pay', 'q')),
     upsells: (site, me, arg) => told(upsells.page(me, some(arg, 'space'))), gueststay: (site, me, arg) => told(arg('stay') ? guestStay.link(me, String(arg('stay'))) : arg('preview') ? guestStay.preview(me, String(arg('preview'))) : guestStay.page(me, some(arg, 'space'))), geniescorecard: (site, me, arg) => scorecard.page(me, some(arg, 'space', 'days', 'topic')), listingstudio: (site, me, arg) => studio.page(me, some(arg, 'listing')), homefile: (site, me, arg) => homeFile.page(me, some(arg, 'home')), hostreports: (site, me, arg) => reports.page(me, some(arg, 'month', 'view', 'city', 'owner')), pacereport: (site, me, arg) => pace.page(me, some(arg, 'only')), 'pacereport/nights': (site, me, arg) => pace.nights(me, some(arg, 'listing')), 'listings/mapping': (site, me) => mapping.page(me), 'listings/editor': (site, me, arg) => listingEditor.page(me, some(arg, 'part', 'genie', 'active')), 'listings/editor/waits': (site, me) => listingEditor.waiting(me),
     skills: (site, me, arg) => { const x = some(arg, 'app', 'category', 'q', 'from'); return x.app || x.category || x.q ? appStore.skillsOf(site, me, { app: x.app, category: x.category, words: x.q, from: x.from }) : appStore.known(site, me); }, unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'space', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
     'pms/mailback': (site, me, arg) => mailBackOf(me, arg('connection')),      // whether Amazon keeps the addresses that bounce, on the line of the connection email goes through
@@ -3506,11 +3542,11 @@ const READS = new Map(Object.entries({
     // a messaging connection's numbers, what a thread can be answered with, the numbers a new text can leave from, and the phone their calls ring on
     'msg/lines': (site, me, arg) => messaging.lines(site, me, arg('connection')), 'msg/thread': (site, me, arg) => messaging.about(site, me, arg('thread')), 'msg/froms': (site, me) => messaging.froms(site, me), 'msg/phone': (site, me) => keeps.phone(me),
     // what the connections brought in (apps/3900176.js)
-    listings: (site, me) => portfolio.listings(me), 'listings/one': (site, me, arg) => portfolio.listing(me, arg('listing')), people: async (site, me, arg) => { const [r, open] = await Promise.all([portfolio.people(me, some(arg, 'q', 'kind', 'skip', 'genie', 'views', 'source')), leads.count(me, arg('q') || '').catch(e => { console.error('[leads] not counted: ' + quiet(e)); return null; })]); if (r.kinds && open !== null) r.kinds.push({ kind: 'Leads', n: open }); return r; }, 'people/leads': (site, me, arg) => leads.page(me, some(arg, 'q', 'kind', 'stage', 'skip', 'view', 'lead')), 'people/one': (site, me, arg) => portfolio.person(me, arg('person')),
+    listings: (site, me) => portfolio.listings(me), 'listings/one': (site, me, arg) => portfolio.listing(me, arg('listing')), people: async (site, me, arg) => { const [r, open] = await Promise.all([portfolio.people(me, some(arg, 'q', 'kind', 'skip', 'genie', 'views', 'source')), leads.count(me, arg('q') || '').catch(e => { console.error('[leads] not counted: ' + quiet(e)); return null; })]); if (r.kinds && open !== null) r.kinds.push({ kind: 'Leads', n: open }); return r; }, 'people/leads': (site, me, arg) => leads.page(me, some(arg, 'q', 'kind', 'stage', 'skip', 'view', 'lead', 'agent', 'found')), 'people/pages': (site, me, arg) => (arg('list') ? leadPages.list(site, me, arg('space')) : leadPages.mine(site, me, arg('space'))), 'people/one': (site, me, arg) => portfolio.person(me, arg('person')),
     reservations: (site, me, arg) => portfolio.reservations(me, some(arg, 'view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days')), 'reservations/new': (site, me, arg) => reserve.form(me, some(arg, 'from', 'listing')),
     'reservations/change': (site, me, arg) => rebook.form(me, some(arg, 'booking')),
     'reservations/one': async (site, me, arg) => { const { about, ...got } = await portfolio.reservation(me, arg('booking')); return about ? { ...got, chats: await inbox.about(me, about).catch(() => []), change: await rebook.may(me, arg('booking')).catch(() => undefined) } : got; },      // with its guest's conversations, to open in Messages
-    channels: async (site, me, arg) => { const asked = some(arg, 'tab', 'channel', 'connection', 'listing', 'property', 'cleaner', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'), r = await portfolio.ratings(me, asked), own = r.none || (r.rolling && !r.rolling.total) ? await cleaned.mine(site, me, asked) : null; return own && (r.none || (own.rolling || {}).total) ? own : { ...r, reading: ratingsRead.status(me) || undefined }; }, 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
+    channels: async (site, me, arg) => { const asked = some(arg, 'tab', 'tag', 'status', 'listing', 'property', 'channel', 'connection', 'cleaner', 'by', 'window', 'range', 'from', 'to', 'tz', 'each', 'unit', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'sort', 'turn', 'inwindow', 'skip', 'all'), r = await portfolio.ratings(me, asked), own = r.none || r.empty ? await cleaned.mine(site, me, asked) : null; return own && (r.none || (own.rolling || {}).total) ? own : { ...r, reading: ratingsRead.status(me) || undefined }; }, 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
     listingchannels: (site, me, arg) => portfolio.exposure(me, some(arg, 'day')), licenses: (site, me, arg) => portfolio.licenses(me, some(arg, 'day')), 'licenses/holders': (site, me, arg) => portfolio.licenseHolders(me, some(arg, 'q', 'listing')),
     multicalendar: (site, me, arg) => portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, ...some(arg, 'from', 'days') }), taskmapper: (site, me, arg) => taskMapper.page(site, me, some(arg, 'days')), today: (site, me, arg) => todayApp.page(site, me, some(arg, 'day')),
     customfields: (site, me) => { if (me.viaKey) throw tell(401, Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); return portfolio.customGrid(me); }      // (values a connection brought in, door codes among them: read by a member signed in on the site, as search reads them)
@@ -3787,7 +3823,7 @@ const serve = async (req, res) => {
       const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null, mine = me ? me.id : 0;
       const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
       const [f] = await mench.entities(q, { if: `u.cover LIKE '%/' || :name AND ${IS_FILE()}`, given: { name } }, 'u.id, u.handle, u.creator', '', 1);
-      const may = f && ((mine && Number(f.creator) === mine) || (await q(`SELECT 1 FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
+      const may = f && ((mine && Number(f.creator) === mine) || (await q(`SELECT 1 FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
         AND (${OPEN.replace('$L', '$3')} OR ($2 > 0 AND (p.creator = $2 OR ${GRANTED('p', '$2', mine)}))) LIMIT 1`, [f.id, mine, LIMITS])).length > 0 || (await mench.entities(q, { if: 'lower(cover) = lower(:handle)', given: { handle: '@' + f.handle } }, '1', '', 1)).length > 0);
       const kept = !may && !!me && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
       if (!may && !kept) return me ? no(404, Sx('SayNotFound', "Not found")) : no(401, Sx('SaySignInToSeeThis', "Sign in to see this"));
@@ -3975,7 +4011,7 @@ const serve = async (req, res) => {
           const says = pool && state.mench && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
           const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : homeIs.logo),
-            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), legend: told ? '<script src="/words.js?v=' + told.every.v + '"></script>\n' : '', mark: told ? told.of.mark : '', v: iconsV(), sheet: sheet().v, bg: colors.of('bg'), bgdark: colors.of('bg', true), design: looks, pulse: beat.v, code: pageparts.shared(), parts: told ? told.parts : JSON.stringify(pageparts.said()), first: codeOf(u, told, site), home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
+            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), legend: told ? '<script src="/words.js?v=' + told.every.v + '"></script>\n' : '', mark: told ? told.of.mark : '', v: iconsV(), sheet: sheet().v, bg: colors.of('bg'), bgdark: colors.of('bg', true), design: looks, pulse: beat.v, code: pageparts.shared(), parts: told ? told.parts : JSON.stringify(pageparts.said()), first: codeOf(u, told, site), law: pool && state.mench ? await homePage.law(site).catch(e => { console.error('[home] the links to the policy and the terms were not read: ' + quiet(e)); return ''; }) : '', home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
           let page$ = data.toString('utf8').replace(/\{\{([a-z]+)\}\}/g, (all, key) => key in fillIn ? fillIn[key] : all);
           if (pool && state.mench && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           if (pool && state.mench && u.pathname === '/' && site.homeKind === 'genie') page$ = await genieHome.filled(page$, site).catch(e => { console.error('[home] what Genie does was not sent with the page: ' + quiet(e)); return page$; });

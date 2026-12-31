@@ -20,7 +20,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
     if (/SELECT p\.entity_in AS id, p\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: SITE_KIND, type: INCLUDE, handle: 'WebsiteSettings', name: 'Website Settings', cover: '', bio: '', num: 1, place: 1 }];
     if (/SELECT l\.entity_in AS profile, l\.entity_out AS id/.test(sql)) return [{ profile: PROFILE, id: FIELD, handle: 'DefaultLeftMenu', name: 'Default Left Menu', cover: '', bio: 'The apps in the left menu.' }];
     if (/SELECT l\.entity_out AS field, l\.entity_in AS type/.test(sql)) return [{ field: FIELD, type: MENU_TYPE, value: '', handle: 'DataMenuApps', name: 'Menu Apps' }];
-    if (/SELECT l\.entity_out AS id FROM mench\.links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [{ id: MENU_TYPE }];
+    if (/SELECT l\.entity_out AS id FROM mench\.active_links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [{ id: MENU_TYPE }];
     if (/mench\.append/.test(sql)) wrote.push(sql); return [];
   };
   const P = require('./42145.js')({ q: async () => [], pub: { Say }, under: async () => [], menus: [{ type: async () => 777, of: async () => { throw new Error('asked for a menu of another type'); } }, { type: async () => MENU_TYPE, of: async (r, me) => ({ site: 'Genie', may: !!me.admin, on: true, apps: 21, widgets: 3 }) }] });
@@ -35,7 +35,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
 
 // The start-up survey counts a Default Left Menu as shown, not as a field with an unknown data type
 (async () => {
-  const q = async (sql) => /SELECT l\.entity_out AS id FROM mench\.links l WHERE l\.entity_in = ANY/.test(sql) ? [{ id: 901 }]
+  const q = async (sql) => /SELECT l\.entity_out AS id FROM mench\.active_links l WHERE l\.entity_in = ANY/.test(sql) ? [{ id: 901 }]
     : /AS dynamic/.test(sql) ? [{ profile: 'WebsiteSettings', handle: 'interactiondomain', id: 14870, dynamic: true, field: false, types: null },
       { profile: 'WebsiteSettings', handle: 'DefaultLeftMenu', id: 900, dynamic: false, field: true, types: 'DataMenuApps:901' }] : [];
   const lines = await require('./42145.js')({ q, pub: { Say }, under: async () => [], menus: [{ type: async () => 901, of: async () => null }] }).survey();

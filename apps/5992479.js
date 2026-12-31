@@ -20,18 +20,18 @@ module.exports = ({ ai, api, myData, q }) => {
     const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
     // (nor is a guide to connecting one, or a skill the engine works by, which reference it and ask it nothing)
     // a command with no AI beside it is answered by the Default AI (apps/7661794.js), so it starts one too; not in an intent that is itself what an AI is told
-    const cmds = every.filter(a => a.beside && a.command && !a.emails).map(a => Number(a.id)), told = (await ai.contextKinds().catch(() => [])).map(Number), named1 = ids => `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY('{${ids.join(',')}}'::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
-    const START = `p.creator = $1 AND p.body IS NOT NULL AND NOT ${await api.asksNothing('p.id')} AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
-      AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY($2::bigint[]))))`;
+    const cmds = every.filter(a => a.beside && a.command && !a.emails).map(a => Number(a.id)), told = (await ai.contextKinds().catch(() => [])).map(Number), named1 = ids => `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = ANY('{${ids.join(',')}}'::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
+    const START = `p.creator = $1 AND p.body IS NOT NULL AND NOT ${await api.asksNothing('p.id')} AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
+      AND NOT EXISTS (SELECT 1 FROM mench.active_links r JOIN mench.active_intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY($2::bigint[]))))`;
     // (every conversation is found once: how many there are, and this page of them)
-    const found = await q(`WITH s AS MATERIALIZED (SELECT p.id FROM mench.intents p WHERE ${START}), i AS (SELECT id FROM s WHERE $5::bigint = 0 OR id < $5 ORDER BY id DESC LIMIT $6)
-      SELECT (SELECT count(*)::int FROM s) AS n, p.id, p.hashtag, p.body, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at FROM (SELECT 1) one LEFT JOIN i ON true LEFT JOIN mench.intents p ON p.id = i.id ORDER BY p.id DESC`, [me.id, all, REPLY, mine, from, most + 1]);
+    const found = await q(`WITH s AS MATERIALIZED (SELECT p.id FROM mench.active_intents p WHERE ${START}), i AS (SELECT id FROM s WHERE $5::bigint = 0 OR id < $5 ORDER BY id DESC LIMIT $6)
+      SELECT (SELECT count(*)::int FROM s) AS n, p.id, p.hashtag, p.body, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at FROM (SELECT 1) one LEFT JOIN i ON true LEFT JOIN mench.active_intents p ON p.id = i.id ORDER BY p.id DESC`, [me.id, all, REPLY, mine, from, most + 1]);
     const [c] = found, rows = found.filter(r => r.id);
     const page = rows.slice(0, most), under = new Map();
-    if (page.length) for (const r of await q(`WITH RECURSIVE t AS (SELECT p.id AS root, p.id, 0 AS depth FROM mench.intents p WHERE p.id = ANY($1::bigint[])
-          UNION ALL SELECT t.root, l.intent_in, t.depth + 1 FROM t JOIN mench.links l ON l.intent_out = t.id AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.intent_in IS NOT NULL WHERE t.depth < 12)
+    if (page.length) for (const r of await q(`WITH RECURSIVE t AS (SELECT p.id AS root, p.id, 0 AS depth FROM mench.active_intents p WHERE p.id = ANY($1::bigint[])
+          UNION ALL SELECT t.root, l.intent_in, t.depth + 1 FROM t JOIN mench.active_links l ON l.intent_out = t.id AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.intent_in IS NOT NULL WHERE t.depth < 12)
         SELECT t.root, count(DISTINCT x.id) FILTER (WHERE x.creator = ANY($3::bigint[]))::int AS answers, max(t.id) AS last, array_agg(DISTINCT x.creator) FILTER (WHERE x.creator = ANY($3::bigint[])) AS who
-          FROM t JOIN mench.intents x ON x.id = t.id GROUP BY t.root`, [page.map(r => r.id), REPLY, all])) under.set(String(r.root), r);
+          FROM t JOIN mench.active_intents x ON x.id = t.id GROUP BY t.root`, [page.map(r => r.id), REPLY, all])) under.set(String(r.root), r);
     const brought = imports.length && page.length ? await myData.broughtAmong(me, page.map(r => r.id)).catch(() => new Map()) : new Map();
     // its first line of words: the references a line starts with are left out (the agent it asks is shown beside it), and so is a line that is only a schedule
     const line = b => { for (const l of String(b || '').replace(/\u200b/g, '').split('\n')) { const t = l.trim().replace(/^(?:[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+[\s,]*)+/, '').trim(); if (t && !/^[\d*\/,\- ]+$/.test(t)) return t.slice(0, 400); } return ''; }; for (const r of page) r.line = line(r.body); await pub.titled(q, page, 'line');

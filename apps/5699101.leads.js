@@ -10,19 +10,22 @@
      how it stands   the list it was put on last, one of @LeadStages; on none of them it is new
      one of each     somebody who is there already in that space, by the same email address, phone number or web page, or by the same name and place where one of the two has none of those, is left as they
                      are: a list brought in twice adds nobody twice
+     who finds them  agents, and any AI model an intent asks: whom they found waits for a yes (apps/5699101.found.js). And whoever sends a page of the space themselves (apps/5699101.pages.js)
+     a guest's yes   to hearing from the space is the list they were put on last, one of @GuestSaidYes and @GuestSaidStop, with the words they said it to. Only what they sent themselves puts them there
 
    A list is read in the browser (apps/7694820.browser.js, tables), and only its rows are sent, some at a time. What a cell holds that does not fit its column is left out and said, by the number of its row. Nothing
    of the file is kept. The site itself writes to no lead. */
 const mench = require('../interactions'), spaces = require('../spaces'), sitekey = require('../sitekey'), often = require('../often'), together = require('../together'), zones = require('../zones');
 const Sx = require('../say');
 const { dayOf } = require('./20144');
-const { MENTION, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids');
+const { MENTION, REPLY, INCLUDE, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids'), { made } = require('../memory'), { UNDER } = require('../listorder');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = s => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
 
 // what the code calls each thing, and the handle it was born with
 const KINDS = ['TeamUsers', 'HomeOwners', 'Guests'], STAGES = { new: 'LeadNew', contacted: 'LeadContacted', talks: 'LeadInConversation', won: 'LeadWon', lost: 'LeadNotNow' }, OPENS = ['new', 'contacted', 'talks'];
 const FIELDS = { place: 'LeadPlace', link: 'LeadLink', next: 'LeadNextStep', from: 'LeadSource' }, WAYS = { email: 'LeadEmail', phone: 'LeadPhone' }, APART = ['Skill', 'Loops', 'AppPage'];      // (a skill, a loop or a page that speaks of leads is none)
-const BORN = ['Leads', ...KINDS, ...Object.values(STAGES), ...Object.values(FIELDS), ...Object.values(WAYS)];
+const HEARS = { yes: 'GuestSaidYes', stop: 'GuestSaidStop' };      // whether a guest wants to hear from the space
+const BORN = ['Leads', ...KINDS, ...Object.values(STAGES), ...Object.values(FIELDS), ...Object.values(WAYS), ...Object.values(HEARS)];
 const MOST = require('../numbers')({ rows: 'LeadsBroughtInAtOnce', list: 'LeadsInOneList', hour: 'LeadsAddedAnHour', shown: 'PeopleOnAPage', bytes: ['LargestListInMB', 1048576], text: 'CharactersInAnImportedField' });
 
 /* ---------- pure ---------- */
@@ -57,8 +60,9 @@ function finder(there) {
   return { add, find: x => ways(x).map(k => by.get(k)).find(Boolean) || (y => (y && (!ways(x).length || !ways(y).length) ? y : null))(by.get(called(x))) };
 }
 
-/* `reads`: whose intents a member may read, as SQL for the intent p with the values it takes; `mine`: the spaces they open, lightly (apps/5734145.js, brief); `brings`: the ones their homes came in for; `remove`: an intent taken back (apps/31912.js) */
-module.exports = ({ q, pool, pub, born, reads, mine, brings = async () => [], remove, now = Date.now, log = () => {} }) => {
+/* `reads`: whose intents a member may read, as SQL for the intent p with the values it takes; `mine`: the spaces they open, lightly (apps/5734145.js, brief); `homes`: the homes they look after (apps/3900242.homes.js); `remove`: an intent taken back (apps/31912.js);
+   `crew`: the agents everybody may ask, and what the intents of each say (apps/7694826.store.js); `answers`: the AI model that answers a member as one of them, or null */
+module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], remove, crew = { held: async () => ({ of: new Map() }), linked: async () => new Map(), short: a => a.about }, answers = async () => null, now = Date.now, log = () => {} }) => {
   const adds = often(() => MOST.hour, { now }), HOLDS = 8000, kept = new Map();      // what a member reads, held for a moment: the numbers of the tabs, the filters and each letter of a search go by it
   const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // every entity a lead is written with, by the handle it was born with: its number, and what it goes by today. Null until Mench holds them all
@@ -66,43 +70,45 @@ module.exports = ({ q, pool, pub, born, reads, mine, brings = async () => [], re
   async function ids() {
     const t = await born.idsOf(q, [...BORN, ...APART]), of = b => N(t[b.toLowerCase()]); if (BORN.some(b => !of(b))) return null;
     if (!names || now() - names.at > 60000) names = { at: now(), of: new Map((await mench.entities(q, { id: BORN.map(of) }, 'id, handle')).map(u => [N(u.id), u.handle])) };
-    return { of, at: Object.fromEntries(BORN.map(b => [b, names.of.get(of(b))])), apart: APART.map(of).filter(Boolean), stages: new Map(Object.entries(STAGES).map(([k, b]) => [of(b), k])), kinds: new Map(KINDS.map(b => [of(b), b])), fields: new Map(Object.entries(FIELDS).map(([k, b]) => [of(b), k])), ways: new Map(Object.entries(WAYS).map(([k, b]) => [of(b), k])) };
+    return { of, at: Object.fromEntries(BORN.map(b => [b, names.of.get(of(b))])), apart: APART.map(of).filter(Boolean), stages: new Map(Object.entries(STAGES).map(([k, b]) => [of(b), k])), kinds: new Map(KINDS.map(b => [of(b), b])), fields: new Map(Object.entries(FIELDS).map(([k, b]) => [of(b), k])), ways: new Map(Object.entries(WAYS).map(([k, b]) => [of(b), k])), hears: new Map(Object.entries(HEARS).map(([k, b]) => [of(b), k])) };
   }
   const changed = () => kept.clear();
 
   /** Every lead this member may read, the newest first. `reach`: how to reach them is for a person signed in on the site */
   async function load(me, t, fresh = false) {
     const had = kept.get(me.id); if (had && !fresh && now() - had.at < HOLDS) return had.list;
-    const may = reads(me), rows = await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, if: `p.id IN (SELECT o.intent_in FROM mench.links o WHERE o.type = ${MENTION} AND o.entity_in = :leads AND o.entity_out IS NULL AND o.intent_out IS NULL) AND ${may.sql}
-      AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.entity_in = ANY(:apart::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL)`, given: { leads: t.of('Leads'), apart: t.apart, ...may.given } }, 'p.id, p.hashtag, p.body, p.creator, c.time', 'p.id DESC');
+    const may = reads(me), rows = await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, if: `p.id IN (SELECT o.intent_in FROM mench.active_links o WHERE o.type = ${MENTION} AND o.entity_in = :leads AND o.entity_out IS NULL AND o.intent_out IS NULL) AND ${may.sql}
+      AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = ANY(:apart::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL)`, given: { leads: t.of('Leads'), apart: t.apart, ...may.given } }, 'p.id, p.hashtag, p.body, p.creator, c.time', 'p.id DESC');
     const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), h: r.hashtag, by: N(r.creator), time: new Date(r.time).toISOString(), ...saidIn(r.body), kind: '', stage: 'new', spaces: [] }])), some = [...by.keys()], reach = !me.viaKey && !me.viaLoop;
     for (const l of some.length ? await mench.links(q, { intent_in: some, type: [MENTION, INCLUDES_ANY], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.type, l.value', 'l.id') : []) {
       const x = by.get(N(l.intent_in)), e = N(l.entity_in), v = one(l.value); if (N(l.type) === INCLUDES_ANY) x.spaces.push(e); else if (t.kinds.has(e)) x.kind = x.kind || t.kinds.get(e); else if (t.fields.has(e) && v) x[t.fields.get(e)] = v; }
-    for (const l of some.length ? await mench.links(q, { with: { c: 'id' }, intent_in: some, type: LISTED, entity_out: [...t.stages.keys(), ...t.ways.keys()] }, 'l.id, l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
-      const x = by.get(N(l.intent_in)), e = N(l.entity_out); if (t.stages.has(e)) Object.assign(x, { stage: t.stages.get(e), stood: N(l.id), since: new Date(l.time).toISOString(), became: N((/^@(\d+)/.exec(l.value || '') || [])[1]) || undefined }); else if (reach) { x[t.ways.get(e)] = l.value; (x.said = x.said || {})[t.ways.get(e)] = N(l.id); } }
+    for (const l of some.length ? await mench.links(q, { with: { c: 'id' }, intent_in: some, type: LISTED, entity_out: [...t.stages.keys(), ...t.ways.keys(), ...t.hears.keys()] }, 'l.id, l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
+      const x = by.get(N(l.intent_in)), e = N(l.entity_out); if (t.hears.has(e)) x.hears = { k: t.hears.get(e), at: new Date(l.time).toISOString(), words: l.value || '', link: N(l.id) }; else if (t.stages.has(e)) Object.assign(x, { stage: t.stages.get(e), stood: N(l.id), since: new Date(l.time).toISOString(), became: N((/^@(\d+)/.exec(l.value || '') || [])[1]) || undefined }); else if (reach) { x[t.ways.get(e)] = l.value; (x.said = x.said || {})[t.ways.get(e)] = N(l.id); } }
     const list = [...by.values()].filter(x => x.kind); kept.set(me.id, { at: now(), list }); if (kept.size > 200) kept.delete(kept.keys().next().value); return list;
   }
   const hay = x => x.hay || (x.hay = plain([x.title, x.place, x.link && siteOf(x.link), x.from, x.email, x.details].filter(Boolean).join(' ')) + ' ' + low(x.email) + ' ' + String(x.phone || '').replace(/\D/g, '')), asked = text => { const s = one(text).toLowerCase(), tel = /^[+(\d][\d\s().-]{4,}$/.test(s) ? s.replace(/\D/g, '') : ''; return tel ? [tel] : s.includes('@') ? s.split(' ') : plain(s).split(' ').filter(Boolean); };
   // somebody may have named an entity or an intent in the title or the details since: said as they are called today
   async function named(list) { const some = list.filter(x => /[@#]\d/.test(x.title + x.details)); if (!some.length) return; const to = await pub.lookup(q, some.map(x => x.title + '\n' + x.details)); for (const x of some) { x.title = pub.named(x.title, to); x.details = pub.named(x.details, to); } }
-  const shown = x => ({ h: x.h, name: x.title, kind: x.kind, stage: x.stage, place: x.place === x.title ? undefined : x.place, link: x.link, next: x.next, from: x.from, email: x.email, phone: x.phone && sitekey.spaced(x.phone), details: x.details ? x.details.slice(0, 160) : undefined, time: x.time });
+  const shown = x => ({ h: x.h, name: x.title, kind: x.kind, stage: x.stage, place: x.place === x.title ? undefined : x.place, link: x.link, next: x.next, from: x.from, email: x.email, phone: x.phone && sitekey.spaced(x.phone), details: x.details ? x.details.slice(0, 160) : undefined, time: x.time, hears: x.hears && { k: x.hears.k, at: x.hears.at, words: x.hears.words } });
 
   /** GET /api/people/leads?q=&kind=&stage=&skip=: the leads of a member. `stage`: one of them, `open` (the ones still to be won, which it begins with) or `all`. Whose next step is due go first; the others the newest first */
   async function page(me, query = {}) {
     if (!me) return { signin: true }; const t = await ids(); if (!t) return { ok: true, ready: false };
-    const all = await load(me, t), words = asked(query.q), found = words.length ? all.filter(x => words.every(w => hay(x).includes(w))) : all, want = STAGES[query.stage] || query.stage === 'all' ? query.stage : 'open', kind = KINDS.find(k => low(k) === low(query.kind)) || '';
+    const all = await load(me, t), words = asked(query.q), those = words.length ? all.filter(x => words.every(w => hay(x).includes(w))) : all, want = STAGES[query.stage] || query.stage === 'all' ? query.stage : 'open', kind = KINDS.find(k => low(k) === low(query.kind)) || '';
     const stands = x => want === 'all' || (want === 'open' ? OPENS.includes(x.stage) : x.stage === want), kinds = Object.fromEntries(KINDS.map(k => [k, 0])), stages = { open: 0, all: 0, ...Object.fromEntries(Object.keys(STAGES).map(k => [k, 0])) }, list = [];
-    for (const x of found) { const k = !kind || x.kind === kind, s = stands(x); if (s) kinds[x.kind]++; if (k) { stages.all++; stages[x.stage]++; if (OPENS.includes(x.stage)) stages.open++; } if (k && s) list.push(x); }
+    for (const x of those) { const k = !kind || x.kind === kind, s = stands(x); if (s) kinds[x.kind]++; if (k) { stages.all++; stages[x.stage]++; if (OPENS.includes(x.stage)) stages.open++; } if (k && s) list.push(x); }
     const today = zones.dayIn((await zones.now(q)).of(0)), due = x => !!x.next && x.next <= today && OPENS.includes(x.stage); list.sort((a, b) => due(b) - due(a) || (due(a) ? a.next.localeCompare(b.next) : b.id - a.id));
     const skip = Math.max(0, N(query.skip) || 0), rows = list.slice(skip, skip + MOST.shown); await named(rows);
-    return { ok: true, ready: true, rows: rows.map(x => ({ ...shown(x), due: due(x) || undefined })), total: list.length, more: list.length > skip + rows.length, kinds, stages, open: found.filter(x => OPENS.includes(x.stage)).length, any: all.length > 0 };
+    return { ok: true, ready: true, rows: rows.map(x => ({ ...shown(x), due: due(x) || undefined })), total: list.length, more: list.length > skip + rows.length, kinds, stages, open: those.filter(x => OPENS.includes(x.stage)).length, any: all.length > 0,
+      ...(skip ? {} : { runs: (await mine(me)).some(s => s.runs && !s.archived) || undefined, found: await found.waiting(me), agents: (await agents().catch(() => [])).map(a => card(a, t)) }) };
   }
   /** how many are still to be won, of those a search finds: the number beside the tab (page() says it too, as `open`) */
   async function count(me, text = '') { const t = me ? await ids() : null; if (!t) return null; const words = asked(text); return (await load(me, t)).filter(x => OPENS.includes(x.stage) && words.every(w => hay(x).includes(w))).length; }
 
-  // The spaces somebody may keep a lead to: the ones they open. The one their homes came in for goes first, and last themselves alone
+  // The spaces somebody may keep a lead to: the ones they open. Offered first is the one their last lead is kept to, else the one most of their homes came in for
   async function places(me) {
-    const list = (await mine(me)).filter(s => !s.archived), near = new Set((await brings(me)).map(N)), first = list.find(s => near.has(N(s.id)) && s.runs) || list.find(s => near.has(N(s.id))) || list.find(s => s.runs) || list[0];
+    const t = await ids(), list = (await mine(me)).filter(s => !s.archived), by = id => list.find(s => N(s.id) === N(id)), last = t && (await load(me, t)).find(x => x.by === N(me.id)); let first = last && last.spaces.map(by).find(Boolean);
+    if (!first) { const many = new Map(); for (const h of await homes(me).catch(() => [])) { const id = N((h.at || [])[0]); if (by(id)) many.set(id, (many.get(id) || 0) + 1); } first = by(([...many].sort((a, b) => b[1] - a[1])[0] || [])[0]) || list.find(s => s.runs) || list[0]; }
     return { list, first: first ? first.handle : '' };
   }
   /** GET /api/people/leads?view=form: what the windows that add leads need: where they can be kept, and how large a list may be */
@@ -115,6 +121,22 @@ module.exports = ({ q, pool, pub, born, reads, mine, brings = async () => [], re
   }
   // whoever brought it in, and whoever runs the space it is kept to, may change it
   async function changes(me, x) { if (me.viaKey || me.viaLoop) return false; if (x.by === N(me.id)) return true; const p = await spaces.now(); return x.spaces.some(id => p.byId.has(id) && spaces.runners(p, id).has(N(me.id))); }
+
+  /* The agents this tab shows, in the order of @LeadAgents: whoever stands there and may be asked by everybody. `looks`: the kind of lead it looks for, as its link there says; 0 for one that looks after the leads there are */
+  const listed = () => made('the agents on the tab Leads', async () => { const list = N(await born.idOf(q, 'LeadAgents')) || 0; return list ? (await mench.links(q, { entity_in: list, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.value', UNDER('l'))).map(r => ({ id: N(r.id), looks: N((/^@(\d+)/.exec(r.value || '') || [])[1]) || 0 })) : []; });
+  const agents = async () => { const [{ of }, list] = await Promise.all([crew.held(), listed()]); return list.filter(x => of.has(x.id)).map(x => ({ ...of.get(x.id), looks: x.looks })); };
+  const found = require('./5699101.found')({ q, pub, born, ids, load, bring, read, finder, phone: sitekey.spaced, agents, log });
+  // An agent as the tab shows it: what it is for, and which kind of lead it looks for ('' for one that looks after them all)
+  const card = (a, t) => ({ h: a.handle, name: a.name, cover: a.cover, about: crew.short(a), kind: t.kinds.get(a.looks) || '' });
+  /** GET /api/people/leads?agent=: one of them, for the window that asks it: what somebody could ask it, the AI model of theirs that answers, and
+      cities   where the member's homes are, for one that reads the web: it opens no app in the same answer (apps/5699954.js), so it is told
+      once     it works through a connection and not on the web: a loop opens none, so it is asked by hand each time */
+  async function agent(me, h) {
+    if (!me) return { signin: true }; const t = await ids(), a = t && (await agents()).find(x => low(x.handle) === low(h)); if (!a) return { ok: false, error: Sx('SayThatAgentIsNotHereAnyMore', "That {agent} is not here any more") };
+    const { asks, names } = (await crew.linked([a], { me: me.id })).get(a.id), at = await born.idsOf(q, ['WebSearch', 'ConnectorGroups']), web = names.some(x => x.id === N(at.websearch)), many = new Map(); if (web) for (const x of await homes(me).catch(() => [])) if (x.city) many.set(x.city, (many.get(x.city) || 0) + 1);
+    const through = !web && names.length > 0 && (await mench.links(q, { entity_out: names.map(x => x.id), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) || 0 } }, '1', '', 1)).length > 0;
+    return { ok: true, agent: { ...card(a, t), says: a.about, asks, cities: [...many].sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]), once: through || undefined }, ai: await answers(me, a).catch(() => null) };
+  }
 
   /** Rows that are brought in, [{ n: which row, values }]: how many were made, how many were there already, who was left out and why, and what was left out of whom */
   async function bring(site, me, t, { space = '', kind, rows, from = '', strict = false }) {
@@ -132,7 +154,27 @@ module.exports = ({ q, pool, pub, born, reads, mine, brings = async () => [], re
     changed(); return { made, had, left, notes, lead: (some[0] || {}).x || last };
   }
 
-  /** POST /api/people/leads: { do: 'add', space, kind, values }, { do: 'import', space, kind, rows, from }, { do: 'change', lead, kind, values }, { do: 'stage', leads, stage, became }, { do: 'remove', leads, confirmed } */
+  /** Somebody sent a page of a space (apps/5699101.pages.js): a lead of it, written by `me`, who runs the page, and due on `day`, today, so that it stands first. Who is there already is due as well and has the way to reach
+      them they lacked; what they sent stands under their lead, after `again`. `hears`: { k, words }, a guest who wants to hear from the space, or no more. { h, name, had, heard: what they had said before } */
+  async function arrive(site, me, { space, kind, values, from, again = '', hears = null, day = '' }) {
+    const t = await ids(); if (!t) throw new pub.Say(Sx('SayLeadsAreNotReadyOnThisSiteYetTryAgainInAMinu7xtu', "{Leads} are not ready on this {site} yet. Try again in a minute"));
+    const got = await bring(site, me, t, { space, kind, rows: [{ n: 1, values: { ...values, next: day } }], from, strict: true }), x = (await load(me, t, true)).find(l => l.h === got.lead.h); if (!x) throw new pub.Say(Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more"));
+    if (got.had) {
+      await named([x]); const { f } = read(values), more = k => (!x[k] && f[k] ? f[k] : ''), said = [again, linesOf(values.details).join('\n'), more('phone') && Sx('SayLeftAPhoneNumberToo', "Left a phone number too"), more('email') && Sx('SayLeftAnEmailAddressToo', "Left an email address too")].filter(Boolean);
+      if (day || more('phone') || more('email')) await act(site, me, { do: 'change', lead: x.h, kind: x.kind, values: { name: x.title, place: x.place || f.place, link: x.link || f.link, email: x.email || f.email, phone: x.phone || f.phone, details: x.details, next: day || x.next } });
+      if (x.stage === 'lost' && !(hears && hears.k === 'stop')) await act(site, me, { do: 'stage', leads: [x.h], stage: 'new' });
+      if (said.length) { const p = await spaces.now(), keeps = x.spaces.map(id => ';@' + ((p.byId.get(id) || {}).handle || (id === N(me.id) ? me.handle : id))); await pub.writeOne(q, { site, me: { id: me.id, handle: me.handle }, text: [...said, '+#' + x.h, ...keeps].join('\n'), language: 'en', closed: true }); }
+    }
+    if (hears && HEARS[hears.k] && !(x.hears && x.hears.k === hears.k && x.hears.words === hears.words)) await together(pool, run => mench.write(run, site.id, me.id, LISTED, { entity_in: x.spaces[0] || N(me.id), entity_out: t.of(HEARS[hears.k]), intent_in: x.id, value: one(hears.words).slice(0, 500) || undefined, replaces: (x.hears || {}).link || undefined }));
+    if (hears && hears.k === 'stop' && x.kind === 'Guests' && OPENS.includes(x.stage)) await act(site, me, { do: 'stage', leads: [x.h], stage: 'lost' });      // (there is nothing to win of a guest who wants no offers, until they say otherwise)
+    changed(); return { h: x.h, name: x.title, had: got.had > 0, heard: (x.hears || {}).k || '' };
+  }
+
+  /** The guests of a space who want to hear from it, for whoever reads its leads: [{ name, email }], each address once */
+  async function listeners(me, id) { signedIn(me); const t = await ids(), seen = new Set(); return !t ? [] : (await load(me, t)).filter(x => x.hears && x.hears.k === 'yes' && x.email && x.spaces.includes(N(id)) && !seen.has(low(x.email)) && seen.add(low(x.email))).map(x => ({ name: x.title, email: x.email })); }
+
+  /** POST /api/people/leads: { do: 'add', space, kind, values }, { do: 'import', space, kind, rows, from }, { do: 'take', answer, rows, space, kind }, { do: 'leave', answer }, { do: 'change', lead, kind, values }, { do: 'stage', leads, stage, became },
+      { do: 'remove', leads, confirmed } */
   async function act(site, me, body = {}) {
     signedIn(me); const t = await ids(); if (!t) throw new pub.Say(Sx('SayLeadsAreNotReadyOnThisSiteYetTryAgainInAMinu7xtu', "{Leads} are not ready on this {site} yet. Try again in a minute"));
     const does = String(body.do || ''), kind = KINDS.find(k => low(k) === low(body.kind)), needsKind = () => { if (!kind) throw new pub.Say(Sx('SayChooseWhatTheyWouldBe', "Choose what they would be")); };
@@ -141,6 +183,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, brings = async () => [], re
       needsKind(); const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, MOST.rows).map(r => ({ n: N(r && r.n) || 0, values: (r && r.values) || {} })); if (!rows.length) throw new pub.Say(Sx('SayThereIsNobodyInThatList', "There is nobody in that list"));
       const { lead, ...got } = await bring(site, me, t, { space: body.space, kind, rows, from: one(body.from).slice(0, 120) || Sx('SayAList', "A list") }); log('[leads] member ' + me.id + ' brought in ' + got.made.length + ', ' + got.had + ' were there, ' + got.left.length + ' left out'); return { ok: true, ...got };
     }
+    if (does === 'take') { needsKind(); return found.take(site, me, t, { ...body, kind }); } if (does === 'leave') return found.leave(site, me, body);
     const all = await load(me, t, true), of = h => all.find(l => low(l.h) === low(h)), gone = () => new pub.Say(Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more"));
     if (does === 'change') {
       needsKind(); const x = of(body.lead); if (!x) throw gone(); if (!(await changes(me, x))) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInAndWhoeverRunsItsSp9egd', "Only whoever brought {a lead} in, and whoever runs its {space}, changes it"));
@@ -167,6 +210,6 @@ module.exports = ({ q, pool, pub, born, reads, mine, brings = async () => [], re
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { page: (me, query = {}) => (query.view === 'form' ? form(me) : query.lead ? whole(me, query.lead) : page(me, query)), act, count };
+  return { page: (me, query = {}) => (query.view === 'form' ? form(me) : query.lead ? whole(me, query.lead) : query.agent ? agent(me, query.agent) : query.found ? found.rows(me, query.found) : page(me, query)), act, count, found, arrive, listeners };
 };
-require('../numbers').live(module.exports, { read, titleOf, textOf, saidIn, finder, STAGES, KINDS });
+require('../numbers').live(module.exports, { read, titleOf, textOf, saidIn, finder, STAGES, KINDS, HEARS });

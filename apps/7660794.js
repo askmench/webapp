@@ -88,7 +88,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     if (!ids.length) return { fields: [], groups: [] };
     const aside = [...await apart()];
     const named = new Map((await mench.entities(q, { id: ids }, 'id, handle, name')).map(f => [N(f.id), { handle: f.handle, name: f.name || f.handle }]));
-    const rows = await q(`WITH c AS (SELECT l.entity_in AS field, l.entity_out AS id, ${KEY('l.value')} AS k FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND ${LIVE('l')} AND l.entity_out <> ALL($2::bigint[]))
+    const rows = await q(`WITH c AS (SELECT l.entity_in AS field, l.entity_out AS id, ${KEY('l.value')} AS k FROM mench.active_links l WHERE l.entity_in = ANY($1::bigint[]) AND ${LIVE('l')} AND l.entity_out <> ALL($2::bigint[]))
       SELECT field, array_agg(DISTINCT id) AS ids FROM c WHERE k <> '' GROUP BY field, k HAVING count(DISTINCT id) > 1 LIMIT 5000`, [ids, aside]);
     const top = new Map(), find = x => { while (top.get(x) !== x) { top.set(x, top.get(top.get(x))); x = top.get(x); } return x; }, shared = new Map();
     for (const r of rows) {
@@ -98,7 +98,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     }
     const all = [...top.keys()];
     if (!all.length) return { fields: [...named.values()], groups: [] };
-    const info = new Map((await mench.entities(q, { id: all }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.links x WHERE x.entity_in = u.id)::int + (SELECT count(*) FROM mench.links x WHERE x.entity_out = u.id)::int AS links, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id)::int AS intents`)).map(u => [N(u.id), u]));
+    const info = new Map((await mench.entities(q, { id: all }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.active_links x WHERE x.entity_in = u.id)::int + (SELECT count(*) FROM mench.active_links x WHERE x.entity_out = u.id)::int AS links, (SELECT count(*) FROM mench.active_intents p WHERE p.creator = u.id)::int AS intents`)).map(u => [N(u.id), u]));
     const by = new Map();
     for (const u of all) { const g = find(u); if (!by.has(g)) by.set(g, []); by.get(g).push(u); }
     const groups = [...by.values()].map(us => {

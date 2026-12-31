@@ -18,11 +18,11 @@ declare namespace Mench {
     id: Id;
     time: Date;
     /** The site the interaction was written on: an entity. */
-    domain: Id;
+    entity_domain: Id;
     /** Who wrote it: a member, an AI model, or the site itself. */
-    creator: Id;
+    entity_creator: Id;
     /** What kind of interaction it is: an entity (the type of a link, or the kinds "entity" and "intent" themselves). */
-    type: Id;
+    entity_type: Id;
     entity_in: Id | null;
     entity_out: Id | null;
     intent_in: Id | null;
@@ -34,10 +34,10 @@ declare namespace Mench {
     /** The only content column. An entity's is "@handle\ncover\nname\nbio"; an intent's is "#hashtag\nbody". */
     value: string | null;
     /** The app the interaction was written through: an entity under @apps, or 0. Never a permission. */
-    app: Id;
+    entity_app: Id;
   }
 
-  /** A row of mench.entities: an entity as it stands now. Its id is the interaction that created it and never changes. */
+  /** A row of mench.active_entities: an entity as it stands now. Its id is the interaction that created it and never changes. */
   interface Entity {
     id: Id;
     /** The interaction that holds its current version. */
@@ -52,7 +52,7 @@ declare namespace Mench {
     stats: Record<string, any>;
   }
 
-  /** A row of mench.intents: an intent as it stands now. */
+  /** A row of mench.active_intents: an intent as it stands now. */
   interface Intent {
     id: Id;
     version: Id;
@@ -63,7 +63,7 @@ declare namespace Mench {
     stats: Record<string, any>;
   }
 
-  /** A row of mench.links: a live link (its id is its interaction's). A link taken back is no longer here. */
+  /** A row of mench.active_links: a live link (its id is its interaction's). A link taken back is no longer here. */
   interface Link {
     id: Id;
     type: Id;

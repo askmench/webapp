@@ -23,10 +23,11 @@ export function openPanel(tabId) {
 // Save to my context: the address on Mench that opens the writing window with what would be kept of a page. What is
 // kept travels after the #, which a browser never sends to a server; the site's own page reads it and writes the intent
 // to read (a memory, or a document for a long selection), so which kinds there are and what they are called is the
-// site's to say, not this extension's. Nothing is saved by opening it.
-export function keepAddress(base, { url = '', title = '', text = '', description = '' } = {}) {
+// site's to say, not this extension's. Nothing is saved by opening it. As a `lead` it opens the window of a new lead instead:
+// whoever the page is about, to be won (People, apps/5699101.leads.js).
+export function keepAddress(base, { url = '', title = '', text = '', description = '' } = {}, as = 'keep') {
   const cut = (v, most) => String(v || '').slice(0, most);
-  return String(base || '').replace(/\/+$/, '') + '/#keep=' + encodeURIComponent(JSON.stringify({ u: cut(url, 2000), t: cut(title, 200), s: cut(text, 9000), d: cut(description, 500) }));
+  return String(base || '').replace(/\/+$/, '') + '/#' + (as === 'lead' ? 'lead' : 'keep') + '=' + encodeURIComponent(JSON.stringify({ u: cut(url, 2000), t: cut(title, 200), s: cut(text, 9000), d: cut(description, 500) }));
 }
 
 export async function server() {

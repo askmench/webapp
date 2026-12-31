@@ -244,6 +244,10 @@ body.lit .more .btn { color: #fff; border-color: rgba(255, 255, 255, .5); backgr
 .av i { font-size: 1.2em; }
 .av.l i { font-size: 34px; }
 .av.b { width: 34px; height: 34px; background: var(--ink); color: var(--bg); }
+/* A site's own logo never has a line around it. An icon, a picture or a letter keeps the ground it stands on; an emoji stands by itself, as large as that ground was. */
+.av.logo, .hero .av.logo { box-shadow: none; border: 0; }
+.av.logo.emoji, .hero .av.logo.emoji { overflow: visible; background: none; line-height: 1; }
+.av.b.logo.emoji { font-size: 27px; } .av.l.logo.emoji { font-size: 60px; }
 .av.sq { border-radius: 10px; background: var(--yellow); color: #000; font: 700 17px/1 var(--mono); }
 .av.s.sq { border-radius: 7px; font-size: 13px; }
 .rotate45 { transform: rotate(45deg); }
@@ -252,16 +256,24 @@ body.lit .more .btn { color: #fff; border-color: rgba(255, 255, 255, .5); backgr
 .brand.long { font-size: 19px; }
 #backdrop { position: fixed; inset: 0; z-index: -1; display: none; background: #000; }
 #backdrop img, #backdrop video { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Nothing is laid over the picture or video: no shade, no gradient. The menu and the site's name are kept readable by the
-   shadow of their own letters, and only the intents have a pane behind them. */
+/* Nothing is laid over the picture or video itself. What is written straight on it, the menu, the site's name and logo and its first words, has a halo of its own: a shade that follows the letters and the icons, black
+   behind white ones and white behind black ones (--menu-back), dense at their edge and soft around them, so that they read on the brightest sky. --halo is for words and icons, whose lines are thin; --halo-large is for a
+   title and a logo, and grows with them. Each is a filter, laid once on whatever holds the words: as the shadow of each word it would end in a square where a long name is cut, and the shadow of one line would fall on
+   the line before it. Only the intents have a pane behind them. */
+body.lit { --menu-ink: #fff; --menu-back: #000;
+  --halo: drop-shadow(0 0 1px var(--menu-back)) drop-shadow(0 0 2px var(--menu-back)) drop-shadow(0 0 6px var(--menu-back)) drop-shadow(0 0 20px var(--menu-back));
+  --halo-large: drop-shadow(0 0 2px color-mix(in srgb, var(--menu-back) 90%, transparent)) drop-shadow(0 0 .14em color-mix(in srgb, var(--menu-back) 80%, transparent)) drop-shadow(0 0 .5em color-mix(in srgb, var(--menu-back) 90%, transparent)); }
+body.ink-dark { --menu-ink: #000; --menu-back: #fff; }
 body.lit #backdrop { display: block; }
 /* On a home page with a picture the column runs on for one more window below the last intent, so a reader can scroll every
    intent out of sight and see the whole picture or video. */
 body.lit .main { border-color: transparent; padding-bottom: 100vh; padding-bottom: 100dvh; }
 /* The site's name stands straight on the picture, and the intents follow after a small margin. */
-body.lit .hero { background: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .55), 0 2px 26px rgba(0, 0, 0, .5); }
+body.lit .hero { background: none; }
+body.lit .hero p:not(.hfacts) { filter: var(--halo); }
+body.lit .hero h2, body.lit .av.logo.emoji { filter: var(--halo-large); }
 body.lit .hero > div { padding-bottom: 28px; }
-/* The feed on a home page is a pane you can see through: tinted lightly at its top and deeper below, so the picture or video
+/* The feed on a home page is a pane you can see through: black enough at its top for white words over a white picture, and deeper below, so the picture or video
    behind the page still shows while the words stay readable. The tint and the frosting sit on a layer of their own, behind
    the intents. Were they on the pane itself, the tab bar inside it could not frost what scrolls beneath it: a browser lets a
    frosted element see only as far back as the nearest frosted element around it. */
@@ -270,25 +282,20 @@ body.lit .sheet { --ink: #fff; --muted: rgba(255, 255, 255, .76); --line: rgba(2
 /* the pane is exactly as tall as its intents: where they end it ends, and below it there is only the picture */
 body.lit .sheet > :last-child { border-bottom: 0; }
 body.lit .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, .54) 320px, rgba(0, 0, 0, .62) 900px);
+  background: linear-gradient(180deg, rgba(0, 0, 0, .58), rgba(0, 0, 0, .68) 320px, rgba(0, 0, 0, .74) 900px);
   backdrop-filter: blur(8px) saturate(1.15); -webkit-backdrop-filter: blur(8px) saturate(1.15); }
 body.lit .sheet .head { background: rgba(0, 0, 0, .42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .sheet .intent, body.lit .sheet .text { text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
-body.lit .sheet .btn:not(.line) { color: #000; text-shadow: none; }      /* white on the picture, whatever the page behind it wears */
+body.lit .sheet .btn:not(.line), body.lit .sheet .hgo { color: #000; text-shadow: none; }      /* white on the picture, whatever the page behind it wears */
 @media (prefers-reduced-transparency: reduce) { body.lit .sheet::before { background: rgba(0, 0, 0, .88); backdrop-filter: none; -webkit-backdrop-filter: none; } body.lit .sheet .head { background: #000; } }
-/* One ink and one edge for the whole menu over a picture: icons, names and numbers are all white with the same thin dark edge, or
-   all black with the same thin light edge, and nothing wider. The icons used to carry the rail's wide glow as well as a shadow of
-   their own, which sat behind each of them as a dark patch the names and numbers did not have. */
-body.lit { --menu-ink: #fff; --menu-back: #000; --menu-edge: 0 1px 2px rgba(0, 0, 0, .5); --menu-edge-color: rgba(0, 0, 0, .5); }
-body.ink-dark { --menu-ink: #000; --menu-back: #fff; --menu-edge: 0 1px 2px rgba(255, 255, 255, .6); --menu-edge-color: rgba(255, 255, 255, .6); }
-body.lit .rail { color: var(--menu-ink); text-shadow: var(--menu-edge); }
-body.lit .nav a svg, body.lit .nav a i { text-shadow: none; filter: drop-shadow(0 1px 2px var(--menu-edge-color)); }
+/* One ink and one halo for the whole menu over a picture: icons, names and numbers are all white, or all black, and lie in the same shade */
+body.lit .rail { color: var(--menu-ink); }
+body.lit .rail > .nav, body.lit .rail .brand > span:not(.av), body.lit .railtools { filter: var(--halo); }
 body.lit .nav a:hover { background: rgba(255, 255, 255, .16); }
-body.lit .rail .btn.big, body.lit .brand .av.b { background: #fff; color: #000; text-shadow: none; }
-body.lit .rail .btn.big { box-shadow: 0 2px 14px rgba(0, 0, 0, .22); }                 /* so a white button does not vanish into a bright sky */
+body.lit .rail .btn.big, body.lit .av.logo:not(.emoji) { background: #fff; color: #000; }
+body.lit .rail .btn.big { position: relative; z-index: 1; box-shadow: 0 2px 14px rgba(0, 0, 0, .22); }                 /* so a white button does not vanish into a bright sky, and lies over the halo of what stands beside it */
 /* A site Mench lists under @HomeBlackFont has a bright picture: its menu and its name are written in black, as before. */
-body.ink-dark .hero .av.l { color: #000; }
-body.ink-dark .hero { color: #000; text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
+body.ink-dark .hero { color: #000; }
 body.ink-dark .nav a:hover { background: rgba(0, 0, 0, .1); }
 body.ink-dark .rail .btn.big { background: #000; color: #fff; }
 /* on a phone the bar of tabs at the foot of a home page is dark glass too, and the button that writes an intent is white */
@@ -415,6 +422,11 @@ div.rel:hover { background: none; }
 
 /* ---------- the logo at the top of the menu leads home; on the home page it steps aside for the page's own ---------- */
 body.at-home .rail .brand { visibility: hidden; }
+/* the privacy policy and the terms, right below the left menu of Mench's own home page; under its title on a phone, which shows no left menu (apps/14565.js) */
+.law { display: none; } body.at-home .railkeep .law { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0 12px; font-size: 12.5px; line-height: 1.35; }
+.law a { color: inherit; opacity: .92; } .law a:hover { opacity: 1; text-decoration: underline; } body.lit .railkeep .law { filter: var(--halo); }
+body.folded.at-home .railkeep .law { flex-direction: column; align-items: center; padding: 0; font-size: 10px; text-align: center; }
+@media (max-width: 690px) { .hero p.law { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0 0; font-size: 14px; } }
 .sheet { border-collapse: separate; border-spacing: 0; font-size: 14px; white-space: nowrap; }
 .sheet th, .sheet td { padding: 7px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; background: var(--bg); }
 .sheet thead th { position: sticky; top: 0; z-index: 2; font-weight: 600; cursor: pointer; vertical-align: bottom; max-width: 150px; }
@@ -525,7 +537,8 @@ body.selecting #main .row .dd, body.selecting #main article.intent .dd { visibil
   .selbar:has([data-sel=on]) { left: auto; right: 8px; }
 }
 /* the way walked, and what the intent that is "here" says */
-.trail { padding: 0 16px 10px; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .55); min-width: 0; }
+.trail { padding: 0 16px 10px; min-width: 0; }
+body.lit .trail { filter: var(--halo); }
 .trail .said { margin: 0; max-width: 34rem; min-height: 2.9em; font-size: 15px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .trail .open { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font: 500 14px/1 var(--mono); padding: 6px 0; }
 .trail .open svg, .trail .open i { width: 12px; height: 12px; font-size: 12px; color: var(--y); }
@@ -545,7 +558,6 @@ body.selecting #main .row .dd, body.selecting #main article.intent .dd { visibil
 .nd.past .g { width: 14px; height: 14px; border-radius: 3px; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .5); }
 .nd.here { padding: 6px; }
 .nd.here .g { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .5), 0 0 0 9px color-mix(in srgb, var(--yellow) 18%, transparent), 0 0 46px color-mix(in srgb, var(--yellow) 70%, transparent); }
-body.ink-dark .trail { text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
 @media (max-width: 690px) {
   .trail .said { -webkit-line-clamp: 2; min-height: 0; font-size: 14px; }
 }
@@ -1074,8 +1086,8 @@ body.bare .main { border: 0; padding-bottom: 0; min-height: 100vh; }
 .signin.solo .err:empty { display: none; }
 .linkish { color: var(--blue); text-decoration: underline; font: inherit; }
 .signin.solo .btn.big { width: 100%; padding: 0 18px; }
-body.lit .railtools button { color: inherit; opacity: .9; }
-body.lit .railtools button:hover, body.lit .railtools button:focus-visible { background: rgba(255, 255, 255, .16); color: inherit; opacity: 1; }      /* a veil, as an entry of the menu has: its words are white here */
+body.lit .railtools button { color: inherit; }
+body.lit .railtools button:hover, body.lit .railtools button:focus-visible { background: rgba(255, 255, 255, .16); color: inherit; }      /* a veil, as an entry of the menu has: its words are white here */
 
 /* a cover that is a picture or an emoji, where an icon would stand */
 .cvi { width: 1.15em; height: 1.15em; border-radius: 4px; object-fit: cover; vertical-align: -0.2em; }
@@ -1228,6 +1240,9 @@ button.pmschip { cursor: pointer; }
 .poll.busy { opacity: .6; pointer-events: none; }
 /* What an AI app proposed through a connection, on the answer that carries it (apps/5699954.js): approved or declined by its member */
 .asked { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.foundl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.foundl > span { flex: 1; min-width: 180px; }
+.foundl > :is(.ic, i) { width: 18px; height: 18px; fill: currentColor; }
 .ask { border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 10px; padding: 10px 12px; background: var(--soft); }
 .ask.done { border-left-color: var(--green); }
 .ask.refused { border-left-color: var(--red); }
@@ -1379,10 +1394,6 @@ li.msg { position: relative; }
 .loop .lnone { margin: 10px 0 0; font-size: 13.5px; }
 .loop .lbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
 .loops .empty code { font: 500 13.5px/1.3 var(--mono); }
-
-/* The left menu over a site's picture: the wide dark glow behind each name read as a dark square. The names keep only a
-   thin edge so they stay readable; the icons keep their shadow. */
-body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.lit .rail .me div { text-shadow: var(--menu-edge); }
 
 /* Tasks: a box at the top that keeps the tasks holding what is typed; groups that open and close at their heading; and a
    tighter second line, meant to stay on one line: two faces, then status, date and space. */
@@ -1562,10 +1573,9 @@ body.folded #nav .mnum.usd { font-size: min(9px, .6em); letter-spacing: -.4px; }
 @keyframes pageshow { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pagespin { animation: pageshow .2s ease-out .15s forwards; border-top-color: var(--muted); } }
 body.lit .pagespin { border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
-/* On a site with a picture behind it, the menu's numbers are white like its words, with the same light shadow: not the rail's
-   heavy glow, which sat around them like a dark patch. Folded, on an icon's corner, a white chip */
-body.lit #nav .mnum { color: var(--menu-ink); text-shadow: var(--menu-edge); }
-body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
+/* On a site with a picture behind it, the menu's numbers are in the ink of its words. In a phone's bar, on an icon's corner, a white chip */
+body.lit #nav .mnum { color: var(--menu-ink); }
+body.lit #tabbar .mnum.new { background: #fff; color: #000; }
 .pageload.small { min-height: 30vh; }
 .utw1 { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .utw1 b { color: var(--ink); font-weight: 600; }
@@ -2355,12 +2365,11 @@ a.tsgo:hover { background: var(--hover); }
   .rail .sugg { min-height: min-content; }
   .rail .sugg:has(li:nth-child(4)) { min-height: 118px; }
   #nav a:focus-visible { outline-offset: -2px; }
-  body.lit .rail { overflow: hidden; }
-  body.lit .rail > .nav { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  body.lit .rail { overflow: hidden; overflow: visible clip; }      /* the halo of its words goes on past its edge, over the picture */
+  body.lit .rail > .nav { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; }      /* as wide as the menu, so that the fade of an edge cuts no halo off beside the words */
   body.lit .rail > .brand::before, body.lit .railkeep::before, body.lit .rail > .brand::after, body.lit .railkeep::after { content: none; }
-  body.lit .rail.under > .nav { mask-image: linear-gradient(to top, transparent, #000 26px); }
-  body.lit .rail.over > .nav { mask-image: linear-gradient(transparent, #000 26px); }
-  body.lit .rail.over.under > .nav { mask-image: linear-gradient(transparent, #000 26px calc(100% - 26px), transparent); }
+  body.lit .rail:is(.over, .under) > .nav { mask: linear-gradient(var(--first, #000), #000 26px calc(100% - 26px), var(--last, #000)), linear-gradient(to left, transparent, #000 6px); mask-composite: intersect; }      /* the second lets the halo beside a number go out softly */
+  body.lit .rail.over { --first: transparent; } body.lit .rail.under { --last: transparent; }
 }
 
 /* on a tablet, and beside a sheet, the whole menu opened over the page (railOverSet, page/shell.js): its icons stay where they stand, the page keeps its place and is dimmed */
@@ -2450,8 +2459,8 @@ body.at-home:has(.gh) .rail .brand { visibility: visible; }
 /* the first thing: the pitch, a question in a guest's own words, and what becomes of it */
 .ghhero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: clamp(28px, 6vw, 130px); align-items: center; min-height: calc(100vh - 57px); padding: 44px var(--edge) 56px; color: #fff; }
 body:not(.lit) .ghhero { background: var(--dusk); }
-.ghpitch h1 { text-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 2px 34px rgba(0, 0, 0, .4); }
-.ghpitch > p { text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 14px rgba(0, 0, 0, .5), 0 0 40px rgba(0, 0, 0, .45); }
+body.lit .ghpitch h1 { filter: var(--halo-large); }
+body.lit .ghpitch > p { filter: var(--halo); }
 .ghpitch > p { max-width: 58ch; margin-top: 22px; font-size: 18px; line-height: 1.55; }
 
 /* what is sent with the page, before it is drawn and for whoever draws none */

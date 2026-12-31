@@ -100,7 +100,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   const failed = async (client, full, sha) => { const said = sha && await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status').catch(() => null); return !!said && ['failure', 'error'].includes(said.state); };
   // Mench's rules as Mench has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
-    const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
+    const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.entity_type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
     const read = r ? await documents.read(site, r.hashtag, me).catch(() => null) : null;
     return read ? documents.markdown(read, 'https://' + site.host).slice(0, 30000) : '';
   }
@@ -118,7 +118,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     const model = await modelOf(me, loop), rules = await rulesOf(site, me);
     const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
     // the parts read so far: the write-ups under this loop that reference @CodeCheck
-    const [{ n }] = await mench.links(q, { type: ANSWERS[0], intent_out: loop.intent, if: 'EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = l.intent_in AND m.entity_in = :check AND m.entity_out IS NULL AND m.intent_out IS NULL)', given: { check } }, 'count(*)::int AS n');
+    const [{ n }] = await mench.links(q, { type: ANSWERS[0], intent_out: loop.intent, if: 'EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = l.intent_in AND m.entity_in = :check AND m.entity_out IS NULL AND m.intent_out IS NULL)', given: { check } }, 'count(*)::int AS n');
     const tree = await client.tree(full, await client.head(full, base)), all = partsOf(tree.files), each = Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual, all.length);
     // each run goes on where the parts read before it ended, and begins again after the last part
     const read = Array.from({ length: each }, (_, i) => all[(n + i) % all.length]);
