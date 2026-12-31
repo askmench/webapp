@@ -9,9 +9,11 @@
      "41651653"            a number, a day, an address: whichever type of data the field stands under
      "@3923" "@7 @12"      another entity, or several, each by its number: it is shown by its name, and leads there
 
-   Where an entity is, is said by a link of the type Locate Entity: Vancouver is in British Columbia, that in Canada, that on Earth. The page shows the last three of those.
+   Where an entity is, is said by a link of the type Locate Entity: Vancouver is in British Columbia, that in Canada, that on Earth. The page shows the last three of those. A home a connection brought in lies in its city by such a link
+   too (apps/3900164.places.js), and that is told to those alone who read the connection: whoever asks here for a record of one asks for them.
 
      fields(q)      the fields of the list, in its order: [{ id, handle, name, holds: the type of its data, and what its numbers count }]
+     above(q, id)   the numbers of what it lies in, the nearest first
      of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, to: [{ handle, name, cover }] }] }
      told(q, id)    the same as an AI model is told it: [{ field, value }]
      rank(q, u)     as SQL, how well known the entity `u` is, the smaller the better: its number on a list of @Encyclopedia, a million divided by how many Wikipedias write of it. Nothing for one that stands on none */
@@ -26,13 +28,17 @@ const fields = q => made('the fields anybody may read', async () => {
   return list.map(f => ({ id: f.id, handle: f.handle, name: f.name, holds: [types.get(f.id) || 'text', f.value].filter(Boolean).join(' ') }));
 });
 
+// what an entity lies in, the nearest first: the nearest is what one link says of it, and the next is what that lies in
+const ABOVE = `WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.entity_out = up.id AND l.type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})`;
+/** @param {Mench.Query} q @param {number} id @returns {Promise<number[]>} */
+const above = async (q, id) => (await q(`${ABOVE} SELECT id FROM up WHERE far > 0 AND id <> $1 ORDER BY far`, [id])).map(r => N(r.id));
+
 /** @param {Mench.Query} q @param {number} id @returns {Promise<{ where: any[], facts: any[] }>} */
 async function of(q, id) {
   const list = await fields(q), place = new Map(list.map((f, i) => [f.id, i]));
   const [said, up] = await Promise.all([
     list.length ? mench.links(q, { entity_out: id, entity_in: [...place.keys()], type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
-    q(`WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.entity_out = up.id AND l.type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})
-      SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
+    q(`${ABOVE} SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
   const named = [...new Set(said.flatMap(s => [...String(s.value).matchAll(/@(\d+)/g)].map(m => N(m[1]))))], by = new Map((named.length ? await mench.entities(q, { id: named }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
   return { where: up.slice(-SHOWN).map(u => ({ handle: u.handle, name: u.name, cover: u.cover })),
     facts: said.map(s => ({ f: list[place.get(N(s.entity_in)) ?? 0], at: place.get(N(s.entity_in)) ?? 0, value: String(s.value) })).sort((a, b) => a.at - b.at)
@@ -50,4 +56,4 @@ async function rank(q, u) {
   const kinds = await made('the kinds of what everybody knows', async () => { const at = await idsOf(q, ['Encyclopedia']); return at.encyclopedia ? (await mench.links(q, { entity_in: N(at.encyclopedia), type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l'))).map(r => N(r.id)) : []; });
   return kinds.length ? `(SELECT min(r.num) FROM mench.active_links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${kinds.join(',')}}'::bigint[]) AND r.type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
 }
-module.exports = { fields, of, told, rank };
+module.exports = { fields, above, of, told, rank };

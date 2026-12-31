@@ -26,7 +26,7 @@ test('ideas by another name are read too, and what is no object is taken as it i
   assert.deepStrictEqual([old.kind, old.ideas.map(x => x.title), old.entities, old.pictures[0].idea], [null, ['One', 'Two'], [], 1]);
   const words = answer.planOf('Just words\n\nand more of them'); assert.deepStrictEqual([words.shaped, words.title, words.summary, words.ideas], [false, 'Just words', 'and more of them', []]);
   assert.strictEqual(answer.planOf('').title, '');
-  const lots = answer.planOf(JSON.stringify({ title: 'Two of them', summary: 'I read 14 pages.', leads: [{ name: 'Ana', phone: 6045550199, odd: { x: 1 } }, 'no', { name: 'Bo' }] })); assert.deepStrictEqual([lots.leads, lots.ideas, old.leads], [[{ name: 'Ana', phone: '6045550199' }, { name: 'Bo' }], [], []], 'whom it found stands apart from what it says'); assert.ok(/Ana/.test(answer.wordsOf(lots)));
+  const lots = answer.planOf(JSON.stringify({ title: 'Two of them', summary: 'I read 14 pages.', leads: [{ name: 'Ana', phone: 6045550199, odd: { x: 1 } }, 'no', { name: 'Bo' }] })); assert.deepStrictEqual([lots.leads, lots.ideas, old.leads], [[{ name: 'Ana', phone: '6045550199' }, { name: 'Bo' }], [], []], 'whom it found stands apart from what it says'); assert.deepStrictEqual(answer.planOf(JSON.stringify({ title: 'One rule', summary: 'It changed.', laws: [{ rule: '#ARule', comes_to: 3 }] })).laws, [{ rule: '#ARule', comes_to: '3' }]); assert.ok(/Ana/.test(answer.wordsOf(lots)));
   assert.strictEqual(answer.planOf(JSON.stringify({ writing: 'Dear Ana,\n\nCome at four.' })).title, 'Dear Ana, Come at four.');
 });
 

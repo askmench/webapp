@@ -177,7 +177,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
       const got = await context.intentsOf(u, { me, them: { open: true }, by: p.runners, asked, room: left, told });
       for (const id of got.ids) told.add(id); for (const x of got.tops) left -= x.chars; out.push(...got.list.map(x => ({ when: x.when, words: x.words }))); }
     // and the law that holds where the home stands, so that no answer breaks a rule of it (apps/9347229.js)
-    const law = laws && facts && facts.listing && portfolio.whereIs ? await portfolio.whereIs(me, facts.listing.id).then(w => laws.toldFor(w || {})).catch(e => { log('[genie] the law of a home was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; if (law.length) out.push({ when: '', words: skill('KeepToTheLawOfAHome', { rules: law.map(r => '- #' + r.tag + ' ' + r.says).join('\n') }), law });
+    const law = laws && facts && facts.listing && portfolio.wholeOf ? await portfolio.wholeOf(me, facts.listing.id).then(homes => laws.toldFor(homes)).catch(e => { log('[genie] the law of a home was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; if (law.length) out.push({ when: '', words: skill('KeepToTheLawOfAHome', { rules: law.map(r => '- #' + r.tag + ' ' + r.says).join('\n') }), law });
     return out;
   }
   // Each skill with everything it leads to, to the last intent, as any intent is told: of what this member reads, and written by whoever may write a skill of the space

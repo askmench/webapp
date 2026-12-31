@@ -246,11 +246,11 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   // The loops that reference an app: "If we load the app, that app indicates the loop, so they can click on it, go to the
   // loop, and see the loop to understand what's happening at what frequency." The member's own loops (every loop, for an
   // administrator) whose intent references the app's entity, by the handle it was born with, or an entity that does the app's work
-  // inside a loop (loops.about: @NewModels, for All Models).
+  // inside a loop (loops.about: @NewModels, for All Models). And those others wrote for everybody to read.
   async function loopsOfApp(me, app) {
     const own = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.typedOf(q, String(app)).catch(() => 0) : 0; if (!own) return { ok: true, loops: [] };      // (a page names itself, and not every page is an app)
     const works = loops.about(String(app)).slice(1), ids = new Set([own, ...(works.length ? Object.values(await born.idsOf(q, works)) : [])].map(Number));
-    const list = await loopLinks(may(me, 'MayManageLoops') ? null : me.id), paused = await loopPaused(list.map(l => l.intent)), out = [];
+    const list = may(me, 'MayManageLoops') ? await loopLinks(null) : me ? await loopLinks(me.id) : [], paused = await loopPaused(list.map(l => l.intent)), out = [];
     const events = await happens().catch(() => []);
     for (const loop of list) {
       const refs = await loopRefs(loop.intent); if (!refs.some(r => ids.has(r))) continue;
@@ -260,6 +260,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
       out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', says: loop.spec ? [cron.say(loop.spec), ...startsBy(events, refs).map(e => e.name)].join('; ') : '', next: next ? next.getTime() : null, paused: !!stop || undefined,
         last: last ? { at: last.at, state: last.state, said: String(last.said || '').slice(0, 200) } : null });
     }
+    for (const x of await loopsShared(me, ids)) { const next = cron.next(loopSpec(x.cron), new Date()); out.push({ hashtag: x.tag, title: x.name, says: x.says, next: next ? next.getTime() : null, by: x.by }); }
     return { ok: true, loops: out };
   }
   // The choices @AIOrchestrator offers a member (apps/5705434.js): one for each AI model that answers, an entity of its own placed under
@@ -401,8 +402,8 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
         state: !v ? '' : v.state === 'open' && Date.now() - r.num * 60000 > LOOPS.wait + 600000 ? 'trouble' : v.state }; }), ...own, ...theirs];
   }
   // The loops other members wrote for everybody to read: what each does, how often, and whose it is. How their runs go is their writers' to know. (Whoever manages the loops of others has them all among their own)
-  async function loopsShared(me) {
-    if (may(me, 'MayManageLoops')) return []; const list = (await loopLinks(null)).filter(l => l.creator !== me.id && l.spec).slice(0, 200), said = list.length ? await wordsOf(list.map(l => l.intent), me) : new Map(), open = list.filter(l => said.get(l.intent) && !said.get(l.intent).limited);
+  async function loopsShared(me, of = null) {      // of: those alone that reference one of these entities
+    if (may(me, 'MayManageLoops')) return []; const every = (await loopLinks(null)).filter(l => !(me && l.creator === me.id) && l.spec).slice(0, 200), refs = of ? await Promise.all(every.map(l => loopRefs(l.intent))) : [], list = every.filter((l, i) => !of || refs[i].some(r => of.has(r))), said = list.length ? await wordsOf(list.map(l => l.intent), me) : new Map(), open = list.filter(l => said.get(l.intent) && !said.get(l.intent).limited);
     const who = new Map((open.length ? await mench.entities(q, { id: [...new Set(open.map(l => l.creator))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [Number(u.id), { handle: u.handle, name: u.name }]));
     return open.filter(l => who.has(l.creator)).map(l => ({ tag: l.hashtag, ...said.get(l.intent), tags: [], shared: true, by: who.get(l.creator), says: cron.say(l.spec), cron: l.spec.text, often: cron.often(l.spec), ok: true, state: '' }));
   }

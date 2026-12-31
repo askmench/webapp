@@ -3,5 +3,5 @@
 'use strict';
 module.exports = {
   // in which order the rules of a place are shown
-  LawTabs: { _: 'names', subjects: 'LawTabsSubjects', purposes: 'LawTabsPurposes', laws: 'LawTabsLaws', who: 'LawTabsWho', compare: 'LawTabsCompare' },
+  LawTabs: { _: 'names', subjects: 'LawTabsSubjects', purposes: 'LawTabsPurposes', laws: 'LawTabsLaws', who: 'LawTabsWho', compare: 'LawTabsCompare', updates: 'LawTabsUpdates' },
 };

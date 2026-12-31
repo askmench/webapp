@@ -14,6 +14,7 @@
 //   its choices      it is placed under the option (a status, a channel, a tag, an amenity): a link with no value
 //   what it is of    it is placed under what it belongs to: a booking under its listing and its guest, a listing
 //                    under its owners, a sub-unit under its listing
+//   where it is      a listing lies in its city, by a link of the type Locate Entity, and so in its province and its country
 //   one person       someone met again with the same email or phone and the same name is the same entity, whatever
 //                    account or part (guest, owner, team) they are met in. Relay addresses of booking sites do not count
 //   the same account an account connected again (a connection removed, then made anew) meets what the earlier connection
@@ -78,7 +79,7 @@ const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
-const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids'), places = require('./3900164.places');
 const givenTo = require('../given');                            // the marks that put a member on a task: +@ gives it to them, _@ makes them its administrator
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
@@ -701,7 +702,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const value = '\n' + (c.covers.get(kindId) || '') + '\n' + spec.one() + '\n' + spec.about();
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
-    const size = Math.max(1, batch);
+    const size = Math.max(1, batch), touched = new Set();
     const ck = M.CUSTOM[born], cf = ck && !c.left.has(ck) && c.at.kind.get(ck) ? await customOf(c, ck) : null;
     // the values Mench holds, by this connection, in the mapped fields of the records of one page: { object → { field entity →
     // [text] } } (a listing is checked in every field it holds: there are few, and they are what Genie acts on. The other kinds
@@ -795,7 +796,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         c.interactions += wrote.interactions; row.placed = (row.placed || 0) + wrote.placed;
         for (const [t, id] of wrote.marks) {
           const obj = t.had ? t.had.id : t.same || t.obj;
-          held.map.set(t.blind, { id: obj, link: id, fp: t.fp, pid: String(t.rec.id) }); held.all.add(obj);
+          held.map.set(t.blind, { id: obj, link: id, fp: t.fp, pid: String(t.rec.id) }); held.all.add(obj); touched.add(obj);
           if (spec.people) for (const b of t.rec.blinds || []) if (!c.people.has(b)) c.people.set(b, { id: obj, name: t.rec.name || '' });
           if (second) continue;
           if (t.had) row.changed++; else if (t.same) row.matched++; else row.made++;
@@ -811,6 +812,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     row.gone = left.length;
     if (!c.few) c.lost.set(born, left.map(([, h]) => h.pid).filter(Boolean));
     await tie(c, born, tied, row);
+    if (whole && !theirs) { const n = await places.lay(q, { site: c.site, by: c.by, kin: c.kin, field: k => c.at.field.get(k) || 0, write: work => c.turn(() => write(work)), add: addMany }, c.few ? [...touched] : [...held.map.values()].filter(h => h.fp !== DELETED).map(h => h.id)); c.interactions += n; row.interactions = (row.interactions || 0) + n; }      // after a whole list all of them, so that a city somebody added since is found
   }
 
   // A part of another kind's records (PMSLicenses on Listings): each record names the object of that kind its connection

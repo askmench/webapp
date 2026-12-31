@@ -9,10 +9,10 @@
      seen         a mark made of that text stands on the list @LawPageSeen at the rule. The first look writes it
      changed      a later look that makes another mark looks twice, since a page may say something else each time it is asked: only where both say the same is the text another one. Then the rule stands on @LawPageChanged, and
                   the run says so. Who writes the rule anew takes it off: what counts is a change that is newer than the rule
-     not read     many sites turn programs away, build their pages in the browser, or say all of a code on a page of files. The run says how many
+     not read     many sites turn programs away, build their pages in the browser, or say all of a code on a page of files. The page of Genie Law says how many are looked at (updates, apps/9347229.found.js)
      its day      a rule that says when something in it changes (@LawChanges) stands on @LawPageChanged from that day on, and the run says so. Written anew after that day, it is off it again
 
-   No AI model is asked, and nothing is written about a page that stayed as it was. */
+   No AI model is asked, and nothing is written about a page that stayed as it was: a run in which nothing changed says nothing. */
 const { createHash } = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const mench = require('../interactions'), { LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed');
@@ -67,10 +67,10 @@ module.exports = ({ q, born, law, fetcher = fetch, wait = (/** @type {number} */
     const come = await law.dueFor(new Date(day * DAY).toISOString().slice(0, 10)), told = new Map((come.length ? await mench.links(q, { if: onList('l', changed) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids: come.map(r => r.id) } }, 'l.id, l.intent_in', 'l.id') : []).map(l => [N(l.intent_in), N(l.id)])), turned = come.filter(r => !((told.get(r.id) || 0) > r.version));
     for (const r of turned) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed, value: r.changes.slice(0, 10) });
     log('[law] ' + looked + ' official pages looked at, ' + other.length + ' rules on a text that changed, ' + turned.length + ' whose day has come, ' + none.length + ' pages not read');
-    const found = [looked === 1 ? Sx('Say1OfficialPageOfTheLawLookedAt1kq6', "1 official page of the law looked at") : Sx('SayOfficialPagesOfTheLawLookedAt9cdn', "{} official pages of the law looked at", looked)]; if (other.length) found.push(Sx('SayTheTextChangedUnderTheseRulesWhichAreToBeRea2c9x', "the text changed under these rules, which are to be read again: {}", other.slice(0, 30).map(r => '#' + r.hashtag).join(' ')));
+    const found = []; if (other.length) found.push(Sx('SayTheTextChangedUnderTheseRulesWhichAreToBeRea2c9x', "the text changed under these rules, which are to be read again: {}", other.slice(0, 30).map(r => '#' + r.hashtag).join(' ')));
     if (turned.length) found.push(Sx('SayADayHasComeThatChangesTheseRulesWhichAreToBe550a', "a day has come that changes these rules, which are to be written anew: {}", turned.slice(0, 30).map(r => '#' + r.hashtag + ' (' + r.changes + ')').join(' ')));
-    return { found, trouble: none.length ? [Sx('SayOfficialPagesCannotBeReadByAProgram69c5', "{} official pages cannot be read by a program", none.length)] : [] };
+    return { found, trouble: today.length > 1 && !looked ? [Sx('SayNoneOfTheOfficialPagesOfTheDayCouldBeRead2g6z', "none of the {} official pages of the day could be read", today.length)] : [] };
   }
-  return { run, open };
+  return { run, open, part: partOf };
 };
 require('../numbers').live(module.exports, { due, plain, part, markOf });

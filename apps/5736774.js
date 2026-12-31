@@ -123,7 +123,7 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
         realPeople([u.id]).catch(() => null),                                         // a person: their points are asked for once the page is drawn
         ai.retired.said(Number(u.id)).catch(() => null),
         !own && may(me, 'MayEraseEntities') ? erasable(Number(u.id)).catch(() => false) : false,
-        known.of(q, Number(u.id)).catch(() => null)]);                            // an AI model with a last day: when, and who answers in its place
+        closed ? null : known.of(q, Number(u.id)).catch(() => null)]);                            // an AI model with a last day: when, and who answers in its place
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
       if (mine) out.customizes = (await pageMenu.mayOf('entity', me, u).catch(() => false)) || undefined;      // who says which of these lists its page shows: Customize Menu

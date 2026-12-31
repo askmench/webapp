@@ -43,4 +43,18 @@
 .lawwants .lawpair { padding: 6px 0; }
 .lawown { margin: 8px 0 24px; }
 .lawbar { display: inline-block; height: 8px; margin: 0 6px; border-radius: 4px; background: var(--ink); opacity: .35; vertical-align: middle; }
-@media (max-width: 700px) { .lawpair { grid-template-columns: 1fr; gap: 8px; } .lawask { flex-direction: column; align-items: stretch; } }
+.lawkeeps { margin: 8px 0 0; padding: 0; list-style: none; }
+.lawkeeps li { padding: 10px 0; border-top: 1px solid var(--line); }
+.lawkeeps small { display: block; margin-top: 2px; opacity: .65; }
+.lawday { display: grid; grid-template-columns: 110px 1fr; align-items: baseline; border-bottom: 1px solid var(--line); }
+.lawday > b { font-weight: 500; font-size: 13px; }
+.lawday .lawrow { border: 0; }
+.lawday .lawrow > summary { padding-bottom: 4px; }
+.lawday p { margin: 0 0 11px 18px; }
+.lawturn { margin: 10px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.lawturn p { margin: 0 0 8px; }
+.lawsides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 10px; }
+.lawsides > div { min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); overflow-wrap: anywhere; }
+.lawsides small { display: block; margin: 0 0 4px; opacity: .65; }
+.lawsides b { display: block; margin: 0 0 6px; font-weight: 500; }
+@media (max-width: 700px) { .lawsides { grid-template-columns: 1fr; } .lawday { grid-template-columns: 1fr; } .lawpair { grid-template-columns: 1fr; gap: 8px; } .lawask { flex-direction: column; align-items: stretch; } }

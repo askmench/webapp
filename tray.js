@@ -40,7 +40,7 @@
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone. One with a view, an interface to whoever reads, is offered to every left menu by that; under a kind of @AppKinds it is found there where the window lists them. */
 const ID = require('./ids');
-// Genie Law: what a rule of the law says, the numbers it goes by, and what it does (apps/9347229.js)
+// Genie Law: what an agent found that changed in the law, and what waits for a yes (apps/9347229.found.js)
 const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,

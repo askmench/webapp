@@ -1001,8 +1001,8 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const asker = readerNow(), asks = asker && !asker.viaKey && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
   // which of these are answers an AI wrote for the reader: such an intent's dropdown offers what it was told (apps/7723776.js)
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
-  // whom an answer to the reader found, as leads that wait for their yes (apps/5699101.found.js): theirs to see, and nobody else's
-  const founds = forReader.size ? await leads.found.shown(asker, [...forReader]).catch(() => new Map()) : new Map();
+  // whom an answer to the reader found, as leads that wait for their yes (apps/5699101.found.js), or what changed in the law (apps/9347229.found.js): theirs to see, and nobody else's
+  const founds = new Map(!forReader.size ? [] : (await Promise.all([leads.found.shown(asker, [...forReader]), lawFound.shown(asker, [...forReader])].map(x => x.catch(() => new Map())))).flatMap(x => [...x]));
   // which of these offer the reader a new version of an intent of theirs (apps/7723500.js)
   const offered = asker && asker.id && !asker.viaKey && ids.length ? await aiEdit.offers(asker, ids.map(Number)).catch(() => new Map()) : new Map();
   // the intents by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words to whoever may read them
@@ -2182,6 +2182,7 @@ const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things,
   // a picture an AI made: kept like a member's, and written as a file entity by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileEntity(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
   leadsFound: { told: (...a) => leads.found.told(...a), keep: (...a) => leads.found.keep(...a) },      // whom an answer found, for whoever asked (apps/5699101.found.js)
+  lawFound: { told: (...a) => lawFound.told(...a), keep: (...a) => lawFound.keep(...a) },      // what an answer found that changed in the law (apps/9347229.found.js)
   filesAmong: ids => filesAmong(ids),                         // which of these entities are files, for an intent still being written
   filesOf: async id => (await filesOn([id])).get(Number(id)) || [],      // the photos and videos an intent shows, in the order it references them
   // each version's score, as All Models adds it up from what Mench holds (apps/3895802.js): what @Auto's rules read
@@ -2555,6 +2556,8 @@ const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });   
 const listingEditor = require('./apps/3900242.editor')({ q, pub, pms, portfolio, born });      // Editor, a tab of Listings: many listings changed at once, at their PMS
 // The apps that have no code of their own: what each shows is said by an intent on Mench (apps/7938657.js), Order Supply and Request Fix among them. An intent written with one is written as any other: what it sets off follows
 const genieLaw = require('./apps/9347229')({ q, born, byWhom, ai, pub, log: m => console.log(m) }), manyLaws = require('./apps/9347229.many')({ q, pool, pub, born, changed: () => genieLaw.changed(), log: m => console.log(m) });      // Genie Law: the law of short-term rentals, place by place
+const lawCheck = require('./apps/9347229.check')({ q, born, law: genieLaw, log: m => console.log(m) }), lawFound = require('./apps/9347229.found')({ q, pool, pub, born, law: genieLaw, check: lawCheck, homes: me => homes.of(me), agents: () => ai.agents, can: rights.can,
+  write: (site, me, body) => writeIntent(site, me, body, { formed: true }), loops: me => loopsOfApp(me, 'GenieLaw'), log: m => console.log(m) });      // whether its official pages changed, and what is to be said otherwise once somebody says yes
 const saidApps = require('./apps/7938657')({ laws: genieLaw, q, pool, home: () => HOME.id, born, pub, spacesApp, homes, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text, guest) => (guest ? writeAsGuest(site, me, text) : writeIntent(site, me, { text }, { formed: true })),
   change: (site, me, id, text) => pub.publish(pool, q, { site, me, text, edit: id, trusted: true }), source: (...a) => api.sourceRead(...a), files: ids => filesAmong(ids), IS_FILE,
   placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, offer: { kinds: () => adds.groupsOf('view'), yes: me => adds.mayAnswer(me, 'view'), put: (...a) => adds.offer(...a) }, moved: first => { if (!first) kept.forget('the legend'); kept.forget('whom each thing of the site is open to'); }, log: m => console.log(m) });
@@ -2751,7 +2754,7 @@ const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTil
   loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
   LEGEND, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
-  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops, lawCheck: require('./apps/9347229.check')({ q, born, law: genieLaw, log: m => console.log(m) }) });      // Loops: how one runs
+  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops, lawCheck });      // Loops: how one runs
 // Settings that became Mench values:
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
@@ -3374,6 +3377,7 @@ const DOORS = new Map(Object.entries({
     aiedit: (site, me, body) => aiEdit.act(site, me, body), versions: (site, me, body) => versions.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
     mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
     'law/many': (site, me, body) => manyLaws(site, me, body),      // many intents of the law at once, by an administrator (apps/9347229.many.js)
+    'law/decide': (site, me, body) => asApp('GenieLaw', () => lawFound.decide(site, me, body)),      // yes or no to what an agent found that changed in the law
     'entities/many': (site, me, body) => manyEntities.many(site, me, body),      // many entities at once, from a list, by an administrator
     goals: (site, me, body) => asApp('Goals', () => goals.act(site, me, body)),      // a goal with its key results, one more of those, or where one stands (apps/9884069.js)
     businessmodel: (site, me, body) => asApp('BusinessModel', () => canvas.act(site, me, body)),      // what stands in the blocks of a space, in which place, and what is brought in from another (apps/9884071.js)
@@ -3457,7 +3461,7 @@ const READS = new Map(Object.entries({
       menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), discovers: await discoveryApps.of(me.id).catch(() => ''),
       kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }); },
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
-    law: (site, me, arg) => genieLaw.get(site, onSite(me), arg),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)
+    law: (site, me, arg) => (arg('updates') ? lawFound.updates(onSite(me), arg('place')) : genieLaw.get(site, onSite(me), arg)),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
     leadpage: (site, me, arg) => leadPages.page(site, some(arg, 'of', 'space')),      // a page of a space for whoever has no account (apps/5699101.pages.js)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },

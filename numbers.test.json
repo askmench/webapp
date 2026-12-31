@@ -688,5 +688,8 @@
   "PixelsOfAPhotoTakenInTheApp": 1600,
   "QualityOfAPhotoTakenInTheApp": 75,
   "NamesLookedForInAList": 1000,
-  "EntriesReadNameByName": 20000
+  "EntriesReadNameByName": 20000,
+ "LawChangesInAnAnswer": 12,
+ "LawPagesReadAgainInAnAnswer": 8,
+ "LawUpdatesShown": 40
 }

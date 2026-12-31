@@ -99,6 +99,10 @@ async function whole(url) {
       const said = async o => { const [u] = await theirs.readEntities([U[STAY]], 0); return (await theirs.entity(u, o)).text; };
       assert.ok(/^Stands under: @S0000000000000e$/m.test(await said({ me: { ...me, reads: true }, them: alone })), 'its reader is told where it stands');
       for (const o of [{ me: null, them: all }, { me: { ...me, reads: true }, them: all }, { me, them: alone }]) assert.ok(!/Stands under|S0000000000000e/.test(await said(o)), 'everyone else is not: ' + await said(o));
+      // and that it lies in a city, to those who read its values
+      const { LOCATE_ENTITY } = require('../ids'); await q(`SELECT mench.append(12274, 12274, 12274, p_id => $1, p_value => '@LocateEntity\n\nLocate Entity')`, [LOCATE_ENTITY]); await entity('Town'); await link(LOCATE_ENTITY, { ui: U.Town, uo: U[HOME] });
+      const kept = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async (rows, them, who) => (who && who.reads ? rows.map(r => ({ ...r, value: String(r.value) })) : []), hidden: async () => hidden, says: require('./3895805.tally').SAYS, imported: h => /^S[0-9a-f]{14}$/.test(h), titles: async (rows, who) => { if (who && who.reads) for (const r of rows) r.title = 'Flat 3'; } });
+      await link(IN, { ui: U.Nights, uo: U[HOME], v: '30' }); const lies = async o => /@Town/.test((await kept.entity((await kept.readEntities([U[HOME]], 0))[0], o)).text); assert.deepStrictEqual([await lies({ me: { ...me, reads: true }, them: alone }), await lies({ me: null, them: all }), await lies({ me: { ...me, reads: true }, them: all }), await lies({ me, them: alone })], [true, false, false, false]);
       await q('DELETE FROM mench.active_links WHERE intent_in = $1', [P.Boiler]); await q('DELETE FROM mench.active_intents WHERE id = $1', [P.Boiler]);
     });
     await test('only an intent that references an entity is part of its context: not one it wrote, made or pinned, and not what an answer says of itself', async () => {
