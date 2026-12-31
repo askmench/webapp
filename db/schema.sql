@@ -140,6 +140,7 @@ CREATE INDEX active_links_of_intent   ON mench.active_links (intent_in, entity_t
 CREATE INDEX active_links_to_intent   ON mench.active_links (intent_out, entity_type)      WHERE intent_out IS NOT NULL;  -- what leads to an intent: parents, replies, choices
 CREATE INDEX active_links_thread ON mench.active_links (intent_out, num DESC, id DESC) INCLUDE (intent_in, entity_creator) WHERE entity_type = 31834 AND num > 1000000000;  -- the messages of a thread, the newest first: each a reply to its first one, with the second it was sent for its number
 CREATE INDEX active_links_entity_intent ON mench.active_links (entity_in, intent_in DESC) WHERE entity_in IS NOT NULL; -- what a reader has viewed; intents that mention an entity (the feed is "mentions @start")
+CREATE INDEX active_links_mentions  ON mench.active_links (entity_in, id DESC)    WHERE intent_in IS NOT NULL AND entity_out IS NULL;  -- the intents that reference an entity, by the newest reference: the list Mentions of its page
 CREATE INDEX active_links_member    ON mench.active_links (entity_out, entity_in)   WHERE entity_out IS NOT NULL;  -- is this entity under that entity; everything an entity is under
 CREATE INDEX active_links_under     ON mench.active_links (entity_in, num)        WHERE entity_out IS NOT NULL;  -- everyone under an entity; find an entity by a blind index (email, API key)
 CREATE INDEX active_links_by        ON mench.active_links (entity_creator, id DESC);                         -- the links an entity made, newest first

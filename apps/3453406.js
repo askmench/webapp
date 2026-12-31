@@ -172,10 +172,10 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   // What the value of a Follow says where one entity follows another by its name, or an app by what it reads (listed.js): no follower is counted for one of these
   const kin = async () => Object.values(await require('../born').idsOf(q, ['NamedAfter', 'AppReads'])).map(id => '@' + id);
   // How many follow an entity and how many it follows (the Follow type alone), and what this reader has pressed on them.
-  async function around(me, entityId) {
-    const [c] = await q(`SELECT (SELECT count(*) FROM mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out WHERE l.entity_type = $2 AND l.entity_in = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> ALL($3::text[])) AS followers,
+  async function around(me, entityId, counted = true) {
+    const [c] = !counted ? [{}] : await q(`SELECT (SELECT count(*) FROM mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out WHERE l.entity_type = $2 AND l.entity_in = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> ALL($3::text[])) AS followers,
       (SELECT count(*) FROM mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_in WHERE l.entity_type = $2 AND l.entity_out = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> ALL($3::text[])) AS following`, [entityId, TYPE.follow, await kin()]);
-    const out = { followers: N(c.followers), following: N(c.following) };
+    const out = counted ? { followers: N(c.followers), following: N(c.following) } : {};
     if (me && me.id !== N(entityId)) {
       const rows = await mench.links(q, { entity_type: Object.values(ON_ENTITY), alone: true, if: '((entity_in = :entityId AND entity_out = :me) OR (entity_type = :block AND entity_in = :me AND entity_out = :entityId))', given: { entityId, me: me.id, block: TYPE.block } }, 'entity_type AS type, entity_in');
       const mineOn = t => rows.some(r => N(r.type) === t && N(r.entity_in) === N(entityId));

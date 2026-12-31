@@ -10,6 +10,13 @@
   const factSays = f => { if (f.to) return f.to.map(x => '<a href="/@' + esc(x.handle) + '">' + esc(x.name) + '</a>').join(', ');
     const [kind, ...unit] = f.holds.split(' '), got = valueSays([kind], f.value); return (got ? valueHtml(got) : esc(f.value)) + (unit.length ? ' ' + esc(unit.join(' ')) : ''); };
   const factsOf = list => (!list ? '' : '<dl class="vfacts">' + list.map(f => '<div><dt><a href="/@' + esc(f.handle) + '">' + esc(f.name) + '</a></dt><dd>' + factSays(f) + '</dd></div>').join('') + '</dl>');
+  /* How many each list of a very large entity holds takes long to count. Its page opens without those numbers (`late`, apps/5736774.js), and asks for them once it is drawn: how many, of which types,
+     which lists hold nothing after all, and what else {History} has of it. `lists`: the row of its lists, drawn with what is known of them */
+  async function numbersFill(path, u, lists) {
+    const strip = $('links'), r = strip && await ask(path.replace('&soon=1', '&numbers=1')); if (!r || !r.tabs || !strip.isConnected) return;
+    strip.outerHTML = lists(r); stripHold();
+    const cur = r.tabs.find(t => t.key === u.tab), box = lbNumbers(cur ? cur.count : null, r.types, u.only); if (box && !document.querySelector('#main .interactionrest')) box.insertAdjacentHTML('afterend', restOf({ ...u, rest: r.rest }));
+  }
   views.entity = async handle => {
     const sp = new URLSearchParams(location.search), looked = typedAt(), path = entityPath(handle, sp) + lbAsks('entity', handle, sp.get('tab') || '', looked);      // (the words its list is searched for, and what was added to it just now: apps/3898679.page.js)
     let u = await earlyTake(path);                         // asked already, as the pointer came to rest on the link that led here
@@ -21,7 +28,8 @@
     const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
     // what other apps show of it comes before it is drawn, where it has any: its Context, the member's connections to it where it is a PMS, and that its maker shut it down, of an AI model (page/bring.js)
     const context = u.shape === 'context', [tab, connected, shut] = await Promise.all([context ? late('ctxTab', '@' + u.handle) : '', ME && u.pms ? late('pmsOf', u.handle) : '', u.shut ? late('shutLine', u.shut) : '']);
-    ready = () => { stripHold(); pointsFill(); lbReady(); if (context) late('ctxFill'); };
+    const lists = v => menuOf(v.tabs, u.tab, v.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''), false, lbEmpties('entity', u.handle, v.empty));
+    ready = () => { stripHold(); pointsFill(); lbReady(); if (context) late('ctxFill'); if (u.late) numbersFill(path, u, lists); };
     views.backHref = '/';
     const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
     const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
@@ -37,7 +45,7 @@
       + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
       + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
       + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + placeLine(u.where) + factsOf(u.facts) + shut + (u.person ? '<p class="vpts" id="vpts" data-of="' + esc(u.handle) + '" hidden></p>' : '') + (u.file && u.file.kind === 'document' ? '<p>' + paperLink(u.file) + '</p>' : u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
-      + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''), false, lbEmpties('entity', u.handle, u.empty))
+      + lists(u)
       + noteOf(cur, u.own ? '' : '@' + u.handle)
       + (context ? tab : !cur ? '' : listBar({ kind: 'entity', name: u.handle, id: u.id, tab: u.tab, list: cur.id, called: cur.name, count: cur.count, takes: u.takes, find: u.find, found: u.found, types: u.types, only: u.only, views: u.shape === 'views', rows: listOf(u), more: u.more }) + restOf(u));
   };

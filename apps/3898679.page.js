@@ -26,6 +26,13 @@
   const lbEmpties = (kind, name, list) => !list || !list.length ? '' : '<button type="button" class="lbmore" data-lbmore="' + esc(JSON.stringify(list.map(e => ({ name: e.name, cover: e.cover, href: lbAt({ kind, name, tab: e.key }) })))) + '" aria-haspopup="menu" aria-expanded="false" title="' + Hx('SayAddToAnotherList', "Add to another list") + '" aria-label="' + Hx('SayAddToAnotherList', "Add to another list") + '">' + icon('plus') + '</button>';
 
   const lbForm = () => document.querySelector('#main [data-lbar]'), lbOf = form => JSON.parse(form.dataset.x);
+  // How many a list holds, and of which types, where that was not counted yet when it was drawn (numbersFill, apps/5736774.page.js). Gives the box of the list; none where words are looked for in it, which has numbers of its own
+  function lbNumbers(count, types, only) {
+    const box = $('lblist'), form = lbForm(); if (!box || !form || form.dataset.find) return null;
+    const x = { ...lbOf(form), count }, had = box.querySelector('.chips'), chips = chipsOf(types, only, count, lbAt(x), x.views); form.dataset.x = JSON.stringify(x);
+    if (had) had.outerHTML = chips; else box.insertAdjacentHTML('afterbegin', chips);
+    return box;
+  }
   // What is typed: null, words to look for; else { t: the type of link whose sign it begins with, typed: the rest }
   function lbMode(form) {
     const x = lbOf(form), v = form.q.value.replace(/^\s+/, ''), m = /^[+\-!?:;.,|=_~^*]?[@#]/.exec(v), t = m && x.takes ? x.takes.types.find(k => k.key === m[0]) : null;

@@ -1,13 +1,14 @@
 // App 5736774 on mench.com: Profile (@Profile).
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { createHash } = require('crypto'), { made } = require('../memory');
 const answersOf = require('./6016312.answers'), known = require('./5736774.facts'), born = require('../born'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
+const WAIT = 250;                                            // how long a page waits for the numbers that take long to count, all of them together, in milliseconds
 module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames,
-  legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
+  legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf }) => {
   // A profile, laid out by its menu (apps/31916.js): what @EntityMenu lists, in its order, or what whoever runs this entity chose for it.
   // What each entry lists:
@@ -20,7 +21,8 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
   // An entry with nothing in it is not offered. Visitors see the intents and the mentions that are open to everyone; the
   // member themselves, and whoever may read private values (rights.js), see every entry. The first that holds something opens first. `tab` is an entry's handle.
   // `find`: what is looked for in that list, `alone`: the list and nothing beside it, `first`: the link that stands first in it, which was added just now: the line over the list (apps/3898679.listbar.js).
-  async function entity(site, handle, me, tab, before, only, { find = '', alone = false, first: added = '' } = {}) {
+  // `soon`: a page of the site, which opens without the numbers that take long to count (`late`) and asks for them once it is drawn: `numbers`, and nothing beside them.
+  async function entity(site, handle, me, tab, before, only, { find = '', alone = false, first: added = '', soon = false, numbers = false } = {}) {
     // An entity's id in place of its handle (/@43017): it leads to the entity's own address. A handle always holds a
     // letter, so a number is never one.
     // The id of an entity since merged into another leads to that one, as the handles it had do (apps/7688806.js).
@@ -83,40 +85,40 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
     if (asked && !menu.some(isAsked)) menu.push(...(await pageMenu.offers('entity')).filter(e => KNOWN[e.id] && isAsked(e)).slice(0, 1).map(e => ({ ...e })));      // (a list its menu leaves out still opens at its address)
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || ''), lone = alone && !!asked;      // (lone: the list that is asked for by itself, as its line searches it)
-    // how many each entry holds, remembered for a minute (and dropped when Mench changes)
-    const memoKey = [u.id, own, any, personal, own || (any && personal) ? '' : mine, QUIET, menu.map(e => e.id).join('.')].join();      // (each reader's own: how many there are that this one may open)
-    let counts = (profileCounts.get(memoKey) || {}).counts;
-    if (lone) counts = counts || {};
-    else if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
-      counts = {};
+    /* How many each list holds, and of which types: one question for each list, as this reader sees it. What takes long to count is kept until something is written that this entity, or whoever
+       reads, has a part in (memory.js, `long`), a minute at the most: on an entity with hundreds of thousands of links under it, one of them takes seconds. A page of the site waits for no number longer than WAIT */
+    const own$ = own || (any && personal) ? [u.id] : [u.id, mine], many = (what, sql, args, of = own$) => made(`how many ${what} ${createHash('sha256').update(sql + JSON.stringify(args)).digest('base64')}`, () => counted(sql, args), { of, long: true, lasts: 60000 });
+    const until = Date.now() + WAIT, inTime = async p => { if (!soon) return p; let t; try { return await Promise.race([p, new Promise(r => { t = setTimeout(r, Math.max(20, until - Date.now())); })]); } finally { clearTimeout(t); } };      // (undefined: not counted by then)
+    const BY_TYPE = (k, looked = '') => `SELECT l.entity_type AS type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY (l.entity_type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, all = rows => rows && rows.reduce((n, r) => n + Number(r.n), 0);
+    const totals = new Map(), total = e => { if (!totals.has(e.id)) totals.set(e.id, many(e.handle, e.types.length ? BY_TYPE(KNOWN[e.id]) : `SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args)); return totals.get(e.id); };      // (null: not known, and the entry stands without a number)
+    const counts = ctx ? { [ctx]: null } : {};
+    if (!lone) {
       // four at a time: a profile is counted in the time of its slowest few entries, not of all of them one after another
-      const todo = menu.filter(e => e.id !== ctx), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args); };      // (null: not known, and the entry stands without a number)
-      await Promise.all([counting(), counting(), counting(), counting()]);
-      if (profileCounts.size > 500) profileCounts.clear();
-      profileCounts.set(memoKey, { at: Date.now(), counts });
+      const todo = menu.filter(e => e.id !== ctx), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = all(await total(e)); };
+      await inTime(Promise.all([counting(), counting(), counting(), counting()]));
     }
-    if (ctx) counts = { ...counts, [ctx]: null };
+    // which list the page opens on: the first in Mench's order that holds something, or else in the menu's own. Whether one holds anything is asked where its number is not there yet
+    const order = chose.own ? [] : (await under(LEGEND.entityOrder)).map(x => x.id), some = n => (n === undefined ? !lone : n === null || n > 0);
+    if (soon && !lone && !asked) for (const e of [...order.map(id => menu.find(x => x.id === id)).filter(Boolean), ...menu]) { if (counts[e.id] === undefined && !(await q(`SELECT 1 FROM ${KNOWN[e.id].from} LIMIT 1`, e.args)).length) counts[e.id] = 0; if (some(counts[e.id])) break; }
     // An entry with nothing in it is not offered. Mench names the ones to offer all the same (@ShowEvenifEmpty); here that
     // holds for whoever may add to them.
     const evenEmpty = places ? (await under(LEGEND.evenEmpty)).map(x => x.id) : [];
-    const some = n => n === null || n > 0;
     // a list with nothing in it, for whoever may add to it: its page offers it, and it opens at its address with the line to add the first (apps/3898679.listbar.js)
     const empty = every$ || lone || tab === COUNTS_ONLY || !mine ? [] : await listBar.empties('entity', me, u, menu.filter(e => !some(counts[e.id]) && !evenEmpty.includes(e.id)));
-    const tabs = menu.filter(e => every$ || some(counts[e.id]) || evenEmpty.includes(e.id) || (isAsked(e) && empty.includes(e))).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
+    const tabs = menu.filter(e => every$ || some(counts[e.id]) || evenEmpty.includes(e.id) || (isAsked(e) && empty.includes(e))).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id] === undefined ? null : counts[e.id],      // (null: not known, or not yet)
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
     if (every$) return { id: Number(u.id), name: '@' + u.handle, tabs, customizes: await pageMenu.mayOf('entity', me, u) };      // every list it could show, for whoever chooses among them
-    const order = chose.own ? [] : (await under(LEGEND.entityOrder)).map(x => x.id);
     const first = order.map(id => tabs.find(t => t.id === id && some(t.count))).find(Boolean) || tabs.find(t => some(t.count)) || tabs[0] || null;
     if (tab === COUNTS_ONLY) return { tabs, first: first ? first.key : '' };        // a glance: the entries, how many each holds and which its page opens on, nothing more
     const now = tabs.find(isAsked) || (paging || lone ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, tabs, shape: '', intents: [], rows: [], more: null, only: null };
     if (empty.length && !paging) out.empty = empty.filter(e => !tabs.some(t => t.id === e.id)).map(e => ({ key: e.handle, name: e.name, cover: e.cover }));
-    if (!paging && !lone) {                                                                    // what the page shows beside the list, asked all at once
+    if (!paging && !lone && !numbers) {                                                        // what the page shows beside the list, asked all at once
       const [contact, files, aiState, around, website, lv, isPms, people, shut, erases, said] = await Promise.all([
         own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
         filesAmong([Number(u.id)]),                                                   // an entity that stands for a photo or a video shows it
         ai.stateOf(me, u.id),                                                         // an AI app: whether this member is connected to it. Never the key
-        social.around(me, u.id),
+        social.around(me, u.id, !soon),                                               // (how many follow it, and whom it follows, its page says on its lists: only an app that asks the API is told both here)
         websiteOf(Number(u.id)).catch(() => ''),                                      // a website it has proven is its own
         mine ? linkValues.any(me, u).catch(() => false) : false,                      // Mass Edit Links: this member may change the entity and an intent that references it
         mine ? pms.isPms(Number(u.id)).catch(() => false) : false,                    // a PMS: its page lists the member's connections to it, asked only there
@@ -140,20 +142,28 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
       if (erases) out.erases = true;                                                  // a person, whom this reader may erase (apps/7663199.erase.js)
       if ((await viewless('entity', [u.id])).size) out.view = false;                  // an app with nothing to open, which is pinned in no menu
     }
-    if (!paging && mine && (places || own || Number(u.creator) === mine)) { const n = counts[LEGEND.followers] || 0; if (n > 1 && n <= SHOWS.order) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
+    if (!paging && !numbers && mine && (places || own || Number(u.creator) === mine)) { const e = menu.find(x => x.id === LEGEND.followers), n = (e && counts[e.id] === undefined && !lone ? Number((await q(`SELECT count(*) AS n FROM (SELECT 1 FROM ${KNOWN[e.id].from} LIMIT ${SHOWS.order + 1}) s`, e.args))[0].n) : counts[LEGEND.followers]) || 0; if (n > 1 && n <= SHOWS.order) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
     out.shape = k.shape; if (k.shape === 'context') return out;
     // the line over it (apps/3898679.listbar.js): what this reader may add to this list. And what is looked for in it, which narrows all that is read of it from here on
-    if (!paging && !lone) out.takes = (await listBar.takes('entity', now.id, me, u)) || undefined;
+    if (!paging && !lone && !numbers) out.takes = (await listBar.takes('entity', now.id, me, u)) || undefined;
     const cut$ = find ? await listBar.finds(find, k.holds, me, e.args.length, async most => Number((await q(`SELECT count(*) AS n FROM (SELECT 1 FROM ${k.from} LIMIT ${most}) s`, e.args))[0].n)) : null, looked = cut$ ? cut$.sql : '', args = cut$ ? [...e.args, ...cut$.args] : e.args; if (cut$) out.find = find;
-    // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
-    const typesAsk = !paging && e.types.length ? counted(`SELECT l.entity_type AS type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY (l.entity_type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, args).catch(err => err) : null, foundAsk = cut$ && !paging && !e.types.length ? countOf(`SELECT count(*) AS n FROM ${k.from}${looked}`, args).catch(() => null) : null;
+    // the totals by type (the chips above the list): of the whole list as they were counted above, of what is looked for in it asked now, beside the page of the list, and read at the end
+    const typesAsk = paging || !e.types.length ? null : (cut$ ? counted(BY_TYPE(k, looked), args) : total(e)).catch(err => err), foundAsk = cut$ && !paging && !e.types.length ? countOf(`SELECT count(*) AS n FROM ${k.from}${looked}`, args).catch(() => null) : null;
     // and what else the interaction holds on this side of it, by the kinds this list leaves out, for who may read the history (an impression is no place under anybody: how often it was seen is in its views)
-    const side = k.shape === 'up' ? 'entity_out' : k.shape === 'down' ? 'entity_in' : '', restAsk = may(me, 'MayReadHistory') && side && !paging && !lone && !cut$ && !only ? counted(`SELECT l.entity_type AS type, count(*) AS n FROM mench.active_links l
-      WHERE l.${side} = $1 AND l.entity_type <> ALL($2) AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC`, [u.id, [...e.types, social.TYPE.seenEntity, social.TYPE.listedEntity]]).catch(() => null) : null;
+    const side = k.shape === 'up' ? 'entity_out' : k.shape === 'down' ? 'entity_in' : '', restAsk = may(me, 'MayReadHistory') && side && !paging && !lone && !cut$ && !only ? many('of other kinds', `SELECT l.entity_type AS type, count(*) AS n FROM mench.active_links l
+      WHERE l.${side} = $1 AND l.entity_type <> ALL($2) AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC`, [u.id, [...e.types, social.TYPE.seenEntity, social.TYPE.listedEntity]], [u.id]).catch(() => null) : null;
     // with it, what private fields say of this entity: each by its name, never what it says
     const saidAsk = restAsk && k.shape === 'up' ? mench.links(counted, { with: { u: 'entity_in' }, entity_out: u.id, entity_in: [...shut], entity_type: pub.INCLUDE, alone: true, by: '1, 2' }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(*) AS n`, '3 DESC, 2').catch(() => null) : null;
+    // the numbers beside the list, and whether any is not there yet (`late`)
+    const said$ = async () => {
+      if (typesAsk) { const rows = await (cut$ || lone ? typesAsk : inTime(typesAsk)); if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); if (rows === undefined) out.late = true; }
+      if (restAsk) { const rows = await inTime(restAsk); if (rows === undefined) out.late = true; else out.rest = [...(rows || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })), ...((await saidAsk) || []).map(r => ({ up: r.handle, name: r.name, count: Number(r.n) }))].filter(t => t.name); }
+      if (!lone) for (const t of tabs) if (t.count === null) { const n = counts[t.id]; if (n > 0) t.count = n; else if (n !== null) out.late = true; }      // (what was counted meanwhile is said; a list that holds nothing after all is taken out with the numbers)
+      return out;
+    };
+    if (numbers) return said$();
     const startFirst = k.shape === 'views' && !paging && !cut$ && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.entity_type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
@@ -211,9 +221,8 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
       // a real person the reader does not follow yet is offered to be followed right in the list
       out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined, view: none.has(r.uid) ? false : undefined }));      // (view: false, an app with nothing to open: it is pinned in no menu)
     }
-    if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
+    await said$();
     if (cut$ && !paging) out.found = foundAsk ? await foundAsk : out.types ? out.types.filter(t => !pick || t.id === pick).reduce((n, t) => n + t.count, 0) : null;      // (how many there are, of the type that is chosen; null where counting took too long)
-    if (restAsk) out.rest = [...((await restAsk) || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })), ...((await saidAsk) || []).map(r => ({ up: r.handle, name: r.name, count: Number(r.n) }))].filter(t => t.name);
     return out;
   }
   // Which of those values this reader may read where a list shows them. The same rule as search:

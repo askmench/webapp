@@ -68,7 +68,7 @@ const waits = [(async () => {
     if (/AS born, c\.id/.test(sql)) return args[0].map(h => ({ born: h.slice(1), id: { '@todo': 77, '@startafter': 78, '@duedate': 79 }[h], live: true }));
     if (/FROM mench\.active_links l/.test(sql) && /l\.intent_in, l\.entity_in/.test(sql)) return says.filter(fits(sql, args));
     if (/FROM mench\.active_entities u WHERE lower\(u\.handle\)/.test(sql)) return entities[String(args[0]).toLowerCase()] ? [entities[String(args[0]).toLowerCase()]] : [];
-    if (/SELECT EXISTS/.test(sql)) return [{ yes: Object.values(intents).some(p => args[2] || p.creator === args[3]) }];
+    if (/^SELECT 1 FROM \(SELECT l\.intent_in/.test(sql)) return Object.values(intents).filter(p => args[2] || p.creator === args[3]).slice(0, 1).map(() => ({}));
     if (/count\(DISTINCT/.test(sql)) return [{ n: Object.keys(intents).length }];
     if (/ORDER BY p\.id DESC/.test(sql)) return Object.values(intents).filter(p => args[2] || p.creator === args[3]).sort((a, b) => b.id - a.id).map(p => ({ ...p, title: p.body.split('\n')[0] }));
     throw new Error('not asked for here: ' + sql.slice(0, 80));
@@ -88,7 +88,7 @@ const waits = [(async () => {
 
   // the dropdown offers it to whoever may change the entity and an intent that references it
   assert.strictEqual(await lv.any(shervin, entities.fixedpayoutcad), true);
-  assert.strictEqual(await lv.any(member, entities.fixedpayoutcad), false, 'not the entity\'s, and no intent of theirs references it');
+  assert.strictEqual(await lv.any(member, entities.fixedpayoutcad), false, 'not the entity\'s, and no intent of theirs references it'); assert.strictEqual(asked.filter(sql => /^SELECT 1 FROM/.test(sql)).length, 1, 'whoever may not change the entity has nothing looked for');
   assert.strictEqual(await lv.any({ ...shervin, viaKey: true }, entities.fixedpayoutcad), false, 'on the site, not through a key');
   // and to nobody who was not given the key action, whatever they may change by hand
   const theirs = { id: 7, handle: 'Kai' }, no = e => e instanceof require('../publish').Refuse;

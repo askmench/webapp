@@ -24,12 +24,14 @@
                                    that does not matter: the owner's own number is in many an answer)
                                    `not`: what its questions ask for by number, and whose every doing it does not follow: a connection, which writes all that it brings in
                                    `behind`: what takes long to make is handed out as it was while it is made anew, which is begun no sooner than twenty times as long after the last as that one took
+                                   `long`: that, and what `of` says, holds only where it took longer than LONG milliseconds. What was made more quickly is dropped by anything that is written, and
+                                   whoever asks waits for it: how many a list holds, which is a thousandth of a second here and seconds there
                                    `lasts`: what the clock itself changes (what was paid in the last day, a snooze that ends) is made again once it is this old, in milliseconds, or f(what was made)
                                    `seen`: the members whose views it counts. A view is told to nothing else (SEEN_ONLY, apps/4341.pulse.js)
 
    And all of it is read again behind whoever asks once it is five minutes old, should anything ever not have been told. */
 const { AsyncLocalStorage } = require('async_hooks'), { ENTITY, INTENT } = require('./ids');
-const EVERY = 300000, IDLE = 3600000, MOST = 8000, RESTS = 20;
+const EVERY = 300000, IDLE = 3600000, MOST = 8000, RESTS = 20, LONG = 200;
 
 // every id among these values, however deep: a number, or the digits PostgreSQL sends a bigint as
 const idsIn = (v, into) => {
@@ -130,18 +132,18 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
   }
   /** @template T @param {string} key @param {() => Promise<T>} make @param {Follows<T>} [how] @returns {Promise<T>} */
   kept.made = async (key, make, how) => {
-    await heard(); const { of = null, not = null, behind = false, lasts = null, seen: eyes = null } = how || {};
+    await heard(); const { of = null, not = null, long = false, behind = long, lasts = null, seen: eyes = null } = how || {};
     const outer = making(), t = now(), give = m => { if (outer && !outer.from.has(m)) outer.from.set(m, m.rev); return m.value; };      // what this was made of, what is made of this is made of too
     let m = things.get(key); if (things.size >= MOST || t - tidied > IDLE / 6) tidy(t);
-    if (!m) things.set(key, m = { value: undefined, rev: 0, from: new Map(), near: null, whose: new Set(), follows: !!how, intents: false, stale: false, heard: [], looked: false, turn: 0, next: 0, ends: null, at: 0, tried: 0, took: 0, used: t, fed: t, busy: null, looking: false, behind, again: () => {} });
+    if (!m) things.set(key, m = { value: undefined, rev: 0, from: new Map(), near: null, whose: new Set(), follows: !!how, intents: false, stale: false, heard: [], looked: false, turn: 0, next: 0, ends: null, at: 0, tried: 0, took: 0, used: t, fed: t, busy: null, looking: false, behind, brief: false, again: () => {} });
     // made in the background it waits for what it reads to be read again; made while somebody waits, it takes that as it is
     const run = wait => { const by = { from: new Map(), near: of ? new Set() : null, intents: !!how, how: !!how, wait, over: false }, began = now(); m.heard = []; m.looked = false; m.tried = began;
-      return m.busy = reading.run(by, async () => make()).finally(() => { by.over = true; }).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) for (const id of not || []) by.near.delete(Number(id)); counts.made++; turn++;
-        Object.assign(m, { value, ends: lasts === null ? null : typeof lasts === 'function' ? lasts(value) : lasts, seen: eyes ? new Set([...eyes].map(Number)) : null, rev: m.rev + 1, from: by.from, near: ids ? by.near : null, whose: idsIn([...(ids || [])], new Set()), intents: by.intents, turn: 0, at: now(), took: now() - began, next: Math.min(...[...by.from.keys()].filter(x => x.from).map(x => Math.min(x.next, x.ends === null ? Infinity : x.at + x.ends))) }); m.stale = (m.intents && m.heard.some(x => drops(m, x))) || (!!m.seen && m.looked); }).finally(() => { m.busy = null; if (!m.rev && things.get(key) === m) things.delete(key); }); };
+      return m.busy = reading.run(by, async () => make()).finally(() => { by.over = true; }).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) for (const id of not || []) by.near.delete(Number(id)); const brief = long && now() - began <= LONG; counts.made++; turn++;
+        Object.assign(m, { value, brief, behind: behind && !brief, ends: lasts === null ? null : typeof lasts === 'function' ? lasts(value) : lasts, seen: eyes ? new Set([...eyes].map(Number)) : null, rev: m.rev + 1, from: by.from, near: ids && !brief ? by.near : null, whose: idsIn([...(ids || [])], new Set()), intents: by.intents, turn: 0, at: now(), took: now() - began, next: Math.min(...[...by.from.keys()].filter(x => x.from).map(x => Math.min(x.next, x.ends === null ? Infinity : x.at + x.ends))) }); m.stale = (m.intents && m.heard.some(x => drops(m, x))) || (!!m.seen && m.looked); }).finally(() => { m.busy = null; if (!m.rev && things.get(key) === m) things.delete(key); }); };
     const soon = () => { if (!m.busy) run(true).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); };
     m.again = () => { if (now() - m.tried >= m.took * RESTS) soon(); }; m.used = t; if (t - m.fed > 60000) { m.fed = t; for (const [h] of m.from) h.used = t; }
-    if (m.rev && m.ends !== 0 && whole(m)) { const old = t - m.at; if (old > every || (behind && m.ends !== null && old > m.ends)) soon(); if (behind || m.ends === null || old <= m.ends) return give(m); m.stale = true; turn++; }
-    if (m.rev && m.ends !== 0 && behind) { m.again(); return give(m); }
+    if (m.rev && m.ends !== 0 && whole(m)) { const old = t - m.at; if (old > every || (m.behind && m.ends !== null && old > m.ends)) soon(); if (m.behind || m.ends === null || old <= m.ends) return give(m); m.stale = true; turn++; }
+    if (m.rev && m.ends !== 0 && m.behind) { m.again(); return give(m); }
     if (m.busy) { await m.busy; if (whole(m)) return give(m); }      // (it was being made already: right for whoever came meanwhile, unless something was written since it was begun)
     await (m.busy || run(false)); return give(m);
   };
@@ -161,7 +163,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
       @param {number[] | null} names @param {number[]} [wrote] */
   kept.touched = (names, wrote = []) => {
     const told$ = names && [new Set(names.map(Number)), new Set(wrote.map(Number))];
-    for (const m of things.values()) { if (m.busy) m.heard.push(told$); if (m.intents && !m.stale && drops(m, told$)) { m.stale = true; turn++; counts.dropped++; } }      // (what is being made may have read what stood before this: looked at once it is made)
+    for (const [key, m] of things) { if (m.busy) m.heard.push(told$); if (m.intents && !m.stale && drops(m, told$)) { m.stale = true; turn++; counts.dropped++; if (m.brief && !m.busy) things.delete(key); } }      // (what is being made may have read what stood before this: looked at once it is made. And what is quickly made is not even remembered)
   };
   /** Which members looked at something: what counts their views (`seen`) is dropped. null: it may be anybody @param {number[] | null} ids */
   kept.saw = ids => { const all = ids && new Set(ids.map(Number)); for (const m of things.values()) { if (m.busy) m.looked = true; if (m.seen && !m.stale && (!all || meet(m.seen, all))) { m.stale = true; turn++; counts.dropped++; } } };
@@ -171,7 +173,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
   kept.things = () => [...things].map(([key, m]) => ({ key, intents: m.intents, near: m.near ? m.near.size : null, took: m.took, made: m.rev, behind: m.behind }));
   return kept;
 };
-/** @template T @typedef {{ of?: Iterable<any> | ((value: T) => Iterable<any> | null) | null, not?: Iterable<any>, behind?: boolean, lasts?: number | ((value: T) => number), seen?: Iterable<any> }} Follows what drops what was made of intents */
+/** @template T @typedef {{ of?: Iterable<any> | ((value: T) => Iterable<any> | null) | null, not?: Iterable<any>, behind?: boolean, long?: boolean, lasts?: number | ((value: T) => number), seen?: Iterable<any> }} Follows what drops what was made of intents */
 
 /* The server has one memory, and any module may ask it: `made(key, make)`. Where there is none (a test, a script) a thing is
    made each time it is asked for. */

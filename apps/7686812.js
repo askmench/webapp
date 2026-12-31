@@ -101,10 +101,9 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   // Whether the dropdown offers it on this entity's page: the member may change the entity and at least one intent references it
   // that they may change.
   async function any(me, u) {
-    if (!me || me.viaKey || !may(me, ACTION)) return false;
+    if (!me || me.viaKey || !may(me, ACTION) || !(await mayEntity(me, u))) return false;
     const { at } = await typing();
-    const [r] = await q(`SELECT EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id IN (${REFS}) AND ${MINE}) AS yes`, [N(u.id), at, any$(me), me.id, GRANT]);
-    return !!(r && r.yes) && await mayEntity(me, u);
+    return (await q(`SELECT 1 FROM (${REFS}) l JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${MINE} LIMIT 1`, [N(u.id), at, any$(me), me.id, GRANT])).length > 0;      // (from the references, which are few, to the intents: an entity with a hundred thousand others under it is not gone through)
   }
 
   // The window: the entity, and each intent that references it, newest first, with the value of every line that gives it one.

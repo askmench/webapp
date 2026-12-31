@@ -196,8 +196,8 @@
     if (heard) heard.push(path + ' ' + text);
     return JSON.parse(text);
   };
-  // The address a profile is read at, from the page's own address (views.entity) or from a link's.
-  const entityPath = (handle, sp) => '/api/entity/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '');
+  // The address a profile is read at, from the page's own address (views.entity) or from a link's. (soon: without the numbers that take long to count, which the page asks for once it is drawn)
+  const entityPath = (handle, sp) => '/api/entity/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') + '&soon=1';
   // A profile asked early: as the pointer comes to rest on a link to one, or a finger touches it, so the page that opens
   // a moment later has its answer already, or has it on the way. Taken once, within ten seconds, for that very address;
   // otherwise the page asks as ever. Never on a connection that asks to save data.

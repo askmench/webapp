@@ -201,7 +201,7 @@ function follow() { if (state.mench) following = Promise.all([readAdmins('change
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse(); await following;
-  if (v !== beat.seen) { beat.seen = v; profileCounts.clear(); shapeMemo.clear(); }
+  if (v !== beat.seen) { beat.seen = v; shapeMemo.clear(); }
   if (pool) { await Promise.all([saidApps.look().catch(e => console.error('[apps] the ones said on Mench were not read: ' + quiet(e))), warns.look().catch(e => console.error('[rules] what is late was not read: ' + quiet(e)))]);      // the apps that are said on Mench, and the rules that say what is late (apps/7938657.js, apps/7949897.js): asked at once wherever a page is put together
     await spaces.now().catch(e => console.error('[spaces] the spaces were not read: ' + quiet(e))); await webPages.list(); }      // who may read an intent kept to a space is asked with these (GRANTED), and who sees a page (FILE_SEEN)
   return v;
@@ -381,7 +381,7 @@ async function orderSave(site, me, body) {
   await together(pool, async run => {
     for (const [r, n] of want) await mench.write(run, site.id, me.id, Number(r.type), { entity_in: u.id, entity_out: Number(r.entity_out), num: n, value: r.value, replaces: Number(r.id) });
   });
-  beat.at = 0; profileCounts.clear();
+  beat.at = 0;
   console.log('[order] @' + u.handle + ': ' + (body.reset ? 'order reset' : 'put in order') + ' by @' + me.handle + ', ' + want.length + ' links written again');
   return { ok: true, interactions: want.length };
 }
@@ -1098,7 +1098,6 @@ async function countsOf(ids, full) {
     out.set(Number(r.id), { followers: types.reduce((n, t) => n + Number((r.stats || {})[t] || 0), 0) - (named.get(Number(r.id)) || 0), following: Number(r.following), intents: Number(r.intents) });
   return out;
 }
-const profileCounts = new Map();                            // a profile's intent counts, remembered for a minute
 const SHOWS = require('./numbers')({ tree: 'IntentsInOneTree', order: 'EntitiesSortedByHand', names: 'NamesFoundAtOnce', glance: 'RowsAtAGlance' });                                     // the most intents one tree is read to: its map, its document, its JSON
 // the intent `p` leads on by the link `l` on a line of its own, with no words beside it (a body keeps its references by number)
 const ON_A_LINE = (l, p) => `(E'\\n' || ${p}.body || E'\\n') ~ (E'\\n[ \\t]*#' || ${l}.intent_out || E'[ \\t]*\\n')`;
@@ -2612,7 +2611,7 @@ Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pag
 Object.assign(api, require('./apps/5736774')({ context: contextApp, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
-  privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
+  privateValues, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
 // Left Menu Widgets: what each widget under a left menu shows (apps/7661211.js)
 const widgets = require('./apps/7661211')({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS: COUNTS_ONLY, opensAny, widgetsOf: (site, me) => leftMenus.widgetsOf(site, me), lists: { entity: (...a) => api.entity(...a), intent: (...a) => api.intent(...a) }, said: { has: b => saidApps.now().has(b), latest: (...a) => saidApps.latest(...a) },
   placeOf: async b => (b && hasPage(b) ? pathOf(b) : ''), tasks, calendar, zones, spent: (me, o) => ai.spent(me, o) });
@@ -3389,7 +3388,7 @@ const told = work => Promise.resolve(work).catch(e => { if (e instanceof pub.Say
 const toldAnyhow = work => Promise.resolve(work).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }));      // (an AI's maker that does not answer is no trouble of this server)
 const some = (arg, ...keys) => Object.fromEntries(keys.map(k => [k, arg(k)]));
 const onSite = me => me && !me.viaKey ? me : null;
-const listAsked = (arg, req) => { if (arg('find')) looks(req); return { find: String(arg('find') || ''), alone: arg('alone') === '1', first: /^\d{1,18}$/.test(arg('first') || '') ? arg('first') : '' }; };
+const listAsked = (arg, req) => { if (arg('find')) looks(req); return { find: String(arg('find') || ''), alone: arg('alone') === '1', first: /^\d{1,18}$/.test(arg('first') || '') ? arg('first') : '', soon: arg('soon') === '1', numbers: arg('numbers') === '1' }; };
 const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); };
 const READS = new Map(Object.entries({
   anyone: {
@@ -3412,7 +3411,8 @@ const READS = new Map(Object.entries({
     },
     // entities and intents
     timeline: (site, me, arg) => api.timeline(site, me, arg), feed: (site, me, arg) => homeFeed(site, arg('before')), tofollow: (site, me, arg) => api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined),
-    // (find: what is looked for in the list that is asked for; alone: that list and nothing beside it; first: the link that stands first in it, which was added just now)
+    // (find: what is looked for in the list that is asked for; alone: that list and nothing beside it; first: the link that stands first in it, which was added just now; soon: without the numbers that
+    // take long to count, which numbers asks for by themselves)
     intent: (site, me, arg, rest, req) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'), listAsked(arg, req)),
     entity: (site, me, arg, rest, req) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'), listAsked(arg, req)), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
     tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: (site, me, arg, rest) => api.discover(site, rest.join('/'), me), document: (site, me, arg, rest) => documents.read(site, rest.join('/'), me), sheet: (site, me, arg, rest) => api.sheet(site, rest.join('/'), me),
@@ -3639,7 +3639,7 @@ async function managing(site, me, body, { rest: [what, id, verb] }) {
   if (!id) return what === 'bulk' ? manage.bulk(site, me, body) : what === 'link' ? manage.addLink(site, me, body) : undefined;
   if (verb) return undefined;
   if (what === 'linkvalues') return linkValues.save(site, me, decodeURIComponent(id), body);      // Mass Edit Links: each intent edited once, as the member
-  if (what === 'merge') { const done = await merging.merge(site, me, decodeURIComponent(id), body); profileCounts.clear(); entityTwins.forget(); return done; }      // Merge: one entity into another, confirmed
+  if (what === 'merge') { const done = await merging.merge(site, me, decodeURIComponent(id), body); entityTwins.forget(); return done; }      // Merge: one entity into another, confirmed
   return undefined;
 }
 // a member answers an agent that asks to be let in (apps/7694841.oauth.js): it is sent back with what they said
