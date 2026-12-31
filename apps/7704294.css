@@ -41,7 +41,8 @@
 .ga .gafacts { margin-top: 26px; }
 .ga .gafacts h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .ga .gafacts > p { margin: 0 0 8px; max-width: 660px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.ga .gafacts input.field { width: 220px; max-width: 45vw; }
+.ga .gafacts .gatells li { flex-wrap: wrap; }
+.ga .gafacts li > input.field { width: 220px; max-width: 45vw; }
 @media (max-width: 640px) { .ga .gawrow { grid-template-columns: minmax(0, 1fr); } }
 .ga .gahow { display: grid; gap: 6px; padding: 6px 16px 20px; max-width: 660px; }
 .ga .gahow section { padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -57,6 +58,11 @@
 .ga .gatells b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ga .gatells small { color: var(--muted); font-size: 12.5px; }
 .ga .gatells select.field { flex: none; width: auto; max-width: 260px; height: 36px; padding-block: 0; font-size: 13.5px; }
+.ga .gahomes { flex: 1 1 100%; font-size: 13.5px; }
+.ga .gahomes summary { cursor: pointer; color: var(--muted); }
+.ga .gahomes p { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; }
+.ga .gahomes p > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.ga .gahomes .field { flex: 1 1 0; min-width: 0; height: 34px; padding-block: 0; font-size: 13.5px; }
 .ga .garules { margin: 0 0 10px; padding-left: 22px; font-size: 14px; line-height: 1.5; }
 .ga .garules li { margin-bottom: 4px; }
 @media (max-width: 560px) { .ga .gatells li { flex-wrap: wrap; } .ga .gatells select.field { width: 100%; max-width: none; } }

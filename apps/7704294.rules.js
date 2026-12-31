@@ -15,8 +15,10 @@ const N = Number, BORN = 'GenieRules';
 const told = rules => (rules.length ? skill('KeepTheRulesThatBeatEverySkill', { rules: rules.map((r, i) => ({ number: i + 1, says: r.says })) }) : '');
 
 module.exports = ({ q, pub, born, byWhom, past = async () => new Map() }) => {      // past(): which intents hold no more today (apps/7723776.until.js)
-  const at = () => made('the entity of the rules of Genie', async () => N((await born.idsOf(q, [BORN]))[BORN.toLowerCase()]) || 0);
-  const refs = async more => { const K = await at(); return K ? mench.links(q, { with: { p: 'intent_in' }, entity_in: K, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''`, ...more }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id') : []; };
+  // the entity a rule references, and those a skill does: a skill that only speaks of the rules, as the one that says how they are told, is none
+  const at = () => made('the entity of the rules of Genie', async () => { const x = await born.idsOf(q, [BORN, 'Skill', 'Skills']); return { rules: N(x[BORN.toLowerCase()]) || 0, skills: [N(x.skill), N(x.skills)].filter(Boolean) }; });
+  const refs = async more => { const K = await at(); if (!K.rules) return []; const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.rules, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''`, ...more }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id');
+    const told = new Set(rows.length && K.skills.length ? (await mench.links(q, { intent_in: rows.map(r => N(r.id)), entity_in: K.skills, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(l => N(l.intent_in)) : []); return rows.filter(r => !told.has(N(r.id))); };
   const words = async rows => { const names = await pub.lookup(q, rows.map(r => r.body), []); return rows.map(r => ({ id: N(r.id), tag: r.hashtag, says: parse(pub.named(r.body, names)).name })).filter(r => r.says); };
   // the rules that hold in a space (null: those of every space alone), in the order they were written: [{ id, tag, says, own: it is this space's }]
   async function of(p = null) {

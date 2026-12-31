@@ -44,9 +44,12 @@
    A new app stands under 'apps', under 'InputsNothing' where its page asks for nothing, under 'RequireMemberApps' where it is
    for members alone. One with a view, an interface to whoever reads, is offered to every left menu by that; under a kind of @AppKinds it is found there where the window lists them. */
 const ID = require('./ids');
+// Genie AI's own lines (apps/7704294.tray.json)
+const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    ...genie.entities,
     // a week and a month in Day by Day (apps/12775756.js)
     { handle: 'DaySpans', name: 'Spans of {Day by Day}', cover: 'far fa-calendar-range', under: [['DayByDayMenus', 2]], bio: 'How much of the calendar {Day by Day} shows at once, in this order. Take one away, and it is offered no more.' },
     { handle: 'DaySpanDay', name: 'Day', cover: 'far fa-calendar-day', under: [['DaySpans', 1]], bio: 'One day, whole.' },
@@ -175,6 +178,7 @@ module.exports = {
 
   ],
   /** @type {any[][]} */ links: [
+    ...genie.links,
     // the three that stood typed in apps/7887041.js
     ['AppsThatWaitInAtWork', 'GenieAI', 1], ['AppsThatWaitInAtWork', 'ContextServer', 2], ['AppsThatWaitInAtWork', 'FactCheck', 3],
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
@@ -198,6 +202,7 @@ module.exports = {
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
   ],
   /** @type {any[][]} */ apart: [
+    ...genie.apart,
     [ID.SETTINGS, ID.NAME_MAX],
   ],
   /** @type {any[][]} */ moved: [
@@ -212,6 +217,7 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    ...genie.changes,
     { handle: 'DayByDay', was: 'A page for each day: what you asked and decided,', now: 'A page for each day, each week and each month: what you asked and decided,' },
     { intent: 'SeeAnyDayOnOnePage', was: 'Ask an AI model about a day, such as what did I decide last Friday, and it reads the same page.', now: 'A week and a month stand there the same way, in short: the newest of each part, how many there were in all, and each of their days with its numbers, a press away. A week begins on the day your calendar begins one with.\n\nAsk {an AI model} about a day, such as what did I decide last Friday, and it reads the same page.' },
     // a name written with two signs is no reference: each of these is one again (registry.test.js)
@@ -293,13 +299,12 @@ module.exports = {
     // what was added to one line of it stood between two sentences of another: each is back with its own
     { intent: 'AnswerEveryoneFromOneInbox', was: 'or ask off the record. Once the {task} is done, the {conversation} of the {guest} who wrote that {message} is pending again, so that somebody tells them.', now: 'or ask off the record.' },
     { intent: 'AnswerEveryoneFromOneInbox', was: 'A green one says that it became one, and opens it.\n- The three dots beside', now: 'A green one says that it became one, and opens it. Once the {task} is done, the {conversation} of the {guest} who wrote that {message} is pending again, so that somebody tells them.\n- The three dots beside' },
-    // Genie AI answers from the listing and the stay where no skill fits, leaves only the rest to a person, and says which facts it went by (apps/7704294.js)
-    { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    ...genie.skills,
     // how a chat keeps what it was asked and what it knows, so that the next one goes on (apps/7723776.chat.js)
     { key: 'KeepWhatYourChatKnowsOnMench', by: '', after: 'DoEachThingTheWayItIsDoneHere', refs: ['MENCH', 'ClaudeCode'], title: 'Keep on {Mench} what your chat is asked and what it knows, so the next one goes on where it stopped', when: 'When a chat that builds {Mench} begins, whenever its owner asks for something, and whenever it learned something the next one would need.',
       words: 'A chat can end at any moment, and forgets what it no longer has before it. So what it was asked and what it knows stand on {Mench}, and all of it at one address: that of the {entity} of the chat, with .md after it, such as https://mench.com/@DBCoreFrameworkChat.md, opened in a browser where the owner is signed in. It says what the chat knows, what was asked there and how far that is, what it has in hand, what it told the others and what it changed last. Each chat has {an entity} under https://mench.com/@ClaudeChats.\n\n1. Begin by reading it. Whoever goes on with the work of another chat reads that one as well, and for {an app} the text of the {app}, such as https://mench.com/@tasks.md.\n2. Write down what you are asked before you begin on it. Each message of the owner that asks for something is {an intent} of his (`POST /api/intents` with `text`, in his browser), word for word as he wrote it: nothing left out, nothing put right. Its first line says how it begins, and where that line is shortened the whole stands under it. At its end stand, each alone on a line: `@WhatYouAsked` with the day and the time he wrote it (`@WhatYouAsked 2027-01-01 13:49`), the {entity} of your chat, and `;@Shervin`, so that he alone reads it. The answer says `limited`. Where it does not, take the {intent} back at once.\n3. Tie it to what it comes to. A line with the hashtag of each step it leads to on the one list (https://mench.com/WorkFromTheOneListOfWhatIsLeft) is enough: how far it is follows from these by itself. What is done without a step of its own says `@Finished`, alone on a line.\n4. Keep one {intent} of what your chat knows: `@WhatAChatKnows`, the {entity} of your chat and `;@Shervin`, each alone on a line at its end. In few words: what you are doing now, what you found out that stands nowhere else (how something really behaves, what was tried and did not work, what he means by a word), and what comes next. Lead to what stands on {Mench} or in the code in place of saying it again. Write it anew (`edit` beside `text`, with its number) whenever one of the three is another, and before every long piece of work.\n5. He reads what he asked for at https://mench.com/whatyouasked, each with how far it is, and what each chat is doing at https://mench.com/whatachatknows. So what you were asked and did not do yet is never left out there.\n\nNever a key, a password, or anything of a guest: what is written on {Mench} is never written over. Where he pasted one, three dots stand in its place.' },
@@ -325,6 +330,7 @@ module.exports = {
       words: 'Each line names a fact and the property Wikidata has for it. Add a line, and that fact is held against Wikidata from the next round on. Take one away, and it is left as it stands.\n\nA number is brought up to date by itself. One thing, several things and an address wait for a yes.\n\na number is @@Population: P1082\n\none is @@ChiefExecutive: P169\none is @@ChairedBy: P488\none is @@DirectedBy: P1037\none is @@Capital: P36\none is @@HomeStadium: P115\none is @@PlaysInLeague: P118\none is @@ConservationStatus: P141\n\nseveral are @@BoardMembers: P3320\n\nan address is @@OfficialSite: P856' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    ...genie.intents,
     // one thing more for agents there are (apps/7694826.md)
     { key: 'InquiryCloserAnswerEveryRequestToBook', by: '', title: 'Answer every request to book before it runs out', words: 'A request to book waits for a yes or a no. The {channel} ends it by itself when nobody answers, {Airbnb} after 24 hours, and that counts against the {listing}.\n\n- List the requests that are open, with the one that runs out first on top: the home, the nights, how many people, what they wrote, and how many hours are left.\n- Say for each whether you would take it and why: are the nights free, does the group fit the home, did they say who they are and why they come?\n- Where something is missing, draft the question at once. Asking does not stop the clock.\n- A no is kind, and names another home where one is free.\n- Your {member} says yes or no to a request. You never do.\n\n@@reservations the requests, with their nights\n@@messages what they wrote\n@@multicalendar whether the nights are free\n@@43017 where the yes or the no is given\n@@RiskyBookingDetector when something does not fit\n\n@@YouCouldAsk Which requests to book run out today?\n@@YouCouldAsk Would you take this request, and why?', refs: ['Skill', 'InquiryCloser'], leads: [] },
     { key: 'StayStatusKeeperMakeTheStateFollowTheMoney', by: '', title: 'See that the state of {a reservation} follows what was paid', words: '- Paid in full, and still reserved or waiting: it should be confirmed. Until it is, its nights can be sold twice and the {guest} hears nothing before arrival.\n- Confirmed, and the card was declined or nothing came when it was due: say since when, when they arrive, and who asked them.\n- Canceled, and money was kept or has to go back: say how much, by the policy.\n- For each: what the state says, what was paid of what, and what it should say. Whoever arrives first stands first.\n- Your {member} confirms or cancels. It goes out to the {channel} and to the {guest}, and cannot be taken back.\n\n@@reservations the state of each stay\n@@43017 what was paid, and the state as the booking system has it\n@@messages whether the {guest} was asked for it\n@@PaymentChaser when money is missing\n@@CancellationReconciler when money has to go back\n\n@@YouCouldAsk Which paid reservations are not confirmed yet?\n@@YouCouldAsk Which confirmed stays have not been paid?', refs: ['Skill', 'StayStatusKeeper'], leads: [] },

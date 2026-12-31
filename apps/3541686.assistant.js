@@ -120,18 +120,24 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     const ais = new Set(rows.filter(u => of.has(N(u.id))).map(u => String(u.handle).toLowerCase())), since = f && f.row ? await inbox.turnOf(f) : {};
     return { ais, turn: { ...whoseTurn(items, { ais, ...since }), person: since.person || 0 } };
   }
+  /* Who writes, and what they may be told of their home and their stay: { who, facts, sure: the stay is proved, may: whether a skill that says this may be told to them }, or null while the bookings
+     are still being read (`patient`; else as of somebody nobody knows). `p`: the space whose bookings they are looked for in; `said`: all they wrote */
+  async function toldOf(me, p, { phone, said, name = '', call = false, patient = true }) {
+    const { portfolio, genie } = homes(); let who = await whos.look({ me, conns: p ? p.conns : null, phone, said, called: name, call }); if (!who) { if (patient) return null; who = Who.tell({}); }
+    // the home and the stay, as far as this step goes: a stay that is not proved is known by its days alone, and its home by what anybody may know
+    const tells = p ? await genie.tellsFor(p) : [], home = who.stay && who.stay.listing, facts = !home ? null : await portfolio.genieFacts(me, who.step === 'proved' ? { reservation: who.stay.h, tells } : { listing: home.h, tells });
+    if (home && !facts && patient) return null;
+    // (of a stay that is not proved the two days are told, and nothing of it is asked for)
+    if (facts && who.step !== 'proved') { const called = new Map((await portfolio.genieTells()).map(x => [x.key, x.name])); facts.stay = { booked: true, phase: 'during', facts: [['CheckInDate', who.stay.in], ['CheckOutDate', who.stay.out]].filter(([k]) => called.get(k)).map(([k, v]) => [called.get(k), v]) }; }
+    const sure = who.step === 'proved'; return { who, facts, sure, may: words => sure || !letsIn(words) };
+  }
   /* What it is told, and what it said of it: { got (apps/3467924.js, converse), said (readAnswer), who } or { reading: true } while the bookings are still being read.
      `turns`: what was said so far, the oldest first; `call`: they are on the phone; `bytext`: what was asked on a call is answered by text */
   async function ask({ r, space, me, answers, driver, our, their, name = '', turns, ais, call = false, bytext = false, cantext = false, patient = true }) {
-    const { portfolio, genie } = homes(), company = await named(space, Sx('SayThisBusiness10xm', "this business")), p = genie ? await genie.place(me, space).catch(() => null) : null, conns = p ? p.conns : null;
+    const { genie } = homes(), company = await named(space, Sx('SayThisBusiness10xm', "this business")), p = genie ? await genie.place(me, space).catch(() => null) : null;
     const theirs = turns.filter(m => m.way === 'in').map(m => String(m.text || '')), asked = theirs.slice(-3).join(' '), phone = T.phoneOf(their);
-    let who = await whos.look({ me, conns, phone, said: theirs.join('\n'), called: name, call }); if (!who) { if (patient) return { reading: true }; who = Who.tell({}); }
-    // the home and the stay, as far as this step goes: a stay that is not proved is known by its days alone, and its home by what anybody may know
-    const tells = p ? await genie.tellsFor(p) : [], home = who.stay && who.stay.listing, facts = !home ? null : await portfolio.genieFacts(me, who.step === 'proved' ? { reservation: who.stay.h, tells } : { listing: home.h, tells });
-    if (home && !facts && patient) return { reading: true };
-    // (of a stay that is not proved the two days are told, and nothing of it is asked for)
-    if (facts && who.step !== 'proved') { const called = new Map((await portfolio.genieTells()).map(x => [x.key, x.name])); facts.stay = { booked: true, phase: 'during', facts: [['CheckInDate', who.stay.in], ['CheckOutDate', who.stay.out]].filter(([k]) => called.get(k)).map(([k, v]) => [called.get(k), v]) }; }
-    const sure = who.step === 'proved', may = words => sure || !letsIn(words), member = await memberBy(phone), team = !!member && !!space && (await spaces.of({ id: member.id })).opens.has(space);
+    const x = await toldOf(me, p, { phone, said: theirs.join('\n'), name, call, patient }); if (!x) return { reading: true };
+    const { who, facts, sure, may } = x, member = await memberBy(phone), team = !!member && !!space && (await spaces.of({ id: member.id })).opens.has(space);
     const outside = await ai.agents.toldOutside(me, answers.agent || null, space, asked), told = answers.genie && p ? await genie.skillsFor(me, p, facts || { listing: null, stay: null }, asked, { room: TOLD.skills, may })
       : (list => ({ text: list.filter(s => may(s.words)).map(s => '- ' + s.words).join('\n'), kept: list.filter(s => !may(s.words)).length }))(outside.skills);
     const got = await ai.converse(r.own, me, { ...(answers.agent ? { agent: answers.agent } : { feature: FEATURE, space: N(space) }), ...skill.both('AnswerWhoeverWritesOrCalls', { company, number: our, call, way: driver === 'whatsapp' ? Sx('SayWhatsApp7zy8', "{WhatsApp}") : Sx('SayTextMessage7555', "text {message}"), texts: cantext, 'by text': bytext,
@@ -348,12 +354,22 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     const { turn } = await turnIn(f, items), [u] = turn.person ? await mench.entities(q, { id: turn.person }, 'handle, name') : [];
     return { name: by.name, handle: by.handle, texts: texts(l, driver), calls: calls(l), answers: turn.by === 'assistant', why: turn.why, who: u ? u.name || u.handle : turn.item && turn.item.by ? turn.item.by.name : '', at: turn.item ? turn.item.time : null, said: turn.why === 'handed' && turn.item ? turn.item.text : '' };
   }
+  /* What Genie AI drafts an answer from, for one of the team to send, where no assistant answers a conversation by itself (apps/7704294.js, look): { space, facts, may }, as far as whoever writes may be told,
+     or { none } where nothing is drafted: a machine wrote it or it says stop ('quiet'), an assistant answers it, nobody knows the number ('stranger'), or the bookings are still being read ('reading') */
+  async function drafting(f, r, wires, driver, items) {
+    const me = { id: r.conn.creator }, l = lineOf(await keptOf(r.conn.id), wires.our), all = spoken({ items }), last = all[all.length - 1], { genie } = homes();
+    if (!last || last.way !== 'in' || aloud(last) || called(last) || means('stop', last.text, true) || means('robot', last.text)) return { none: 'quiet' };
+    if (texts(l, driver) && (await turnIn(f, items)).turn.by === 'assistant') return { none: 'assistant' };
+    const p = genie ? await genie.place(me, await answersFor(r.conn, l)).catch(() => null) : null; if (!p) return { none: 'space' };
+    const x = await toldOf(me, p, { phone: T.phoneOf(wires.their), said: all.filter(m => m.way === 'in').map(m => m.text).join('\n'), name: nameFor(items, wires.their) });
+    return !x ? { none: 'reading' } : !x.facts ? { none: 'stranger' } : { space: p.id, facts: x.facts, may: x.may };
+  }
   // who is on the other side, as far as the bookings this member reads say: { step, name, several, other, stays: [{ h, home, homeName, in, out }] }, or null
   async function known(me, r, wires, items) {
     const { genie } = homes(), p = genie ? await genie.place(me, await answersFor(r.conn, lineOf(await keptOf(r.conn.id), wires.our))).catch(() => null) : null; if (!p) return null;
     const who = await whos.look({ me, conns: p.conns, phone: T.phoneOf(wires.their), said: items.filter(m => m.type === 'msg' && m.way === 'in').map(m => m.text).join('\n'), called: nameFor(items, wires.their), wait: 1200 }).catch(() => null);
     return !who || (who.step === 'unknown' && !who.several.length) ? null : { step: who.step, name: who.name, several: who.several, other: who.other, stays: who.stays.slice(0, 4).map(s => ({ h: s.h, home: s.listing ? s.listing.h : '', homeName: s.listing ? s.listing.t : '', in: s.in, out: s.out })) };
   }
-  return { offered, serves, answersFor, on, texts, calls, soon, answer, missed, givenBack, greets, talk, goOn, stands, known, waiting: () => waiting.size, busy: (connId, id) => waiting.has(connId + ':' + id) || answering.has(connId + ':' + id) };
+  return { offered, serves, answersFor, on, texts, calls, soon, answer, missed, givenBack, greets, talk, goOn, stands, known, drafting, waiting: () => waiting.size, busy: (connId, id) => waiting.has(connId + ':' + id) || answering.has(connId + ':' + id) };
 };
 Object.assign(module.exports, { readAnswer, whoseTurn, letsIn });

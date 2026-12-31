@@ -34,6 +34,11 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('how a listing is built is known by its entity, whatever it is called', async () => {
     L = LEGEND(); await at.read(asks(L)); assert.deepStrictEqual(['Multi-Unit', 'several units', 'Single Unit', 'a word nobody knows'].map(at.builtOf), ['multi', 'multi', 'single', 'single']);
   });
+  await test('a site that takes the guest\'s money itself is one placed under @PaidWhereBooked, by every name it had', async () => {
+    L = LEGEND(); const ask = asks(L); assert.strictEqual(await at.paidThere(ask, 'Airbnb'), null, 'where Mench says nothing of it');
+    L.born.paidwherebooked = 3; L.names[3] = ['Paid there']; L.under[3] = [[19976, 'airbnb']]; const at2 = asks(L);
+    const got = await at.paidThere(at2, 'airbnb'); assert.strictEqual(got && got.id, 3); assert.deepStrictEqual([await at.paidThere(at2, 'Booking.com'), await at.paidThere(at2, '')], [null, null]);
+  });
   await test('a booking site is known by every name it had, and two channels of one name are one site', async () => {
     await at.readSites(asks(L), [43, 41, 42, 19976, 30372, 30373]);
     assert.deepStrictEqual(['Airbnb', 'Booking.com', 'Booking', 'bookingcom', 'VRBO', 'vrbo'].map(at.siteOf), ['airbnb', 'bookingcom', 'bookingcom', 'bookingcom', 'vrbo', 'vrbo']);

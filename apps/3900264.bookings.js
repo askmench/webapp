@@ -13,7 +13,10 @@
    The stores of bookings keep a status by its name, as it was called when they were read. So it is known here by every name it
    was ever called, and a status renamed on Mench is the same one from then on. How a listing is built (one place, one
    with units, a unit) is known the same way, by the entity and not by its name; and so is which booking site a channel is,
-   since three of them are asked for things of their own: a listing's page there, and its license. */
+   since three of them are asked for things of their own: a listing's page there, and its license.
+
+   A site that takes the guest's money itself stands under @PaidWhereBooked: the guest of a booking made there has paid, and what a
+   PMS calls unpaid of it is between the site and the host. */
 const { made } = require('../memory'), entities = require('../entities');
 const { AIRBNB, BOOKING, VRBO } = require('../ids');
 const STAGES = { bookingasked: 'asked', bookingheld: 'held', bookingsure: 'sure', bookingin: 'in', bookingover: 'over', bookingoff: 'off' };
@@ -47,11 +50,18 @@ async function readSites(q, ids) {
   // ('direct' is the import's own word for a booking made on the listing's own website, whatever its entity is called since)
   for (const [id, all] of names) for (const n of all) if (SITES[id] || !known.has(sites.get(bare(n)) || '')) sites.set(bare(n), SITES[id] || (all.some(x => bare(x) === 'direct') ? 'direct' : 'c' + id));
 }
+/** The entity a booking made on this channel is paid under, where the site takes the guest's money itself: { id, name }, or null where the host does
+    @param {Mench.Query} q @param {string} channel */
+async function paidThere(q, channel) {
+  if (!key(channel)) return null;
+  const at = await made('where a guest pays the site', async () => { const all = await entities.tree(q, 'PaidWhereBooked', 1); return all && { id: all.id, name: all.name, called: new Set([...(await entities.called(q, all.kids.map(x => x.id))).values()].flat().map(key)) }; });
+  return at && at.called.has(key(channel)) ? { id: at.id, name: at.name } : null;
+}
 /** a test's own, in place of a Mench's: { stage: { confirmed: 'sure' }, built: { 'multi-unit': 'multi' } } @param {any} says */
 const say = says => { put = true; at = { stage: new Map(Object.entries(says.stage || {})), built: new Map(Object.entries(says.built || {})) }; };
 
 /** @param {string} status */ const stageOf = status => at.stage.get(key(status)) || 'held';
-module.exports = { read, readSites, put: say, stageOf, STAGES,
+module.exports = { read, readSites, paidThere, put: say, stageOf, STAGES,
   /** are its nights taken? @param {string} status */ taken: status => !['asked', 'off'].includes(stageOf(status)),
   /** is it confirmed, and not over? @param {string} status */ sure: status => ['sure', 'in'].includes(stageOf(status)),
   /** was it confirmed, over or not? @param {string} status */ wasSure: status => ['sure', 'in', 'over'].includes(stageOf(status)),

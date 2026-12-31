@@ -561,6 +561,8 @@
   "MinutesBetweenLooksAtAPayment": 10,
   "DecisionsBeforeAShareIsSaid": 5,
  "PercentSureAtTheLeast": 50,
+ "HoursGenieLooksBack": 24,
+ "DaysAReviewIsRead": 7,
  "MinutesAGuestMessageIsNew": 30,
  "QuietSecondsBeforeGenieReads": 20,
  "TimesGenieLooksAgain": 5,

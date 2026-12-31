@@ -17,13 +17,13 @@
    that says nothing for this home is named as missing, and then no answer goes by itself. What stands in double braces in a saved reply, such as {{checkin_time}}, is a
    fact by another name: #KnowWhichFactAPlaceholderStandsFor says which. */
 'use strict';
-const mench = require('../interactions'), { made } = require('../memory'), limits = require('../limits');
+const mench = require('../interactions'), { made } = require('../memory'), limits = require('../limits'), listOrder = require('../listorder');
 const Sx = require('../say');
 const { MENTION, NEXT, REPLY, INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed');
 const { parse } = require('./7704290'), { rank } = require('./7723776.context'), { within, wrote, byThen, no } = require('../rights');
 const N = Number, TEACHES = 'MayTeachGenie', BORN = { wants: 'GuestWants', answers: 'AnswersWhatAGuestWants', facts: 'SkillFacts' };
 const HOLDS = require('../theirwords').of('KnowWhichFactAPlaceholderStandsFor', { which: { fact: 'a placeholder is', first: 'the first word of' } });
-const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' });
+const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' }), MOST_HOMES = 500;
 
 /* ---------- the rules: pure: no database ---------- */
 /* The tree, in its order. rows: [{ id, tag, name, says }], in theirs; ups: [{ up, id }], which stands under which, the first word on each counts; `first`: the ids at the top
@@ -114,13 +114,13 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
     const p = await spaceOf(me, query.space); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const T = await tree(p), list = await linked(p, await skills.forSpace(p, p.listings || []), T), general = answering(T, list, null), byWant = new Map(), chip = s => ({ tag: s.hashtag, name: s.name, homes: s.scope.every ? undefined : (s.listings || []).length });
     for (const s of list) for (const w of s.wants) byWant.set(w, [...(byWant.get(w) || []), s]);
-    const F = await fields(), at = p.id, said = await values(p, F.map(f => f.id), null), homes = new Map(), ls = (p.listings || []).flatMap(l => [N(l.id), N(l.pid)]).filter(Boolean);
-    if (F.length && ls.length) for (const r of await mench.links(q, { entity_type: INCLUDE, entity_in: F.map(f => f.id), entity_out: [...new Set(ls)], value: mench.SOME, alone: true, if: await wrote('l', TEACHES, [...p.runners, ...p.conns], undefined, p.id) }, 'DISTINCT l.entity_in, l.entity_out')) homes.set(N(r.entity_in), (homes.get(N(r.entity_in)) || 0) + 1);
+    const F = await fields(), at = p.id, said = await values(p, F.map(f => f.id), null), homes = new Map(F.map(f => [f.id, new Map()])), rows = new Map((p.listings || []).map(l => [N(l.id), l]));
+    if (F.length && rows.size) for (const r of await mench.links(q, { entity_type: INCLUDE, entity_in: F.map(f => f.id), entity_out: [...rows.keys()], value: mench.SOME, alone: true, if: await wrote('l', TEACHES, [...p.runners, ...p.conns], undefined, p.id) }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC')) { const of = homes.get(N(r.entity_in)); if (of && !of.has(N(r.entity_out)) && String(r.value).trim()) of.set(N(r.entity_out), String(r.value).trim()); }
     return { ok: true, ready: !!(await ids()).wants, space: p.handle, can: within(me, TEACHES, p), loading: p.listings === null || undefined,
       wants: T.map(w => { const own = (byWant.get(w.id) || []).sort((a, b) => N(b.version || b.id) - N(a.version || a.id)), g = general.get(w.id);
         return { id: w.id, tag: w.tag, name: w.name, says: w.says, depth: w.depth, group: T.some(x => x.up === w.id) || undefined, own: w.own, by: own.map(s => ({ ...chip(s), put: s.put.includes(w.id) || undefined, old: s.scope.every && g && g.skill.id !== s.id && g.from === w.id ? true : undefined })), above: g && g.from !== w.id ? chip(g.skill) : undefined }; }),
       free: list.filter(s => !s.wants.length).map(s => ({ tag: s.hashtag, name: s.name })).sort((a, b) => a.name.localeCompare(b.name)),
-      facts: F.map(f => ({ handle: f.handle, name: f.name, about: f.about, value: said.get(f.id) || '', homes: homes.get(f.id) || 0 })), at };
+      facts: F.map(f => ({ handle: f.handle, name: f.name, about: f.about, value: said.get(f.id) || '', homes: [...homes.get(f.id)].map(([id, value]) => ({ h: rows.get(id).h, t: rows.get(id).t || '', value })).sort((a, b) => listOrder.names(a.t, b.t)) })), at };
   }
   // GET /api/genieai/fits?space=&want=: the skills of the space that answer nothing yet, the nearest to what this guest wants first (a fixed rule, no AI)
   async function fits(me, query = {}) {
@@ -143,15 +143,19 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
     log('[genie] member ' + me.id + (body.off ? ' took #' : ' put #') + s.hashtag + (body.off ? ' from #' : ' beside #') + w.tag + ' in space ' + p.id);
     return { ok: true };
   }
-  // POST { do: 'fact', space, field, value }: what a field says in every home of the space that says nothing itself; empty takes it back
+  // POST { do: 'fact', space, field, value, homes }: what a field says in every home of the space that says nothing itself, or, with `homes` (the handles of its listings), in those; empty takes it back
   async function fact(site, me, body = {}) {
     const p = await runs(me, body.space), f = (await fields()).find(x => x.handle.toLowerCase() === String(body.field || '').replace(/^@/, '').toLowerCase()), value = String(body.value ?? '').replace(/\s+/g, ' ').trim();
     if (!f) throw new Say(Sx('SayChooseAFactFromTheList', "Choose a fact from the list"));
     if (value.length > MOST.value) throw new Say(Sx('SayAFactIsCharactersAtMost27gm', "A fact is {} characters at most", MOST.value));
-    const had = await mench.links(q, { entity_type: INCLUDE, entity_in: f.id, entity_out: N(p.id), alone: true, if: await wrote('l', TEACHES, p.runners, undefined, p.id) }, 'l.id, l.value', 'l.id DESC');
-    if (value && had[0] && had[0].value === value) return { ok: true };
-    if (value) await mench.write(q, site.id, me.id, INCLUDE, { entity_in: f.id, entity_out: N(p.id), value, replaces: had.length ? N(had[0].id) : undefined }); else if (had.length) await mench.takeBack(q, site.id, me.id, had.map(l => N(l.id)));
-    log('[genie] member ' + me.id + ' set @' + f.handle + ' for space ' + p.id); return { ok: true };
+    const some = Array.isArray(body.homes), want = new Set((some ? body.homes : []).slice(0, MOST_HOMES).map(h => String(h).replace(/^@/, '').toLowerCase())), at = (p.listings || []).filter(l => want.has(String(l.h).toLowerCase()));
+    if (some && (!want.size || at.length < want.size)) throw new Say(Sx('SayChooseAListingGenieIsOnForIn0s24', "Choose {a listing} {Genie} is on for in {}", p.name));
+    const places = some ? at.map(l => N(l.id)) : [N(p.id)], had = await mench.links(q, { entity_type: INCLUDE, entity_in: f.id, entity_out: places, alone: true, if: await wrote('l', TEACHES, p.runners, undefined, p.id) }, 'l.id, l.entity_out, l.value', 'l.id DESC');
+    for (const place of places) {
+      const its = had.filter(l => N(l.entity_out) === place); if (value ? its[0] && its[0].value === value : !its.length) continue;
+      if (value) await mench.write(q, site.id, me.id, INCLUDE, { entity_in: f.id, entity_out: place, value, replaces: its.length ? N(its[0].id) : undefined }); else await mench.takeBack(q, site.id, me.id, its.map(l => N(l.id)));
+    }
+    log('[genie] member ' + me.id + ' set @' + f.handle + ' for ' + (some ? places.length + ' listings of ' : '') + 'space ' + p.id); return { ok: true };
   }
   return { tree, linked, inWords, fields, names, values, page, fits, put, fact, ids };
 };

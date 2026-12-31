@@ -166,7 +166,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   // whether a member turned a feature off by hand: then not even a question of their own is answered through it (apps/3467924.js, feature)
   async function isOff(me, born) { const feature = (await ids())[born]; return !!me && !!feature && (await mench.links(q, { entity_type: BLOCK, entity_in: feature, entity_out: me.id, alone: true }, '1', '', 1)).length > 0; }
   // who turned a feature on, whoever did first first: by their own hand alone, for it is their key that pays
-  async function onFor(born) { const feature = (await ids())[born]; return feature ? (await mench.links(q, { entity_type: INCLUDE, entity_in: feature, entity_out: mench.SOME, num: mench.SOME, alone: true, if: 'l.entity_creator = l.entity_out' }, 'l.entity_out AS id', 'l.id')).map(r => N(r.id)) : []; }
+  async function onFor(born) { const feature = (await ids())[String(born || '').toLowerCase()]; return feature ? (await mench.links(q, { entity_type: INCLUDE, entity_in: feature, entity_out: mench.SOME, num: mench.SOME, alone: true, if: 'l.entity_creator = l.entity_out' }, 'l.entity_out AS id', 'l.id')).map(r => N(r.id)) : []; }
   // what AI Settings shows: the list, its features with what the member chose for each, and who can do them
   async function shown(me) {
     const at = await ids(); if (!me || !at[BORN.list]) return null;

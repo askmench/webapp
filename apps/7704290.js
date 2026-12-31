@@ -486,4 +486,4 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
 
   return { list, waiting, add: heard(add), decide: heard(decide), take: heard(take), takes, suggested, kinds, all, forSpace, ofHome, spacesOf, placeAt, decides, approvers, some, counts, inPlay, ofTheSite };
 };
-Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });
+Object.assign(module.exports, { BORN, MOST, REF_LINE, LISTING_HANDLE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

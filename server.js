@@ -3177,6 +3177,7 @@ jobs.add({ key: 'JobExchangeRates', app: 'Financials', single: true, run: () => 
 jobs.add({ key: 'JobNearHomes', app: 'Listings', single: true, run: () => nearHomes.turn() });      // what is near each home that is in use, some of them at each turn (apps/11256405.js)
 jobs.add({ key: 'JobCheckFacts', app: 'FactCheck', single: true, run: o => factsHeld.turn(o) });      // the facts of the world, held against Wikidata, some of them at each turn (apps/12518957.check.js)
 jobs.add({ key: 'JobGoalNumbers', app: 'Goals', single: true, run: () => goals.turn({ id: HOME.id }) });      // the key results that take their number from the bookings, the ratings and the homes, once a day each (apps/9884069.js)
+jobs.add({ key: 'JobGenieCatchUp', app: 'GenieAI', single: true, run: () => genie.missed({ id: HOME.id }) });      // a guest's message that nobody read as it came (apps/7704294.js, missed)
 jobs.add({ key: 'JobFreeTasks', app: 'tasks', single: true, run: () => freeTasks.look() });      // the tasks that start soon and that nobody took (apps/3897375.free.js)
 jobs.add({ key: 'JobCodeOnItsWay', app: 'Loops', single: true, run: () => codeDue() });      // what the daily check of the code changed goes live once every test passes (apps/3904406.codecheck.js)
 jobs.add({ key: 'JobSiteUpdates', app: 'apps', single: true, run: () => updates.look(process.env.RENDER_GIT_COMMIT || '') });      // what this update of the code changed, written on Mench (apps/6287.updates.js)

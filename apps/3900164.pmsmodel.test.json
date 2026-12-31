@@ -145,7 +145,10 @@
 "OccupancyPickup30",
 "OccupancyAdjusted",
 "PMSPricingTags",
-"PMSPricingHidden"
+"PMSPricingHidden",
+"PMSHouseManual",
+"PMSTrashCollectedOn",
+"PMSHostName"
 ],
 "PMSComplexProfile": [
 "PMSTitle",
@@ -593,6 +596,9 @@
 "CityLicenseState": "text",
 "CityLicenseUntil": "date",
 "CityLicenseHolder": "text",
+"PMSHouseManual": "text",
+"PMSTrashCollectedOn": "text",
+"PMSHostName": "text",
 "AppThingNumber": "text",
 "AppThingType": "text",
 "AppThingStatus": "text",
