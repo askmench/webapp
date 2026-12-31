@@ -1,0 +1,160 @@
+// The app begins here: who it is, the menu of its site, and the page in front. What Mench is, in full: https://mench.com/about
+package com.mench.phone
+
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import java.time.Instant
+import kotlinx.coroutines.launch
+
+/** A page over the menu */
+sealed interface Page {
+    data class Todo(val task: Long) : Page
+    data class Form(val app: String, val root: Long) : Page
+    data class Chat(val with: List<Long>) : Page
+    data class Shots(val most: Int, val had: List<String>, val done: (List<String>) -> Unit) : Page
+    data class Photo(val url: String) : Page
+    data object NewChat : Page
+    data object You : Page
+}
+/** Where somebody is: the app of the menu, and what was opened over it */
+object Way {
+    var app by mutableLongStateOf(0L)
+    val pages = mutableStateListOf<Page>()
+    fun open(p: Page) { pages.add(p) }
+    fun back() { pages.removeLastOrNull() }
+    /** an address of the site that was pressed somewhere on this phone: a task, a conversation, an app of the menu */
+    fun follow(path: String, w: World?) {
+        val p = path.trim('/').split('/').map { android.net.Uri.decode(it) }; if (w == null || p.isEmpty()) return; val first = w.held.menu.firstOrNull { w.entities[it]?.handle.equals(p[0], true) }
+        if (first != null) { app = first; pages.clear() }; val what = p.getOrNull(1) ?: return
+        if (first == w.held.key("tasks")) w.intents.values.firstOrNull { it.hashtag.equals(what, true) && it.id in w.may }?.let { open(Page.Todo(it.id)) }
+        else if (first == w.held.key("messages")) what.split('+').mapNotNull { h -> w.entities.values.firstOrNull { it.handle.equals(h.removePrefix("@"), true) }?.id }.takeIf { it.isNotEmpty() }?.let { open(Page.Chat(it)) }
+    }
+}
+
+class Main : ComponentActivity() {
+    private var address by mutableStateOf("")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState); enableEdgeToEdge(); Phone.start(this, intent.getStringExtra("site") ?: BuildConfig.SITE); taken(intent); Sync.often(this)
+        setContent { Dressed { Box(Modifier.fillMaxSize().background(ink("bg")).semantics { testTagsAsResourceId = true }) { App(address) { address = "" } } } }
+    }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); taken(intent) }
+    private fun taken(i: android.content.Intent) { address = i.data?.path ?: i.getLongExtra("task", 0).let { if (it > 0) "task:$it" else "" } }
+}
+
+@Composable fun App(address: String, followed: () -> Unit) {
+    val owner = LocalLifecycleOwner.current; LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { Phone.listen() } }
+    val w = Phone.world
+    LaunchedEffect(address, w) { if (address.isNotEmpty() && w != null) { if (address.startsWith("task:")) Way.open(Page.Todo(address.drop(5).toLong())) else Way.follow(address, w); followed() } }
+    when {
+        !Phone.signed && w == null -> SignIn()
+        w == null -> Whole { Progress(); Spacer(Modifier.height(16.dp)); Text(said(if (Phone.signal) "getting" else "nosignal"), color = ink("muted")) }
+        Phone.old -> Whole { Text(said("tooold", w.held.number("shows", 3)), textAlign = TextAlign.Center, fontSize = 17.sp); Spacer(Modifier.height(20.dp)); val go = rememberCoroutineScope(); Main(said("retry")) { go.launch { Phone.sync() } } }
+        else -> Frame(w)
+    }
+}
+@Composable fun Progress() = CircularProgressIndicator(Modifier.size(32.dp), color = ink("ink"), strokeWidth = 3.dp)
+@Composable private fun Whole(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally, content)
+
+@Composable private fun Frame(w: World) {
+    // (the parts that are made for phones, by the number of the app on Mench)
+    val made = listOf(w.held.key("tasks"), w.held.key("operations"), w.held.key("messages")); val menu = w.held.menu.filter { it in made }; if (menu.isNotEmpty() && Way.app !in menu) Way.app = menu[0]
+    Asks()
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) { Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(w.name(Way.app), Modifier.weight(1f).padding(vertical = 10.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                IconButton({ Way.open(Page.You) }, Modifier.testTag("you").semantics { contentDescription = Phone.say("you") }) { Cover(w.entities[w.held.me], 34.dp, true) }
+            }
+            Waits(w); Box(Modifier.weight(1f)) { when (Way.app) { made[0] -> Tasks(w); made[1] -> Operations(w); made[2] -> Messages(w) } }
+        } }
+        if (menu.size > 1) { Rule(); NavigationBar(containerColor = ink("bg"), tonalElevation = 0.dp) { menu.forEach { id ->
+            val u = w.entities[id]; val n = when (id) { made[2] -> w.talks.count { it.unread }; else -> 0 }
+            NavigationBarItem(Way.app == id, { Way.app = id }, { BadgedBox({ if (n > 0) Badge(containerColor = ink("red"), contentColor = Color.White) { Text(n.toString()) } }) { Icon(u?.cover ?: "", 22.sp) } }, Modifier.testTag("menu " + (u?.name ?: "")), label = { Text(u?.name ?: "", fontSize = 12.sp) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = ink("ink"), selectedTextColor = ink("ink"), indicatorColor = ink("hover"), unselectedIconColor = ink("muted"), unselectedTextColor = ink("muted")))
+        } } }
+    }
+    BackHandler(Way.pages.isNotEmpty()) { Way.back() }
+    for (p in Way.pages) key(p) { Surface(Modifier.fillMaxSize(), color = if (p is Page.Shots || p is Page.Photo) Color.Black else ink("bg")) { when (p) {
+        is Page.Todo -> TaskPage(w, p.task); is Page.Form -> FormPage(w, p.app, p.root); is Page.Chat -> ChatPage(w, p.with); is Page.Shots -> Camera(p.most, p.had, p.done); is Page.Photo -> PhotoPage(p.url); Page.NewChat -> NewChat(w); Page.You -> You(w)
+    } } }
+}
+/** what waits here, and since when there is no signal */
+@Composable fun Waits(w: World) {
+    val n = w.did.size; if (Phone.signal && n == 0) return
+    Text(listOfNotNull(if (Phone.signal) null else said("offline", Say.ago(Instant.ofEpochMilli(Phone.at).toString())), if (n > 0) said("waiting", n) else null).joinToString(". "), Modifier.fillMaxWidth().background(ink("soft")).padding(horizontal = 16.dp, vertical = 8.dp).testTag("waits"), fontSize = 14.sp)
+}
+/** the top of a page over the menu: its name, and the way back */
+@Composable fun Top(title: String, more: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    IconButton({ Way.back() }, Modifier.testTag("back").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-arrow-left", 20.sp) }
+    Text(title, Modifier.weight(1f).padding(start = 4.dp), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); more()
+}
+/** a phone lets an app tell of something only where it is asked: once, as the first tasks are there */
+@Composable private fun Asks() { if (Build.VERSION.SDK_INT < 33) return; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}; LaunchedEffect(Unit) { ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
+@Composable fun PhotoPage(url: String) = Box(Modifier.fillMaxSize().pressed { Way.back() }) { Picture(url, Modifier.fillMaxSize().background(Color.Black), 2000, ContentScale.Fit) }
+
+/* ---------- who it is ---------- */
+@Composable private fun SignIn() {
+    var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; val go = rememberCoroutineScope()
+    fun next() { if (busy || (if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; go.launch { if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket); busy = false } }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        if (Phone.look.logo.isNotEmpty()) Picture(Phone.look.logo, Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)), 400) else Icon("far fa-anchor", 48.sp)
+        Text(Phone.called, Modifier.padding(top = 18.dp, bottom = 28.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        if (ticket.isEmpty()) OutlinedTextField(contact, { contact = it }, Modifier.fillMaxWidth().testTag("contact"), label = { Text(said("address")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp))
+        else OutlinedTextField(code, { code = it.filter(Char::isDigit).take(8) }, Modifier.fillMaxWidth().testTag("code"), label = { Text(said("code")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp))
+        if (no.isNotEmpty()) Text(no, Modifier.fillMaxWidth().padding(top = 10.dp).testTag("no"), color = ink("red"))
+        Main(said(if (ticket.isEmpty()) "sendcode" else "signin"), Modifier.fillMaxWidth().padding(top = 16.dp).testTag("go"), !busy) { next() }
+        if (ticket.isNotEmpty()) TextButton({ ticket = ""; code = ""; no = "" }, Modifier.padding(top = 8.dp)) { Text(said("another"), color = ink("blue")) }
+    }
+}
+@Composable private fun You(w: World) {
+    val web = LocalUriHandler.current; var sure by remember { mutableStateOf(false) }; val waits = remember(w) { Phone.waiting() }; val me = w.entities[w.held.me]
+    Column(Modifier.fillMaxSize()) { Top(said("you")); Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Cover(me, 60.dp, true); Column(Modifier.padding(start = 14.dp)) { Text(me?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold); Quiet("@" + (me?.handle ?: "")) } }
+        if (waits.isNotEmpty()) { Text(said("waiting", waits.size), Modifier.padding(top = 12.dp), fontWeight = FontWeight.Bold); waits.forEach { d -> Boxed {
+            Text(called(w, d), fontWeight = FontWeight.SemiBold); Quiet(Say.ago(d.at)); if (d.trouble.isNotEmpty()) { Text(said("notsent", d.trouble), Modifier.padding(top = 6.dp), color = ink("red")); Row { TextButton({ Phone.retry(d) }) { Text(said("retry"), color = ink("blue")) }; TextButton({ Phone.dismiss(d) }) { Text(said("dismiss"), color = ink("red")) } } }
+        } } }
+        Other(said("website"), Modifier.fillMaxWidth().padding(top = 12.dp)) { web.openUri(Phone.site.address) }
+        Other(said("signout"), Modifier.fillMaxWidth().testTag("signout")) { sure = true }
+    } }
+    if (sure) AlertDialog({ sure = false }, { TextButton({ sure = false; Way.pages.clear(); Phone.signOut() }, Modifier.testTag("sure")) { Text(said("signout"), color = ink("red")) } }, dismissButton = { TextButton({ sure = false }) { Text(said("cancel"), color = ink("ink")) } }, title = { Text(said("signout")) }, text = if (waits.isEmpty()) null else ({ Text(said("leaving")) }), containerColor = ink("bg"))
+}
+/** what something that waits here is about */
+fun called(w: World, d: Did): String {
+    val task = d.links.firstOrNull { it.type == w.held.key("reply") }?.intentOut ?: if (d.type == w.held.key("listed")) d.intentOut else d.intentIn
+    return w.intents[task]?.let(w::title)?.ifEmpty { null } ?: w.name(d.app).ifEmpty { d.value }
+}

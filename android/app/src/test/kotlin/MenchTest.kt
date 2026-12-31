@@ -1,0 +1,60 @@
+// What a phone reads out of the rows of Mench, tried on the made-up project of trial/mench.json. The same is tried in Swift (iphone/tests). What Mench is: https://mench.com/about
+package com.mench.phone
+
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+object MenchTest {
+    private var n = 0
+    private fun <T> eq(a: T, b: T, why: String = "") { if (a != b) throw AssertionError("$why\n  is       $a\n  is to be $b"); n++ }
+
+    fun world(file: File, today: LocalDate, did: List<Did> = emptyList()): World {
+        val text = file.readText().replace(Regex("<<(-?\\d+)>>")) { today.plusDays(it.groupValues[1].toLong()).toString() }.replace("<<time>>", "${today}T08:00:00.000Z")
+        val raw = Json.read(text).obj()
+        return World(Held(raw), raw["intents"].list().map { World.intent(it.obj()) }.associateBy { it.id }, raw["entities"].list().map { World.entity(it.obj()) }.associateBy { it.id }, did)
+    }
+
+    @JvmStatic fun main(args: Array<String>) {
+        val file = File(args.firstOrNull() ?: "../../trial/mench.json"); val today = LocalDate.of(2026, 12, 31); val now = LocalDateTime.of(2026, 12, 31, 9, 30); val w = world(file, today); val k = w.held::key
+        eq(Json.read(Json.write(mapOf("a" to listOf(1L, 2.5, null, true, "x\n\"é\\")))), mapOf("a" to listOf(1L, 2.5, null, true, "x\n\"é\\")), "what is written is read again")
+
+        // tasks: by when they are, whose they are, and what is late
+        eq(w.tasks.map { it.title }, listOf("Bring four sets of towels to BEACH-2", "3.5h CLEAN LOFT-5", "3h CLEAN BEACH-2", "2h CLEAN PINE-11", "Look for the spare key of PINE-11"))
+        eq(w.tasks.map { it.mine }, listOf(true, true, true, false, true)); eq(w.tasks.map { it.free }, listOf(false, false, false, true, false)); eq(w.tasks.filter { w.late(it, now) }.map { it.title }, listOf("Bring four sets of towels to BEACH-2"))
+        val loft = w.tasks[1]; eq(loft.home?.name, "LOFT-5"); eq(loft.home?.bio, "12 Harbour Lane, Vancouver"); eq(loft.project?.name, "Harbour Homes"); eq(loft.people.map { it.name }, listOf("Maya Torres")); eq(loft.start, Moment(today, java.time.LocalTime.of(11, 0)))
+        val p = w.intents.getValue(loft.id); eq(w.words(p), "A turnover of a two-bedroom loft with one bathroom.\n\nGetting in:\nThe lock box hangs left of the door. The code is 4821.\nParking is free after 10 am, at https://trial.example/parking", "the words of a task are without what wires it")
+
+        // its steps, as they stand under one another, and what each asks
+        val steps = w.steps(loft.id); eq(steps.map { it.depth.toString() + (if (it.group) "+ " else " ") + w.title(w.intents.getValue(it.id)) }, listOf("1+ 🧾 Guest review", "2 📸 Before photos", "2 ⭐ Rate the guest", "2 🚩 Anything to report?", "1+ 🍳 Kitchen", "2 Empty the fridge and the dishwasher", "2 Wipe the counter, the stove and the sink", "2 Take out the garbage", "1+ 🛏️ Bedroom", "2 Change the sheets and the duvet", "2 Look under the bed", "1 How many towels did you leave?", "1 📸 After photos"))
+        eq(w.progress(loft.id), 1 to 13); fun step(title: String) = steps.first { w.title(w.intents.getValue(it.id)).contains(title) }
+        val rate = w.ask(step("Rate").id)!!; eq(rate.options.map { it.title }, listOf("1 star", "2 stars", "3 stars", "4 stars", "5 stars")); eq(rate.need, true); eq(w.ask(step("Before photos").id)!!.least, 2); eq(w.ask(step("garbage").id), null)
+        val report = w.ask(step("report").id)!!; eq(report.options.map { it.asks }, listOf(true, true, false)); eq(w.enough(report, Given()), true); eq(w.enough(report, Given(picked = listOf(report.options[0].id))), false, "damage wants words"); eq(w.enough(report, Given(picked = listOf(report.options[0].id), details = mapOf(report.options[0].id to "A cracked glass"))), true)
+
+        // what is done here holds at once, before the site has it
+        fun state(key: Long, s: Step, to: String) = Did(key, "2026-12-31T17:30:00.00${key}Z", k("tasks"), k("listed"), entityOut = k(to), intentIn = s.id, intentOut = loft.id)
+        val kitchen = listOf("Empty", "Wipe", "garbage").mapIndexed { i, t -> state(i + 1L, step(t), "finished") }; val w2 = world(file, today, kitchen); val s2 = w2.steps(loft.id)
+        eq(w2.progress(loft.id), 4 to 13, "what stands over three others is done with them"); eq(w2.state(s2.first { w2.title(w2.intents.getValue(it.id)).contains("Kitchen") }, s2), k("finished"))
+        eq(world(file, today, kitchen + state(4, step("Wipe"), "pending")).progress(loft.id), 2 to 13, "and open again with one of them")
+        val reply = Link(0, k("reply"), intentOut = loft.id); val photos = Did(5, "2026-12-31T17:31:00.000Z", k("tasks"), k("intent"), value = "", links = listOf(reply, Link(0, k("next"), intentOut = step("Before photos").id)), photos = listOf("/a.jpg", "/b.jpg"))
+        val w3 = world(file, today, listOf(photos)); eq(w3.progress(loft.id).first, 2, "a step that was answered is checked off"); eq(w3.answer(loft.id, step("Before photos").id)?.photos, listOf("/a.jpg", "/b.jpg")); eq(w3.answers[loft.id]!!.size, 2)
+        val pine = w.tasks[3]; val mine = Did(6, "2026-12-31T17:32:00.000Z", k("tasks"), k("given"), entityIn = w.held.me, intentIn = pine.id); val w4 = world(file, today, listOf(mine)); eq(w4.task(pine.id)!!.let { listOf(it.mine, it.free, it.people.size) }, listOf(true, false, 1)); eq(world(file, today, listOf(mine, mine.copy(key = 7, takesBack = true))).task(pine.id)!!.free, true)
+        eq(Did.read(Json.read(Json.write(photos.kept())).obj()), photos, "what waits is kept as it is"); eq(photos.copy(sent = listOf(9)).toSend(k("mention"))["links"].list().map { it.obj()["entity_in"] }, listOf(0L, 0L, 9L))
+
+        // what it rings for, and what the Home Screen shows
+        val rings = w.reminders(now.atZone(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC")); eq(rings.map { it.title + " " + it.at }, listOf("3.5h CLEAN LOFT-5 2026-12-31T10:30:00Z", "3h CLEAN BEACH-2 2027-01-01T10:30:00Z")); eq(w.next(now).map { it.title }.take(2), listOf("3.5h CLEAN LOFT-5", "3h CLEAN BEACH-2"))
+
+        // the forms
+        val fix = w.form(w.held.forms.getValue("fix")[0]); eq(fix.map { it.kind }, listOf(Kind.INTRO, Kind.PICK, Kind.TEXT, Kind.FILE, Kind.CHOICE)); eq(w.choices(fix[1]).map { it.name }, listOf("LOFT-5", "BEACH-2", "PINE-11")); eq(fix[4].options.map { it.out }, listOf(false, true))
+        val order = w.form(w.held.forms.getValue("supplies")[0]); eq(order.map { it.kind }.drop(3), listOf(Kind.WORDS) + List(5) { Kind.NUMBER }); eq(order[4].cover, "far fa-box")
+        val some = mapOf(order[1].id to Given(picked = listOf(w.choices(order[1])[0].id)), order[2].id to Given(picked = listOf(order[2].options[0].id))); eq(w.lacks(order, some)?.title, "How many of each?"); val full = some + (order[4].id to Given(text = "3")); eq(w.lacks(order, full), null)
+        eq(w.links(order, full).map { listOf(it.type == k("mention"), it.intentOut == order[4].id, it.value) }, listOf(listOf(true, false, null), listOf(false, false, null), listOf(false, true, "3")))
+
+        // what was said
+        eq(w.talks.map { w.called(it) }, listOf("Lena Fischer", "Harbour Homes")); eq(w.talks.map { it.unread }, listOf(true, false)); val said = w.messages(w.talks[0]); eq(w.text(said[2]), "Wonderful, thank you! The new sheets are in the closet by the door."); eq(w.files(said[2]).size, 1)
+        val hello = Did(8, "2026-12-31T17:33:00.000Z", k("messages"), k("intent"), value = "See you there", links = listOf(w.held.me, w.talks[0].with[0]).map { Link(0, k("only"), entityIn = it) }); val w5 = world(file, today, listOf(hello)); eq(w5.messages(w5.talks[0]).last().body, "See you there"); eq(w5.talks[0].unread, false); eq(w5.talks.size, 2)
+        eq(w.folk.map { it.name }, listOf("Harbour Homes", "Lena Fischer", "Omar Haddad")); eq(w.lines(Intent(1, 1, 1, "", "", "#1 priority\n@${loft.home!!.id} is where\nAsk @${loft.home!!.id} first", emptyList())), listOf("#1 priority", "Ask LOFT-5 first"))
+        println("what a phone reads out of Mench: $n tests passed")
+    }
+}

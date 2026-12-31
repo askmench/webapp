@@ -1,0 +1,78 @@
+// What the phone does by itself: it rings before a task, sends what waits, reads what is new, and shows what comes next on the Home Screen. What Mench is, in full: https://mench.com/about
+package com.mench.phone
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent as AndroidIntent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.view.View
+import android.widget.RemoteViews
+import androidx.work.*
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
+
+/** It rings with no signal at all: each is set on the phone as soon as the task is known here */
+object Reminders {
+    const val CHANNEL = "reminders"
+    private fun intent(context: Context, r: Reminder?, i: Int) = PendingIntent.getBroadcast(context, i, AndroidIntent(context, Ring::class.java).apply { if (r != null) { putExtra("task", r.task); putExtra("title", r.title); putExtra("text", listOf(Phone.say(if (r.start) "starts" else "dueat", Say.hour(r.hour)), r.home).filter { it.isNotEmpty() }.joinToString(" · ")) } }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    fun set(context: Context, w: World) {
+        val alarms = context.getSystemService(AlarmManager::class.java); val all = w.reminders(Instant.now(), ZoneId.systemDefault()); val kept = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        all.forEachIndexed { i, r -> alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.at.toEpochMilli(), intent(context, r, i)) }
+        for (i in all.size until kept.getInt("set", 0)) alarms.cancel(intent(context, null, i)); kept.edit().putInt("set", all.size).apply()
+    }
+    fun clear(context: Context) { val kept = context.getSharedPreferences("reminders", Context.MODE_PRIVATE); val alarms = context.getSystemService(AlarmManager::class.java); for (i in 0 until kept.getInt("set", 0)) alarms.cancel(intent(context, null, i)); kept.edit().clear().apply(); context.getSystemService(NotificationManager::class.java).cancelAll() }
+    /** It rings as an alarm does: a phone that is set to silence for the night or for work lets it through, unless its owner says otherwise */
+    fun channel(context: Context) = context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, Phone.say("remindertitle"), NotificationManager.IMPORTANCE_HIGH).apply {
+        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); enableVibration(true); setBypassDnd(true) })
+}
+class Ring : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: AndroidIntent) {
+        Phone.start(context); val task = intent.getLongExtra("task", 0); if (task == 0L) return; Reminders.channel(context)
+        val open = PendingIntent.getActivity(context, task.toInt(), AndroidIntent(context, Main::class.java).putExtra("task", task).setFlags(AndroidIntent.FLAG_ACTIVITY_SINGLE_TOP or AndroidIntent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        context.getSystemService(NotificationManager::class.java).notify(task.toInt(), Notification.Builder(context, Reminders.CHANNEL).setSmallIcon(R.drawable.mark).setContentTitle(intent.getStringExtra("title")).setContentText(intent.getStringExtra("text")).setContentIntent(open).setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).build())
+    }
+}
+/** after the phone was started again its alarms are set anew */
+class Started : BroadcastReceiver() { override fun onReceive(context: Context, intent: AndroidIntent) { Phone.start(context); val wait = goAsync(); Phone.scope.launch { try { Phone.again() } finally { wait.finish() } } } }
+
+/** Sends and reads while the app is closed: once an hour, and as soon as there is a signal where something waits */
+class Sync(context: Context, of: WorkerParameters) : CoroutineWorker(context, of) {
+    override suspend fun doWork(): Result { Phone.start(applicationContext); Phone.again(); return if (Phone.sync() || !Phone.site.signedIn) Result.success() else Result.retry() }
+    companion object {
+        private val signal = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        fun often(context: Context) { WorkManager.getInstance(context).enqueueUniquePeriodicWork("often", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<Sync>(1, TimeUnit.HOURS).setConstraints(signal).build()) }
+        fun soon(context: Context) { WorkManager.getInstance(context).enqueueUniqueWork("soon", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<Sync>().setConstraints(signal).setInitialDelay(5, TimeUnit.SECONDS).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()) }
+    }
+}
+
+/** On the Home Screen: the next tasks, when, and where */
+class Widget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) { Phone.start(context); val wait = goAsync(); Phone.scope.launch { try { Phone.again() } finally { wait.finish() } } }
+    companion object {
+        private val rows = listOf(listOf(R.id.one, R.id.one_title, R.id.one_about), listOf(R.id.two, R.id.two_title, R.id.two_about), listOf(R.id.three, R.id.three_title, R.id.three_about))
+        fun draw(context: Context) {
+            val manager = AppWidgetManager.getInstance(context); val ids = manager.getAppWidgetIds(ComponentName(context, Widget::class.java)); if (ids.isEmpty()) return
+            val w = Phone.world?.takeIf { !Phone.old }; val next = w?.next(LocalDateTime.now())?.take(3) ?: emptyList()
+            val view = RemoteViews(context.packageName, R.layout.widget).apply {
+                setTextViewText(R.id.head, Phone.say("next")); setViewVisibility(R.id.none, if (next.isEmpty()) View.VISIBLE else View.GONE); setTextViewText(R.id.none, Phone.say(if (w == null) "signin" else "nonext"))
+                rows.forEachIndexed { i, (row, title, about) -> val t = next.getOrNull(i); setViewVisibility(row, if (t == null) View.GONE else View.VISIBLE); if (t != null) {
+                    setTextViewText(title, t.title); setTextViewText(about, listOf(t.at?.let { Say.at(it) } ?: "", t.home?.bio ?: "").filter { it.isNotEmpty() }.joinToString(" · "))
+                    setOnClickPendingIntent(row, PendingIntent.getActivity(context, 1000 + i, AndroidIntent(context, Main::class.java).putExtra("task", t.id).setFlags(AndroidIntent.FLAG_ACTIVITY_SINGLE_TOP or AndroidIntent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) } }
+                setOnClickPendingIntent(R.id.all, PendingIntent.getActivity(context, 999, AndroidIntent(context, Main::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            }
+            ids.forEach { manager.updateAppWidget(it, view) }
+        }
+    }
+}

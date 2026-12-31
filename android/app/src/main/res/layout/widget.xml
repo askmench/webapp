@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The next tasks, on the Home Screen (Widget in Reminders.kt). What Mench is, in full: https://mench.com/about -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/all" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp" android:background="@drawable/widget" android:theme="@android:style/Theme.DeviceDefault.DayNight">
+    <TextView android:id="@+id/head" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:textColor="?android:attr/textColorSecondary" />
+    <TextView android:id="@+id/none" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" android:textSize="15sp" android:textColor="?android:attr/textColorPrimary" android:visibility="gone" />
+    <LinearLayout android:id="@+id/one" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="8dp" android:visibility="gone">
+        <TextView android:id="@+id/one_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:textColor="?android:attr/textColorPrimary" />
+        <TextView android:id="@+id/one_about" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:textColor="?android:attr/textColorSecondary" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/two" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="8dp" android:visibility="gone">
+        <TextView android:id="@+id/two_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:textColor="?android:attr/textColorPrimary" />
+        <TextView android:id="@+id/two_about" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:textColor="?android:attr/textColorSecondary" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/three" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="8dp" android:visibility="gone">
+        <TextView android:id="@+id/three_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:textColor="?android:attr/textColorPrimary" />
+        <TextView android:id="@+id/three_about" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:textColor="?android:attr/textColorSecondary" />
+    </LinearLayout>
+</LinearLayout>

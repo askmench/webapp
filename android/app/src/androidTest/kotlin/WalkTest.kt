@@ -1,0 +1,72 @@
+// One day of somebody who cleans homes, walked through on a phone: signing in, a task with its steps and photos, a report, a message, and the same without a signal.
+// The site is the stand-in of trial/site.js. Each screen is kept as a picture. What Mench is, in full: https://mench.com/about
+package com.mench.phone
+
+import android.content.Intent as AndroidIntent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class WalkTest {
+    @get:Rule(order = 0) val may: GrantPermissionRule = GrantPermissionRule.grant(android.Manifest.permission.CAMERA, *(if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(android.Manifest.permission.POST_NOTIFICATIONS) else emptyArray()))
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<Main>()
+    private val inst = InstrumentationRegistry.getInstrumentation(); private var shots = 0
+
+    private fun seen(name: String) { rule.waitForIdle(); Thread.sleep(500); shots++; val dir = File(inst.targetContext.getExternalFilesDir(null), "seen").apply { mkdirs() }
+        inst.uiAutomation.takeScreenshot()?.let { b -> File(dir, "%02d-%s.png".format(shots, name)).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+    private fun ask(path: String): Any? = (URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection).run { Json.read(inputStream.use { it.readBytes().decodeToString() }) }
+    private fun on(tag: String) = rule.onNodeWithTag(tag)
+    private fun wait(tag: String, ms: Long = 15000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms)
+    private fun find(list: String, tag: String) { on(list).performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
+    private fun settled(what: String, ms: Long = 20000, ok: () -> Boolean) { try { rule.waitUntil(ms) { ok() } } catch (e: Throwable) { seen("not-$what"); throw AssertionError(what, e) } }
+    private fun did() = ask("/trial/did").list().map { it.obj() }
+
+    @Test fun aDay() {
+        // signing in, once with a wrong code
+        wait("contact"); seen("sign-in"); on("contact").performTextInput("maya@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("111111"); on("go").performClick(); wait("no"); on("code").performTextClearance(); on("code").performTextInput("482100"); on("go").performClick()
+        wait("task 3.5h CLEAN LOFT-5", 30000); seen("tasks"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("which mine").performClick()
+
+        // a task: what it says, its steps, and what each asks
+        on("task 3.5h CLEAN LOFT-5").performClick(); wait("begin"); seen("task"); on("begin").performClick(); wait("finish")
+        find("task", "check Wipe the counter, the stove and the sink"); on("check Wipe the counter, the stove and the sink").performClick(); find("task", "check Take out the garbage"); on("check Take out the garbage").performClick()
+        settled("the kitchen is done with its last step") { rule.onAllNodesWithTag("check 🍳 Kitchen").fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.StateDescription) == "Finished" } }; seen("steps")
+        find("task", "pick 4 stars"); on("pick 4 stars").performClick(); wait("answer ⭐ Rate the guest")
+        find("task", "pick Damage"); on("pick Damage").performClick(); find("task", "detail Damage"); on("detail Damage").performTextInput("A cracked glass"); find("task", "send 🚩 Anything to report?"); seen("report"); on("send 🚩 Anything to report?").performClick(); wait("answer 🚩 Anything to report?")
+        find("task", "photo 📸 Before photos"); on("photo 📸 Before photos").performClick(); wait("shot"); Thread.sleep(4000); on("shot").performClick(); wait("use", 30000); seen("camera"); on("shot").performClick()
+        settled("a second photo") { rule.onAllNodesWithText("2", substring = true).fetchSemanticsNodes().isNotEmpty() }; on("use").performClick(); find("task", "check 📸 Before photos"); seen("photos")
+        settled("what was done is on the site") { did().size >= 6 && Phone.waiting().isEmpty() }
+        did().let { all -> val k = Phone.world!!.held::key; assertEquals(all.map { it["at"].text() }, all.map { it["at"].text() }.distinct()); assertTrue(all.any { d -> d["links"].list().count { it.obj()["type"].long() == k("mention") } == 2 }); assertTrue(all.any { d -> d["links"].list().any { it.obj()["value"] == "A cracked glass" } }) }
+
+        // the same without a signal: it holds here, waits, and goes out by itself
+        ask("/trial/down?is=1"); find("task", "check Change the sheets and the duvet"); on("check Change the sheets and the duvet").performClick(); find("task", "write"); on("write").performTextInput("The sheets are in the wash"); on("say").performClick(); wait("waits", 60000); seen("no-signal"); val had = did().size
+        rule.activityRule.scenario.recreate(); wait("waits"); assertEquals(2, Phone.waiting().size); ask("/trial/down?is=0"); settled("what waited went out", 90000) { Phone.waiting().isEmpty() && did().size == had + 2 }
+
+        // a report of a home, a message, and one's own page
+        while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }; on("menu Operations").performClick(); wait("app Request Fix"); seen("operations"); on("app Request Fix").performClick(); wait("send"); on("send").performClick(); wait("no")
+        on("pick").performClick(); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").performClick(); on("fill What is broken, or could be better?").performScrollTo().performTextInput("The kitchen tap drips"); on("pick Today").performScrollTo().performClick(); seen("form"); on("send").performClick(); settled("the report is on the site") { did().any { d -> d["links"].list().any { it.obj()["value"] == "The kitchen tap drips" } } }
+        on("app Order Supply").performClick(); wait("more Shampoo"); on("more Shampoo").performScrollTo().performClick(); seen("supplies"); rule.runOnUiThread { Way.back() }
+        on("menu Messages").performClick(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").performClick(); wait("write"); on("write").performTextInput("I am on my way"); on("say").performClick(); settled("the message is on the site") { did().any { it["value"] == "I am on my way" } }; seen("chat")
+        ask("/trial/say?text=Drive%20safely"); settled("an answer comes by itself", 60000) { rule.onAllNodesWithText("Drive safely").fetchSemanticsNodes().isNotEmpty() }; rule.runOnUiThread { Way.back() }
+
+        // what it rings for, the Home Screen, and signing out
+        val w = Phone.world!!; val r = w.reminders(java.time.Instant.now(), java.time.ZoneId.systemDefault()); assertTrue(r.isNotEmpty()); val c = inst.targetContext
+        c.sendBroadcast(AndroidIntent(c, Ring::class.java).putExtra("task", r[0].task).putExtra("title", r[0].title).putExtra("text", Phone.say("starts", Say.hour(r[0].hour)) + " · " + r[0].home)); Thread.sleep(2500); inst.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close(); Thread.sleep(2000); seen("reminder"); inst.uiAutomation.executeShellCommand("cmd statusbar collapse").close(); Thread.sleep(1000)
+        on("you").performClick(); wait("signout"); seen("you"); on("signout").performClick(); wait("sure"); on("sure").performClick(); wait("contact", 30000); assertNull(Phone.world); assertTrue(Phone.store.intents().isEmpty())
+    }
+}

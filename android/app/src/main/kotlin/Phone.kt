@@ -1,0 +1,135 @@
+// The app as it stands: what this phone holds, what waits to be sent, and when the site was reached. What Mench is, in full: https://mench.com/about
+package com.mench.phone
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+object Phone {
+    lateinit var store: Store private set
+    lateinit var site: Site private set
+    lateinit var context: Context private set
+    /** the photos that were taken here, until they are on Mench */
+    val photos get() = File(context.filesDir, "photos").apply { mkdirs() }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    var world by mutableStateOf<World?>(null) private set
+    var words by mutableStateOf<Map<String, String>>(emptyMap()) private set
+    var look by mutableStateOf(Look()) private set
+    var called by mutableStateOf("") private set
+    var signed by mutableStateOf(false) private set
+    var signal by mutableStateOf(true) private set
+    /** when the site was reached last, in milliseconds */
+    var at by mutableLongStateOf(0L) private set
+    var began by mutableStateOf(false) private set
+    private var last = 0L
+    private var moves = 0L
+
+    fun start(context: Context, address: String = BuildConfig.SITE) {
+        if (began && site.address == address) return
+        this.context = context.applicationContext; store = Store(this.context); site = Site(this.context, address); began = true
+        fun own(name: String) = try { this.context.assets.open(name).use { it.readBytes().decodeToString() } } catch (e: IOException) { "" }
+        // what the app was made with, until the site has said it anew
+        dress(own("site.json"), own("words.json")); dress(store.said("site"), store.said("words"))
+        signed = site.signedIn; at = store.said("at").toLongOrNull() ?: 0L; last = store.did().lastOrNull()?.at?.let { Instant.parse(it).toEpochMilli() } ?: 0L
+        scope.launch { again() }
+    }
+    private fun dress(site: String, words: String) {
+        if (words.isNotEmpty()) this.words = Json.read(words).obj().mapValues { it.value.text() }
+        if (site.isNotEmpty()) { val s = Json.read(site).obj(); called = s["name"].text(); look = Look.of(s) }
+    }
+    /** a word of the app, as Mench has it today, with what stands in its {} */
+    fun say(key: String, vararg v: Any): String { var i = 0; return (words[key] ?: key).replace(Regex("\\{\\}")) { v.getOrNull(i++)?.toString() ?: "" } }
+
+    /** the copy is too old to be shown: a right that was taken back could not have reached this phone */
+    val old get() = world?.let { System.currentTimeMillis() - at > it.held.number("shows", 3) * 86400000 } == true
+
+    /** reads the copy again, with what was done here laid over it */
+    suspend fun again() {
+        val made = withContext(Dispatchers.Default) { val app = store.said("app"); if (app.isEmpty()) null else World(Held(Json.read(app).obj()), store.intents(), store.entities(), store.did().filter { it.trouble.isEmpty() }) }
+        world = made; if (made != null) Reminders.set(context, made); Widget.draw(context)
+    }
+
+    /* ---------- what somebody does ---------- */
+    /** something was done: it holds here at once, and goes to Mench as soon as the site is reached */
+    fun did(d: Did) {
+        // (each has a moment of its own: by it Mench knows one that is sent twice)
+        last = maxOf(System.currentTimeMillis(), last + 1); store.add(d.copy(at = Instant.ofEpochMilli(last).toString().let { if (it.length == 20) it.dropLast(1) + ".000Z" else it }))
+        scope.launch { again(); sync() }; Sync.soon(context)
+    }
+    fun dismiss(d: Did) { store.drop(listOf(d.key)); d.photos.forEach { File(it).delete() }; scope.launch { again() } }
+    fun retry(d: Did) { store.put(d.copy(trouble = "")); scope.launch { again(); sync() } }
+    /** what waits here, those the site did not take among them */
+    fun waiting(): List<Did> = store.did()
+
+    /* ---------- the site ---------- */
+    private val one = Mutex()
+    /** Sends what waits, in the order it was done, and reads what changed. True where the site was reached and nothing waits any more */
+    suspend fun sync(): Boolean = one.withLock {
+        if (!site.signedIn) { signed = false; return false }
+        val done = try { withContext(Dispatchers.IO) { send() && read() }.also { signal = true } } catch (e: IOException) { signal = false; false } catch (e: Refused) { signal = true; false }
+        signed = site.signedIn; if (!signed) leave(); done
+    }
+    private suspend fun send(): Boolean {
+        while (true) {
+            val all = store.did().filter { it.trouble.isEmpty() }; if (all.isEmpty()) return true
+            val mention = Json.read(store.said("app")).obj()["keys"].obj()["mention"].long()
+            // the photos first: what they belong to names them by their numbers on Mench
+            val d = all.first(); if (d.photos.isNotEmpty()) {
+                val path = d.photos.first(); val file = File(path)
+                val id = if (!file.exists()) 0 else try { site.send(file).let { r -> Pictures.keep(r["url"].text(), file); r["id"].long() } } catch (e: Refused) { store.put(d.copy(trouble = e.message ?: "")); again(); continue }
+                store.put(d.copy(photos = d.photos.drop(1), sent = d.sent + listOf(id).filter { it > 0 })); file.delete(); continue
+            }
+            val batch = all.takeWhile { it.photos.isEmpty() }.take(100); val said = site.post("/api/phone/write", mapOf("did" to batch.map { it.toSend(mention) }), d.app)["did"].list()
+            val gone = ArrayList<Long>(); var wait = false
+            batch.zip(said) { b, r -> val o = r.obj(); if (o["ok"] == true) gone.add(b.key) else if (o["again"] == true) wait = true else store.put(b.copy(trouble = o["error"].text().ifEmpty { say("retry") })) }
+            store.drop(gone); moves++; if (wait || said.size < batch.size) return false
+        }
+    }
+    private suspend fun read(): Boolean {
+        var body: Obj = mapOf("mark" to store.said("mark"), "words" to store.said("wordsof")); var rounds = 0
+        while (rounds++ < 40) {
+            val r = site.post("/api/phone/read", body)
+            if (r["ask"] == true) { body = mapOf("mark" to store.said("mark"), "words" to store.said("wordsof"), "has" to store.has()); continue }
+            at = System.currentTimeMillis(); store.say("at", at.toString()); if (r["words"] != null) store.say("words", Json.write(r["words"]))
+            if (r["same"] != true) { store.take(r); store.say("site", Json.write(r["site"])) } else if (r["words"] != null) store.say("wordsof", r["said"].text())
+            if (r["more"].long() > 0) { body = mapOf("has" to store.has(), "words" to store.said("wordsof")); continue }
+            withContext(Dispatchers.Main) { dress(store.said("site"), store.said("words")); again() }; return true
+        }
+        return false
+    }
+    /** while the app is open: the site is asked for its pulse, which costs nothing, and for what changed once it moved */
+    suspend fun listen() {
+        var pulse = ""; sync()
+        while (true) {
+            delay(20000); if (!site.signedIn) continue
+            val now = try { withContext(Dispatchers.IO) { site.get("/api/pulse")["v"].toString() } } catch (e: Exception) { signal = e is Refused; continue }
+            if (now != pulse || !signal || waiting().any { it.trouble.isEmpty() }) { pulse = now; sync() }
+        }
+    }
+
+    /* ---------- who it is ---------- */
+    suspend fun code(contact: String): Pair<String, String> = ask { site.post("/api/login/start", mapOf("contact" to contact, "by" to if (contact.contains('@')) "email" else "text")) }.let { (r, no) -> (r["ticket"].text()) to no }
+    /** '' once somebody is signed in, and otherwise why not */
+    suspend fun enter(contact: String, code: String, ticket: String): String {
+        val (r, no) = ask { site.post("/api/login/verify", mapOf("contact" to contact, "code" to code, "ticket" to ticket)) }; if (no.isNotEmpty()) return no
+        if (r["fresh"] == true || !site.signedIn) return say("notyours"); signed = true; sync(); return ""
+    }
+    private suspend fun ask(what: () -> Obj): Pair<Obj, String> = try { withContext(Dispatchers.IO) { what() }.let { r -> r to if (r["ok"] == false) r["error"].text() else "" } } catch (e: Refused) { emptyMap<String, Any?>() to (e.message ?: "") } catch (e: IOException) { emptyMap<String, Any?>() to say("nosignal") }
+    fun signOut() { scope.launch { withContext(Dispatchers.IO) { try { site.post("/api/logout", emptyMap()) } catch (e: Exception) { } }; site.forget(); leave() } }
+    /** nothing of Mench stays on this phone once nobody is signed in */
+    private suspend fun leave() { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; world = null; at = 0; signed = false; Reminders.clear(context); Widget.draw(context) }
+}
