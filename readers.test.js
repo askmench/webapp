@@ -140,3 +140,17 @@ test('what is kept of a home page for whoever comes next is what a visitor may r
   const src = require('fs').readFileSync(require('path').join(__dirname, 'server.js'), 'utf8'), kept = [...src.matchAll(/homeMemo\.set\(/g)].map(m => src.slice(m.index - 120, m.index));
   assert.ok(kept.length > 1 && kept.every(x => /feed = await visitorsFeed\(/.test(x)), 'a list that names intents to one reader is kept for all of them'); assert.match(src, /const visitorsFeed = site => reader\.run\(\{ me: null \}, /);
 });
+
+test('what a program writes with a key is read by its member alone until they open it', async () => {
+  assert.deepStrictEqual((await door({}).held('A draft', me)).map(x => [x.line, x.name, !!x.stop]), [[';@Shervin', 'Shervin', false]]);
+  // a reply too: it is not read as what it answers until its member opens it
+  const reply = door({ refs: [answers(50)], closed: [{ id: 50, creator: 1 }], rows: [row(ANY, 'Superhost')] });
+  assert.deepStrictEqual((await reply.held('Done\n+#Plan', me)).map(x => x.line), [';@Shervin']);
+  assert.deepStrictEqual(await door({ limited: true }).held('Done\n;@Superhost', me), [], 'words that name who reads them stand as a member\'s would');
+});
+
+test('a program changes what is kept from the public, and keeps it so, and does not change what is open', async () => {
+  assert.deepStrictEqual((await door({ rows: [row(ANY, 'Superhost')] }).held('New words', me, 50)).map(x => [x.line, x.stop]), [[';@Superhost', true]]);
+  assert.strictEqual(await door({ rows: [] }).held('New words', me, 50), null, 'the new words of an open intent would be out at once');
+  assert.deepStrictEqual(await door({ limited: true }).held('New words\n;@Shervin', me, 50), [], 'words that close it are taken');
+});

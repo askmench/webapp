@@ -112,6 +112,8 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
     assert.strictEqual(out.reply_to, 'Tag');
     r = request('POST', '/intents/Tag/replies', { body: { text: 'For everyone', public: true } }); await r.run();
     assert.strictEqual(r.calls[1].data.public, true, 'a reply its writer makes public is no longer sent as such: a reply to a limited intent keeps its readers otherwise (readers.js)');
+    r = request('POST', '/intents', { body: { text: 'For everyone', public: true } }); await r.run();
+    assert.strictEqual(r.calls[0].data.public, true, 'a new intent the program was told to publish is not sent as such: what a key writes is read by its member alone otherwise (readers.js)');
     r = request('PATCH', '/intents/Tag', { body: { text: 'A title\nNew words' } }); await r.run();
     assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/intents', data: { text: 'A title\nNew words', edit: '9' } }, 'a change is sent as an edit of the intent, by its number');
     r = request('PUT', '/intents/Tag/like'); out = await r.run(); assert.deepStrictEqual(r.calls, [{ method: 'POST', path: '/api/act', data: { verb: 'like', intent: 'Tag', on: true } }]); assert.deepStrictEqual(out, { on: true, likes: 3 });

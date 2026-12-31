@@ -125,7 +125,7 @@ function card({ name, where, page, version, apps = [] }) {
   // one that is for loops alone (@EmailAnswer) does nothing for a message, and is no skill
   const auto = apps.find(a => a.auto), askOf = a => a.beside && auto ? auto.handle + ' @' + a.handle : a.handle;
   return {
-    name: String(name), description: Sx('SayIsAnOpenSocialNetworkOfEntitiesAndIntentsAsA1gnc', "{} is an open social network of {entities} and {intents}. As an agent, it publishes each message it is sent as {an intent} written by the {member} whose API key came with it, and the {AI models} that {intent} names answer it with that {member}'s own AI keys. Name one with @ and its {handle}, as each skill says. A message that names none is answered by {@Auto}, the one {model} that {member}'s own rules choose. The answers are the task's artifacts.", String(name)),
+    name: String(name), description: Sx('SayIsAnOpenSocialNetworkOfEntitiesAndIntentsAsA79qr', "{} is an open social network of {entities} and {intents}. As {an agent}, it keeps each {message} it is sent as {an intent} written by the {member} whose API key came with it, read by that {member} alone unless the {message} names who reads it, and the {AI models} that {intent} names answer it with that {member}'s own AI keys. Name one with @ and its {handle}, as each {skill} says. {A message} that names none is answered by {@Auto}, the one {model} that {member}'s own rules choose. The answers are the {task}'s artifacts.", String(name)),
     supportedInterfaces: [{ url: where + PATH, protocolBinding: 'JSONRPC', protocolVersion: VERSION }],
     provider: { organization: String(name), url: where },
     version: String(version || '1.0.0'), documentationUrl: where + page,

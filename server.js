@@ -3610,9 +3610,10 @@ async function writeIntent(site, me, body, how = {}) {
   if (!one) await social.guard(me, body.text, edit);    // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
   await loopCheck(me, body.text, edit);                    // a loop says when it runs
   const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
-  // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public
-  // and a program that changes an intent keeps it to its readers where its words leave them out
-  const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
+  // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public.
+  // What a program writes with a member's key waits for that member, unless it says public or names who reads it
+  const kept = body.public === true ? [] : me.viaKey ? await readers.held(body.text, me, edit) : !edit ? await readers.due(body.text, me) : [];
+  if (!kept) throw tell(403, Sx('SayThisIntentIsOpenToEveryoneSoItsNewWordsWould3spg', "This {intent} is open to everyone, so its new words would be out at once. Send \"public\": true to change it"));
   const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only, first: how.first });
   const whom = kept.filter(x => limits.lets().includes(x.type)).map(x => x.name); if (whom.length) done.kept = whom;      // (whom it is for, and not whom it leaves out)
   beat.at = 0;

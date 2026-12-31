@@ -34,6 +34,10 @@
    program that changes an intent sends its words whole: where they leave out who reads it, the intent stays with the readers it
    has (still), unless the program says it is public.
 
+   What a program writes with a member's key waits for that member (held): where its words name nobody, a new intent and a reply
+   are read by the member alone until they open it, and an intent that is open to everyone is not changed. It says public, or
+   names the readers in the words, where the member told it to publish.
+
    What Mench is, in full: https://mench.com/about */
 const mench = require('./interactions'); const { may } = require('./rights');
 const given = require('./given');
@@ -122,6 +126,16 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT = () => 'false', rea
     for (const c of closed) for (const x of await of(c, me, run)) if ((x.stop || !says) && !out.has(x.line.toLowerCase())) out.set(x.line.toLowerCase(), x);
     return [...out.values()];
   }
+  /** What a program writes with a member's key (the API, the connector, agent to agent) waits for that member: a new intent and a
+      reply whose words name nobody who reads them are read by the member alone, until they open them. Words that do name readers
+      stand as a member's would (due). A change keeps the readers an intent has (still), and one that is open to everyone is not
+      taken: its new words would be out at once. An intent the program says is public is not asked about here. `edit`: the id of the
+      intent being changed. The lines to add, or null where the change is not taken. */
+  async function held(text, me, edit, run = q) {
+    if (pub.isLimited(await pub.parse(run, String(text || '')))) return edit ? [] : due(text, me, run);
+    if (edit) { const lines = await still(edit, text, run); return lines.length ? lines.map(line => ({ line, stop: true })) : null; }
+    return [{ line: (markOf(await pub.types(run))(NAMED) || ';@') + me.handle, name: me.name || me.handle, id: N(me.id), type: NAMED }];
+  }
   /** The same, for the window of a reply to the intent of this hashtag: the lines, and whom they name. Empty for an open intent,
       for a visitor, and for an intent that is not open to them. */
   async function to(tag, me) {
@@ -202,7 +216,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT = () => 'false', rea
     rest = rest.filter(id => (lim.get(id) === them.limits ? (shut.get(id) || 0) <= them.stop : (shut.get(id) || 0) < 2 && up.includes(lim.get(id))));
     return each(them.beyond || []);
   }
-  return { of, due, to, count, within, still, opened, limitsOf, everyone, tells };
+  return { of, due, held, to, count, within, still, opened, limitsOf, everyone, tells };
 };
 /* In SQL, whether the intent `p` is a choice of a question its own writer asked: a part of that intent, and no message of a chat
    and nothing to tell those it names of, whoever may read it. */

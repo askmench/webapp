@@ -55,7 +55,7 @@ test('the card is made from Mench\'s AI apps, and says where the agent is asked,
   assert.deepStrictEqual(c.securityRequirements, [{ schemes: { memberKey: { list: [] } } }]);
   assert.deepStrictEqual(c.skills.map(s => [s.id, s.name, s.description, s.tags]), [['Claude', 'Claude', 'Answers as Claude.', ['ai', 'model']], ['Auto', 'Auto', 'Auto', ['ai', 'router']], ['AllPhotoAgents', 'All Photo Agents', 'Pictures.', ['ai', 'pictures']]]);
   for (const s of c.skills) assert.ok(s.id && s.name && s.description && s.tags.length && s.examples[0].startsWith('@' + s.id + ' '), 'a skill has what the protocol requires');
-  assert.ok(/answered by @Auto/.test(c.description) && /publishes each message it is sent as an intent/.test(c.description));
+  assert.ok(/answered by @Auto/.test(c.description) && /keeps each message it is sent as an intent/.test(c.description) && /read by that member alone/.test(c.description));
 });
 test('an AI command on the card is a command, never a model; one that only says something beside an AI app is shown beside @Auto, and one for loops alone is no skill', () => {
   const apps = [{ handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { handle: 'Auto', name: 'Auto', about: 'Chooses.', auto: true },

@@ -168,6 +168,11 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // what a program writes with a key waits for its member (readers.js, held)
+    { handle: 'APIWritePost', was: 'keeps it for them alone.', now: 'keeps it for them alone. Where the words name nobody who reads it, only the {member} the key belongs to reads it, until they open it, unless public is true.' },
+    { handle: 'APIReply', was: 'Whoever can read the {intent} can read the {reply}: everyone, or where the {intent} is limited its readers alone.', now: 'Only the {member} the key belongs to reads it, until they open it, unless public is true or its words name who reads it.' },
+    { handle: 'APIEditPost', was: 'and send the whole text back.', now: 'and send the whole text back. {An intent} that is open to everyone is changed only where public is true.' },
+    { intent: 'UseMenchFromAnotherApp', by: '', was: 'what you write is written as them, and is open to everyone unless the {intent} is limited.', now: 'what you write is written as them, and only they read it until they open it. Send public as true, or name in the words who reads it, only when they tell you to publish.' },
     // Slack is connected, and what it says where a key is not taken (apps/20307.js)
     { handle: 'Slack', was: 'An AI model you ask reads channels, members and messages as threads, and can send messages and alerts to a channel.', now: '{An AI model} you ask can look up its channels and what was written in them. {Alerts} says there what happens in your homes, and asks what waits for a yes.' },
     { intent: 'KnowWhatOtherServicesMean', by: '', was: 'unauthorized client, incorrect client credentials', now: 'unauthorized client, incorrect client credentials, invalid auth, not authed, account inactive, token revoked' },
