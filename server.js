@@ -934,7 +934,7 @@ const innerIds = () => made('the parts of the site itself', async () => {
 function readable(body, names, known) {
   const shown = String(body || '').split('\n').map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
   if (first >= 0 && pub.PICTURE.test(shown[first].trim())) return { title: '', text: shown.slice(first).join('\n').trim() };      // an intent that begins with one has no title: a GIF is shown, and not its address
-  return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
+  const head = first < 0 ? '' : shown[first].trim(), title = pub.bare(head); return { title, head: head === title ? undefined : head, text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };      // head: the title as it was typed, where that says more
 }
 // Of which kind an intent is and what it names (apps/7880038.js), read from its words as Mench keeps them: what its page and its card show before its
 // title, and as a list in the place of those lines. `names`: what lookup() read of them; `its`: in SQL, the words of an intent that says a kind, and of no other
@@ -999,10 +999,10 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const F = await fields.known(), ran = await fields.run(asker, rows, textOf), edits = await fields.theirs(asker, rows, textOf, limited, ran);
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
-    const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
+    const known = new Set(), { title, head, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
     const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
     const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {}, may$ = edits.has(String(r.id)), holds = new Map([...fieldLines.told(F, textOf(r), may$)].map(([id, says]) => ['@' + (names.un.get(id) || {}).handle, ':' + says]));
-    return { id: Number(r.id), hashtag: r.hashtag, title, text, is: isOf(textOf(r), names),
+    return { id: Number(r.id), hashtag: r.hashtag, title, head, text, is: isOf(textOf(r), names),
       known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] || holds.get(k) : titled.get(k); return says ? k + ' ' + says : k; }), edits: may$ || undefined, runs: ran.has(String(r.id)) || undefined,      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, after a field what it holds, and after a code what its intent says first
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
@@ -1201,7 +1201,7 @@ const api = {
       const [{ n }] = await mench.intents(q, { if: `lower(p.hashtag) LIKE '%' || :low || '%'`, given: { low } }, 'count(*) AS n');
       const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.active_intents p JOIN mench.active_entities u ON u.id = p.entity_creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' ${order('p.hashtag')}`, [low, LIMITS]);
       const tn = await lookup(rows.map(r => r.title), []);
-      const list = rows.map(r => ({ hashtag: r.hashtag, title: named(r.title || '', tn), by: r.by, limited: !r.open || undefined }));
+      const list = rows.map(r => ({ hashtag: r.hashtag, title: pub.bare(named(r.title || '', tn)), by: r.by, limited: !r.open || undefined }));
       out.intents = { count: Number(n), taken: list.find(r => r.hashtag.toLowerCase() === low) || null, rows: list };
     }
     return out;

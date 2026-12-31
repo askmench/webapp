@@ -45,11 +45,11 @@ function sizeOf(b) {
 
 /* ---------- an intent's words, laid out ---------- */
 // One line as runs: [{ text, bold, italic, code, href }]
-const MARKS = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]*[^\s<>"')\].,;:!?])|(?<![\w*])\*([^*\s][^*\n]*)\*(?![\w*])/g;
+const MARKS = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]*[^\s<>"')\].,;:!?])|(?<![\w*])\*([^*\s][^*\n]*)\*(?![\w*])|(?<!\w)_([^_\s@#][^_\n]*)_(?!\w)/g;
 function runsOf(line) {
   const out = []; let at = 0; const put = (text, more = {}) => { if (text) out.push({ text, ...more }); };
   for (const m of String(line).matchAll(MARKS)) { put(line.slice(at, m.index)); at = m.index + m[0].length;
-    if (m[1]) put(m[1], { bold: true }); else if (m[2]) put(m[2], { code: true }); else if (m[3]) put(m[3], { href: m[4] }); else if (m[5]) put(m[5], { href: m[5] }); else put(m[6], { italic: true }); }
+    if (m[1]) put(m[1], { bold: true }); else if (m[2]) put(m[2], { code: true }); else if (m[3]) put(m[3], { href: m[4] }); else if (m[5]) put(m[5], { href: m[5] }); else put(m[6] || m[7], { italic: true }); }
   put(String(line).slice(at)); return out;
 }
 // A text as blocks: headings, paragraphs (each line break kept), lists, tables, code, and the files it shows. `names`: the lines that say who wrote what follows; `files`: Map(id → { kind, href })
@@ -167,4 +167,4 @@ module.exports = ({ q, sign, list }) => {
   }
   return { open, tokenOf, standing };
 };
-Object.assign(module.exports, { TOKEN, MARK, mark, marked, unmarked, sizeOf, runsOf, blocksOf, page, gone, word, day, fileName });
+Object.assign(module.exports, { TOKEN, MARK, mark, marked, unmarked, sizeOf, runsOf, blocksOf, blockHtml, page, gone, word, day, fileName });

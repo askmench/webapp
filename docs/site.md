@@ -168,6 +168,18 @@ The code knows each app by its id and reads the handle when it builds a link, so
 
 A site can be kept on a phone or a computer as an app of its own, under its own name and picture: `/manifest.webmanifest` says what a browser needs for it. On Android and on a computer the line at the top of Marketplace has an Install button once the browser offers it; on an iPhone or an iPad it says how (Share, then Add to Home Screen). It is the site itself without the browser around it: nothing is kept on the phone, and there is nothing to update.
 
+## Markdown in the words of an intent
+
+An intent is typed in Markdown and shown as it, wherever its words are shown (`rich` in `page/intents.js`, with `page/markdown.js`): bold, italics, struck through, code, links, headings, lists with bullets, numbers or boxes, quotes, a line across, tables and blocks of code. Nothing of it is kept: what stands on Mench is what was typed, and so do a program, an AI model and the Editor read it.
+
+- **The two signs keep their meaning.** `#Name` and `-#Name` name an intent; `# Name`, with a space, is a heading, and `- #Name` an entry of a list that names one. A reference, an address, a link and a piece of code are put aside before a mark is looked for, so none is ever found in them.
+- **What only looks like Markdown stays as it was typed**: `5*3*2`, `my_file_name`, a star that nothing closes, a block of code that is never closed. A mark stands outside a word and around one.
+- **A number is the one that was typed**, so a list that goes on after a photo or a line of its own keeps counting.
+- **In a chat** a line is somebody's own way of writing ("# 5 is broken"): there only words and lists are read so (`few`).
+- **A title is plain words in every list** (`bare` in `publish.js`), and as it was typed on the page of the intent and in a chat (`head` of a card).
+- **What leaves Mench shows it too**: an email with an intent's words, a copy somebody shared, a Word file (`blocksOf` and `blockHtml` in `apps/7694844.outside.js`).
+- **Nothing typed is ever HTML**: all of it is made safe before a mark is read, and a link leads to https, http or a page of this site alone. `page/markdown.test.js` holds it.
+
 ## A picture from another site waits for a press
 
 Whoever keeps a picture learns from its address that an intent was opened, and whatever words were put in that address: an AI model that a web page took over could send out what it was told that way. So a line of an intent that is the address of a picture or a video loads by itself only where the site itself answers, or where Mench keeps its files (`home` in `apps/12524.js`; `LEGEND.pics` says where that is). Any other is a button that says whose picture it is, and a press loads it, without saying which page asked (`picOurs` and `picWaits` in `page/renderers.js`, `page/pictures.test.js`). A photo or a video sent to Mench is an entity, and shows as it always did.

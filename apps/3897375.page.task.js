@@ -177,7 +177,7 @@
   // What was written about it since it was given: whoever reads the task reads these, and writes one
   function taskSays(t) {
     const one = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span><a href="/' + esc(c.hashtag) + '" title="' + esc(new Date(c.time).toLocaleString()) + '">' + esc(stepAt(c.time)) + '</a></span></div>'
-      + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
+      + '<div class="text">' + (() => { const b = rich((c.title ? (c.head || c.title) + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     return (t.comments.length ? '<ul class="tcoms">' + t.comments.map(one).join('') + '</ul>' : '<p class="dim">' + Hx('SayNoUpdatesYet0ifo', "No updates yet.") + '</p>')
       + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="' + longest('message') + '" placeholder="' + Hx('SayWriteAnUpdate', "Write an update") + '" aria-label="' + Hx('SayAnUpdateOnThisTask', "An update on this {task}") + '">' + esc(tk.draft.get(low(t.hashtag)) || '') + '</textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button>'
       + (t.private ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayOnlyThePeopleWhoReadThisTaskReadItsUpdates641w', "Only the people who read this {task} read its updates.") + '</p>' : '') + '<p class="err" data-msg role="alert"></p></form>';

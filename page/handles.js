@@ -14,7 +14,7 @@
   const atOf = href => { const m = /^\/@([A-Za-z0-9_]+)(?=[/?#]|$)/.exec(String(href || '')); return m ? low(m[1]) : ''; };      // whom an address leads to
   // what a handle becomes where it stands: a link ('a'), a press of its own in a row that is pressed itself ('span'), or nothing (''). `alone`: it stands by itself in its line, as in "@Ana · 2h"
   function atAs(el, name, alone) {
-    if (el.closest('.at, .tag, .btn, textarea, select, pre, script, style, [role=option], [role=listbox], [role=menu]')) return '';
+    if (el.closest('.at, .tag, .btn, textarea, select, pre, .mkc, script, style, [role=option], [role=listbox], [role=menu]')) return '';
     const row = el.closest('a[href], button, label'); if (!row) return 'a';
     if (row.tagName === 'LABEL') return row.querySelector('[type=checkbox], [type=radio]') ? '' : 'a';
     if (row.tagName === 'A' ? row.origin !== location.origin || atOf(row.getAttribute('href')) === name : !row.matches('[aria-expanded], [aria-haspopup=dialog]')) return '';      // (it leads there as it is, or to another site; or the button does something)

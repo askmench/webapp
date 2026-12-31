@@ -7,7 +7,7 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const colors = require('./7888518');                          // an email knows no stylesheet: its colors are written into it
-const { means } = require('../theirwords');
+const { means } = require('../theirwords'), { blocksOf, blockHtml } = /** @type {any} */ (require('./7694844.outside'));      // (the Markdown of an intent's words, as whatever leaves Mench shows it)
 
 const ADDRESS = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const refused = new Map();                                   // address -> when SES last said it is not verified
@@ -75,21 +75,20 @@ function report({ site, title, words, rows, since, link, why }) {
       + '<td style="padding:6px 0 6px 14px;font:13px Arial,sans-serif;color:' + colors.of('muted') + ';white-space:nowrap;text-align:right">' + esc(num(r.now)) + ' <span style="color:' + colors.of('muted') + '">' + esc(Sx('SayFrom372w', "from {}", num(r.before))) + '</span></td></tr>'; };
   const html = '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:' + colors.of('ink') + '">'
     + '<h1 style="font:700 20px Arial,sans-serif;margin:0 0 12px">' + esc(subject) + '</h1>'
-    + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 12px">' + esc(p).replace(/\n/g, '<br>') + '</p>').join('')
+    + blocksOf(words).map(blockHtml).join('')
     + (list.length ? '<h2 style="font:700 15px Arial,sans-serif;margin:18px 0 6px">' + esc(since || Sx('SayMenchNowAndSevenDaysAgo8umr', "{Mench}, now and seven days ago")) + '</h2><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">' + list.map(bar).join('') + '</table>' : '')
     + (link ? '<p style="margin:18px 0 0"><a href="' + esc(link) + '" style="color:' + colors.of('blue') + '">' + esc(Sx('SayOpenItOn9uzk', "Open it on {}", where)) + '</a></p>' : '')
     + (why ? '<p style="margin:18px 0 0;font-size:12px;color:' + colors.of('muted') + '">' + esc(line(why)) + '</p>' : '') + '</div>';
   return { subject, text, html };
 }
 
-// An intent sent to a list (apps/7817951.js): its words as they read, an address in them a link, its photos, and the
+// An intent sent to a list (apps/7817951.js): its words as its page shows them, an address in them a link, its photos, and the
 // intents it leads on to. photos: [url]. on: [{ title, link }]. link: where it stands, or '' to name no place. why, address: who sent it to whom, and where they are, at the foot
-const linked = t => esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, u => '<a href="' + u + '" style="color:' + colors.of('blue') + '">' + u + '</a>');
 function letter({ site, title, words, photos = [], on = [], link, why, address }) {
   const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), open = Sx('SayOpenItOn9uzk', "Open it on {}", line(site) || 'Mench'), foot = [line(why), line(address)].filter(Boolean);
   const text = [String(words || '').trim(), on.map(x => line(x.title) + ': ' + x.link).join('\n'), link ? open + ': ' + link : '', foot.join('\n')].filter(Boolean).join('\n\n');
   const html = '<div style="max-width:640px;margin:0 auto;font:16px/1.55 Arial,sans-serif;color:' + colors.of('ink') + '"><h1 style="font:700 24px/1.25 Arial,sans-serif;margin:0 0 16px">' + esc(line(title)) + '</h1>'
-    + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 14px">' + linked(p).replace(/\n/g, '<br>') + '</p>').join('')
+    + blocksOf(words).map(blockHtml).join('')
     + photos.map(u => '<p style="margin:0 0 14px"><img src="' + esc(u) + '" alt="" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;border-radius:12px"></p>').join('')
     + on.map(x => '<p style="margin:0 0 10px"><a href="' + esc(x.link) + '" style="color:' + colors.of('blue') + ';font-weight:700">' + esc(line(x.title)) + '</a></p>').join('')
     + (link ? '<p style="margin:20px 0 0"><a href="' + esc(link) + '" style="color:' + colors.of('blue') + '">' + esc(open) + '</a></p>' : '')
@@ -104,7 +103,7 @@ const names = t => [...new Set([...String(t || '').matchAll(HANDLE)].map(m => m[
 /** @param {{ text: string, html?: string }} m @param {Set<string>} known @param {string} origin the address of the site */
 function leads({ text, html = '' }, known, origin) {
   if (!known.size) return { text, html };
-  const written = html || '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:' + colors.of('ink') + '">' + String(text).trim().split(/\n{2,}/).map(p => '<p style="margin:0 0 12px">' + linked(p).replace(/\n/g, '<br>') + '</p>').join('') + '</div>';
+  const written = html || '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:' + colors.of('ink') + '">' + blocksOf(text).map(blockHtml).join('') + '</div>';
   return { text, html: written.replace(/<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>|[^<]+/g, part => (part[0] === '<' ? part : part.replace(HANDLE, (all, before, h) => (known.has(h.toLowerCase()) ? before + '<a href="' + esc(origin + '/@' + h) + '" style="color:' + colors.of('blue') + '">@' + h + '</a>' : all)))) };
 }
 

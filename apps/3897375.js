@@ -617,7 +617,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const parents = (await present(ups.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title }));
     // the comments: every intent that answers it and that this member may open, oldest first
     const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.intent_out = :row AND l.entity_type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL)', given: { row: row.id, answers: ANSWERS, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 300);
-    const comments = (await present(ans.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, author: c.author, time: c.time }));
+    const comments = (await present(ans.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title, head: c.head, text: c.text, known: c.known, files: c.files, author: c.author, time: c.time }));
     // the time spent on it, stretch by stretch, the newest first
     const stretches = await stretchesOf(q, k, [row.id]);
     const trackers = new Map((await mench.entities(q, { id: [...new Set(stretches.map(x => N(x.creator)))] }, `id, handle, name, coalesce(cover, '') AS cover`))

@@ -87,7 +87,7 @@ body.folded, body.sheets { --rail: 76px; }
 .intent { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .intent:hover { background: var(--soft); }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.text p { margin: 0 0 2px; }
+.text p { margin: 0 0 2px; } .text p:empty { height: .5em; margin: 0; }      /* a line left empty begins a paragraph */
 .text .t { font-weight: 500; }
 .text a.tag, .text a.at { font-weight: 500; }
 .text a.at, .text a.tag { color: var(--blue); -webkit-touch-callout: none; }      /* a reference reads exactly as it is written, mark and sign included; held on a phone, it opens its card (glance.js) */
@@ -131,6 +131,14 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .text a:hover { text-decoration: underline; }
 .text a.web { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }      /* an address of the web, which opens in a new tab */
 .text code { font: 400 .9em var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 5px; }
+/* Markdown in the words of an intent (page/markdown.js): headings, lists, boxes, quotes, a line across, code and tables. A table or a line of code that is wider than the page moves by itself */
+.mkh { margin: 12px 0 4px; font: 700 1em/1.3 var(--head); } .mkh.top { font-size: 1.12em; } .now .mkh { font-size: .92em; } .now .mkh.top { font-size: 1em; } .mkh:first-child, p:empty + .mkh { margin-top: 0; }
+.mkl { margin: 2px 0; padding-inline-start: 1.7em; } .mkl .mkl { margin: 0; } .mkl li { padding: 1px 0; } .mkl li::marker { color: color-mix(in srgb, currentColor 62%, transparent); font-variant-numeric: tabular-nums; } ul.mkl { list-style: disc; } .mkl ul.mkl { list-style: circle; } .mkl .mkl ul.mkl { list-style: square; }
+.mkl li.box { position: relative; list-style: none; } .mkbox { position: absolute; inset-inline-start: -1.6em; top: .28em; display: grid; place-items: center; width: 1.05em; height: 1.05em; border: 1.5px solid color-mix(in srgb, currentColor 62%, transparent); border-radius: 4px; } .mkbox :is(svg, i) { width: .7em; height: .7em; font-size: .7em; }
+.mkq { margin: 4px 0; padding: 1px 0 1px 12px; border-inline-start: 3px solid var(--line); color: var(--muted); }
+.mkr { margin: 12px 0; border: 0; border-top: 1px solid var(--line); }
+.mkcode { margin: 6px 0; padding: 10px 12px; overflow-x: auto; white-space: pre; background: var(--soft); border-radius: 10px; font: 400 .86em/1.5 var(--mono); } .mkcode code, .text .mkcode code { padding: 0; background: none; font: inherit; }
+.mktable { margin: 6px 0; overflow-x: auto; } .mktable table { border-collapse: collapse; font-size: .95em; white-space: normal; } .mktable :is(th, td) { padding: 6px 10px; border: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: normal; } .mktable th { background: var(--soft); font-weight: 600; } .mktable .mid { text-align: center; } .mktable .end { text-align: end; }
 .media { margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--soft); }
 .media img, .media video, .media svg { display: block; width: 100%; max-height: 520px; object-fit: cover; }
 .empty { padding: 42px 24px; text-align: center; color: var(--muted); }

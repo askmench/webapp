@@ -49,8 +49,8 @@
   });
   // An intent's title as it is shown: its references drawn as they are in its words. `loads`: with the link that loads an app it names
   const titleOf = (p, loads) => { if (!p.title && MEDIA.test(String(p.text || '').split('\n')[0].trim())) return '';      // it begins with a picture, which stands where a title would
-    const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? refsOf(p.known) : null, loads ? p.hashtag : '') : esc(t); };
-  // Where a long intent is cut for its preview: never inside a reference to an entity or an intent, nor inside an address. The cut moves
+    const t = p.title || '#' + p.hashtag; return p.title ? markWords(markless(p.head || t), x => refsIn(x, p.known ? refsOf(p.known) : null, loads ? p.hashtag : '')) : esc(t); };
+  // Where a long intent is cut for its preview: never inside a reference to an entity or an intent, nor inside an address or what a pair of marks stands around. The cut moves
   // to just before the reference, or just after it when before would leave too little, and then back to the end of a line or a
   // word where one is near. { text, cut }: the words shown and whether any were left out.
   function shortOf(text, most) {
@@ -60,12 +60,13 @@
     const spans = [];
     for (const m of t.matchAll(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) spans.push([m.index + m[1].length, m.index + m[0].length]);
     for (const m of t.matchAll(/https?:\/\/\S+/g)) spans.push([m.index, m.index + m[0].length]);
+    for (const m of t.matchAll(MARK_WHOLE)) spans.push([m.index, m.index + m[0].length]);
     for (const [from, to] of spans) if (at > from && at < to) { at = from >= most * 0.6 ? from : to; break; }
     if (at >= t.length) return { text: t, cut: false };
     const line = t.lastIndexOf('\n', at), space = Math.max(t.lastIndexOf(' ', at), t.lastIndexOf('\t', at));
     if (line > at * 0.75) at = line; else if (space > at * 0.85) at = space;      // end on a line or a word, where one is near
     for (const [from, to] of spans) if (at > from && at < to) at = from;          // (never back inside one)
-    return { text: t.slice(0, at).trimEnd() + '…', cut: true };
+    const says = t.slice(0, at).trimEnd() + '…'; return { text: says + ((says.match(/^[ \t]*(?:```|~~~)/gm) || []).length % 2 ? '\n```' : ''), cut: true };      // (a block of code that is cut ends there)
   }
   /* The words of an intent as a page shows them: whole, or a preview cut cleanly with Show more under it, which puts the whole of
      it in place of the preview without going into the intent. The intents inside it stand where its words name them; a line that
@@ -205,36 +206,40 @@
   // A line that gives a field its value says it as a person does (page/fieldvalues.js); edits: the hashtag of the intent, where its reader may change it there.
   function rich(text, known, files, minimal, drop, E, at, shown, edits) {    // known: the references Mench resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
     const real = known ? refsOf(known) : null, nths = new Map(), byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
-    let group = [], firstIn = -1, lastIn = -1;
+    let group = [], firstIn = -1, lastIn = -1, open = null;      // open: the Markdown that goes on from line to line: { is: 'item' | 'quote', its: the entries of a list, the lines of a quote }
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
-    const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
+    const shut = () => { if (open) { out.push(open.is === 'item' ? markList(open.its) : '<blockquote class="mkq">' + open.its.join('') + '</blockquote>'); open = null; } };
+    const flush = () => { shut(); if (group.length) { out.push(mediaBlock(group)); group = []; } };
     const rows = String(text || '').split('\n'); if (edits && real) turnedIn(edits, rows, real);
+    const few = minimal === 'chat', blocks = markBlocks(rows, few), words = s => markWords(s, x => webIn(refsIn(x, real, minimal ? '' : at)));
     for (const [row, line] of rows.entries()) {
+      const b = blocks.get(row); if (b) { if (b.from === row) { flush(); const its = rows.slice(b.from, b.to + 1); out.push(b.is === 'code' ? markCode(its) : markTable(its, words)); } continue; }
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
       if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on Mench
-      if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the entity that stands for it
-      if (MEDIA.test(t)) { if (picOurs(t)) group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); else { flush(); out.push(picWaits(t)); } continue; }      // (a picture kept elsewhere waits for a press)
+      if (f && f.handle && !placed.has(f.handle)) { shut(); placed.add(f.handle); group.push(few ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the entity that stands for it
+      if (MEDIA.test(t)) { if (picOurs(t)) { shut(); group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); } else { flush(); out.push(picWaits(t)); } continue; }      // (a picture kept elsewhere waits for a press)
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
       if (drop && drop.has(t.toLowerCase())) { if (drop.list && t.toLowerCase() === drop.at) { flush(); out.push(drop.list); drop.list = ''; } continue; }     // shown otherwise: a quoted intent beneath the words, a poll's options as the poll, what it names as a list
       // a home page leaves out every line that is only references, with no words of its own around them
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
-      flush();
+      const k = t ? markOf(line, few) : null, on = open && (k ? k.is === open.is : open.is === 'item' && t && /^[ \t]{2,}/.test(line)); if (!on) flush();      // on: one more entry, one more line of the quote, or a line that stands in under its entry
       if (E && !minimal && E.how === 'steps' && /^#[A-Za-z0-9]/.test(t)) { if (firstIn < 0) { firstIn = out.length; out.push(embSteps(E)); } continue; }      // (a plain # that begins a line leads on to a step)
       if (E && !minimal && E.p.more && embAlone(t, E) && !E.map.has(embName(t))) continue;
       const fm = real && /^@([A-Za-z0-9]{1,80})(?:[ \t]+(\S.*))?$/.exec(t), F = fm && fieldOf(real, fm[1]);
       if (F) { const k = low(fm[1]), nth = nths.get(k) || 0; nths.set(k, nth + 1); const said = fieldLine(refsIn('@' + esc(fm[1]), real), F, fm[1], fm[2] || '', nth, edits, row); if (said) { out.push(said); continue; } }
-      const drawn = webIn(refsIn(esc(line), real, minimal ? '' : at));
-      const inside = E && !minimal ? embedsIn(line, real, E, embedded) : [];
-      if (inside.length) {                                 // the intents it references, each under it; a line that is one of them alone is that intent's top line
-        const alone = inside.length === 1 && new RegExp('^#' + inside[0].hashtag + '(?![A-Za-z0-9])', 'i').test(t);
-        if (!alone) out.push('<p>' + drawn + '</p>');
-        if (firstIn < 0) firstIn = out.length;
-        for (const e of inside) out.push(embedBlock(e, alone ? drawn : '', E));
-        lastIn = out.length;
+      const says = k ? k.says : line, drawn = words(on && !k ? t : says);
+      const inside = E && !minimal ? embedsIn(says, real, E, embedded) : [];      // the intents it references, each under it; a line that is one of them alone is that intent's top line
+      const alone = inside.length === 1 && new RegExp('^#' + inside[0].hashtag + '(?![A-Za-z0-9])', 'i').test(says.trim()), under = inside.map(e => embedBlock(e, alone ? drawn : '', E));
+      if (k && k.is === 'item' || on && !k) {
+        if (inside.length) { if (firstIn < 0) firstIn = out.length; lastIn = out.length + 1; }
+        const html = (alone ? '' : drawn) + under.join(''); if (!open) open = { is: 'item', its: [] }; if (k) open.its.push({ ...k, html }); else open.its[open.its.length - 1].html += (alone ? '' : '<br>') + html;
         continue;
       }
-      out.push('<p>' + drawn + '</p>');
+      const line1 = k && k.is === 'rule' ? '<hr class="mkr">' : alone ? '' : k && k.is === 'head' ? markHead(k.deep, drawn) : '<p>' + drawn + '</p>';
+      if (k && k.is === 'quote') { if (!open) open = { is: 'quote', its: [] }; open.its.push(line1 + under.join('')); continue; }
+      if (line1) out.push(line1);
+      if (inside.length) { if (firstIn < 0) firstIn = out.length; out.push(...under); lastIn = out.length; }
     }
     flush();
     if (minimal === 'home') while (out.length && /^<p>\s*<\/p>$/.test(out[out.length - 1])) out.pop();      // and no empty lines left after them
