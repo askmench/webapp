@@ -37,7 +37,7 @@
    linktypes.test.js). A field whose value is private stands under @PrivateValues, and under @SaysOfTwo where its number is a second entity.
 
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
-   for members alone. One with a view is offered to every left menu by that; under a kind of @AppKinds it is found there where the window lists them. */
+   for members alone. One with a view, an interface to whoever reads, is offered to every left menu by that; under a kind of @AppKinds it is found there where the window lists them. */
 const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
@@ -88,16 +88,30 @@ module.exports = {
   /** @type {any[]} */ changes: [
     { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' },
     { intent: 'KnowEveryGuestAndOwner', was: 'and to whoever wrote them down.', now: 'and to whoever wrote them down.\n- {Leads} holds whoever you would like as a teammate, {a home owner} or {a guest} next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The {spaces} you keep them to read them, and nobody else.' },
-    // the kind of person People calls Users again: every text that names it says it by its entity (@TeamUsers), and so do these
-    { handle: 'People', was: 'your teammates, homeowners', now: 'your {teammates}, homeowners' },
-    { handle: 'MessagesAssignTo', was: 'The teammate a conversation', now: 'The {teammate} {a conversation}' },
-    { handle: 'PersonSectionsTheirAccount', was: 'What a teammate logs in with', now: 'What {a teammate} logs in with' },
-    { handle: 'MayAddTeammates', was: 'Add Teammates', now: 'Add {Teammates}', to: 'MayAddUsers' },
-    { intent: 'KnowEveryGuestAndOwner', was: '- It opens on Teammates.', now: '- It opens on {Teammates}.' },
-    { intent: 'KnowEveryGuestAndOwner', was: '- New teammate, over Teammates, gives', now: '- New {teammate}, over {Teammates}, gives' },
-    { intent: 'KnowEveryGuestAndOwner', was: '- Open a teammate to see', now: '- Open {a teammate} to see' },
-    { intent: 'PutPeopleAndWorkTogether', was: 'is added with New teammate:', now: 'is added with New {teammate}:' },
-    { intent: 'PutPeopleAndWorkTogether', was: 'the right to add teammates.', now: 'the right to add {teammates}.' }
+    // the apps that show or change something on Mench are called Interfaces: what names them says it by their entity (born @AppViews)
+    { handle: 'ActiveApps', was: 'every view you opened', now: 'every {view} you opened' },
+    { handle: 'Agents', was: 'the connectors, the views and the skills', now: 'the {connectors}, the {views} and the {skills}' },
+    { handle: 'apps', was: 'every view it shows', now: 'every {view} it shows' },
+    { handle: 'CountApps', was: 'every view you opened lately', now: 'every {view} you opened lately' },
+    { handle: 'DaysAViewIsInUse', was: 'Days a View Counts as in Use', now: 'Days {a View} Counts as in Use', to: 'DaysAnInterfaceIsInUse' },
+    { handle: 'DaysAViewIsInUse', was: 'last opened a view or asked an agent', now: 'last opened {a view} or asked {an agent}' },
+    { handle: 'EntityDiscoveryDropdown', was: 'on a view listed', now: 'on {a view} listed' },
+    { handle: 'IntentDiscoveryDropdown', was: 'on a view listed', now: 'on {a view} listed' },
+    { handle: 'AppFacts', was: 'a connector or a view says of it', now: '{a connector} or {a view} says of it' },
+    { handle: 'AppFactsFunctions', was: 'show a view, or both', now: 'show {a view}, or both' },
+    { handle: 'AppIndustries', was: 'its connectors, its views, its agents', now: 'its {connectors}, its {views}, its {agents}' },
+    { handle: 'LeftMenu', was: 'An app needs a view, something to open', now: '{An app} needs {a view}, something to open' },
+    { handle: 'AppsTabs', was: 'the connectors, the views, the agents', now: 'the {connectors}, the {views}, the {agents}' },
+    { intent: 'LookUpTheWordsMenchUses', was: 'A connector and a view are', now: '{A connector} and {a view} are' },
+    { intent: 'LookUpTheWordsMenchUses', was: 'View: a page or a window that shows', now: '{View}: a page or a window that shows' },
+    { intent: 'OpenTheAppsYouNeed', was: '- A view shows or changes something', now: '- {A view} shows or changes something' },
+    { intent: 'OpenTheAppsYouNeed', was: 'the views and the skills its page names', now: 'the {views} and the {skills} its page names' },
+    { intent: 'OpenTheAppsYouNeed', was: 'These views are open to you here', now: 'These {views} are open to you here' },
+    { intent: 'ChooseYourMenu', was: 'an app needs a view, something to open', now: '{an app} needs {a view}, something to open' },
+    { intent: 'PinOnlyAppsWithAView', was: 'Pin only apps with a view to a left menu', now: 'Pin only {apps} with {a view} to {a left menu}', to: 'PinOnlyAppsWithAnInterface' },
+    { intent: 'PinOnlyAppsWithAView', was: 'a connector, a view, a skill, a loop. A view is something to open', now: '{a connector}, {a view}, {a skill}, {a loop}. {A view} is something to open' },
+    { intent: 'MakeAnAppWithoutCode', was: 'choose its tab Views and press', now: 'choose its tab {Views} and press' },
+    { intent: 'AddAnAppToMench', was: 'Only an app with a view, a page of its own', now: 'Only {an app} with {a view}, a page of its own' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],

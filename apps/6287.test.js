@@ -42,6 +42,7 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
   });
   await test('a tab that is there only while it holds something is told by the word this code has for it, where it is no app', async () => {
     const a = world({ appviews: ['tabswhilethereareany'], unassign: ['tabswhilethereareany'] }); await a.lookApps(); assert.deepStrictEqual(a.tabsNow().any, ['views', 'unassign']);
+    const c = world({ appviews: ['peopletabs'] }, { olds: [['appviews', 52], ['panes', 52]] }); await c.lookApps(); assert.deepStrictEqual(c.tabsNow().were, { appviews: 'views', panes: 'views' }, 'and so is each handle it had before, the one it was born with too');
     // (no word of this code's own is looked for as if it were an entity: Test Cases would miss it, and nobody could take it as a handle)
     const sought = []; const b = store({ APPS_HOME: 6287, EMAIL: 1, PHONE: 2, ai: { apps: async () => [] }, q: async (sql, args) => { if (/split_part\(c\.value/.test(sql) && Array.isArray(args[0])) sought.push(...args[0].map(String)); return answers({ appviews: ['operationstabs'] })(sql, args); } }); born.forget(); await b.lookApps(); assert.ok(sought.includes('@operationstabs') && !sought.includes('@views'), sought.join(' '));
   });
