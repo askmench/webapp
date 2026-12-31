@@ -6,7 +6,7 @@
     // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
     const powered = SITE.home ? '' : '<p class="powered">' + Hx('SayPoweredByMenchComOpenSource87l9', "Powered by {}mench.com{} · {}open source{}", '<a href="https://mench.com" target="_blank" rel="noopener">', '</a>', '<a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">', '</a>') + '</p>';
     document.title = W('login') + ' | ' + SITE.name;
-    if (ME && onward()) { const next = onward(); if (passing(next)) { location.replace(next); return appHead('login') + empty(Tx('SayOneMoment', "One moment"), Tx('SayTakingYouOn3kds', "Taking you on.")); } history.replaceState(null, '', next); render(); return ''; }      // already signed in, and on the way somewhere
+    if (ME && onward()) { const next = onward(); history.replaceState(null, '', next); render(); return ''; }      // already signed in, and on the way somewhere
     if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + (doName('leaveEverywhere') ? '<br><br><button type="button" class="linkish" data-leaveall>' + Hx('SaySignOutOnEveryDevice', "Sign out on every device") + '</button>' : '') + '</div>' + powered;
     // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
     // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as Mench names them.

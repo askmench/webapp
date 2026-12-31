@@ -1,7 +1,7 @@
 // App 44403 on mench.com: New (@New, born @NewIdea). What Mench is, in full: https://mench.com/about
 // A draft before it is published: the things and the hashtag an AI model of its writer reads in it, and what an answer to it would be made of, counted (apps/7724804.js).
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { made } = require('../memory');
 const Sx = require('../say');
 const often = require('../often'), { BORN, idsOf } = require('../born'), harness = require('./5705434'), guardRules = require('./5706500'), ranking = require('./5710276'), replying = require('./3467924.replies'), { ASKING } = replying;
 const commands = require('./7661794'), talks = require('./7723776.conversation'), givenTo = require('../given'), route = require('./5705432'), { sized } = require('./5706584'), { has, LATEST, EACH, ALLOWS } = require('./3467924.makers');
