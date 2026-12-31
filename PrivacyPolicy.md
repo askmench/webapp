@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on December 30, 2026.
+Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on December 31, 2026.
 This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.
 In short:
 - You choose what goes on Mench and who can read it.
@@ -17,6 +17,7 @@ We say so on Mench before a change that matters takes effect.
 - What you publish: your intents, entities and files, the links between them, and when each was made.
 - What you do on Mench: the entities and intents you open while signed in, and what you like, save and follow. Whom you follow is public. The writer of an intent sees who opened, liked or saved it. People who follow you may see that you liked or saved an intent, as the reason it is shown to them.
 - What a service you connect brings in: for a booking system, its listings, reservations, guests and messages. Whoever connected it decides who sees them.
+- What you send a company through one of its pages here (Join our team, What would my home earn?, Direct guest list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. They can remove it, and so can we if you ask.
 - Keys to services you connect: shown to nobody.
 All of this is kept as a list of interactions that only grows. You can change or remove what you published, and it stops showing. What it said stays in that history, where our administrators can read it, until you have yourself erased.
 We use cookies only to keep you signed in.
