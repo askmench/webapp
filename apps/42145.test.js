@@ -42,3 +42,21 @@ console.log((good.length + bad.length) + ' profile checks passed');
   assert.deepStrictEqual(lines, ['@WebsiteSettings for @interactiondomain: @DefaultLeftMenu (DataMenuApps)']);
   console.log('the survey counts the Default Left Menu as shown');
 })().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });
+
+// A choice of all that stands on a list, which the type of the field names (@Currency of a reservation): it offers what is on the list, and of a thing a connection keeps what its app says, to whoever reads the connection
+(async () => {
+  const INCLUDE = 4230, KIND = 800, PROFILE = 42775, FIELD = 900, SINGLE = 33331, LIST = 700; let asked = null;
+  const run = async (sql, args) => {
+    if (/SELECT DISTINCT ON \(d\.entity_out\)/.test(sql)) return [{ id: KIND, handle: 'Reservations', name: 'Reservations' }];
+    if (/SELECT p\.entity_in AS id, p\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: KIND, type: INCLUDE, handle: 'Booking', name: 'Booking', cover: '', bio: '', num: 1, place: 1 }];
+    if (/SELECT l\.entity_in AS profile, l\.entity_out AS id/.test(sql)) return [{ profile: PROFILE, id: FIELD, handle: 'PMSCurrency', name: 'Currency', cover: '', bio: '' }];
+    if (/SELECT l\.entity_out AS field, l\.entity_in AS type/.test(sql)) return [{ field: FIELD, type: SINGLE, value: '@' + LIST, handle: 'DataSingleChoice', name: 'Single Choice' }];
+    if (/SELECT l\.entity_out AS id FROM mench\.active_links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [{ id: SINGLE }];
+    if (/SELECT o\.entity_in AS field/.test(sql)) { asked = args[0]; return [[1, 'CanadianDollars', []], [2, 'USDollars', [55]]].map(([id, handle, links]) => ({ field: LIST, id, handle, name: handle, cover: '', bio: '', power: false, links })); }
+    return [];
+  };
+  const of = async kept => { const P = require('./42145.js')({ q: async () => [], pub: { Say }, under: async () => [], open: kept && (async () => ({ values: new Map(), hidden: new Set(), kept })) }), f = P.shown(await P.of(run, { id: 1, admin: true }, { id: 500 }, { id: 3 })).profiles[0].fields[0]; return [f.kind, f.hint, f.options.map(o => o.handle + (o.on ? ' chosen' : ''))]; };
+  assert.deepStrictEqual(await of(null), ['choice', '', ['CanadianDollars', 'USDollars chosen']]); assert.deepStrictEqual(asked, [LIST], 'what it offers was not asked of the list');
+  assert.deepStrictEqual(await of({ born: 'Reservations', by: [{ handle: 'Guesty', name: 'Guesty', pms: 'Guesty' }] }), ['choice', '', ['USDollars chosen']]); assert.deepStrictEqual((await of({ born: 'Reservations', by: [] }))[2], [], 'told to somebody who does not read the connection');
+  console.log('4 checks of a choice from a list passed');
+})().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });

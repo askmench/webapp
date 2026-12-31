@@ -368,8 +368,8 @@
 "PMSPostalCode": "text",
 "PMSCountry": "text",
 "PMSTimezone": "text",
-"PMSLanguage": "text",
-"PMSCurrency": "text",
+"PMSLanguage": "many",
+"PMSCurrency": "one",
 "PMSTags": "text",
 "PMSNotes": "text",
 "PMSActive": "text",
@@ -600,5 +600,9 @@
 "OccupancyAdjusted": "text",
 "PMSPricingTags": "text",
 "PMSPricingHidden": "text"
+},
+"lists": {
+"PMSCurrency": 8453201,
+"PMSLanguage": 3287
 }
 }

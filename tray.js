@@ -114,6 +114,8 @@ module.exports = {
     { handle: 'AllOfThem', name: 'All of Them', cover: 'far fa-list-check', under: [['WhatLinksSay', 52]], bio: 'What a type of link asks for, of those that decide who may read {an intent}, when it goes by everything it names: with @IncludesAll {an intent} opens to who is in every {entity} it names so, and with @ExcludesAll it stays closed to who is in every one. A type that does not say this asks for one of them.' }
   ],
   /** @type {any[][]} */ links: [
+    // what a reservation is paid in and what a guest speaks are chosen from the lists there are of both (apps/3900164.named.js)
+    [ID.DATA_SINGLE, 'PMSCurrency', null, '@@Currencies'], [ID.DATA_MULTI, 'PMSLanguage', null, '@@Languages'],
     // the filters of Messages, in their order, and the channels a conversation can come by
     ['MessagesFilters', 'MessagesStatus', 1], ['MessagesFilters', 'Workspaces', 2], ['MessagesFilters', 'MessagesByConnection', 3], ['MessagesFilters', 'MessagesShow', 6], ['MessagesFilters', 'MessagesByProperty', 7], ['MessagesFilters', 'MessagesByKind', 8],
     ['MessagesFilters', 'MessagesAssignTo', 9], ['MessagesFilters', 'MessagesDates', 10], ['MessagesFilters', 'MessagesGroupBy', 11],
@@ -133,6 +135,7 @@ module.exports = {
   // the feed shows what somebody has to say: an update is read on the page of the app it changed
   /** @type {any[][]} */ blocked: [['feed', 'SiteUpdates']],
   /** @type {any[][]} */ apart: [
+    [ID.DATA_TEXT, 'PMSCurrency'], [ID.DATA_TEXT, 'PMSLanguage'],
     // a view is an intent now, and is read by whom it is for; for how many days a guest waits is said by the rule #CallAGuestPendingUntilTheyAreAnswered
     ['PrivateValues', 'MessagesViews'], ['IntentLimits', 'DaysAGuestWaits']
   ],
@@ -164,6 +167,8 @@ module.exports = {
     { intent: 'TellALanguageByItsSmallWords', by: '', was: 'by its small words, so it is found by whoever reads that language', now: 'by its letters and its small words, so it is found by whoever reads that language' },
     { intent: 'TellWhoKeepsTheDNSOfADomain', by: '', was: 'DNS is kept by @DomainProvidersDigitalOcean: ... digitalocean com', now: "DNS is kept by @DomainProvidersDigitalOcean: ... digitalocean com\nin front of a site stands @DomainProvidersCloudflare: 173.245.48.0/20, 103.21.244.0/22, 103.22.200.0/22, 103.31.4.0/22, 141.101.64.0/18, 108.162.192.0/18, 190.93.240.0/20, 188.114.96.0/20, 197.234.240.0/22, 198.41.128.0/17, 162.158.0.0/15, 104.16.0.0/13, 104.24.0.0/14, 172.64.0.0/13, 131.0.72.0/22" },
     { intent: 'TellWhoKeepsTheDNSOfADomain', by: '', was: 'and add a line for it here.', now: "and add a line for it here.\n\nA line that begins with \"in front of a site stands\" has the addresses such a company answers with while it stands in front of a site of its customers. Cloudflare says its own at cloudflare.com/ips-v4." },
+    { handle: 'PMSCurrency', was: 'The currency amounts are in, as a three-letter code.', now: 'The currency amounts are in: one of @Currencies.' },
+    { handle: 'PMSLanguage', was: 'The language a person prefers, or a text is written in.', now: 'What a person speaks, or the language a text is written in: some of @Languages.' },
     // what is named after another is not renamed with it (apps/31912.refnames.js), and this list said so still
     { intent: 'ChangeTheSiteOnMench', was: '@NamedAfter what takes its name from another entity, as New Entity does from Entities. Rename Entities, and New Entity is shown to you in the new words\n', now: '' },
     // a message becomes a task in one press (apps/3897375.said.js)

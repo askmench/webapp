@@ -110,21 +110,22 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         continue;
       }
       if (!choice && !KNOWN.has(type)) continue;                 // a data type this code does not know how to ask for yet (survey() names them at the start)
+      const from = choice ? N((/^@(\d+)$/.exec(String(t.value || '').trim()) || [])[1]) : 0;      // a choice of all that stands on a list, which its type names (@Currency, of what a connection brings in: apps/3900164.named.js)
       const input = /^(text|number|url|email|tel|date|time|datetime-local|month|color)$/.test(html.get(type) || '') ? html.get(type)
         : type === TYPE.decimal || type === TYPE.percent ? 'number' : type === TYPE.url ? 'url' : type === TYPE.email ? 'email' : type === TYPE.phone ? 'tel' : type === TYPE.date ? 'date' : 'text';
-      ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: choice ? 'choice' : type === TYPE.flag ? 'flag' : 'value', multi: type === MULTI, input,
-        hint: first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !may(me, 'MayChangeEntities')) || secret(f), kept: secret(f), options: [], values: [], on: false });
+      ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: choice ? 'choice' : type === TYPE.flag ? 'flag' : 'value', multi: type === MULTI, input, from,
+        hint: choice ? '' : first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !may(me, 'MayChangeEntities')) || secret(f), kept: secret(f), options: [], values: [], on: false });
     }
-    // what a choice offers: the entities under the field, in its order. An option placed under a superpower is offered to administrators only
-    const choices = ready.filter(f => f.kind === 'choice').map(f => f.id);
+    // what a choice offers: the entities under the field, or on the list it chooses from, in the order they have there, and the ones chosen wherever they stand. An option placed under a superpower is offered to administrators only
+    const choices = [...new Set(ready.filter(f => f.kind === 'choice').map(f => f.from || f.id))];
     if (choices.length) {
       const opts = await run(`SELECT o.entity_in AS field, x.id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio,
           EXISTS (SELECT 1 FROM mench.active_links s JOIN mench.active_links g ON g.entity_in = $3 AND g.entity_out = s.entity_in AND ${LIVE('g')} WHERE s.entity_out = x.id AND s.entity_type = ANY($2) AND ${LIVE('s')}) AS power,
           ARRAY(SELECT a.id FROM mench.active_links a WHERE a.entity_in = x.id AND a.entity_out = $4 AND a.entity_type = ANY($2) AND ${LIVE('a')}) AS links
         FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${listOrder.UNDER('o')}) AS place FROM mench.active_links o WHERE o.entity_in = ANY($1::bigint[]) AND o.entity_type = ANY($2) AND ${LIVE('o')}) o
-        JOIN mench.active_entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
+        JOIN mench.active_entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} OR EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = o.entity_out AND a.entity_out = $4 AND a.entity_type = ANY($2) AND ${LIVE('a')}) ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
       for (const f of ready) if (f.kind === 'choice') { const had = new Set();
-        f.options = opts.filter(o => N(o.field) === f.id && (!o.power || mayAll(me)) && !had.has(N(o.id)) && had.add(N(o.id)))
+        f.options = opts.filter(o => N(o.field) === (f.from || f.id) && (!o.power || mayAll(me)) && !had.has(N(o.id)) && had.add(N(o.id)))
           .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, links: o.links.map(String) })); }
     }
     // what the others hold: the value on each link that places this entity under the field
@@ -152,6 +153,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       const k = fromPms.kept, writes = new Set((k.writes || []).map(N)), pend = k.pending || new Map(), short = v => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t ? (t.length > 90 ? t.slice(0, 90) + '…' : t) : 'nothing'; };
       for (const f of ready) {
         f.locked = !(f.kind === 'value' && writes.has(f.id) && !f.kept);
+        if (f.from) f.options = k.by.length ? f.options.filter(o => o.on) : [];      // of a whole list, what its app says, and that to whoever reads the connection
         if (f.locked) continue;
         const cur = f.values.find(v => v.by === k.conn) || null, p = pend.get(f.id);
         f.pms = true; f.held = cur ? cur.value : '';
