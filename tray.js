@@ -176,7 +176,8 @@ module.exports = {
   ],
   /** @type {any[][]} */ merged: [
   ],
-  /** @type {any[][]} */ his: [],
+  // Genie answers whoever asks it with this connection of his (apps/7694826.js)
+  /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
     // what a guest broke is claimed from them (apps/7691979.follows.js)
@@ -329,6 +330,11 @@ module.exports = {
     { intent: 'WalkThroughATreeStepByStep', was: 'or /slide/ before its hashtag, and its link opens on the first step.', now: 'or /slide/ before its hashtag, and its link opens on the first step.\n- A link can fill in what it knows. Put the handle of a home after a form of an app, as in /slide/ReportAnIssue/@TheHome, and nobody is asked which home it is. Put ?TheStep=an answer behind that, with the hashtag of a step, and that step is answered too, until you change it.' },
     { intent: 'OpenAnIntentAsAForm', was: 'Forms lists every one you may fill in.', now: 'Forms lists every one you may fill in.\n- The link of a form says what it is about: /slide/, its hashtag, and the handle of a home behind that, as in /slide/ReportAnIssue/@TheHome. The home is filled in. Put the handle of a {reservation} behind the home, and it is about that stay.\n- {A form} of an app is for {members}, save one whose first {intent} says @NoLoginNeeded, with {a space} behind it. Then whoever has the link of a home of that {space} sends it with no account, photos too. It says under it that it came so, and names the stay that was on.' },
     { intent: 'HaveWhatIsBrokenInAHomeFixed', was: 'and is found among those that are done.', now: 'and is found among those that are done.\n- A home has a link of its own for this, to put into its check-in and cleaning instructions: /slide/ReportAnIssue/ with the handle of the home behind it. Whoever opens it has the home filled in and needs no account, {a guest} or a cleaner. What they send is a report like any other, and names the stay that was on.' },
+    // an agent that was given an AI model answers whoever asks it, and whoever made one may pay for it (apps/7694826.js)
+    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'Whoever shares it pays for it, and can read what you asked and what it said.', now: 'Whoever shares it pays for it, and can read what you asked and what it said.\n- Some {agents} need no {AI model} of yours at all, since somebody else pays for what they answer. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose {a model} of your own for one, and nobody else pays or reads.' },
+    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'until you offer it again.', now: 'until you offer it again.\n- With the {superpower} @SuperpowerOfAgentFunding you can give it {an AI model} of yours on its page, and whoever asks it needs none of their own. You pay, up to the amount you set for 30 days. You can read what they ask, and see how much it answered.' },
+    { intent: 'PayOnlyForTheAIYouUse', was: 'and you pay its maker.', now: 'and you pay its maker. Some {agents} need none, since somebody else pays for what they answer.' },
+    { intent: 'PrivacyWhoElseSeesIt', was: 'Where somebody shares their AI model with a project of yours, what you ask it goes to its maker too, and whoever shares it can read what you asked and what it answered.', now: 'Where somebody else pays for the {AI model} that answers you, such as the maker of {an agent} or whoever shares theirs with {a space} of yours, what you ask goes to the maker of that model too, and whoever pays can read what you asked and what it answered.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
