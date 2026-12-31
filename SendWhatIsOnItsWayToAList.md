@@ -4,4 +4,4 @@ The intents on their way to a list go a stretch further: first a hundred emails,
 
 - @Loops 60
 
-#SendWhatIsOnItsWayToAList @JobSendToLists
+#SendWhatIsOnItsWayToAList @JobSendToLists @Messages

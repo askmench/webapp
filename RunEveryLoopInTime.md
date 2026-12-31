@@ -4,4 +4,4 @@ The server looks whether a loop's minute has come, and runs each loop that is ow
 
 - @Loops 20
 
-#RunEveryLoopInTime @JobLoops
+#RunEveryLoopInTime @JobLoops @BackgroundView

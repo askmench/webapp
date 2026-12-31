@@ -4,4 +4,4 @@ The server asks each AI service whether a batch a member sent it has come back, 
 
 - @Loops 60
 
-#WriteWhatABatchBringsBack @JobAIBatches
+#WriteWhatABatchBringsBack @JobAIBatches @BackgroundView

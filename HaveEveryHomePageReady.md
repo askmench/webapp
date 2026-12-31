@@ -4,4 +4,4 @@ Each server makes again the home pages read in the last hour whose content chang
 
 - @Loops 4
 
-#HaveEveryHomePageReady @JobHomePages
+#HaveEveryHomePageReady @JobHomePages @Home

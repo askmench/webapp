@@ -4,4 +4,4 @@ The server reads how many US dollars one of each currency under @ExchangeRates i
 
 - @Loops 10800
 
-#ReadWhatEachCurrencyIsWorth @JobExchangeRates
+#ReadWhatEachCurrencyIsWorth @JobExchangeRates @MonthlyReport @Arbitrage @Financials

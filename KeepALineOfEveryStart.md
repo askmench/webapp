@@ -4,4 +4,4 @@ Each time a server starts: which code it runs and how long its start took. A new
 
 - @Loops 0
 
-#KeepALineOfEveryStart @JobServerStart
+#KeepALineOfEveryStart @JobServerStart @BackgroundView @Render

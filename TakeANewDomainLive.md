@@ -4,4 +4,4 @@ The server looks at the DNS of each domain that is on its way to Mench, takes it
 
 - @Loops 60
 
-#TakeANewDomainLive @JobDomains
+#TakeANewDomainLive @JobDomains @Render @Domains

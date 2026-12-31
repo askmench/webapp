@@ -4,4 +4,4 @@ A task that is given to a project and to nobody in it waits for whoever takes it
 
 - @Loops 300
 
-#TellAProjectWhatNobodyTook @JobFreeTasks
+#TellAProjectWhatNobodyTook @JobFreeTasks @tasks @AtWork

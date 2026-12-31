@@ -4,4 +4,4 @@ Many apps have an MCP server of their own, and @AppServers says where each is. W
 
 - @Loops 900
 
-#AskEachAppHowItLetsYouIn @JobAppServers
+#AskEachAppHowItLetsYouIn @JobAppServers @Connectors

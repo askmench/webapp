@@ -4,4 +4,4 @@ What the site finds things by is made again once a month in the small hours, one
 
 - @Loops 3600
 
-#KeepTheDatabaseQuick @JobTidyIndexes
+#KeepTheDatabaseQuick @JobTidyIndexes @BackgroundView

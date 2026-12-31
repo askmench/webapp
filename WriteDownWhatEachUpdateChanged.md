@@ -4,4 +4,4 @@ Each update of the site says of itself what it changed. The minute the site runs
 
 - @Loops 60
 
-#WriteDownWhatEachUpdateChanged @JobSiteUpdates
+#WriteDownWhatEachUpdateChanged @JobSiteUpdates @GitHub

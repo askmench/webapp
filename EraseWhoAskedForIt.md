@@ -4,4 +4,4 @@ Once the day of somebody who asked to be erased has come, what they are and wrot
 
 - @Loops 3600
 
-#EraseWhoAskedForIt @JobErase
+#EraseWhoAskedForIt @JobErase @MyData

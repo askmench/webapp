@@ -4,4 +4,4 @@ Each server reads from Mench which connection keeps the site's photos and videos
 
 - @Loops 60
 
-#KeepPhotosWhereMenchSays @JobFileStore
+#KeepPhotosWhereMenchSays @JobFileStore @Drive @AWS

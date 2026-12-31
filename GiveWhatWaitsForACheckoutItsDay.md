@@ -4,4 +4,4 @@ Supplies and repairs can be asked for at the next checkout of a home, also while
 
 - @Loops 900
 
-#GiveWhatWaitsForACheckoutItsDay @JobNextCheckouts
+#GiveWhatWaitsForACheckoutItsDay @JobNextCheckouts @Reservations @tasks @TaskMapper

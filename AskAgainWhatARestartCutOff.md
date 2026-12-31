@@ -5,4 +5,4 @@ An answer that is cut off a second time is not asked a third time: it is noted a
 
 - @Loops 30
 
-#AskAgainWhatARestartCutOff @JobAnswersAgain
+#AskAgainWhatARestartCutOff @JobAnswersAgain @BackgroundView

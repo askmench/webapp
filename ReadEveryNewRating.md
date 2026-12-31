@@ -4,4 +4,4 @@ The ratings that came in are read for the reasons behind them, with the member's
 
 - @Loops 1800
 
-#ReadEveryNewRating @JobNewRatings
+#ReadEveryNewRating @JobNewRatings @Reviews

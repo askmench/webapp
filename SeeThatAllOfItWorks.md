@@ -56,7 +56,7 @@ The server looks whether a loop's minute has come, and runs each loop that is ow
 
 - @Loops 20
 
-#RunEveryLoopInTime @JobLoops
+#RunEveryLoopInTime @JobLoops @BackgroundView
 
 ### Write what a batch brings back
 
@@ -64,7 +64,7 @@ The server asks each AI service whether a batch a member sent it has come back, 
 
 - @Loops 60
 
-#WriteWhatABatchBringsBack @JobAIBatches
+#WriteWhatABatchBringsBack @JobAIBatches @BackgroundView
 
 ### Write what an agent did once it is done
 
@@ -72,7 +72,7 @@ The server asks each agent that is still at work where it stands, and writes its
 
 - @Loops 60
 
-#WriteWhatAnAgentDid @JobAgentTasks
+#WriteWhatAnAgentDid @JobAgentTasks @BackgroundView
 
 ### Ask again what a restart cut off
 
@@ -81,7 +81,7 @@ An answer that is cut off a second time is not asked a third time: it is noted a
 
 - @Loops 30
 
-#AskAgainWhatARestartCutOff @JobAnswersAgain
+#AskAgainWhatARestartCutOff @JobAnswersAgain @BackgroundView
 
 ### Keep every connection up to date
 
@@ -89,7 +89,7 @@ The server looks for connections whose update is due and starts it, takes up an 
 
 - @Loops 300
 
-#KeepEveryConnectionUpToDate @JobConnections
+#KeepEveryConnectionUpToDate @JobConnections @Connectors @Reservations @Listings @Messages @Reviews @Guesty @PriceLabs
 
 ### Make Genie's invoices once a month is over
 
@@ -97,7 +97,7 @@ The server looks whether a month is over, and makes its Genie invoices once. The
 
 - @Loops 3600
 
-#InvoiceGenieOnceAMonthIsOver @JobGenieBilling
+#InvoiceGenieOnceAMonthIsOver @JobGenieBilling @PayPalInvoice @Paypal
 
 ### Send what is on its way to a list
 
@@ -105,7 +105,7 @@ The intents on their way to a list go a stretch further: first a hundred emails,
 
 - @Loops 60
 
-#SendWhatIsOnItsWayToAList @JobSendToLists
+#SendWhatIsOnItsWayToAList @JobSendToLists @Messages
 
 ### Ask PayPal which invoices were paid
 
@@ -113,7 +113,7 @@ PayPal says when an invoice is paid, refunded or cancelled. The server also asks
 
 - @Loops 1800
 
-#AskPayPalWhichInvoicesWerePaid @JobInvoices
+#AskPayPalWhichInvoicesWerePaid @JobInvoices @PayPalInvoice @Paypal
 
 ### Write no more where email comes back
 
@@ -121,7 +121,7 @@ The server asks Amazon Web Services which addresses took no mail and who reporte
 
 - @Loops 600
 
-#WriteNoMoreWhereEmailComesBack @JobEmailReturns
+#WriteNoMoreWhereEmailComesBack @JobEmailReturns @Messages @AWS
 
 ### Take a new domain live once its DNS is right
 
@@ -129,7 +129,7 @@ The server looks at the DNS of each domain that is on its way to Mench, takes it
 
 - @Loops 60
 
-#TakeANewDomainLive @JobDomains
+#TakeANewDomainLive @JobDomains @Render @Domains
 
 ### Read again what changed in a repository
 
@@ -137,7 +137,7 @@ Each repository and each folder somebody added to their knowledge is asked wheth
 
 - @Loops 60
 
-#ReadAgainWhatChangedInARepository @JobKnowledge
+#ReadAgainWhatChangedInARepository @JobKnowledge @Knowledge @GitHub
 
 ### Copy Mench every night
 
@@ -146,7 +146,7 @@ Part of it is read back to prove that it opens, and what the pages read is compa
 
 - @Loops 1800
 
-#CopyMenchEveryNight @JobNightlyCopy
+#CopyMenchEveryNight @JobNightlyCopy @BackgroundView @AWS
 
 ### Erase who asked for it once their day has come
 
@@ -154,7 +154,7 @@ Once the day of somebody who asked to be erased has come, what they are and wrot
 
 - @Loops 3600
 
-#EraseWhoAskedForIt @JobErase
+#EraseWhoAskedForIt @JobErase @MyData
 
 ### Keep the database quick
 
@@ -162,7 +162,7 @@ What the site finds things by is made again once a month in the small hours, one
 
 - @Loops 3600
 
-#KeepTheDatabaseQuick @JobTidyIndexes
+#KeepTheDatabaseQuick @JobTidyIndexes @BackgroundView
 
 ### Find what fails before anybody else does
 
@@ -171,7 +171,7 @@ The administrators get one email as well when something fails, and one more once
 
 - @Loops 900
 
-#FindWhatFailsBeforeAnybodyElse @JobTestCases
+#FindWhatFailsBeforeAnybodyElse @JobTestCases @TestCases
 
 ### Let a right given or taken back hold within the minute
 
@@ -179,7 +179,7 @@ Each server reads from Mench who is an administrator, and which projects are sit
 
 - @Loops 60
 
-#LetARightHoldWithinTheMinute @JobAdministrators
+#LetARightHoldWithinTheMinute @JobAdministrators @Superpowers
 
 ### Keep photos and videos where Mench says
 
@@ -187,7 +187,7 @@ Each server reads from Mench which connection keeps the site's photos and videos
 
 - @Loops 60
 
-#KeepPhotosWhereMenchSays @JobFileStore
+#KeepPhotosWhereMenchSays @JobFileStore @Drive @AWS
 
 ### Have every home page ready before it is opened
 
@@ -195,7 +195,7 @@ Each server makes again the home pages read in the last hour whose content chang
 
 - @Loops 4
 
-#HaveEveryHomePageReady @JobHomePages
+#HaveEveryHomePageReady @JobHomePages @Home
 
 ### Keep a line of every start of a server
 
@@ -203,7 +203,7 @@ Each time a server starts: which code it runs and how long its start took. A new
 
 - @Loops 0
 
-#KeepALineOfEveryStart @JobServerStart
+#KeepALineOfEveryStart @JobServerStart @BackgroundView @Render
 
 ### Read every new rating
 
@@ -211,7 +211,7 @@ The ratings that came in are read for the reasons behind them, with the member's
 
 - @Loops 1800
 
-#ReadEveryNewRating @JobNewRatings
+#ReadEveryNewRating @JobNewRatings @Reviews
 
 ### Keep the pictures we show
 
@@ -219,7 +219,7 @@ Where the picture of an entity is served by another company, it is copied into t
 
 - @Loops 600
 
-#KeepThePicturesWeShow @JobPictures
+#KeepThePicturesWeShow @JobPictures @Drive @AWS
 
 ### Ask each app with a server of its own how it lets you in
 
@@ -227,7 +227,7 @@ Many apps have an MCP server of their own, and @AppServers says where each is. W
 
 - @Loops 900
 
-#AskEachAppHowItLetsYouIn @JobAppServers
+#AskEachAppHowItLetsYouIn @JobAppServers @Connectors
 
 ### Set up an app for whoever connects it first
 
@@ -242,7 +242,7 @@ Every connector in Marketplace can be connected, and looks it. One that nobody c
 
 - @Loops 60
 
-#SetUpAnAppForWhoeverConnectsItFirst @JobConnectorBuilds
+#SetUpAnAppForWhoeverConnectsItFirst @JobConnectorBuilds @Connectors @Marketplace
 
 ### Read what each currency is worth
 
@@ -250,7 +250,7 @@ The server reads how many US dollars one of each currency under @ExchangeRates i
 
 - @Loops 10800
 
-#ReadWhatEachCurrencyIsWorth @JobExchangeRates
+#ReadWhatEachCurrencyIsWorth @JobExchangeRates @MonthlyReport @Arbitrage @Financials
 
 ### Give what waits for a checkout its day
 
@@ -258,7 +258,7 @@ Supplies and repairs can be asked for at the next checkout of a home, also while
 
 - @Loops 900
 
-#GiveWhatWaitsForACheckoutItsDay @JobNextCheckouts
+#GiveWhatWaitsForACheckoutItsDay @JobNextCheckouts @Reservations @tasks @TaskMapper
 
 ### Delete the photo IDs of guests who left, and take off their cards
 
@@ -266,7 +266,7 @@ A guest may be asked for a photo of their ID before they arrive (Guest Stay). It
 
 - @Loops 3600
 
-#DeleteThePhotoIDsOfGuestsWhoLeft @JobErasePhotoIDs
+#DeleteThePhotoIDsOfGuestsWhoLeft @JobErasePhotoIDs @GuestStay
 
 ### Look whether guests who went to pay for more of their stay did
 
@@ -274,7 +274,7 @@ A guest who adds something to their stay may enter their card on the page of Str
 
 - @Loops 600
 
-#LookWhetherGuestsPaidForMore @JobUpsellHolds
+#LookWhetherGuestsPaidForMore @JobUpsellHolds @Upsells @Stripe
 
 ### Bring each review to whoever cleaned before that stay
 
@@ -282,7 +282,7 @@ A guest finds a home as it was cleaned last. So the server looks for every clean
 
 - @Loops 3600
 
-#BringEachReviewToWhoeverCleaned @JobReviewsToCleaners
+#BringEachReviewToWhoeverCleaned @JobReviewsToCleaners @Reviews @tasks
 
 ### Tell a project of the tasks nobody took
 
@@ -290,7 +290,7 @@ A task that is given to a project and to nobody in it waits for whoever takes it
 
 - @Loops 300
 
-#TellAProjectWhatNobodyTook @JobFreeTasks
+#TellAProjectWhatNobodyTook @JobFreeTasks @tasks @AtWork
 
 ### Put the code live that passed every test, and take back what fails
 
@@ -298,7 +298,7 @@ What a loop with @GoesLiveOnceTested changes in the code waits while GitHub runs
 
 - @Loops 120
 
-#PutLiveWhatPassedEveryTest @JobCodeOnItsWay
+#PutLiveWhatPassedEveryTest @JobCodeOnItsWay @Render @GitHub @SiteUpdates
 
 ### Write down what each update of the site changed
 
@@ -306,7 +306,7 @@ Each update of the site says of itself what it changed. The minute the site runs
 
 - @Loops 60
 
-#WriteDownWhatEachUpdateChanged @JobSiteUpdates
+#WriteDownWhatEachUpdateChanged @JobSiteUpdates @GitHub
 
 ## Look at what was reported
 

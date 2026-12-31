@@ -4,4 +4,4 @@ A guest finds a home as it was cleaned last. So the server looks for every clean
 
 - @Loops 3600
 
-#BringEachReviewToWhoeverCleaned @JobReviewsToCleaners
+#BringEachReviewToWhoeverCleaned @JobReviewsToCleaners @Reviews @tasks

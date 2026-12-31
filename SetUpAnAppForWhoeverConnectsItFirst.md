@@ -11,4 +11,4 @@ Every connector in Marketplace can be connected, and looks it. One that nobody c
 
 - @Loops 60
 
-#SetUpAnAppForWhoeverConnectsItFirst @JobConnectorBuilds
+#SetUpAnAppForWhoeverConnectsItFirst @JobConnectorBuilds @Connectors @Marketplace

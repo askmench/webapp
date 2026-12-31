@@ -4,4 +4,4 @@ What a loop with @GoesLiveOnceTested changes in the code waits while GitHub runs
 
 - @Loops 120
 
-#PutLiveWhatPassedEveryTest @JobCodeOnItsWay
+#PutLiveWhatPassedEveryTest @JobCodeOnItsWay @Render @GitHub @SiteUpdates

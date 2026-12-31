@@ -4,4 +4,4 @@ PayPal says when an invoice is paid, refunded or cancelled. The server also asks
 
 - @Loops 1800
 
-#AskPayPalWhichInvoicesWerePaid @JobInvoices
+#AskPayPalWhichInvoicesWerePaid @JobInvoices @PayPalInvoice @Paypal

@@ -4,4 +4,4 @@ The server asks Amazon Web Services which addresses took no mail and who reporte
 
 - @Loops 600
 
-#WriteNoMoreWhereEmailComesBack @JobEmailReturns
+#WriteNoMoreWhereEmailComesBack @JobEmailReturns @Messages @AWS

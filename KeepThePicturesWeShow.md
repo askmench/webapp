@@ -4,4 +4,4 @@ Where the picture of an entity is served by another company, it is copied into t
 
 - @Loops 600
 
-#KeepThePicturesWeShow @JobPictures
+#KeepThePicturesWeShow @JobPictures @Drive @AWS

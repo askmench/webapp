@@ -4,4 +4,4 @@ The server asks each agent that is still at work where it stands, and writes its
 
 - @Loops 60
 
-#WriteWhatAnAgentDid @JobAgentTasks
+#WriteWhatAnAgentDid @JobAgentTasks @BackgroundView

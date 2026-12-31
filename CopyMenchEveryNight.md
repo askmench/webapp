@@ -5,4 +5,4 @@ Part of it is read back to prove that it opens, and what the pages read is compa
 
 - @Loops 1800
 
-#CopyMenchEveryNight @JobNightlyCopy
+#CopyMenchEveryNight @JobNightlyCopy @BackgroundView @AWS

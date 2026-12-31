@@ -4,4 +4,4 @@ A guest who adds something to their stay may enter their card on the page of Str
 
 - @Loops 600
 
-#LookWhetherGuestsPaidForMore @JobUpsellHolds
+#LookWhetherGuestsPaidForMore @JobUpsellHolds @Upsells @Stripe

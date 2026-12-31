@@ -4,4 +4,4 @@ The server looks for connections whose update is due and starts it, takes up an 
 
 - @Loops 300
 
-#KeepEveryConnectionUpToDate @JobConnections
+#KeepEveryConnectionUpToDate @JobConnections @Connectors @Reservations @Listings @Messages @Reviews @Guesty @PriceLabs

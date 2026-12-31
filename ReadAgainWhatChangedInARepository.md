@@ -4,4 +4,4 @@ Each repository and each folder somebody added to their knowledge is asked wheth
 
 - @Loops 60
 
-#ReadAgainWhatChangedInARepository @JobKnowledge
+#ReadAgainWhatChangedInARepository @JobKnowledge @Knowledge @GitHub

@@ -4,4 +4,4 @@ A guest may be asked for a photo of their ID before they arrive (Guest Stay). It
 
 - @Loops 3600
 
-#DeleteThePhotoIDsOfGuestsWhoLeft @JobErasePhotoIDs
+#DeleteThePhotoIDsOfGuestsWhoLeft @JobErasePhotoIDs @GuestStay

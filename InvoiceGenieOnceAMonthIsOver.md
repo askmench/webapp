@@ -4,4 +4,4 @@ The server looks whether a month is over, and makes its Genie invoices once. The
 
 - @Loops 3600
 
-#InvoiceGenieOnceAMonthIsOver @JobGenieBilling
+#InvoiceGenieOnceAMonthIsOver @JobGenieBilling @PayPalInvoice @Paypal
