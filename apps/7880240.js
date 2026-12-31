@@ -13,9 +13,11 @@
      The same thoughts in 3 answers
      2 of 3: The market pays for one day                a line for each thought more than one of them says
      @Shervin @AskedWithOwnKey
-     @LinedUp 7875922                                   the intent that was answered, by its number
-     @LinedUp 7875953 7875957                           the ideas that say the same, so that it is no reply to them and leads to none
+     @LinedUp
      @InputTokens 640                                   and what it took
+
+   What it is about is said by links (listed.js), so that it is no reply to an idea and leads to none: on the list @LinedUp stand, each within that intent, the intent that was answered, and every idea that says the same as another, with the
+   number of the thought they share. So whoever opens an idea finds where it was lined up.
 
    The newest answer of a model counts, and none its reader may not open. Answers that came since the last lining up are said, and lined up at the
    next press. Which model is asked follows the rules of @Auto: the lowest cost of the member's own that is good enough. */
@@ -24,7 +26,8 @@ const standard = require('./7880038'), { same } = require('./7880057'), naming =
 const Sx = require('../say');                                   // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({ LineUpWhatAnswersSay: { needs: 'lines', may: 'answers, question', holds: ['"same"'], both: true } });
 
-const { REPLY, NEXT } = require('../ids');
+const { REPLY, NEXT, MENTION, LISTED_INTENT: LISTED } = require('../ids');
+const together = require('../together');
 const N = Number, BORN = 'LinedUp', MOST = require('../numbers')({ answers: 'AnswersSideBySide', ideas: 'IdeasSideBySide', things: 'ThingsSideBySide', asked: 'IdeasComparedByAModel' });
 
 /* ---------- what needs no database ---------- */
@@ -52,7 +55,7 @@ function groupsOf(raw, count) {
 
 /* q, pub: a read, and the names. bodies(rows, me): the words of these intents as this member may read them. ai: { quiet(), says, smallest(me, chars, ask),
    aside(…), keeps(me, p) } (apps/3467924.js) */
-module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
+module.exports = ({ q, pool, pub, bodies, ai, log = () => {} }) => {
   // The newest answer of each model to an intent, with every idea it leads to, as `me` may read them: { answers, ideas, kinds, names } or null under two
   async function read(me, id, { among = null } = {}) {
     const kinds = await standard.kindsOf(q); if (!kinds.length) return null;
@@ -71,9 +74,20 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
   // The last lining up of an intent's answers that `me` may read: { id, hashtag, by, groups: [[an idea's id]], version } or null
   async function last(me, id) {
     const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()]; if (!type) return null;
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: type, value: String(id), entity_out: mench.NONE, intent_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version', 'p.id DESC', 1); if (!rows.length) return null;
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, entity_type: LISTED, entity_out: type, intent_in: id, num: mench.NONE }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version', 'p.id DESC', 1); if (!rows.length) return null;
     const open = await bodies(rows, me), t = open.get(String(rows[0].id)) ?? open.get(N(rows[0].id)); if (!t) return null;
-    return { id: N(rows[0].id), hashtag: rows[0].hashtag, by: N(rows[0].creator), groups: String(t).split('\n').map(l => l.trim().split(' ')).filter(w => w[0] === '@' + type && w.length > 2).map(w => w.slice(1).map(N)) };
+    const groups = new Map(); for (const l of await mench.links(q, { entity_type: LISTED, entity_out: type, intent_out: rows[0].id, num: mench.SOME }, 'l.intent_in, l.num', 'l.num, l.id')) groups.set(N(l.num), [...(groups.get(N(l.num)) || []), N(l.intent_in)]);
+    return { id: N(rows[0].id), hashtag: rows[0].hashtag, by: N(rows[0].creator), groups: [...groups.values()] };
+  }
+  // What lines them up (`line`) is tied to the intent that was answered and to the ideas of each thought, in the name of the model that said it
+  const tie = (site, type, line, id, groups, by) => together(pool, run => mench.writeAll(run, site.id, by, [{ type: LISTED, entity_out: type, intent_in: id, intent_out: line }, ...groups.flatMap((g, n) => g.map(x => ({ type: LISTED, entity_out: type, intent_in: x, intent_out: line, num: n + 1 })))]));
+  /* What was said by numbers in the words of such an intent ("@LinedUp 7875953 7875957") is said by links too: once, as the site starts. Its words stay as they are. Gives how many */
+  async function renew(site) {
+    const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()], of = new Map(); if (!type) return 0;
+    for (const l of await mench.links(q, { entity_type: MENTION, entity_in: type, intent_in: mench.SOME, value: mench.SOME, if: `NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.entity_type = ${LISTED} AND t.entity_out = l.entity_in AND t.intent_out = l.intent_in)` }, 'l.intent_in, l.value', 'l.id')) { const ids = String(l.value).trim().split(/\s+/).map(N); if (ids.every(x => x > 0)) of.set(N(l.intent_in), [...(of.get(N(l.intent_in)) || []), ids]); }
+    const there = new Set((of.size ? await mench.intents(q, { id: [...new Set([...of.values()].flat(2))] }, 'id') : []).map(r => N(r.id))), by = new Map((of.size ? await mench.intents(q, { id: [...of.keys()] }, 'id, entity_creator AS creator') : []).map(r => [N(r.id), N(r.creator)]));
+    for (const [line, all] of of) { const asked = all.find(g => g.length === 1); if (asked && there.has(asked[0]) && by.has(line)) await tie(site, type, line, asked[0], all.filter(g => g.length > 1).map(g => g.filter(x => there.has(x))).filter(g => g.length > 1), by.get(line)); }
+    return of.size;
   }
   const face = (names, x) => { const u = x.id ? names.un.get(x.id) : null; return { handle: u ? u.handle : '', name: u ? u.name || u.handle : x.name, cover: (u && u.cover) || '' }; };
   /* As the page of the intent shows it, or null where there are not two answers to lay side by side. `ranking`: its table, where the intent asked for one, which
@@ -103,13 +117,14 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
       const lines = asks(got), who = await ai.smallest(me, lines.length, true); if (!who) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItReadsTh7hb4', "Connect {an AI model} with your own key first: it reads the titles"));
       const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()], [mark] = type ? await mench.entities(q, { id: type }, 'handle') : [], count = Math.min(got.ideas.length, MOST.asked); let groups = [];
       const told = skill.both('LineUpWhatAnswersSay', { answers: got.answers.length, question: pub.named(String(p.body || '').split('\n').find(l => l.trim()) || '', await pub.lookup(q, [p.body], [])), lines });
-      await ai.aside(site, me, { system: told.system, text: told.text, app: who.app.handle, model: who.h.model, title: Sx('SayTheSameThoughtsInAnswers8zcd', "The same thoughts in {} answers", got.answers.length), limits: await ai.keeps(me, p),
+      const done = await ai.aside(site, me, { system: told.system, text: told.text, app: who.app.handle, model: who.h.model, title: Sx('SayTheSameThoughtsInAnswers8zcd', "The same thoughts in {} answers", got.answers.length), limits: await ai.keeps(me, p),
         reshape: raw => { const said = groupsOf(raw, count); groups = said || []; return !said ? '' : groups.map(g => Sx('SayOf8xj0', "{} of {}: {}", new Set(g.map(i => got.ideas[i].by)).size, got.answers.length, shortest(g.map(i => pub.named(got.ideas[i].title, got.names).trim())))).join('\n') || Sx('SayNoTwoAnswersSayTheSameThing1wkp', "No two answers say the same thing."); },
-        more: () => (mark ? [[p.id], ...groups.map(g => g.map(i => got.ideas[i].id))].map(ids => '@' + mark.handle + ' ' + ids.join(' ')) : []) });
+        more: () => (mark ? ['@' + mark.handle] : []) });
+      const [line] = type && done ? await mench.intents(q, { named: done.hashtag }, 'id, entity_creator AS creator') : []; if (line) await tie(site, type, N(line.id), N(p.id), groups.map(g => g.map(i => got.ideas[i].id)), N(line.creator));
       log('[agree] ' + got.answers.length + ' answers were lined up for member ' + me.id + ' by ' + who.h.model + ': ' + groups.length + ' thoughts in more than one');
     }
     return { ok: true, agree: await of(me, N(p.id), { ranking: table, mine: true }) || undefined };
   }
-  return { of, lineUp };
+  return { of, lineUp, renew };
 };
 Object.assign(module.exports, { BORN, tableOf, groupsOf });

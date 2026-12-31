@@ -77,6 +77,10 @@ module.exports = ({ q, pool, fetch = globalThis.fetch }) => {
     }
     return added;
   }
-  return { json, groups, look };
+  /** Which entity each of these emoji is, and which emoji each of these entities is @param {string[]} faces @returns {Promise<Map<string, number>>} */
+  const named = async faces => { const of = faces.length ? await groups() : []; return new Map((of.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: of.map(g => g.id), entity_type: pub.INCLUDE, alone: true, 'u.cover': faces }, 'u.cover, u.id', 'u.id DESC') : []).map(r => [r.cover, Number(r.id)])); };
+  /** @param {number[]} ids @returns {Promise<Map<number, string>>} */
+  const faces = async ids => new Map((ids.length ? await mench.entities(q, { id: ids }, 'id, cover') : []).map(r => [Number(r.id), String(r.cover || '')]));
+  return { json, groups, look, named, faces };
 };
 Object.assign(module.exports, { parse, handleOf, places, bare });
