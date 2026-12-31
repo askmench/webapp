@@ -296,14 +296,16 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       for (const x of out) x.on = (mine$.find(p => String(p.body).split('\n')[0].trim().toLowerCase() === x.name.toLowerCase()) || {}).hashtag; }
     return out;
   }
+  const newest = async ids => N((ids.length ? await mench.intents(q, { id: ids }, 'max(p.version) AS n') : [{ n: 0 }])[0].n) || 0;      // the newest version among these intents
   /* For the page of one agent (apps/6287.js, one): what its intents name, each with what for, the loops it could run, and, signed in, who answers as it for this member, its notebook, and what it may use and spend. null where there is no such agent for them */
   async function one(me, id, clock = 0) {
     const here = me && !me.viaKey ? me : null, agent = (await usable(here)).find(a => a.id === N(id)) || (await store.held()).of.get(N(id)) || null; if (!agent) return null;
     const { names: named, own, asks } = await reach(agent, here), [loops, conns, shelves] = await Promise.all([loopsIn(here, agent, own, clock), here ? connections(here).catch(() => []) : [], store.within(named.map(x => x.id))]);
     // (of a category of connectors: how many of the reader's connections are to something in it; of a group of agents, how many there are, and `among` of an agent that stands in one of them)
     const crews = new Set([...shelves.values()].filter(s => s.agents).flatMap(s => s.apps)), names = named.map(x => { const s = shelves.get(x.id); return !s ? (crews.has(x.id) ? { ...x, among: true } : x) : { ...x, shelf: true, links: s.links || undefined, agents: s.agents || undefined, n: (s.agents ? s.apps.length : conns.filter(c => s.apps.includes(N(c.app))).length) || undefined }; }); if (!here) return { store: !!agent.store, names, loops, asks };
-    const opens = agent.makerId === N(here.id) ? (await spaces.told(here)).filter(t => t.opens !== false) : [], choices = await features.choices(here);
-    return { store: !!agent.store, names, loops, asks, ...(await row(here, agent, { conns, opens, kinds: await kindIds().catch(() => []) })), choices, connected: choices.length, connections: conns.map(x => ({ handle: x.handle, name: x.name, service: x.service })), opens: opens.map(t => ({ handle: t.handle, name: t.name })), most: MOST };
+    const opens = agent.makerId === N(here.id) ? (await spaces.told(here)).filter(t => t.opens !== false) : [], choices = await features.choices(here), all = agent.store || agent.makerId !== N(here.id) ? null : await store.held(), there = all && all.of.get(agent.id), late = there && there.since && (there.changed || (await newest(own)) > there.since);
+    // (offered: how one they made themselves stands for everybody. `there`, or `changed` since somebody said yes to it)
+    return { store: !!agent.store, names, loops, asks, offered: there ? { state: late ? 'changed' : 'there', group: (all.groups.find(g => g.id === there.group) || {}).handle } : undefined, ...(await row(here, agent, { conns, opens, kinds: await kindIds().catch(() => []) })), choices, connected: choices.length, connections: conns.map(x => ({ handle: x.handle, name: x.name, service: x.service })), opens: opens.map(t => ({ handle: t.handle, name: t.name })), most: MOST };
   }
   const found = (all, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(); return all.find(x => x.handle.toLowerCase() === want) || null; };
   const own = async (me, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(), a = (await mine(me)).find(x => x.handle.toLowerCase() === want); if (!a) throw new Say(Sx('SayThatIsNotAnAgentOfYours', "That is not {an agent} of yours")); return a; };

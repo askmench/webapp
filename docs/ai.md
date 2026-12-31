@@ -396,6 +396,8 @@ An intent has one address and many versions. A change is an interaction of its o
 - **Versions**, another entry of the dropdown (`@Versions`), shows whoever may change an intent every version it had: who wrote it, when, through which app, with which model, and what it changed. One press brings an earlier one back, as a new version, read by whoever reads the intent now.
 - Files: `apps/7775451.js`, `apps/7723500.js`; `apps/7775451.page.changes.js`, `apps/7723500.page.js`, `apps/7775451.page.js`; a test beside each but the windows.
 
+**Something new, from their own words** is the same kind of question: what somebody wants to add to Marketplace, said as they would say it, is written out by their Default AI as a skill, a loop, an agent, an app or the service they mean, and fills in the window that adds it (`draft`, `apps/6287.adds.js`; "Adding to it" in `apps/6287.md`).
+
 ## Talking with an AI through replies
 
 The rule:

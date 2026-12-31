@@ -63,6 +63,8 @@ test('a response is read as it arrives: JSON whole, a stream up to the message w
   const last = reader({ status: 200, headers: { 'content-type': 'text/event-stream' }, raw: true });
   last.take(B('data: {"a":1}\n\ndata: {"b":2}'));
   assert.deepStrictEqual(last.end().data, { b: 2 }, 'with nothing waited for, the last message, even one the stream did not end with a blank line');
+  const icon = reader({ status: 200, headers: { 'content-type': 'image/png' }, raw: true, bytes: true }); icon.take(Buffer.from([137, 80])); icon.take(Buffer.from([0, 255]));
+  assert.deepStrictEqual(icon.end(), { status: 200, data: null, headers: { 'content-type': 'image/png' }, bytes: Buffer.from([137, 80, 0, 255]) }, 'a picture, asked for as its bytes, comes as it is');
   const big = reader({ status: 200, headers: {}, most: 10 });
   assert.deepStrictEqual(big.take(Buffer.alloc(11)), { status: 0, data: null });
   // a stream is read as one only when it was asked for raw: otherwise it is not JSON, and the status is all there is

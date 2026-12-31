@@ -15,3 +15,6 @@
 .loop .lvf i { font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
 .lbook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 14px; }
 .lbook > span { flex: 1 1 220px; min-width: 0; color: var(--muted); }
+/* how often a new loop runs, chosen under its words */
+.lwhow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.lwhow .field { width: auto; flex: 0 1 auto; }

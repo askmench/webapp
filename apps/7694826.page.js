@@ -28,7 +28,7 @@
     return '<div class="agc">' + (a.maker ? '<p class="dim small">' + Hx('SayMadeByAndSharedWith3lvm', "Made by {} and shared with {}.", '<a class="u" href="/@' + esc(a.maker) + '">@' + esc(a.maker) + '</a>', a.spaces.map(t => esc(t.name)).join(', ')) + '</p>' : '')
       + row(Hx('SayAnswersWith', "Answers with"), a.connected ? agModel(a.model ? a.model.to : '', a.choices, 'data-agmodel="' + esc(a.handle) + '" data-was="' + esc(a.model ? a.model.to : '') + '" aria-label="' + Hx('SayTheModelThatAnswersAs5xjc', "The {model} that answers as {}", esc(a.name)) + '"') + (a.model && !a.model.to ? '<small class="dim">' + Hx('SayNow7hiz', "now {}", esc(a.model.name)) + '</small>' : '')
         : '<span class="dim">' + (a.lent ? Hx('SaySharedWithOrConnectYourOwnIn9cy8', "{}, shared with {}. Or connect your own in {}.", esc(a.lent.name), esc(a.lent.by), models) : a.maker ? Hx('SayAnAIModelSharedWithTheSpaceWhereThereIsOneOr7fx5', "{An AI model} shared with the {space}, where there is one. Or connect your own in {}.", models) : Hx('SayNobodyYetConnectAnAIModelWithYourOwnKeyIn9o5f', "Nobody yet: connect {an AI model} with your own key in {}.", models)) + '</span>')
-      + (own || a.store ? agUses(a) + agSpend(a) : '') + (own ? agSpaces(a) : '')
+      + (own || a.store ? agUses(a) + agSpend(a) : '') + (own ? agSpaces(a) + agAll(a) : '')
       + row(esc(W('Skill')), '<span>' + (a.intents ? Hx('SaySkillsToldWithEveryAnswerItWrites2skb', "{} {skills}, told with every answer it writes", n(a.intents)) : Hx('SayNoneYetASkillSaysHowItAnswersAndWhatItKnows1ska', "None yet: {a skill} says how it answers and what it knows")) + (a.store ? '. ' + Hx('SayOneYouAddIsForYouAlone21dz', "One you add is for you alone.") : '') + '</span>',
         a.maker ? '' : '<button type="button" class="btn small line" data-agadd="' + esc(a.handle) + '">' + icon('plus') + ' ' + Hx('SayAddASkill', "Add {a skill}") + '</button>')
       + row(esc(W('AgentNotebooks')), '<button type="button" class="lmesw" role="switch" aria-checked="' + !!nb.on + '" data-agnb="' + esc(a.handle) + '" aria-label="' + Hx('SayKeepsANotebook9tw6', "{} keeps {a notebook}", esc(a.name)) + '"><i></i></button>'
@@ -51,15 +51,21 @@
     return '<div class="agr"><span class="agl">' + Hx('SaySpacesThatMayAskIt', "{Spaces} that may ask it") + '</span><span class="cvspaces">' + a.spaces.map(t => '<span class="ctxu">' + coverIcon(t.cover, 'users') + '<span>' + esc(t.name) + '</span><button type="button" class="cvx" data-agspaceoff="' + esc(t.handle) + '" data-agof="' + esc(a.handle) + '" aria-label="' + Hx('SayShareItNoMoreWith1qoi', "Share it no more with {}", esc(t.name)) + '">' + icon('times') + '</button></span>').join('')
       + (more.length ? '<select class="field agspace" data-agspace="' + esc(a.handle) + '" aria-label="' + Hx('SayShareItWithASpace', "Share it with {a space}") + '"><option value="">' + (a.spaces.length ? Hx('SayAddASpace', "Add {a space}") : Hx('SayOnlyYou', "Only you")) + '</option>' + more.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>' : '') + '</span></div>';
   }
+  // whether everybody may ask it: it is offered here, waits for a yes, or is there. What its maker changed since then is theirs alone, and offered again
+  function agAll(a) {
+    const o = a.offered || {}, groups = ((stApps.data || {}).groups || []).filter(g => g.agents), row = body => '<div class="agr"><span class="agl">' + Hx('SayEverybodyMayAskIt', "Everybody may ask it") + '</span>' + body + '</div>', offer = say => '<select class="field agspace" data-agall aria-label="' + Hx('SayCategory', "Category") + '">' + adOptions(groups, o.group || '') + '</select><button type="button" class="btn small line" data-agoffer="' + esc(a.handle) + '">' + say + '</button>';
+    return o.state === 'waits' ? row('<span class="dim">' + adWaitsFor() + '</span>') : o.state === 'there' ? row('<span>' + Hx('SayYes', "Yes") + '</span>') : o.state === 'changed' ? row('<span class="dim">' + Hx('SayYesAsItStoodWhenItWasApprovedWhatYouChangedS18cb', "Yes, as it stood when it was approved. What you changed since is yours alone.") + '</span>' + offer(Hx('SayOfferWhatYouChanged', "Offer what you changed"))) : groups.length ? row(offer(Hx('SayOfferIt', "Offer it"))) : '';
+  }
   // the window that makes one: a name, what it is for, and who answers as it
   async function agMake() {
     const r = await get('/api/customagents').catch(e => ({ ok: false, error: e.message })); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    if (!stApps.data) await stRead(); const say = adSay('agent', x => { for (const [k, v] of [['agname', x.name], ['agabout', x.about], ['ag_group', x.group]]) if (v && $(k)) $(k).value = v; });
     const d = agWindow(); d.setAttribute('aria-label', Tx('SayANewAgent', "A new {agent}"));
-    d.innerHTML = '<form class="sortform" data-agnew novalidate><div class="dhead"><b>' + Hx('SayANewAgent', "A new {agent}") + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
+    d.innerHTML = '<form class="sortform" data-agnew novalidate><div class="dhead"><b>' + Hx('SayANewAgent', "A new {agent}") + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + say
       + fl('agname', Tx('SayName', "Name"), '<input class="field" id="agname" name="name" maxlength="' + r.most.name + '" autocomplete="off" placeholder="' + Hx('SaySuchAsContractReviewer9ppt', "Such as Contract Reviewer") + '">')
       + fl('agabout', Tx('SayWhatItIsFor', "What it is for"), '<textarea class="field" id="agabout" name="about" rows="4" maxlength="' + r.most.about + '" placeholder="' + Hx('SayWhoItIsWhatItDoesHowItAnswers000s', "Who it is, what it does, how it answers") + '"></textarea>', Hx('SayToldToTheModelAsItsRoleEachTimeItAnswersAsTh2vd6', "Told to the {model} as its role, each time it answers as this {agent}."))
       + (r.connected ? fl('agto', Tx('SayAnswersWith', "Answers with"), agModel('', r.choices, 'id="agto" name="to"')) : '<p class="hint">' + Hx('SayItAnswersOnceYouHaveConnectedAnAIModelWithYo77a8', "It answers once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
-      + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayMakeTheAgent', "Make the {agent}") + '</button></div></form>';
+      + adFor('ag', stApps.data.groups.filter(g => g.agents), adYes('agent')) + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayMakeTheAgent', "Make the {agent}") + '</button></div></form>';
     if (!d.open) d.showModal();
   }
   const agSend = async body => { const r = await post('/api/customagents', body).catch(() => null); if (!r || (!r.ok && !r.ask)) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return null; } return r; };
@@ -83,6 +89,7 @@
       const r = await agSend({ do: 'uses', agent: box.dataset.aguses, only: box.querySelector('[data-agonly]').checked, connections: [...box.querySelectorAll('[data-aguse]:checked')].map(x => x.dataset.aguse) }); if (r) { ag.open = ''; toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); } return agAgain(); }
     if (ag.data && off) { if (!(await sure(Tx('SayShareItNoMoreWithThatSpaceItsMembersCanThenN9x6j', "Share it no more with that {space}? Its {members} can then no longer ask it."), Tx('SayRemove', "Remove")))) return;
       off.disabled = true; await agSend({ do: 'space', agent: off.dataset.agof, space: off.dataset.agspaceoff, on: false }); return agAgain(); }
+    const all = e.target.closest('[data-agoffer]'); if (ag.data && all) { const group = all.closest('.agr').querySelector('[data-agall]').value; if (!group) return toast(Tx('SayChooseACategory', "Choose a category")); all.disabled = true; await adOffer(all.dataset.agoffer, group); return agAgain(); }
     const nb = e.target.closest('[data-agnb]'), notes = e.target.closest('[data-agnotes]'), rm = e.target.closest('[data-agremove]'), add = e.target.closest('[data-agadd]');
     if (!ag.data || !(nb || notes || rm || add)) return;
     e.preventDefault();
@@ -114,9 +121,11 @@
     e.preventDefault();
     const f = make || save, msg = f.querySelector('[data-msg]'), btn = f.querySelector('button.btn:not(.line)'); if (btn.disabled) return;
     btn.disabled = true; msg.textContent = '';
+    const shares = !!make && !!$('ag_for') && $('ag_for').checked, all = shares ? $('ag_group').value : ''; if (shares && !all) { btn.disabled = false; msg.textContent = Tx('SayChooseACategory', "Choose a category"); return; }
     const r = await post('/api/customagents', make ? { do: 'new', name: f.elements.name.value, about: f.elements.about.value, to: f.elements.to ? f.elements.to.value : '' } : { do: 'intents', agent: f.dataset.agnsave, text: f.elements.text.value }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
     { const d = $('agndlg'); if (d && d.open) d.close(); }
+    stApps.at = 0; stApps.data = null; if (all) { await adOffer(r.agent, all); return go(appOn('apps', '@' + r.agent)); }
     if (make) go(appOn('apps', '@' + r.agent));
     toast(make ? Tx('SayIsMadeReferenceItInAnIntentAndItAnswers9yux', "@{} is made: reference it in {an intent} and it answers", r.agent) : r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
     return make ? undefined : agAgain();

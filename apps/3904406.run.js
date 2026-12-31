@@ -393,11 +393,17 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   async function loopTiles(me, app = '') {
     const [ours$, mine$] = await Promise.all([oursOf(me).then(l => l.filter(x => x.hashtag)), loopLinks(may(me, 'MayManageLoops') ? null : me.id).then(l => l.slice(0, 200))]), on = await worksOn([...ours$, ...mine$].map(l => Number(l.intent)).filter(Boolean)), tags = l => [...(on.get(Number(l.intent)) || [])], fits = l => !app || tags(l).some(h => h.toLowerCase() === '@' + app.toLowerCase());
     const own = ours$.filter(fits).map(l => ({ tag: l.hashtag, name: l.name, about: l.about, limited: l.limited, tags: tags(l), ours: true, ok: true, every: l.every, next: l.every >= 60000 && l.next ? Date.parse(l.next) : null, last: l.last ? Date.parse(l.last.at) : null, paused: !!l.paused || undefined, stands: l.state, state: ['late', 'stuck', 'failing'].includes(l.state) ? 'trouble' : '' }));
-    const list = mine$.filter(fits), ids = list.map(l => l.intent); if (!ids.length) return own;
+    const list = mine$.filter(fits), ids = list.map(l => l.intent), theirs = app ? [] : await loopsShared(me); if (!ids.length) return [...own, ...theirs];
     const [paused, last, said] = await Promise.all([loopPaused(ids), loopLast(ids), wordsOf(ids, me)]);
     return [...list.map(l => { const stop = paused.has(l.intent), r = last.get(l.intent), v = r ? loops.read(r.value, r.state) : null, next = l.spec && !stop ? cron.next(l.spec, new Date()) : null;
       return { tag: l.hashtag, ...said.get(l.intent), tags: tags(l), mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: !!l.spec, next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null,
-        state: !v ? '' : v.state === 'open' && Date.now() - r.num * 60000 > LOOPS.wait + 600000 ? 'trouble' : v.state }; }), ...own];
+        state: !v ? '' : v.state === 'open' && Date.now() - r.num * 60000 > LOOPS.wait + 600000 ? 'trouble' : v.state }; }), ...own, ...theirs];
+  }
+  // The loops other members wrote for everybody to read: what each does, how often, and whose it is. How their runs go is their writers' to know. (Whoever manages the loops of others has them all among their own)
+  async function loopsShared(me) {
+    if (may(me, 'MayManageLoops')) return []; const list = (await loopLinks(null)).filter(l => l.creator !== me.id && l.spec).slice(0, 200), said = list.length ? await wordsOf(list.map(l => l.intent), me) : new Map(), open = list.filter(l => said.get(l.intent) && !said.get(l.intent).limited);
+    const who = new Map((open.length ? await mench.entities(q, { id: [...new Set(open.map(l => l.creator))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [Number(u.id), { handle: u.handle, name: u.name }]));
+    return open.filter(l => who.has(l.creator)).map(l => ({ tag: l.hashtag, ...said.get(l.intent), tags: [], shared: true, by: who.get(l.creator), says: cron.say(l.spec), cron: l.spec.text, often: cron.often(l.spec), ok: true, state: '' }));
   }
   // what each of these intents is called and is for, as this reader may read it: { its id → { name, about, limited } } (one they may not open is listed by its hashtag alone)
   async function wordsOf(ids, me) {

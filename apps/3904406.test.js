@@ -136,3 +136,13 @@ test('every intent that references @Loops is listed: the loops, and those that a
     assert.deepStrictEqual((await run.loopLinks()).map(l => [l.intent, !!l.spec]), [[1, true], [4, false]]);      // what a run is owed to is a loop alone; one whose times cannot be read is shown as such
   } finally { [born.idOf, skills.isCore, pub.types] = was; }
 });
+
+test('how often a new loop runs is chosen by the clock of whoever writes it, kept in UTC, and read back as it was chosen', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '3904406.page.js'), 'utf8'), from = src.indexOf('  function loopSpec('), to = src.indexOf('  const loopShown = '); assert.ok(from > 0 && to > from);
+  const { loopSpec, loopSaid } = new Function(src.slice(from, to) + '\nreturn { loopSpec, loopSaid };')(), cron = require('./3904406.cron'), WEST = 480, EAST = -540;      // (Vancouver in winter, Tokyo)
+  assert.deepStrictEqual(['daily', 'weekdays', 'weekly', 'monthly', 'hourly'].map(how => loopSpec(how, '09:00', 1, WEST)), ['0 17 * * *', '0 17 * * 1,2,3,4,5', '0 17 * * 1', '0 17 1 * *', '0 * * * *']);
+  assert.deepStrictEqual(['daily', 'weekdays', 'weekly', 'monthly'].map(how => loopSpec(how, '20:30', 6, WEST)), ['30 4 * * *', '30 4 * * 2,3,4,5,6', '30 4 * * 0', '59 23 1 * *'], 'the evening here is the next day in UTC');
+  assert.deepStrictEqual(['daily', 'weekdays', 'weekly', 'monthly'].map(how => loopSpec(how, '08:15', 0, EAST)), ['15 23 * * *', '15 23 * * 0,1,2,3,4', '15 23 * * 6', '0 0 1 * *'], 'and the morning there the day before');
+  for (const off of [WEST, EAST, 0, -330]) for (const how of ['daily', 'weekdays', 'weekly']) for (const time of ['00:05', '09:00', '20:30', '23:59']) for (const day of how === 'weekly' ? [0, 3, 6] : [1]) { const spec = loopSpec(how, time, day, off); assert.ok(cron.parse(spec), spec); assert.deepStrictEqual(loopSaid(spec, off), { how, time, day }, [how, time, day, off].join(' ')); }
+  assert.deepStrictEqual([loopSaid('0 17 1 * *', WEST), loopSaid('5 * * * *', 0).how, loopSaid('*/5 * * * *', 0).how, loopSaid('0 9 15 * *', 0).how, loopSaid('0 9 * * 1,3', 0).how], [{ how: 'monthly', time: '09:00', day: 1 }, 'hourly', '', '', ''], 'what the choices do not say is left as it was written');
+});

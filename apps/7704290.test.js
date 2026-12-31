@@ -81,7 +81,7 @@ const ME = { id: 1 }, HELPER = { id: 99 };
 const BOT = 60, GUESTY = 51, SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, MENCH = 2738, YES = 901, NO = 902;
 // intents: id → { hashtag, body, creator }, links: [intent, type, entity, value] and [intent, NEXT, intent]
 // `said`: what was said of an intent somebody else wrote, [intent, yes or no, by, the version it was said to]
-function world({ loop = false, core = false, said = [], offers = false } = {}) {
+function world({ loop = false, core = false, said = [], offers = false, old = false } = {}) {
   const intents = new Map(), links = [], leads = [], made = [], answers = said.map(([intent, yes, by, version = intent, space = SPACE], i) => ({ id: 2000 + i, type: LISTED_INTENT, intent_in: intent, entity_in: space, entity_out: yes ? YES : NO, num: version, creator: by }));
   const add = (id, hashtag, creator, body, refs = [], next = []) => { intents.set(id, { id, version: id, hashtag, body, creator, time: '2026-12-16T09:00:00Z' }); for (const [type, entity, value = null] of refs) links.push({ intent_in: id, type, entity_in: entity, value }); for (const to of next) leads.push({ intent_in: id, intent_out: to }); };
   // written by who runs the space, for every property, and one for a property; the first leads to the second
@@ -110,6 +110,7 @@ function world({ loop = false, core = false, said = [], offers = false } = {}) {
     add(305, 'BotSpeaks', BOT, 'The line @Skill makes this a skill\n\nTake @7704290 out of it where that was not meant.\n+#1', [[MENTION, SKILL]]);
     add(304, 'ForGuesty', 99, 'Block a night\n\nBlock it in Guesty.\n@Skill\n@Guesty', [[MENTION, SKILL], [MENTION, GUESTY]]);
   }
+  if (old) add(111, 'Juggling', 555, 'Juggling\n@Skills', [[MENTION, OLD]]);      // (what somebody can do, on their profile)
   const askers = { 301: 1, 302: 99, 303: 1, 305: 1 };
   const entities = new Map([[BOT, { handle: 'Claude', name: 'Claude' }], [GUESTY, { handle: 'Guesty', name: 'Guesty', creator: 1 }], [903, { handle: 'AskedWithOwnKey', name: 'Asked with a key of one\'s own' }], [LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
   if (core) entities.set(MENCH, { handle: 'MENCH', name: 'MENCH' });
@@ -128,8 +129,8 @@ function world({ loop = false, core = false, said = [], offers = false } = {}) {
   };
   return { q, intents, made, answers };
 }
-function app({ loop = false, core = false, said = [], offers = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
-  const { q, made, answers, intents } = world({ loop, core, said, offers }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
+function app({ loop = false, core = false, old = false, said = [], offers = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
+  const { q, made, answers, intents } = world({ loop, core, said, offers, old }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   require('../spaces').stub([{ id: SPACE, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
   const spacesApp = { among: async ids => new Set(ids.filter(id => [SPACE, OTHER, MENCH].includes(id))), mine: async m => [{ id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [runs ? 1 : 7], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
@@ -159,13 +160,13 @@ t('what the site works by is listed whole: what an administrator wrote, and what
   assert.deepStrictEqual((await core(RUNS)).map(x => [x[0], x[2]]), [['FindASkill', false], ['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]); assert.deepStrictEqual((await core({ id: 555 })).map(x => [x[0], x[2]]), [['FindASkill', false], ['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]);
   const r = await a.list(ME); assert.deepStrictEqual(r.spaces.map(p => [p.handle, !!p.core]), [['Superhost', false], ['MENCH', true]]); assert.ok(r.skills.some(s => !s.core), 'beside those of the member\'s own spaces');
 });
-t('the skills a member reads: those in force in their spaces and what the spaces\' own people wrote, never a stranger\'s or another space\'s', async () => {
-  const { a } = app(), r = await a.list(ME);
+t('the skills a member reads: those in force in their spaces, what the spaces\' own people wrote, and what other members wrote for everybody, which is in force for none but its writer; never another space\'s', async () => {
+  const { a } = app({ old: true }), r = await a.list(ME); assert.ok((await a.all()).some(s => s.hashtag === 'Juggling'), 'and what somebody can do, as their profile says, is listed for nobody else');
   assert.deepStrictEqual(r.spaces, [{ handle: 'Superhost', name: 'Superhost Management', cover: '', runs: true }]);
-  assert.deepStrictEqual(r.skills.map(s => s.tag), ['HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
-  const by = Object.fromEntries(r.skills.map(s => [s.tag, s]));
+  assert.deepStrictEqual(r.skills.map(s => s.tag), ['StrangerSkill', 'HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
+  const by = Object.fromEntries(r.skills.map(s => [s.tag, s])), [theirs, ...own] = r.skills; assert.deepStrictEqual([theirs.shared, theirs.in, theirs.mine, theirs.waits, own.some(s => s.shared)], [true, [], undefined, undefined, false]);
   assert.deepStrictEqual({ name: by.LateCheckout.name, when: by.LateCheckout.when, how: by.LateCheckout.how, every: by.LateCheckout.every }, { name: 'Late checkout', when: 'A guest asks to leave later.', how: 'Until 1 pm it is free.', every: true });
-  assert.deepStrictEqual(by.LateCheckoutRoom.listings, ['Sa']); assert.deepStrictEqual([by.LateCheckoutRoom.under, by.LateCheckoutRoom.place], ['LateCheckout', 0]); assert.ok(r.skills.every(s => s.in.join() === 'Superhost' && !s.core));
+  assert.deepStrictEqual(by.LateCheckoutRoom.listings, ['Sa']); assert.deepStrictEqual([by.LateCheckoutRoom.under, by.LateCheckoutRoom.place], ['LateCheckout', 0]); assert.ok(own.every(s => s.in.join() === 'Superhost' && !s.core));
   assert.deepStrictEqual(r.listings.map(l => [l.h, l.in]), LISTINGS.map(l => [l.h, ['Superhost']]), 'the listings a skill can be for, each once, with the spaces they are in');
   assert.deepStrictEqual(by.S3d19ce333b2a7e.by, { connection: 'Guesty Canada', folder: 'Vancouver Rentals', language: 'en' });
   assert.strictEqual(by.S3d19ce333b2a7e.how, 'Unplug it for 30 seconds.');
@@ -191,13 +192,13 @@ t('only a space whose connections bring in a property Genie is on for is offered
 });
 t('whoever asks for more than the skills waits for the listings no longer than they say', async () => {
   const { a } = app({ choices: new Promise(() => {}) }), r = await a.list(ME, 20);
-  assert.strictEqual(r.loading, true); assert.deepStrictEqual(r.skills.map(s => s.tag), ['HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
+  assert.strictEqual(r.loading, true); assert.deepStrictEqual(r.skills.map(s => s.tag), ['StrangerSkill', 'HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
 });
 t('a member who does not run the space reads its skills, and one they write waits for whoever does, who is told', async () => {
   const { a, wrote, told } = app({ me: HELPER }), r = await a.list(HELPER);
   assert.deepStrictEqual(r.spaces.map(p => p.runs), [false]);
-  assert.deepStrictEqual(r.skills.map(s => s.tag), ['HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
-  assert.deepStrictEqual(r.skills[0].waits, [{ space: 'Superhost', name: 'Superhost Management', yours: undefined, no: undefined, self: undefined }], 'it is not theirs to approve');
+  assert.deepStrictEqual(r.skills.map(s => s.tag), ['StrangerSkill', 'HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
+  assert.deepStrictEqual(r.skills[1].waits, [{ space: 'Superhost', name: 'Superhost Management', yours: undefined, no: undefined, self: undefined }], 'it is not theirs to approve');
   assert.deepStrictEqual(await a.add('site', HELPER, { space: 'Superhost', name: 'Parking', how: 'Park anywhere.' }), { ok: true, hashtag: 'NewSkill', waits: 'Superhost Management' });
   assert.strictEqual(wrote.length, 1); assert.deepStrictEqual(told.map(x => [x[0], x[2], x[3]]), [[1, 'Parking · Superhost Management', '/apps?tab=skills&status=suggested']]);
   await refused(a.decide({ id: 6 }, HELPER, { skill: 'HelperIdea', space: 'Superhost', version: 105, yes: true }), /Only whoever runs Superhost Management approves its skills/);

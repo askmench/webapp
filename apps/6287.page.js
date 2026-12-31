@@ -29,7 +29,7 @@
   const stOpen = x => !x.hidden && (x.status === undefined || x.status === 'live') && (!!ME || low(x.handle) !== low(H('logout')));
   const stInUse = x => !!x.n || !!x.used;      // a connector the reader is connected to, whether it works or asks for them (`bad`: how many do: a sign-in to finish, a key refused, a reading that failed); a view they opened lately, which the server knows by the app each interaction says; and an agent they asked lately. The left menu says how many there are beside Apps
   const stWords = () => low(st.q).trim().split(/\s+/).filter(Boolean), stFits = (x, words) => words.every(w => x.find.includes(w));
-  const stIn = (x, part) => !part || x.does.some(d => ST[d] === part), stIs = (x, status) => !status || (status === 'active' ? stInUse(x) : status === 'attention' ? !!x.bad : false);
+  const stIn = (x, part) => !part || x.does.some(d => ST[d] === part), stIs = (x, status) => (x.waits && !x.waits.mine ? false : !status || (status === 'active' ? stInUse(x) : status === 'attention' ? !!x.bad : false));      // (what somebody else added stands among the others once it has its yes: apps/6287.page.adds.js)
   const stAt = (x, group) => (x.at || [x.group]).includes(group);      // whether it stands in a category: its own, or an industry that holds it or its category
   const stList = (part, { status = '', group = '', words = [] } = {}) => stApps.data.all.filter(x => stOpen(x) && stIn(x, part) && stIs(x, status) && (!group || stAt(x, group)) && stFits(x, words));
   const stBy = () => ({ status: st.status, group: st.group, words: stWords() });      // what narrows the tab in front
@@ -43,7 +43,7 @@
     return list.map((x, i) => [rank(x), use(x), place(x), much(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]).map(a => a[5]);
   }
   // how many a tab holds, with these things narrowing it
-  const stCount = (part, by) => (by.status === 'suggested' ? skWaits(part, by).length : stIntents(part) ? skCount(part, by) : stList(part, by).length);
+  const stCount = (part, by) => (by.status === 'suggested' ? skWaits(part, by).length + adWaiting(part, by).length : stIntents(part) ? skCount(part, by) : stList(part, by).length);
   const stNums = (by = stEach()) => { for (const e of partsOf('apps')) partNums[e.key] = stIntents(e.key) && !stFresh(skKnown) && (ME || e.key === 'loops') ? undefined : stCount(e.key, by); };      // (a tab says how many of its own fit what narrows every tab. Whoever is not signed in is told how many skills the apps have)
 
   /* ---------- the line that narrows a tab ---------- */
@@ -67,20 +67,20 @@
   const stSay = part => (part === 'views' ? Hx('SaySearchApps', "Search {apps}") : part === 'customagents' ? Hx('SaySearchAgents', "Search {agents}") : part === 'skills' ? Hx('SaySearchSkills', "Search {skills}") : part === 'loops' ? Hx('SaySearchLoops', "Search {loops}") : Hx('SaySearchConnectors', "Search {connectors}"));
   const stBar = part => '<div class="cnbar"><div class="cnpicks" id="stpicks">' + stPicks(part) + '</div><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + stSay(part) + '" aria-label="' + stSay(part) + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>' + stAdd(part) + '</div>';
   // The button that adds one more of what the tab holds: a window for each kind of it
-  const stAdds = { views: () => given('MayMakeApps') && [Hx('SayAddAnApp', "Add {an app}"), () => late('naOpen')], customagents: () => [Hx('SayAddAnAgent', "Add {an agent}"), () => late('agMake')], skills: () => [Hx('SayAddASkill', "Add {a skill}"), () => skAdd()], loops: () => [Hx('SayAddALoop', "Add {a loop}"), () => late('loopAdd')] };
+  const stAdds = { views: () => given('MayMakeApps') && [Hx('SayAddAnApp', "Add {an app}"), () => late('naOpen')], pms: () => [Hx('SayAddAConnector', "Add {a connector}"), () => adConnector()], customagents: () => [Hx('SayAddAnAgent', "Add {an agent}"), () => late('agMake')], skills: () => [Hx('SayAddASkill', "Add {a skill}"), () => skAdd()], loops: () => [Hx('SayAddALoop', "Add {a loop}"), () => late('loopAdd')] };
   const stAdd = part => { const its = ME && stAdds[part] && stAdds[part](); return !its ? '' : '<button type="button" class="btn stadd" data-stadd="' + part + '" title="' + its[0] + '" aria-label="' + its[0] + '">' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button>'; };
 
   // How many of them the reader uses, under the line while nothing narrows it: the number leads to those it counts
   function stUse(part) {
-    if (!ME || st.status || st.group || stWords().length || stIntents(part)) return ''; const k = stCount(part, { status: 'active' }), views = part === 'views', agents = part === 'customagents'; if (!k) return '';
-    return '<p class="hint pad stuse">' + Hx('SayYouUse1y4s', "You use {}.", '<a class="u" data-sttab href="' + esc(stUrl(part, { status: 'active' })) + '">' + (views ? (k === 1 ? Hx('Say1App9n5v', "1 {app}") : Hx('SayApps14g9', "{} {apps}", n(k))) : agents ? (k === 1 ? Hx('Say1Agent1dfy', "1 {agent}") : Hx('SayAgents5t7c', "{} {agents}", n(k))) : k === 1 ? Hx('Say1Connector11f3', "1 {connector}") : Hx('SayConnectors1ral', "{} {connectors}", n(k))) + '</a>') + '</p>';
+    if (!ME || st.status || st.group || stWords().length || stIntents(part)) return ''; const k = stCount(part, { status: 'active' }), views = part === 'views', agents = part === 'customagents', asks = adAsk(part); if (!k) return asks;
+    return asks + '<p class="hint pad stuse">' + Hx('SayYouUse1y4s', "You use {}.", '<a class="u" data-sttab href="' + esc(stUrl(part, { status: 'active' })) + '">' + (views ? (k === 1 ? Hx('Say1App9n5v', "1 {app}") : Hx('SayApps14g9', "{} {apps}", n(k))) : agents ? (k === 1 ? Hx('Say1Agent1dfy', "1 {agent}") : Hx('SayAgents5t7c', "{} {agents}", n(k))) : k === 1 ? Hx('Say1Connector11f3', "1 {connector}") : Hx('SayConnectors1ral', "{} {connectors}", n(k))) + '</a>') + '</p>';
   }
 
   /* ---------- a list ---------- */
   // A square: its picture, with how it stands in the corner, its name, and under it how many skills it has. At its other corner a small sign leads to its page, or, of an agent, whose page the square opens, to a conversation with it
   const stPic = x => coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name });
   const stMark = x => { const at = (kind, inner, say) => '<span class="appbd ' + kind + '" title="' + say + '" aria-label="' + say + '">' + inner + '</span>';
-    return x.bad ? at('no', '!', Hx('SayAConnectionToItNeedsYou', "{A connection} to it needs you")) : x.building ? at('', icon('clock'), Hx('SayBeingConnected', "Being connected")) : x.n ? at('yes', x.n > 1 ? n(x.n) : icon('check'), x.n > 1 ? Hx('SayConnections8lre', "{} {connections}", n(x.n)) : Hx('SayConnected', "Connected")) : ''; };
+    return x.bad ? at('no', '!', Hx('SayAConnectionToItNeedsYou', "{A connection} to it needs you")) : x.building ? at('', icon('clock'), Hx('SayBeingConnected', "Being connected")) : x.waits ? at('', icon('clock'), Hx('SayWaitsForAYes', "Waits for a yes")) : x.n ? at('yes', x.n > 1 ? n(x.n) : icon('check'), x.n > 1 ? Hx('SayConnections8lre', "{} {connections}", n(x.n)) : Hx('SayConnected', "Connected")) : ''; };
   const stMany = k => (k === 1 ? Hx('Say1Skill5q76', "1 {skill}") : Hx('SaySkills1hvu', "{} {skills}", n(k)));
   function stTile(x) {
     const agent = !!ME && x.does.includes('agent'), side = agent ? [appOn('messages', '@' + x.handle), 'comment', Hx('SayMessage662d', "Message {}", esc(stName(x)))] : [stOn(x), 'circle-info', Hx('SayAbout6ryy', "About {}", esc(stName(x)))];
@@ -105,7 +105,7 @@
   const stSquares = list => { const to = Math.max(stBatch, st.shown); return '<div class="shelf">' + list.slice(0, to).map(stTile).join('') + '</div>' + (list.length > to ? stMoreBtn(to) : ''); };
   // What stands under the line: what is suggested, the skills or the loops, or the apps
   function stBody() {
-    const { part, status } = st; if (status === 'suggested') return skSuggested(part); if (stIntents(part)) return skBody(part);
+    const { part, status } = st; if (status === 'suggested') { const added = adSuggested(part), others = skWaits(part, stBy()).length + skWaits(part, stBy(), true).length; return added + (added && !others ? '' : skSuggested(part)); } if (stIntents(part)) return skBody(part);
     const list = stSort(stList(part, stBy())); if (part === 'customagents' && list.length && !st.group && !st.status && !stWords().length) return stUse(part) + stCrews(); return stUse(part) + (list.length ? stSquares(list) : stNone(part)) + (list.length > Math.max(stBatch, st.shown) ? '' : stKeptBack(part));
   }
   // Nothing of it: what would be there, and where else what is typed is found

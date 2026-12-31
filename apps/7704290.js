@@ -221,6 +221,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const { yes, no } = await listsOf(); if (yes) for (const l of await mench.links(q, { type: LISTED, entity_out: [yes, no].filter(Boolean), intent_in: [...by.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.num, l.creator', 'l.id')) by.get(N(l.intent_in)).answers.push({ id: N(l.id), space: N(l.entity_in), yes: N(l.entity_out) === yes, version: N(l.num), by: N(l.creator) });
     for (const l of await mench.links(q, { intent_in: [...by.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.type, l.entity_in, l.value', 'l.id')) {
       const s = by.get(N(l.intent_in)), u = N(l.entity_in), t = N(l.type);
+      if (s && u === (K.own || {}).id) s.said = true;      // (it says so by the app's own entity: the older one is a field of a profile as well)
       if (!s || K.ids.includes(u)) continue;
       if (!s.names.includes(u)) s.names.push(u);
       if (LIMITS.includes(t)) { s.limited = true; if (!s.readers.includes(u)) s.readers.push(u); }      // who may read it (any kind of limit): never a tag
@@ -277,6 +278,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     // a loop an AI model suggested waits for whoever asked it, and once they said yes it is a loop of theirs, which is listed as that. So do the skills it suggests to whoever runs no space
     const alone = !spaces.some(p => p.runs && !p.core), theirs = s => (s.bot ? s.asker === me.id && (!!s.runs || (alone && !s.places.length)) : alone && s.creator === me.id && !s.places.length);
     for (const s of every) if (theirs(s) && !homes.has(s)) { const p = self(me), why = inForce(s.bot ? { ...s, places: [me.id] } : s, p); if (why ? s.bot : !s.runs) homes.set(s, [{ p, why }]); }
+    // what other members wrote for everybody, for no space and no app: there to be found, each with whose it is, and in force for nobody but its writer
+    const shared = every.filter(s => s.said && !homes.has(s) && !s.bot && !s.limited && !s.runs && !s.places.length && s.creator !== me.id && !ours.has(s.creator)); for (const s of shared) homes.set(s, [{ p: self({ id: s.creator }), why: '' }]);
     // What this member may read of it: their own, what is open to everyone, what names them or a group they are placed under, and what one of
     // the space's connections brought in (they read that connection: it is their space's)
     const cand = [...homes.keys()], opened = cand.length ? await mayOpen(cand.filter(s => s.limited && s.creator !== me.id), me) : new Set();
@@ -302,8 +305,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     // the listings of these spaces, each once
     const listed = hs => [...new Map(hs.flatMap(({ p }) => (p.listings || []).map(l => [N(l.id), l]))).values()], listings = listed(spaces.map(p => ({ p }))), byId = new Map(listings.map(l => [N(l.id), l]));
     const skills = mine.map(s => {
-      const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, listed(hs)), u = who.get(s.creator), k = kept.get(s.id);
-      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, bot: s.bot, in: hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
+      const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, listed(hs)), u = who.get(s.creator), k = kept.get(s.id), another = hs.every(h => h.p.self && h.p.id !== me.id);      // (what another member wrote for everybody)
+      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, shared: another || undefined, bot: s.bot, in: another ? [] : hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
         by: conns.has(s.creator) ? { connection: conns.get(s.creator), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
         // pending: for which spaces it waits, whether this member says yes or no there, and the version that is read

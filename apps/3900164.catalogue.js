@@ -63,8 +63,9 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
     `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, (SELECT c.handle FROM mench.active_entities c WHERE c.id = u.creator) AS by, (SELECT count(*)::int FROM (SELECT 1 FROM mench.active_links l WHERE l.entity_in = u.id AND l.intent_in IS NOT NULL LIMIT 100) x) AS refs,
       ARRAY(SELECT g.handle FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = :include AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 6) AS under`, 'u.id', 1000) : []);
 
-  async function apps(site, me, body = {}) {
-    await allowed(me, 'MayApproveConnectors', 'MayPlaceEntities');
+  // `waits`: one that a member adds in Marketplace (apps/6287.adds.js), who was asked there whether they may. The list what waits for a yes stands in: it is placed there, with its group said on the link, and in none; or 0, where they say yes themselves
+  async function apps(site, me, body = {}, { waits } = {}) {
+    if (waits === undefined) await allowed(me, 'MayApproveConnectors', 'MayPlaceEntities');
     const asked = listOf(body.apps, AT_ONCE.apps).map(a => ({ name: line(a.name, LETTERS.name), handle: letters(a.handle || a.name), about: told(a.about).slice(0, LETTERS.about), cover: String(a.cover || ''), group: low(bare(a.group)), site: hostIn(a.site), is: low(bare(a.is)) }));
     if (body.look) {
       const all = await holding([...new Set(asked.flatMap(a => [a.name, a.handle]))]);
@@ -85,7 +86,7 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
         if (wears) await mench.write(run, site.id, me.id, ENTITY, { entity_in: a.id, value: mench.entityOf({ handle: u.handle, ...wears }), replaces: u.version }); a.dressed = !!wears;
         if (u) { a.now = u.handle; if (a.how) continue; a.how = 'placed'; }
         else { a.now = await freeHandle(run, a.handle); a.id = await mench.write(run, site.id, me.id, ENTITY, { value: mench.entityOf({ handle: a.now, cover: a.picture, name: a.name, bio: a.about }) }); a.how = 'made'; }
-        await place(groups.get(a.group)); if (a.site && at.siteofitsmaker) await place(N(at.siteofitsmaker), a.site);
+        await (waits ? place(waits, '@' + groups.get(a.group)) : place(groups.get(a.group))); if (a.site && at.siteofitsmaker) await place(N(at.siteofitsmaker), a.site);
       }
     });
     const made = out.filter(a => a.how === 'made').length, placed = out.filter(a => a.how === 'placed').length, changes = out.filter(a => a.dressed).length; if (made + placed + changes) { changed(); log('[pms] member ' + me.id + ' brought ' + made + ' new apps, placed ' + placed + ' that were on Mench, and gave ' + changes + ' what they lacked'); }

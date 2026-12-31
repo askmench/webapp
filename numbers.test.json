@@ -151,6 +151,8 @@
  "DraftsNamedAnHour": 60,
  "AIEditsAnHour": 60,
  "DistilledAnHour": 20,
+ "WrittenFromPlainWordsAnHour": 30,
+ "CharactersOfWhatIsWanted": 4000,
  "AddressesReadAnHour": 30,
  "ContextsRewrittenAnHour": 60,
  "EntitiesFromAIAnHour": 150,

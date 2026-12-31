@@ -16,6 +16,8 @@
 
    Its title and its other words stand over the page. Whoever may read it may open the app, and is shown of the list what they may read: the one rule of every intent, and no other. It counts where an
    administrator, the site, or whoever made the app's entity was the last to write it; of several, the newest does.
+   One a member made for everybody waits for a yes (`waits`): only they, and whoever says yes or no to it, open it until it stands in one of the kinds of apps (@AppKinds) by the hand of whoever may put it there (apps/6287.adds.js), and again
+   from the moment they change its page.
    Its form is for whoever may read the first intent of it: a line of that one keeps it to a space, ;@SuperhostCanada, and to nobody else is it shown or taken from.
 
    The form is walked in the order its tree leads, each intent once:
@@ -54,7 +56,7 @@ const Mench = require('../engine/mench.js'), spaces = require('../spaces'), zone
 const ID = require('../ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('../listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
 const SHOWS = require('../numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm', name: 'CharactersInTheNameOfAField', about: 'CharactersInADescription', fields: 'FieldsOfANewApp' });
 const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes' };      // what a line says, by the handle its first entity was born with
-const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'CompletedTasks'];
+const BORN = [...Object.keys(PARTS), 'AppKinds', 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'CompletedTasks'];
 const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
 // what a field of a new app can hold (the menu @AppAsks, apps/6287.menus.js), by what the step that asks for it references: an id, or the handle one was born with
 const HOLDS = { text: [ID.TEXT], number: [ID.NUMBER], date: [ID.DATE], url: [ID.URL], choice: [ID.SINGLE], several: [ID.MULTI], listing: [ID.TEXT, 'GenieActivated'], photo: [ID.FILE] };
@@ -115,8 +117,8 @@ function shapeOf(root, { kids, cards, asks, picks = new Map(), days = new Set(),
 const ASKED = new Set(['pick', 'picks', 'counts', 'choice', 'several', 'number', 'text', 'date', 'url', 'file']);      // the steps something is filled in at
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`) and one again (`change`), the words of one as its writer has them (`source`), which entities
-    are files (`IS_FILE`) and where each opens (`files`), and where an app is (`placeOf`) */
-module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, home = () => 0, byWhom, moved = () => {}, log = () => {} }) => {
+    are files (`IS_FILE`) and where each opens (`files`), where an app is (`placeOf`), and how one is offered to everybody (`offer`: apps/6287.adds.js) */
+module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, home = () => 0, byWhom, offer = { kinds: async () => [], yes: async () => true, put: async () => ({}) }, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
   /* ---------- the apps that are said on Mench ---------- */
@@ -127,22 +129,23 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     return held.run = (async () => {
       const t = await at(), parts = new Map(Object.entries(PARTS).map(([h, what]) => [t[h], what])), out = new Map(), hands = new Set((await byWhom()).map(N));
       const ids = t.apppage ? (await mench.links(q, { type: MENTION, entity_in: t.apppage, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : [];
-      const pages = (ids.length ? await mench.intents(q, { with: { c: 'version' }, id: ids, body: mench.SOME }, 'p.id, p.hashtag, p.body, p.creator, c.entity_creator AS hand', 'p.id DESC') : []).map(r => ({ id: N(r.id), hashtag: r.hashtag, body: String(r.body), creator: N(r.creator), hand: N(r.hand), ...readPage(r.body, parts) })).filter(p => p.app);
-      const found = new Map((pages.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: apps, entity_out: [...new Set(pages.map(p => p.app))], type: INCLUDE, alone: true, given: { member: t.requirememberapps } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${born.BORN('u')} AS born,
-        EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = :member AND x.entity_out = u.id AND x.type = ${INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members`) : []).map(u => [N(u.id), { id: N(u.id), born: u.born, handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), members: !!u.members }]));
+      const pages = (ids.length ? await mench.intents(q, { with: { c: 'version' }, id: ids, body: mench.SOME }, 'p.id, p.version, p.hashtag, p.body, p.creator, c.entity_creator AS hand', 'p.id DESC') : []).map(r => ({ id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body), creator: N(r.creator), hand: N(r.hand), ...readPage(r.body, parts) })).filter(p => p.app);
+      const found = new Map((pages.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: apps, entity_out: [...new Set(pages.map(p => p.app))], type: INCLUDE, alone: true, given: { member: t.requirememberapps, hands: [...hands], apps, kinds: t.appkinds } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${born.BORN('u')} AS born, (SELECT max(x.id) FROM mench.active_links x WHERE x.entity_out = u.id AND x.type = ${INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ((x.entity_in = :apps AND x.creator = ANY(:hands::bigint[])) OR EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = :kinds AND k.entity_out = x.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL))) AS yes,
+        EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = :member AND x.entity_out = u.id AND x.type = ${INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members`) : []).map(u => [N(u.id), { id: N(u.id), born: u.born, handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), members: !!u.members, yes: N(u.yes) || 0 }]));
       const limits = new Map(); for (const l of pages.length ? await mench.links(q, { type: LIMITS, intent_in: pages.map(p => p.id) }, 'intent_in, entity_in, type') : []) limits.set(N(l.intent_in), [...(limits.get(N(l.intent_in)) || []), { id: N(l.entity_in), any: N(l.type) === ID.INCLUDES_ANY }]);
-      for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, limits: limits.get(p.id) || null }); }
-      const text = JSON.stringify([...out].map(([b, d]) => [b, d.app.handle])); Object.assign(held, { at: Date.now(), all: out, pages: ids });      // (pages: every intent that says a page, one that no longer counts too)
+      for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, limits: limits.get(p.id) || null, waits: !limits.has(p.id) && !hands.has(app.creator) && app.yes < (hands.has(p.hand) ? 1 : p.version) }); }
+      const text = JSON.stringify([...out].map(([b, d]) => [b, d.app.handle, d.waits])); Object.assign(held, { at: Date.now(), all: out, pages: ids });      // (pages: every intent that says a page, one that no longer counts too)
       if (text !== held.text) { const first = !held.text; held.text = text; moved(first); log('[apps] said on Mench: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
       return out;
     })().finally(() => { held.run = null; });
   }
   const now = () => { if (Date.now() - held.at >= KEPT) look().catch(() => {}); return held.all; };
   const changed = id => { for (const [root, f] of forms) if (f.ids.has(N(id))) forms.delete(root); if ([...held.all.values()].some(d => d.id === N(id))) held.at = 0; };      // an intent was written again
+  const kept = born => { const d = held.all.get(born); return !!d && (!!d.limits || d.waits); };      // opened by some alone: it stands in no list that is everybody's
   const bornOf = name => { const h = low(decodeURIComponent(name)); return held.all.has(h) ? h : ([...held.all].find(([, d]) => low(d.app.handle) === h) || [''])[0]; };      // by the handle its entity has today, or the one it was born with
   const of = async handle => { const all = await look(), h = low(handle); return all.get(h) || [...all.values()].find(d => low(d.app.handle) === h) || null; };
-  // Whoever may read what says the page may open it: its words, or null
-  const opens = async (d, me) => { const body = await reads({ id: d.id, body: d.body, creator: d.creator }, me); return body === null || body === undefined ? null : body; };
+  // Whoever may read what says the page may open it: its words, or null. One that waits for a yes is its maker's, and theirs who say it
+  const opens = async (d, me) => { if (d.waits && !(me && (N(me.id) === d.app.creator || may(me, 'MayPlaceEntities')))) return null; const body = await reads({ id: d.id, body: d.body, creator: d.creator }, me); return body === null || body === undefined ? null : body; };
   const fills = async (f, me) => !!f && !!f.first && !!me && (await opens(f.first, me)) !== null;      // and whoever may read the first intent of its form may fill it in
 
   /* ---------- the form ---------- */
@@ -332,14 +335,14 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
   }
 
   /* ---------- a new one ---------- */
-  /** GET /api/app: what the window that makes a new app needs @param {any} me */
-  const offers = async me => { needs(me, 'MayMakeApps'); return { ok: true, name: SHOWS.name, about: SHOWS.about, fields: SHOWS.fields, spaces: (await spacesApp.brief(me)).filter(p => !p.archived).map(p => ({ handle: p.handle, name: p.name })) }; };
-  /** POST /api/app { make: { name, handle, cover, about, title, space, fields: [{ name, kind, optional, options }] } }: a new app, as whoever makes it (@MayMakeApps), all of it or none: its entity, placed under @apps;
-      an intent for each thing its form asks; and the one that says what its page shows. It lists the intents that reference it. `space`: it is for that space alone @param {any} site @param {any} me @param {any} said */
+  /** GET /api/app: what the window that makes a new app needs. `kinds`: the categories one that is for everybody stands in; `yes`: whether it is there at once, or waits for one @param {any} me */
+  const offers = async me => { needs(me, 'MayMakeApps'); return { ok: true, name: SHOWS.name, about: SHOWS.about, fields: SHOWS.fields, kinds: (await offer.kinds()).map(g => ({ handle: g.handle, name: g.name })), yes: await offer.yes(me), spaces: (await spacesApp.brief(me)).filter(p => !p.archived).map(p => ({ handle: p.handle, name: p.name })) }; };
+  /** POST /api/app { make: { name, handle, cover, about, title, space, group, fields: [{ name, kind, optional, options }] } }: a new app, as whoever makes it (@MayMakeApps), all of it or none: its entity, placed under @apps;
+      an intent for each thing its form asks; and the one that says what its page shows. It lists the intents that reference it. `space`: it is for that space alone. For everybody it stands in `group`, a kind of apps, or waits for a yes to that @param {any} site @param {any} me @param {any} said */
   async function make(site, me, said = {}) {
     needs(me, 'MayMakeApps'); const line = (v, most = SHOWS.name) => inert(String(v ?? '').replace(/\s+/g, ' ')).slice(0, most), name = line(said.name), about = line(said.about, SHOWS.about), X = String(said.handle || '').replace(/^@/, '').trim() || camel(name).slice(0, 30);
     if (name.length < 2) throw new Say(Sx('SayGiveTheAppAName', "Give the {app} a name")); if (!/^[A-Za-z0-9]{2,30}$/.test(X) || !/[A-Za-z]/.test(X)) throw new Say(Sx('SayTheHandleOfAnAppIsLettersAndDigits2To30OfThe0hnd', "The {handle} of {an app} is letters and digits, 2 to 30 of them, with at least one letter"));
-    const space = said.space ? (await spacesApp.brief(me)).find(p => !p.archived && low(p.handle) === low(said.space)) : null; if (said.space && !space) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    const space = said.space ? (await spacesApp.brief(me)).find(p => !p.archived && low(p.handle) === low(said.space)) : null; if (said.space && !space) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); const group = space ? null : (await offer.kinds()).find(g => low(g.handle) === low(said.group)); if (!space && !group) throw new Say(Sx('SayChooseACategory', "Choose a category"));
     const fields = (Array.isArray(said.fields) ? said.fields : []).slice(0, SHOWS.fields).map(f => { const kind = String((f && f.kind) || ''), label = line(f && f.name), picks = kind === 'choice' || kind === 'several'; if (!Object.hasOwn(HOLDS, kind)) throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
       if (!label) throw new Say(Sx('SayGiveEveryFieldAName', "Give every field a name")); const options = picks ? [...new Set(String(f.options || '').split(/[,\n]/).map(o => line(o)).filter(Boolean))].slice(0, SHOWS.fields) : []; if (picks && options.length < 2) throw new Say(Sx('SayWriteWhatCanBeAtLeastTwoWithACommaBetweenThe7jrk', "Write what {} can be, at least two, with a comma between them", label));
       return { label, kind, options, need: !f.optional }; });
@@ -356,7 +359,7 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
       const form$ = await lay(X + 'Form', oneOf(name), [title, ...fields.map(f => f.step)]);
       await lay(X + 'Page', about || name, [at$('AppPage') + ' @' + X, at$('AppForm') + ' ' + form$, at$('AppLists') + ' @' + X, at$('AppColumns') + ' ' + [title, ...fields.map(f => f.step), at$(ID.INTERACTION_CREATOR) + ' ' + Sx('SayWrittenBy', "Written by"), at$(ID.INTERACTION_TIME) + ' ' + Sx('SayWhen', "When")].join(', ')]);
     });
-    log('[apps] member ' + me.id + ' made @' + X + ' in ' + interactions + ' interactions' + (space ? ', for space ' + space.id : '')); await look(true); return { ok: true, handle: X, name, interactions };
+    const given = group ? await offer.put(site, me, { handle: X, does: 'view', group: group.handle }) : {}; log('[apps] member ' + me.id + ' made @' + X + ' in ' + interactions + ' interactions' + (space ? ', for space ' + space.id : '')); await look(true); return { ok: true, handle: X, name, interactions, waits: given.waits };
   }
 
   /* ---------- the day of what waits for a checkout ---------- */
@@ -382,6 +385,6 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, changed, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, form, asked, open, schedule, offers, make };
+  return { look, now, changed, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, form, asked, open, schedule, offers, make };
 };
 require('../numbers').live(module.exports, { PARTS, HOLDS, readPage, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });

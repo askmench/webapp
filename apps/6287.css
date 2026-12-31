@@ -85,3 +85,21 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .agxt b { overflow-wrap: anywhere; }
 .agxt small { color: var(--muted); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .agx > .tdots, .agx > .btn { flex: none; margin-right: 8px; }
+/* what somebody wants in their own words, over what a window asks for, or under the words of an intent, and the press that has it written out (apps/6287.page.adds.js) */
+.adsay { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.adsay .fl { margin: 0; }
+.adsay textarea { resize: vertical; min-height: 62px; line-height: 1.45; }
+.sortform > .adsay { margin: 4px 16px 6px; }
+.sortform > .adsay .fl { margin: 0; padding: 0; }
+.adhelp { margin: 10px 0 0; }
+.adfor { display: flex; align-items: center; gap: 9px; margin: 14px 0 6px; cursor: pointer; }
+.sortform > .adfor { margin: 6px 16px; }
+.adgo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; }
+.adhelp .adgo:first-child { margin-top: 0; }
+.adgo .btn { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.adgo .hint { flex: 1 1 220px; margin: 0; }
+/* what somebody added, read before it is approved */
+.adcard h3 a { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.adcard .appic { flex: none; width: 44px; height: 44px; border-radius: 13px; font-size: 20px; }
+.adcard .appic svg.ic { width: 20px; height: 20px; }
+.adcard .skgo select { max-width: 260px; }

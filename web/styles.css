@@ -2058,11 +2058,28 @@ button.tdchip:hover { color: var(--ink); }
 .sap .sapstep input { width: auto; field-sizing: content; min-width: 46px; max-width: 88px; height: 30px; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .sap .sapitem.on .sapstep input { border-color: var(--ink); font-weight: 650; }
 
+/* What waits for a yes, read whole: a skill or a loop (apps/7704290.page.js), an app, a connector or an agent (apps/6287.page.adds.js) */
+.skcards { padding: 12px 16px 4px; }
+.skcard { margin: 0 0 14px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; font-size: 15px; line-height: 1.5; }
+.skcard h3 { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 16px; line-height: 1.35; }
+.skcard h3 a { color: inherit; }
+.skcard p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.skcard p b { font-size: 13px; }
+.skcard .skhow { white-space: pre-line; }
+.skcard .skgo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.skcard .skgo + .skgo { margin-top: 12px; }
+.skcard .skgo > span { flex: 1 1 160px; }
+.skcard .skgo .btn { display: inline-flex; align-items: center; gap: 7px; }
+.skcard .skgo .btn .ic, .skcard .skgo .btn i { width: 12px; height: 12px; font-size: 12px; }
+@media (max-width: 600px) { .skcard .skgo > span { flex-basis: 100%; } }
+
 /* The form that adds a skill (apps/7704290.page.js). Its combobox and its messages are Expenses' own (.ex) */
 .sk .skchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 500; white-space: nowrap; color: var(--ink); }
 .sk .skchip.soft { color: var(--muted); }
 .sk .skchip.warn { border-color: var(--amber); color: var(--warn); }
 .sk .skopt { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; cursor: pointer; }
+.sk .skgo { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.sk .skgo .exsay { margin-right: auto; }
 
 /* Genie AI (apps/7704294.page.js): a chat as a guest would write it, the answers that wait for a person, and how it works. Its
    chips, combobox and messages are Skills' and Expenses' own (.sk, .ex) */

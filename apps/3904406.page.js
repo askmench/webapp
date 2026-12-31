@@ -74,8 +74,30 @@
     if (!r || !r.ok) { (stop || go).disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill(); beat();
   });
-  // A new loop: an intent with what makes it one in place, its first line left to its writer. It is a skill, it says when it runs (at nine every morning by their clock, written in UTC as every loop is), and it asks their default AI model
-  const loopAdd = () => { const t = (540 + new Date().getTimezoneOffset() + 1440) % 1440; composer({ fresh: true, atStart: true, called: W('NewLoop'), text: '\n@' + H('Skill') + '\n@' + H('Loops') + ' ' + t % 60 + ' ' + Math.floor(t / 60) + ' * * *\n@' + H('DefaultAI') }); };
+  /* A new loop: an intent with what makes it one in place, its first line left to its writer. It is a skill, it says when it runs, and it asks their default AI model. How often it runs is chosen under the words, by the clock of whoever
+     writes it (@LoopTimes): the line of the loop says it in UTC, as every loop's does, and is written anew with each choice (loopSpec), or, where their AI model wrote it out, the choice follows the line (loopWhenIs) */
+  async function loopAdd() {
+    const pick = (id, label, list) => '<select class="field" id="' + id + '" aria-label="' + esc(label) + '">' + list.map(([v, name]) => '<option value="' + esc(v) + '">' + esc(name) + '</option>').join('') + '</select>';
+    const when = '<p class="lwhow">' + pick('lwhow', W('LoopTimes'), menuChoices('LoopTimes').map(e => [e.key, e.name])) + pick('lwday', W('DaysOfTheWeek'), [1, 2, 3, 4, 5, 6, 0].map(d => [String(d), menuSay('DaysOfTheWeek', d)])) + '<input class="field" id="lwat" type="time" value="09:00" aria-label="' + Hx('SayAtWhatTime', "At what time") + '"></p>';
+    const help = await late('adHelp', 'loop', when); await composer({ fresh: true, atStart: true, called: W('NewLoop'), help, text: '\n@' + H('Skill') + '\n@' + H('Loops') + ' ' + loopSpec('daily', '09:00', 1) + '\n@' + H('DefaultAI') }); loopShown();
+  }
+  // five fields in UTC, of how often, the time and the day by the clock here. A day of the month stays, as an hour further off may be in the day before or after it: it then runs in the first or the last minute that day has in UTC
+  function loopSpec(how, time, day, off = new Date().getTimezoneOffset()) {
+    const [h, m] = String(time || '09:00').split(':').map(Number), t = h * 60 + m + off, by = Math.floor(t / 1440), at = t - by * 1440, hm = at % 60 + ' ' + Math.floor(at / 60), move = d => (d + by + 7) % 7;
+    return how === 'hourly' ? at % 60 + ' * * * *' : how === 'weekdays' ? hm + ' * * ' + [1, 2, 3, 4, 5].map(move).sort((a, b) => a - b).join(',') : how === 'weekly' ? hm + ' * * ' + move(Number(day)) : how === 'monthly' ? (by ? (by < 0 ? '0 0' : '59 23') : hm) + ' 1 * *' : hm + ' * * *';
+  }
+  // the same read back: { how, time, day }, with no `how` where the choice cannot say it
+  function loopSaid(times, off = new Date().getTimezoneOffset()) {
+    const [mi, h, dom, , dow] = String(times).trim().split(/\s+/); if (!/^\d+$/.test(mi) || !/^(\d+|\*)$/.test(h)) return { how: '', time: '09:00', day: 1 };
+    const t = Number(h === '*' ? 0 : h) * 60 + Number(mi) - off, by = Math.floor(t / 1440), at = t - by * 1440, days = dow === '*' ? null : /^[\d,]+$/.test(dow) ? dow.split(',').map(d => (Number(d) + by + 7) % 7).sort((a, b) => a - b) : [], time = [Math.floor(at / 60), at % 60].map(v => String(v).padStart(2, '0')).join(':');
+    return { how: h === '*' ? 'hourly' : dom === '1' && !days ? 'monthly' : dom !== '*' ? '' : !days ? 'daily' : days.length === 1 ? 'weekly' : String(days) === '1,2,3,4,5' ? 'weekdays' : '', time, day: days && days.length === 1 ? days[0] : 1 };
+  }
+  const loopShown = () => { const how = $('lwhow'); if (!how) return; $('lwday').hidden = how.value !== 'weekly'; $('lwat').hidden = how.value === 'own'; };
+  function loopWhenIs(times, often) {
+    const how = $('lwhow'); if (!how) return; const own = how.querySelector('[value=own]'), said = loopSaid(times); if (own) own.remove();
+    if (!said.how) how.insertAdjacentHTML('afterbegin', '<option value="own">' + esc(loopOften({ cron: times, often })) + '</option>'); how.value = said.how || 'own'; $('lwat').value = said.time; $('lwday').value = String(said.day); loopShown();
+  }
+  document.addEventListener('change', e => { if (!e.target.closest || !e.target.closest('.lwhow')) return; loopShown(); const how = $('lwhow').value; if (how === 'own') return; const spec = loopSpec(how, $('lwat').value, $('lwday').value); if (how === 'monthly') $('lwat').value = loopSaid(spec).time; late('adTime', spec); });
   document.addEventListener('click', async e => {
     const run = e.target.closest('[data-looprun]'); if (!run) return;
     e.preventDefault(); run.disabled = true;
