@@ -4,4 +4,6 @@
 module.exports = {
   // what a guest can be asked to do before they arrive, in the order they are asked
   GuestStaySteps: { _: 'names tips', arrival: 'GuestStayArrival', agreement: 'GuestStayAgreement', photo: 'GuestStayID', deposit: 'GuestStayDeposit' },
+  // how the page of a stay shows a field, by the list it stands on: said there already, in a few words, how many the home sleeps, where they booked, a sum in the currency of the stay, a place on a map
+  GuestPageFields: { _: 'server', said: 'GuestPageSaidAlready', chip: 'GuestPageInAFewWords', sleeps: 'GuestPageHowManySleep', booked: 'GuestPageBookedOn', money: 'GuestPageAsMoney', map: 'GuestPageOnAMap' }
 };

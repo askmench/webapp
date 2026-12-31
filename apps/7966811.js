@@ -22,7 +22,7 @@
    sends a link to a guest. */
 const mench = require('../interactions'), { made } = require('../memory');
 const crypto = require('crypto');
-const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named');
+const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named'), entities = require('../entities');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), { cardOf } = Deposit, MENU = require('./7966811.menus'), { siteOf } = require('./3900264.bookings');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
@@ -35,14 +35,16 @@ const plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * DAY).toIS
 const wordsOf = body => String(body || '').split('\n').filter(l => !REF_LINE.test(l)).join('\n').replace(/[\u200b\u2060]/g, '').trim();      // a person's answer, without the lines that say what it answers and who reads it
 const firstName = name => { const first = String(name || '').trim().split(/\s+/)[0] || ''; return /^[\p{L}'’.-]{2,30}$/u.test(first) ? first : ''; };
 
-// how a field is shown there: what the page says already in words of its own, what is counted or chosen and stands in a few words, money in the currency of the stay, and where the home is. Any other is its name and what it says.
-// (What the PMS says a stay costs is what the host is paid: it is shown only to a guest who pays the host, and never to one who paid a channel another sum)
-const SAID = new Set('Title GuestName CheckInDate CheckOutDate CheckIn CheckOut CheckInTime CheckOutTime PlannedArrival PlannedDeparture Nights ReservationStatus Currency City State Country MinNights MaxNights'.split(' '));
-const HOW = new Map(Object.entries({ chip: 'PropertyType RoomType Bedrooms Beds Bathrooms GuestsCount Adults Children Infants', sleeps: 'Accommodates', booked: 'Channels', money: 'AccommodationFare CleaningFare Subtotal TotalTaxes TotalPaid BalanceDue', map: 'Address' }).flatMap(([how, keys]) => keys.split(' ').map(k => [k, how])));
+// How a field is shown there is said by the list it stands on under @GuestPageFields (7966811.menus.js): what the page says already in words of its own, what is counted or chosen and stands in a few words, money in
+// the currency of the stay, where the home is. One on none of them is its name and what it says. (What the PMS says a stay costs is what the host is paid: as money it is shown only to a guest who pays the host, and never
+// to one who paid a channel another sum)
+const SHOWN_AS = Object.entries(MENU.GuestPageFields).filter(([k]) => k !== '_').map(([k, born]) => [low(born), k]);
+/** @returns {Promise<Map<number, string>>} a field's number → how it is shown */
+const shownAs = async q => new Map(((await entities.tree(q, 'GuestPageFields', 2) || {}).kids || []).flatMap(way => { const how = (SHOWN_AS.find(([born]) => born === low(way.born)) || [])[1]; return how ? way.kids.map(f => [N(f.id), how]) : []; }));
 /* What a page shows of the facts Genie AI may tell a guest: the ones a field says, each a part of the page by who may be told it, and by what it is of: [name, what it says, how it is shown]. What is worked out for Genie AI
-   alone (who is in the unit around the stay, where it was paid) is no field, and stands on no page. `tierOf`: a field's number → who may be told it; `keyOf`: → what the code calls it */
-function parts(facts, tierOf, keyOf = new Map()) {
-  const rows = (list, of) => (list || []).filter(f => f[2] && !SAID.has(keyOf.get(N(f[2])))).map(([name, value, id]) => ({ name, value, of, tier: tierOf.get(N(id)) || 'anyone', how: HOW.get(keyOf.get(N(id))) })), all = [...rows(facts.stay && facts.stay.facts, 'stay'), ...rows(facts.listing && facts.listing.facts, 'home')];
+   alone (who is in the unit around the stay, where it was paid) is no field, and stands on no page. `tierOf`: a field's number → who may be told it; `how`: → how it is shown. While Mench says that of no field, none is */
+function parts(facts, tierOf, how) {
+  const rows = (list, of) => (how.size ? list || [] : []).filter(f => f[2] && how.get(N(f[2])) !== 'said').map(([name, value, id]) => ({ name, value, of, tier: tierOf.get(N(id)) || 'anyone', how: how.get(N(id)) })), all = [...rows(facts.stay && facts.stay.facts, 'stay'), ...rows(facts.listing && facts.listing.facts, 'home')];
   const take = test => all.filter(test).map(({ name, value, how }) => (how ? [name, value, how] : [name, value]));
   return { near: take(x => x.tier === 'near'), stay: take(x => x.tier !== 'near' && x.of === 'stay'), house: [...take(x => x.tier === 'confirmed' && x.of === 'home'), ...take(x => x.tier === 'anyone' && x.of === 'home')] };
 }
@@ -133,8 +135,8 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   const payers = async me => { const booked = await portfolio.shown(me).catch(() => null); return booked ? direct(booked.channels) : new Set(); };
   // everything a page shows, for its guest, and for whoever looks at it as they would (`preview`)
   async function shown(s, x, preview = false) {
-    const { stay, listing } = x.facts, pays = await paysHost(s, await channelOf(x)), asks = forOne(await asksOf(s.p), pays), [done, reads, tells, agreement] = await Promise.all([did(s, x), ai.featureBy(s.me, FEATURE), portfolio.genieTells(), agreementOf(s.me, asks.agreement)]), here = x.facts.today > stay.in, steps = stepsOf(asks, done, here), held = asks.first && !here && steps.some(t => !t.done);      // (whoever is in the home already never loses sight of how to get in)
-    const tierOf = new Map([...tells, ...x.tells].map(t => [N(t.id), t.tier])), keyOf = new Map(tells.map(t => [N(t.id), t.key])), said = key => { const f = [...(stay.facts || []), ...(listing.facts || [])].find(y => y[2] && keyOf.get(N(y[2])) === key); return f ? f[1] : ''; }, all = parts(x.facts, tierOf, keyOf);
+    const { stay, listing } = x.facts, pays = await paysHost(s, await channelOf(x)), asks = forOne(await asksOf(s.p), pays), [done, reads, tells, agreement, how] = await Promise.all([did(s, x), ai.featureBy(s.me, FEATURE), portfolio.genieTells(), agreementOf(s.me, asks.agreement), shownAs(q)]), here = x.facts.today > stay.in, steps = stepsOf(asks, done, here), held = asks.first && !here && steps.some(t => !t.done);      // (whoever is in the home already never loses sight of how to get in)
+    const tierOf = new Map([...tells, ...x.tells].map(t => [N(t.id), t.tier])), keyOf = new Map(tells.map(t => [N(t.id), t.key])), said = key => { const f = [...(stay.facts || []), ...(listing.facts || [])].find(y => y[2] && keyOf.get(N(y[2])) === key); return f ? f[1] : ''; }, all = parts(x.facts, tierOf, how);
     const adds = extras && stay.phase !== 'after' ? await extras.forGuest(s, x.who, pays, said('Channels')) : null;
     // what they reported that is still open, in their own words: without the name the team calls the home by, which its title begins with
     const open = !fixes || preview ? [] : (await fixes.open(s.me)).filter(f => f.who === x.who).slice(0, 20), words = new Map((open.length ? await mench.intents(q, { named: open.map(f => low(f.hashtag)), entity_creator: x.who, body: mench.SOME }, 'hashtag, body') : []).map(r => [low(r.hashtag), String(r.body).split('\n')[0].replace(/[\u200b\u2060]/g, '')])), name = listing.t + ': ';

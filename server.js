@@ -2850,8 +2850,6 @@ async function start() {
   try {
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
     state.mench = true;
-    // the table of interactions takes the order its columns have today: it is written anew beside itself, in the background, and put in its own place at one moment (db/anew.js)
-    const anew = ms => setTimeout(() => applayer.as(null, () => require('./db/anew').anew(pool, line => console.log(line), { stopping: () => !!stopping.at })).then(did => { if (did === 'another' || did === 'later') anew(did === 'another' ? 60000 : 600000); }).catch(e => { failed('start', 'the table of interactions was not written anew: ')(e); anew(600000); }), ms).unref(); anew(180000);
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
     console.log('[start] Mench: latest interaction ' + last.id);
     await pulse();                                           // from here on every interaction is told to what the server remembers, those this start writes too

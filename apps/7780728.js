@@ -61,30 +61,28 @@ const APART = PHRASES.map(p => new RegExp('(?<![A-Za-z0-9])' + p.replace(/[.*+?^
 const apart = text => APART.flatMap(re => [...text.matchAll(re)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length])));
 
 /* ---------- one and several, a and an ---------- */
-// English, for the words no rule gives. Whatever an entity is called is said by the rules alone, so a name nobody thought of reads well
-const list = (/** @type {string} */ s) => s.split(' '), ACRONYM = /^[A-Z][A-Z0-9]+$/;
-const ODD = { people: 'person', children: 'child', men: 'man', women: 'woman', feet: 'foot' }, ODD1 = Object.fromEntries(Object.entries(ODD).map(([a, b]) => [b, a]));
-const SAME = new Set(list('news series species data media staff lens canvas atlas')), ONE_IN_S = list('status bus virus bonus campus focus census chorus'), IES = new Set(list('movies cookies zombies rookies selfies')), CHES = new Set(list('caches niches aches headaches quiches'));
+// English, by its rules. The words no rule gives are said on Mench (7780728.odd.js, which is asked as a word is: it reads a skill, and skills.js takes this file). Whatever an entity is called is said by
+// the two, so a name nobody thought of reads well
+const list = (/** @type {string} */ s) => s.split(' '), ACRONYM = /^[A-Z][A-Z0-9]+$/, odd = () => require('./7780728.odd').odd();
 const like = (/** @type {string} */ w, /** @type {string} */ to) => /^[A-Z]/.test(w) ? to[0].toUpperCase() + to.slice(1) : to, ends = (/** @type {string} */ low, /** @type {string[]} */ of, more = '') => of.some(x => low.endsWith(x + more));
 /** is this word more than one? @param {string} w */
-const isMany = w => { const low = w.toLowerCase(); return Object.hasOwn(ODD, low) || /^[A-Z][A-Z0-9]*s$/.test(w) || (low.endsWith('s') && !SAME.has(low) && !ACRONYM.test(w) && !ends(low, ['ss', 'is', ...ONE_IN_S])); };
+const isMany = w => { const low = w.toLowerCase(), o = odd(); return o.one.has(low) || /^[A-Z][A-Z0-9]*s$/.test(w) || (low.endsWith('s') && !o.same.has(low) && !ACRONYM.test(w) && !ends(low, ['ss', 'is', ...o.ends])); };
 /** @param {string} w */
-const one = w => { const low = w.toLowerCase();
-  if (Object.hasOwn(ODD, low)) return like(w, ODD[low]);
+const one = w => { const low = w.toLowerCase(), o = odd(), only = o.one.get(low);
+  if (only) return like(w, only);
   if (!isMany(w)) return w;
-  if (/[^aeiou]ies$/.test(low) && low.length > 4 && !IES.has(low)) return w.slice(0, -3) + 'y';
-  return w.slice(0, ends(low, ['ss', 'sh', 'x', 'zz', ...ONE_IN_S], 'es') || (low.endsWith('ches') && !CHES.has(low)) ? -2 : -1); };
+  if (/[^aeiou]ies$/.test(low) && low.length > 4 && !o.ie.has(low)) return w.slice(0, -3) + 'y';
+  return w.slice(0, ends(low, ['ss', 'sh', 'x', 'zz', ...o.ends], 'es') || (low.endsWith('ches') && !o.che.has(low)) ? -2 : -1); };
 /** @param {string} w */
-const many = w => { const low = w.toLowerCase();
-  if (Object.hasOwn(ODD1, low)) return like(w, ODD1[low]);
-  if (isMany(w) || SAME.has(low)) return w;
+const many = w => { const low = w.toLowerCase(), o = odd(), several = o.many.get(low);
+  if (several) return like(w, several);
+  if (isMany(w) || o.same.has(low)) return w;
   if (/[^aeiou]y$/.test(low) && !ACRONYM.test(w)) return w.slice(0, -1) + 'ies';
   return w + (!ACRONYM.test(w) && ends(low, ['s', 'sh', 'ch', 'x', 'z']) ? 'es' : 's'); };
 // ("an hour", "an entity", "a one-off"; and capitals are read letter by letter: "an API", "a URL")
-const SILENT = list('hour honest honor honour heir'), HARD = list('uni use usu uti ura uk eu ew one once');
 /** @param {string} w what comes after it */
-const article = w => { const low = w.toLowerCase(), starts = (/** @type {string[]} */ of) => of.some(x => low.startsWith(x));
-  return (ACRONYM.test(w.split(' ')[0]) ? /^[AEFHILMNORSX]/.test(w) : starts(SILENT) || (/^[aeiou]/.test(low) && !starts(HARD))) ? 'an' : 'a'; };
+const article = w => { const low = w.toLowerCase(), o = odd(), starts = (/** @type {string[]} */ of) => of.some(x => low.startsWith(x));
+  return (ACRONYM.test(w.split(' ')[0]) ? /^[AEFHILMNORSX]/.test(w) : starts(o.an) || (/^[aeiou]/.test(low) && !starts(o.a))) ? 'an' : 'a'; };
 
 /* ---------- a key ---------- */
 const lastWord = (/** @type {string} */ s) => s.slice(s.lastIndexOf(' ') + 1), oneOf = (/** @type {string} */ s) => s.slice(0, s.lastIndexOf(' ') + 1) + one(lastWord(s));

@@ -429,5 +429,8 @@
  "KnowWhatTwilioMeans": {
   "words": "Each line says one thing of a call or a text, and the words Twilio has for it. Where Twilio begins to say it otherwise, add its word to the line. A call whose word stands on no line is still under way.\n\nThe words of a line are all that is said, with a comma between one way to say it and the next. Capitals and the marks between words make no difference.\n\na call is over: completed, busy, failed, no answer, canceled\na call was answered: completed, answered\nthe line was busy: busy\nnobody answered a call: no answer\na call was called off: canceled\na call failed: failed\n\na text arrived: delivered\na text did not arrive: failed, undelivered\na text was not sent: scheduled, canceled",
   "refs": {}
+ },
+ "KnowOneAndManyOfAnOddWord": {
+  "words": "Each line says one way a word is odd, and the words that are, with a comma between them. Everything else follows the rules of English: one reply and many replies, one box and many boxes. Where a name on the site reads wrong as one or as many, add its last word to the line it belongs on.\n\none and many: child children, foot feet, man men, person people, woman women\none and many are the same: news, series, species, data, media, staff, lens, canvas, atlas\none ends in s: status, bus, virus, bonus, campus, focus, census, chorus\nmany end in ies and one in ie: movies, cookies, zombies, rookies, selfies\nmany end in ches and one in che: caches, niches, aches, headaches, quiches\n\nOf the words below only how they begin is said.\n\nan before: hour, honest, honor, honour, heir\na before: uni, use, usu, uti, ura, uk, eu, ew, one, once"
  }
 }
