@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // who is in a space is told to whoever opens it, and to everybody where it stands here (spaces.js)
+    { handle: 'SpacesThatShowTheirPeople', name: '{Spaces} That Show Who Is in Them', cover: 'far fa-users-viewfinder', named: 'Workspaces', bio: 'Everybody may see who is in {a space} that stands here. Of any other only whoever opens it reads the list of its {members}. Whoever runs {a space} says so in its settings.' },
     // the second button under the left menu, which an administrator alone has until somebody is given it (page/shell.js)
     { handle: 'MayUseNewEntityButton', name: 'Use the {New Entity} Button', cover: 'far fa-circle-plus', under: [['KeyActions', 42]], bio: 'The button {New Entity} under the {left menu}, and in the whole menu of a phone, with the key U. Everybody else makes {entities} all the same, where they need one: by a name nobody has yet, or with a photo or a file.' },
     // what a guest wrote in an app of somebody else's, answered by Genie AI through the API (apps/7704294.js, guest)
@@ -120,6 +122,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { MessageBegun: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // who is told of the people of a space (spaces.js, UNTOLD)
+    { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Who is in {a space} is read by whoever can open it, and by everybody where whoever runs it says so in its settings.\n- Anybody can leave by themselves.' },
     { handle: 'SuperpowerOfErasingOnRequest', was: 'Say yes or no to whoever asks to be erased. After a yes, what they are and wrote here is blanked for good.', now: 'Confirm that whoever asks to be erased is erased. Nobody can refuse it. What they are and wrote here is then blanked for good.' },
     { handle: 'LeftMenuFrameSecondButton', was: 'The button under the big one, for every member who may open its app.', now: 'The button under the big one, for {members} who were given it, as {Superpowers} says.' },
     // what a limit says alone (limits.js)

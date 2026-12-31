@@ -32,7 +32,7 @@ const { needs } = require('../rights'), { spaced } = require('../sitekey');
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ about: 'CharactersInADescription', changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
-const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', 'TimeZones', zones.FIELD];
+const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', 'TimeZones', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
    where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and
@@ -158,7 +158,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const under = t.kids.map(id => p.byId.get(id)).map(k => ({ ...shown(k), members: spaces.everyone(p, k.id).size, closed: k.closed || undefined }));
     const below = [...all].filter(([id]) => !t.people.has(id) && !over.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), via: at(from), places: places(id) }));
     const above = !w.runs ? [] : [...over].filter(([id]) => !t.people.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), role: p.byId.get(from).people.get(id), via: at(from) }));
-    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, role: w.role,
+    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, shows: t.shows, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, role: w.role,
       members: w.members.map(m => ({ ...m, places: places(m.id), ...(w.runs && over.has(m.id) ? { also: at(over.get(m.id)) } : {}) })), above, below, subspaces: under, entities: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
       currency: w.currency, language: w.language, zone: w.zone, currencies: lists.currencies, languages: lists.languages, zones: lists.zones, connections: w.connections };
   }
@@ -309,6 +309,14 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       await write(async run => { if (what === 'close') return add(run, site, me, IN, { entity_in: at.closedteams, entity_out: t.id });
         for (const l of await mench.links(run, { entity_in: at.closedteams, entity_out: t.id, entity_type: IN, alone: true }, 'id')) await take(run, site, me, l.id); });
       return done((what === 'close' ? 'closed' : 'opened') + ' space ' + t.id);
+    }
+    // who is in it is told to whoever opens it, and with this to everybody (spaces.js)
+    if (what === 'show' || what === 'hide') {
+      mustRun(t); if (!at.spacesthatshowtheirpeople) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
+      if (t.shows === (what === 'show')) return { ok: true, already: true };
+      await write(async run => { if (what === 'show') return add(run, site, me, IN, { entity_in: at.spacesthatshowtheirpeople, entity_out: t.id });
+        for (const l of await mench.links(run, { entity_in: at.spacesthatshowtheirpeople, entity_out: t.id, entity_type: IN, alone: true }, 'id')) await take(run, site, me, l.id); });
+      return done((what === 'show' ? 'shows everybody the people of' : 'keeps to itself the people of') + ' space ' + t.id);
     }
     if (what === 'archive' || what === 'unarchive') {
       mustRun(t); if (!at.archivedtasks) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));

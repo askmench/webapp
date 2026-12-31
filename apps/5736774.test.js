@@ -81,7 +81,7 @@ test('what a connection brought in is listed for who reads it, on its page and o
       social: { unheard: async () => '', around: none, TYPE: { follow: 2 } }, spacesApp: { runsSpace: async () => false }, typesNow: async () => ({ kinds: ['views', 'ideas', 'mentions', 'follows'].map(key => ({ key, types: key === 'follows' ? [{ id: INCLUDE }] : [] })) }),
       under: async () => [], viaOf: () => ({ name: 'Include' }), viewless: empty, websiteOf: async () => '', pageMenu: { parts: async () => [], of: async () => ({ entries: menu }), offers: async () => menu, mayOf: async () => false },
       listBar: { empties: async () => [], takes: none, finds: none }, opensAll: () => false, HIDDEN_VALUE: () => 'FALSE', READABLE: () => 'TRUE', EVERY_LIST: {} };
-    const api = require('./5736774')(deps);
+    require('../spaces').stub(); const api = require('./5736774')(deps);
     const visitor = null, stranger = { id: U.Stranger }, reader = { id: U.Reader, reads: [U.Guesty] }, owner = { id: U.Owner, powers: ['mayreadprivatevalues'] };
     const rows = async (of, tab, me) => { const page = await api.entity({ id: 1 }, of, me, tab), t = page.tabs.find(x => x.key === tab); return { n: t ? t.count : 0, list: page.tab === tab ? page.rows.map(r => r.handle) : [] }; };
     for (const me of [visitor, stranger]) {
@@ -98,6 +98,13 @@ test('what a connection brought in is listed for who reads it, on its page and o
       assert.deepStrictEqual([(await rows('Rosa', 'Followings', me)).list.sort(), (await rows('English', 'Followers', me)).list], [['English', 'Owner', 'Owners'], ['Rosa']]);
       assert.strictEqual((await rows('Guesty', 'Follows', me)).n, 7, 'the links the connection wrote between others');
     }
+    // who is in a space is told to whoever opens it, on its page, on theirs and on that of whoever placed them there
+    for (const h of ['Members', 'Crew', 'Ana', 'Boss']) await entity(h); for (const h of ['Stranger', 'Reader', 'Ana', 'Boss']) await link('Members', h, h); await link('Crew', 'Ana', 'Boss'); await link('Crew', 'Reader', 'Boss');
+    const stand = shows => require('../spaces').stub([{ id: U.Crew, handle: 'Crew', shows, people: { [U.Ana]: 'member', [U.Reader]: 'member' } }], { lists: [U.Members] }), ana = { id: U.Ana }; stand(false);
+    const seen = async me => [await rows('Crew', 'Followers', me), (await rows('Reader', 'Followings', me)).list, (await rows('Boss', 'Follows', me)).n];
+    for (const me of [visitor, stranger]) assert.deepStrictEqual(await seen(me), [{ n: 0, list: [] }, ['Members'], 0]);
+    for (const me of [ana, owner]) { const [crew, his, made] = await seen(me); assert.deepStrictEqual([crew.n, crew.list.sort(), his.sort(), made], [2, ['Ana', 'Reader'], ['Crew', 'Members'], 2]); }
+    assert.deepStrictEqual((await rows('Ana', 'Followings', ana)).list.sort(), ['Crew', 'Members'], 'where somebody stands is no secret to them'); stand(true); assert.strictEqual((await rows('Crew', 'Followers', visitor)).n, 2, 'and to everybody, where whoever runs it says so'); require('../spaces').stub();
     // the homes of a town: a list that is said on Mench alone (apps/31916.js), a part of Followers. It shows nobody more than Followers does
     await entity('Homes'); await entity('School'); await link('Homes', HOME, 'Owner'); await link('Town', 'School', 'Owner', LOCATE_ENTITY); await link('Homes', 'Owner', 'Owner'); await link('Town', 'Owner', 'Owner'); menu.push(entry(99, 'HomesHere')); deps.pageMenu.parts = async () => [{ id: 99, of: LEGEND.followers, types: [LOCATE_ENTITY], says: [], open: [], among: [U.Homes] }];
     const here = async (me, tab = 'HomesHere') => (await rows('Town', tab, me)); for (const me of [reader, owner]) assert.deepStrictEqual([await here(me), (await here(me, 'Followers')).n], [{ n: 1, list: [HOME] }, 3], 'what lies in the town and is a home: no school, and nobody who is one of its homes in another way'); for (const me of [visitor, stranger]) assert.deepStrictEqual(await here(me), { n: 0, list: [] });

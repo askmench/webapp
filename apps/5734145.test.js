@@ -18,10 +18,10 @@ const company = () => spaces.stub([
   { id: 2, handle: 'Canada', up: 1, hung: { id: 201, num: 1000 }, people: { 52: 'admin' } },
   { id: 3, handle: 'Cleaning', up: 2, hung: { id: 202, num: 1000 }, people: { 56: 'member' }, asking: [57] },
   { id: 4, handle: 'HR', up: 1, hung: { id: 203, num: 2000 }, closed: true, people: { 53: 'admin' } },
-  { id: 5, handle: 'USA', people: { 54: 'admin' }, place: { id: 5, num: 0 } }], { admins: [99] });
+  { id: 5, handle: 'USA', shows: true, people: { 54: 'admin' }, place: { id: 5, num: 0 } }], { admins: [99] });
 /* The app over a Mench that says who somebody is, keeps what is written, and knows nothing else */
 function app(more = {}) {
-  company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907, genieuseractivated: 950, timezones: 951 };
+  company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907, genieuseractivated: 950, timezones: 951, spacesthatshowtheirpeople: 952 };
   let last = 5000;
   const run = async (sql, args = []) => {
     const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, replaces: c.replaces ?? null }); return ++last; }); if (wrote1) return wrote1;
@@ -31,7 +31,7 @@ function app(more = {}) {
     if (/l\.entity_in AS list/.test(sql) && args[0].includes(ids.timezones)) return [['Vancouver Time', 'America/Vancouver'], ['Ho Chi Minh City Time', 'Asia/Ho_Chi_Minh'], ['Nowhere Time', 'Nowhere/Land'], ['No Time', null]].map(([name, value], i) => ({ list: ids.timezones, id: 960 + i, handle: 'Z' + i, name, cover: '', value, born: 'z' + i }));
     if (/l\.entity_in AS list/.test(sql)) return args[0].includes(CURRENCIES) ? [{ list: CURRENCIES, id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '', value: 'cad ', born: 'cad' }, { list: CURRENCIES, id: 78, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: null, born: 'paypalpay' }] : [];
     if (/^SELECT id, entity_out FROM mench\.active_links l WHERE l\.entity_type = 4230 /.test(sql) && args.includes(spaces.asSpace())) return args.find(Array.isArray).filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
-    if (/^SELECT id FROM mench\.active_links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
+    if (/^SELECT id FROM mench\.active_links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && [ids.closedteams, ids.spacesthatshowtheirpeople].includes(args[0])) return [{ id: 4200 }];
     if (/^SELECT id, entity_type AS type, value FROM mench\.active_links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? spaces.ROLE.join : spaces.ROLE.member }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
@@ -49,6 +49,8 @@ test('who may do what: every action, for each kind of person, and nothing is wri
     ['move', { space: 'Canada', before: '' }, 'boss eve fay'], ['move', { space: 'Ops', before: '' }, 'cal fay'], ['move', { steps: [{ space: 'Canada', under: 'Ops', before: '' }, { space: 'USA', under: 'Ops', before: 'Canada' }] }, 'boss'],
     // closing takes an administrator placed in the space itself; and nobody above a closed space does anything in it
     ['close', { space: 'Canada' }, 'boss eve'], ['open', { space: 'HR' }, 'boss gil'], ['add', { space: 'HR', member: 'lou' }, 'boss gil'], ['settings', { space: 'HR', currency: 'CAD' }, 'boss gil'],
+    // who is in it, told to everybody or kept to whoever opens it
+    ['show', { space: 'Canada' }, 'boss eve fay'], ['show', { space: 'HR' }, 'boss gil'], ['hide', { space: 'USA' }, 'boss uma'],
     // one's own to do, whoever one is
     ['leave', { space: 'Cleaning', confirmed: true }, 'dee'], ['leave', { space: 'Ops', confirmed: true }, 'cal'], ['join', { space: 'USA' }, 'boss cal dee eve fay gil lou uma'], ['new', { name: 'Of my own' }, 'boss cal dee eve fay gil lou uma']];
   for (const [what, body, who] of may) {

@@ -1,7 +1,7 @@
 // @ts-check
 // Documents: an intent and every intent it leads to, read as one document. What Mench is, in full: https://mench.com/about
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), spaces = require('../spaces');
 const Sx = require('../say');
 /* About is the intent #about, and the intents it leads to.
 
@@ -62,9 +62,10 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
     // the lists: of each entity alone on its line, in an intent that asks for them
     const want = new Map();
     for (const p of intents) { const alone = opens(p).filter(o => o.alone).map(o => entities[low(o.handle)]).filter(Boolean); if (mark && alone.some(s => s.id === mark)) want.set(p, alone.filter(s => s.id !== mark)); }
+    if (want.size) await spaces.now();      // (who is in a space is told to whoever opens it)
     const of = [...new Set([...want.values()].flat().map(s => s.id))], lists = new Map();
     if (of.length) for (const r of await q(`SELECT x.* FROM (SELECT l.entity_in AS list, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${order}) AS place
-        FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND ${seen('u', me ? N(me.id) : 0)}) x WHERE x.place <= ${SHOWS.list} ORDER BY x.list, x.place`, [of.filter(id => id !== shelf), include])) {
+        FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND ${seen('u', me ? N(me.id) : 0)} AND NOT ${spaces.UNTOLD('l', me ? N(me.id) : 0)}) x WHERE x.place <= ${SHOWS.list} ORDER BY x.list, x.place`, [of.filter(id => id !== shelf), include])) {
       const list = lists.get(N(r.list)) || []; if (!list.some(x => low(x.handle) === low(r.handle))) list.push({ handle: r.handle, name: r.name, cover: r.cover, about: r.about }); lists.set(N(r.list), list); }
     if (shelf && of.includes(shelf)) lists.set(shelf, (await apps(site, me)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, href: a.href || undefined })));
     for (const [p, all] of want) { const has = all.filter(s => (lists.get(s.id) || []).length); if (has.length) p.lists = Object.fromEntries(has.map(s => [low(s.handle), lists.get(s.id)])); }

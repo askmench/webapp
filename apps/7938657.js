@@ -188,9 +188,10 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
   }
   // What each step that picks can pick from: its hashtag → [{ h, t, … }], or null while the listings are still being read
   async function choices(me, f, from) {
+    await spaces.now(); const known = `AND NOT ${spaces.UNTOLD('l', N(f.first && f.first.creator))}`;      // (of the people of a space, a form offers what its maker is told)
     let why = ''; const out = new Map(), got = f.any && !(from && from.has(f.genie)) ? await homes.of(me, { next: f.steps.some(s => s.day) }) : null;
     for (const s of f.steps.filter(x => x.list)) out.set(s.hashtag, from && from.has(s.list) ? await from.get(s.list)(me).catch(e => { const told = e instanceof Say || e instanceof Refuse; if (!told) log('[forms] what can be picked at #' + s.hashtag + ' was not read: ' + (e && e.message)); why = why || (told ? e.message : Sx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again.")); return []; }) : s.list === f.genie ? got && got.rows
-      : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: s.list, entity_type: INCLUDE, alone: true, if: seen('u', me ? me.id : 0) }, `u.id, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS t${s.kind === 'counts' ? `, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about` : ''}`, UNDER('l'), SHOWS.picks)).map(u => ({ ...u, id: N(u.id) })));
+      : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: s.list, entity_type: INCLUDE, alone: true, if: `${seen('u', me ? me.id : 0)} ${known}` }, `u.id, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS t${s.kind === 'counts' ? `, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about` : ''}`, UNDER('l'), SHOWS.picks)).map(u => ({ ...u, id: N(u.id) })));
     return { of: out, checkouts: got ? got.checkouts : undefined, why: why || undefined };      // (why there is nothing to pick from, in the words of the app that has it)
   }
 

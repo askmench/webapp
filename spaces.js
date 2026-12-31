@@ -14,6 +14,9 @@
                    run every space is a key action (@MayRunEverySpace, rights.js): a site's administrators, and whoever was given it. A space with no administrator of its own is run by whoever made it, who can
                    step down (said to be a member) or leave (blocked from it) once somebody runs a space above it: no space is without one
 
+   Who is in a space is told to whoever opens it or runs it, and to everybody where whoever runs it says so (@SpacesThatShowTheirPeople). Nobody else reads it, on
+   its own page or on theirs (UNTOLD). That somebody follows a space is theirs to show, and is no place in it.
+
    Who reads an intent kept to a space:
 
      whoever opens the space
@@ -42,14 +45,14 @@ const asSpace = (ids = held.ids) => '@' + (N(ids.subteam) || 0);      // the val
 // The kinds of intent placed under the entities that say an intent goes no further. Mench's list is what counts; these
 // stand for one that holds nothing yet, as in the first seconds of a Mench that is given it: a payroll is never an ordinary intent
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'], OnlyItsPeople: [] };
-const BORN = ['Workspaces', 'Facts', 'SubTeam', 'PMSCompanyOf', 'PMSConnections', 'ClosedTeams', 'ArchivedTasks', 'WhoRunsReadsMessages', ...Object.entries(KEEPS).flat(2)];
+const BORN = ['Workspaces', 'Facts', 'SubTeam', 'PMSCompanyOf', 'PMSConnections', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'WhoRunsReadsMessages', ...Object.entries(KEEPS).flat(2)];
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const list = ids => `'{${[...ids].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`).join(', ');
 
 // What the server hands over at its start (use): how to ask the database, who may run every space (the site's administrators, `admins`, and
 // whoever was given it, `bosses`), which lists hold the members of Mench, and the pulse of Mench
-const EMPTY = { ids: {}, bosses: new Set(), byId: new Map(), tops: [], sites: [], down: [], up: [], runs: [], made: [], makers: [], kept: [], own: [], folk: [], facts: [], marks: { kept: '', own: '', folk: '' } };
+const EMPTY = { ids: {}, bosses: new Set(), lists: [], byId: new Map(), tops: [], sites: [], down: [], up: [], runs: [], made: [], makers: [], kept: [], own: [], folk: [], facts: [], marks: { kept: '', own: '', folk: '' } };
 let held = EMPTY, at = null, reading = null;
 const signed = { at: null, by: new Map() };                    // who signed up on a site (signedUp, below)
 const has = { q: null, idsOf: async () => ({}), admins: new Set(), bosses: async () => [], members: async () => [], domains: 0, pulse: async () => '', keep: null, here: () => null };
@@ -119,7 +122,7 @@ const farAt = line => { const { marks } = held; return !line ? 0 : line === mark
 
 /* ---------- the shape, held in memory ---------- */
 /* { byId: Map(id → a space), tops: the spaces under none, in their order, ... }. A space:
-     { id, handle, name, cover, creator, site, closed, archived, place (its place on the list of spaces), up (the space above, 0),
+     { id, handle, name, cover, creator, site, closed, archived, shows (everybody is told who is in it), place (its place on the list of spaces), up (the space above, 0),
        hung (the link that puts it there, and its number), kids: [ids, in order],
        people: Map(member → 'admin' | 'member'), others: [entities placed in it that have no account], asking: [members who asked to join] } */
 async function read() {
@@ -127,8 +130,8 @@ async function read() {
   const [listed, said$] = await Promise.all([ids.workspaces, ids.facts].map(id => mench.links(q, { entity_in: id || 0, entity_type: IN, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.num, l.id AS link'))), facts = said$.map(r => '@' + r.id);      // (facts: what the value of a link says that is one)
   const for$ = ids.pmscompanyof ? await mench.links(q, { entity_in: ids.pmscompanyof, entity_type: IN, alone: true, if: 'l.num <> l.entity_creator' }, 'DISTINCT l.num AS id') : [];
   const every = [...new Set([...listed, ...for$].map(r => N(r.id)).filter(Boolean))], byId = new Map();
-  for (const u of every.length ? await mench.entities(q, { id: every, given: { x: ids.closedteams || 0, x2: ids.archivedtasks || 0 } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.entity_creator AS creator, ${IS_SITE('u.id')} AS site, EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = :x AND c.entity_out = u.id AND c.entity_type = ${IN} AND ${BARE('c')}) AS closed, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = :x2 AND a.entity_out = u.id AND a.entity_type = ${IN} AND ${BARE('a')}) AS archived`) : [])
-    byId.set(N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), site: u.site === true, closed: u.closed === true, archived: u.archived === true, place: null, up: 0, hung: null, kids: [], people: new Map(), others: [], asking: [] });
+  for (const u of every.length ? await mench.entities(q, { id: every, given: { x: ids.closedteams || 0, x2: ids.archivedtasks || 0, x3: ids.spacesthatshowtheirpeople || 0 } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.entity_creator AS creator, ${IS_SITE('u.id')} AS site, EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = :x AND c.entity_out = u.id AND c.entity_type = ${IN} AND ${BARE('c')}) AS closed, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = :x2 AND a.entity_out = u.id AND a.entity_type = ${IN} AND ${BARE('a')}) AS archived, EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_in = :x3 AND s.entity_out = u.id AND s.entity_type = ${IN} AND ${BARE('s')}) AS shows`) : [])
+    byId.set(N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), site: u.site === true, closed: u.closed === true, archived: u.archived === true, shows: u.shows === true, place: null, up: 0, hung: null, kids: [], people: new Map(), others: [], asking: [] });
   for (const r of listed) { const t = byId.get(N(r.id)); if (t && (!t.place || listOrder.under([t.place, { id: N(r.link), num: N(r.num) || 0 }])[0] !== t.place)) t.place = { id: N(r.link), num: N(r.num) || 0 }; }
   const known = [...byId.keys()], sites = known.filter(id => byId.get(id).site);
 
@@ -167,7 +170,7 @@ async function read() {
     kinds.set(N(r.entity_in), [...(kinds.get(N(r.entity_in)) || []), N(r.entity_out)]);
   // (marks: how an intent references each of them, by the handles they have today)
   const said = h => { const id = N(ids[h.toLowerCase()]) || 0; return [id, ...(kinds.get(id) || KEEPS[h].map(k => N(ids[k.toLowerCase()])))].filter(Boolean); }, named = new Map((await mench.entities(q, { id: says }, 'id, handle')).map(u => [N(u.id), '@' + u.handle]));
-  return whole({ ids, bosses, byId, tops, sites, makers, facts, kept: said('OnlyThisTeam'), own: said('OnlyWhoRunsTheTeam'), folk: said('OnlyItsPeople'), marks: { kept: named.get(N(ids.onlythisteam)) || '', own: named.get(N(ids.onlywhorunstheteam)) || '', folk: named.get(N(ids.onlyitspeople)) || '' } });
+  return whole({ ids, bosses, lists: members.map(N), byId, tops, sites, makers, facts, kept: said('OnlyThisTeam'), own: said('OnlyWhoRunsTheTeam'), folk: said('OnlyItsPeople'), marks: { kept: named.get(N(ids.onlythisteam)) || '', own: named.get(N(ids.onlywhorunstheteam)) || '', folk: named.get(N(ids.onlyitspeople)) || '' } });
 }
 // which space opens which, which are above which, and who runs which, as pairs: what a question to Mench is asked with
 function whole(p) {
@@ -178,10 +181,10 @@ function whole(p) {
 }
 /* In a test of another file, which has no database: the spaces as it says them, in place of Mench's.
    [{ id, handle, name, up, creator, site, closed, archived, people: { member: 'admin' | 'member' }, asking: [], others: [], signed: [] }] */
-function stub(list = [], { admins = [], kept = [], own = [], folk = [], ids = {}, marks = { kept: '@OnlyThisSpace', own: '@OnlyWhoRunsTheSpace', folk: '@OnlyItsPeople' } } = {}) {
-  const byId = new Map(list.map(t => [t.id, { name: t.handle, cover: '', creator: 0, site: false, closed: false, archived: false, place: null, up: 0, hung: null, asking: [], others: [], ...t, kids: list.filter(k => k.up === t.id).map(k => k.id), people: new Map(Object.entries(t.people || {}).map(([id, role]) => [N(id), role])) }]));
+function stub(list = [], { admins = [], lists = [], kept = [], own = [], folk = [], ids = {}, marks = { kept: '@OnlyThisSpace', own: '@OnlyWhoRunsTheSpace', folk: '@OnlyItsPeople' } } = {}) {
+  const byId = new Map(list.map(t => [t.id, { name: t.handle, cover: '', creator: 0, site: false, closed: false, archived: false, shows: false, place: null, up: 0, hung: null, asking: [], others: [], ...t, kids: list.filter(k => k.up === t.id).map(k => k.id), people: new Map(Object.entries(t.people || {}).map(([id, role]) => [N(id), role])) }]));
   has.admins = new Set(admins); has.q = async () => []; has.pulse = async () => 'stub'; at = ['stub', ...admins].join(); signed.at = at; signed.by = new Map(list.map(t => [t.id, new Set(t.signed || [])]));
-  held = whole({ ids, bosses: new Set(), byId, tops: list.filter(t => !t.up).map(t => t.id), sites: list.filter(t => t.site).map(t => t.id), makers: [], facts: [], kept, own, folk, marks });
+  held = whole({ ids, bosses: new Set(), lists, byId, tops: list.filter(t => !t.up).map(t => t.id), sites: list.filter(t => t.site).map(t => t.id), makers: [], facts: [], kept, own, folk, marks });
   return held;
 }
 // the spaces under one, down to a closed one (`all`: past those too, closed ones among them), and the spaces above one, nearest first
@@ -212,6 +215,11 @@ function stand(p, id) {
   if (boss) for (const t of p.byId.keys()) runs.add(t);
   return { in: mine, opens, runs, shut, boss };
 }
+/* The spaces whose people a reader is not told of: they neither open nor run them, and nobody who does said that everybody may know. UNTOLD(a, id)  in SQL: the link `a` places somebody with an account
+   in one of those. Their own place is no secret to them. (Of a shape already read: ask `now` first) */
+const untold = (p, id) => { const how = stand(p, N(id)); return new Set([...p.byId.values()].filter(t => !t.shows && !how.opens.has(t.id) && !how.runs.has(t.id)).map(t => t.id)); };
+const UNTOLD = (a, id = 0) => { const shut = untold(held, id); return !shut.size ? 'false' : `(${a}.entity_type = ${IN} AND ${a}.entity_in = ANY(${list(shut)}) AND ${a}.entity_out <> ${N(id)} AND ${BARE(a)}
+    AND EXISTS (SELECT 1 FROM mench.active_links ut WHERE ut.entity_out = ${a}.entity_out AND ut.entity_in = ANY(${list(held.lists)}) AND ut.entity_type = ${IN} AND ${BARE('ut')}))`; };
 // a space by its handle, or its id
 const find = (p, h) => { const want = String(h || '').replace(/^@/, '').trim().toLowerCase(); return !want ? null : [...p.byId.values()].find(t => t.handle.toLowerCase() === want) || p.byId.get(N(want)) || null; };
 // who runs a space, themselves: its administrators, those of the spaces above it (a closed space has none above), and whoever runs them all
@@ -299,4 +307,4 @@ async function standsFor(id, only = false) {
   return new Set([N(id), ...(await mench.links(has.q, { entity_type: IN, entity_in: id, entity_out: mench.SOME, alone: true, if: IS_IN('l') }, 'l.entity_out')).map(r => N(r.entity_out))]);
 }
 
-module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, heads, nearest, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, groups, common, beside, mates, order: order$, IS_IN, READS, WITHIN, among, ready, known, stops, stopOf, farOf, farAt, OPENS, held: () => held, stub };
+module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, untold, UNTOLD, find, runners, heads, nearest, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, groups, common, beside, mates, order: order$, IS_IN, READS, WITHIN, among, ready, known, stops, stopOf, farOf, farAt, OPENS, held: () => held, stub };

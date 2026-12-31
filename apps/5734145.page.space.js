@@ -42,7 +42,8 @@
       + '<p class="hint">' + Hx('SayEveryoneAddedHereOpensItsIntentsItsTasksAndW3goy', "Everyone added here opens its {intents}, its {tasks} and what its {connections} bring in, and those of every {space} under it, and is on its {payroll}.") + (p.staff.length || p.off ? ' ' + Hx('SayStaffOfAConnectionHaveNoAccountAndOpenNothin9z25', "Staff of {a connection} have no account, and open nothing.") : '')
       + (p.off ? ' ' + Hx('SayMoreHaveGenieOffTurnItOnIn1ad5', "{} more have {Genie} off: turn it on in {}.", n(p.off), '<a class="at" href="' + urlOf('people') + '">' + esc(W('People')) + '</a>') : '') + '</p>'
       + (can || closes ? '<div class="wssets">' + (can ? menuChoices('TeamDefaults').map(e => e.key === 'zone' ? (p.zone ? zonePick(p.zone, e.name) : '') : e.key === 'currency' ? pick('currency', p.currencies, p.currency, e.name) : e.key === 'language' ? pick('language', p.languages, p.language, e.name) : '').join('') : '')
-        + (closes ? '<label class="wsclose"><input type="checkbox" data-wsclose' + (p.space.closed ? ' checked' : '') + '> <span>' + Hx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it") + ' <small class="dim">' + Hx('SayTheirPeopleKeepSeeingItsNameAndHowManyAreInI586y', "Their people keep seeing its name and how many are in it, and open nothing of it. For HR or pay.") + '</small></span></label>' : '') + '</div>' : '');
+        + (closes ? '<label class="wsclose"><input type="checkbox" data-wsclose' + (p.space.closed ? ' checked' : '') + '> <span>' + Hx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it") + ' <small class="dim">' + Hx('SayTheirPeopleKeepSeeingItsNameAndHowManyAreInI586y', "Their people keep seeing its name and how many are in it, and open nothing of it. For HR or pay.") + '</small></span></label>' : '')
+        + (can ? '<label class="wsclose"><input type="checkbox" data-wsshow' + (p.space.shows ? ' checked' : '') + '> <span>' + Hx('SayEverybodyMaySeeWhoIsInIt', "Everybody may see who is in it") + ' <small class="dim">' + Hx('SayWithoutThisOnlyWhoeverOpensItReadsItsListOfM06yq', "Without this, only whoever opens it reads its list of {members}.") + '</small></span></label>' : '') + '</div>' : '');
   }
   // drawn under its line while it is open, and again only when it says something else: a name being typed stays
   function spaceDraw(w, li) {
@@ -100,10 +101,10 @@
     const li = b.closest('li, .wsask1'); if (li) li.classList.add('wsgone'); spaceSave(w, () => ({ ...body, space: w.handle, confirmed: true }), r => toast(said + stillSay(r))).then(() => { if (li) li.classList.remove('wsgone'); });
   });
   document.addEventListener('change', e => {
-    const el = e.target.closest && e.target.closest('.wsbody [data-wssetting], .wsbody [data-wsrole], .wsbody [data-wsclose]'), w = el && spacesBy(el.closest('[data-wsid]').dataset.wsid); if (!w) return;
+    const el = e.target.closest && e.target.closest('.wsbody [data-wssetting], .wsbody [data-wsrole], .wsbody [data-wsclose], .wsbody [data-wsshow]'), w = el && spacesBy(el.closest('[data-wsid]').dataset.wsid); if (!w) return;
     const d = el.dataset, on = el.checked;
-    spaceSave(w, () => ({ space: w.handle, ...(d.wssetting ? { do: 'settings', [d.wssetting]: el.value } : d.wsrole ? { do: 'role', member: d.wsrole, role: el.value } : { do: on ? 'close' : 'open' }) }),
-      () => toast(d.wssetting ? Tx('SaySaved', "Saved") : d.wsrole ? Tx('SayRoleChanged', "Role changed") : on ? Tx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it") : Tx('SayOpenToTheSpacesAboveIt', "Open to the {spaces} above it")));
+    spaceSave(w, () => ({ space: w.handle, ...(d.wssetting ? { do: 'settings', [d.wssetting]: el.value } : d.wsrole ? { do: 'role', member: d.wsrole, role: el.value } : d.wsshow !== undefined ? { do: on ? 'show' : 'hide' } : { do: on ? 'close' : 'open' }) }),
+      () => toast(d.wssetting ? Tx('SaySaved', "Saved") : d.wsrole ? Tx('SayRoleChanged', "Role changed") : d.wsshow !== undefined ? Tx('SaySaved', "Saved") : on ? Tx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it") : Tx('SayOpenToTheSpacesAboveIt', "Open to the {spaces} above it")));
   });
   // A new space: an entity like any other, in the same window as a new entity, written by the member who makes it and
   // placed under @Space with its maker as its first member.

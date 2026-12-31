@@ -33,7 +33,7 @@ test('no intent names a visitor, so nothing is asked for one', () => { for (cons
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), named = new Map(), q = async (sql, args) => { if (args && !named.has(sql)) named.set(sql, 'q' + named.size); return (await pool.query(args ? { name: named.get(sql), text: sql, values: args } : sql)).rows; },      // (the same few questions are asked thousands of times: by a name the database reads each once)
     N = Number, admins = new Set([99]);
-  const L = { workspaces: 901, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913, onlyitspeople: 914, facts: 915, birthplace: 916 };
+  const L = { workspaces: 901, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913, onlyitspeople: 914, facts: 915, birthplace: 916, spacesthatshowtheirpeople: 917 };
   const T = { ops: 1, canada: 2, cleaning: 3, vancouver: 4, night: 5, usa: 6, other: 7, hr: 8, hrpay: 9, camp: 10, crew: 11, list: 12, shared: 13 };
   const P = { boss: 99, maya: 50, ana: 51, bo: 52, cy: 53, di: 54, eve: 55, fay: 56, gil: 57, hana: 58, ira: 59, jo: 60, kim: 61, lou: 62 }, robot = 70;
   let last = 1000, intent = 200;
@@ -60,6 +60,12 @@ async function whole(url) {
     const S = await spaces.now(), names = new Map(Object.entries(P).map(([h, i]) => [i, h])), said = ids => [...ids].map(i => names.get(i)).sort().join(' ');
     const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
     is([...S.byId.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13], 'every space on the list, and the one a connection imports for');
+    // who is in one is told to whoever opens it or runs it, and to nobody else until whoever runs it says that everybody may know
+    const listed = async (t, m) => said((await q(`SELECT l.entity_out AS id FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = ${spaces.IN} AND NOT ${spaces.UNTOLD('l', m ? P[m] : 0)}`, [T[t]])).map(r => N(r.id)).filter(i => names.has(i)));
+    is(await Promise.all(['', 'bo', 'eve', 'di', 'ana', 'boss'].map(m => listed('usa', m))), ['', '', 'eve', 'di eve fay', 'di eve fay', 'di eve fay'], 'whoever asked to join knows of themselves');
+    is(await Promise.all(['', 'ana', 'gil'].map(m => listed('hr', m))), ['', '', 'gil'], 'a closed space is no more open to those above it'); is(await Promise.all(['', 'kim', 'ira'].map(m => listed('camp', m))), ['', 'kim', 'di ira kim lou'], 'nor is who signed up on a site to those who did, or whoever a fact ties to it');
+    is((await q(`SELECT l.entity_out AS id FROM mench.active_links l WHERE l.entity_in = $1 AND NOT ${spaces.UNTOLD('l', 0)} ORDER BY 1`, [T.canada])).map(r => N(r.id)), [T.cleaning, robot], 'what is no person stands there for everybody');
+    const shows = await put(spaces.IN, L.spacesthatshowtheirpeople, T.usa); beat++; await spaces.now(); is([await listed('usa', ''), await listed('canada', '')], ['di eve fay', '']); await drop(shows); beat++; await spaces.now();
     is(said(S.byId.get(T.other).people.keys()), 'eve maya', 'who wrote themselves into a space is not in it');
     is([said(S.byId.get(T.usa).asking), S.byId.get(T.canada).others], ['eve', [robot]], 'who asked is not in, and an entity with no account is no member');
     is([S.byId.get(T.canada).people.get(P.bo), S.byId.get(T.canada).people.has(P.maya), S.byId.get(T.usa).people.get(P.maya)], ['admin', false, 'admin'], 'a space is run by its administrators, and by whoever made it while it has none');

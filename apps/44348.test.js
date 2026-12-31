@@ -5,6 +5,7 @@ const assert = require('assert'), make = require('./44348'), src = require('../p
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
+require('../spaces').stub();
 // a Mench with five entities, and a tree of four intents: #about leads to #Join and #Shut (which its reader may not open), and #Join to #Say
 const ENTITIES = [{ id: 1, handle: 'MENCH', name: 'Mench', cover: 'far fa-at', about: 'Discover' }, { id: 2, handle: 'joinlinks', name: 'Interaction Links', cover: 'far fa-link', about: 'Every link' }, { id: 3, handle: 'Kinds', name: 'Entity List', cover: '', about: '' },
   { id: 4, handle: 'Follows', name: 'Follows', cover: '@', about: 'From an entity to an entity' }, { id: 5, handle: 'Views', name: 'Views', cover: 'far fa-eye', about: '' }, { id: 6, handle: 'apps', name: 'Apps', cover: '', about: '' }];
