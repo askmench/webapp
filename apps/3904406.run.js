@@ -8,14 +8,15 @@ const born = require('../born'), claimsOf = require('./6172865.claims'), mail = 
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
 const Sx = require('../say');
-const { may, refused } = require('../rights'), limits = require('../limits'), { STATS, REMOVAL, LISTED_INTENT: LISTED } = require('../ids'), { parse } = require('./7704290');
+const { may, refused } = require('../rights'), limits = require('../limits'), { STATS, REMOVAL, MENTION, LISTED_INTENT: LISTED } = require('../ids'), { parse } = require('./7704290'), { booking } = require('./5699954.lookin');
 const { onLists, wasPut, firstId } = require('../listed');      // an intent on a list: a run of a loop, a loop that is paused
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6287.updates.js)
 
-const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
+const toldOf = engine.reads({ SayWhatHappenedToALoop: { needs: 'what, at', may: 'who, stands, says, names, answers, address' } });
+const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', told: 'CharactersFoundByAnAction' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
-  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, steps = async () => new Map(), goals = async () => [] }) => {
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '' }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   // when one ends by itself (apps/3904406.ends.js)
   const ends = require('./3904406.ends')({ q, born, under: steps, goals, Say: pub.Say, spent: intent => ai.paidFor(intent),
@@ -35,11 +36,18 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     for (const r of rows) {
       if (met.has(String(r.intent))) continue; met.add(String(r.intent));                 // one schedule an intent: its first @Loops line
       const value = r.value;
-      out.push({ intent: Number(r.intent), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value), why: UPDATE.of(value) ? 'update' : wrote.has(Number(r.creator)) ? 'model' : engine.isCore(r.intent) ? 'skill' : Number(r.creator) === HOME.id && loops.SECONDS.test(String(value || '').trim()) ? 'ours' : '' });
+      out.push({ intent: Number(r.intent), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value), why: UPDATE.of(value) ? 'update' : wrote.has(Number(r.creator)) ? 'model' : engine.isCore(r.intent) ? 'skill' : Number(r.creator) === HOME.id && loops.SECONDS.test(String(value || '').trim()) ? 'ours' : '', starts: [] });
     }
+    // what starts each besides its times: what can happen, where its intent references it by itself (3904406.happens.js)
+    const can = [...(await canHappen().catch(() => new Map())).values()], by = new Map(out.map(l => [l.intent, l]));
+    if (can.length && out.length) for (const r of await mench.links(q, { intent_in: [...by.keys()], entity_in: can.map(e => e.id), entity_type: MENTION, ...ALONE }, 'intent_in, entity_in', 'id')) by.get(Number(r.intent_in)).starts.push(can.find(e => e.id === Number(r.entity_in)));
     return out;
   }
+  // an entity an intent references by itself, with nothing behind it; and what can happen, by the handle each was born with (@WhatAChangeSetsOff)
+  const ALONE = { entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE };
+  const canHappen = () => made('what can start a loop', async () => new Map((((await entities.tree(q, 'WhatAChangeSetsOff', 1)) || { kids: [] }).kids).map(e => [e.born, { id: Number(e.id), handle: e.handle, name: e.name || e.handle, cover: e.cover || '', about: e.about || e.bio || '' }])));
   const loopLinks = async only => (await loopNamed(only)).filter(l => !l.why);      // the loops among them
+  const isSet = l => !!l.spec || (l.starts.length > 0 && !l.value);                 // it says when it runs: at its times, or when something happens
   // the entities a loop's intent references, each once
   const loopRefs = async intent => (await mench.links(q, { intent_in: intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in')).map(r => Number(r.entity_in));
   // the loops among these intents that are paused: { intent → { link, by, at } }
@@ -88,8 +96,8 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   // The email itself: what the agents answered in this run (the intents written since `tip` in reply to the loop's intent), sent
   // to each member of the audience who keeps an email address, has not turned notifications off and has not muted or blocked
   // the writer. One email a member a run, two hundred members at the most.
-  async function loopEmail(site, me, loop, tip, brief) {
-    const who = await loopAudience(me, loop.intent);
+  async function loopEmail(site, me, loop, tip, brief, { alone = false } = {}) {      // alone: a run that something started writes to nobody but its writer
+    const who = alone ? { ids: [me.id], names: [] } : await loopAudience(me, loop.intent);
     if (who.refused) return { undone: [Sx('SayNoEmailWasSentItsWriterHasNoAuthorityOverOnl34ed', "no email was sent: its writer has no authority over {} (only who runs {a space}, whoever made a list, or {an administrator}, emails its {members})", who.refused.map(h => '@' + h).join(', '))] };
     // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
     let answers = [];
@@ -121,10 +129,16 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     return out;
   }
   // The view of a run: written by who started it, naming the loop's writer and how the run stands → its number, or 0
-  async function viewOf(site, starter, me, loop, minute, { state, value }, replaces = 0) {
+  async function viewOf(site, starter, me, loop, minute, { state, value }, replaces = 0, about = 0) {      // about: the intent that something happened to, where that started the run
     const { of, run } = await runStates(); if (!run) return 0;
-    try { const id = await mench.write(q, site.id, starter, LISTED, { entity_in: me.id, entity_out: of[state] || run, intent_out: loop.intent, num: minute, value: (of[state] ? value : loops.asWords(state, value)) || null, replaces: replaces || null }); beat.at = 0; return id; }
+    try { const id = await mench.write(q, site.id, starter, LISTED, { entity_in: me.id, entity_out: of[state] || run, intent_in: about || null, intent_out: loop.intent, num: minute, value: (of[state] ? value : loops.asWords(state, value)) || null, replaces: replaces || null }); beat.at = 0; return id; }
     catch (e) { console.error('[loops] the view of a run of #' + loop.hashtag + ' was not written: ' + quiet(e)); return 0; }
+  }
+  // One whose work is done, or that cost what its writer set, ends before its next run: Loops pauses it and its writer is told once. Why, for the view of the run it does not make, or ''
+  async function endsNow(site, me, loop, starter) {
+    const over = require('./3904406.ends').why(await ends.of(me, loop.intent).catch(e => { console.error('[loops] how #' + loop.hashtag + ' ends was not read: ' + quiet(e)); return {}; })), list = over ? Number(await born.idOf(q, 'LoopPaused').catch(() => 0)) : 0; if (!list) return '';
+    if (!(await loopPaused([loop.intent])).has(loop.intent)) await mench.write(q, site.id, starter, LISTED, { entity_in: me.id, entity_out: list, intent_out: loop.intent }); console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ended by itself');
+    Promise.resolve(tell(me, { title: Sx('SayALoopOfYoursEnded', "{A loop} of yours ended"), body: '#' + loop.hashtag + ': ' + over, to: '/' + loop.hashtag, tag: 'l' + loop.intent })).catch(() => {}); return over;
   }
   // One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
   async function loopRun(loop, minute, by, o = {}) {
@@ -147,10 +161,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     // its server stops meanwhile, that view is what tells the next server the run was cut off (loopsDue). A run by hand
     // leaves none: who pressed it is there to press again.
     let marker = 0;
-    // one whose work is done, or that cost what its writer set, ends here: Loops pauses it, its view says why, and its writer is told once
-    if (!byHand) { const over = require('./3904406.ends').why(await ends.of(me, loop.intent).catch(e => { console.error('[loops] how #' + loop.hashtag + ' ends was not read: ' + quiet(e)); return {}; })), list = over ? Number(await born.idOf(q, 'LoopPaused').catch(() => 0)) : 0;
-      if (list) { if (!(await loopPaused([loop.intent])).has(loop.intent)) await mench.write(q, site.id, starter, LISTED, { entity_in: me.id, entity_out: list, intent_out: loop.intent }); await write({ state: 'found', value: over }); console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ended by itself');
-        Promise.resolve(tell(me, { title: Sx('SayALoopOfYoursEnded', "{A loop} of yours ended"), body: '#' + loop.hashtag + ': ' + over, to: '/' + loop.hashtag, tag: 'l' + loop.intent })).catch(() => {}); return { asked: [], value: over, state: 'found' }; } }
+    if (!byHand) { const over = await endsNow(site, me, loop, starter); if (over) { await write({ state: 'found', value: over }); return { asked: [], value: over, state: 'found' }; } }
     // a new account's loops wait, as its own intents are held back for its first days
     if (!byHand && await isFresh(me)) {
       run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's {loops} start after its first {} days", LOOPS.fresh);
@@ -354,18 +365,20 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   };
   const soon = async (site, me, loop, work, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null; const r = await followed(site, me, loop, work, ids); return r.found.length ? r : null; };
   const happens = () => made('what starts a loop besides its times', async () => ((await entities.tree(q, 'Loops', 2)) || { kids: [] }).kids.filter(e => HAPPENS[e.born]).map(e => ({ ...e, works: (e.kids || []).filter(w => AT_ONCE[w.born]) })));
-  const happenedIds = async () => (await happens().catch(() => [])).map(e => Number(e.id));
+  const happenedIds = async () => [...new Set([...(await happens().catch(() => [])), ...(await canHappen().catch(() => new Map())).values()].map(e => Number(e.id)))];
   // what a loop that references these starts by, as a page names it
-  const startsBy = (events, refs) => events.filter(e => e.works.some(w => refs.includes(Number(w.id)))).map(e => ({ handle: e.handle, name: e.name || e.handle, cover: e.cover || '' }));
+  const startsBy = (events, refs, named = []) => [...events.filter(e => e.works.some(w => refs.includes(Number(w.id)))), ...named].filter((e, i, all) => all.findIndex(x => Number(x.id) === Number(e.id)) === i).map(e => ({ handle: e.handle, name: e.name || e.handle, cover: e.cover || '' }));
   const starts = require('./3904406.starts')({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, ready: () => !!state.ready, stopping: () => !!stopping.at,
-    eventsOf: async () => (await happens()).filter(e => e.works.length), loopsOf: () => loopLinks(), refsOf: intent => loopRefs(intent), pausedOf: intents => loopPaused(intents), tip: async () => Number((await mench.interactions(q, {}, 'max(id) AS id'))[0].id) || 0,
+    eventsOf: () => happens(), loopsOf: () => loopLinks(), refsOf: intent => loopRefs(intent), pausedOf: intents => loopPaused(intents), tip: async () => Number((await mench.interactions(q, {}, 'max(id) AS id'))[0].id) || 0,
     // the things of its kind that an interaction written after one and up to another touched, or took a link from
     changed: async (e, from, to) => (await q(`WITH n AS (SELECT c.entity_out, c.replaces FROM mench.interactions c WHERE c.id > $1 AND c.id <= $2) SELECT DISTINCT k.entity_out AS id
       FROM (SELECT entity_out AS id FROM n WHERE entity_out IS NOT NULL UNION SELECT b.entity_out FROM n JOIN mench.interactions b ON b.id = n.replaces WHERE b.entity_out IS NOT NULL) x
         JOIN mench.active_links k ON k.entity_out = x.id AND k.entity_in = $3 AND k.entity_type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL`, [from, to, await born.idOf(q, HAPPENS[e.born])])).map(r => Number(r.id)),
     // a server that starts looks from the loop's newest view, and a little before it: what was written while that run read is looked at again, and found done
     sinceOf: async loop => { const { lists } = await runStates(), [r] = lists.length ? await mench.links(q, { with: { c: 'id' }, intent_out: loop.intent, entity_type: LISTED, entity_out: lists }, 'max(' + firstId('c') + ') AS id') : []; return Math.max(r && r.id ? Number(r.id) - 2000 : 0, Number(loop.version)); },
-    run: async (loop, event, works, ids) => { const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
+    run: async (loop, event, works, ids, named) => { const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
+      const says = named ? await changedSays(loop.creator, ids) : ''; if (says) happening.begin(loop, { id: Number(event.id), handle: event.handle, name: event.name || event.handle }, { for: [loop.creator], says }).catch(e => console.error('[loops] #' + loop.hashtag + ' asked nobody about what changed: ' + quiet(e)));      // (not waited for)
+      if (!works.length) return '';
       return asApp('Loops', () => inNameOf(loop.creator, dom ? dom.domain : 0, async (site, me) => {
         const more = []; if (await isFresh(me)) return '';
         for (const w of works) try { const r = await AT_ONCE[w.born](site, me, loop, ids); if (r) more.push(r); }
@@ -374,6 +387,51 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
         await viewOf(site, Number(event.id), me, loop, Math.floor(Date.now() / 60000), o); console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' was started by @' + event.handle + ' (' + (ids ? ids.length : 'many') + '): ' + o.value);
         return o.value;
       })); } });
+  // these reservations as whoever wrote the loop may read them: the ones their connections hold, each as an AI model is told one ('' where none is theirs)
+  async function changedSays(member, ids) {
+    const rows = [], all = (ids || []).slice(0, 25); for (const u of all.length ? await mench.entities(q, { id: all }, 'id, handle') : []) { const r = await portfolio.reservation({ id: member }, u.handle).catch(() => null); if (r && r.loading) throw Object.assign(new Error('still being read'), { again: true }); if (r && r.booking) rows.push(JSON.stringify(booking(r.booking))); }
+    if (rows.length && (ids || []).length > all.length) rows.push(JSON.stringify({ left_out: ids.length - all.length })); return rows.join('\n');
+  }
+  /* A loop that starts when something happens (3904406.happens.js): what is read of Mench for it, and its run */
+  const happening = require('./3904406.happens')({ error: line => console.error(line), quiet: e => quiet(e), more: { mayDo: act => who(act), runs: site => [...spaces.runners(spaces.held(), site)], spent },
+    events: canHappen, readersOf: loop => readers.everyone({ id: loop.intent }), tells: async (them, id) => (await readers.tells(them, [id])).has(Number(id)), intentOf: async tag => Number(((await mench.intents(q, { named: tag }, 'id'))[0] || {}).id) || 0,
+    naming: async event => { const ids = (await mench.links(q, { entity_in: event.id, entity_type: MENTION, intent_in: mench.SOME, ...ALONE }, 'DISTINCT intent_in')).map(r => Number(r.intent_in)); if (!ids.length) return [];
+      const all = (await loopLinks()).filter(l => ids.includes(l.intent)), paused = await loopPaused(all.map(l => l.intent)); return all.filter(l => !paused.has(l.intent)); },
+    about: async id => { const heads = await mench.links(q, { with: { p: 'intent_out' }, intent_in: id, entity_type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id, p.entity_creator AS creator'), [p] = await mench.intents(q, { id }, 'entity_creator AS creator');
+      const names = await mench.links(q, { intent_in: [id, ...heads.map(h => Number(h.id))], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in'); return { open: !(await readers.limitsOf([id])).get(Number(id)), by: Number(p && p.creator) || 0, answers: heads.map(h => Number(h.creator)), names: names.map(r => Number(r.entity_in)) }; },
+    theirs: async member => new Set([...(await spaces.of({ id: member })).in.keys()].filter(id => !(spaces.held().byId.get(id) || {}).site)),
+    narrows: async loop => { const ids = (await mench.links(q, { intent_in: loop.intent, entity_type: MENTION, entity_in: mench.SOME, ...ALONE }, 'DISTINCT entity_in')).map(r => Number(r.entity_in)).filter(id => id !== loop.creator && id !== HOME.id); if (!ids.length) return [];
+      const { human } = await realPeople(ids), list = await born.idOf(q, 'Listings').catch(() => 0), homes = new Set((list ? await mench.links(q, { entity_in: list, entity_out: ids, entity_type: pub.INCLUDE, alone: true }, 'entity_out') : []).map(r => Number(r.entity_out))); await spaces.now(); return ids.filter(id => human.has(id) || homes.has(id) || spaces.held().byId.has(id)); },
+    started: async loop => { const { lists } = await runStates(), by = [...(await canHappen()).values()].map(e => e.id); return lists.length ? Number((await mench.links(q, { with: { c: 'id' }, intent_out: loop.intent, entity_type: LISTED, entity_out: lists, entity_creator: by, if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n'))[0].n) : 0; },
+    run: (loop, event, thing, view = 0) => asWriter(loop, (site, me) => happenedRun(site, me, loop, event, thing, view)),
+    shut: (loop, event) => asWriter(loop, async (site, me) => { const { lists, at } = await runStates(), [last] = lists.length ? await mench.links(q, { intent_out: loop.intent, entity_type: LISTED, entity_out: lists, entity_creator: event.id }, 'l.entity_out', 'l.id DESC', 1) : []; if (last && at.get(Number(last.entity_out)) === 'trouble') return;      // (said once)
+      await viewOf(site, event.id, me, loop, minuteNow(), { state: 'trouble', value: Sx('SayWhatHappenedIsNotForEverybodyWhoReadsThisLoo3vvr', "What happened is not for everybody who reads this {loop}, so nobody was asked. Keep the {loop} to yourself, or to who may read what starts it") }); }),
+    stop: (loop, event, times) => asWriter(loop, async (site, me) => { const list = await born.idOf(q, 'LoopPaused'), app = Number(await born.idOf(q, 'Loops')) || me.id, says = Sx('SayPausedItWasStartedTimesWithinAnHourResumeItI5bxj', "Paused: it was started {} times within an hour. Resume it if you want it to go on", times);
+      await mench.write(q, site.id, app, LISTED, { entity_in: me.id, entity_out: list, intent_out: loop.intent }); await viewOf(site, event.id, me, loop, minuteNow(), { state: 'trouble', value: says }); console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' was paused: started ' + times + ' times within an hour');
+      Promise.resolve(tell(me, { title: Sx('SayALoopWasPaused', "{A loop} was paused"), body: '#' + loop.hashtag + ': ' + says, to: '/' + loop.hashtag, tag: 'l' + loop.intent })).catch(() => {}); }),
+    // a run that had begun when its server stopped: its view is under way yet, with no words. One that is about no intent cannot be told again, and says so
+    begun: async () => { const s = await runStates(), can = [...(await canHappen()).values()]; if (!s.lists.length || !can.length) return [];
+      const rows = (await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: s.lists, entity_creator: can.map(e => e.id), intent_out: mench.SOME, if: "c.time > now() - interval '1 day'" }, 'l.id, l.value, l.entity_out, l.entity_creator AS event, l.intent_in, l.intent_out', 'l.id', 200)).filter(r => loops.isStarted({ value: r.value, state: s.at.get(Number(r.entity_out)) || '' })), all = rows.length ? await loopLinks() : [];
+      return rows.flatMap(r => { const loop = all.find(l => l.intent === Number(r.intent_out)), event = can.find(e => e.id === Number(r.event)); return loop && event ? [{ loop, event, thing: Number(r.intent_in) ? { intent: Number(r.intent_in) } : { gone: true }, view: Number(r.id) }] : []; }); } });
+  const minuteNow = () => Math.floor(Date.now() / 60000);
+  async function asWriter(loop, work) { const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain'); return asApp('Loops', () => inNameOf(loop.creator, dom ? dom.domain : 0, work)); }
+  // One such run: its view is there from its first moment, by what happened, and says at its end whom it asked. A server that is stopping leaves it to the next one
+  async function happenedRun(site, me, loop, event, thing, view) {
+    if (await isFresh(me)) return; const write = (o, was) => viewOf(site, event.id, me, loop, minuteNow(), o, was, thing.intent);
+    if (thing.gone) return write({ state: 'trouble', value: Sx('SayTheServerStoppedBeforeAnybodyWasAskedAndWhat2h8p', "the server stopped before anybody was asked, and what had happened cannot be told again") }, view);
+    const ended = await endsNow(site, me, loop, Number(await born.idOf(q, 'Loops')) || me.id); if (ended) return write({ state: 'found', value: ended }, view);
+    const mark = view || await write(loops.STARTED); if (stopping.at) return;
+    let o; try {
+      const [p] = thing.intent ? await mench.intents(q, { id: thing.intent }, 'id, hashtag, body, entity_creator AS creator') : [], body = p ? await bodyFor(p, me) : thing.says || ''; if (thing.intent && (!p || body === null)) return write({ state: 'none' }, mark);      // (it was removed meanwhile, or is not theirs to read any more)
+      const face = async id => { const [u] = id ? await mench.entities(q, { id }, `handle, coalesce(nullif(name, ''), handle) AS name`) : []; return u ? u.name + ' (@' + u.handle + ')' : ''; }, [head] = p ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: Number(p.id), entity_type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'l.id', 1) : [], over = head ? await bodyFor(head, me) : null;
+      const told = named(String(body || ''), await lookup([String(body || ''), String(over || '')])).trim(), title = over ? named(String(over).split('\n')[0], await lookup([String(over).split('\n')[0]])).slice(0, 300) : '';
+      const happenedSays = toldOf('SayWhatHappenedToALoop', { what: event.name, at: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', who: await face(thing.who || (p ? Number(p.creator) : 0)), stands: await face(typeof thing.stands === 'string' ? Number(await born.idOf(q, thing.stands).catch(() => 0)) : thing.stands), says: told.slice(0, LOOPS.told), answers: title, address: p ? p.hashtag : '' });
+      const brief = await loopBrief(me, loop).catch(() => ({ told: '', rows: null, email: false })), [tip] = await mench.interactions(q, {}, 'max(id) AS id'), run = { asked: await ai.wake(site, { ...me, viaLoop: true, loopTold: [happenedSays, brief.told].filter(Boolean).join('\n\n'), loopTag: loop.hashtag, loopOnce: true }, { id: loop.intent, hashtag: loop.hashtag }) }; run.stopped = !!run.asked.stopped;
+      if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), brief, { alone: true }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: [Sx('SayTheEmailWasNotSentItDidNotWorkThisTime7wte', "the email was not sent: it did not work this time")] }; }); run.did = sent.did || []; run.undone = sent.undone || []; }
+      o = loops.outcome(run);
+    } catch (e) { console.error('[loops] #' + loop.hashtag + ' was not run for what happened: ' + quiet(e)); o = { state: 'trouble', value: Sx('SayItCouldNotBeRun0nh6', "it could not be run") }; }
+    await write(o, mark); console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' was started by @' + event.handle + ': ' + (o.value || 'nothing to add or change'));
+  }
   // the connections among these entities, as the Loops app and a connection's card name them
   const connsOf = async entities => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
     return list && entities.length ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_out: entities, entity_type: pub.INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover`, 'u.id')).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
@@ -432,14 +490,14 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const list = mine$.filter(fits), ids = list.map(l => l.intent), theirs = only.size ? [] : await loopsShared(me); if (!ids.length) return [...own, ...theirs];
     const [paused, last, said] = await Promise.all([loopPaused(ids), loopLast(ids), wordsOf(ids, me)]);
     return [...list.map(l => { const stop = paused.has(l.intent), r = last.get(l.intent), v = r ? loops.read(r.value, r.state) : null, next = l.spec && !stop ? cron.next(l.spec, new Date()) : null;
-      return { tag: l.hashtag, ...said.get(l.intent), tags: tags(l), mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: !!l.spec, next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null,
+      return { tag: l.hashtag, ...said.get(l.intent), tags: tags(l), mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: isSet(l), starts: startsBy([], [], l.starts), next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null,
         state: !v ? '' : v.state === 'open' && Date.now() - r.num * 60000 > LOOPS.wait + 600000 ? 'trouble' : v.state }; }), ...own, ...theirs];
   }
   // The loops other members wrote for everybody to read: what each does, how often, and whose it is. How their runs go is their writers' to know. (Whoever manages the loops of others has them all among their own)
   async function loopsShared(me, of = null) {      // of: those alone that reference one of these entities
-    if (may(me, 'MayManageLoops')) return []; const every = (await loopLinks(null)).filter(l => !(me && l.creator === me.id) && l.spec).slice(0, 200), refs = of ? await Promise.all(every.map(l => loopRefs(l.intent))) : [], list = every.filter((l, i) => !of || refs[i].some(r => of.has(r))), said = list.length ? await wordsOf(list.map(l => l.intent), me) : new Map(), open = list.filter(l => said.get(l.intent) && !said.get(l.intent).limited);
+    if (may(me, 'MayManageLoops')) return []; const every = (await loopLinks(null)).filter(l => !(me && l.creator === me.id) && isSet(l)).slice(0, 200), refs = of ? await Promise.all(every.map(l => loopRefs(l.intent))) : [], list = every.filter((l, i) => !of || refs[i].some(r => of.has(r))), said = list.length ? await wordsOf(list.map(l => l.intent), me) : new Map(), open = list.filter(l => said.get(l.intent) && !said.get(l.intent).limited);
     const who = new Map((open.length ? await mench.entities(q, { id: [...new Set(open.map(l => l.creator))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [Number(u.id), { handle: u.handle, name: u.name }]));
-    return open.filter(l => who.has(l.creator)).map(l => ({ tag: l.hashtag, ...said.get(l.intent), tags: [], shared: true, by: who.get(l.creator), says: cron.say(l.spec), cron: l.spec.text, often: cron.often(l.spec), ok: true, state: '' }));
+    return open.filter(l => who.has(l.creator)).map(l => ({ tag: l.hashtag, ...said.get(l.intent), tags: [], shared: true, by: who.get(l.creator), says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : '', often: l.spec ? cron.often(l.spec) : null, starts: startsBy([], [], l.starts), ok: true, state: '' }));
   }
   // what each of these intents is called and is for, as this reader may read it: { its id → { name, about, limited } } (one they may not open is listed by its hashtag alone)
   async function wordsOf(ids, me) {
@@ -470,7 +528,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
       const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
       const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full
       return { hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
-        cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined, starts: loop.spec ? startsBy(events, refs) : [], ends: end ? { towards: end.towards.map(({ id, ...t }) => t), most: end.most, spent: end.spent } : undefined,
+        cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: isSet(loop), says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined, starts: startsBy(events, refs, loop.starts), ends: end ? { towards: end.towards.map(({ id, ...t }) => t), most: end.most, spent: end.spent } : undefined,
         // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the agents
         // (apps/7694826.js), the AI apps, the connections, and New Models
         asks: [...models, ...agents.filter(a => refs.includes(a.id)), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count,
@@ -557,7 +615,8 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const line = String(text || '').split('\n').map(l => new RegExp('^\\s*@' + u.handle + '(?![A-Za-z0-9])\\s*(.*)$', 'i').exec(l)).find(Boolean);
     if (!line) return;
     if (edit && loops.SECONDS.test(line[1].trim()) && ours() && (await ours().all()).some(l => l.intent === Number(edit))) return;      // one that Mench keeps for itself says a number of seconds
-    if (!loopSpec(line[1])) throw new pub.Say(Sx('SayIsFollowedByWhenToRunAsFiveCronFieldsInUTCMi385y', "@{} is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. \"@{} 0 9 * * *\" runs every day at 9:00, \"@{} */15 * * * *\" every 15 minutes", u.handle, u.handle, u.handle));
+    const can = line[1].trim() ? [] : [...(await canHappen().catch(() => new Map())).values()], starts = can.some(e => new RegExp('^\\s*@' + e.handle + '\\s*$', 'im').test(String(text)));
+    if (!starts && !loopSpec(line[1])) throw new pub.Say(Sx('SayIsFollowedByWhenToRunAsFiveCronFieldsInUTCMi3f2w', "@{} is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. \"@{} 0 9 * * *\" runs every day at 9:00, \"@{} */15 * * * *\" every 15 minutes. Or it stands alone, and what starts it stands on the next line, such as @{}", u.handle, u.handle, u.handle, ((await canHappen().catch(() => new Map())).get('whenaguestwrites') || {}).handle || 'WhenAGuestWrites'));
     if (!edit && (await loopLinks(me.id)).length >= LOOPS.most) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} {loops}. Remove one first", LOOPS.most));
   }
   // how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
@@ -578,5 +637,5 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue };
+  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, happening, canHappen };
 };

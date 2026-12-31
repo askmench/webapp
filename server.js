@@ -522,7 +522,7 @@ process.on('SIGTERM', () => {
   const wait = setInterval(() => {
     let left = []; try { left = under(); } catch (e) { /* it goes all the same */ }
     if (!kept && Date.now() - stopping.at < 5000) return;
-    if ((left.length || loopStarts.busy()) && Date.now() - stopping.at < 20000) return;
+    if ((left.length || loopStarts.busy() || happening.busy()) && Date.now() - stopping.at < 20000) return;
     if (answers() && Date.now() - stopping.at < 22000) return;
     clearInterval(wait);
     if (left.length) console.log('[stop] stopped with ' + left.map(r => '#' + r.hashtag).join(', ') + ' still running: cut off, and run again by the next server');
@@ -2149,7 +2149,7 @@ const aiMails = {
   }
 };
 // What a change sets off (apps/7931624.js): the works this code can do, each by the handle it was born with. When each is done is the list's to say (@WhatAChangeSetsOff)
-const sets = require('./apps/7931624')({ q, made, works: {
+const sets = require('./apps/7931624')({ q, made, also: (what, x) => { setImmediate(() => happening.happened(what, x)); }, works: {
   // an AI model or agent it names, or replies to, answers it; an edit asks only what it added (done.added). `sure`: its writer has seen what it costs to ask so many
   AskTheAIItNames: { needs: ['site', 'me', 'done'], does: async ({ site, me, done, sure }) => (done.added && !done.added.entities.length && !done.added.intents.length ? undefined : ai.wake(site, me, done, sure ? { sure: true } : {})) },
   // an intent that is kept to some from now on keeps what AI models answered to them too (apps/3467924.edits.js)
@@ -2742,10 +2742,11 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Mench never looks like a lost code.
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
+  loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue, happening, canHappen } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
   LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, follows, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
-  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck, lawSecond });      // Loops: how one runs
+  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck, lawSecond,
+  readers, who: act => rights.who(act), spent: r => JSON.stringify({ spent: Number(r.spent).toFixed(2) + ' USD', of: Number(r.cap).toFixed(2) + ' USD' }) });      // Loops: how one runs
 // Settings that became Mench values:
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
@@ -2994,6 +2995,8 @@ async function start() {
     trending({ id: HOME.id }, new Set()).catch(() => {});
     await readFileStore('at the start').catch(failed('media', 'the connection that keeps files was not read: '));      // the AWS connection the home site uses, if it uses one
     media.check().catch(failed('media', 'the check did not run: '));      // can this server write to the bucket? said once in the log
+    // what started a loop just before the last server stopped is taken up, once that one is gone for sure (3904406.happens.js)
+    setTimeout(() => { happening.resume().then(n => { if (n) console.log('[loops] ' + n + ' runs that a server before this one had begun are made'); }).catch(failed('loops', 'what had begun was not taken up: ')); }, 30000).unref();
     // the start is whole: said once, and kept on Mench as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
     if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
       jobs.said('JobServerStart', Sx('SayStartedWholeAfterSUsingOfMB3w1h', "started, whole after {} s, using {} of {} MB ({}, {})", Math.round((state.whole - STARTED) / 1000), Math.round(m.used / 1048576), Math.round(m.most / 1048576), BUILD.slice(0, 7), SERVER), { ms: state.whole - STARTED }).catch(() => {}); }
@@ -3549,7 +3552,7 @@ const READS = new Map(Object.entries({
     // Payroll: a project's, for whoever runs it, and a member's own (view=mine)
     payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page', 'done')) : arg('view') === 'person' ? payroll.ofPerson(me, some(arg, 'person')) : arg('view') === 'all' ? payroll.overview(me, some(arg, 'done', 'page')) : payroll.page(me, some(arg, 'space', 'start')),
     geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')), 'geniebilling/pdf': (site, me, arg) => genieBilling.file(site, me, some(arg, 'company', 'invoice')),
-    loops: (site, me, arg) => loopsOf(me, arg('of') || ''), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')),
+    loops: (site, me, arg) => loopsOf(me, arg('of') || ''), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')), 'loops/starts': async () => ({ ok: true, starts: [...(await canHappen()).values()] }),
     contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : arg('works') ? ctxServer.works(me) : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
   },
   here: {

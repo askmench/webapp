@@ -21,6 +21,9 @@ const words = v => String(v ?? '').toLowerCase().normalize('NFKD').replace(/[\u0
 const some = (rows, most = MOST.rows) => ({ found: rows.length, rows: rows.slice(0, most), ...(rows.length > most ? { left_out: rows.length - most } : {}) });
 // the same without what holds nothing: a model is not told of a field that is empty
 const bare = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
+const home = l => (l ? l.t + (l.parent ? ' (' + (l.parent.t || l.parent) + ')' : '') : '');
+// one reservation, as a model is told it
+const booking = b => bare({ listing: home(b.listing), guest: b.guest, arrives: b.in, leaves: b.out, nights: b.nights, guests: b.guests, status: b.status, channel: b.ch || b.src, total: b.total === null || b.total === undefined ? '' : b.total + ' ' + b.cur, code: b.code });
 const KINDS = { guest: 'Guests', owner: 'HomeOwners', staff: 'TeamUsers' }, BY = { arriving: 'in', leaving: 'out', staying: 'stay', booked: 'booked' };
 
 module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] }, cleans = { today: async () => ({ homes: [] }) }, more = [], today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
@@ -29,14 +32,13 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
     for (let i = 0; ; i++) { const got = await ask(); if (!got || !got.loading) return got || {}; if (i > 11) refuse(Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute")); await sleep(1500); }
   }
   const between = async (g, on) => { const now = await today(), from = dayOf(g.from) || now, to = dayOf(g.to) || (g.from ? from : shift(from, on)); if (to < from) refuse(Sx('SayTheLastDayComesBeforeTheFirst', "The last day comes before the first")); return { now, from, to }; };
-  const home = l => (l ? l.t + (l.parent ? ' (' + l.parent + ')' : '') : '');
   const nights = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
   const acts = require('../skills').actions([
     { key: 'reservations', is: 'SeeWhoArrivesAndLeaves', takes: ['by?', 'from?', 'to?', 'words?', 'status?'], run: async ({ me }, g) => {
       const { now, from, to } = await between(g, 7), by = Object.hasOwn(BY, String(g.by)) ? String(g.by) : 'arriving';
       const got = await read(() => portfolio.reservations(me, { view: 'list', sort: 'in', status: String(g.status || 'booked').slice(0, 60), q: String(g.words || '').slice(0, 120), [BY[by]]: from + '..' + to })), rows = got.rows || [];
-      return { today: now, by, from, to, ...bare({ ...some(rows.map(b => bare({ listing: home(b.listing), guest: b.guest, arrives: b.in, leaves: b.out, nights: b.nights, guests: b.guests, status: b.status, channel: b.ch || b.src, total: b.total === null || b.total === undefined ? '' : b.total + ' ' + b.cur, code: b.code }))), found: N(got.total) || 0, left_out: Math.max(0, (N(got.total) || 0) - Math.min(rows.length, MOST.rows)) || undefined }) };
+      return { today: now, by, from, to, ...bare({ ...some(rows.map(booking)), found: N(got.total) || 0, left_out: Math.max(0, (N(got.total) || 0) - Math.min(rows.length, MOST.rows)) || undefined }) };
     } },
     { key: 'listings', is: 'SeeWhichListingsThereAre', takes: ['words?', 'all?'], run: async ({ me }, g) => {
       const all = g.all === true || g.all === 'true', got = await read(() => portfolio.listings(me)), rows = (got.listings || []).filter(l => (all || (l.active !== false && !l.gone)) && (!g.words || fits(g.words, l.t, l.full, l.where, l.type, l.ptype, l.tags, l.ch, l.parent && l.parent.t)));
@@ -82,3 +84,4 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
   const has = async me => [...await portfolio.keepersOf(me).catch(() => [])].length > 0;
   return { born: 'MENCH', get who() { return Sx('SayMench', "{Mench}"); }, acts, more, has };
 };
+module.exports.booking = booking;

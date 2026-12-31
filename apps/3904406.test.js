@@ -127,14 +127,14 @@ test('a loop is a loop of an app by the app\'s own entity, or by an entity that 
 });
 
 test('every intent that references @Loops is listed: the loops, and those that are none with why', async () => {
-  const born = require('../born'), skills = require('../skills'), pub = require('../publish'), was = [born.idOf, skills.isCore, pub.types]; born.idOf = async () => 9; pub.types = async () => ({ kinds: [{ key: 'mentions', types: [{ id: 1 }] }] }); skills.isCore = id => id === 2;
+  const born = require('../born'), skills = require('../skills'), pub = require('../publish'), entities = require('../entities'), was = [born.idOf, skills.isCore, pub.types, entities.tree]; born.idOf = async () => 9; entities.tree = async () => ({ kids: [{ id: 60, born: 'whenaguestwrites', handle: 'WhenAGuestWrites', name: 'A Guest Writes' }] }); pub.types = async () => ({ kinds: [{ key: 'mentions', types: [{ id: 1 }] }] }); skills.isCore = id => id === 2;
   try {
     const row = (intent, value, creator = 1) => ({ intent, value, hashtag: 'I' + intent, creator, version: 1 });
-    const q = async () => [row(1, '0 9 * * *'), row(2, ''), row(3, '0 9 * * *', 70), row(4, 'soon'), row(5, require('../named')({ changed: 'ChangedByAnUpdate' }).changed), row(1, '5 5 * * *')], ai = { modelsUnder: async ids => ids.filter(id => id === 70).map(id => ({ id })) };      // 70 is a model
-    const run = require('./3904406.run')({ q, ai, pool: {}, claims: { has: () => false }, stopping: () => false, state: {}, HOME: {}, quiet: String });
-    assert.deepStrictEqual((await run.loopNamed()).map(l => [l.intent, l.why]), [[1, ''], [2, 'skill'], [3, 'model'], [4, ''], [5, 'update']]);
-    assert.deepStrictEqual((await run.loopLinks()).map(l => [l.intent, !!l.spec]), [[1, true], [4, false]]);      // what a run is owed to is a loop alone; one whose times cannot be read is shown as such
-  } finally { [born.idOf, skills.isCore, pub.types] = was; }
+    const q = async sql => (/SELECT intent_in, entity_in/.test(sql) ? [{ intent_in: 5, entity_in: 60 }] : [row(1, '0 9 * * *'), row(2, ''), row(3, '0 9 * * *', 70), row(4, 'soon'), row(6, require('../named')({ changed: 'ChangedByAnUpdate' }).changed), row(1, '5 5 * * *'), row(5, '')]), ai = { modelsUnder: async ids => ids.filter(id => id === 70).map(id => ({ id })) };      // 70 is a model
+    const run = require('./3904406.run')({ q, ai, made: (w, f) => f(), pool: {}, claims: { has: () => false }, stopping: () => false, state: {}, HOME: {}, quiet: String });
+    assert.deepStrictEqual((await run.loopNamed()).map(l => [l.intent, l.why]), [[1, ''], [2, 'skill'], [3, 'model'], [4, ''], [6, 'update'], [5, '']]);
+    assert.deepStrictEqual((await run.loopLinks()).map(l => [l.intent, !!l.spec]), [[1, true], [4, false], [5, false]]); assert.deepStrictEqual((await run.loopLinks()).find(l => l.intent === 5).starts.map(e => e.handle), ['WhenAGuestWrites'], 'one that waits for no time says what starts it');      // what a run is owed to is a loop alone; one whose times cannot be read is shown as such
+  } finally { [born.idOf, skills.isCore, pub.types, entities.tree] = was; }
 });
 
 test('how often a new loop runs is chosen by the clock of whoever writes it, kept in UTC, and read back as it was chosen', () => {

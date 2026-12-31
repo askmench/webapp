@@ -14,6 +14,7 @@ test('a skill and a loop are written as their intents read, and no word of a mod
   assert.strictEqual(read('skill', { title: 'Always kind', when: '', how: 'Be kind.' }).text, 'Always kind\n\nBe kind.'); assert.strictEqual(read('skill', { title: 'No more than a title' }), null);
   // a loop runs by the clock of whoever writes it, and its line says it in UTC. Times that are none are every morning at nine
   const l = read('loop', { title: 'Say who arrives', does: 'Look.', times: '30 21 * * 1' }, { clock: 480 }); assert.deepStrictEqual([l.text, l.times, l.often.kind], ['Say who arrives\n\nLook.', '30 5 * * 2', 'weekly']); assert.strictEqual(read('loop', { title: 'A', does: 'B', times: 'soon' }).times, '0 9 * * *');
+  const groups = [{ handle: 'WhenAGuestWrites' }, { handle: 'WhenALeadComesIn' }]; assert.deepStrictEqual(read('loop', { title: 'Answer', does: 'Look.', times: '', starts: '2' }, { clock: 0, groups }), { text: 'Answer\n\nLook.', starts: 'WhenALeadComesIn' }, 'when something happens, in place of a time'); assert.strictEqual(read('loop', { title: 'A', does: 'B', times: '', starts: 9 }, { clock: 0, groups }).times, '0 9 * * *', 'which there is not');
 });
 test('an agent, an app and a connector: what fills in their windows, and nothing that would not fit there', () => {
   assert.deepStrictEqual(read('agent', { name: 'Contract Reviewer', about: 'Reads.\n\n\nSays.', group: '2' }), { name: 'Contract Reviewer', about: 'Reads.\n\nSays.', group: 'Second' }); assert.strictEqual(read('agent', { name: 'Nobody' }), null);

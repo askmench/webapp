@@ -17,16 +17,22 @@
     return '<div class="adsay">' + fl('adwords', adAsks[kind] ? adAsks[kind]() : Tx('SaySayWhatYouWantInYourOwnWords', "Say what you want in your own words"), '<textarea class="field" id="adwords" rows="2" maxlength="' + longest('CharactersOfWhatIsWanted') + '" placeholder="' + esc(adHint[kind]()) + '"></textarea>') + '<p class="adgo">' + adBy() + adSaid + '</span></p></div>';
   }
   /** The same in the window that writes an intent, under the intent's own words: a skill, a loop. `more`: what else stands there */
-  function adHelp(kind, more = '') { Object.assign(ad, { kind, fill: adIntent, was: null }); return '<div class="adsay adhelp">' + more + '<p class="adgo">' + adBy() + adSaid + (adNone() || Hx('SaySayAboveInYourOwnWordsWhatYouWantYourAIModel4oi8', "Say above, in your own words, what you want. Your {AI model} writes it out.")) + '</span></p></div>'; }
+  function adHelp(kind, more = '', can = []) { Object.assign(ad, { kind, fill: adIntent, was: null, can, mine: false }); return '<div class="adsay adhelp">' + more + '<p class="adgo">' + adBy() + adSaid + (adNone() || Hx('SaySayAboveInYourOwnWordsWhatYouWantYourAIModel4oi8', "Say above, in your own words, what you want. Your {AI model} writes it out.")) + '</span></p></div>'; }
   // The words of an intent and the lines under them that make it what it is: its own words end where those begin
   const adWire = l => /^\s*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9]/.test(l);
   function adParts(text) { const all = String(text || '').split('\n'); let at = all.length; while (at && (adWire(all[at - 1]) || !all[at - 1].trim())) at--; const wires = all.slice(at).filter(l => l.trim()); return { words: all.slice(0, at).join('\n').trim(), wires }; }
   const adPut = text => { const ta = $('ta'); if (!ta) return; ta.value = text; ta.setSelectionRange(0, 0); ta.dispatchEvent(new Event('input', { bubbles: true })); };      // (the caret at the beginning: no list of names opens behind the last of them)
   // The lines that make it a skill, and, with the times it runs at, a loop: those that stand there, and what of them was taken out
   const adOpens = (l, h) => low(l).trim().split(/\s+/)[0] === '@' + low(H(h));
-  const adTimes = (wires, times) => [...(wires.some(l => adOpens(l, 'Skill')) ? [] : ['@' + H('Skill')]), ...(!times ? wires : wires.filter(l => !adOpens(l, 'Loops') || l === wires.find(x => adOpens(x, 'Loops'))).map(l => (adOpens(l, 'Loops') ? '@' + H('Loops') + ' ' + times : l))), ...(!times || wires.some(l => adOpens(l, 'Loops')) ? [] : ['@' + H('Loops') + ' ' + times])];
-  function adIntent(d) { const { wires } = adParts($('ta').value); adPut(d.text + '\n\n' + adTimes(wires, d.times).join('\n')); if (d.times) late('loopWhenIs', d.times, d.often); }
-  function adTime(times) { const ta = $('ta'); if (!ta) return; const { words, wires } = adParts(ta.value), at = ta.selectionStart; adPut(words + (words ? '\n\n' : '\n') + adTimes(wires, times).join('\n')); ta.setSelectionRange(at, at); }      // (chosen under the words)
+  // `starts`: the handle of what starts it, where it has no times (one of `can`, all that can happen): it stands under the line of the loop, in place of another
+  const adTimes = (wires, times, starts = '', can = []) => {
+    const loop = l => adOpens(l, 'Loops'), says = '@' + H('Loops') + (starts ? '' : ' ' + times), set = times || starts, kept = !set ? wires : wires.filter(l => !can.some(h => low(l).trim() === '@' + low(h)) && (!loop(l) || l === wires.find(loop))).flatMap(l => (!loop(l) ? [l] : [says, ...(starts ? ['@' + starts] : [])]));
+    return [...(wires.some(l => adOpens(l, 'Skill')) ? [] : ['@' + H('Skill')]), ...kept, ...(!set || kept.some(loop) ? [] : [says, ...(starts ? ['@' + starts] : [])])];
+  };
+  function adIntent(d) { const { wires } = adParts($('ta').value); adPut(d.text + '\n\n' + adKept(adTimes(wires, d.times, d.starts, ad.can), d.starts).join('\n')); if (d.times || d.starts) late('loopWhenIs', d.times, d.often, d.starts); }
+  // (chosen under the words. One that starts when something happens is kept to its writer where its words name no reader: what happened is told to it only where all who read it may read that)
+  function adTime(times, starts = '') { const ta = $('ta'); if (!ta) return; const { words, wires } = adParts(ta.value), at = ta.selectionStart; adPut(words + (words ? '\n\n' : '\n') + adKept(adTimes(wires, times, starts, ad.can), starts).join('\n')); ta.setSelectionRange(at, at); if (!words) late('kpFirst'); }
+  function adKept(wires, starts) { const mine = ';@' + (ME ? ME.handle : ''); if (starts && ME && !wires.some(l => /^\s*[;:]@/.test(l))) { ad.mine = true; return [...wires, mine]; } if (starts || !ad.mine) return wires; ad.mine = false; return wires.filter(l => l.trim() !== mine); }      // (with times again, the line it put there itself goes)
   async function adWrite(btn) {
     const box = $('adwords'), ta = $('ta'), said = $('adsaid'), words = box ? box.value.trim() : ta ? adParts(ta.value).words : ''; if (btn.disabled || !ad.fill || !said) return;
     if (words.replace(/\s+/g, '').length < 4) { said.textContent = box ? '' : Tx('SayWriteWhatYouWantAboveInYourOwnWordsThenPress2vjl', "Write what you want above, in your own words, then press it"); (box || ta).focus(); return; }

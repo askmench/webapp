@@ -6,7 +6,7 @@
      what it works toward   the goals and the tasks its intent leads to, each by its hashtag on a line of its own. It ends once every one of them is over: a task that is finished or cancelled, a goal that is reached or whose day is past
      what it may cost       its intent stands on the list @LoopMayCost, the amount in US dollars as the value. It ends once the answers its runs brought have cost that, at list price, all of them together
 
-   Both are looked at before each run whose time came (apps/3904406.run.js, runAs). A loop that ends is paused by Loops itself, the view of the run it did not make says why, and its writer is told once. Set going again, it runs until the same is so once more.
+   Both are looked at before each run whose time came, and before one that something started (apps/3904406.run.js, endsNow). A loop that ends is paused by Loops itself, the view of the run it did not make says why, and its writer is told once. Set going again, it runs until the same is so once more.
    Run by hand it runs whatever stands here: whoever presses it is there to see. */
 const Sx = require('../say');
 const mench = require('../interactions'), N = Number, LIST = 'LoopMayCost', { LISTED_INTENT: LISTED } = require('../ids');

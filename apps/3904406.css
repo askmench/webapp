@@ -17,7 +17,7 @@
 .lbook > span { flex: 1 1 220px; min-width: 0; color: var(--muted); }
 /* how often a new loop runs, chosen under its words */
 .lwhow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
-.lwhow .field { width: auto; flex: 0 1 auto; }
+.lwhow .field { width: auto; flex: 0 1 auto; min-width: 0; max-width: 100%; }
 /* when one ends by itself: what it works toward, and the most it may cost */
 .lends { margin: 8px 0; font-size: 14px; }
 .lends p { margin: 0 0 8px; }

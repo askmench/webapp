@@ -19,12 +19,12 @@
    A work never undoes what was written: one that fails says so in the log, and the next is done. Whoever writes and sets nothing off (an import, an
    AI model's own answer, what a loop keeps) is named with the reason in apps/7931624.test.js, and no other place may write an intent without a word here.
 
-   What starts a loop besides its times stands in the same list, and is done by apps/3904406.starts.js. */
+   A loop starts by the same list: whatever happens is told to `also`, which runs the loops that name it (apps/3904406.happens.js). A changed reservation is found by a look of its own (apps/3904406.starts.js). */
 const entities = require('../entities');
 
 /** @typedef {{ needs: string[], does: (x: any) => any }} Work
-    @param {{ q: Mench.Query, made: (what: string, make: () => Promise<any>) => Promise<any>, works: Record<string, Work>, error?: (line: string) => void }} x */
-module.exports = ({ q, made, works, error = line => console.error(line) }) => {
+    @param {{ q: Mench.Query, made: (what: string, make: () => Promise<any>) => Promise<any>, works: Record<string, Work>, error?: (line: string) => void, also?: (what: string, x: any) => void }} x */
+module.exports = ({ q, made, works, error = line => console.error(line), also = () => {} }) => {
   const byBirth = new Map(Object.entries(works).map(([k, w]) => [k.toLowerCase(), { key: k, ...w }]));
   /** what can happen, by the handle it was born with → the works under it, in Mench's order */
   const listed = () => made('what a change sets off', async () => {
@@ -33,7 +33,7 @@ module.exports = ({ q, made, works, error = line => console.error(line) }) => {
   });
   /** @param {string} what @param {Record<string, any>} x @returns {Promise<Record<string, any>>} */
   async function after(what, x) {
-    /** @type {Record<string, any>} */ const out = {}; let list; if (x.done && x.done.again) return out;
+    /** @type {Record<string, any>} */ const out = {}; let list; if (x.done && x.done.again) return out; also(what, x);      // (never waited for)
     try { list = (await listed()).get(what.toLowerCase()) || []; } catch (e) { error('[sets off] ' + what + ': ' + String((e && /** @type {any} */ (e).message) || e).slice(0, 200)); return out; }
     for (const b of list) {
       const w = /** @type {any} */ (byBirth.get(b)); if (w.needs.some(k => x[k] === undefined || x[k] === null)) continue;

@@ -19,6 +19,8 @@
     clearTimeout(kp.timer); Object.assign(kp, { id: '', list: [] }); kp.first = kp.text = kpSays(kpNow() || { text: '', options: [] }); if (!ME) return; const { for: kind, of } = kpFor(), d = $('wr');
     get('/api/drafts').then(r => { if (!$('wkept') || !d.open || kpFor().for !== kind || kpFor().of !== of) return; kp.list = ((r && r.drafts) || []).filter(x => x.for === kind && x.of.toLowerCase() === String(of).toLowerCase() && x.id !== kp.id); kpDraw(); }, () => {});
   }
+  // what a form under the words put there itself, while nobody wrote a word yet, is nothing to keep (the times of a new loop, apps/6287.page.adds.js)
+  function kpFirst() { const x = kpNow(); if (x && !kp.id && kp.text === kp.first) kp.first = kp.text = kpSays(x); }
   const kpLine = x => { const lines = (x.text || x.options.join(', ')).split('\n').map(l => l.trim()).filter(Boolean), had = draft.edit ? String(draft.was || '').split('\n').map(l => l.trim()) : []; return lines.find(l => !had.includes(l)) || lines[0] || ''; };      // (of a change, the first line that is new)
   function kpDraw() {
     const box = $('wkept'); if (!box) return; box.hidden = !kp.list.length;

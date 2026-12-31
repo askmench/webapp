@@ -514,6 +514,7 @@
  "HoursAMissedRunIsMadeUp": 24,
  "TimesARunIsTakenUpAgain": 2,
  "ChangesALoopFollowsOneByOne": 300,
+ "TimesALoopIsStartedInAnHour": 25,
  "CharactersOfCodeInOneQuestion": 40000,
  "PartsOfTheCodeReadInARun": 3,
  "PartsOfTheCodeReadAtTheMost": 30,

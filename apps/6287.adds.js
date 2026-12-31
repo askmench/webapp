@@ -25,14 +25,14 @@ const { inert, oneLine, whole } = require('./7663199'), { numberOf } = require('
 const Sx = require('../say');
 const skill = require('../skills').reads({
   WriteASkillFromPlainWords: { needs: 'words', holds: ['"title"', '"when"', '"how"'], both: true },
-  WriteALoopFromPlainWords: { needs: 'words, now', holds: ['"title"', '"does"', '"times"'], both: true },
+  WriteALoopFromPlainWords: { needs: 'words, now', lists: { 'groups?': 'n, name, about' }, holds: ['"title"', '"does"', '"times"'], both: true },
   SetUpAnAgentFromPlainWords: { needs: 'words', lists: { groups: 'n, name, about' }, holds: ['"name"', '"about"', '"group"'], both: true },
   LayOutAnAppFromPlainWords: { needs: 'words, most fields', lists: { groups: 'n, name, about' }, holds: ['"name"', '"about"', '"title"', '"fields"', '"kind"', '"options"', '"need"', '"group"', '"misses"'], both: true },
   FindTheServiceSomebodyMeans: { needs: 'words', lists: { groups: 'n, name, about' }, holds: ['"name"', '"site"', '"about"', '"group"'], both: true },
   WriteAGoalFromPlainWords: { needs: 'words, now, most results', holds: ['"title"', '"why"', '"keys"', '"due"', '"guess"'], both: true },
   WriteABusinessModelFromPlainWords: { needs: 'words', lists: { blocks: 'n, name, about' }, holds: ['"blocks"'], both: true } });
 const MOST = require('../numbers')({ hour: 'WrittenFromPlainWordsAnHour', words: 'CharactersOfWhatIsWanted', fields: 'FieldsOfANewApp', results: 'KeyResultsOfAGoal', name: 'CharactersInAName', about: 'CharactersInADescription' });
-const LISTS = { view: 'AppKinds', connector: 'ConnectorGroups', agent: 'AgentGroups' }, TABS = { view: 'AppViews', connector: 'PMSImporter', agent: 'CustomAgents' }, WAITS = 'PendingSkills', SITE = 'SiteOfItsMaker', BLOCKS = 'BusinessModelBlocks', FIELDS = ['text', 'number', 'date', 'url', 'choice', 'several', 'listing', 'photo'];
+const LISTS = { view: 'AppKinds', connector: 'ConnectorGroups', agent: 'AgentGroups' }, TABS = { view: 'AppViews', connector: 'PMSImporter', agent: 'CustomAgents' }, WAITS = 'PendingSkills', SITE = 'SiteOfItsMaker', BLOCKS = 'BusinessModelBlocks', STARTS = 'WhatAChangeSetsOff', FIELDS = ['text', 'number', 'date', 'url', 'choice', 'several', 'listing', 'photo'];
 const N = Number, low = v => String(v ?? '').trim().replace(/^@/, '').toLowerCase();
 
 /* ---------- what needs no database ---------- */
@@ -51,7 +51,8 @@ function siteOf(v) { let u; const s = String(v ?? '').trim(); if (!s || /\s/.tes
 /* Each kind: the skill a model is told by, and what is made of what it sends back: what the page puts before its member. `text` is an intent's words, without the lines that make it a skill or a loop */
 const KINDS = {
   skill: { by: 'WriteASkillFromPlainWords', read: o => { const title = line(o.title, 160), how = lines(o.how, 7000); return title && how ? { text: [title, ...[one(o.when, 400)].filter(Boolean), '', how].join('\n') } : null; } },
-  loop: { by: 'WriteALoopFromPlainWords', read: (o, { clock }) => { const title = line(o.title, 120), does = lines(o.does, 7000), at = cron.parse(String(o.times || '')) || cron.parse('0 9 * * *'); return title && does ? (utc => ({ text: title + '\n\n' + does, times: utc.text, often: cron.often(utc) }))(cron.inUTC(at, clock)) : null; } },
+  // (at set times, or when something happens: one of what a change sets off, by its number. Said both ways, or neither, it has times)
+  loop: { by: 'WriteALoopFromPlainWords', list: 'starts', read: (o, { clock, groups }) => { const title = line(o.title, 120), does = lines(o.does, 7000), times = cron.parse(String(o.times || '')), starts = times ? '' : pickOf(o.starts, groups), at = times || cron.parse('0 9 * * *'); return !title || !does ? null : starts ? { text: title + '\n\n' + does, starts } : (utc => ({ text: title + '\n\n' + does, times: utc.text, often: cron.often(utc) }))(cron.inUTC(at, clock)); } },
   agent: { by: 'SetUpAnAgentFromPlainWords', list: 'agent', read: (o, { groups }) => { const name = line(o.name, 60), about = lines(o.about, 3000); return name && about ? { name, about, group: pickOf(o.group, groups) } : null; } },
   app: { by: 'LayOutAnAppFromPlainWords', list: 'view', read: (o, { groups }) => { const name = line(o.name, 60), had = new Set(), fields = []; if (!name) return null;
     for (const f of Array.isArray(o.fields) ? o.fields : []) { const label = line(f && f.name, 60), kind = String((f && f.kind) || '').trim().toLowerCase(), options = (Array.isArray(f && f.options) ? f.options : String((f && f.options) || '').split(',')).map(x => line(String(x), 60).replace(/,/g, '')).filter(Boolean); const picks = kind === 'choice' || kind === 'several';
@@ -88,10 +89,10 @@ function pageSays(html, at) {
 module.exports = ({ q, pool, pub, asks, once = async () => true, ai, catalogue, call, media, LIMITS = [], tell = () => {}, tellAll = async () => {}, at = async () => '', changed = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub, pressed = often(() => MOST.hour);
   const signed = me => { if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
-  const known = () => made('the lists what members add stands in', async () => { const ids = await idsOf(q, [...Object.values(LISTS), ...Object.values(TABS), WAITS, SITE, BLOCKS, 'apps']); return Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, N(v)])); });
+  const known = () => made('the lists what members add stands in', async () => { const ids = await idsOf(q, [...Object.values(LISTS), ...Object.values(TABS), WAITS, SITE, BLOCKS, STARTS, 'apps']); return Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, N(v)])); });
   const under = async of => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, entity_type: INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`, UNDER('l')) : []);
   // the categories of a kind of thing, or the blocks of a business model, in Mench's order: [{ id, handle, name, about }]
-  const groupsOf = async does => { const list = (await known())[(does === 'canvas' ? BLOCKS : LISTS[does]).toLowerCase()]; return (list ? await under([list]) : []).map(g => ({ id: N(g.id), handle: g.handle, name: g.name, about: g.about })); };
+  const groupsOf = async does => { const list = (await known())[(does === 'canvas' ? BLOCKS : does === 'starts' ? STARTS : LISTS[does]).toLowerCase()]; return (list ? await under([list]) : []).map(g => ({ id: N(g.id), handle: g.handle, name: g.name, about: g.about })); };
   // where what waits is read: the tab it belongs to, narrowed to what is suggested
   const read = async does => { const ids = await known(), tab = ids[TABS[does].toLowerCase()], wait = ids[WAITS.toLowerCase()], of = new Map((await mench.entities(q, { id: [tab, wait].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), low(u.handle)])); return await at() + '?tab=' + of.get(tab) + '&status=' + of.get(wait); };
   const mayAnswer = async (me, does) => !!me && !me.viaKey && !me.viaLoop && await asks(me, 'MayPlaceEntities') && (does !== 'connector' || await asks(me, 'MayApproveConnectors'));

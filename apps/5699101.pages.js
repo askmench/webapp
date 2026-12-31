@@ -100,7 +100,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
   async function told(x, lead) {
     const says = { join: Sx('SayWouldLikeToWorkWith7nkz', "{} would like to work with {}", lead.name, x.s.name), earn: Sx('SayAskedWhatTheirHomeWouldEarnWith7wvl', "{} asked what their home would earn with {}", lead.name, x.s.name), guestlist: Sx('SayWouldLikeToHearFrom02cu', "{} would like to hear from {}", lead.name, x.s.name) }[x.k];
     const at = await siteFor(x.p, x.s), path = await pathOf('People', '?tab=' + encodeURIComponent(low(await nameOf((await ids()).leads, 'handle'))) + '&lead=' + encodeURIComponent(lead.h)), who = spaces.heads(x.p, x.s.id);
-    for (const id of who.length ? who : [x.me.id]) await tell({ me: { id: N(id) }, what: { title: says, body: Sx('SayItStandsFirstInLeads17m2', "It stands first in {Leads}."), to: path, tag: 'lead' }, lead: { subject: says, path, site: at } });
+    for (const id of who.length ? who : [x.me.id]) await tell({ me: { id: N(id) }, what: { title: says, body: Sx('SayItStandsFirstInLeads17m2', "It stands first in {Leads}."), to: path, tag: 'lead' }, lead: { subject: says, path, site: at, intent: lead.h } });
   }
   // a guest who said yes has it in writing, with the way out, and so has whoever was put on the list by somebody else
   async function welcome(x, email, site) {
