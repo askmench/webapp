@@ -27,7 +27,7 @@
 // The file is made from Mench as it is, at most once in six hours, and kept until then: GET /fork.sql gives it,
 // /api/fork says what is in it.
 'use strict';
-const mench = require('../interactions'), { made } = require('../memory');
+const mench = require('../interactions'), { made } = require('../memory'), { picture } = require('./3898679.pictures');
 const { under } = require('../db/keep');                      // the schema under a postfix
 const { isRef } = require('../listed');
 const fs = require('fs'), path = require('path');
@@ -275,7 +275,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       const add = async (creator, c) => N((await client.query(`SELECT mench.append_${sfx}($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6) AS id`, [N(site.id), creator, c.type || N(INCLUDE), c.entity_in ?? null, c.entity_out ?? null, c.value ?? null])).rows[0].id);
       const power = (await client.query(`SELECT id FROM mench.active_entities_${sfx} WHERE lower(handle) = 'superpowerofideation' OR id = ANY($1::bigint[]) ORDER BY (lower(handle) = 'superpowerofideation') DESC LIMIT 1`, [[N(await born.idOf(q, 'SuperpowerOfIdeation').catch(() => 0))].filter(Boolean)])).rows[0];
       if (!power) throw new Error('the fork holds no @SuperpowerOfIdeation to place its first administrator under');
-      const id = await add(N(GUEST), { type: N(ENTITY), value: '@' + h + '\nfar fa-at\n' + (String(name || '').replace(/\s+/g, ' ').trim().slice(0, 120) || h) });
+      const id = await add(N(GUEST), { type: N(ENTITY), value: '@' + h + '\n' + picture('PictureOfAPerson') + '\n' + (String(name || '').replace(/\s+/g, ' ').trim().slice(0, 120) || h) });
       await add(id, { entity_in: N(CONTACTS[0]), entity_out: id, value: e });
       await add(id, { entity_in: N(CONTACTS[1]), entity_out: id, value: t });
       await add(id, { entity_in: N(ACTIVE), entity_out: id });

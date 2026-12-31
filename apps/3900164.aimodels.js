@@ -1,7 +1,7 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What Mench is, in full: https://mench.com/about
 // A member's connections to AI models: made with a key of theirs, tried, shared with a space, ended; which model each answers with, and what a key can use.
 'use strict';
-const mench = require('../interactions'), sitekey = require('../sitekey');
+const mench = require('../interactions'), { picture, plain } = require('./3898679.pictures'), sitekey = require('../sitekey');
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
 const { made } = require('../memory');
@@ -220,7 +220,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     return together(pool, work);
   }
   const nameOk = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-  const coverOf = app => app.cover && !/^https?:/i.test(app.cover) ? app.cover : 'far fa-robot';
+  const coverOf = app => app.cover && !/^https?:/i.test(app.cover) ? app.cover : picture('PictureOfAnAIModel');
   const about = app => Sx('SayAKeyConnectedToMenchByItsMemberWhoNamedItThe75ay', "A {} key connected to {Mench} by its {member}, who named it. Their {intents} that reference @{} are answered with it. Its key is kept locked.", app.name, app.handle);
   // the model it answers with: the value of its link under its app, written again when it changes
   async function modelLink(run, site, by, appId, connId, model) {
@@ -372,14 +372,14 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   // taken off the route's list, as `me`, and the route follows the maker's entity instead, under the id it knew the model by.
   // The entity taken off stays on Mench with the answers it wrote; nothing lists it any more. Returns what was done.
   // A model wears the icon of its AI app. The app's own picture or icon where it has one; else that of the company the app
-  // is placed under (an entity under one of the kinds @OrganizationTypes lists); else the robot every model had.
-  const PLAIN = new Set(['', 'far fa-robot', 'far fa-circle', 'far fa-at', 'far fa-image', 'far fa-film']);      // what a model was given when nobody chose: the robot, a circle, the earlier platform's @, a picture, a film
+  // is placed under (an entity under one of the kinds @OrganizationTypes lists); else the one every model has (@PictureOfAnAIModel).
+  const NOBODYS = ['PictureOfAnAIModel', 'PictureOfAPictureModel', 'PictureOfAVideoModel', 'PictureOfAnEarlierModel', 'PictureOfAnEntity'], PLAIN = { has: cover => plain(cover, NOBODYS) };      // what a model was given when nobody chose, today or ever before (apps/3898679.pictures.js)
   async function iconOf(app, run = q) {
     const own = String(app.cover || '').trim();
     if (own && !PLAIN.has(own)) return own;
     const [firm] = await mench.links(run, { with: { u: 'entity_in' }, entity_out: app.id, entity_type: INCLUDE, alone: true, if: `coalesce(u.cover, '') <> '' AND EXISTS (SELECT 1 FROM mench.active_links k JOIN mench.active_links t ON t.entity_out = k.entity_in AND t.entity_type = :include AND t.intent_in IS NULL AND t.intent_out IS NULL JOIN mench.active_entities o ON o.id = t.entity_in WHERE k.entity_out = u.id AND k.entity_type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL AND ${BORN('o')} = 'organizationtype')`, given: { include: INCLUDE } }, 'u.cover', 'l.id', 1);
     const theirs = firm ? String(firm.cover || '').trim() : '';
-    return theirs && !PLAIN.has(theirs) ? theirs : 'far fa-robot';
+    return theirs && !PLAIN.has(theirs) ? theirs : picture('PictureOfAnAIModel');
   }
   // The models already on Mench, set right: every entity on an app's lists (its versions, its picture models, its video
   // models) whose icon is a plain one, or one its app wore before, is written again with the app's icon, as `me`. An icon
@@ -460,14 +460,14 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       if (have) return { id: N(have.id), handle: have.handle };
       let [list] = listId ? [{ id: listId }] : [];
       if (!list) {
-        const id = await mench.write(run, site.id, app.id, ENTITY, { value: '@' + listHandle + '\nfar fa-at\n' + Sx('SayVersions6smw', "{} {Versions}", app.name) + '\n' + Sx('SayEachModelOfThatHasAnsweredOnMenchAsAnEntityO1fbc', "Each {model} of {} that has answered on {Mench}, as {an entity} of its own.", app.name) });
+        const id = await mench.write(run, site.id, app.id, ENTITY, { value: '@' + listHandle + '\n' + picture('PictureOfAnEntity') + '\n' + Sx('SayVersions6smw', "{} {Versions}", app.name) + '\n' + Sx('SayEachModelOfThatHasAnsweredOnMenchAsAnEntityO1fbc', "Each {model} of {} that has answered on {Mench}, as {an entity} of its own.", app.name) });
         await mench.write(run, site.id, app.id, INCLUDE, { entity_in: app.id, entity_out: id });
         list = { id };
       }
       let listed = null;
       if (key && app.service && app.service.listing) { try { listed = await app.service.listing(key, model); } catch (e) { listed = null; } }
       const name = (listed && listed.name) || model.slice(0, 120);
-      const id = await mench.write(run, site.id, app.id, ENTITY, { value: '@' + handle + '\n' + (app.cover || 'far fa-robot') + '\n' + name + '\n' + Sx('SayTheModelOfItAnswersIntentsThatReferenceOrThi1qde', "The {model} {} of {}. It answers {intents} that reference @{} or this {entity}, with the key of the {member} who asks.", model.slice(0, 120), app.name, app.handle) });
+      const id = await mench.write(run, site.id, app.id, ENTITY, { value: '@' + handle + '\n' + (app.cover || picture('PictureOfAnAIModel')) + '\n' + name + '\n' + Sx('SayTheModelOfItAnswersIntentsThatReferenceOrThi1qde', "The {model} {} of {}. It answers {intents} that reference @{} or this {entity}, with the key of the {member} who asks.", model.slice(0, 120), app.name, app.handle) });
       await mench.write(run, site.id, app.id, INCLUDE, { entity_in: list.id, entity_out: id, value: listed && listed.name ? model : null });
       let priced = 0;
       if (listed) {

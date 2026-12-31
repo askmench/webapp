@@ -5,13 +5,13 @@ const mench = require('../interactions');
 const pub = require('../publish'), { made } = require('../memory');
 
 const SHOWS = require('../numbers')({ pool: 'PeopleWeighedToFollow', page: 'PeopleToFollowOnAPage', most: 'PeopleToFollowInAll' });
-module.exports = ({ T, ai, followTypes, members, q, social }) => {
+module.exports = ({ T, ai, followTypes, members, q, social, lines }) => {
   // Who to follow. The AI apps come first, in Mench's order, since following one is how a member connects it. After
   // them, people: active members rated by how many follow them and how much they write, and, for a member, by how close
   // they are to that member: followed by the people the member follows, and written by the authors of the intents the member
   // liked, saved, replied to or walked through. Never the reader, never someone they follow already, and nobody they muted or blocked, or who blocked them.
-  //   the list at the foot of the menu: ten, drawn by lot each time it is asked for, the better rated the more likely,
-  //     so a member almost never sees the same people twice; whoever was shown twice and not followed gives way to the rest
+  //   the list at the foot of the menu: as many as the widget shows lines (apps/7661211.js), and as many again to follow them, drawn by lot each time it
+  //     is asked for, the better rated the more likely, so a member almost never sees the same people twice; whoever was shown twice and not followed gives way to the rest
   //   the page: the same people by rating, best first, fifty at a time as the reader scrolls, 250 at the most
   async function tofollow(site, me, at) {
     const mine = me ? me.id : 0, IMP = social.TYPE.listedEntity, away = await social.hidden(me);
@@ -56,7 +56,7 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
       rest.forEach((x, i) => { x.round = (times.get(x.id) || 0) >= 2 ? 1 : 0; x.at = i; });
       rest.sort((a, b) => a.round - b.round || a.at - b.at);
     }
-    return { entities: [...top, ...rest].slice(0, mine ? 12 : 40).map(({ at: place, ...x }) => lean(x)), pinned: top.length, signed: !!me };
+    const shown = await lines(); return { entities: [...top, ...rest].slice(0, mine ? 2 * shown : 40).map(({ at: place, ...x }) => lean(x)), shown, pinned: top.length, signed: !!me };
   }
   // Who a member is close to, each with a number: whom the people they follow follow, and who wrote what they liked, saved, walked through or replied to.
   // It is read from everything they ever wrote, and the foot of the menu asks for it on every page: given as it was while it is read anew

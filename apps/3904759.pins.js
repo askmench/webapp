@@ -44,7 +44,7 @@ module.exports = ({ opensOn, entities: entitiesOf, fit, led = async () => new Ma
     return out;
   }
   /** every app that opens on one, for the window that changes a menu @param {any} me */
-  const openers = async me => [...(await opensOn()).values()].filter(a => open(a, me)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, intent: !!a.on.intent || undefined, entity: !!a.on.entity || undefined, asks: a.asks || undefined }));
+  const openers = async me => [...(await opensOn()).values()].filter(a => open(a, me)).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: a.about, intent: !!a.on.intent || undefined, entity: !!a.on.entity || undefined, asks: a.asks || undefined }));
   /** an app that opens on one, by its handle @param {string} handle @param {any} me */
   const named = async (handle, me) => [...(await opensOn()).values()].find(a => open(a, me) && String(a.handle).toLowerCase() === String(handle).toLowerCase()) || null;
   return { drawn, fits, openers, named };

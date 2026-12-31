@@ -1,7 +1,7 @@
 // App 3895802 on mench.com: All Models (@AllModels). What Mench is, in full: https://mench.com/about
 // The models a member's keys can use, looked for at each maker: a new one is written on Mench in its place, and one that is gone is marked so.
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const Sx = require('../say');
 const listOrder = require('../listorder');
 const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('./3467924.makers'), { INCLUDE, ENTITY, REMOVAL } = require('../ids');
@@ -127,7 +127,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
         }
         let handle = base;
         for (let i = 2; (await mench.entities(run, { named: handle }, '1')).length; i++) handle = base + (i === 2 ? 'Model' : i - 1);
-        const cover = !PLAIN.has(icon) ? icon : kind === 'chat' ? 'far fa-robot' : kind === 'image' ? 'far fa-image' : 'far fa-film';
+        const cover = !PLAIN.has(icon) ? icon : picture(kind === 'chat' ? 'PictureOfAnAIModel' : kind === 'image' ? 'PictureOfAPictureModel' : 'PictureOfAVideoModel');
         const bio = kind === 'chat' ? Sx('SayMadeByReferenceInAnIntentAndThisVersionAnswe3f97', "{}, made by {} ({}). Reference @{} in {an intent} and this {version} answers it, with your own key for @{}.", name, maker, m.id, handle, app.handle)
           : kind === 'image' ? Sx('SayMadeByItMakesThePicturesInTheAnswersOfWithYo8cu3', "{}, made by {} ({}). It makes the pictures in the answers of @{}, with your own key.", name, maker, m.id, app.handle) : Sx('SayMadeByItMakesTheVideoInTheAnswersOfWithYourO2xn7', "{}, made by {} ({}). It makes the video in the answers of @{}, with your own key.", name, maker, m.id, app.handle);
         const id = await mench.write(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + bio });

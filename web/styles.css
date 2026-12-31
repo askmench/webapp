@@ -9,8 +9,9 @@
      the body's font until one is chosen, --font is set over, and every size of text in this file is sent multiplied by
      --fs. Sizes are written here plainly, in pixels: the server does the multiplying. */
   --head: var(--font); --fs: 1;
-  /* How wide the open left menu is, and a page at the most (body, below) */
-  --menu: 225px; --page: 1080px; --wider: 1280px;
+  /* The sizes Mench says (apps/3898679.sizes.js): what is written here is what they were on the day each came, and the server puts today's in its place. The left menu open and minimized, how high an entry
+     of it is with text of 15px, for a pointer and for a finger, the icons a phone's bar shows, the lists in Tasks and in Messages, and a page at the most (body, below) */
+  --menu: 225px; --slim: 76px; --entry: 25; --entry-finger: 29; --icons: 6.5; --in-tasks: 241px; --in-messages: 365px; --page: 1080px; --wider: 1280px;
 }
 h1, h2, h3, h4, .text .t { font-family: var(--head); }
 /* Light, dark, or as the device is set (the default): a choice the reader makes from the menu, kept in this browser */
@@ -31,13 +32,13 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 /* ---------- shell ---------- */
 /* The left menu stands at the window's left edge (--rail), and beside it the page: one column, no wider than --across, and what is left of the window stays free at its right. One thing to a line: a wide window never
    puts two of them beside each other. Only small squares (the apps, photos, a number with its name) stand as many to a line as fit. Which pages are wider is said in page/shell.js, and how wide the two kinds are by
-   Mench (@WidthOfAPage, @WidthOfAWidePage), which the server writes over the two numbers above. What hangs over a page (a word of the site, the bar of what was picked) hangs from its own middle, --mid */
+   Mench (@WidthOfAPage, @WidthOfAWidePage). What hangs over a page (a word of the site, the bar of what was picked) hangs from its own middle, --mid */
 body { --rail: var(--menu); --across: var(--page); --mid: calc(var(--rail) + min(var(--across), 100vw - var(--rail)) / 2); }
 body.wide { --across: var(--wider); }
 body.full, body.sheets { --across: 100vw; }
 body.full .main, body.sheets .main { border-right: 0; }
-body.folded, body.sheets { --rail: 76px; }
-@media (max-width: 960px) { body { --rail: 76px; } }      /* here the menu is its icons whatever the member keeps */
+body.folded, body.sheets { --rail: var(--slim); }
+@media (max-width: 960px) { body { --rail: var(--slim); } }      /* here the menu is its icons whatever the member keeps */
 @media (max-width: 690px) { body { --mid: 50%; } }
 .shell { display: grid; grid-template-columns: var(--rail) minmax(0, var(--across)); min-height: 100vh; }
 @media (min-width: 691px) { body.at-home .sheet { max-width: var(--page); border-right: 1px solid var(--line); } }      /* under the picture of a home page its intents are the one column */
@@ -202,7 +203,7 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
   /* a visitor's bar: the one button that signs in, across the whole bar */
   .tabbar a.tabsignin { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; margin: 7px 12px; border-radius: 23px; background: var(--ink); color: var(--bg); font-size: 16px; font-weight: 650; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
   .tabbar a.tabsignin .ic { width: 17px; height: 17px; fill: currentColor; }
-  .tabstrip { --shown: 6.5; flex: 1 1 0; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; border-left: 1px solid var(--line); }
+  .tabstrip { --shown: var(--icons); flex: 1 1 0; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; border-left: 1px solid var(--line); }
   .tabstrip::-webkit-scrollbar { display: none; }
   .tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / var(--shown)); scroll-snap-align: start; }
   .tabbar .av { width: 26px; height: 26px; font-size: 12px; }
@@ -210,9 +211,9 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
   #tabbar .mnum:not(.new) { display: none; }      /* in the bar only what is new is counted: a pin's own number stays in the wide menu */
   .now .text { font-size: 20px; }
 }
-@media (min-width: 400px) { .tabstrip { --shown: 7.5; } }
-@media (min-width: 480px) { .tabstrip { --shown: 9.5; } }
-@media (min-width: 600px) { .tabstrip { --shown: 11.5; } }
+@media (min-width: 400px) { .tabstrip { --shown: calc(var(--icons) + 1); } }
+@media (min-width: 480px) { .tabstrip { --shown: calc(var(--icons) + 3); } }
+@media (min-width: 600px) { .tabstrip { --shown: calc(var(--icons) + 5); } }
 @media (prefers-reduced-motion: no-preference) { .now { animation: rise .22s ease-out; } @keyframes rise { from { opacity: 0; transform: translateY(14px); } } }
 
 /* ---------- added with the API-driven app ---------- */
@@ -936,7 +937,7 @@ a.lg:hover { text-decoration: underline; }
 .appender_13550 { color: var(--green); }
 .appender_4486 { color: var(--amber); }
 /* the spaces down the left, the list beside them; on a narrower screen the spaces become a row of chips */
-.tasks { display: grid; grid-template-columns: 241px minmax(0, 1fr); align-items: start; }
+.tasks { display: grid; grid-template-columns: var(--in-tasks) minmax(0, 1fr); align-items: start; }
 .write .ins.priv { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 999px; color: var(--blue); }
 .ins.priv[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .ins.priv[aria-pressed="true"]:hover { background: var(--ink); opacity: .88; }
@@ -1047,7 +1048,7 @@ body.folded .railtools button { padding: 12px; }
 /* ---------- messages in two columns: every conversation, and the open one ----------
    Beside one another they stand still. The page is as high as the window and does not scroll; each column scrolls by itself, and what a scroll has left at its end goes no further. So
    whatever is opened, however long it is, the list stays where it is. On a phone one of the two is the page, which scrolls as any other. */
-.mcols { display: grid; grid-template-columns: 365px minmax(0, 1fr); align-items: start; }
+.mcols { display: grid; grid-template-columns: var(--in-messages) minmax(0, 1fr); align-items: start; }
 .mside { border-right: 1px solid var(--line); }
 .mside .chats a { padding: 10px 14px; }
 .mside .chats a[aria-current="page"] { background: var(--soft); }
@@ -1315,17 +1316,17 @@ button.pmschip { cursor: pointer; }
 .rlockbub { position: fixed; z-index: 80; max-width: 300px; padding: 9px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13.5px; line-height: 1.4; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 
 /* The second menu: as wide as the member keeps it, and scrolling on its own when it is taller than the window.
-   Until a member drags its edge it is 241px in Tasks and 365px in Messages, and there it gives way, down to 240px, while the
+   Until a member drags its edge it is as wide as Mench says (@WidthOfTheListInTasks, @WidthOfTheListInMessages), and in Messages it gives way, down to 240px, while the
    conversation beside it has less than 480px. A width of the member's own leaves the page 360px. */
 .tasks, .mcols { position: relative; }
 .sgrip { display: none; }
 @media (min-width: 861px) {
-  .tasks { --side: min(var(--side-w, 241px), 100% - 360px); }
+  .tasks { --side: min(var(--side-w, var(--in-tasks)), 100% - 360px); }
   .tasks:not(.f2) { grid-template-columns: var(--side) minmax(0, 1fr); }
   .tasks:not(.f2) > .sgrip { display: block; left: calc(var(--side) - 4px); }
 }
 @media (min-width: 691px) {
-  .mcols { --side: min(var(--side-w, max(240px, min(365px, 100% - 480px))), 100% - 360px); }
+  .mcols { --side: min(var(--side-w, max(min(240px, var(--in-messages)), min(var(--in-messages), 100% - 480px))), 100% - 360px); }
   .mcols:not(.f2) { grid-template-columns: var(--side) minmax(0, 1fr); }
 }
 @media (min-width: 901px) { .mcols:not(.f2) > .sgrip { display: block; left: calc(var(--side) - 4px); } }
@@ -1559,8 +1560,8 @@ li.msg { position: relative; }
    menu's even ones (they stand in no column to the right), so the widest four characters (888K) end before the page's
    border line. They are out of the line's flow, so a row is as tall as ever. */
 body.folded #nav { align-self: stretch; }
-body.folded #nav a { width: 100%; padding-left: 22px; }
-body.folded #nav .mnum { position: absolute; inset: 0 auto 0 42.5px; height: fit-content; margin: auto 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
+body.folded #nav a { width: 100%; padding-left: calc(var(--slim) / 2 - 16px); }
+body.folded #nav .mnum { position: absolute; inset: 0 auto 0 calc(var(--slim) / 2 + 4.5px); height: fit-content; margin: auto 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
 body.folded #nav .mnum.usd { font-size: min(9px, .6em); letter-spacing: -.4px; }      /* a sum of money has more letters than there is room for */
 /* In a phone's bar a count stands on the icon's corner, small enough that three characters (99+) end before the next icon */
 #tabbar .mnum.new { position: absolute; top: 3px; left: 50%; margin-left: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; text-align: center; }
@@ -1813,7 +1814,7 @@ body.folded .wdg { display: none; }
    site's name takes. Logo, entries, buttons and that row end at the same place open or minimized. A window too narrow for
    the open menu (960 and under) shows the same rows as the minimized one; a phone has the bar at its foot instead. */
 @media (min-width: 691px) {
-  #nav a { gap: 11px; height: round(25em / 15, 1px); padding: 0 12px; font-size: 15px; }
+  #nav a { gap: 11px; height: round(var(--entry) * 1em / 15, 1px); padding: 0 12px; font-size: 15px; }
   #nav a:focus-visible { outline-offset: -2px; }      /* within its own row: the rows stand one against the next */
   #nav .ic, #nav i { font-size: 17px; }
   #nav a > span:last-child { min-width: 0; }
@@ -1827,7 +1828,7 @@ body.folded .wdg { display: none; }
      each side, the 34px picture and the 10px between), so it takes as many lines as it does open, and the row as much height */
   body.folded .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
-@media (min-width: 691px) and (pointer: coarse) { #nav a { height: round(29em / 15, 1px); } }
+@media (min-width: 691px) and (pointer: coarse) { #nav a { height: round(var(--entry-finger) * 1em / 15, 1px); } }
 /* An icon beside words stands on the middle of their capitals: in the menu's entries, its buttons, Minimize Menu, the titles
    of the widgets under it, and the button that signs in on a phone. Letters sit up to a pixel and a half high in the box of their line, by an amount that
    changes with the font and its size, so centring that box leaves an icon low. text-box cuts the box to the capitals,
@@ -2402,7 +2403,7 @@ a.tsgo:hover { background: var(--hover); }
 /* on a tablet, and beside a sheet, the whole menu opened over the page (railOverSet, page/shell.js): its icons stay where they stand, the page keeps its place and is dimmed */
 @media (min-width: 691px) {
   body.railover .main { grid-column: 2; }
-  body.railover .rail { position: fixed; z-index: 41; inset: 0 auto 0 0; width: calc(var(--rail-x, 0px) + var(--menu) + 6px); padding-inline: calc(var(--rail-x, 0px) + 16px) 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 0 40px rgba(0, 0, 0, .18); animation: railover .16s ease-out; }
+  body.railover .rail { position: fixed; z-index: 41; inset: 0 auto 0 0; width: calc(var(--rail-x, 0px) + var(--menu) + var(--slim) / 2 - 32px); padding-inline: calc(var(--rail-x, 0px) + var(--slim) / 2 - 22px) 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 0 40px rgba(0, 0, 0, .18); animation: railover .16s ease-out; }
   body.railover .rail > .brand::before, body.railover .railkeep::before, body.railover .rail > .brand::after, body.railover .railkeep::after { inset-inline: -12px; }
   body.lit.railover .rail { background: color-mix(in srgb, var(--menu-back) 78%, transparent); backdrop-filter: blur(16px); }
 }

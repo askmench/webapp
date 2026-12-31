@@ -1,8 +1,8 @@
   // https://mench.com/@7661211 Left Menu Widgets
-  /* ---------- who to follow: five at the foot of the menu ----------
+  /* ---------- who to follow: a few at the foot of the menu ----------
      The app @WhoToFollow. The AI apps come first, since following one is how it is connected; then the members most
-     followed. Five are shown. Each follow keeps its row (now followed) and brings one more in under the list, up to ten. */
-  const sug = { all: null, shown: 5, done: new Set(), busy: false, told: new Set() };
+     followed. As many are shown as Mench says (`lines`). Each follow keeps its row (now followed) and brings one more in under the list, up to twice as many. */
+  const sug = { all: null, shown: 0, lines: 0, done: new Set(), busy: false, told: new Set() };
   // each entity listed to a signed-in member is told to the server once a page: shown twice without a follow, they give way to others
   function sugTell() {
     if (!ME || !sug.all) return;
@@ -24,9 +24,9 @@
     box.setAttribute('aria-label', (chromeMenu.foot || {}).name || ''); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
-  /* The widgets under the menu: the ones Mench lists under @LeftMenuWidgets, each on or off for this member on this
-     site. AI Chats, Recently Created and Who to Follow are drawn as they were, when they are on; the others are read
-     here, a few lines each, after everything else in the menu. */
+  /* The widgets under the menu: whatever Mench has under @LeftMenuWidgets, each on or off for this member on this
+     site, with as many lines as it says there. AI Chats, Recently Created and Who to Follow are drawn by code of their own, when they are on; the others are read
+     here in one go, whatever they are of (apps/7661211.js), after everything else in the menu. */
   const wdg = { at: '', list: null, read: null };      // `read`: the widgets on their way, for a page that says which are on
   /* The lists at the foot, and the numbers their titles begin with, follow Mench as the menu's own numbers do (page/menucount.js): they are read
      again as a page is drawn, at once where the member did something (nums.mark: the first one the page hears is of when it opened, and brings nothing new), and else every twenty seconds at the most while Mench moves.
@@ -52,10 +52,10 @@
     if (rail.lastElementChild !== box) rail.appendChild(box);      // after everything else in the menu
     const key = footKey();
     if (wdg.at !== key) { wdg.at = key; wdg.read = ask('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsShow(); if (!sug.all && wdgOn('whotofollow')) sugLoaded(); else sugDraw(); widgetsDraw(); } }); }
-    const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"><span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
-    footPut(box, (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + wdgTitle(w.key, w.name, w.total) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join(''));
+    const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"' + (x.handle ? ' data-glance="@' + esc(x.handle) + '">' + avatar({ cover: x.cover, name: x.title, handle: x.handle }) : '>') + '<span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
+    footPut(box, (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, w.key[0] === '#' ? 'hashtag' : 'at') + '<span>' + wdgTitle(w.key, w.name, w.total) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join(''));
   }
-  /* Recently Created at the foot of the menu: the ten latest entities and intents the member made, one line each. An entity is its
+  /* Recently Created at the foot of the menu: the latest entities and intents the member made, one line each. An entity is its
      picture and its name; an intent is the first line of its words, with no hashtag. Its title leads to the app, which has
      all of them. A widget carries no x: it is turned on or off in the Left Menu Editor alone. Its number begins its title; a
      plus, where a widget has one, stands at the far right, in line with the numbers of the menu above. */
@@ -68,7 +68,7 @@
     if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'recent'; box.className = 'sugg recent'; const s = $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
     wdgOrder(box, 'recentlycreated');
     const key = footKey();
-    if (rc.at !== key) { rc.at = key; ask('/api/created?n=10').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }); }
+    if (rc.at !== key) { rc.at = key; ask('/api/created').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }); }
     box.setAttribute('aria-label', on.name);
     footPut(box, rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + wdgTitle('recentlycreated', on.name, rc.total) + '</span></a></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '');
   }

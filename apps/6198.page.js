@@ -78,7 +78,7 @@
   async function fromName(nameBox) {
     const form = nameBox.form; if (!form) return;
     const name = nameBox.value.trim(), handle = form.querySelector('[data-handle], #jhandle'), cover = form.querySelector('[data-cover]');
-    const named = handle && (!handle.value.trim() || handle.dataset.auto === '1') && !(handle.dataset.was), drawn = cover && (!cover.value.trim() || cover.dataset.auto === '1' || cover.value === 'far fa-folder-open' && !cover.dataset.mine);
+    const named = handle && (!handle.value.trim() || handle.dataset.auto === '1') && !(handle.dataset.was), drawn = cover && (!cover.value.trim() || cover.dataset.auto === '1' || cover.value === (word('PictureOfASpace') || {}).cover && !cover.dataset.mine);
     const r = name && (named || drawn) ? await ask('/api/handle?name=' + encodeURIComponent(name)).catch(() => null) : null; if (!r) return;
     if (named && r.handle && nameBox.value.trim() === name && (!handle.value.trim() || handle.dataset.auto === '1')) { handle.value = r.handle; handle.dataset.auto = '1'; handle.dispatchEvent(new Event('input', { bubbles: true })); }
     if (drawn) {

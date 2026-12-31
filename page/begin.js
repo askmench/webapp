@@ -1,13 +1,14 @@
   // https://mench.com/@3898679 Interface
   /* The keys and the presses every page hears, and how a page begins: it is the last of the shared parts. */
   const busy = () => !!document.querySelector('dialog[open]');      // an editor or a question is on screen: the page under it stays where it is
-  // S goes to the search box, from anywhere a letter is not being typed
+  /* The keys that open something: which opens what is said on Mench (LEGEND.keys, apps/3898679.keys.js). One by itself is heard where nothing is being typed, one with Cmd or Ctrl everywhere. New and New Entity open their
+     windows, as their buttons in the menu do, for whoever has those; a page that is open already gives the pointer to its line of search, where it has one; and anything else is gone to. */
   document.addEventListener('keydown', e => {
-    if ((e.key !== 's' && e.key !== 'S') || e.metaKey || e.ctrlKey || e.altKey || busy()) return;
-    const t = document.activeElement; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
-    e.preventDefault();
-    const box = $('xq'); if (box) { box.focus(); box.select(); return; }
-    go(urlOf('explore')); const wait = setInterval(() => { const b = $('xq'); if (b) { clearInterval(wait); b.focus(); } }, 40); setTimeout(() => clearInterval(wait), 3000);
+    if (busy() || e.altKey || !e.key) return;
+    const key = (e.metaKey || e.ctrlKey ? 'cmd+' : '') + e.key.toLowerCase(), x = (LEGEND.keys || []).find(k => k.keys.includes(key)), t = document.activeElement; if (!x || (key.length === 1 && t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable))) return;
+    const opens = x.to === 'new:intent' ? ME && (() => composer()) : x.to === 'new:entity' ? ME && $('memberbtn') && !$('memberbtn').hidden && (() => late('newEntity', null)) : () => {
+      const [view] = route(), at = String(APP_VIEWS[overOf(view) || view] || view).toLowerCase(), line = at === x.born && $('main').querySelector('input[type="search"]'); if (line) { line.focus(); line.select(); } else go(x.to); };
+    if (!opens) return; e.preventDefault(); if (!e.repeat) opens();
   });
   document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.focusTag && route()[0] === 'intent' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); late('focusOpen', views.focusTag); } });
   let y0 = null;

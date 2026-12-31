@@ -14,7 +14,7 @@
    What Mench is, in full: https://mench.com/about */
 'use strict';
 const mench = require('../interactions');
-const born = require('../born'), listOrder = require('../listorder'), pub = require('../publish'), { made } = require('../memory');
+const born = require('../born'), listOrder = require('../listorder'), pub = require('../publish'), { made } = require('../memory'), { whoHad } = require('./31912.refnames');
 const { MENTION, NEXT, FOLLOW, BLOCK, ENTITY, SEEN_APP } = require('../ids'), LATELY = require('../numbers')({ days: 'DaysAViewIsInUse' });
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
@@ -59,6 +59,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     return new Map(rows.filter(r => of.has(Number(r.id)) && !r.hidden && isOpen(of.get(Number(r.id)))).map(r => { const b = of.get(Number(r.id)), { intent, entity } = stand.on, at = to => (to ? spelled(to, b, handleOf) : undefined);
       return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent.has(b) && (APP_OPEN[b] || ON.intent(b))), entity: at(entity.has(b) && ON.entity(b)) }, needs: intent.get(b) || 0, only: b === 'sheet' ? 'sheet' : kinds.get(entity.get(b)) || '', asks: howOf(b) === 'inside', members: !!r.members, gated: r.gated ? b : '' }]; }));
   });
+  // the window an app opens as, over whatever page is in front, or '': New and New Entity
+  const windowOf = b => (/^new:/.test(APP_OPEN[b] || '') && isOpen(b) ? APP_OPEN[b] : '');
   // Where each live app a reference can name is loaded, by the handle the app has today: { to, app: what it is called, gated }. An app that opens
   // on an intent is loaded with the intent that names it ({intent}), any other at its own page. The page draws this as a second link beside the
   // reference (page/intents.js): the reference itself leads to the entity, as every other does. Left out: an intent's own page,
@@ -102,10 +104,10 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
      of, and stands in no group, is no app of this Mench. Read when an interaction changes any of it, and kept: every menu asks */
   const GROUPS = new Map(Object.entries(MENUS.AppStoreGroups).filter(([k]) => k !== '_').map(([k, b]) => [b.toLowerCase(), k]));
   // what else Mench says of an app by listing it: the tabs that are apps by themselves too, those that are there only while they have something (or for whoever has the key action their link names), the apps an intent that names them begins (its button Start
-  // opens the app, where it leads nowhere further), and those that open on an intent or on an entity
-  const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity' };
+  // opens the app, where it leads nowhere further), those that open on an intent or on an entity, and those that are in another app now, which their link names
+  const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity', became: 'AppsThatBecameAnother' };
   const typed = app => Object.keys(KEYS[ROWS[app].toLowerCase()] || {});
-  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), were: new Map(), alone: new Set(), any: new Map(), begins: new Set(), on: { intent: new Map(), entity: new Map() } };
+  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), were: new Map(), alone: new Set(), any: new Map(), begins: new Set(), became: new Map(), on: { intent: new Map(), entity: new Map() } };
   const lookApps = async () => { stand = await made('where each app stands', async () => {
     const ids = await born.idsOf(q, [...GROUPS.keys(), ...Object.values(ROWS), ...Object.values(LISTS)]), idOf = h => Number(ids[h.toLowerCase()]) || 0, keyOf = new Map([...GROUPS].filter(([b]) => ids[b]).map(([b, k]) => [Number(ids[b]), k])), powers = (await mench.entities(q, { if: `${born.BORN('u')} LIKE 'superpowerof%'` }, 'u.id')).map(r => Number(r.id));
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...new Set([...keyOf.keys(), ...powers, ...[...Object.values(ROWS), ...Object.values(LISTS)].map(idOf)])].filter(Boolean), entity_type: pub.INCLUDE, alone: true }, `${born.BORN('u')} AS born, u.id, l.entity_in AS at, l.value`, listOrder.UNDER('l'));
@@ -115,7 +117,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     const were = bornAs.size ? await mench.interactions(q, { with: { u: 'entity_in' }, entity_in: [...bornAs.keys()], entity_type: ENTITY, if: OLD + ' <> lower(u.handle)' }, `DISTINCT ${OLD} AS handle, c.entity_in AS id`) : [];
     const any = takes(LISTS.any), seers = [...any.values()].filter(Boolean), keys = new Map((seers.length ? await mench.entities(q, { id: seers }, `u.id, ${born.BORN('u')} AS born`) : []).map(r => [Number(r.id), r.born]));
     return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)),
-      tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && (h !== b || keyed(b) !== b))), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
+      tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && (h !== b || keyed(b) !== b))), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), became: takes(LISTS.became), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
   /** what the page is told of it, with every other name: the menu of tabs of each app, those whose tabs are parts of one page (`whole`), and which tabs stand alone or only while they have something (`sees`: the key action that sees one
       always), and which tab a handle of before was (`were`). A tab that is no app goes by the word this code has for it */
   const keyed = b => Object.values(ROWS).map(menu => (KEYS[menu.toLowerCase()] || {})[b]).find(Boolean) || b;
@@ -263,7 +265,16 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   }
   // the app a tab stands in, by the handles both were born with; and where an app that this code draws is opened, by the handles Mench gives today
   const placeOf = (b, handleOf, on = '') => spelled('/' + b + on, b, handleOf);
+  /** Where an address leads that no app has any more: the app that went by that name last, or the one that was merged into; the app that one is in now (@AppsThatBecameAnother); and of a part of an app, that app.
+      Its handle, or '' where it was the address of none @param {string} name @returns {Promise<string>} */
+  async function hadAddress(name) {
+    const key = low(name), id = (await whoHad(q, ['@' + key])).get('@' + key); if (!id) return '';
+    const one = async of => (of ? (await mench.entities(q, { id: of, given: { apps: APPS_HOME } }, `u.id, u.handle, ${born.BORN('u')} AS born, u.id = :apps OR EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = :apps AND x.entity_out = u.id AND x.entity_type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS app`))[0] : null) || null;
+    let at = await one(id); if (at && stand.became.get(at.born)) at = await one(stand.became.get(at.born));
+    if (at && !at.app) { const over = overOf(at.born) || overOf(low(keyed(at.born))); at = over ? await one(await born.idOf(q, over)) : null; }
+    return at && low(at.handle) !== key ? at.handle : '';
+  }
   // the apps the page draws something of: not one that is a row of tabs, or nothing but the address of a tab of an entity's page (Community, Up), and not the two the server answers itself
   const screens = () => [...SCREENS.keys()].filter(b => !ROWS[b] && !/\?tab=/.test(APP_OPEN[b] || '') && !['logout', 'json'].includes(b));
-  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, overOf, placeOf, shutTo, lookApps, tabsNow, views, apps, store, known, skillsOf, one, count, knows };
+  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, lookApps, tabsNow, views, apps, store, known, skillsOf, one, count, knows };
 };

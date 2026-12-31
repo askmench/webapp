@@ -10,7 +10,7 @@ let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) {
 test('a page is one column beside the menu, as wide as Mench says and no wider, and none has a width of its own', () => {
   assert.deepStrictEqual(rules.filter(r => /(^|[\s,])\.shell$/.test(r.of) && /grid-template-columns/.test(r.says)).map(r => /grid-template-columns: ([^;]*);/.exec(r.says)[1]), ['var(--rail) minmax(0, var(--across))']);
   for (const r of rules) if (/(^|\s)(#main|\.main)$/.test(r.of)) assert.ok(!/max-width|(^|[\s;])width: \d/.test(r.says), r.of + ' { ' + r.says + ' }');
-  assert.strictEqual((css.match(/--page: \d+px; --wider: \d+px;/g) || []).length, 1, 'the server finds no place for the two widths (sheet in server.js)'); assert.match(read('server.js'), /replace\(\/--page: \\d\+px; --wider: \\d\+px;\//);
+  assert.deepStrictEqual(['--page', '--wider'].map(name => (css.match(new RegExp('(^|[\\s;{])' + name + ': \\d+px;', 'g')) || []).length), [1, 1], 'the server finds no place for the two widths (apps/3898679.sizes.js)');
 });
 test('every page that has more room is a page there is, and is of one kind', () => {
   const views = new Set([...read('page/start.js').matchAll(/const APP_VIEWS = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/(\w+):/g)].map(x => x[1])).concat('home')), wider = ['WIDE', 'FULL', 'SHEETS'].flatMap(k => new RegExp('\\b' + k + ' = new Set\\(\\[([^\\]]*)\\]\\)').exec(shell)[1].split(', ').map(x => x.slice(1, -1)));

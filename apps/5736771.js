@@ -4,7 +4,7 @@
 const mench = require('../interactions'); const { may } = require('../rights');
 const born = require('../born'), conversation = require('./7723776.conversation'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish');
 
-module.exports = ({ context, listBar, agree, story, pageMenu, APPS_HOME, CARD, COUNTS_ONLY, EVERY_LIST, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
+module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, COUNTS_ONLY, EVERY_LIST, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named, present, q, quiet,
   opens, READABLE, readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its menu (see below). `tab` is an entry's handle, as in ?links=NextIntents. `find`: what is looked for in that list, `alone`: the list and nothing beside it,
@@ -20,9 +20,8 @@ module.exports = ({ context, listBar, agree, story, pageMenu, APPS_HOME, CARD, C
       return byId.open || byId.granted || Number(byId.creator) === mine || all ? { moved: byId.hashtag } : { locked: true, hashtag: String(tag) };
     }
     const [p] = await mench.intents(q, { named: tag, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', mine)} AS granted`);
-    if (!p) {                                                                       // the old address of an app, whose entity was renamed, with whatever it was opened on; or a hashtag an intent had before
-      const was = await formerly('@', tag), [app] = was ? await q(`SELECT u.handle FROM mench.active_entities u JOIN mench.active_links l ON l.entity_out = u.id AND l.entity_in = $2 AND l.entity_type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL WHERE lower(u.handle) = lower($1) LIMIT 1`, [was, APPS_HOME, pub.INCLUDE]) : [];
-      if (app) return { movedApp: app.handle };
+    if (!p) {                                                                       // the address an app had before (apps/6287.js), with whatever it was opened on; or a hashtag an intent had before
+      const app = await hadAddress(tag); if (app) return { movedApp: app };
       const now = await formerly('#', tag); return now ? { moved: now } : null;
     }
     if (!p.open && !p.granted && Number(p.creator) !== mine && !all) return { locked: true, hashtag: p.hashtag };
@@ -92,8 +91,8 @@ module.exports = ({ context, listBar, agree, story, pageMenu, APPS_HOME, CARD, C
     const tabs = menu.filter(e => every$ || counts[e.id] === null || counts[e.id] > 0 || (isAsked(e) && empty.includes(e))).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: tells.get(e.id) || e.about, count: counts[e.id],
       closed: !!KNOWN[e.id].closed || (every && e.types.length > 0 && e.hidden.length === e.types.length), partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));
     if (every$) return { id: Number(p.id), name: '#' + p.hashtag, tabs, customizes: await pageMenu.mayOf('intent', me, p) };
-    if (quick && !lone) return { tabs };
     const order = chose.own ? [] : (await under(LEGEND.intentOrder)).map(x => x.id), first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
+    if (quick && !lone) return { tabs, first: first ? first.key : '' };
     const now = tabs.find(isAsked) || first;
     const list = { tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, shape: '', rows: [], intents: [], more: null, only: null, types: [], empty: empty.length ? empty.filter(e => !tabs.some(t => t.id === e.id)).map(e => ({ key: e.handle, name: e.name, cover: e.cover })) : undefined };
     if (now && now.id === ctx) list.shape = 'context'; else if (now) {

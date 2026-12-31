@@ -52,7 +52,7 @@
    Where it is a task (@AppAdds @todo), what was written in at the first step of words that is @Required says what is to be done, in the member's own words: the title is <what was picked>: <its first line>, and the rest stands
    under it. What was answered at a step of the form is no step of the task, to be checked off (asked). It lists what is still open, and what is closed (@CompletedTasks) only where that is asked for; the number beside the
    app counts what is open. Such an app is a tab of Operations: its page lists, and its form stands in a window, opened there or from a task about a home. */
-const mench = require('../interactions'), { made } = require('../memory'), terms = require('./7780728'), together = require('../together');
+const mench = require('../interactions'), { made } = require('../memory'), { picture } = require('./3898679.pictures'), terms = require('./7780728'), together = require('../together');
 const { may, needs } = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const Mench = require('../engine/mench.js'), spaces = require('../spaces'), zones = require('../zones'), entities = require('../entities'), { clean } = require('./44328'), { inDays } = require('./5706747'), { LEADS, UNDER } = require('../listorder'), gives = require('../given');
@@ -278,6 +278,12 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     const named = await pub.lookup(q, [words, d.words, ...d.buttons.map(b => b.sign + b.id)], []), [title, ...about] = pub.named(d.words, named).split('\n'), work = givesWork(d, await at()), [lines, held$, settled, opened] = await Promise.all([linesOf(d, f, me, { names, done, at: at$ }), d.of.made ? undefined : count(me, handle), work ? count(me, handle, true) : undefined, d.buttons.length ? buttonsOf(d, me) : []]);
     return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: may(me, 'MayChangeIntents') || (!!me && N(d.app.creator) === N(me.id)) || undefined, title: title.trim(), about: about.join('\n').trim(), ...shown, columns: heads(lines.columns), ...shownList(lines), ...(work ? { pending: held$, settled } : { total: d.of.made ? lines.total : held$ === null ? undefined : held$, parts: lines.parts }), buttons: opened };
   }
+  /** The newest of what it lists, and how many there are, for the widget it is under the left menu (apps/7661211.js) @param {any} me @param {string} handle @param {number} most */
+  async function latest(me, handle, most) {
+    const d = await of(handle); if (!d || d.law >= 0 || (!me && (d.app.members || d.of.made || d.of.did.length)) || (await opens(d, me)) === null) return { rows: [] };
+    const l = await linesOf(d, await form(d), me), total = d.of.made ? l.total : await count(me, handle), who = r => (r.cells || []).map(c => c && c.u).find(Boolean) || {};      // (what somebody made can be an entity, which its first cell shows)
+    return { total: total || 0, rows: [...(l.intents || []), ...(l.rows || [])].slice(0, most).map(r => ({ href: r.href || '/' + r.hashtag, title: r.title || '#' + r.hashtag, cover: who(r).cover, handle: who(r).handle })) };
+  }
   async function buttonsOf(d, me) {
     const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY(me), given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body', me)} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
     await pub.titled(q, [...ps.values()]);
@@ -374,8 +380,8 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     await together(pool, async run => {
       const lay = async (tag, title, lines) => { const r = await pub.writeOne(run, { site, me: { id: me.id }, text: [title, ...lines, ...(space ? ['', ';@' + space.handle] : [])].join('\n'), hashtag: space ? undefined : await pub.freeTag(run, tag.slice(0, 50)), trusted: true }); interactions += r.interactions || 0; return '#' + r.hashtag; };      // (one that is kept to a space has a hashtag that says nothing)
       const entity = async (handle, called, cover, bio = '') => { interactions++; return mench.write(run, site.id, me.id, ID.ENTITY, { value: mench.entityOf({ handle, cover, name: called, bio }) }); }, place = async (list, id, by = me.id) => { if (list) { interactions++; await mench.write(run, site.id, by, INCLUDE, { entity_in: list, entity_out: id }); } };
-      const app = await entity(X, name, await spacesApp.coverOf(run, said.cover, 'far fa-cube'), about); for (const list of [apps, of$('InputsNothing'), of$('RequireMemberApps')]) await place(list, app);
-      if (of$('OpenToMembersHere')) for (const [w, called, cover] of [['See', Sx('SayOpen3uj6', "Open {}", name), 'far fa-eye'], ['Do', Sx('SayAddTo9rm9', "Add to {}", name), 'far fa-pen']]) if (!(await mench.entities(run, { named: 'May' + w + X }, 'id')).length) await place(of$('OpenToMembersHere'), await entity('May' + w + X, called, cover), home());      // whom it is open to, as this site says it of every app until an administrator says otherwise in Superpowers (apps/10957.js)
+      const app = await entity(X, name, await spacesApp.coverOf(run, said.cover, picture('PictureOfAnApp')), about); for (const list of [apps, of$('InputsNothing'), of$('RequireMemberApps')]) await place(list, app);
+      if (of$('OpenToMembersHere')) for (const [w, called, cover] of [['See', Sx('SayOpen3uj6', "Open {}", name), picture('PictureOfOpeningAnApp')], ['Do', Sx('SayAddTo9rm9', "Add to {}", name), picture('PictureOfAddingToAnApp')]]) if (!(await mench.entities(run, { named: 'May' + w + X }, 'id')).length) await place(of$('OpenToMembersHere'), await entity('May' + w + X, called, cover), home());      // whom it is open to, as this site says it of every app until an administrator says otherwise in Superpowers (apps/10957.js)
       const asks = async (tag, f) => { const to = []; for (const [i, o] of f.options.entries()) to.push(await lay(tag + (camel(o) || i + 1), o, [])); return lay(tag, f.label, [...HOLDS[f.kind].map(at$), f.need ? at$(ID.REQUIRED) : '', ...to].filter(Boolean)); };
       const title = await asks(X + 'Title', { label: line(said.title) || Sx('SayTitle', "Title"), kind: 'text', options: [], need: true }); for (const [i, f] of fields.entries()) f.step = await asks(X + (camel(f.label) || 'Field' + (i + 1)), f);
       const form$ = await lay(X + 'Form', oneOf(name), [title, ...fields.map(f => f.step)]);
@@ -407,6 +413,6 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, form, asked, open, schedule, offers, make };
+  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, latest, form, asked, open, schedule, offers, make };
 };
 require('../numbers').live(module.exports, { PARTS, HOLDS, readPage, listedBy, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });

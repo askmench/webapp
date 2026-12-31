@@ -22,7 +22,7 @@ const Sx = require('../say');
 const born = require('../born'), pub = require('../publish'), zones = require('../zones'), together = require('../together');
 const { made } = require('../memory'), { needs, mayAll } = require('../rights'), { ENTITY, INCLUDE, ACTIVE } = require('../ids');
 
-const N = Number, DAY = 86400000, RIGHT = 'MayLogInAs', WORD = /^[A-Za-z0-9_-]{43}$/, PASSWORDS = 'MayKeepPasswords', FACE = 'far fa-masks-theater';
+const N = Number, DAY = 86400000, RIGHT = 'MayLogInAs', WORD = /^[A-Za-z0-9_-]{43}$/, PASSWORDS = 'MayKeepPasswords', { picture } = require('./3898679.pictures');
 const MAY = require('../numbers')({ days: 'DaysASignInLinkLasts' });
 const digest = word => crypto.createHash('sha256').update('sign-in link:' + word).digest('hex'), same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };      // (by their bytes: a letter may be several)
 const isDay = day => { const t = Date.parse(day + 'T00:00:00Z'); return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === day; };
@@ -81,7 +81,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
     const word = crypto.randomBytes(32).toString('base64url');
     const id = await together(pool, async run => {
       const add = async (type, c) => await mench.write(run, site.id, me.id, type, { entity_in: c.under, entity_out: c.id, value: c.value });
-      const id = u ? u.id : await add(ENTITY, { value: '@' + await freeHandle(run, name) + '\n' + FACE + '\n' + name + '\n' + Sx('SayAMadeUpAccountForTryingMenchItIsNobodys1s1o', "A made-up account, for trying {Mench}. It is nobody's.") });
+      const id = u ? u.id : await add(ENTITY, { value: '@' + await freeHandle(run, name) + '\n' + picture('PictureOfAMadeUpPerson') + '\n' + name + '\n' + Sx('SayAMadeUpAccountForTryingMenchItIsNobodys1s1o', "A made-up account, for trying {Mench}. It is nobody's.") });
       if (!u) { for (const under of new Set([ACTIVE, N(site.id)])) await add(INCLUDE, { under, id }); if (body.passwords === true && mayAll(me) && at.maykeeppasswords) await add(INCLUDE, { under: at.maykeeppasswords, id }); }
       await said(run, site, me, at.signinlinks, id, { d: digest(word), t: word.slice(-4), u: day }, u && u.was); return id;
     });

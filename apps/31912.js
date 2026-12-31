@@ -14,7 +14,7 @@
 // An intent's references to entities and to other intents are not changed here: they are written in its text, and the text is
 // where they are changed (the Intent Editor).
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const engine = require('../skills');                           // which intents the site works by: those are changed, never removed
@@ -165,7 +165,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (copyOf && !from) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", copyOf));
       const handle = typed.handle || await freeHandle(run, typed.name);
       if (!mayAll(me) && born.kept(handle)) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
-      const id = await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...typed, handle, cover: typed.cover || 'far fa-at' }) });
+      const id = await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...typed, handle, cover: typed.cover || picture('PictureOfAnEntity') }) });
       const out = { ok: true, id: N(id), handle, interactions: 1 };
       if (from) { const c = await copyLinks(run, site, me, N(from.id), from.handle, N(id), views); out.copied = c.copied; out.notCopied = c.notCopied; out.interactions += c.copied;
         if (leftMenus) out.interactions += await leftMenus.copy(run, { domain: site.id, by: me.id, from: N(from.id), to: { id: N(id), name: typed.name } }); }      // a site's copy has a left menu of its own, that says the same (apps/3904759.js copy)
@@ -341,7 +341,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   // An entity that is made as it is added somewhere: its name is read before anything is written, and `make` writes it in the change that adds it
   async function freshEntity(me, name, cover) {
     if (!may(me, PLACE) && !me.makes) throw new Refuse(refused());
-    const typed = await readFields({ name, handle: '', cover: cover || 'far fa-at', bio: '' }); if (!(await coverOk(typed.cover, me))) typed.cover = 'far fa-at';
+    const typed = await readFields({ name, handle: '', cover: cover || picture('PictureOfAnEntity'), bio: '' }); if (!(await coverOk(typed.cover, me))) typed.cover = picture('PictureOfAnEntity');
     return { name: typed.name, make: async (run, site) => { const handle = await freeHandle(run, typed.name); return { id: N(await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...typed, handle }) })), handle }; } };
   }
 

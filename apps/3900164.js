@@ -67,7 +67,7 @@
 // Who: the member who made a connection. While @PMSImporter sits under a superpower, whoever was given @MayConnectApps (rights.js); unlink it there
 // and every member may connect their own.
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const often = require('../often');
 const together = require('../together');
 const { made, forget } = require('../memory'), rights = require('../rights');
@@ -726,7 +726,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       for (const l of await mench.links(run, { entity_out: on.id, entity_type: INCLUDE, entity_in: old, alone: true }, 'l.id', 'l.id')) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       return { id: on.id, handle: on.handle };
     }
-    const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
+    const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? picture('PictureOfAConnector') : pms.cover;
     const id = await add(run, site, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt97e7', "A {} account connected to {Mench}. What it imports is written as this {entity}.", pms.name) });
     await add(run, site, me.id, INCLUDE, { entity_in: at.pmsconnections, entity_out: id });
     await add(run, site, me.id, INCLUDE, { entity_in: pms.id, entity_out: id });

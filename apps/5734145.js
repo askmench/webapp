@@ -18,7 +18,7 @@
 
    Until that day a parent's administrator could change nothing in the spaces under it, a subspace's could take it out with nobody's
    word, whoever made a space ran it for ever, and nobody could leave one by themselves. */
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const often = require('../often');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -411,7 +411,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   const ASKED = l => ROLE.of(l.value) === 'join';
   const value$ = (what, role) => what === 'add' || what === 'role' ? ' as ' + role : '';
   // its picture: an emoji, icon classes, the https address of an image, or @ and the handle of a photo on Mench
-  async function coverOf(run, wanted, none = 'far fa-building') {
+  async function coverOf(run, wanted, none = picture('PictureOfASpace')) {
     let c = oneLine(wanted, 400) || none;
     if (/^@[A-Za-z0-9]{1,60}$/.test(c)) { const [f] = await mench.entities(run, { named: c.slice(1) }, 'cover'); c = f && /^https:\/\//.test(f.cover || '') ? f.cover : none; }
     return /^(https:\/\/\S+|(fa[a-z-]* )?fa-[a-z0-9-]+( fa-[a-z0-9-]+)*|\S{1,16})$/u.test(c) ? c : none;

@@ -20,7 +20,7 @@
 // parser: it finds the calls, says which entities they ask for, and checks that each handle matches its text. The server reads it
 // at its start (registry.js writes the entities that are missing) and whenever Mench moves (the names that were changed).
 'use strict';
-const terms = require('./7780728');
+const terms = require('./7780728'), { picture } = require('./3898679.pictures');
 
 const NAME_MAX = 233;                                        // a name on Mench is this long at most; a longer text keeps its whole self in the description
 const oneLine = t => String(t).replace(/[ \t\r\n\f]+/g, ' ').trim();
@@ -75,7 +75,7 @@ function parts(src, from = '') {
 // What Mench is asked to hold for these sources: @Words, a list under it for each part of the site, and under each
 // list its texts in the order they are written. `sources` is [{ file, src }]; a text written in several parts is listed
 // under the first. Each entry is in the shape registry.write() takes.
-const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', under: [['Interface']],
+const ROOT = { handle: 'Words', name: 'Words', get cover() { return picture('PictureOfAText'); }, under: [['Interface']],
   bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is an entity, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes. A word in braces is said by the entity it stands for (Terminology), so renaming that entity changes every text that says it.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
@@ -111,9 +111,9 @@ function want(sources) {
       if (had) { if (oneLine(had.text) !== oneLine(c.text)) split.push([had.text, c.text, file]); continue; }      // one text, and its terms not said the same way in two places
       const part = server ? serverPart(file) : partOf(c.at), key = part.toLowerCase();
       if (!lists.has(key)) { const camel = (part.replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || []).map(capital).join('').slice(0, 44);
-        lists.set(key, { handle: 'Words' + camel, name: ('Words: ' + capital(part)).slice(0, NAME_MAX), cover: 'far fa-quote-left', under: [['Words', lists.size + 1]], bio: 'The texts of this part of the site, in the order it writes them.', n: 0 }); }
+        lists.set(key, { handle: 'Words' + camel, name: ('Words: ' + capital(part)).slice(0, NAME_MAX), cover: picture('PictureOfAText'), under: [['Words', lists.size + 1]], bio: 'The texts of this part of the site, in the order it writes them.', n: 0 }); }
       const list = lists.get(key), name = oneLine(c.text), long = name.length > NAME_MAX;
-      words.set(c.handle.toLowerCase(), { handle: c.handle, name: long ? name.slice(0, NAME_MAX - 1) + '…' : name, cover: 'far fa-quote-left', under: [[list.handle, ++list.n]], bio: long ? name : '', text: c.text });
+      words.set(c.handle.toLowerCase(), { handle: c.handle, name: long ? name.slice(0, NAME_MAX - 1) + '…' : name, cover: picture('PictureOfAText'), under: [[list.handle, ++list.n]], bio: long ? name : '', text: c.text });
     }
   }
   return { root: ROOT, lists: [...lists.values()].map(({ n, ...l }) => l), words: [...words.values()], split };

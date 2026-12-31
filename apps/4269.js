@@ -1,7 +1,7 @@
 // App 4269 on mench.com: Login / Register (@login).
 // Signing in: a code by email or text, then a session (apps/4269.session.js); and somebody new, whose account is made from their first profile.
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
@@ -152,7 +152,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     const handle = asked || await freeHandle(run, name);
     if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
     const [pick] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: ANIMALS, entity_type: pub.INCLUDE, alone: true, 'u.cover': { match: '^fa' } }, 'u.cover', 'random()', 1);
-    const id = await add(by || GUEST, ENTITY_KIND, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
+    const id = await add(by || GUEST, ENTITY_KIND, { value: '@' + handle + '\n' + (pick ? pick.cover : picture('PictureOfAPerson')) + '\n' + name + (bio ? '\n' + bio : '') });
     for (const [field, text] of contacts) await add(by || id, pub.INCLUDE, { entity_in: field, entity_out: id, value: text });
     await add(by || id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
     return { id, handle };

@@ -58,18 +58,3 @@
   }
   if (autoEye) new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) autoWatch(n); }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', e => { const nu = e.target.closest('[data-newentity]'); if (nu) { e.preventDefault(); e.stopPropagation(); late('newEntity', nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); } }, true);
-  document.addEventListener('keydown', e => {
-    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
-    if (busy()) return;
-    const bare = !typing && !e.metaKey && !e.ctrlKey && !e.altKey;
-    // Cmd-K: search (S is below); "/": the apps
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      const box = $('xq');
-      if (box) { box.focus(); box.select(); } else go(urlOf('explore'));
-    } else if (bare && e.key === '/') { e.preventDefault(); const box = $('appq'); if (box) box.focus(); else go(urlOf('apps')); }
-    // N: a new intent, for anyone signed in. U: a new entity, where the New Entity button is shown. Each does what its button in the
-    // menu does
-    else if (bare && !e.repeat && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }
-    else if (bare && !e.repeat && ME && $('memberbtn') && !$('memberbtn').hidden && e.key.toLowerCase() === 'u') { e.preventDefault(); late('newEntity', null); }
-  });

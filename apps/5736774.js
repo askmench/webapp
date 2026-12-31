@@ -105,9 +105,9 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
     const tabs = menu.filter(e => every$ || some(counts[e.id]) || evenEmpty.includes(e.id) || (isAsked(e) && empty.includes(e))).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
     if (every$) return { id: Number(u.id), name: '@' + u.handle, tabs, customizes: await pageMenu.mayOf('entity', me, u) };      // every list it could show, for whoever chooses among them
-    if (tab === COUNTS_ONLY) return { tabs };                                       // a glance: the entries and how many each holds, nothing more
     const order = chose.own ? [] : (await under(LEGEND.entityOrder)).map(x => x.id);
     const first = order.map(id => tabs.find(t => t.id === id && some(t.count))).find(Boolean) || tabs.find(t => some(t.count)) || tabs[0] || null;
+    if (tab === COUNTS_ONLY) return { tabs, first: first ? first.key : '' };        // a glance: the entries, how many each holds and which its page opens on, nothing more
     const now = tabs.find(isAsked) || (paging || lone ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, tabs, shape: '', intents: [], rows: [], more: null, only: null };
     if (empty.length && !paging) out.empty = empty.filter(e => !tabs.some(t => t.id === e.id)).map(e => ({ key: e.handle, name: e.name, cover: e.cover }));

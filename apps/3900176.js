@@ -25,7 +25,7 @@
    with Mench: every few seconds at most, the interactions those connections wrote since are read, and each object they
    touched is read again. A run that wrote more than twenty thousand interactions (an import) has the store read afresh. Left
    twenty minutes unasked, it is let go. */
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const { may } = require('../rights');
 const together = require('../together'), given = require('../given');
 const Sx = require('../say');
@@ -1962,7 +1962,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       let want = 'ChannelTasks';
       if (await taken(want)) want = ('ChannelTasks' + String(who.handle).replace(/[^A-Za-z0-9]/g, '')).slice(0, 55);
       if (await taken(want)) want = '';
-      const made = await newSpace(site, me, { name: Sx('SayChannels', "{Channels}"), handle: want, cover: 'far fa-tower-broadcast', bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "{Tasks} from the {Channels} {app}: each {a listing} that needs attention on {a channel}, given to whoever made it.") });
+      const made = await newSpace(site, me, { name: Sx('SayChannels', "{Channels}"), handle: want, cover: picture('PictureOfAChannelsSpace'), bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "{Tasks} from the {Channels} {app}: each {a listing} that needs attention on {a channel}, given to whoever made it.") });
       ws = made.handle;
       const [u] = await mench.entities(q, { named: ws }, 'id');
       if (u) await mench.write(q, site.id, me.id, INCLUDE, { entity_in: K.spaces, entity_out: N(u.id) });

@@ -68,7 +68,7 @@
 //     done           a person tags the first intent @PMSConversationDone (apps/3541686.js). An import never sets it. It keeps the tag
 //                    when it writes a first intent again, and takes it away when the other side writes once more
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -1031,7 +1031,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (had) { c.space = N(had.id); await place(c, [c.space]); return c.space; }
     c.space = await write(async run => {
       const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = Sx('SayTasks5z3d', "{} {Tasks}", whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)));
-      const [id] = await addMany(run, c.site, c.by, [{ t: ENTITY, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\n' + Sx('SayTheTasksAPMSConnectionBroughtInEachIsATaskLi6vow', "The {tasks} {a PMS} {connection} brought in. Each is {a task} like any other: follow this {space} to have them in your {task} list.") }]);
+      const [id] = await addMany(run, c.site, c.by, [{ t: ENTITY, v: '@' + handle + '\n' + picture('PictureOfASpace') + '\n' + name + '\n' + Sx('SayTheTasksAPMSConnectionBroughtInEachIsATaskLi6vow', "The {tasks} {a PMS} {connection} brought in. Each is {a task} like any other: follow this {space} to have them in your {task} list.") }]);
       const placing = sited(c, [id]);
       await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.interactions += 2 + placing.length;
       return id;

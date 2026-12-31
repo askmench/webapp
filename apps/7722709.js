@@ -19,7 +19,7 @@
      stands       what an answer stands on that cites nothing in its words: the pages it was shown whose site it names, or those it opened
      placed       those marks said as what they stand for, each page once in a line
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const { INCLUDE, ENTITY } = require('../ids'), { means } = require('../theirwords');
 const N = Number, SAYS = require('../named')({ looked: 'LookedUpByAnAIModel' }), OPEN = (/** @type {string} */ col) => `(${col} IS NULL OR NOT ${SAYS.is(col)})`;      // a page only a model looked up, and one a person brought on
 const MOST = require('../numbers')({ address: 'CharactersInTheAddressOfAWebPage', name: 'CharactersInTheNameOfAWebPage', about: 'CharactersAboutAWebPage', pages: 'WebPagesCitedInAnAnswer',
@@ -165,7 +165,7 @@ module.exports = ({ q, born, freeHandle }) => {
       if (news) may();
       if (!is) {
         const host = hostOf(p.url), title = oneLine(p.title, MOST.name) || nameFrom(p.url), about = oneLine(p.description, MOST.about), handle = await freeHandle(run, handleWords(title, host, /^https?:\/\/[^/]+\/./.test(p.url)));
-        const id = await mench.write(run, site.id, by, ENTITY, { value: '@' + handle + '\n' + (pictureOf(p.image) || pictureOf(p.icon) || 'far fa-globe') + '\n' + title + '\n' + p.url + (about ? '\n' + about : '') });
+        const id = await mench.write(run, site.id, by, ENTITY, { value: '@' + handle + '\n' + (pictureOf(p.image) || pictureOf(p.icon) || picture('PictureOfAWebPage')) + '\n' + title + '\n' + p.url + (about ? '\n' + about : '') });
         is = { id: N(id), handle, name: title, cover: '', open: !looked }; await place(is.id); had.set(p.url, is);
       } else if (news) { await place(is.id); is.open = true; }
       out.push({ url: p.url, id: is.id, handle: is.handle, name: is.name, created: news });

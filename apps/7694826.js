@@ -43,7 +43,7 @@
 // (apps/3467924.js), which is kept as an intent by the version that wrote it, limited to the agent's maker. Their own words, written
 // in the app, stand as the notebook until the agent's next answer rewrites it.
 'use strict';
-const mench = require('../interactions'), skills = require('./7704290'), doing = require('./5699954.doing'), cron = require('./3904406.cron');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures'), skills = require('./7704290'), doing = require('./5699954.doing'), cron = require('./3904406.cron');
 const Sx = require('../say');
 const spaces = require('../spaces'), { may, needs } = require('../rights');
 const skill = require('../skills').reads({ KeepTheNotebookOfALoop: { needs: 'most', may: 'notebook', holds: ['"notebook"'] }, AnswerAsAnAgent: { needs: 'agent, about, keeps, notebook', may: 'name, maker, most, store, member, runs, works in, missing', holds: ['"notebook"'] } });      // what a model is told, as Mench has it
@@ -356,7 +356,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       if ((await mine(me)).length >= MOST.agents) throw new Say(Sx('SayYouHaveAgentsTheMostOneMemberKeepsRemoveOneF0ts3', "You have {} {agents}, the most one {member} keeps: remove one first", MOST.agents));
       const made = await write(async run => {
         const handle = await freeHandle(run, name);
-        const id = await add(run, site, me.id, ENTITY, { value: '@' + handle + '\n' + 'far fa-user-gear' + '\n' + name + (about ? '\n' + about : '') });
+        const id = await add(run, site, me.id, ENTITY, { value: '@' + handle + '\n' + picture('PictureOfAnAgent') + '\n' + name + (about ? '\n' + about : '') });
         await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.list], entity_out: id });
         if (to) await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.model], entity_out: id, num: to });
         return { id, handle };

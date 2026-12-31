@@ -26,17 +26,17 @@ test('an edge with entries past it is marked; a page arrived at brings its entry
   assert.strictEqual(run('/anote', null, false).rail.scrollTop, 0, 'a page with no entry moved the menu');
 });
 
-test('the second menu starts as wide in the page as in its styles, and gives way in Messages down to 240px', () => {
-  const said = /const SIDE_DEFAULT = \{ tasks: (\d+), messages: (\d+) \};/.exec(shell); assert.ok(said, 'the width a second menu starts at is not said in the page');
-  assert.deepStrictEqual([Number(said[1]), Number(said[2])], [216 + 25, 340 + 25]);
-  assert.ok(css.includes('--side: min(var(--side-w, ' + said[1] + 'px), 100% - 360px)') && css.includes('--side: min(var(--side-w, max(240px, min(' + said[2] + 'px, 100% - 480px))), 100% - 360px)'), 'the styles start it at another width than the page says');
+test('the second menu starts as wide as Mench says, which the styles hold and the page asks them for, and gives way in Messages down to 240px', () => {
+  assert.ok(css.includes('--side: min(var(--side-w, var(--in-tasks)), 100% - 360px)') && css.includes('--side: min(var(--side-w, max(min(240px, var(--in-messages)), min(var(--in-messages), 100% - 480px))), 100% - 360px)'));
+  assert.ok(shell.includes("getPropertyValue('--in-' + kind)"), 'the page has a width of its own for it');
 });
 
 test('it starts open where the page beside it keeps 480px, and always beside a menu that is its icons; the reader\'s own choice counts first', () => {
-  const from = shell.indexOf('  const SIDE_DEFAULT = '), sides = shell.slice(from, shell.indexOf('  const sideStyle = ', from));
-  const at = (page, { open = true, kept = null, own = 0 } = {}) => vm.runInNewContext(sides + ';fold2("messages") ? "folded" : "open"', { ME: { kept: { widths: own ? { messages: own } : {} } }, $: () => ({ clientWidth: page }), railWide: () => open, foldKept: () => (kept === null ? undefined : kept), fold2At: k => k, Math });
+  const from = shell.indexOf('  const sideSaid = '), sides = shell.slice(from, shell.indexOf('  const sideStyle = ', from)); assert.ok(from > 0);
+  const at = (page, { open = true, kept = null, own = 0, app = 'messages', said = { '--in-tasks': '241px', '--in-messages': '365px' } } = {}) => vm.runInNewContext(sides + ';fold2("' + app + '") ? "folded" : "open"', { ME: { kept: { widths: own ? { [app]: own } : {} } }, $: () => ({ clientWidth: page }), railWide: () => open, foldKept: () => (kept === null ? undefined : kept), fold2At: k => k, Math, parseInt, document: {}, getComputedStyle: () => ({ getPropertyValue: k => ' ' + said[k] }) });
   assert.deepStrictEqual([720, 721, 846, 926].map(w => at(w)), ['folded', 'open', 'open', 'open'], '240px for the list, and 480 beside it');
   assert.deepStrictEqual([at(685, { open: false }), at(846, { own: 324 }), at(800, { own: 324 }), at(1166, { kept: true }), at(700, { kept: false })], ['open', 'open', 'folded', 'folded', 'open']);
+  assert.deepStrictEqual([at(721, { app: 'tasks' }), at(720, { app: 'tasks' }), at(779, { app: 'tasks', said: { '--in-tasks': '300px' } }), at(780, { app: 'tasks', said: { '--in-tasks': '300px' } }), at(700, { said: { '--in-messages': '200px' } })], ['open', 'folded', 'folded', 'open', 'open'], 'another width on Mench, and the page follows');
 });
 
 test('on a tablet one press opens the whole menu over the page, which waits; a press beside it, Escape, Minimize Menu or going somewhere closes it', () => {

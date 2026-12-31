@@ -1,0 +1,23 @@
+{
+  "PictureOfAPerson": "far fa-at",
+  "PictureOfAnEntity": "far fa-at",
+  "PictureOfASpace": "far fa-folder-open",
+  "PictureOfAChannelsSpace": "far fa-tower-broadcast",
+  "PictureOfAnApp": "far fa-cube",
+  "PictureOfOpeningAnApp": "far fa-eye",
+  "PictureOfAddingToAnApp": "far fa-pen",
+  "PictureOfAConnector": "far fa-plug",
+  "PictureOfAnAIModel": "far fa-robot",
+  "PictureOfAPictureModel": "far fa-image",
+  "PictureOfAVideoModel": "far fa-film",
+  "PictureOfAnEarlierModel": "far fa-circle",
+  "PictureOfAnAgent": "far fa-user-gear",
+  "PictureOfAWebPage": "far fa-globe",
+  "PictureOfAThingInInventory": "far fa-box",
+  "PictureOfALeftMenu": "far fa-bars",
+  "PictureOfAText": "far fa-quote-left",
+  "PictureOfAMadeUpPerson": "far fa-masks-theater",
+  "PictureOfTimeOnATask": "far fa-stopwatch",
+  "PictureOfAnImport": "far fa-file-import",
+  "PictureOfSomebodyErased": "far fa-user-slash"
+}

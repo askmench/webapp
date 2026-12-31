@@ -23,7 +23,7 @@
 
    On the day everything is worked out anew from Mench, and done a few hundred interactions at a time, so nobody waits for it. What is blank is done: cut off half
    way, it goes on at the next turn of its job (@JobErase). Their own entity is last, in one change with the request. */
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const Sx = require('../say');
 const born = require('../born'), pub = require('../publish'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together');
 const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs, mayAll } = require('../rights'), { SHAPE } = require('./7688806');
@@ -272,7 +272,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     // and last themselves: what is left is an entity with a number for a name, for whatever others wrote that names them
     await write(async run => {
       const [me] = await mench.entities(run, { id }, 'version');
-      await mench.write(run, home, by, ENTITY, { entity_in: id, value: '@' + shell(id) + '\nfar fa-user-slash\n' + Sx('SayErased', "Erased"), replaces: me.version });
+      await mench.write(run, home, by, ENTITY, { entity_in: id, value: '@' + shell(id) + '\n' + picture('PictureOfSomebodyErased') + '\n' + Sx('SayErased', "Erased"), replaces: me.version });
       const rows = await mench.interactions(run, { value: mench.SOME, if: `((${NODE('c')} AND c.entity_in = ANY(:ids::bigint[]) AND c.id <> (SELECT version FROM mench.active_entities WHERE id = :id)) OR c.id = ANY(:last::bigint[]))`, given: { ids: x.ids, id, last: x.last } }, 'c.id', 'c.id');
       await run(`SELECT count(mench.takedown(c.id, $1, ${REMOVAL})) FROM (SELECT unnest($2::bigint[]) AS id ORDER BY 1) c`, [by, ids$(rows)]);
     });

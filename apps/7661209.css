@@ -87,7 +87,7 @@ dialog.lm { width: min(1200px, calc(100vw - 32px)); max-width: none; height: min
 .lmwi::after { content: ""; flex-basis: 100%; height: 26px; margin: -4px 40px 6px 31px; background: linear-gradient(var(--line), var(--line)) 0 4px / 88% 6px no-repeat, linear-gradient(var(--line), var(--line)) 0 17px / 64% 6px no-repeat; }
 .lmnone { padding: 10px 12px; color: var(--muted); font-size: 13.5px; }
 /* minimized, as the real one is: a column of icons, each where it was */
-.lmm[data-view="slim"] { flex: 1; align-self: flex-start; width: 78px; padding-inline: 6px; }
+.lmm[data-view="slim"] { flex: 1; align-self: flex-start; width: calc(var(--slim) + 2px); padding-inline: 6px; }
 .lmm[data-view="slim"] .lmbrand { justify-content: center; padding-inline: 0; }
 .lmm[data-view="slim"] .lmbrand > span:last-child, .lmm[data-view="slim"] .lmn, .lmm[data-view="slim"] .lmk, .lmm[data-view="slim"] .winfo, .lmm[data-view="slim"] .lmx, .lmm[data-view="slim"] .lmwl { display: none; }
 .lmm[data-view="slim"] .lmi { justify-content: center; padding: 0; }

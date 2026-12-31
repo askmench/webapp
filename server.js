@@ -102,6 +102,7 @@ const numbers = require('./numbers');                         // every number th
 const linksSay = require('./named');                          // what a link says by naming an entity, in place of a word typed in the code
 const harness = require('./apps/5705434');               // the harness as Mench has it: budgets, routing, what one intent may set
 const colors = require('./apps/7888518');                           // the colors it is drawn in, the same way
+const firstPictures = require('./apps/3898679.pictures');           // what something new looks like where nobody chose a picture
 const warns = require('./apps/7949897');                             // what is late, what ends soon and what asks to be looked at, by rules on Mench
 const memory = require('./memory'), kept = memory.use(memory({ q: ask, told: () => settled(applayer.mine()), log: line => console.log('[memory] ' + line) })), { made } = memory, q = kept.asks;
 const emoji = require('./apps/7755079')({ q, pool });      // every emoji, an entity under its group
@@ -222,7 +223,7 @@ const LEGEND = { stats: ID.STATS, nodes: ID.NODES, links: ID.LINKS, removal: ID.
   followings: ID.FOLLOWINGS, followers: ID.FOLLOWERS }; // entries of the first that are lists of types in their own right
 // The entities whose names the interface borrows. Each is kept by its id on Mench, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
-const WORDS = { ...ID.WORDS, YouCouldAsk: 0, Leads: 0, Join: 0, Earn: 0, GuestList: 0, NewNotePublic: 0, NewNoteJustMe: 0, ArchivedInteractions: 0, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Goals: 0, BusinessModel: 0, Domains: 0, presentation: 0, slide: 0, tree: 0, AISources: 0, CheckAnswer: 0, PhonesToTell: 0, AtWork: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, NextIntents: 0, DefaultMenu: 0, AppMenu: 0, CustomizeMenu: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarKinds: 0, LoopViewKinds: 0, TaskDueGroups: 0, AIBudgetWeekly: 0, AIAppBudget: 0, AIModelBudget: 0, BackgroundView: 0, AIRanking: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AINeverSend: 0, AIBudgetAnswer: 0, AILoopEvery: 0, BestAnswer: 0, FailedAnswer: 0, CachedInputTokens: 0, Auto: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { ...ID.WORDS, PictureOfASpace: 0, YouCouldAsk: 0, Leads: 0, Join: 0, Earn: 0, GuestList: 0, NewNotePublic: 0, NewNoteJustMe: 0, ArchivedInteractions: 0, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Goals: 0, BusinessModel: 0, Domains: 0, presentation: 0, slide: 0, tree: 0, AISources: 0, CheckAnswer: 0, PhonesToTell: 0, AtWork: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, NextIntents: 0, DefaultMenu: 0, AppMenu: 0, CustomizeMenu: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarKinds: 0, LoopViewKinds: 0, TaskDueGroups: 0, AIBudgetWeekly: 0, AIAppBudget: 0, AIModelBudget: 0, BackgroundView: 0, AIRanking: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AINeverSend: 0, AIBudgetAnswer: 0, AILoopEvery: 0, BestAnswer: 0, FailedAnswer: 0, CachedInputTokens: 0, Auto: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   ConnectorRequestScope: 0, LeftMenu: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, Today: 0, HomeFile: 0, ListingStudio: 0, GenieScorecard: 0, GenieLaw: 0, YourStay: 0, Upsells: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, ListingEditor: 0, ListingsByTag: 0, Upcoming: 0, ExchangeRates: 0, GuestWants: 0, SkillFacts: 0, GenieRules: 0, GenieAnsweredFromFacts: 0, GenieWaitsForAPerson: 0, Expenses: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, Operations: 0, Financials: 0, GenieHome: 0, HostReports: 0, PaceReport: 0, OccupancyGoal: 0, Reconciliation: 0, AutomaticBilling: 0, BillingDetails: 0, Inventory: 0, InventoryReport: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesShow: 0, ConversationSummary: 0, CalendarViews: 0, CalendarSettings: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ReleasedOn: 0, RetiredOn: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, PMSImporter: 0, ConnectorPermissions: 0, PMSConnections: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSProofs: 0, CallsOfConnections: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenLinks: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesDates: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesGroupBy: 0, MessagesByProperty: 0, MessagesByKind: 0, DownloadMyData: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, RecentlyCreated: 0, Credentials: 0, saved: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, SourceDuplicates: 0, HomeTree: 0, LearnMore: 0 };
 // The fields of an interaction. Mench lists them under @Interactions, each an entity with its own name and icon; this says which
 // column of an interaction each of those entities stands for. History shows the fields Mench lists, in Mench's order.
@@ -778,7 +779,7 @@ async function legendRead() {
   for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: await born.idOf(q, 'Interface') || 0, entity_type: pub.INCLUDE, alone: true }, `u.id, u.handle, u.name, u.cover, u.bio, ${born.BORN('u')} AS born`)) if (/^icon[a-z0-9]/.test(r.born || '')) words[r.born] = asWord(r);
   const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // an entity by the name this code has for it
   const set = await under(LEGEND.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
-  let trees = null; await colors.look(q); await numbers.look(q); await lookApps();      // (read here too, so that a color or the width of a page that changes makes this reading anew)
+  let trees = null; await colors.look(q); await numbers.look(q); await firstPictures.look(q); await lookApps();      // (read here too, so that a color or the width of a page that changes makes this reading anew)
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEGEND.stats, 2000, 600000, 8000), perPage: num(LEGEND.perPage, 5, 200, 34),
     codeSeconds: num(LEGEND.codeSeconds, 60, 3600, 600), nameMax: num(LEGEND.nameMax, 20, 400, 233), nameMin: num(LEGEND.nameMin, 1, 20, 2), most: { ...LENGTHS },
     menus: await manage.menus(),
@@ -799,6 +800,7 @@ async function legendRead() {
     // level is sent in as few words as say it (wire)
     tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, apps: new Map(sayings.map(([b, d]) => [d.app.id, b])), tabs: await born.idsOf(q, drawn()).then(ids => new Map(Object.entries(ids).map(([b, id]) => [Number(id), b]))) })),
     saidApps: sayings.map(([b, d]) => (d.law >= 0 ? { born: b, law: true } : { born: b })),      // the apps that have no code of their own (apps/7938657.js)
+    keys: (await openingKeys.of(q)).map(({ handle, ...x }) => ({ ...x, to: windowOf(x.born) || (hasPage(x.born) ? placeOf(x.born, b => (b === x.born ? handle : (words[b] || {}).handle || b)) : '/@' + handle) })),      // the keys of a keyboard that open something (apps/3898679.keys.js): `to`, an address, or the window it is
     tabs: tabsNow(),                                                                  // the rows of tabs of the apps, and which of those are more, or less, than a tab (apps/6287.js)
     late: warns.of('tasks').first('late', 'past'),                                    // from which day past its own a task is late (apps/7949897.js)
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
@@ -2148,7 +2150,8 @@ const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things,
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
   suggested: text => skills.suggested(text),                  // the line that makes an answer that says when to run a suggestion (apps/7704290.js)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
-const { appsOnIntent, opensOn, drawn, hasPage, overOf, placeOf, shutTo: appShut, lookApps, tabsNow, views: appViews, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, q, said: { now: () => saidApps.now(), opens: (b, me) => saidApps.opens(b, me) },
+const openingKeys = require('./apps/3898679.keys');
+const { appsOnIntent, opensOn, drawn, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo: appShut, lookApps, tabsNow, views: appViews, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, q, said: { now: () => saidApps.now(), opens: (b, me) => saidApps.opens(b, me) },
   parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), linked: async me => new Set([...await pms.linked(me), ...(await agents.tiles(me)).filter(a => a.n).map(a => a.id)]), skills: me => skills.list(me, 1200), some: asked => skills.some(asked), counts: () => skills.counts(), loops: (me, app) => loopTiles(me, app), goals: me => goals.tiles(me),
     agents: me => ai.agents.shelf(me), agent: (me, id, clock) => ai.agents.one(me, id, clock), working: id => ai.agents.store.working(id), waits: me => adds.shown(me),
     connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
@@ -2342,6 +2345,9 @@ const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands:
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: async id => { const u = await memberAs(id); return u && { ...u, ...(await rights.of(id)) }; }, bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
   intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, entity_type: [T.pin, ID.BLOCK], entity_out: mench.NONE, intent_in: mench.NONE, if: READABLE(me) }, `l.id, l.entity_type AS type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
+  // and those that are widgets: their words reference @LeftMenuWidgets, by the hand of whoever the site works by
+  placed: async (me, eyes = me) => { const list = await born.idOf(q, 'LeftMenuWidgets').catch(() => 0); return !list ? [] : mench.links(q, { with: { p: 'intent_in' }, entity_in: list, entity_type: T.mention, entity_out: mench.NONE, intent_out: mench.NONE, if: 'l.entity_creator = ANY(:hands::bigint[]) AND ' + READABLE(me) + (eyes === me ? '' : ' AND ' + READABLE(eyes)), given: { hands: await byWhom() } }, `p.id, p.hashtag, ${TITLE('p.body', eyes)} AS title, l.value, ${menuCover}`, 'l.id'); },
+  able: w => widgets.able(w),
   intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuCover}`))[0] || null,
   // what an intent or an entity in a menu opens on, itself or an app (apps/3904759.pins.js)
   pins: require('./apps/3904759.pins')({ opensOn, led: ids => merging.mergedInto(ids), bare: viewless,
@@ -2387,48 +2393,6 @@ async function menuSite(site, handle) {
   const h = String(handle || '').replace(/^@/, '').toLowerCase(); if (!h || h === String(site.handle).toLowerCase()) return site;
   const found = (await loadSites()).find(x => String(x.handle).toLowerCase() === h); if (!found) throw new pub.Say(Sx('SayIsNotASite4dx1', "@{} is not {a site}", String(handle).replace(/^@/, '')));
   return { id: Number(found.id), handle: found.handle, name: found.name, host: hostsOf(found)[0] || '', logo: Number(found.id) === HOME.id ? '/logo.svg' : found.cover || '' };
-}
-/* What each widget shows a member, eight lines at the most: { href, title, sub, count, done }; and, where it counts something, how many there
-   are in all, which begins its title ({ rows, total }). The three the menu had
-   before (AI Chats, Recently Created, Who to Follow) are drawn by the page as they were; these are the others. Each is read from Mench as that member may read it. */
-const widgetRows = {
-  // the intents open to everyone that the most members viewed among the latest views on Mench
-  trendingposts: () => made('the intents the most members viewed lately', async () => {
-    const rows = await q(`WITH v AS (SELECT l.intent_in, l.entity_in FROM mench.active_links l WHERE l.id > (SELECT max(id) FROM mench.active_links) - 300000 AND l.entity_type = ANY($1::bigint[]) AND l.intent_in IS NOT NULL AND l.entity_in IS NOT NULL AND l.entity_out IS NULL),
-        t AS (SELECT intent_in, count(DISTINCT entity_in)::int AS n FROM v GROUP BY 1 ORDER BY 2 DESC, 1 DESC LIMIT 40)
-      SELECT p.hashtag, ${TITLE('p.body')} AS title, t.n FROM t JOIN mench.active_intents p ON p.id = t.intent_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$2')} ORDER BY t.n DESC, p.id DESC LIMIT 8`, [[T.seen, T.start, T.cont], LIMITS]);
-    await pub.titled(q, rows); return rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag, count: r.n }));
-  }, { behind: true }),
-  recentlyviewed: async (site, me) => (await pub.titled(q, await q(`SELECT p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
-      JOIN mench.active_intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen]))).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
-  recentlysaved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body', me)} AS title, count(*) OVER ()::int AS total FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
-      WHERE l.entity_type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.entity_creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save, opensAny(me)]); await pub.titled(q, rows);
-    return { total: rows.length ? rows[0].total : 0, rows: rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })) }; },
-  // the member's open tasks that have a due date, the soonest first
-  mytasksdue: async (site, me) => { const r = await tasks.list(site, me); const list = (r && r.tasks) || [];
-    const due = list.filter(t => t.due && !t.done).sort((a, b) => String(a.due).localeCompare(String(b.due)));
-    return { total: due.length, rows: due.slice(0, 8).map(t => ({ href: '/' + t.hashtag, title: t.title || '#' + t.hashtag, sub: String(t.due).slice(0, 10) })) }; },
-  // the member's upcoming events as the Calendar has them (apps/44349.js): every date not over yet on an intent that bears on
-  // them in the next four months (the most a calendar reads at once), the soonest first. An intent that says its @EventDate is one of them
-  upcomingevents: async (site, me) => { const today = await zones.today(q, Number(site.id)), to = new Date(Date.parse(today) + 118 * 86400000).toISOString().slice(0, 10);
-    const r = await calendar.range(site, me, today, to, 'upcoming', today);
-    const next = ((r && r.items) || []).filter(x => x.kind === 'date' && x.intent && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
-    return { total: next.length, rows: next.slice(0, 8).map(x => ({ href: '/' + x.intent.hashtag, title: x.intent.title || '#' + x.intent.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.until ? ' – ' + x.until : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })) }; },
-  // what the answers this member's keys paid for cost today and this month, by the site's clock
-  aispend: async (site, me, href) => { const zone = (await zones.now(q)).of(Number(site.id)), today = zones.dayIn(zone), day = new Date(zones.startOf(today, zone)), month = new Date(zones.startOf(today.slice(0, 8) + '01', zone));
-    const [d, m] = await Promise.all([ai.spent(me, { from: day.toISOString() }), ai.spent(me, { from: month.toISOString() })]);
-    const money = r => ((r && r.currencies) || []).map(c => ((c.currency && c.currency.name) || c.name || '') + ' ' + (Math.round((r.total.cost[c.cost] || 0) * 100) / 100).toFixed(2)).join(', ') || '0.00';
-    const line = (title, r) => ({ href, title, sub: Sx('SayAnswers0bff', "{} answers", ((r && r.total && r.total.answers) || 0).toLocaleString()), count: money(r) });
-    return [line(Sx('SayToday', "Today"), d), line(Sx('SayThisMonth', "This month"), m)]; } };
-const widgetMore = { recentlysaved: () => pathOf('saved'), aispend: () => pathOf('AIUsage'), mytasksdue: () => pathOf('tasks'), upcomingevents: () => pathOf('calendar') };      // where the page of each is
-async function widgetsFor(site, me) {
-  if (!me || me.viaKey) return { ok: true, widgets: [] };
-  const all = await leftMenus.widgetsOf(site, me), out = [];      // as the menus closest to them have them (apps/3904759.js)
-  for (const w of all) { const key = String(w.born || w.handle).toLowerCase(), read = widgetRows[key];
-    const href = widgetMore[key] ? await widgetMore[key]() : undefined;
-    const got = w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : {}, has = Array.isArray(got) ? { rows: got } : got;
-    out.push({ key, handle: w.handle, name: w.name, one: w.one, cover: w.cover, on: w.on, href: href || undefined, rows: has.rows, total: has.total || undefined }); }
-  return { ok: true, widgets: out };
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
 const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), mates: (me, list) => spacesApp.mates(me, list), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
@@ -2630,14 +2594,17 @@ const phoneOf = require('./apps/3901682.phone'), phones = phoneOf({ q, pub, born
   face: async site => ({ host: site.host, handle: site.handle, name: site.name, logo: site.logo, colors: await colors.on(q, site.id), policy: await born.tagOf(q, 'PrivacyPolicy') }), message: (site, me, body) => sendMessage(site, me, body), messages: me => api.messageSql(me), log: line => console.log(line) });
 // what several models answered to one intent, side by side, and lined up by one press (apps/7880240.js)
 const agree = require('./apps/7880240')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
-Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
+Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, hadAddress, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named,
   opens: () => !!(reader.getStore() || {}).all, READABLE, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
 Object.assign(api, require('./apps/5736774')({ context: contextApp, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
-Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
+// Left Menu Widgets: what each widget under a left menu shows (apps/7661211.js)
+const widgets = require('./apps/7661211')({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS: COUNTS_ONLY, opensAny, widgetsOf: (site, me) => leftMenus.widgetsOf(site, me), lists: { entity: (...a) => api.entity(...a), intent: (...a) => api.intent(...a) }, said: { has: b => saidApps.now().has(b), latest: (...a) => saidApps.latest(...a) },
+  placeOf: async b => (b && hasPage(b) ? pathOf(b) : ''), tasks, calendar, zones, spent: (me, o) => ai.spent(me, o) });
+Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social, lines: () => widgets.lines('whotofollow') }));      // Who to Follow
 // A file's address as a page reads it: an encrypted one (a file of a limited intent) is read from the site the reader is on (its address on Mench names
 // the site it was sent from), so a member's own sign-in comes with the request.
 const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|pdf))$/;
@@ -2886,6 +2853,7 @@ async function start() {
     const ruled = () => warns.start({ q, by: byWhom, changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: Mench says (see ADMINS)
     await colors.look(q).catch(failed('colors', 'the colors of the site were not read: '));
+    await firstPictures.look(q).catch(failed('pictures', 'the pictures of new things were not read: '));
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on Mench: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
     await ruled();
     await harness.look(q).catch(failed('ai', 'what one intent may set was not read: '));      // before any intent is asked for it (apps/5705434.js)
@@ -2962,15 +2930,14 @@ const PLATFORM = 'Mench (https://mench.com)';
 // The page names what it is drawn with by the version of what each says: its code (pageparts.js), the words (legend), the stylesheet and
 // the icons. So an update shows at the next page load, and a browser takes anew only what the update changed.
 const packed = new Map();                                    // static files, compressed once per way of compressing: the last of each
-// The stylesheet is sent with the colors of Mench (apps/7888518.js) and how wide a page is there, with every size of text multiplied by --fs (apps/42582.fonts.js, scaled) and without its comments, worked out once until one of
-// them changes. Its version says both, `<the sheet>-<the colors and the widths>`, so an open page can tell what changed on Mench from an update of the site, and takes it (page/shell.js, designOwn)
-const WIDTHS = require('./numbers')({ page: 'WidthOfAPage', wide: 'WidthOfAWidePage' }), px = n => Math.max(600, Math.round(n) || 0) + 'px;';      // (never too narrow to change it back)
-const widths = () => { try { return '--page: ' + px(WIDTHS.page) + ' --wider: ' + px(WIDTHS.wide); } catch (e) { return ''; } };      // '' until Mench is read: then as the sheet itself has them
+// The stylesheet is sent with the colors of Mench (apps/7888518.js) and its sizes (apps/3898679.sizes.js), with every size of text multiplied by --fs (apps/42582.fonts.js, scaled) and without its comments, worked out once until one of
+// them changes. Its version says both, `<the sheet>-<the colors and the sizes>`, so an open page can tell what changed on Mench from an update of the site, and takes it (page/shell.js, designOwn)
+const sizes = require('./apps/3898679.sizes');
 const SHEET = path.join(WEB, 'styles.css'), ICONS = path.join(WEB, 'icons.js'), stamp = file => (process.env.MENCH_DEV ? fs.statSync(file).mtimeMs : 0), sheets = new Map(); let iconsHeld = { key: -1, v: '' };
 // `id`: of which app; '' for what every page shares
 function sheet(id = '') {
-  const file = path.join(__dirname, pageparts.sheetOf(id)), wide = widths(), looks = colors.mark() + wide.replace(/\D+/g, '.').slice(0, -1), key = looks + ':' + stamp(file), had = sheets.get(id); if (had && had.key === key) return had;
-  const plain = fs.readFileSync(file, 'utf8'), as = css => pageparts.bareCss(fontsOf.scaled(css)), text = Buffer.from(as(colors.dress(plain).replace(/--page: \d+px; --wider: \d+px;/, was => wide || was)));
+  const file = path.join(__dirname, pageparts.sheetOf(id)), looks = colors.mark() + sizes.mark(), key = looks + ':' + stamp(file), had = sheets.get(id); if (had && had.key === key) return had;
+  const plain = fs.readFileSync(file, 'utf8'), as = css => pageparts.bareCss(fontsOf.scaled(css)), text = Buffer.from(as(sizes.dress(colors.dress(plain))));
   const now = { key, text, v: (id ? pageparts.said().v[id] : pageparts.version(as(plain))) + '-' + looks }; sheets.set(id, now); return now;
 }
 const sheetAt = id => pageparts.address(id, 'css') + sheet(id).v.replace(/^[^-]*/, '');      // where a page asks for the styles of an app: by its version, and that of the colors
@@ -3420,7 +3387,7 @@ const READS = new Map(Object.entries({
     leadpage: (site, me, arg) => leadPages.page(site, some(arg, 'of', 'space')),      // a page of a space for whoever has no account (apps/5699101.pages.js)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },
     menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: arg('said') || '' }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
-    widgets: (site, me) => widgetsFor(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
+    widgets: (site, me) => widgets.of(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
       try { const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
         return { ok: true, ...(await forkOf().about()), ...inside, repo: whoseCode.REPO, download: '/fork.sql', home: HOME.id }; }
@@ -3477,8 +3444,8 @@ const READS = new Map(Object.entries({
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
     work: (site, me, arg) => atWork.of(site, me, arg('day')), phone: (site, me) => phone.devices(me),
     drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))), 'loginas/links': (site, me) => told(byLink.list(site, me)),
-    vault: (site, me) => told(vaultList(me)), created: (site, me, arg) => createdBy(me, arg('before'), arg('n')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
-    agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: (site, me, arg) => aiChats(me, some(arg, 'before', 'n')),
+    vault: (site, me) => told(vaultList(me)), created: async (site, me, arg) => createdBy(me, arg('before'), arg('n') || await widgets.lines('recentlycreated')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
+    agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: async (site, me, arg) => aiChats(me, { ...some(arg, 'before', 'n'), ...(arg('n') ? {} : { n: await widgets.lines('aichats') }) }),
     calendar: (site, me, arg) => told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only'))),
     'calendar/event': (site, me, arg) => calEvents.open(me, arg('event')),      // an event of a connected calendar, whole; without one, the calendars a new one can go to (apps/44349.events.js)
     paypalinvoice: (site, me, arg) => invoices.list(me, some(arg, 'tab', 'before')),      // what the member owes and is owed (apps/43758.js)

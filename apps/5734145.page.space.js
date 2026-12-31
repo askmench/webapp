@@ -109,7 +109,7 @@
   // placed under @Space with its maker as its first member.
   async function newSpace() {
     if (!ME) return go(loginFor());
-    const cover = await late('coverField', 'nu_cover', { cover: 'far fa-folder-open', name: '' }, true);
+    const cover = await late('coverField', 'nu_cover', { cover: (word('PictureOfASpace') || {}).cover, name: '' }, true);
     dialog(Tx('SayNewSpace', "New {space}"), pic('workspace', 'folder-open'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
       + fl('nu_handle', W('entityhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))

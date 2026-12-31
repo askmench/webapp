@@ -31,7 +31,7 @@
 //
 // No AI is asked anything here. An intent that is brought in is written by Mench's own writer (publish.js, writeOne)
 // and never handed to ai.wake: an import costs its member nothing.
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const { may } = require('../rights');
 const together = require('../together');
 const { made } = require('../memory');
@@ -210,7 +210,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       let handle = '';
       do { handle = 'Import' + crypto.randomBytes(5).toString('hex').toUpperCase(); } while ((await mench.entities(run, { named: handle }, '1')).length);
       const about = Sx('SayAnImportFromAnotherAIServiceMadeWithMyDataTh39n0', "An import from another AI service, made with {My Data}. The {intents} it wrote are limited to the {member} who brought it in.");
-      const id = await mench.write(run, N(site.id), me.id, ENTITY, { value: '@' + handle + '\nfar fa-file-import\n' + name.replace(/\s+/g, ' ') + '\n' + about });
+      const id = await mench.write(run, N(site.id), me.id, ENTITY, { value: '@' + handle + '\n' + picture('PictureOfAnImport') + '\n' + name.replace(/\s+/g, ' ') + '\n' + about });
       await mench.write(run, N(site.id), me.id, INCLUDE, { entity_in: k.imports, entity_out: id, value });
       return { id: N(id), handle };
     });

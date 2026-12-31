@@ -20,7 +20,7 @@
    A check can be asked for as well: a task (apps/3897375.js) for each listing, in a space its connection is shared with, given to somebody there, that references @InventoryReport and the listing, and no item. Whoever
    may set the state of that task counts: what the form shows, and that the numbers they send stand, rests on the right of who asked. The report they send answers it, and it is finished. Whoever checks a home they
    were asked to answers the task, wherever they begin. */
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const { may } = require('../rights');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242'), spaces = require('../spaces');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
@@ -195,7 +195,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
       const full = homes.find(x => !x.items.has(had) && x.items.size >= MOST.items); if (full) throw new pub.Say(Sx('SayHasItemsAlreadyAsManyAsOneListingMayHave106l', "{} has {} items already, as many as one {listing} may have", full.top[0].t, MOST.items));
       let item = had, made = 0;
       await together(pool, async run => {
-        if (!item) { const handle = await freeHandle(run, name); item = await mench.write(run, site.id, me.id, ENTITY, { value: mench.entityOf({ handle, cover: iconFor(name).icon || 'far fa-box', name }) }); await interaction(run, site, me, { a: at.list, b: item }); }
+        if (!item) { const handle = await freeHandle(run, name); item = await mench.write(run, site.id, me.id, ENTITY, { value: mench.entityOf({ handle, cover: iconFor(name).icon || picture('PictureOfAThingInInventory'), name }) }); await interaction(run, site, me, { a: at.list, b: item }); }
         for (const x of homes) { const i = x.items.get(item); if (i && (should === null || i.should === should)) continue; await put(run, site, me, x, item, 'should', should); made++; } });
       const [u] = await mench.entities(q, { id: item }, `handle, name, coalesce(cover, '') AS cover`);
       return { ok: true, item: u.handle, name: u.name, cover: u.cover, fresh: !had, homes: made };

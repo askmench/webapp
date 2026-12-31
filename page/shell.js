@@ -34,18 +34,12 @@
       if (moved) { if (TAB_OF[view]) asks.delete('tab'); goes(view); }
       return [inApps ? 'apps' : view, on.join('/')];
     }
-    if (spelled === '/doc') { history.replaceState(null, '', appOn('doc', second) + location.search + location.hash); return route(); }      // Documents' old address still leads to it
     // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
     // has nothing to open, so it is Marketplace asking which intent.
-    if (spelled === '/notifications') { history.replaceState(null, '', urlOf(asks.get('tab') ? 'atwork' : 'messages')); return route(); }      // what others did stands in the conversation with each of them, and what is at work in an app of its own
-    if (spelled === '/apps') { history.replaceState(null, '', appOn('apps', behind.filter(Boolean)) + location.search + location.hash); return route(); }      // Marketplace was called Apps: whatever was opened there still opens
-    if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', appOn('spaces', second) + location.search + location.hash); return route(); }      // the addresses Spaces had before still lead to it
-    if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { const own = ME ? '@' + ME.handle : ''; history.replaceState(null, '', appOn('context', own)); return ['context', own]; }      // what those showed is on each entity's own Context
-    if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings' old address still leads to it
     if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['intent', second]; appsOpen = 'Post'; return ['apps', '']; }
     if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['entity', second.replace(/^@/, '')] : ME ? ['entity', ME.handle] : ['login', ''];
-    return ['intent', first];
+    return ['intent', first];      // or an address an app had before: Mench knows every name of it, and views.intent goes on to where it is now (hadAddress, apps/6287.js)
   }
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry is an entity on Mench, or an intent, and is named, drawn and addressed by it (menuDraw, below)
@@ -187,10 +181,11 @@
   const fold2At = kind => kind + (railWide() ? '.wide' : '.slim');
   // The second menu's width: dragged by its edge, or moved with the arrow keys there, and kept on the member's profile
   // (@SecondMenuWidth), one width for each app.
-  const SIDE_DEFAULT = { tasks: 241, messages: 365 };      // the same two as in web/styles.css (--side-w)
-  const sideKept = kind => ((ME && ME.kept && ME.kept.widths) || {})[kind], sideWidth = kind => sideKept(kind) || SIDE_DEFAULT[kind];
+  // Until a member drags it, it is as wide as Mench says, which the sheet holds (--in-tasks, --in-messages: apps/3898679.sizes.js)
+  const sideSaid = kind => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--in-' + kind), 10) || 240;
+  const sideKept = kind => ((ME && ME.kept && ME.kept.widths) || {})[kind], sideWidth = kind => sideKept(kind) || sideSaid(kind);
   // whether the page keeps 480px beside it. Until a member sets a width, Messages' list gives way down to 240px (web/styles.css)
-  const sideFits = kind => $('main').clientWidth - (sideKept(kind) || Math.min(SIDE_DEFAULT[kind], 241)) >= 480;
+  const sideFits = kind => $('main').clientWidth - (sideKept(kind) || (kind === 'messages' ? Math.min(sideSaid(kind), 241) : sideSaid(kind))) >= 480;
   const fold2 = kind => foldKept(fold2At(kind)) ?? (railWide() && !sideFits(kind));
   const sideStyle = kind => sideKept(kind) ? ' style="--side-w:' + sideKept(kind) + 'px"' : '';
   const sideGrip = kind => '<div class="sgrip" data-sgrip="' + kind + '" role="separator" aria-orientation="vertical" tabindex="0" aria-label="' + Hx('SayDragOrUseTheArrowKeys1kil', "{}: drag, or use the arrow keys", (esc((word('SecondMenuWidth') || {}).name || Tx('SayWidthOfThisList', "Width of this list")))) + '" aria-valuemin="160" aria-valuemax="560" aria-valuenow="' + sideWidth(kind) + '"></div>';
@@ -231,6 +226,7 @@
     const a = document.createElement('a'); a.className = 'skip'; a.href = '#main'; a.textContent = Tx('SaySkipToThePage', "Skip to the page"); document.body.prepend(a);
     a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); $('main').tabIndex = -1; $('main').focus({ preventScroll: true }); });
   }
+  const keySaid = born => { const k = (LEGEND.keys || []).filter(x => x.born === born).flatMap(x => x.keys).find(x => x.length === 1); return k ? ' (' + k.toUpperCase() + ')' : ''; };      // the key that opens an app, behind its name
   function menuDraw(name) {
     skipLink();
     /* The left menu is Mench's: every entry of it, and every button around it, is an entity placed in a list there (apps/3904759.js), so its entries, their order,
@@ -302,14 +298,14 @@
     $('intentbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : '';
     $('intentbtn').href = ME ? '#' : big ? big.href : urlOf('login'); $('intentbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('intentbtn').setAttribute('aria-label', bigName);
-    $('intentbtn').title = ME ? bigName + ' (N)' : '';      // the key that does the same
+    $('intentbtn').title = ME && big ? bigName + keySaid(big.born) : '';      // with the key that does the same
     $('intentbtn').hidden = (!ME && name === 'login') || !big;
     document.body.classList.toggle('bare', (['login', 'join', 'earn', 'guestlist'].includes(name) && !ME) || (name === 'gueststay' && (/^#S/.test(location.hash) || ['preview', 'back'].some(k => new URLSearchParams(location.search).has(k)))));      // the sign-in page stands alone, and so do the pages a space has for visitors and the page of a stay as its guest sees it: no menu, no tabs
     let ub = $('memberbtn');                                   // the second button: a new entity, in a window
     // The New Entity button is every signed-in member's. An app Mench places under a superpower is its holders' alone.
     const second = button('admin'), makes = !!ME && !!second && opensTo(second);
     if (makes && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'memberbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newentity', ''); $('intentbtn').after(ub); }
-    if (ub) { ub.hidden = !makes; if (second) { ub.innerHTML = coverIcon(second.cover, 'user') + '<span>' + esc(second.name) + '</span>'; ub.setAttribute('aria-label', second.name); ub.title = second.name + ' (U)'; } }          // on the sign-in page itself the button would lead nowhere new
+    if (ub) { ub.hidden = !makes; if (second) { ub.innerHTML = coverIcon(second.cover, 'user') + '<span>' + esc(second.name) + '</span>'; ub.setAttribute('aria-label', second.name); ub.title = second.name + keySaid(second.born); } }          // on the sign-in page itself the button would lead nowhere new
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = siteLogo('b') + '<span>' + esc(SITE.name) + '</span>';
       el.classList.toggle('long', String(SITE.name).length > (el.id === 'brand' ? 9 : 11));      // in the menu, a name of ten letters is set smaller too, so it stays on one line (Atlas Camp)

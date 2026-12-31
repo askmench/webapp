@@ -1,6 +1,6 @@
   /* Who to Follow: the entities a member does not follow yet, best first. A few of them stand at the foot of the left menu
      (page/menufoot.js); this is its page. */
-  async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.entities; sug.shown = 6; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
+  async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.entities; sug.shown = sug.lines = r.shown; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
   /* The page of the app: the same people by rating, best first. Fifty to begin with; fifty more each time the reader nears
      the end, to 250. A follow keeps its row, now followed, so the list does not jump under the reader. */
   const sugp = { list: [], more: false, busy: false, done: new Set(), turn: 0 };
@@ -35,7 +35,7 @@
     const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', entity: handle, on: true }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
     if (b.hasAttribute('data-spage')) { sugp.done.add(handle); sugPageDraw(); sugLoad(); }
-    else { sug.done.add(handle); sug.shown = Math.min(12, sug.all.length, sug.shown + 1); sugDraw(); }
+    else { sug.done.add(handle); sug.shown = Math.min(2 * sug.lines, sug.all.length, sug.shown + 1); sugDraw(); }
     if (b.hasAttribute('data-ai')) late('aiOpen', handle, true);
     else if (route()[0] === 'entity') render();
   }, true);

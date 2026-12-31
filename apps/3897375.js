@@ -42,7 +42,7 @@
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits, and the people
 // it is given to read them (named ;@ there: +@ would give them the comment as work).
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const { may: may$ } = require('../rights');
 const often = require('../often');
 const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, INCLUDES_ALL: ALL_OF, GRANT, LISTED_INTENT: LISTED } = ID;
@@ -344,7 +344,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function writeStretch(run, site, me, k, task, start, end) {
     const add = async (type, c) => await mench.write(run, site.id, me.id, type, { entity_in: c.entity_in, entity_out: c.entity_out, intent_in: c.intent_in, value: c.value });
     const handle = await freeHandle(run, 'Time ' + task.hashtag);
-    const id = await add(ENTITY, { value: '@' + handle + '\nfar fa-stopwatch\n' + Sx('SayTimeOn6qlt', "Time on #{}", task.hashtag) });
+    const id = await add(ENTITY, { value: '@' + handle + '\n' + picture('PictureOfTimeOnATask') + '\n' + Sx('SayTimeOn6qlt', "Time on #{}", task.hashtag) });
     let interactions = 4;
     await add(INCLUDE, { entity_in: k.time.list, entity_out: id });
     await add(INCLUDE, { entity_in: k.time.from, entity_out: id, value: start });
