@@ -39,6 +39,9 @@ const ASK = {
   // by type: every interaction, those of the last seven days, how much their values hold, and how many links of it stand
   types: `SELECT x.id, ${HEAD}, x.interactions, x.week, x.bytes, coalesce(l.n, 0) AS stand FROM (SELECT entity_type AS id, count(*) AS interactions, count(*) FILTER (WHERE time > now() - interval '7 days') AS week, sum(octet_length(value)) AS bytes FROM mench.interactions GROUP BY 1) x
       LEFT JOIN (SELECT entity_type AS type, count(*) AS n FROM mench.active_links GROUP BY 1) l ON l.type = x.id ORDER BY 3 DESC LIMIT 60`,
+  // which of the four places the links of each type fill: up, down, left, right
+  ends: `SELECT x.id, ${HEAD}, x.ends, x.n FROM (SELECT entity_type AS id, concat_ws(' ', CASE WHEN entity_in IS NOT NULL THEN 'entity_in' END, CASE WHEN entity_out IS NOT NULL THEN 'entity_out' END, CASE WHEN intent_in IS NOT NULL THEN 'intent_in' END, CASE WHEN intent_out IS NOT NULL THEN 'intent_out' END) AS ends, count(*) AS n
+      FROM mench.active_links GROUP BY 1, 2) x ORDER BY 1, 4 DESC`,
   apps: `SELECT x.id, ${HEAD}, x.interactions, x.week, x.bytes FROM (SELECT entity_app AS id, count(*) AS interactions, count(*) FILTER (WHERE time > now() - interval '7 days') AS week, sum(octet_length(value)) AS bytes FROM mench.interactions GROUP BY 1) x ORDER BY 4 DESC LIMIT 40`,
   creators: `SELECT count(*) AS creators, max(n) AS most FROM (SELECT entity_creator AS creator, count(*) AS n FROM mench.interactions GROUP BY 1) x`,
   // what stands under the most entities: a kind (the entities placed under it) and a field (the entities that hold a value of it)
