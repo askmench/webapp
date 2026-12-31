@@ -1189,19 +1189,23 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // The two things publishing asks of a task whenever an intent is changed by anyone, from anywhere (pub.editWith):
   // who else may change the intent, and what a change of it may not do.
-  //   A task's intent is changed by its creator and by whoever runs its space, and by nobody it is only given to, however it names them (rightsOf). `any`: of an intent that is no task, whether
-  //   it names the member as its admin (_@): whoever runs an intent changes what its fields say (apps/4592.js).
-  async function adminOf(run, me, intent, any = false) {
+  //   A task's intent is changed by its creator and by whoever runs its space, and by nobody it is only given to, however it names them (rightsOf). `named`: any other is changed by whoever it names as its admin
+  //   (_@) too, its words as well as what its fields say (apps/4592.js). But no loop: it does what it says with the rights of whoever wrote it.
+  async function adminOf(run, me, intent, named = false) {
     if (!me || !intent) return false;
     const k = await ids();
     if (!k) return false;
-    if ((await mench.links(run, { intent_in: intent.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) return (await standing(run, me, intent, k)).may.edit;
-    return any && (await mench.links(run, { intent_in: intent.id, entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_type = :include AND g.entity_in = ANY(:x::bigint[]) AND g.entity_out = :creator AND g.intent_in IS NULL AND g.intent_out IS NULL)', given: { include: INCLUDE, x: await members(), creator: intent.creator } }, '1', '', 1)).length > 0;
+    const { loops } = await idsOf(q, ['loops']), is = (await mench.links(run, { intent_in: intent.id, entity_in: [k.todo, loops].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in')).map(l => N(l.entity_in));
+    if (is.includes(k.todo)) return (await standing(run, me, intent, k)).may.edit;
+    return named && !is.length && (await mench.links(run, { intent_in: intent.id, entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_type = :include AND g.entity_in = ANY(:x::bigint[]) AND g.entity_out = :creator AND g.intent_in IS NULL AND g.intent_out IS NULL)', given: { include: INCLUDE, x: await members(), creator: intent.creator } }, '1', '', 1)).length > 0;
   }
-  //   And whoever changes it, who the task is given to stays as it is unless its creator makes the change, or whoever runs its space (or it was given to nobody).
+  //   And whoever changes it, who the task is given to stays as it is unless its creator makes the change, or whoever runs its space (or it was given to nobody). And nobody but its writer makes it act in the
+  //   writer's name: what makes an intent do that stands under @OnlyItsWriterAdds (a loop runs with the rights of whoever wrote it, a skill is in force by them).
   async function guardEdit(run, { me, intent, before, want }) {
     if (may$(me, 'MayChangeIntents') || N(intent.creator) === me.id) return;                 // whoever may change any intent (and an import, which writes as one) changes a task as any
-    const todo = (await idsOf(q, ['todo'])).todo;
+    const { todo, loops, onlyitswriteradds: own } = await idsOf(q, ['todo', 'loops', 'OnlyItsWriterAdds']), had = new Set(before.map(l => N(l.entity_in))), anew = [...new Set(want.map(l => N(l.entity_in)).filter(id => id && !had.has(id)))];
+    const [acts] = anew.length ? await mench.entities(run, { id: anew, if: '(u.id = :loops OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = :own AND l.entity_out = u.id AND l.entity_type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL))', given: { loops: N(loops) || 0, own: N(own) || 0, include: INCLUDE } }, 'u.handle', 'u.id', 1) : [];
+    if (acts) throw new Say(Sx('SayOnlyWhoeverWroteThisIntentOrAnAdministratorA5qrf', "Only whoever wrote this {intent}, or {an administrator}, adds @{} to it: it would act in their name", acts.handle));
     if (!todo || !before.some(l => N(l.entity_in) === todo)) return;      // not a task before this change: nothing more is read for it
     const { runs } = spaces.stand(spaces.held(), me.id); if (before.some(l => l.entity_in && (runs.has(N(l.entity_in)) || (N(l.entity_in) === me.id && given.runs(l))))) return;      // who runs its space gives its tasks, and so do its administrators
     const k = await ids();
@@ -1221,7 +1225,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const had = task && intent && given.now.line < Infinity ? await mench.links(run, { with: { u: 'entity_in' }, intent_in: intent, entity_type: given.RUNS, entity_out: mench.NONE, intent_out: mench.NONE, if: given.WORKS('l') }, 'u.id, u.handle') : [];
     return given.own(text, { handle: u.handle, id: N(u.id), task, fresh, had, mark: GIVE() });
   }
-  if (pub.editWith) pub.editWith({ editors: adminOf, guard: guardEdit, own: ownWords });
+  if (pub.editWith) pub.editWith({ editors: (run, me, intent) => adminOf(run, me, intent, true), guard: guardEdit, own: ownWords });
 
   // What a task waited for has happened (apps/7763693.js: a domain went live; apps/7691979.checkout.js: a cleaning nobody needs any more): said in a
   // comment, and its state set, by whoever saw it happen. For the server's own code alone: no request reaches it, so who may

@@ -1009,14 +1009,14 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const within = embeds ? await inside.of(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id))), embeds, marked, deep) : new Map();
   const isOf = await kindReader(), bareWords = await leftmenu.viewlessWords(q);
   // the lines that give a field its value, each told as what it is, and which of these intents their reader may change those of, where they stand (apps/4592.js)
-  const F = await fields.known(), edits = await fields.theirs(asker, rows, textOf, limited);
+  const F = await fields.known(), ran = await fields.run(asker, rows, textOf), edits = await fields.theirs(asker, rows, textOf, limited, ran);
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
     const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
     const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {}, may$ = edits.has(String(r.id)), holds = new Map([...fieldLines.told(F, textOf(r), may$)].map(([id, says]) => ['@' + (names.un.get(id) || {}).handle, ':' + says]));
     return { id: Number(r.id), hashtag: r.hashtag, title, text, is: isOf(textOf(r), names),
-      known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] || holds.get(k) : titled.get(k); return says ? k + ' ' + says : k; }), edits: may$ || undefined,      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, after a field what it holds, and after a code what its intent says first
+      known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] || holds.get(k) : titled.get(k); return says ? k + ' ' + says : k; }), edits: may$ || undefined, runs: ran.has(String(r.id)) || undefined,      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, after a field what it holds, and after a code what its intent says first
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
       counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: reposted.get(String(r.id)) || 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), asked: asks.get(Number(r.id)), found: founds.get(Number(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
@@ -1161,7 +1161,7 @@ const api = {
   async source(site, tag, me) {
     if (!me) return null;
     const [p] = await mench.intents(q, { named: tag }, 'id, hashtag, body, entity_creator AS creator');
-    if (!p || (Number(p.creator) !== me.id && !rights.may(me, 'MayChangeIntents') && !(await tasks.adminOf(me, p)))) return null;      // its author, whoever may change any, or (a task) whoever runs its space
+    if (!p || (Number(p.creator) !== me.id && !rights.may(me, 'MayChangeIntents') && !(await tasks.runs(me, p)))) return null;      // its author, whoever may change any, whoever it names as its admin (_@), or (a task) whoever runs its space
     const text = await bodyFor(p, me);
     if (text === null) return null;                                                // limited, and not this reader's to open: whoever may change any intent changes no limited one that is not theirs
     return { id: Number(p.id), hashtag: p.hashtag, text: named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, '') };
@@ -2319,7 +2319,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 const linkValues = require('./apps/7686812')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 // The fields of an intent (apps/4592.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
-const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, limited: async id => (await limitedOf([id])).has(String(id)), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
+const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, limited: async id => (await limitedOf([id])).has(String(id)), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
   write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
   again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./apps/7688806')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, REMOVAL: pub.REMOVAL,

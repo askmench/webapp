@@ -45,11 +45,11 @@ const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
-    // whose doing it is where Claude writes on Mench for a member, in that member's own browser (apps/6287.layer.js)
-    { handle: 'AppsThatActForAMember', name: '{Apps} That Act for {a Member}', cover: 'far fa-hand-holding-hand', named: 'apps', under: [['AppsMenus', 25]], bio: 'What {an app} listed here does on {Mench} for whoever asked it to, in that person\'s own browser, is written as that person, and names this {app}, whichever page or window of the {site} it went through.' }
+    // what whoever an intent names as its admin does not make of it (apps/3897375.js, guardEdit)
+    { handle: 'OnlyItsWriterAdds', name: 'Only Its Writer Adds', cover: 'far fa-pen-slash', under: [['IntentsMenus', 6]], bio: 'What {an entity} listed here makes of {an intent} acts in the name of whoever wrote it, or by their word. Whoever {an intent} names as its admin with _@ changes its words, but only its writer and {an administrator} add one of these to it.' }
   ],
   /** @type {any[][]} */ links: [...law.links,
-    ['apps', 'ClaudeCode'], ['AppsThatActForAMember', 'ClaudeCode', 1]
+    ['OnlyItsWriterAdds', 'Loops', 1], ['OnlyItsWriterAdds', 'Skill', 2], ['OnlyItsWriterAdds', 'Skills', 3], ['OnlyItsWriterAdds', 'AppPage', 4], ['OnlyItsWriterAdds', 'ConnectorSpeaksTo', 5]
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
@@ -61,8 +61,7 @@ module.exports = {
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
     { handle: 'GIPHY', was: 'A library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New window there, and what a member picks is shown in the intent. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.', now: 'A library of GIFs: moving pictures of a few seconds, each with an address of its own.' },
-    { handle: 'ClaudeCode', was: 'It works on your own plan at Claude.', now: 'It works on your own plan at Claude. What Claude does for you on {Mench} in your own browser is written as you, and names this {app}.' },
-    { intent: 'ConnectAnAIAgent', was: 'The steps for each agent are in the replies to this {intent}, and on Context Server, which says by itself when one works.', now: 'An agent such as Claude Code can also work here in your own browser. What it writes there is yours, and the history names that agent as the app it was done through.\nThe steps for each agent are in the replies to this {intent}, and on Context Server, which says by itself when one works.' },
+    { handle: 3453361, was: 'to let them read and manage it, whatever its limits.', now: 'to let them read it, change its words and manage it, whatever its limits.' },
 ...law.changes,
     // a rename changes the one that is renamed and nothing else (apps/31912.refnames.js)
     { handle: 'NamedAfter', was: 'Whoever renames the one it comes from is shown each of them in the new words, and changes them together.', now: 'It says where a name comes from, and changes nothing: each of them is renamed by itself.' },

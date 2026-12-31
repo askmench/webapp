@@ -28,6 +28,18 @@ test('the port opens once what everybody asks for is in memory, and in the end w
   assert.strictEqual((server.match(/\.listen\(/g) || []).length, 2, 'the door of its own, and the port'); assert.ok(/inner\.listen\(0, '127\.0\.0\.1'/.test(server), 'nobody else reaches the first one');
   assert.ok(/setTimeout\(openDoors, DOORS_BY\); start\(\)\.finally\(openDoors\);/.test(server)); assert.ok(server.indexOf('await warmUp()') > server.indexOf('state.whole = Date.now()'));
 });
+test('no other name hides a function where that function is called (31 December 2026: for three minutes nothing could be written on the site)', () => {
+  const acorn = require('acorn'), isFn = n => !!n && /^(Function|Arrow|Class)/.test(n.type), names = p => (!p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(x => names(x.value || x.argument)) : p.type === 'ArrayPattern' ? p.elements.flatMap(names) : names(p.left || p.argument));
+  // what the lines of a block declare: 'fn' a function, 'is' something that is no function as it is written, '' what cannot be told from here (a parameter, a part of something)
+  const says = body => { const s = new Map(); for (const n of body) { if (/^(Function|Class)Declaration$/.test(n.type)) s.set(n.id.name, 'fn'); if (n.type === 'VariableDeclaration') for (const d of n.declarations) for (const x of names(d.id)) s.set(x, d.id.type !== 'Identifier' ? '' : isFn(d.init) ? 'fn' : 'is'); } return s; };
+  const hidden = (file, text) => { const wrong = []; (function walk(n, around) {
+    if (Array.isArray(n)) return n.forEach(x => walk(x, around)); if (!n || typeof n !== 'object') return; let at = around;
+    if (n.type === 'Program' || n.type === 'BlockStatement') at = [...at, says(n.body)]; else if (isFn(n) && n.params) at = [...at, new Map(n.params.flatMap(names).map(x => [x, '']))]; else if (/^For/.test(n.type)) at = [...at, says([n.init, n.left].filter(Boolean))];
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier') { const i = at.findLastIndex(s => s.has(n.callee.name)); if (i > 0 && at[i].get(n.callee.name) === 'is' && at.slice(0, i).some(s => s.get(n.callee.name) === 'fn')) wrong.push(file + ':' + n.loc.start.line + ' calls ' + n.callee.name); }
+    for (const k in n) if (k !== 'loc') walk(n[k], at); })(acorn.parse(text, { ecmaVersion: 'latest', locations: true, allowHashBang: true }), []); return wrong; };
+  assert.deepStrictEqual(hidden('x', 'function go() {} function f(a) { const go = a ? 1 : 2; { go(); } } function g() { go(); }'), ['x:1 calls go']);
+  assert.deepStrictEqual(files.flatMap(f => hidden(f, fs.readFileSync(path.join(__dirname, f), 'utf8'))), []);
+});
 test('it starts: every line of it runs, and nothing is asked for a line before it is there', () => {
   const env = { ...process.env, MENCH_DEV: '1', PORT: '0' }; delete env.DATABASE_URL;      // (with no database it opens its port at once. What is handed to an app before it exists stops the start of the site, and no other test runs these lines)
   const { stdout, stderr } = require('child_process').spawnSync(process.execPath, ['-e', "process.argv[1] = 'server.js'; const log = console.log; console.log = (...a) => { log(...a); if (/is listening/.test(a[0])) process.exit(0); }; require('./server.js')"], { cwd: __dirname, env, timeout: 60000, encoding: 'utf8' });

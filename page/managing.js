@@ -15,9 +15,9 @@
     : does === 'massEditor' ? MANY.some(given) && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
     does === 'editEntity' ? !!c.entity && (given('MayChangeEntities') || !!c.own || !!c.runs || !!c.made) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run; `made`: they made it, which the server checks again
-    : does === 'duplicate' ? (c.intent ? given('MayChangeIntents') || !!c.mine : !!c.entity && given('MayPlaceEntities'))        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may place one where the other stands
+    : does === 'duplicate' ? (c.intent ? given('MayChangeIntents') || !!c.mine || !!c.runs : !!c.entity && given('MayPlaceEntities'))        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may place one where the other stands
     : does === 'removeEntity' ? !!c.entity && !c.own && (given('MayRemoveEntities') || !!c.made)      // whoever was given it; or whoever made it (a photo they sent), which the server checks again
-    : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (given(does === 'removeIntent' ? 'MayRemoveIntents' : 'MayChangeIntents') || !!c.mine)
+    : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (given(does === 'removeIntent' ? 'MayRemoveIntents' : 'MayChangeIntents') || !!c.mine || (does === 'editIntent' && !!c.runs))      // (runs: it names its reader as its admin, or is a task of a space they run)
     : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') || !!c.ours : given('MayRemoveIntents') && !!c.view)      // (ours: between two entities that are theirs)
     : does === 'history' ? given('MayReadHistory') && (!!c.link || !!c.intent || !!c.entity)
     : does === 'loginAs' ? !!c.entity && !c.own && given('MayLogInAs') && !ME.viaKey           // Login As: on another entity (the server asks again)

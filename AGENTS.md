@@ -142,7 +142,7 @@ Name a scratch database in `MENCH_TEST_PG` for `npm test`: about fifty tests wri
 
 GitHub runs the same tests on every push to `main` and every pull request (`.github/workflows/tests.yml`), and then changes ten things on a new Mench to see that the site follows
 (`proof.yml`). **What fails there is mailed to the owner, and again with every push after it, whoever made that.** So whoever pushed waits for both, and mends what failed before anything
-else. Who changes how a page is told of Mench (`told` in `pageparts.js`, `tell` in `page/start.js`) runs that second check before the push: `node tools/proof.js`, on a copy of their own.
+else. Who changes how a page is told of Mench (`told` in `pageparts.js`, `tell` in `page/start.js`), or what every request goes through (`answer` in `server.js`), runs that second check before the push: `node tools/proof.js`, on a copy of their own.
 
 To look at the site, give it a PostgreSQL database of your own with the `mench` schema (`db/schema.sql`, or a fork made
 by the Fork app) and start it with `MENCH_DEV=1 DATABASE_URL=… npm start`. Never point a development server at the

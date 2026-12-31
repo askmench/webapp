@@ -20,7 +20,7 @@
      one <handle> <name>  a choice, and the setting it answers      } said to whoever may change the intent, and to nobody else: to everybody else they
      on                   a switch                                  } are the references they are
 
-   Who changes one: whoever the Editor lets change the intent (`source` hands its words to nobody else), and whoever the intent itself names as its admin, with _@ (`runs`). A task is
+   Who changes one: whoever the Editor lets change the intent (`source` hands its words to nobody else), whom the intent itself names as its admin with _@ among them (`runs`). A task is
    changed by its creator and by whoever runs its space, however it names the people it is given to (apps/3897375.js). The words are read, the one line is written anew, and the whole goes through the one way every intent is written (`write`), so whatever holds for an edit holds here. It touches the link
    of that line and no other (`only`, publish.js): an old intent whose words and links differ keeps both as they are. What a connection keeps is not changed here: the next reading of its app would put it back. Nor is what an AI model answered: what it took stands in
    it, and a member's total is the sum of that.
@@ -83,11 +83,11 @@ function told(F, body, edits = false) {
 const without = (rows, at) => [...rows.slice(0, at), ...rows.slice(at + 1)].join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
 
 /** @param {{ q: Mench.Query, pub: any, made: (what: string, make: () => Promise<any>) => Promise<any>, idsOf: (q: Mench.Query, handles: string[]) => Promise<Record<string, number>>, source: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>,
-      read: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>, write: (site: any, me: any, body: { text: string, edit: string }, how: { settled: boolean, only: any, first?: (run: Mench.Query) => Promise<string> }) => Promise<any>, again: (id: number) => Promise<any>,
+      write: (site: any, me: any, body: { text: string, edit: string }, how: { only: any, first?: (run: Mench.Query) => Promise<string> }) => Promise<any>, again: (id: number) => Promise<any>,
       runs: (me: any, intent: any) => Promise<boolean>, leads: (me: any, ids: number[]) => boolean, limited?: (id: number) => Promise<boolean>, opened: (rows: any[], me: any) => Promise<Set<string>>, models: () => Promise<Set<number>> }} x
-      source, read: the words of an intent, for whoever may edit it and for whoever may read it; write: an edit, `settled` where who may make it was settled here, `only` the entities its line speaks of; again: how the intent stands now, for its reader;
+      source: the words of an intent, for whoever may edit it; write: an edit, `only` the entities its line speaks of; again: how the intent stands now, for its reader;
       runs: whether somebody runs an intent: one that names them as its admin, or a task of a space they run; leads: whether they run one of these entities; limited: whether an intent is open to some alone; opened: which of these limited intents a member reads by their own right; models: the AI models, by their numbers */
-module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads, limited = async () => false, opened, models }) => {
+module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limited = async () => false, opened, models }) => {
   const { Say, Refuse } = pub, PLACED = [INCLUDE, PIN];
   /** @returns {Promise<Fields>} */
   const known = () => made('the fields of an intent', async () => {
@@ -105,17 +105,23 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
     return { of, names, print: at.pmsrecordprint || 0, loops: at.loops || 0, todo: at.todo || 0 };
   });
 
-  /** Which of these intents their reader may change the fields of: what the Editor lets them change, what names them as its admin and the tasks of a space they run, but for what a connection keeps and what an AI model answered
-      @param {any} me @param {{ id: any, creator: any }[]} rows @param {(row: any) => any} words the words of one, as this reader is given them @param {Set<string>} limited @returns {Promise<Set<string>>} */
-  async function theirs(me, rows, words, limited) {
-    const out = new Set(), names = (/** @type {any} */ body, /** @type {string} */ mark, /** @type {number} */ id) => new RegExp(mark + '@' + id + '(?!\\d)').test(body); if (!me || me.viaKey || !rows.length) return out;
-    const F = await known(), ais = await models(), has = rows.filter(r => !ais.has(N(r.creator)) && told(F, words(r), true).size && !(F.print && new RegExp('@' + F.print + '(?!\\d)').test(words(r)))), any = may(me, 'MayChangeIntents'), others = has.filter(r => N(r.creator) !== me.id);
-    for (const r of has) if (N(r.creator) === me.id) out.add(String(r.id));
+  const names = (/** @type {any} */ body, /** @type {string} */ mark, /** @type {number} */ id) => new RegExp(mark + '@' + id + '(?!\\d)').test(body);
+  /** Which of these intents, that others wrote, their reader runs, and so may change the words of: what names them as its admin and the tasks of a space they run
+      @param {any} me @param {{ id: any, creator: any }[]} rows @param {(row: any) => any} words the words of one, as this reader is given them @returns {Promise<Set<string>>} */
+  async function run(me, rows, words) {
+    const out = new Set(); if (!me || me.viaKey || !rows.length) return out; const { todo } = await known();
+    await Promise.all(rows.filter(r => N(r.creator) !== me.id && (names(words(r), '_', me.id) || !!todo && names(words(r), '', todo) && leads(me, [...String(words(r)).matchAll(/@(\d+)/g)].map(m => N(m[1])))))
+      .map(async r => { if (await runs(me, r).catch(() => false)) out.add(String(r.id)); }));
+    return out;
+  }
+  /** Which of these intents their reader may change the fields of: what the Editor lets them change, but for what a connection keeps and what an AI model answered
+      @param {any} me @param {{ id: any, creator: any }[]} rows @param {(row: any) => any} words the words of one, as this reader is given them @param {Set<string>} limited @param {Set<string> | null} [ran] what they run of these (`run`), where it was asked already @returns {Promise<Set<string>>} */
+  async function theirs(me, rows, words, limited, ran = null) {
+    const out = new Set(); if (!me || me.viaKey || !rows.length) return out; ran = ran || await run(me, rows, words);
+    const F = await known(), ais = await models(), has = rows.filter(r => !ais.has(N(r.creator)) && told(F, words(r), true).size && !(F.print && names(words(r), '', F.print))), any = may(me, 'MayChangeIntents'), others = has.filter(r => N(r.creator) !== me.id);
+    for (const r of has) if (N(r.creator) === me.id || ran.has(String(r.id))) out.add(String(r.id));
     const own = any && others.some(r => limited.has(String(r.id))) ? await opened(others.filter(r => limited.has(String(r.id))), me) : new Set();
-    await Promise.all(others.map(async r => {
-      const loop = !!F.loops && new RegExp('@' + F.loops + '(?!\\d)').test(words(r));      // (a loop does what it says with the rights of whoever wrote it)
-      if (any && (mayAll(me) || !loop) && (!limited.has(String(r.id)) || own.has(String(r.id))) || !loop && (names(words(r), '_', me.id) || F.todo && names(words(r), '', F.todo) && leads(me, [...String(words(r)).matchAll(/@(\d+)/g)].map(m => N(m[1])))) && await runs(me, r).catch(() => false)) out.add(String(r.id));
-    }));
+    for (const r of any ? others : []) if ((mayAll(me) || !F.loops || !names(words(r), '', F.loops)) && (!limited.has(String(r.id)) || own.has(String(r.id)))) out.add(String(r.id));      // (a loop does what it says with the rights of whoever wrote it)
     return out;
   }
 
@@ -126,15 +132,9 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
     return list.length ? { ok: true, handle: s.handle, name: s.name, options: list.map(o => ({ handle: o.handle, name: o.name, cover: o.cover, says: (F.of.get(o.id) || {}).code })) } : null;
   }
 
-  // The words of an intent the Editor does not give this member, and which names them as its admin; of a loop, nobody but its writer
-  async function ran(/** @type {any} */ site, /** @type {string} */ tag, /** @type {any} */ me, /** @type {Fields} */ F) {
-    const s = await read(site, tag, me), [p] = s ? await mench.intents(q, { id: s.id }, 'id, entity_creator AS creator') : []; if (!s || !p || !(await runs(me, p))) return null;
-    return F.loops && (await mench.links(q, { intent_in: s.id, entity_in: F.loops }, '1', '', 1)).length ? null : { ...s, creator: N(p.creator) };
-  }
-
-  // The words of an intent, for whoever may change its lines: whom the Editor gives them, and whom it names as its admin; never what an AI model answered
-  async function words(/** @type {any} */ site, /** @type {string} */ tag, /** @type {any} */ me, /** @type {Fields} */ F) {
-    /** @type {any} */ const s = /^[A-Za-z0-9]{1,55}$/.test(tag) ? await source(site, tag, me) || await ran(site, tag, me, F) : null;
+  // The words of an intent, for whoever may change its lines: whom the Editor gives them; never what an AI model answered
+  async function words(/** @type {any} */ site, /** @type {string} */ tag, /** @type {any} */ me) {
+    const s = /^[A-Za-z0-9]{1,55}$/.test(tag) ? await source(site, tag, me) : null;
     if (!s || (await models()).has(N((await mench.intents(q, { id: s.id }, 'entity_creator AS creator'))[0].creator))) throw new Refuse(Sx('SayNotYoursToChange', "Not yours to change"));
     return s;
   }
@@ -153,11 +153,11 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
       @param {any} site @param {any} me @param {string} tag @param {any} line */
   async function add(site, me, tag, line) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const F = await known(), s = await words(site, String(tag ?? '').replace(/^#/, ''), me, F); if (await kept(s.id, F)) throw KEPT();
+    const F = await known(), s = await words(site, String(tag ?? '').replace(/^#/, ''), me); if (await kept(s.id, F)) throw KEPT();
     const f = line.entity ? F.of.get(N(line.entity)) : null, given = clean(line.value), /** @type {{ value?: string, no?: string }} */ got = f ? fits(f, given, line.called || line.name) : { value: given }; if (got.no) throw new Say(got.no);
     const t = await pub.types(q); if (Mench.tokenize(' ' + got.value)[0].segs.some((/** @type {any} */ x) => x.ref && !!t.ref[x.sign] && t.ref[x.sign].has(x.prefix))) throw new Say(Sx('SayAValueHereCannotNameAnEntityOrAnIntentChange3e7t', "A value here cannot name {an entity} or {an intent}: \"{}\". Change that line in the {Editor}", String(got.value).slice(0, 80)));
     const text = (/** @type {string} */ name) => String(s.text).replace(/\r/g, '').replace(/\s+$/, '') + '\n' + line.mark + name + (got.value ? ' ' + got.value : ''), only = { entities: line.entity ? [N(line.entity)] : [], intents: line.intent ? [N(line.intent)] : [], makes: line.makes ? { [line.name.toLowerCase()]: line.makes } : {}, adds: true };
-    const done = await write(site, me, { text: text(line.name), edit: String(s.id) }, { settled: !!s.creator, only, ...(line.first ? { first: async run => { const u = await line.first(run); only.entities.push(N(u.id)); return text(u.handle); } } : {}) });
+    const done = await write(site, me, { text: text(line.name), edit: String(s.id) }, { only, ...(line.first ? { first: async run => { const u = await line.first(run); only.entities.push(N(u.id)); return text(u.handle); } } : {}) });
     return { ...done, id: s.id, hashtag: s.hashtag };
   }
 
@@ -169,7 +169,7 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
       @param {any} site @param {any} me @param {any} body */
   async function change(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const F = await known(), s = await words(site, String(body.intent ?? '').replace(/^#/, ''), me, F);
+    const F = await known(), s = await words(site, String(body.intent ?? '').replace(/^#/, ''), me);
     const entity = async (/** @type {any} */ h) => { const [u] = /^@?[A-Za-z0-9]{1,55}$/.test(String(h ?? '')) ? await mench.entities(q, { named: String(h).replace(/^@/, '') }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; return u ? { id: N(u.id), handle: u.handle, name: u.name, f: F.of.get(N(u.id)) } : null; };
     const u = await entity(body.field), f = u && u.f; if (!u || !f) throw new Say(Sx('SayIsNoFieldWhoseValueCanBeChangedHereOpenTheEd4mva', "@{} is no field whose value can be changed here. Open the {Editor}", String(body.field || '').replace(/^@/, '').slice(0, 55)));
     if (await kept(s.id, F)) throw KEPT();
@@ -199,9 +199,9 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
         rows[at] = line.head + (got.value ? ' ' + got.value : ''); text = rows.join('\n');
       }
     }
-    const done = await write(site, me, { text, edit: String(s.id) }, { settled: !!s.creator, only });
+    const done = await write(site, me, { text, edit: String(s.id) }, { only });
     return { ok: true, interactions: done.interactions || 0, hashtag: s.hashtag, ...(body.gone === true ? { at } : {}), ...(await again(s.id)) };
   }
-  return { known, theirs, options, change, writes, add };
+  return { known, run, theirs, options, change, writes, add };
 };
 Object.assign(module.exports, { KIND, MONEY, units, fits, told, without });
