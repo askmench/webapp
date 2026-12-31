@@ -11,7 +11,7 @@
 // are only tried in part, and the last line says so.
 //
 //   node tools/test.js              all of it
-//   node tools/test.js apps/        only the tests whose path holds these words
+//   node tools/test.js apps/        only the tests whose path holds these words; 'the texts' and 'the types' name the two that are no file
 //   node tools/test.js --list       their names, and nothing run
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
@@ -31,14 +31,14 @@ function tests(dir = ROOT) {
 if (require.main === module) {
   const args = process.argv.slice(2), only = args.filter(a => !a.startsWith('--')), all = tests().filter(f => !only.length || only.some(w => f.includes(w)));
   if (args.includes('--list')) { console.log(all.join('\n')); process.exit(0); }
-  if (!all.length) { console.error('No test is named that way.'); process.exit(1); }
   const began = Date.now(), failed = /** @type {string[]} */ ([]), writes = all.filter(f => fs.readFileSync(path.join(ROOT, f), 'utf8').includes('MENCH_TEST_PG')), rest = all.filter(f => !writes.includes(f));
   // one test, and what it says, whole, once it has ended; of what is no test, only where it failed
   const run = (/** @type {string} */ file, as = [process.execPath, file]) => new Promise(done => { const said = /** @type {Buffer[]} */ ([]), test = as[1] === file, c = spawn(as[0], as.slice(1), { cwd: ROOT }); for (const s of [c.stdout, c.stderr]) s.on('data', d => said.push(d));
     c.on('error', e => said.push(Buffer.from(e.message + '\n')));
     c.on('close', (status, signal) => { if (test || status !== 0) process.stdout.write(Buffer.concat(said)); if (status !== 0) { failed.push(file); console.error('FAILED: ' + file + (signal ? ' (stopped by ' + signal + ')' : ' (ended with ' + status + ')')); } done(0); }); });
   const lane = async (/** @type {string[]} */ list) => { for (let f; (f = list.shift());) await run(f); };
-  const onADatabase = process.env.MENCH_TEST_PG ? 0 : writes.length, more = only.length ? {} : { 'the texts': [process.execPath, 'tools/words.js'], 'the types': [process.platform === 'win32' ? 'npm.cmd' : 'npm', 'run', '-s', 'types'] };
+  const onADatabase = process.env.MENCH_TEST_PG ? 0 : writes.length, more = Object.fromEntries(Object.entries({ 'the texts': [process.execPath, 'tools/words.js'], 'the types': [process.platform === 'win32' ? 'npm.cmd' : 'npm', 'run', '-s', 'types'] }).filter(([name]) => !only.length || only.includes(name)));
+  if (!all.length && !Object.keys(more).length) { console.error('No test is named that way.'); process.exit(1); }
   Promise.all([lane(writes), ...Object.entries(more).map(x => run(...x)), ...Array.from({ length: os.availableParallelism() * 2 }, () => lane(rest))]).then(() => {
     const bad = failed.filter(f => f in more), n = all.length - failed.length + bad.length;
     if (onADatabase) console.log('\nNOT WHOLE: ' + onADatabase + ' of these write on a database too, and had none. Name a scratch one in MENCH_TEST_PG before you push: GitHub does.');

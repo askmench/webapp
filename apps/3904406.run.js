@@ -220,7 +220,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
       const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain'), by = Number(await born.idOf(q, 'Loops').catch(() => 0));
       await inNameOf(loop.creator, dom ? dom.domain : 0, async (site, me) => {
         const o = await codeCheck.settle(site, me, loop, w); if (!o) return;
-        const value = [...o.found, ...o.trouble].join('; ').slice(0, 1500); did.push('#' + loop.hashtag + ': ' + value);
+        const all = [...o.found, ...o.trouble].join('; '), value = all.length > 1500 ? all.slice(0, 1499) + '…' : all; did.push('#' + loop.hashtag + ': ' + value);
         await viewOf(site, by || me.id, me, loop, Math.floor(Date.now() / 60000), { state: o.trouble.length ? 'trouble' : 'found', value });
       });
     }

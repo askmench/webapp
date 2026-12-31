@@ -115,7 +115,7 @@ test('a run asks a model about each part, and puts its changes in a pull request
   const after = t.gh.of('loop/code-202612252200');
   assert.deepStrictEqual(Object.keys(after).filter(path => after[path] !== FILES()[path]), ['a.js', 'tray.js']);
   assert.match(after['a.js'], /under\('LoopStates'\)/);
-  assert.match(t.gh.commits[0].message, /^The states of a loop are read from Mench\n[\s\S]*Co-Authored-By: Claude X 2$/);
+  assert.match(t.gh.commits[0].message, /^The states of a loop are read from Mench\n[\s\S]*Co-Authored-By: Claude X 2 <noreply@mench\.com>$/);
   assert.match(out.found[0], /changed the code, for you to merge: .* https:\/\/github\.com\/askmench\/webapp\/pull\/7$/);
   assert.match(out.found.join(' '), /#part-1[\s\S]*#part-2[\s\S]*for you to decide: whether the names stay/);
   assert.match(out.trouble.join(' '), /a change to another file was left out/);
@@ -175,7 +175,7 @@ test('the changes of each part are a commit of their own, one upon the other, in
   assert.match(t.gh.of('loop/code-202612252200')['a.js'], /under/);
   assert.strictEqual(t.gh.of('loop/code-202612252200')['b.js'], 'module.exports = 2;\n');
   assert.strictEqual(t.gh.pulls.length, 1);
-  assert.match(out.found[0], /The states of a loop are read from Mench; Two, not one/);
+  assert.match(out.found[0], /2 changes of the daily check of the code/); assert.deepStrictEqual([t.gh.pulls[0].title, t.gh.pulls[0].body.split('\n').slice(0, 2)], ['2 changes of the daily check of the code', ['The states of a loop are read from Mench', 'Two, not one']]);
 });
 
 test('a commit GitHub will not take is said, and the others stand', async () => {
@@ -208,7 +208,7 @@ test('nothing goes live before GitHub says that every test passes; then what is 
   assert.strictEqual(await t.settle(), null); assert.ok(!t.gh.sent.some(s => s.method !== 'GET'), 'GitHub has not said yet');
   pull.updated_at = at(6); assert.strictEqual(await t.settle(), null); assert.deepStrictEqual(t.gh.sent.filter(s => s.method === 'PATCH').map(s => s.body.state), ['closed', 'open'], 'no word in five hours: tried once more'); pull.updated_at = at(0);
   t.gh.status = { [hex(3)]: 'success' }; t.gh.left = ['The states of a loop are read from Mench\n\nRun by', 'Two, not one']; t.gh.unfit = true; assert.strictEqual(await t.settle(), null, 'main moved on, and it no longer fits'); assert.deepStrictEqual(t.gone, []);
-  t.gh.unfit = false; const out = await t.settle(), merge = t.gh.sent.find(s => s.method === 'PUT' && s.path.endsWith('/merge')); assert.deepStrictEqual(out, { found: ['went live: The states of a loop are read from Mench; Two, not one https://github.com/askmench/webapp/pull/7'], trouble: [] });
+  t.gh.unfit = false; const out = await t.settle(), merge = t.gh.sent.find(s => s.method === 'PUT' && s.path.endsWith('/merge')); assert.deepStrictEqual(out, { found: ['went live: https://github.com/askmench/webapp/pull/7 The states of a loop are read from Mench; Two, not one'], trouble: [] });
   assert.deepStrictEqual([merge.body.sha, merge.body.merge_method], [hex(3), 'merge']); assert.match(merge.body.commit_message, /Run by the loop #CheckTheCode of @Shervin/); assert.deepStrictEqual(t.wrote, [{ entity_out: 12, intent_out: 100, num: 7, value: hex(500), replaces: 77 }]);
 });
 

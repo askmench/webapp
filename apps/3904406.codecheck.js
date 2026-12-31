@@ -184,7 +184,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
       }
     };
     const branch = BRANCH + new Date(since).toISOString().slice(0, 16).replace(/\D/g, ''), answers = [];
-    const signed = by => ({ signs: Sx('SayRunByTheLoopOfOnMench6irm', "Run by the {loop} #{} of @{} on {Mench}", loop.hashtag, me.handle) + (by ? '\nCo-Authored-By: ' + by : '') });
+    const signed = by => ({ signs: Sx('SayRunByTheLoopOfOnMench6irm', "Run by the {loop} #{} of @{} on {Mench}", loop.hashtag, me.handle) + (by ? '\nCo-Authored-By: ' + by + ' <noreply@' + site.host + '>' : '') });
     // a few parts at a time, and what each changes is committed at once, so a restart loses no more than the parts it cuts short. The first commit makes the branch; one that GitHub will not take leaves the others
     for (let i = 0; i < parts.length; i += READS.once) for (const a of await Promise.all(parts.slice(i, i + READS.once).map(read))) {
       answers.push(a);
@@ -204,7 +204,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     // everything on the branch, what stood there before a restart as well, in one pull request
     const made = (await client.head(full, branch).catch(e => { if (e instanceof PmsError) return ''; throw e; })) ? ((await client.call('GET', rp + '/compare/' + base + '...' + branch)).commits || []).map(c => firstLine(c.commit && c.commit.message)) : [];
     if (made.length) {
-      const title = made.join('; ').slice(0, 120), body = [...made, ...left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x))].join('\n');
+      const title = made.length === 1 ? made[0].slice(0, 120) : Sx('SayChangesOfTheDailyCheckOfTheCode67gt', "{} changes of the daily check of the code", made.length), body = [...made, ...left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x))].join('\n');
       const request = does('open_pull_request'), asked = await request.plan(client, { repository: full, from: branch, into: base, title, says: body }, signed()), out = await request.run(client, asked.with), pull = N(String(out.address || '').split('/').pop());
       if (alone && way && pull) await mench.write(q, site.id, me.id, LISTED, { entity_out: way, intent_out: loop.intent, num: pull });
       found.push(alone ? Sx('SayChangedTheCodeWhatPassesEveryTestGoesLiveByI7vck', "changed the code: {}. What passes every test goes live by itself: {}", title, out.address || out.said) : Sx('SayChangedTheCodeForYouToMerge8bfj', "changed the code, for you to merge: {} {}", title, out.address || out.said));
@@ -247,7 +247,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
         if (m && m.merged) {
           await mench.write(q, site.id, me.id, LISTED, { entity_out: way, intent_out: loop.intent, num: w.pull, value: String(m.sha), replaces: w.link });
           await client.call('DELETE', rp + '/git/refs/heads/' + p.head.ref).catch(() => {});      // (its commits stand on main now)
-          return { found: [Sx('SayWentLive957z', "went live: {} {}", changes.join('; '), url)], trouble: [] };
+          return { found: [Sx('SayWentLive957z', "went live: {} {}", url, changes.join('; '))], trouble: [] };
         }
       }
       // no word yet, main itself failing, or what passed no longer fits on main: tried once more, at most once an hour, and a trial that runs has five
