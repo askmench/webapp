@@ -111,7 +111,6 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
   // A conversation as it stands: { me, head, items, turn, ais }, or null where there is none. `me`: the member whose connection it is
   async function standing(r, kind, id) {
     const me = { id: r.conn.creator }, head = await headOf(r, kind, id); if (!head) return null;
-    inbox.forget(me);
     const f = await inbox.found(me, head.tag), opened = await inbox.thread(r.own, me, head.tag), items = (opened && opened.items) || [];
     return { me, head, items, ...(await turnIn(f, items)) };
   }
@@ -150,7 +149,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
   /* It passes the conversation on: a note says why, it waits for one of the team, and whoever runs the space is told on their phone, with the member whose connection it is */
   async function passOn(at, r, space, head, msg, said, who) {
     await write(at, { ...msg, at: now(), id: noted(), side: 'note', how: HOW.handed(), lines: [...await steppedBack()], words: '(' + (said.danger ? Sx('SayDangerPassedOnToOneOfYou42j9', "Danger. Passed on to one of you: {}", said.person) : Sx('SayPassedOnToOneOfYou15m8', "Passed on to one of you: {}", said.person)) + ')' });
-    inbox.forget(); moved();
+    moved();
     const p = await spaces.now(), run = [...spaces.runners(p, space, false)], team = [...new Set([...(run.length ? run : [...spaces.runners(p, space)]), r.conn.creator].map(N))].filter(Boolean), to = homes().page ? await homes().page(head ? head.tag : '') : '/', from = (who && who.name) || at.name || at.their || Sx('SaySomeoneOnWhatsApp2loc', "Someone on {WhatsApp}");
     for (const id of team) Promise.resolve(tell(id, { title: said.danger ? Sx('SayDangerNeedsSomebodyNow99z5', "Danger: {} needs somebody now", from) : Sx('SayNeedsAPerson67pj', "{} needs a person", from), body: said.person, to, tag: 'p' + (head ? head.id : at.connId) })).catch(() => {});
     log('[msg] the assistant of connection ' + at.connId + ' passed a conversation on' + (said.danger ? ': danger' : ''));
@@ -187,7 +186,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     const { got, said, who, company } = x;
     if (got.error && got.held) {      // a guardrail of its member held the answer back (apps/5706500.js): nothing is sent, and what it took is written as a note of the thread
       await write(at, { ...signed(got), id: noted(), side: 'note', how: Sx('SayNotSent', "Not sent"), words: '(' + got.error + ')' });
-      inbox.forget(); moved();
+      moved();
       log('[msg] the assistant of connection ' + connId + ' wrote an answer that a guardrail of its member held back');
       return true;
     }
@@ -208,7 +207,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
       msg.lines = [];                                         // (what it took is said once)
     }
     if (said.person && c.turn.by !== 'person') await passOn(at, r, space, c.head, msg, said, who);
-    inbox.forget(); moved();
+    moved();
     return !!(said.reply || said.person);
   }
 
@@ -234,7 +233,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
       const rows = await q(`SELECT p.id, p.hashtag, p.entity_creator AS creator, p.body, t.newest, t.at FROM (SELECT CASE WHEN l.entity_type = ${REPLY} THEN l.intent_out ELSE l.intent_in END AS head, max(l.intent_in) AS newest, max(CASE WHEN l.entity_type = ${REPLY} THEN l.num END) AS at
           FROM (SELECT * FROM mench.active_links WHERE entity_creator = $1 ORDER BY id DESC LIMIT 1000) l WHERE l.intent_in IS NOT NULL AND l.entity_out IS NULL AND ((l.entity_type = ${REPLY} AND l.num > $2 AND l.entity_in IS NULL) OR (l.entity_type = ${MENTION} AND l.entity_in = $3 AND l.intent_out IS NULL)) GROUP BY 1) t
         JOIN mench.active_intents p ON p.id = t.head WHERE p.body IS NOT NULL ORDER BY p.id`, [connId, Math.floor((now() - HOUR.fresh) / 1000), kind]);
-      const lately = rows.filter(p => looked.get(N(p.id)) !== N(p.newest) && now() - N(p.at) * 1000 > LATE.after), me = { id: r.conn.creator }; if (lately.length) inbox.forget(me);
+      const lately = rows.filter(p => looked.get(N(p.id)) !== N(p.newest) && now() - N(p.at) * 1000 > LATE.after), me = { id: r.conn.creator };
       for (const p of lately) {
         const opened = await inbox.thread(r.own, me, p.hashtag), said = ((opened && opened.items) || []).filter(x => x.type === 'msg'), last = said[said.length - 1], age = last ? now() - Date.parse(last.time) : 0;
         if (last && age <= LATE.after) continue;               // only just written: looked at the next time
@@ -275,7 +274,7 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     return x;
   }
   // what is written of a call, one after the other
-  const saves = (x, msg) => { x.saving = x.saving.then(async () => { const m = await msg(); return writeTwilio(x.at.connId, x.at.our, x.at.their, { said: [{ how: HOW.phone(), ...m }] }); }).then(() => { inbox.forget(); moved(); }, e => log('[msg] a turn of a call for connection ' + x.at.connId + ' was not written: ' + String(e && e.message).slice(0, 160))); };
+  const saves = (x, msg) => { x.saving = x.saving.then(async () => { const m = await msg(); return writeTwilio(x.at.connId, x.at.our, x.at.their, { said: [{ how: HOW.phone(), ...m }] }); }).then(() => moved(), e => log('[msg] a turn of a call for connection ' + x.at.connId + ' was not written: ' + String(e && e.message).slice(0, 160))); };
   // a turn of a call, kept for the model at once and written behind it, one after the other. (`more`: said after the call was passed on: it goes on waiting for one of the team)
   function turned(x, id, side, words, { more = false, ...msg } = {}) {
     x.turns.push({ way: side, text: words, via: HOW.phone(), ai: side === 'out' });

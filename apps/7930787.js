@@ -124,7 +124,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
       const had = new Map((want.size ? await mench.links(q, { entity_in: Object.values(at.read).filter(Boolean), entity_out: [...want.keys()], entity_type: INCLUDE, alone: true }, 'id, entity_in, entity_out, value', 'id') : []).map(r => [N(r.entity_in) + ' ' + N(r.entity_out), r]));
       for (const [id, x] of said) for (const [k, v] of Object.entries(x)) { const of = at.read[k], was = of && had.get(of + ' ' + id); if (of && !(was && was.value === String(v))) writes.push({ a: of, b: id, n: day, v: String(v), replaces: was ? N(was.id) : null }); }
       for (let i = 0; i < writes.length; i += 200) await together(pool, async run => { for (const w of writes.slice(i, i + 200)) await interaction(run, site, me, w); });
-      if (writes.length) portfolio.look(); log('[pace] member ' + me.id + ' read the market of ' + said.size + ' of ' + want.size + ' homes: ' + writes.length + ' values written' + (trouble.length ? ', ' + trouble.length + ' connections did not answer' : ''));
+      log('[pace] member ' + me.id + ' read the market of ' + said.size + ' of ' + want.size + ' homes: ' + writes.length + ' values written' + (trouble.length ? ', ' + trouble.length + ' connections did not answer' : ''));
       return { homes: said.size, changed: writes.length, trouble };
     })().finally(() => readings.delete(me.id));
     readings.set(me.id, work); return work;
@@ -149,12 +149,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     const placed = (of, on) => mench.links(q, { entity_in: of, entity_out: on, entity_type: INCLUDE, alone: true }, 'id, entity_out, value', 'id');
     // this rule suggests nothing for this home for so many days, or, with none, does again
     const rest = async (l, r, days) => { const had = (await placed(at.aside, [l.on.id, ...l.of.map(o => o.id)])).filter(x => x.value === '#' + r.id);
-      await together(pool, async run => { for (const x of had) await interaction(run, site, me, { replaces: N(x.id) }); if (days) await interaction(run, site, me, { a: at.aside, b: l.on.id, n: asDay(all.today + days), v: '#' + r.id }); }); portfolio.look(); };
+      await together(pool, async run => { for (const x of had) await interaction(run, site, me, { replaces: N(x.id) }); if (days) await interaction(run, site, me, { a: at.aside, b: l.on.id, n: asDay(all.today + days), v: '#' + r.id }); }); };
     if (body.do === 'goal') {
       const typed = String(body.value ?? '').trim(), v = percentOf(typed); if (typed && !v) throw new pub.Say(Sx('SayAGoalIsAPercentageFrom1To10036pn', "A goal is a percentage from 1 to 100"));
       const on = body.listing ? (l => [l.on.id, ...l.of.map(o => o.id)])(find(body.listing)) : all.conns, had = await placed(at.goal, on), to = body.listing ? [on[0]] : on;
       if (!v ? !had.length : had.length === to.length && had.every(r => r.value === String(v))) return { ok: true, interactions: 0 };
-      await together(pool, async run => { for (const r of had) await interaction(run, site, me, { replaces: N(r.id) }); if (v) for (const id of to) await interaction(run, site, me, { a: at.goal, b: id, v: String(v) }); }); portfolio.look();
+      await together(pool, async run => { for (const r of had) await interaction(run, site, me, { replaces: N(r.id) }); if (v) for (const id of to) await interaction(run, site, me, { a: at.goal, b: id, v: String(v) }); });
       return { ok: true, interactions: had.length + (v ? to.length : 0) };
     }
     if (body.do === 'aside' || body.do === 'back') {

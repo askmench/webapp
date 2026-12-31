@@ -21,11 +21,11 @@
 const mench = require('../interactions'), born = require('../born'), { made } = require('../memory'), { UNDER, LEADS } = require('../listorder');
 const Sx = require('../say');
 const { INCLUDE, MENTION, NEXT, ENTITY } = require('../ids');
-const N = Number, ALWAYS = 9e15, LIST = 'AgentGroups', KINDS = ['Skill', 'Skills'], ASK = 'YouCouldAsk', SOON = 20000, SHELVES = ['ConnectorGroups', 'AppKinds', 'AppIndustries', LIST];
+const N = Number, ALWAYS = 9e15, LIST = 'AgentGroups', KINDS = ['Skill', 'Skills'], ASK = 'YouCouldAsk', SHELVES = ['ConnectorGroups', 'AppKinds', 'AppIndustries', LIST];
 
 /* q         asks the database
    makers    whose words are an agent's own, besides whoever made it: [ids];  LIMITS: the types of link that keep an intent to some */
-module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) => {
+module.exports = ({ q, makers = async () => [], LIMITS = [] }) => {
   // The groups, in Mench's order, and the agents in each, in theirs: { groups: [{ id, handle, name, cover, about }], of: Map(an agent's id → it) }. Read from memory
   const held = () => made('the agents everybody may ask, in their groups', async () => {
     const root = N(await born.idOf(q, LIST)) || 0, under = async (of, more = '') => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, entity_type: INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about${more}`, UNDER('l')) : []);
@@ -65,10 +65,8 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
     for (const x of out.values()) x.skills = x.skills.filter(id => !x.own.includes(id));
     return out;
   }
-  // The same of every agent there is, for the pages that show who works with what: read again every so often, behind whoever asks
-  let all = null, busy = null;
-  const every = async () => { if (all && now() - all.at < SOON) return all.of; busy = busy || (async () => { const { of } = await held(), got = await linked([...of.values()]); all = { at: now(), of: got }; return got; })().finally(() => { busy = null; }); return all ? all.of : busy; };
-  const forget = () => { all = null; };
+  // The same of every agent there is, for the pages that show who works with what
+  const every = () => made('what every agent works with', async () => linked([...(await held()).of.values()]), { of: [], behind: true });
   /** The agents whose intents name this entity, or a category or an industry it stands in, with what each says it uses it for: [{ ...agent, says }] @param {number} id */
   const working = async id => { const [{ of }, map, all] = await Promise.all([held(), every(), shelves()]), at = new Set([...all].filter(([, x]) => x.apps.includes(N(id))).map(([s]) => s)), out = []; for (const [a, x] of map) { const n = x.names.find(y => y.id === N(id)) || x.names.find(y => at.has(y.id)); if (n && of.has(a)) out.push({ ...of.get(a), says: n.says }); } return out; };
   /** How many intents each agent has that are its own: Map(id → n) */
@@ -77,6 +75,6 @@ module.exports = ({ q, makers = async () => [], LIMITS = [], now = Date.now }) =
   const find = async handle => { const want = String(handle || '').trim().replace(/^@/, '').toLowerCase(); return [...(await held()).of.values()].find(a => a.handle.toLowerCase() === want || a.name.toLowerCase() === want) || null; };
   // what is said of an agent in the lists: the first sentence of what it is for
   const short = a => String(a.about || '').split('\n')[0];
-  return { held, linked, every, working, counts, find, within, short, forget, notThere: () => Sx('SayThereIsNoSuchAgent', "There is no such {agent}") };
+  return { held, linked, every, working, counts, find, within, short, notThere: () => Sx('SayThereIsNoSuchAgent', "There is no such {agent}") };
 };
 module.exports.LIST = LIST;

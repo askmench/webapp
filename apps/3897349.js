@@ -4,23 +4,18 @@
 const mench = require('../interactions');
 const born = require('../born'), entities = require('../entities'), listOrder = require('../listorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
 const { PIN_ENTITY } = require('../ids');
-const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove' });
+const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove' }), TWO_MINUTES = 120000;
 const Sx = require('../say');
+const { made } = require('../memory');
 
 module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, under }) => {
   // The words a member muted (@MutedWords, a field of their profile): words, #hashtags and @handles, separated by commas.
-  const mutedMemo = new Map();
-  async function mutedOf(uid) {
-    if (!uid) return [];
-    const m = mutedMemo.get(uid); if (m && Date.now() - m.at < 15000) return m.list;
+  const mutedOf = async uid => (!uid ? [] : made('the words ' + uid + ' muted', async () => {
     const f = await born.idOf(q, 'MutedWords').catch(() => 0);
     const [r] = f ? await mench.links(q, { entity_in: f, entity_out: uid, entity_type: [pub.INCLUDE, PIN_ENTITY], alone: true }, 'value', 'id + 0 DESC', 1) : [];
     const v = r ? String(r.value || '') : '';
-    const list = [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
-    if (mutedMemo.size > 2000) mutedMemo.clear();
-    mutedMemo.set(uid, { at: Date.now(), list });
-    return list;
-  }
+    return [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
+  }));
   // Whether a card holds one of them: a plain word anywhere in its title or text (whole words), a #hashtag it is or
   // references, an @handle that wrote it or that it names.
   function isMuted(card, list) {
@@ -36,23 +31,12 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   const TELLS = (p, out) => `NOT EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = ${p}.id AND o.entity_in = ANY(${out}) AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
   const IS_OPEN = (p, limits) => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', limits);
   const MEANT = `(l.entity_type <> ${social.TYPE.repost} OR l.entity_creator = l.entity_in)`;      // of the pins only a member's own: a repost (apps/3453406.js)
-  let feedPool = { at: 0, rows: null };                         // the intents the feed may show, with their worth: see api.timeline
   const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
   // What is trending is worked out from the interactions of the last hours (@HoursThatMakeATrend: a day), which takes several seconds on a Mench of production's size
-  // (imports write many interactions a day). So a reader never waits for it twice: what was found last time is shown at once, and
-  // once that is two minutes old it is worked out again behind the answer, once for a site however many ask at that moment.
-  // Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself.
-  const trendMemo = new Map(), trendBusy = new Map();
-  async function trending(site, hiddenFrom) {
-    const memo = trendMemo.get(site.id);
-    if (memo && Date.now() - memo.at < 120000) return filterTrend(memo, hiddenFrom);
-    if (!trendBusy.has(site.id)) {
-      const work = trendFresh(site).finally(() => trendBusy.delete(site.id));
-      trendBusy.set(site.id, work);
-      work.catch(e => console.error('[trending] not worked out for site ' + site.id + ': ' + (e && e.message)));
-    }
-    return filterTrend(memo || await trendBusy.get(site.id), hiddenFrom);
-  }
+  // (imports write many interactions a day). So a reader never waits for it twice: what was found last is shown at once, and it is worked out again behind the
+  // answer, once for a site however many ask at that moment. Only the very first asking of a site after a start waits, and the home site's is asked for at the
+  // start itself. The hours pass and views come though nothing else is written: so it is worked out again after two minutes as well
+  const trending = async (site, hiddenFrom) => filterTrend(await made('what trends on site ' + site.id, () => trendFresh(site), { behind: true, lasts: TWO_MINUTES }), hiddenFrom);
   // What counts, and how much one of each is worth, is a list on Mench (@WhatMakesAnIntentTrend): the types of link under it, each with a number
   async function trendFresh(site) {
     const list = await born.idOf(q, 'WhatMakesAnIntentTrend'), W8 = new Map((await entities.under(q, list)).map(x => [x.id, Number(x.value)]).filter(([, n]) => n > 0)), since = `c.time > now() - interval '${Number(TREND.hours)} hours'`;
@@ -71,10 +55,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.intent_in) AS n FROM mench.interactions c JOIN mench.active_links l ON l.id = c.id JOIN mench.active_intents p ON p.id = l.intent_out JOIN mench.active_intents b ON b.id = l.intent_in
         WHERE ${since} AND l.entity_out IS NULL AND l.intent_in <> l.intent_out AND ${['p', 'b'].map(x => IS_OPEN(x, '$1') + ' AND ' + TELLS(x, '$2')).join(' AND ')}
         GROUP BY 1, 2 HAVING count(DISTINCT l.intent_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS, out]).catch(e => { console.error('[trending] the hashtags were not read: ' + (e && e.message)); return []; });
-    const fresh = { at: Date.now(), intents, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
-    if (trendMemo.size > 50) trendMemo.clear();
-    trendMemo.set(site.id, fresh);
-    return fresh;
+    return { intents, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
   }
   function filterTrend(m, hiddenFrom) {
     const intents = m.intents.filter(x => !hiddenFrom.has(x.by)), score = new Map();
@@ -196,9 +177,8 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     }
 
     // every intent that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
-    // apart from any reader: the first one waits for it, after that the list is read again in the background when it
-    // is two minutes old, and readers are given the one there is meanwhile.
-    const readPool = async () => ({ at: Date.now(), rows: (await q(`SELECT p.id, p.entity_creator AS creator, p.stats, length(p.body) AS len,
+    // apart from any reader: the first one waits for it, after that readers are given the list there is while it is read again
+    const pool = await made('what the feed chooses from', async () => (await q(`SELECT p.id, p.entity_creator AS creator, p.stats, length(p.body) AS len,
         extract(epoch FROM (SELECT c.time FROM mench.interactions c WHERE c.id = p.id)) AS at,
         EXISTS (SELECT 1 FROM mench.active_links m JOIN mench.active_entities f ON f.id = m.entity_in WHERE m.intent_in = p.id AND m.entity_type = ${T.mention} AND m.entity_out IS NULL AND m.intent_out IS NULL AND f.cover ~ '^https://') AS media,
         EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_type = ${T.mention} AND m.entity_in = ${T.startEntity} AND m.entity_out IS NULL AND m.intent_out IS NULL) AS starts
@@ -208,9 +188,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         let worth = Math.log1p(acts) + Math.log1p(views) / 5 + 2 * (acts + 1) / (views + 20);
         if (r.media) worth *= 1.2; if (r.starts) worth *= 1.15; if (N(r.len) < 40 && !r.media) worth *= 0.7;
         return { id: N(r.id), by: N(r.creator), at: N(r.at), views, worth };
-      }) });
-    if (!feedPool.rows) feedPool = await (feedPool.reading || (feedPool.reading = readPool()));
-    else if (Date.now() - feedPool.at > 120000 && !feedPool.reading) { feedPool.reading = readPool().then(p => { feedPool = p; }).catch(e => { feedPool.reading = null; console.error('[feed] ' + e.message); }); }
+      }), { behind: true, lasts: TWO_MINUTES });
     const seed = /^\d{1,9}$/.test(arg('seed') || '') ? N(arg('seed')) : 1 + Math.floor(Math.random() * 999999998);
     const key = (me ? me.id : 0) + ':' + seed, at = Math.max(0, Math.min(2000, N(/^\d{1,5}$/.test(arg('before') || '') ? arg('before') : 0)));
     let order = (feedOrders.get(key) || {}).ids;
@@ -240,7 +218,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         for (const r of d) seen.add(N(r.intent));
       }
       const now = Date.now() / 1000, scored = [], fresh = [];
-      for (const x of feedPool.rows) {
+      for (const x of pool) {
         if (hiddenFrom.has(x.by) || (me && x.by === me.id) || fewer.has(x.id)) continue;
         const age = Math.max(0, now - x.at) / 3600, newness = Math.pow(1 + age / 48, -1.1);
         let s = (0.4 + x.worth) * (0.15 + 0.85 * newness);

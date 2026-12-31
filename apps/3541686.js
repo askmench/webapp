@@ -36,7 +36,7 @@
 'use strict';
 const mench = require('../interactions');
 const together = require('../together');
-const { wasPut } = require('../listed');
+const { wasPut } = require('../listed'), { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as Mench has it
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
@@ -192,20 +192,13 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return all ? all.filter(t => t.genie && (!source || t.via.includes(source.handle))) : null;
   }
 
-  // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }]. Read from the links alone (3541686.threads.js), nothing opened; kept five seconds for
-  // a member, since a page of the inbox, its counts and a thread opened from it each ask for it.
-  const kept = new Map(), building = new Map(), threads = require('./3541686.threads')({ q, now, log });
-  async function index(me) {
-    const had = kept.get(me.id);
-    if (had && now() - had.at < 5000) return had;
-    if (building.has(me.id)) return building.get(me.id);      // asked for by several requests at once (a page of the inbox, a thread opened beside it): built once for them all
-    const work = build(me).finally(() => building.delete(me.id));
-    building.set(me.id, work);
-    return work;
-  }
+  // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }]. Read from the links alone (3541686.threads.js), nothing opened, and made again once something of
+  // it was written, a snooze ends, or it is known which properties Genie is on for
+  const threads = require('./3541686.threads')({ q, now, log }), until = ix => (ix.waiting ? 1500 : Math.min(300000, ...ix.rows.map(r => r.snoozeUntil - ix.at).filter(ms => ms > 0)));
+  const index = me => made('the conversations the connections of ' + me.id + ' brought in', () => build(me), { of: [me.id], lasts: until });
   async function build(me) {
     const at = await engine.ids(), sources = await pms.readable(me), out = { at: now(), sources, rows: [], ready: !!(at.ready && at.done) };
-    if (!out.ready || !sources.length) { kept.set(me.id, out); return out; }
+    if (!out.ready || !sources.length) return out;
     const conns = sources.map(s => s.id), trusted = [...new Set(sources.flatMap(s => [s.id, ...s.kin]))], kinds = threadKinds.map(k => at.kind.get(k)).filter(Boolean), kindOf = out.kindOf = new Map(threadKinds.map(k => [at.kind.get(k), k]));
     out.rows = (await threads({ kinds, conns, trusted, at: at.field.get('MessageAt') || 0, done: at.done, part: at.field.get('PartNumber') || 0, listings: N(at.kind.get('Listings')) || 0 })).sort((a, b) => b.last - a.last || b.intent - a.intent);
     for (const r of out.rows) r.kind = kindOf.get(r.kind) || '';
@@ -228,11 +221,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       }
       for (const u of await mench.entities(q, { id: kinds }, `id, coalesce(nullif(name, ''), handle) AS name`)) out.kinds.set(kindOf.get(N(u.id)), u.name);
     }
-    if (kept.size > 500) kept.clear();
-    kept.set(me.id, out);
     return out;
   }
-  const forget = me => { if (me) kept.delete(me.id); else kept.clear(); if (own()) own().forget(me); };
   const sourceSaid = s => ({ handle: s.handle, name: s.name, cover: s.cover || '', app: s.app ? s.app.name : '', own: !!s.own, lines: (s.app && s.app.lines) || undefined });      // (lines: a messaging connection, whose threads are answered from here)
 
   // A page of the inbox, the member's own conversations (3541686.own.js) among the ones their connections brought in. `source`: a connection's handle, one of the
@@ -635,7 +625,6 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       if (!until || until < now() + 60000) throw new Say(Sx('SayChooseWhenItComesBackATimeStillToCome8n52', "Choose when it comes back: a time still to come"));
       if (until > now() + 90 * 86400000) throw new Say(Sx('SayAConversationIsSnoozedFor90DaysAtMost20yf', "{A conversation} is snoozed for 90 days at most"));
     }
-    forget(me);
     const out = { ok: true, changed: 0 };
     if (talks.length && GIVES.has(what) && !tags.length) throw new Say(Sx('SayOnlyAConversationAConnectionBroughtInCanBeGi55eu', "Only {a conversation} {a connection} brought in can be given to somebody"));
     for (const key of talks) { const done = own() && !GIVES.has(what) ? await own().act(site, me, key, what, { until }) : null; if (done === null && !tags.length && talks.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); if (done) out.changed++; }
@@ -664,7 +653,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       });
       out.changed++;
     }
-    forget(me); if (out.changed) moved();
+    if (out.changed) moved();
     if (out.changed && what !== 'read') log('[inbox] member ' + me.id + ' marked ' + out.changed + (out.changed === 1 ? ' conversation ' : ' conversations ') + what + (what === 'snooze' ? ' until ' + new Date(until).toISOString() : ''));
     return out;
   }
@@ -676,7 +665,6 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteSaysAConversatio9lys', "Only a person signed in on the {site} says {a conversation} is done: it cannot be done through an API key"));
     const { tags, talks } = named$(body), on = body.done !== false;
     if (!tags.length && !talks.length) throw new Say(Sx('SayChooseAConversation', "Choose {a conversation}"));
-    forget(me);
     const out = { ok: true, done: on, changed: 0, interactions: 0 }, lost = () => { if (tags.length + talks.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); };
     for (const key of talks) { const did = own() ? await own().act(site, me, key, on ? 'done' : 'pending') : null; if (did === null) lost(); else if (did) { out.changed++; out.interactions++; } }
     for (const tag of tags) {
@@ -693,7 +681,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       });
       if (n) { out.changed++; out.interactions += n; }
     }
-    forget(me); moved();
+    moved();
     if (out.changed) log('[inbox] member ' + me.id + ' marked ' + out.changed + (out.changed === 1 ? ' conversation ' : ' conversations ') + (on ? 'done' : 'pending again') + ': ' + out.interactions + ' interactions');
     return out;
   }
@@ -721,6 +709,6 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return [...hit].map(([p, us]) => ({ tag: tags.get(p), time: mine.get(p).last ? new Date(mine.get(p).last * 1000).toISOString() : null, names: [...us], done: !mine.get(p).waits, rank: us.has(ids[0]) ? 0 : 1, last: mine.get(p).last }))
       .filter(x => x.tag).sort((a, b) => a.rank - b.rank || b.last - a.last).slice(0, 10).map(({ rank, last, ...x }) => x);
   }
-  return { list, choices, view, pending, thread, mark, act, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, forget, read, found, about, opened: open, turnOf };
+  return { list, choices, view, pending, thread, mark, act, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, read, found, about, opened: open, turnOf };
 };
 Object.assign(module.exports, { read, endOf, happened, spoken });

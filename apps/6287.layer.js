@@ -38,15 +38,17 @@ const idOf = app => { const id = N(app); return Number.isSafeInteger(id) && id >
 // The app that stands for what no app started: what the server does by itself, from its start on (@BackgroundView, said once by server.js)
 let own = 0;
 const stands = app => { own = idOf(app); };
+// (`does`: what one piece of work, a request or a job, has written that it has not been told of yet: mine, below)
+const LOOSE = { wrote: false }, does = () => (hand.getStore() || {}).does || LOOSE, held = () => (does() === LOOSE ? { wrote: false } : does());
 // run `work` as the doing of one app; everything it starts is that app's too. `null`: of none, for what defines the functions a stamp is written into.
 // In a request of an app that acts for its member it is that one's, unless `always`
-const as = (app, work, always = false) => { const s = hand.getStore(); return hand.run({ app: app === null ? 0 : idOf(app) || own, acting: always || app === null ? undefined : s && s.acting }, work); };
+const as = (app, work, always = false) => { const s = hand.getStore(); return hand.run({ app: app === null ? 0 : idOf(app) || own, acting: always || app === null ? undefined : s && s.acting, does: held() }, work); };
 // the rest of what is running now (a request, once it is known which app it came from) is that app's. `acts`: that app acts for its member. Gives what ends that: called once the request is answered,
 // so that what it left running goes by the app it belongs to
-const enter = (app, acts = false) => { const acting = acts && idOf(app) ? { app: idOf(app) } : undefined; hand.enterWith({ app: idOf(app) || own, acting }); return () => { if (acting) acting.app = 0; }; };
+const enter = (app, acts = false) => { const acting = acts && idOf(app) ? { app: idOf(app) } : undefined; hand.enterWith({ app: idOf(app) || own, acting, does: held() }); return () => { if (acting) acting.app = 0; }; };
 const now = () => { const s = hand.getStore(); return !s ? own : (s.acting && s.acting.app) || s.app; };
 // run `work` as what was done in an app at a moment that has passed ('2026-12-31T17:00:00.000Z'). What it leaves running after its end is of now, as everything else is
-const when = async (at, app, work) => { const held = { app: idOf(app) || own, at: new Date(at).toISOString(), acting: undefined }; try { return await hand.run(held, work); } finally { held.at = ''; } };
+const when = async (at, app, work) => { const then = { app: idOf(app) || own, at: new Date(at).toISOString(), acting: undefined, does: held() }; try { return await hand.run(then, work); } finally { then.at = ''; } };
 // the moment of what is being done: that one, or now
 const moment = () => { const s = hand.getStore(); return (s && s.at) || new Date().toISOString(); };
 
@@ -58,25 +60,28 @@ function stamp(text, app, at = '') {
   return (id || at) && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, at ? "mench.append_at('" + at + "', " + (id || 'NULL') + ', ' : 'mench.append_via(' + id + ', ') : text;
 }
 const MARK = Symbol('mench.app');
-let wrote = () => {};                                       // told of every statement that is not a reading (memory.js: what a page has read before it writes is read again after)
+let wrote = () => {}, stood = () => {};                     // told of every statement that is not a reading, as it leaves (memory.js: what a page has read before it writes is read again after), and once it stands (apps/4341.pulse.js: what is new is asked for again)
+/** whether the piece of work in hand wrote something since it last asked this: what it reads from memory then has to know of it (memory.js, told) */
+const mine = () => { const d = does(), is = d.wrote; d.wrote = false; return is; };
 function through(target) {                                  // a pool, or a connection taken from one
   if (!target || target[MARK]) return target;
   const send = target.query.bind(target);
   target.query = (text, ...rest) => {
     const app = now(), at = (hand.getStore() || {}).at, says = typeof text === 'string' ? text : text && text.text || '';
-    if (!/^\s*(SELECT|WITH)\b/.test(says) || says.includes('mench.append')) wrote();
+    const writes = !/^\s*(SELECT|WITH)\b/.test(says) || says.includes('mench.append'), d = does(); if (writes) wrote();
     if (app || at) {
       if (typeof text === 'string') text = stamp(text, app, at);
       else if (text && typeof text.text === 'string' && Object.getPrototypeOf(text) === Object.prototype) text = { ...text, text: stamp(text.text, app, at) };
     }
-    return send(text, ...rest);
+    const sent = send(text, ...rest); if (writes && sent && typeof sent.then === 'function') sent.then(() => { d.wrote = true; stood(); }, () => {});
+    return sent;
   };
   target[MARK] = true;
   return target;
 }
 // Every statement this pool sends, itself or through a connection taken from it, carries the app in hand.
 function track(pool, told) {
-  if (told) wrote = told;
+  if (told) ({ wrote = wrote, stood = stood } = told);
   through(pool);
   const connect = pool.connect.bind(pool);
   pool.connect = (...given) => given.length ? connect(...given) : connect().then(through);      // (with a callback: the pool's own use, whose statement was stamped on its way in)
@@ -119,4 +124,4 @@ function directory({ q, home, include }) {
   return { read, find, acts, ofRequest };
 }
 
-module.exports = { as, enter, now, when, moment, stands, stamp, track, through, directory };
+module.exports = { as, enter, now, when, moment, mine, stands, stamp, track, through, directory };

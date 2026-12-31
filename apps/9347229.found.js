@@ -100,7 +100,7 @@ module.exports = ({ q, pool, pub, born, law, check, homes = async () => ({ rows:
       if (rule) await write(site, me, { text, edit: String(x.within.id) });
       else { rule = (await write(site, me, { text })).hashtag; const place = x.x.ents[x.x.ents.length - 1], own = x.within.law && x.within.law !== place ? place : 0; await join(site, me, h, x.within, own ? await town(site, me, h, x.within, own, rule, by, t) : rule); }
     }
-    await mench.write(q, site.id, me.id, LISTED, { entity_in: me.id, entity_out: body.yes === true ? t.taken || t.waits : t.left || t.waits, intent_in: x.id, intent_out: x.within.id, value: x.why || null, replaces: x.link }); law.changed();
+    await mench.write(q, site.id, me.id, LISTED, { entity_in: me.id, entity_out: body.yes === true ? t.taken || t.waits : t.left || t.waits, intent_in: x.id, intent_out: x.within.id, value: x.why || null, replaces: x.link });
     log('[law] member ' + me.id + (body.yes === true ? ' said yes to' : ' left out') + ' a change of the law'); return { ok: true, rule: body.yes === true ? rule : '' };
   }
   // the intent of a law, a city or a place leads to one more, on the line after those it leads to

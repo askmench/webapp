@@ -14,16 +14,16 @@
      warns.of('tasks').first('late', 'past')      1: from which day past its own it is said
      warns.of('ListingChannels').from('quiet')          90: the number that rule compares with, for a sentence that names it; 0 where no rule says so
 
-   So whoever changes the number in a rule, adds a line to one or takes one away changes what is called late, within a minute. With no rule about a thing nothing is said of it.
+   So whoever changes the number in a rule, adds a line to one or takes one away changes what is called late, at once. With no rule about a thing nothing is said of it.
    Whose rules hold: the site's own and an administrator's. */
-const rules = require('./7949897.rules'), born = require('../born'), MENUS = require('./7748583').MENUS;
-const ABOUT = ['tasks', 'InvoiceDueDate', 'BackgroundJobs', 'ListingChannels', 'Channels', 'Licenses'], KIND = 'AttentionRules', FRESH = 60000;
+const rules = require('./7949897.rules'), born = require('../born'), { made } = require('../memory'), MENUS = require('./7748583').MENUS;
+const ABOUT = ['tasks', 'InvoiceDueDate', 'BackgroundJobs', 'ListingChannels', 'Channels', 'Licenses'], KIND = 'AttentionRules';
 const listed = (/** @type {string} */ m) => Object.entries(MENUS[m]).filter(([k]) => k !== '_');
 /** @typedef {{ h: string, title: string, of: string[], when: { key: string, op: string, n: number }[], does: { key: string }[], odd: any[] }} Rule */
-/** @type {{ at: number, all: Rule[] | null, ask: null | (() => Promise<Rule[]>), busy: Promise<any> | null, changed: () => void }} */
-const held = { changed: () => {}, at: 0, all: /\.test\.js$/.test(process.argv[1] || '') ? require('./7949897.test.json') : null, ask: null, busy: null };
+/** @type {{ all: Rule[] | null, ask: null | (() => Promise<Rule[]>), changed: () => void }} */
+const held = { changed: () => {}, all: /\.test\.js$/.test(process.argv[1] || '') ? require('./7949897.test.json') : null, ask: null };
 
-/** Read now, and again by whoever asks a minute later. `by`: whose rules hold; `changed`: told when one says something else than before @param {{ q: Mench.Query, by: () => Promise<number[]>, changed?: () => void }} x */
+/** Read now, and again once one of them was written (look). `by`: whose rules hold; `changed`: told when one says something else than before @param {{ q: Mench.Query, by: () => Promise<number[]>, changed?: () => void }} x */
 async function start({ q, by, changed = () => {} }) {
   held.changed = changed;
   held.ask = async () => {
@@ -34,12 +34,13 @@ async function start({ q, by, changed = () => {} }) {
   };
   return look();
 }
-/** @returns {Promise<Rule[]>} */
-const look = () => held.busy || (held.busy = Promise.resolve().then(() => held.ask ? held.ask() : held.all || []).then(all => { const other = JSON.stringify(all) !== JSON.stringify(held.all); held.all = all; held.at = Date.now(); if (other) held.changed(); return all; }).finally(() => { held.busy = null; }));
-/** read again, behind whoever asks, once a minute has passed: with every page and answer (fresh, server.js), and where something is asked about */
-const again = () => { if (held.ask && Date.now() - held.at > FRESH) { held.at = Date.now(); look().catch(() => {}); } };
+/** as they stand now: asked before a page is put together (fresh, server.js), so that whatever is said on it knows them at once @returns {Promise<Rule[]>} */
+async function look() {
+  if (!held.ask) return held.all || []; const all = await made('the rules that say what is late', held.ask, { of: [] }); if (all === held.all) return all;
+  const other = JSON.stringify(all) !== JSON.stringify(held.all); held.all = all; if (other) held.changed(); return all;
+}
 // the rules about a thing, as they were read last
-const about = (/** @type {string} */ what) => { again(); return (held.all || []).filter(r => r.of.includes(what)); };
+const about = (/** @type {string} */ what) => (held.all || []).filter(r => r.of.includes(what));
 
 /** @param {string} what the handle it was born with, one of ABOUT */
 const of = what => ({
@@ -54,4 +55,4 @@ const of = what => ({
 const past = (due, today) => { const a = Date.parse(String(due || '').slice(0, 10)), b = Date.parse(today); return isNaN(a) || isNaN(b) ? null : Math.round((b - a) / 86400000); };
 /** the day before which a task that was due is late, seen from `today`: the day itself where one day past is late already; '' where no rule calls a task late @param {string} today */
 const lateBefore = today => { const n = of('tasks').first('late', 'past'); return n === null ? '' : new Date(Date.parse(today) + (1 - n) * 86400000).toISOString().slice(0, 10); };
-module.exports = { start, look, again, of, past, lateBefore, ABOUT, KIND };
+module.exports = { start, look, of, past, lateBefore, ABOUT, KIND };

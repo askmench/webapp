@@ -115,7 +115,7 @@ follows is only which rules there are, so that you know what to look for:
 | two links of one type that say different things, or several facts of one event | `#SayWhatALinkIsAboutByAnEntity` |
 | something that not every member may do | `#LetOnlySomeMembersDoAThing` |
 | a question to the database, or a write | `#ReadAndWriteMenchInTheSameWords` |
-| a name or a list that every page asks for | `#KeepInMemoryWhatEveryPageAsksFor` |
+| a name, a list, a count or anything else that is asked for often | `#KeepInMemoryWhatEveryPageAsksFor` |
 | a number a person could want otherwise | `#GiveANumberThatDecidesItsEntity` |
 | a color | `#DrawInAColorOfMench` |
 | work the server does with nobody asking | `#GiveTheServerWorkOfItsOwn` |

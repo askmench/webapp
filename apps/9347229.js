@@ -22,9 +22,9 @@
    A question on the law is asked of the agent the first intent names, in Messages: it and the answer are intents like any other, and what the agent looks up is given to it by `get` (apps/5699954.pages.js). Somebody with no AI
    model is shown the rules that fit their words. Genie AI is told the rules of the place a home stands in (`toldFor`), so that no answer to a guest breaks one. */
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const mench = require('../interactions'), Mench = require('../engine/mench.js'), { MENTION } = require('../ids'), { above } = require('./5736774.facts'), { rank } = /** @type {any} */ (require('./7723776.context'));      // rank: which texts bear on a question, one rule for all of Mench
+const mench = require('../interactions'), { made } = require('../memory'), Mench = require('../engine/mench.js'), { MENTION } = require('../ids'), { above } = require('./5736774.facts'), { rank } = /** @type {any} */ (require('./7723776.context'));      // rank: which texts bear on a question, one rule for all of Mench
 const N = Number, low = v => String(v || '').trim().toLowerCase(), bare = v => low(v).replace(/^[@#]/, ''), flat = v => low(v).normalize('NFD').replace(/\p{M}/gu, '');
-const MOST = require('../numbers')({ fit: 'RulesThatFitAQuestion', told: 'RulesGenieIsToldOfAPlace', kept: ['SecondsTheLawIsKept', 1000] });
+const MOST = require('../numbers')({ fit: 'RulesThatFitAQuestion', told: 'RulesGenieIsToldOfAPlace' });
 // what a line says, by the handle its first entity was born with. Of `sure` there are several: how sure a rule is
 const FIELDS = { lawcitation: 'cite', lawvalue: 'value', lawpage: 'url', lawchanges: 'changes', lawread: 'sure', lawreadinacopy: 'sure', lawnotread: 'sure', alsocalled: 'called', youcouldask: 'could', customagents: 'agent', applaw: 'law', apppage: 'app' };
 const BORN = ['GenieLaw', 'LawAuthorities', 'LawTabsSubjects', 'LawTabsPurposes', 'Skill', 'GenieAI', 'ISOCode', ...Object.keys(FIELDS)];
@@ -75,13 +75,11 @@ const between = (questions, a, b) => questions.map(x => { const of = list => lis
 
 /** @param {any} at q: asks the database; born; byWhom: whose word on the law counts; ai: the models and agents of the members; pub; log; today: the day it is */
 module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new Date().toISOString().slice(0, 10) }) => {
-  const EMPTY = { nodes: new Map(), rules: [], places: new Map(), root: null, subjects: [], purposes: [], questions: [], answers: new Map(), names: new Map(), calls: [], lands: [], mark: '', fields: new Map(), lists: new Set() };
-  /** @type {any} */ const held = { at: 0, of: EMPTY, run: null, turn: 0 };
-  /* What Mench holds of the law, read whole and kept: again as soon as one of its intents changed, which is looked at every few seconds behind whoever asks */
+  const EMPTY = { nodes: new Map(), rules: [], places: new Map(), root: null, subjects: [], purposes: [], questions: [], answers: new Map(), names: new Map(), calls: [], lands: [], fields: new Map(), lists: new Set() };
+  /* What Mench holds of the law, read whole and kept: again as soon as one of its intents, or a name in it, changed */
   async function read() {
     const ids = await born.idsOf(q, BORN), at = h => N(ids[low(h)]) || 0, law = at('GenieLaw'); if (!law || !at('LawCitation')) return EMPTY;
     const its = `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = ${law} AND l.entity_type = ${MENTION} AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
-    const [m] = await mench.intents(q, { if: its }, 'count(*) AS n, max(p.version) AS v'), mark = m.n + ':' + m.v; if (held.of.mark === mark) return held.of;
     const fields = new Map(Object.entries(FIELDS).map(([h, what]) => [at(h), what])), hands = new Set((await byWhom()).map(N)), nodes = new Map();
     for (const r of await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: its }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, c.entity_creator AS hand, c.time')) if (hands.has(N(r.creator)) && hands.has(N(r.hand))) nodes.set(N(r.id), { id: N(r.id), version: N(r.version), time: new Date(r.time).toISOString(), hashtag: r.hashtag, ...readLaw(r.body, fields) });
     const all = [...nodes.values()], root = all.find(x => x.law === 0) || null, lists = at('LawAuthorities') ? new Set((await mench.links(q, { entity_in: at('LawAuthorities'), entity_type: pub.INCLUDE, alone: true }, 'entity_out')).map(l => N(l.entity_out))) : new Set();
@@ -111,12 +109,9 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
       for (const c of p.cities) { const in$ = { p, city: c.place }; for (const name of [nameOf(c.place), ...c.called]) call(in$, name); }
     }
     for (const r of rules) r.where = nameOf(r.place);
-    log('[law] ' + rules.length + ' rules of ' + places.size + ' places are read, under ' + questions.length + ' questions and ' + purposes.length + ' purposes'); return { nodes, rules, places, lands, root, law, subjects, purposes, questions, answers, names, calls, mark, fields, lists };
+    log('[law] ' + rules.length + ' rules of ' + places.size + ' places are read, under ' + questions.length + ' questions and ' + purposes.length + ' purposes'); return { nodes, rules, places, lands, root, law, subjects, purposes, questions, answers, names, calls, fields, lists };
   }
-  async function now() {
-    if (Date.now() - held.at < MOST.kept) return held.of; const wait = !held.at, turn = held.turn;      // (never read yet, or changed here a moment ago: whoever asks waits for it. Else it is read behind whoever asks)
-    const run = held.run || (held.run = read().then(x => { if (turn === held.turn) Object.assign(held, { of: x, at: Date.now() }); return x; }).finally(() => { if (turn === held.turn) held.run = null; })); if (wait) return run; run.catch(e => log('[law] not read again: ' + String(e && e.message).slice(0, 160))); return held.of;
-  }
+  const now = () => made('the law of short-term rentals', read, { of: [] });
   const who = (h, id) => { const u = h.names.get(id); return u ? { h: u.handle, name: u.name } : null; };
   // the rules that hold in a place: its own, those of what stands above it, and those of its cities, or of the one that is asked for
   const over = (p, city = 0) => { const out = [...p.rules]; for (let a = p.above; a; a = a.above) out.push(...a.rules); return [...p.cities.filter(c => !city || c.place === city).flatMap(c => c.rules), ...out]; };
@@ -173,6 +168,6 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
   const rulesAmong = async ids => { const h = ids.length ? await now() : EMPTY, out = new Map(); for (const id of ids) { const r = h.nodes.get(N(id)); if (r && r.cite !== undefined) out.set(N(id), ruleOf(r)); } return out; };
   /** The rules a day has come for: something in each changes on it, or did since (@LawChanges). [the rule] @param {string} [day] */
   const dueFor = async (day = today()) => (await now()).rules.filter(r => /^\d{4}-\d\d-\d\d/.test(r.changes || '') && r.changes.slice(0, 10) <= day);
-  return { now, page, count, get, toldFor, rulesAmong, placeOf, standing, over, line, read: readLaw, dueFor, changed: () => Object.assign(held, { at: 0, run: null, turn: held.turn + 1 }) };
+  return { now, page, count, get, toldFor, rulesAmong, placeOf, standing, over, line, read: readLaw, dueFor };
 };
 require('../numbers').live(module.exports, { readLaw, fitting, namedIn, between });

@@ -35,7 +35,7 @@ test('homes that are alike are one line, and too few of them say nothing', () =>
   assert.deepStrictEqual(earns.like(homes, 'Los Angeles', 2), { homes: 1, few: true }); assert.deepStrictEqual(earns.like(homes, 'Paris', 1), { homes: 0, few: true });
   assert.deepStrictEqual(earns.table(homes).map(x => [x.city, x.beds, x.homes]), [['Vancouver', 2, 3]]);
 });
-test('it is counted once in a while, and never while the bookings are still being read', async () => {
-  let asked = 0, still = true, at = 0; const it = earns({ q: async () => { throw new Error('nothing is asked where Mench has no such list'); }, born: { idOf: async () => 0 }, paces: async () => { asked++; return still ? null : got(three); }, now: () => at }), me = { id: 1 };
-  assert.strictEqual(await it.table(me), null); still = false; assert.strictEqual((await it.table(me)).length, 1); await it.like(me, 'Vancouver', 2); assert.strictEqual(asked, 2); at += 7 * 3600000; await it.table(me); assert.strictEqual(asked, 3);
+test('it is counted once and kept, again behind whoever asks once a day has passed, and never kept while the bookings are still being read', async () => {
+  let asked = 0, still = true, at = 1000; const its = require('../tools/standin').remembers(async () => [], () => at), it = earns({ q: async () => { throw new Error('nothing is asked where Mench has no such list'); }, born: { idOf: async () => 0 }, paces: async () => { asked++; return still ? null : got(three); } }), me = { id: 1 };
+  assert.strictEqual(await it.table(me), null); still = false; assert.strictEqual((await it.table(me)).length, 1); await it.like(me, 'Vancouver', 2); assert.strictEqual(asked, 2); at += 25 * 3600000; assert.strictEqual((await it.table(me)).length, 1); await new Promise(r => setTimeout(r, 5)); assert.strictEqual(asked, 3); its.ends();
 });

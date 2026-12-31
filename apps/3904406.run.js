@@ -508,7 +508,6 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     const now = (await loopPaused([loop.intent])).get(loop.intent), want = body.pause !== false;
     if (want && !now) await mench.write(q, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: loop.intent });
     if (!want && now) await mench.takeBack(q, site.id, me.id, now.link);
-    if (own) ours().forget();
     if (want !== !!now) { beat.at = 0; console.log('[loops] #' + loop.hashtag + ' was ' + (want ? 'paused' : 'set going again') + ' by member ' + me.id); }
     return { ok: true, paused: want };
   }

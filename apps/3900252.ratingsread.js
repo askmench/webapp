@@ -43,7 +43,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const run = { state: 'running', started: new Date().toISOString(), finished: null, of: 0, done: 0, asked: 0, tasks: 0, reasons: 0, left: 0, why: '', model: '', stop: false };
     runs.set(me.id, run);
     work(site, me, run, Math.min(5000, Math.max(1, Math.floor(N(body.most)) || 5000))).catch(e => { run.state = 'failed'; run.why = e instanceof Say ? e.message : Sx('SayTheReadingStoppedOnAnErrorWhatItWroteStays54cp', "The reading stopped on an error. What it wrote stays"); log('[ratings] the reading for member ' + me.id + ' stopped: ' + String(e && e.message).slice(0, 200)); })
-      .finally(() => { run.finished = new Date().toISOString(); if (run.state === 'running') run.state = run.stop ? 'stopped' : 'done'; portfolio.ratingsFresh(me).catch(() => {}); moved();
+      .finally(() => { run.finished = new Date().toISOString(); if (run.state === 'running') run.state = run.stop ? 'stopped' : 'done'; moved();
         log('[ratings] the reading for member ' + me.id + ' ' + run.state + ': ' + run.done + ' of ' + run.of + ' ratings read, ' + run.asked + ' times an AI was asked, ' + run.reasons + ' reasons, ' + run.tasks + ' tasks suggested' + (run.left ? ', ' + run.left + ' left unread' : '') + (run.why ? ' (' + String(run.why).slice(0, 120) + ')' : '')); });
     return brief(run);
   }
@@ -104,7 +104,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
             writing = writing.then(async () => {
               for (let k = 0; k < batch.length; k++) if (outs[k]) { await write(batch[k], outs[k]); read++; } else missed.push(batch[k]);
               if (run.asked % NOTE_EVERY === 0) await note();
-              await portfolio.ratingsFresh(me).catch(() => {}); moved();
+              await moved();
             });
             await writing;
           }
@@ -142,7 +142,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       if (t.state !== 'dismissed') await mench.write(q, site.id, me.id, LISTED, { entity_in: me.id, entity_out: K.dismissed, intent_out: t.intent });
     } else if (what === 'restore') await undo();
     else throw new Say(Sx('SaySayWhatToDoWithItMakeDismissOrRestore6p0o', "Say what to do with it: make, dismiss or restore"));
-    await portfolio.ratingsFresh(me); moved();
+    moved();
     return { ok: true, tag: t.tag };
   }
   // Carried over. When Guest Reviews was first given to read, the import wrote every review that was still one intent as a thread,

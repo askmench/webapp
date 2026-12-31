@@ -165,11 +165,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return { ids, loops: N(at.loops) || 0, loopsAs: loops ? loops.handle : 'Loops', payroll: N(at.payroll) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
   });
   // The spaces a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
-  // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. Kept half a minute.
-  const spaceKept = new Map();
-  async function spacesOf(me, patience = 0) {
-    const had = spaceKept.get(me.id), soon = work => (patience ? Promise.race([work, new Promise(r => setTimeout(() => r(null), patience))]) : work);      // patience: how long somebody waits for the listings, who asks for something else besides
-    if (had && now() - had.at < 30000) return had.list;
+  // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. What is not whole, while the listings are read, is not kept
+  const spacesOf = (me, patience = 0) => made('the spaces Genie is on for, of ' + me.id + (patience ? ', as far as they are known' : ''), async () => {
+    const soon = work => (patience ? Promise.race([work, new Promise(r => setTimeout(() => r(null), patience))]) : work);      // patience: how long somebody waits for the listings, who asks for something else besides
     const out = [], read = (await spacesApp.mine(me)).filter(p => p.connections.length)
       .map(p => ({ p, conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
     // the properties of each that Genie is on for, asked side by side: null while the listings are read (it is offered meanwhile)
@@ -183,12 +181,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
         list: p.connections.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app || '' })) });
     });
     out.sort((a, b) => (b.known ? 1 : 0) - (a.known ? 1 : 0));      // the ones known to hold such a property first: the page opens on the first
-    if (out.some(p => !p.known)) return out;                         // while the listings are read, nothing is kept: the next asking looks again
-    if (spaceKept.size > 500) spaceKept.clear();
-    spaceKept.set(me.id, { at: now(), list: out });
     return out;
-  }
-  const forget = me => { if (me) spaceKept.delete(me.id); else spaceKept.clear(); };
+  }, { of: out => [me.id, ...out.flatMap(p => [p.id, ...p.conns])], lasts: out => (out.some(p => !p.known) ? 0 : 300000) });
   // the platform's own space, whose skills are what the core engine works by: for everyone to read, run by whoever may change any intent (rights.js). What
   // the site wrote in its own name is among them, as the engine reads it (skills.js)
   async function coreSpace(me) {
@@ -324,7 +318,6 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsASkill', "Only a person signed in on the {site} adds {a skill}"));
     const K = await kinds();
     if (!K.own) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
-    forget(me);
     const spaces = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const name = String(body.name || '').replace(/\s+/g, ' ').trim(), when = String(body.when || '').replace(/\s+/g, ' ').trim(), how = String(body.how || '').replace(/\r\n?/g, '\n').trim();
@@ -358,7 +351,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteApprovesASkill', "Only a person signed in on the {site} approves {a skill}"));
     const at = await listsOf(); if (!at.yes || !at.no) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
-    forget(me); const bare = (v, sign) => String(v || '').replace(new RegExp('^' + sign), '').toLowerCase(), want = bare(body.space, '@'), tag = bare(body.skill, '#'), s = (await all()).find(x => x.hashtag.toLowerCase() === tag); if (s && s.runs) return decideLoop(site, me, s, body, at);
+    const bare = (v, sign) => String(v || '').replace(new RegExp('^' + sign), '').toLowerCase(), want = bare(body.space, '@'), tag = bare(body.skill, '#'), s = (await all()).find(x => x.hashtag.toLowerCase() === tag); if (s && s.runs) return decideLoop(site, me, s, body, at);
     const app = (await many.apps()).find(a => a.handle.toLowerCase() === want), own = !!s && !!s.bot && s.asker === me.id && !s.places.length && want === String(me.handle || '').toLowerCase(), p = own ? self(me) : (await placesOf(me)).find(x => x.handle.toLowerCase() === want) || (app ? (await appPlaces(me, [app.id]))[0] : null);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsApprovesItsSkills7ufw', "Only whoever runs {} approves its {skills}", p.name));
     const why = s ? inForce(own ? { ...s, places: [me.id] } : s, p) : 'other', said = s ? s.answers.filter(a => a.space === N(p.id)) : [];
@@ -399,6 +392,6 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   /** How many skills each app has in place: { counts: Map(its number → how many), n: of all of them } */
   const counts = async () => { const { counts: of, n } = await many.look(); return { counts: of, n }; };
 
-  return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, forget, some, counts };
+  return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, some, counts };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

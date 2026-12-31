@@ -10,9 +10,9 @@
    too few  where fewer than LEAST.homes are alike, each in a place of its own, no number is said (`few`): a stranger who asks for an estimate is never told what one home earned
 
    The arithmetic of nights is the Pace Report's (apps/7930787.pace.js). */
-const mench = require('../interactions'), P = require('./7930787.pace'), { joined } = require('./3900242'), { INCLUDE } = require('../ids');
+const mench = require('../interactions'), { made } = require('../memory'), P = require('./7930787.pace'), { joined } = require('./3900242'), { INCLUDE } = require('../ids');
 const LEAST = require('../numbers')({ nights: 'NightsAnEstimateRestsOn', homes: 'HomesAnEstimateRestsOn' });
-const N = Number, YEAR = 365, MONTH = YEAR / 12, KEPT = 6 * 3600000, WHOLE = 'RoomTypesOfAWholeHome';
+const N = Number, YEAR = 365, MONTH = YEAR / 12, DAY = 86400000, WHOLE = 'RoomTypesOfAWholeHome';
 const cityOf = where => String(where || '').split(',')[0].trim(), low = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const round = v => { const k = v >= 1000 ? 50 : 10; return Math.round(v / k) * k; };      // an estimate is no invoice: the next 50, or the next 10 of a small one
 
@@ -55,14 +55,10 @@ function table(homes) {
 function cities(homes) { const by = new Map(); for (const x of homes) if (x.city) by.set(x.city, (by.get(x.city) || 0) + 1); return [...by].filter(([, n]) => n >= LEAST.homes).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]); }
 
 /* `paces`: the stays of a member's homes (apps/3900176.js) */
-module.exports = ({ q, born, paces, now = Date.now }) => {
+module.exports = ({ q, born, paces }) => {
   const types = async () => { const list = N(await born.idOf(q, WHOLE).catch(() => 0)), rows = list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, `coalesce(nullif(u.name, ''), u.handle) AS name`) : []; return rows.length ? new Set(rows.map(r => low(r.name))) : null; };
-  const kept = new Map();      // by the member: a year of nights is counted anew every few hours
-  /** the homes of this member, each for itself. null while their bookings are still being read */
-  async function of(me) {
-    const had = kept.get(N(me.id)); if (had && now() - had.at < KEPT) return had.homes; const got = await paces(me, [], {}); if (!got) return null; const homes = got.none ? [] : each(got, await types());
-    kept.set(N(me.id), { at: now(), homes }); if (kept.size > 50) kept.delete(kept.keys().next().value); return homes;
-  }
+  /** the homes of this member, each for itself. null while their bookings are still being read. (A year of nights takes a moment to count: what was counted last is given meanwhile) */
+  const of = me => made('what each home of ' + N(me.id) + ' earned in a year', async () => { const got = await paces(me, [], {}); return !got ? null : got.none ? [] : each(got, await types()); }, { behind: true, lasts: homes => (homes ? DAY : 0) });
   return { of, like: async (me, city, beds) => { const homes = await of(me); return homes && like(homes, city, beds); }, table: async me => { const homes = await of(me); return homes && table(homes); } };
 };
 require('../numbers').live(module.exports, { each, summed, like, table, cities });

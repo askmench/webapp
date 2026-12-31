@@ -14,7 +14,7 @@
 //
 // A reply is not here: it is an intent like any other, whose text names the intent it answers with "+#" (Public Reply).
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { made } = require('../memory');
 const often = require('../often');
 const ID = require('../ids'), { IDEATION: MODERATORS, REMOVAL, INCLUDE } = ID;
 const { saysOf } = require('../listed');
@@ -41,7 +41,6 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     return together(pool, work);
   }
   const mayPress = often(() => HOUR.presses), reported = often(() => HOUR.reports);         // presses and reports an hour for one member
-  const hiddenMemo = new Map();
 
   // a hidden type carries a random value, so its hash cannot be matched against a guess (see noise in server.js)
   const add = async (run, site, me, type, c) => mench.write(run, site.id, me.id, type, { ...c, value: await noise(type), num: type === TYPE.follow && c.entity_out ? await nextNum(run, c.entity_in) : null });
@@ -120,7 +119,6 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     const verb = String(body.verb || ''), want = body.on === undefined ? null : !!body.on;
     if (!ON_INTENT[verb] && !ON_ENTITY[verb] && !(verb === 'acceptMessages' && accepted)) throw new Say(Sx('SayNoSuchAction', "No such action"));
     if (!mayPress(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
-    hiddenMemo.delete(me.id);
     if (ON_INTENT[verb]) return write(async run => {
       const [p] = await run(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
       if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
@@ -137,7 +135,6 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       const [u] = await mench.entities(run, { named: String(body.entity || '').replace(/^@/, '') }, 'id, handle');
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
-      if (verb === 'block') hiddenMemo.delete(N(u.id));      // it holds for the other too, from now on
       if (verb === 'acceptMessages') {                      // @MessageAccepted says it of the member, its number whose messages
         const has = (await mench.links(run, { entity_type: INCLUDE, entity_in: accepted, alone: true, entity_out: me.id, num: u.id }, 'l.id')).map(x => x.id), on = want === null ? !has.length : want;
         if (on && !has.length) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: accepted, entity_out: me.id, num: u.id }); else if (!on) await removeAll(run, site, me, has);
@@ -187,15 +184,10 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     return out;
   }
   // Whom this member does not want to hear from: `heard`, everyone they muted or blocked and everyone who blocked them; `met`, those of them where one of the two blocked the other
-  async function apart(me) {
-    if (!me) return { heard: new Set(), met: new Set() };
-    const m = hiddenMemo.get(me.id); if (m && Date.now() - m.at < 20000) return m;
+  const apart = async me => (!me ? { heard: new Set(), met: new Set() } : made('whom ' + me.id + ' does not hear from', async () => {
     const rows = await mench.links(q, { alone: true, if: '((entity_type = ANY(:x) AND entity_out = :me) OR (entity_type = :block AND entity_in = :me))', given: { x: [TYPE.mute, TYPE.block], me: me.id, block: TYPE.block } }, 'entity_type AS type, CASE WHEN entity_out = :me THEN entity_in ELSE entity_out END AS id');
-    const now = { at: Date.now(), heard: new Set(rows.map(r => N(r.id))), met: new Set(rows.filter(r => N(r.type) === TYPE.block).map(r => N(r.id))) };
-    if (hiddenMemo.size > 2000) hiddenMemo.clear();
-    hiddenMemo.set(me.id, now);
-    return now;
-  }
+    return { heard: new Set(rows.map(r => N(r.id))), met: new Set(rows.filter(r => N(r.type) === TYPE.block).map(r => N(r.id))) };
+  }));
   const hidden = async me => (await apart(me)).heard;
   /* Every list asks one of these two, as SQL that goes on a question. What somebody wrote is out of the lists of whoever muted them, and of either where one blocked the other
      (`by`: who wrote it). Somebody is out of the lists of people where one of the two blocked the other, but for whoever types their handle whole: that is how a block is found again */

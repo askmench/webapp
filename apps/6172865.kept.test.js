@@ -19,10 +19,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   const loop = async (by, tag, often, work) => { const id = N(await write(by, INTENT, { value: '#' + tag + '\nTitle of ' + tag })); at[tag] = id; at[tag + 'Line'] = await write(by, MENTION, { intent_in: id, entity_in: at.Loops, value: often }); if (work) await write(by, MENTION, { intent_in: id, entity_in: at[work] }); return id; };
   await loop(1, 'RunThem', '20', 'JobLoops'); await loop(at.Ada, 'MineToo', '5', 'JobSweep'); await loop(1, 'AtAStart', '0', 'JobStart'); await loop(1, 'EveryMorning', '0 9 * * *', 'JobSweep');
 
-  let t = Date.now(); const ran = [], turns = { keys: () => ['JobLoops', 'JobSweep', 'JobStart'], run: async (key, by) => { ran.push([key, by.handle]); return key === 'JobStart' ? null : { state: 'did', said: 'swept' }; },
+  const t = Date.now(), ran = [], turns = { keys: () => ['JobLoops', 'JobSweep', 'JobStart'], run: async (key, by) => { ran.push([key, by.handle]); return key === 'JobStart' ? null : { state: 'did', said: 'swept' }; },
     list: async () => ['JobLoops', 'JobSweep', 'JobStart'].map(key => ({ key, state: 'ok', every: 20000, can: { run: key !== 'JobStart', pause: key === 'JobLoops' } })) };
   const made = async (name, make) => make(), run = require('./3904406.run')({ q, pool, made, HOME, beat: {}, quiet: String, claims: { has: () => false }, stopping: {}, state: {}, mayIntent: () => true, named: s => s, lookup: async () => ({}), bodiesFor: async rows => new Map(rows.map(r => [String(r.id), r.body])), ai: { apps: async () => [], modelsUnder: async () => [], notebooks: { loopBooks: async () => new Map() } }, ours: () => own });
-  const own = require('./6172865.kept')({ q, home: () => 1, made, jobs: () => turns, loops: () => run, now: () => t }), boss = { id: at.Ada, handle: 'Ada', admin: true }, member = { id: at.Ada, handle: 'Ada' }, later = () => { t += 60000; };
+  const own = require('./6172865.kept')({ q, home: () => 1, made, jobs: () => turns, loops: () => run }), boss = { id: at.Ada, handle: 'Ada', admin: true }, member = { id: at.Ada, handle: 'Ada' };
   try {
     await test('a loop of Mench\'s own says how many seconds lie between two of its runs, and which work it is; nobody else\'s does, and one with the times of a member\'s loop is none', async () => {
       assert.deepStrictEqual((await own.all()).map(x => [x.key, x.hashtag, x.every]), [['JobLoops', 'RunThem', 20000], ['JobStart', 'AtAStart', 0]]);
@@ -30,8 +30,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       assert.deepStrictEqual((await run.loopNamed()).map(l => [l.hashtag, l.why]).sort(), [['AtAStart', 'ours'], ['EveryMorning', ''], ['MineToo', ''], ['RunThem', 'ours']]);
     });
     await test('its number is changed on Mench, and followed', async () => {
-      await write(1, MENTION, { intent_in: at.RunThem, entity_in: at.Loops, value: '45', replaces: at.RunThemLine }); assert.strictEqual((await own.pace()).get('JobLoops'), 20000, 'asked again a quarter of a minute later');
-      later(); assert.strictEqual((await own.pace()).get('JobLoops'), 45000);
+      await write(1, MENTION, { intent_in: at.RunThem, entity_in: at.Loops, value: '45', replaces: at.RunThemLine }); assert.strictEqual((await own.pace()).get('JobLoops'), 45000);
     });
     await test('a turn worth keeping is a run of the loop, by Loops or by who started it', async () => {
       await own.record({ key: 'JobLoops' }, { at: t, state: 'did', said: 'ran #Morning' }, null); await own.record({ key: 'JobLoops' }, { at: t, state: 'failed', said: 'no answer' }, { id: at.Ada });

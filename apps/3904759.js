@@ -93,7 +93,7 @@ function layered(every, layers) {
 /* ---------- what can stand in one ---------- */
 // every app Mench lists, by its number, with the handle it was born with: what stands under @apps, and in the groups of @ConnectorGroups. A person placed there is none
 const listed = q => made('every app, by its number', async () => {
-  const under = lists => mench.entities(q, { if: `u.id IN (SELECT l.entity_out FROM mench.active_links l WHERE l.entity_in = ANY(:lists::bigint[]) AND l.entity_type = :include AND ${LIVE('l')}) AND NOT EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in = ANY(:x::bigint[]))`, given: { lists, include: INCLUDE, x: [EMAIL, PHONE] } }, `u.id, ${born.BORN('u')} AS born, u.handle`);
+  const under = lists => mench.entities(q, { if: `u.id IN (SELECT l.entity_out FROM mench.active_links l WHERE l.entity_in = ANY(:lists::bigint[]) AND l.entity_type = :include AND ${LIVE('l')}) AND NOT EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in = ANY(:x::bigint[]) AND ${LIVE('c')})`, given: { lists, include: INCLUDE, x: [EMAIL, PHONE] } }, `u.id, ${born.BORN('u')} AS born, u.handle`);
   const groups = N(await born.idOf(q, 'ConnectorGroups').catch(() => 0));
   return new Map((await under([APPS, ...(groups ? await under([groups]) : []).map(r => N(r.id))])).map(r => [N(r.id), { born: r.born, handle: r.handle }])); });
 /* Which of these are apps with no view: entities (`kind`) Mench lists as apps, and intents that are a skill (they reference @Skill, or @Skills as they once did) or a loop (they
@@ -265,7 +265,7 @@ function ofSpaces(p, how, T, has) {
      opens(me, app)  may they open an app under a superpower?     boss(me)  may they change any menu?     may(step, me)  is a step open to them (`rights`)?     runs(me, site)  do they run this site?     as(id)  a member by their number, with what they were given */
 module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Map(), intents = async () => [], intentOf = async () => null, bare: bareOf = async () => new Set(), pins, opens: opensTo = given, openTo = async () => false, boss, may, runs = async () => false, as: member = async id => ({ id }), moved = () => {}, log = () => {} }) => {
   const { Say } = pub, bare = h => String(h || '').trim().replace(/^[@#]/, '').toLowerCase(), byId = async () => new Map((await offer()).map(a => [a.id, a]));
-  const here = site => made('the left menus of site ' + N(site.id), () => onSite(q, N(site.id))), mineOn = (site, me) => made('the left menu of ' + N(me.id) + ' on ' + N(site.id), () => ofMember(q, site.id, me.id));
+  const here = site => made('the left menus of site ' + N(site.id), () => onSite(q, N(site.id)), { of: [site.id] }), mineOn = (site, me) => made('the left menu of ' + N(me.id) + ' on ' + N(site.id), () => ofMember(q, site.id, me.id), { of: [me.id] });      // (an intent pinned in one says which was saved last)
   const stand = async me => (me && me.id ? spaces.stand(await spaces.now(), N(me.id)) : null), numbered = l => l.map((r, i) => ({ ...r, num: i + 1 }));
   const everyone = async () => numbered((await offer()).filter(a => a.everyone).sort((a, b) => a.everyone - b.everyone).map(a => ({ what: 'app', of: a.id, by: 0, says: '' })));
   const SIGN_IN = () => new Say(Sx('SaySignInFirst', "Sign in first")), NOT_YET = () => new Say(Sx('SayYourOwnMenuIsNotSetUpOnThisMenchYet7rhd', "Your own menu is not set up on this {Mench} yet"));

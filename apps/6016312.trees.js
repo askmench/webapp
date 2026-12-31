@@ -28,8 +28,8 @@
 
    It is filled in at two places and sent to one: on the page of its app, all of it at once, and walked on Mench, one intent at a time (apps/44328.page.js). There nothing is written while somebody goes through it: at its
    end everything is shown once more, and sent. The page of the app asks in the words of the first of its trees that its reader may read (says), and in the site's own where there is none. */
-const fs = require('fs'), path = require('path'), mench = require('../interactions'), ID = require('../ids'), { births } = require('./7748583');
-const N = Number, KEPT = 15000, WAITS = 4000, KINDS = ['text', 'number', 'date', 'url', 'file'];
+const fs = require('fs'), path = require('path'), mench = require('../interactions'), { made } = require('../memory'), ID = require('../ids'), { births } = require('./7748583');
+const N = Number, WAITS = 4000, KINDS = ['text', 'number', 'date', 'url', 'file'];
 const CODED = Object.assign({}, ...fs.readdirSync(__dirname).filter(f => /^\d+\.forms\.js$/.test(f)).map(f => require('./' + f)));
 const spot = at => (Array.isArray(at) ? Object.values(births(at[0])) : KINDS.includes(at) ? [] : [at]);      // the entities and the intents a part of it is told by
 
@@ -52,22 +52,18 @@ function bound(steps, fields, id) {
 /** @param {any} at what the server hands over: `said`: apps/7938657.js; `from`: what the lists that are a member's own hold, by what it is a form of and the handle the list was born with ({ Calendar: { PMSCalendars: async me => [{ h, t }] } }); `can`: whether
     a member has anything to fill it in for, by what it is a form of; `wordOf` and `placeOf`: what an app is called today, and where its page is */
 module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf }) => {
-  const held = { at: 0, all: new Map(), run: null };
   const all$ = [...new Set([...Object.entries(CODED).flatMap(([h, x]) => [h, ...Object.values(x.fields).flatMap(spot)]), ...Object.values(from).flatMap(x => Object.keys(x))])], names = all$.filter(h => h[0] !== '#'), tags = all$.filter(h => h[0] === '#');
   const idOf = async () => { const ids = await born.idsOf(q, names), at = await born.intentsOf(q, tags); return h => (h[0] === '#' ? N(at.get(h.slice(1).toLowerCase())) : N(ids[String(h).toLowerCase()])) || -1; };
   /** Every tree that is a form of an app, by the number of its first intent: { key: what it is a form of, app, coded, kept: the spaces its first intent is kept to } */
-  async function look() {
-    if (Date.now() - held.at < KEPT) return held.all; if (held.run) return held.run;
-    return held.run = (async () => {
-      const id = await idOf(), of = new Map(Object.keys(CODED).map(h => [id(h), h])), hands = new Set((await byWhom()).map(N)), all = new Map();
-      for (const [key, d] of await said.look()) if (d.form) all.set(d.form, { key, app: key });
-      const rows = await mench.links(q, { entity_type: ID.MENTION, entity_in: [...of.keys()].filter(x => x > 0), intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_type = ${ID.MENTION} AND s.entity_in = ${ID.START})` }, 'l.intent_in, l.entity_in', 'l.id');
-      const tops = new Map((rows.length ? await mench.intents(q, { with: { c: 'version' }, id: [...new Set(rows.map(r => N(r.intent_in)))], body: mench.SOME }, 'p.id, p.entity_creator AS creator, c.entity_creator AS hand') : []).map(p => [N(p.id), p]));
-      for (const r of rows) { const p = tops.get(N(r.intent_in)), key = of.get(N(r.entity_in)); if (p && !all.has(N(p.id)) && hands.has(N(p.creator)) && hands.has(N(p.hand))) all.set(N(p.id), { key, app: CODED[key].app || key, coded: CODED[key] }); }
-      for (const l of all.size ? await mench.links(q, { with: { u: 'entity_in' }, entity_type: ID.INCLUDES_ANY, intent_in: [...all.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, "l.intent_in, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS t", 'l.id') : []) { const x = all.get(N(l.intent_in)); x.kept = [...(x.kept || []), { h: l.h, t: l.t }]; }
-      Object.assign(held, { at: Date.now(), all }); return all;
-    })().finally(() => { held.run = null; });
-  }
+  const look = () => made('the trees that are forms of the apps', async () => {
+    const id = await idOf(), of = new Map(Object.keys(CODED).map(h => [id(h), h])), hands = new Set((await byWhom()).map(N)), all = new Map();
+    for (const [key, d] of await said.look()) if (d.form) all.set(d.form, { key, app: key });
+    const rows = await mench.links(q, { entity_type: ID.MENTION, entity_in: [...of.keys()].filter(x => x > 0), intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_type = ${ID.MENTION} AND s.entity_in = ${ID.START})` }, 'l.intent_in, l.entity_in', 'l.id');
+    const tops = new Map((rows.length ? await mench.intents(q, { with: { c: 'version' }, id: [...new Set(rows.map(r => N(r.intent_in)))], body: mench.SOME }, 'p.id, p.entity_creator AS creator, c.entity_creator AS hand') : []).map(p => [N(p.id), p]));
+    for (const r of rows) { const p = tops.get(N(r.intent_in)), key = of.get(N(r.entity_in)); if (p && !all.has(N(p.id)) && hands.has(N(p.creator)) && hands.has(N(p.hand))) all.set(N(p.id), { key, app: CODED[key].app || key, coded: CODED[key] }); }
+    for (const l of all.size ? await mench.links(q, { with: { u: 'entity_in' }, entity_type: ID.INCLUDES_ANY, intent_in: [...all.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, "l.intent_in, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS t", 'l.id') : []) { const x = all.get(N(l.intent_in)); x.kept = [...(x.kept || []), { h: l.h, t: l.t }]; }
+    return all;
+  }, { of: [] });
   const whose = async (root, x) => (x.coded ? { form: root, app: { id: 0 }, goes: [], limits: null, from: await lists(x.key) } : { ...await said.of(x.key), form: root });
   const lists = async key => { const id = await idOf(); return new Map(Object.entries(from[key] || {}).map(([h, f]) => [id(h), f])); }, open = (x, me) => !x.coded || !can[x.key] || Promise.race([can[x.key](me).catch(() => false), new Promise(ok => setTimeout(ok, WAITS, false).unref())]);      // (what is still being read is not waited for)
   const where = x => ({ name: wordOf(x.app), href: placeOf(x.app) });

@@ -6,7 +6,8 @@ const Sx = require('../say');
 const listOrder = require('../listorder');
 const { BORN, idsOf } = require('../born'), harness = require('./5705434'), guardRules = require('./5706500'), route = require('./5705432');
 const { PAYS, ASKS, SAID } = require('./3895805.tally'), { INCLUDE, PIN_ENTITY, REMOVAL, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
-const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
+const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number, MINUTE = 60000;
+const { made } = require('../memory');
 module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId }) => {
   const { Say, Refuse } = pub;
   // What an answer took, kept on Mench by the answer itself: its lead intent references the entity that stands for each
@@ -198,15 +199,12 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       out.failed.push({ app: app ? app.handle : '', appName: app ? app.name : '', model, version: v ? v.handle : '', name: v ? v.name : model, n }); }
     return out;
   }
-  // Every member's picks, by the version that wrote the answer: for the index of every model (apps/3895802.js). Read at most once a minute.
-  let pickedAll = { at: 0, by: new Map() };
-  async function picksAll() {
-    if (Date.now() - pickedAll.at < 60000) return pickedAll.by;
+  // Every member's picks, by the version that wrote the answer: for the index of every model (apps/3895802.js)
+  const picksAll = () => made('the answers that were picked as the best', async () => {
     const list = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], by = new Map();
     if (list) for (const r of await mench.links(q, { with: { p: 'intent_out' }, entity_type: LISTED, entity_out: list, intent_in: mench.NONE, entity_in: mench.SOME, by: '1' }, 'p.entity_creator AS version, count(*)::int AS n')) by.set(N(r.version), r.n);
-    pickedAll = { at: Date.now(), by };
     return by;
-  }
+  }, { of: [] });
   // The answer its asker picks as the best of those their intent was given: it stands on the list @BestAnswer (listed.js), put
   // there by them. One for each question: picking another moves it, and picking the same again takes it back.
   async function pickBest(site, me, body) {
@@ -219,7 +217,6 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!a) throw new Say(Sx('SayOnlyTheMemberAnAnswerWasWrittenForPicksItAsT8x20', "Only the {member} an answer was written for picks it as the best"));
     return write(async run => {
       const has = await mench.links(run, { entity_type: LISTED, entity_out: list, entity_in: me.id, intent_out: a.id, intent_in: mench.NONE }, 'l.id');
-      pickedAll.at = 0;
       if (has.length) { for (const l of has) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); return { ok: true, intent: a.hashtag, on: false }; }
       // the other answers to the same question that this member picked before: let go, so each question has one
       const others = await run(`SELECT b.id FROM mench.active_links b JOIN mench.active_links r1 ON r1.intent_in = b.intent_out AND r1.entity_type = $4 AND r1.entity_in IS NULL AND r1.entity_out IS NULL
@@ -259,12 +256,10 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // intents an AI's own entities wrote (a version, a picture or video model, an app) that name the member as the one who
-  // asked. An intent anyone else wrote does not count, whatever it says. Kept twenty seconds; an answer written clears it.
-  const paid = new Map(), flying = new Map();                // flying: what the answers being written right now are taken to cost, for each member
+  // asked. An intent anyone else wrote does not count, whatever it says.
+  const flying = new Map();                // flying: what the answers being written right now are taken to cost, for each member
   // `kinds`: the values of the lines that count an intent to this entity: PAYS for a member (they asked with their own key, or their shared key paid) where none is given, what says that it is billed for a space
-  async function paidBy(me, f, kinds = null) {
-    const pk = kinds ? me.id + ':' + kinds.join('|') : me.id;
-    const had = paid.get(pk); if (had && Date.now() - had.at < 20000) return had.v;
+  const paidBy = (me, f, kinds = null) => made('what ' + me.id + ' paid for answers' + (kinds ? ' of ' + kinds.join('|') : ''), async () => {
     const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, all = await apps();
     let v = { day: 0, week: 0, month: 0 };
     if (usd && all.length) {
@@ -278,10 +273,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       v = { day: N(r.day), week: N(r.week), month: N(r.month) };
       if (!kinds) for (const x of await nothingBy(me, { from: new Date(Date.now() - 30 * 86400000) })) { const c = x.took.cost || 0, ago = Date.now() - x.at; v.month += c; if (ago < 7 * 86400000) v.week += c; if (ago < 86400000) v.day += c; }
     }
-    if (paid.size > 5000) paid.clear();
-    paid.set(pk, { at: Date.now(), v });
     return v;
-  }
+  }, { of: [me.id], lasts: MINUTE });
   // What Mench calls entities of the harness at this moment, by the handles they were born with: every name the harness
   // says is Mench's, so a renamed option is called what it is called now.
   async function titles(borns) {
@@ -305,8 +298,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
      A member's limit on an app or a model is what @AIAppBudget or @AIModelBudget says of them (listed.js): its number the app or
      the model, its value the most its answers may cost in any 30 days, in US dollars (apps/5705434.js LIMITS). The newest stands. What each app and
      each model cost is read back from the answers in US dollars, as paidBy reads the whole: by the version or model that
-     wrote each answer, and the app that lists it. Kept twenty seconds, and cleared when an answer is written. */
-  const eachPaid = new Map();
+     wrote each answer, and the app that lists it. */
   async function limitsOf(me) {
     const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]), out = { apps: new Map(), models: new Map(), fields: t };
     const fields = [t[B.appBudget], t[B.modelBudget]].filter(Boolean);
@@ -316,8 +308,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       if (Number.isFinite(v) && v > 0) to.set(N(r.of), v); else to.delete(N(r.of)); }
     return out;
   }
-  async function paidEach(me, f) {
-    const had = eachPaid.get(me.id); if (had && Date.now() - had.at < 20000) return had.v;
+  const paidEach = (me, f) => made('what ' + me.id + ' paid each app and each model', async () => {
     const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, all = await apps(), v = { apps: new Map(), models: new Map() };
     if (usd && all.length) {
       const rows = await q(`WITH makers AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.active_links lv JOIN mench.active_entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
@@ -332,10 +323,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       for (const x of await nothingBy(me, { from: new Date(Date.now() - 30 * 86400000) })) if (x.took.cost) { const app = all.find(a => a.id === x.app), of = app && (await listedOn(app)).find(u => u.model.replace(/\s+/g, '') === x.model);
         if (app) v.apps.set(app.id, (v.apps.get(app.id) || 0) + x.took.cost); if (of) v.models.set(N(of.id), (v.models.get(N(of.id)) || 0) + x.took.cost); }
     }
-    if (eachPaid.size > 5000) eachPaid.clear();
-    eachPaid.set(me.id, { at: Date.now(), v });
     return v;
-  }
+  }, { of: [me.id], lasts: MINUTE });
   // What the answers written as an agent cost in the last 30 days, in US dollars, with what is in the air: whoever asked and whoever paid, or, of an agent everybody may ask, what one member paid
   async function paidAs(agentId, memberId = 0) {
     const f = await fields(), field = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, usd = field ? N(field.id) : 0; if (!usd) return 0;
@@ -414,26 +403,14 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       features: await features.shown(me).catch(e => { log('[ai] the AI features of member ' + me.id + ' could not be read: ' + String(e && e.message || e).slice(0, 160)); return null; }),      // AI Features (apps/3895805.js)
     };
   }
-  // each version's score, as All Models adds it up (apps/3895802.js): asked for at most every ten minutes
-  let rated = { at: 0, by: new Map() };
-  async function ratings() {
-    if (!scores || Date.now() - rated.at < 600000) return rated.by;
-    try { rated = { at: Date.now(), by: await scores() }; } catch (e) { rated = { at: Date.now() - 540000, by: rated.by }; log('[ai] the scores of the models could not be read: ' + String(e && e.message).slice(0, 160)); }
-    return rated.by;
-  }
+  // each version's score, as All Models adds it up (apps/3895802.js)
+  const ratings = async () => (!scores ? new Map() : made('how every version scores', async () => scores(), { behind: true }).catch(e => { log('[ai] the scores of the models could not be read: ' + String(e && e.message).slice(0, 160)); return new Map(); }));
   // A model reached through another service ("anthropic/claude-opus-5.5" at @OpenRouter) is the same model as the one
   // its maker lists ("claude-opus-5-5" under @Claude), so it is taken to score the same: matched by its id without the
-  // maker's name in front, dots and dashes read alike. Kept ten minutes.
-  let twins = { at: 0, by: new Map() };
-  async function sameModel(all, by, model) {
-    if (Date.now() - twins.at > 600000) {
-      const m = new Map();
-      for (const a of all.filter(x => x.service && !x.service.open)) for (const v of await versions(a)) if (v.handle && by.has(v.handle.toLowerCase())) m.set(plainId(v.model), by.get(v.handle.toLowerCase()));
-      twins = { at: Date.now(), by: m };
-    }
-    const hit = twins.by.get(plainId(model));
-    return hit === undefined ? null : hit;
-  }
+  // maker's name in front, dots and dashes read alike
+  const twins = all => made('how a model scores that another service lends', async () => {
+    const m = new Map(), by = await ratings(); for (const a of all.filter(x => x.service && !x.service.open)) for (const v of await versions(a)) if (v.handle && by.has(v.handle.toLowerCase())) m.set(plainId(v.model), by.get(v.handle.toLowerCase())); return m; });
+  const sameModel = async (all, model) => { const hit = (await twins(all)).get(plainId(model)); return hit === undefined ? null : hit; };
   // The answers a member picked as best in the last 180 days (@BestAnswer), counted for each model as @Auto names its
   // candidates (app id:model id): { by: Map, kind }. For intents of one kind (the first word of the question's hashtag)
   // where the member has picks of that kind, else over all their picks, with kind ''.
@@ -456,7 +433,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const [r] = await mench.links(q, { entity_in: N(f.perToken.id), entity_type: INCLUDE, alone: true, if: '(l.entity_out = :id OR l.entity_out IN (SELECT a.entity_in FROM mench.active_links v JOIN mench.active_links a ON a.entity_out = v.entity_in AND a.entity_type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL WHERE v.entity_out = :id AND v.entity_type = :include AND v.intent_in IS NULL AND v.intent_out IS NULL))', given: { id: N(id), include: INCLUDE } }, 'l.value', '(l.entity_out = :id) DESC, l.id DESC', 1), v = Number(r && r.value);
     return v >= 1 && v <= 8 ? v : null;
   }
-  return { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, paid, flying,
-    paidBy, titles, POLICY, spentSays, budgetOf, eachPaid, limitsOf, paidEach, paidAs, askedOf, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf,
+  return { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, flying,
+    paidBy, titles, POLICY, spentSays, budgetOf, limitsOf, paidEach, paidAs, askedOf, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf,
     perToken };
 };

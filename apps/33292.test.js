@@ -1,7 +1,7 @@
 // Stats (apps/33292.js, apps/33292.page.js): what is active, and the two parts that add up to it; beside it what is archived, and what both make. Run: node apps/33292.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), born = require('../born'), { fits } = require('../tools/standin');
+const assert = require('assert'), fs = require('fs'), path = require('path'), born = require('../born'), { fits, remembers } = require('../tools/standin');
 let n = 0; const all = [], test = (name, fn) => all.push([name, fn]);
 const LEGEND = { stats: 1, nodes: 2, links: 3, removal: 4, interactions: 5, entities: 6, intents: 7 }, TOTAL = 5, ACTIVE = 20, ARCHIVED = 21, INCLUDE = 30, FOLLOW = 31, MENTION = 32;
 const E = (id, handle, name, bio = '', cover = 'far fa-' + handle.toLowerCase()) => ({ id, handle, name, cover, bio }), HELD = [E(1, 'stats', 'Stats'), E(2, 'Nodes', 'Nodes', 'What it is made of.'), E(3, 'Links', 'Links'), E(5, 'Interactions', 'Interactions', 'All that happens.\nMore of it.'), E(6, 'Entities', 'Entities'), E(7, 'Intents', 'Intents'),
@@ -17,8 +17,8 @@ function mench({ named = true, now = { ...HELD_NOW } } = {}) {
     if (/FROM mench\.interactions/.test(sql)) return [{ id: at.last, time: '2026-12-29T06:20:00Z' }]; if (/FROM mench\.active_entities/.test(sql)) return HELD.filter(fits(sql, args)); return []; };
   const kind = (key, id, types) => ({ key, id, types: types.map(t => ({ id: t })) });
   born.idsOf = async () => named ? { activeinteractions: ACTIVE, archivedinteractions: ARCHIVED } : {};
-  const app = require('./33292')({ LEGEND, q, quiet: e => e.message, legend: async () => ({ statsEvery: 5 }), typesNow: async () => ({ kinds: [kind('follows', 40, [INCLUDE, FOLLOW]), kind('mentions', 41, [MENTION]), kind('views', 42, [])] }), asWord: u => word(u.id), under: async id => (lists[id] || []).map(word) });
-  return { app, asked, at };
+  const it = remembers(q, () => 1000), app = require('./33292')({ LEGEND, q: it.q, legend: async () => ({ statsEvery: 5 }), typesNow: async () => ({ kinds: [kind('follows', 40, [INCLUDE, FOLLOW]), kind('mentions', 41, [MENTION]), kind('views', 42, [])] }), asWord: u => word(u.id), under: async id => (lists[id] || []).map(word) });
+  return { app, asked, at, wrote: it.wrote };
 }
 
 test('what is active, and the two parts it is made of, nodes and links, each by what it is; everything else is archived, and both make all there are', async () => {
@@ -32,7 +32,7 @@ test('a new Mench that has no word for either counts what stands, as interaction
 });
 test('nothing is counted anew until something was written; then only what came since, while the last count is given at once', async () => {
   const m = mench(); await m.app.stats(); await m.app.stats(); assert.deepStrictEqual(m.asked, [0], 'all of it, once');
-  m.at.last = 103; m.at.now.entities = 4; const was = await m.app.stats(); assert.strictEqual(was.last.id, '100'); await new Promise(r => setTimeout(r, 5));
+  m.at.last = 103; m.at.now.entities = 4; m.wrote(5); const was = await m.app.stats(); assert.strictEqual(was.last.id, '100'); await new Promise(r => setTimeout(r, 5));
   const now = await m.app.stats(); assert.deepStrictEqual([m.asked, now.active.count, now.archived.count, now.total.count, now.parts.map(p => p.count)], [[0, 100], 18, 22, 40, [8, 10]], 'the three since are added to what was counted');
 });
 test('the page: what is active first, short beside its name what is archived and what both make, then one column, each line with its share of what is active as a bar and in percent', async () => {

@@ -139,10 +139,8 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     return mark + me.handle + ' ' + (other ? SAID.shared : SAID.asked) + (other ? '\n' + mark + other.handle + ' ' + SAID.paid : ''); };
   const payerOf = (me, h) => (h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner.id : me.id);
 
-  // When each AI app last answered this member, from the answers on Mench: app id → time. Kept a minute.
-  const usedMemo = new Map();
-  async function usedAt(me) {
-    const had = usedMemo.get(me.id); if (had && Date.now() - had.at < 60000) return had.v;
+  // When each AI app last answered this member, from the answers on Mench: app id → time
+  const usedAt = me => made('when each AI model last answered ' + me.id, async () => {
     const all = await apps(), v = new Map();
     const rows = all.length ? await q(`WITH versions AS (SELECT lu.entity_out AS id, lv.entity_in AS app FROM mench.active_links lv JOIN mench.active_entities x ON x.id = lv.entity_out AND ${BORN('x')} LIKE '%versions'
           JOIN mench.active_links lu ON lu.entity_in = x.id AND lu.entity_type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
@@ -150,29 +148,20 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       SELECT (SELECT app FROM versions WHERE id = a.entity_creator LIMIT 1) AS app, max(c.time) AS at FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.interactions c ON c.id = a.id
       WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.entity_creator IN (SELECT id FROM versions) GROUP BY 1`, [me.id, ASKS(), INCLUDE, all.map(a => a.id)]) : [];
     for (const r of rows) if (r.app) v.set(N(r.app), r.at);
-    if (usedMemo.size > 5000) usedMemo.clear();
-    usedMemo.set(me.id, { at: Date.now(), v });
     return v;
-  }
+  }, { of: [me.id] });
   // What did not come of the answers this member asked for (apps/3467924.misses.js): the AI models that have stopped, and how the last answer of each app went wrong.
-  // Kept half a minute, and read anew once one answers or does not
-  const stopMemo = new Map(), NOTHING = { stopped: [], late: new Map() };
+  const NOTHING = { stopped: [], late: new Map() };
   const stoppedFor = async me => (await missedOf(me)).stopped;
-  function missedOf(me) {
-    if (!me || !me.id) return Promise.resolve(NOTHING);
-    const had = stopMemo.get(me.id); if (had && Date.now() - had.at < 30000) return had.v;
-    const v = (async () => {
-      const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return NOTHING;
-      const rows = (await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ' AND c.time > now() - make_interval(days => :days)', given: { list, me: me.id, days: misses.DAYS } }, firstId('c') + ' AS id, l.num AS app, l.value, c.time', '1 DESC', 400))
-        .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
-      const keys = new Map((rows.length ? await connections(q, me) : []).map(c => [c.app, c.keyed])), late = misses.lately(rows, keys), from = misses.since(rows); if (!from) return { stopped: [], late };
-      const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS(), intent_in: { over: from }, by: '1' }, 'p.entity_creator AS creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));
-      const came = (await writersOf([...wrote.keys()], await apps())).map(w => ({ app: w.app, model: w.was || w.model, id: wrote.get(w.id) }));
-      return { stopped: misses.stopped(rows, came, keys), late };
-    })().catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; });
-    if (stopMemo.size > 5000) stopMemo.clear();
-    stopMemo.set(me.id, { at: Date.now(), v }); return v;
-  }
+  const missedOf = async me => (!me || !me.id ? NOTHING : made('what did not come of what ' + me.id + ' asked', async () => {
+    const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return NOTHING;
+    const rows = (await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ' AND c.time > now() - make_interval(days => :days)', given: { list, me: me.id, days: misses.DAYS } }, firstId('c') + ' AS id, l.num AS app, l.value, c.time', '1 DESC', 400))
+      .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
+    const keys = new Map((rows.length ? await connections(q, me) : []).map(c => [c.app, c.keyed])), late = misses.lately(rows, keys), from = misses.since(rows); if (!from) return { stopped: [], late };
+    const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS(), intent_in: { over: from }, by: '1' }, 'p.entity_creator AS creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));
+    const came = (await writersOf([...wrote.keys()], await apps())).map(w => ({ app: w.app, model: w.was || w.model, id: wrote.get(w.id) }));
+    return { stopped: misses.stopped(rows, came, keys), late };
+  }, { of: [me.id], lasts: 60000 }).catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; }));
   // How the last answer of an app went wrong, as Mench has it: { ok, at, error, told: which kind of trouble, whose entity says what to do }, or null. used: when it last answered
   function wentWrong({ stopped, late }, app, model, used) {
     const stop = misses.among(stopped, app.id, model), x = stop || late.get(app.id); if (!x || (!stop && used && new Date(used).getTime() > x.at)) return null;
@@ -286,7 +275,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       if (model !== had.model) await modelLink(run, site, me.id, app.id, had.id, model);
       return { id: had.id, handle: had.handle };
     });
-    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id); stopMemo.delete(me.id);
+    last.delete(me.id + ':' + app.id); 
     log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (entity ' + made.id + ')') + ' (' + model + ')');
     return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60),
       features: firstEver ? await features.offered().catch(() => []) : undefined,
@@ -323,7 +312,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const app = await appFor(body.app), a = await at(), h = await held(q, me, app.id);
     if (!h) return { ok: true, app: app.handle, connected: false };
     await write(async run => { for (const from of [a.pmsconnections, app.id, a.aiapikey]) for (const r of await live(run, from, h.conn)) await add(run, site, me.id, REMOVAL, { replaces: N(r.id) }); });
-    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id); stopMemo.delete(me.id);
+    last.delete(me.id + ':' + app.id); 
     log('[ai] member ' + me.id + ' removed their connection to @' + app.handle + ', @' + h.handle);
     return { ok: true, app: app.handle, connected: false, connection: h.handle };
   }
@@ -492,7 +481,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       return { id: N(id), handle };
     });
   }
-  return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, givenTo, shares, share, billedOf, peopleLines, payerOf, stopMemo, stoppedFor,
+  return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, givenTo, shares, share, billedOf, peopleLines, payerOf, stoppedFor,
     state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong, modelsUnder,
     broughtBy, titleOf, twinOf, modelEntity };
 };

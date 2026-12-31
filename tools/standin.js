@@ -8,6 +8,9 @@
 //   entities.filter(fits(sql, args, 'u'))                  the same for a table it reads beside, by its letter
 //   writes(sql, args, c => { made.push(c); return 100; })     each interaction a statement writes, { site, by, type, entity_in, …, replaces }, in its order: gives the id of
 //                                                          the interaction, and `writes` the rows the database would, or nothing where the statement writes none
+//   const { q, wrote } = remembers(asked)                  a memory, as the server has one: what the modules under test make of what they ask through this q is kept, and goes once
+//                                                          the test says that something about these was written: wrote(id, …), or wrote() where it may be anything.
+//                                                          `now`: a clock of its own, one that stands still where what is made behind whoever asks is to be made at once
 'use strict';
 /** the parts of a rule that all have to hold @param {string} t */
 const parts = t => { const out = ['']; let deep = 0; for (const w of t.split(/(\(|\)| AND )/)) { if (w === '(') deep++; if (w === ')') deep--; if (w === ' AND ' && !deep) out.push(''); else out[out.length - 1] += w; } return out; };
@@ -38,4 +41,9 @@ function writes(sql, args = [], each = () => 1) {
   const list = /unnest\((\$\d+)/.exec(sql); if (list) { const ids = at(list[1]); for (const id of ids) each(interaction({ replaces: id })); return [{ n: ids.length }]; }
   return [{ id: each(interaction(Object.fromEntries([...sql.matchAll(/p_(\w+) => (\$?\w+)/g)].map(m => [m[1], at(m[2])])))) }];
 }
-module.exports = { fits, writes };
+/** @param {Mench.Query} asked @param {() => number} [now] */
+function remembers(asked, now) {
+  const memory = require('../memory'), kept = memory({ q: asked, now }); memory.use(kept);
+  return { q: kept.asks, kept, wrote: /** @param {any[]} ids */ (...ids) => { kept.changed(null); kept.touched(ids.length ? ids : null); }, ends: () => { memory.use(null); } };
+}
+module.exports = { fits, writes, remembers };

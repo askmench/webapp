@@ -1,5 +1,6 @@
 // Memory (memory.js): what is read of Mench's entities is read once, dropped when an interaction changes it, and read again
-// behind whoever asks once it is five minutes old. Run: node memory.test.js      What Mench is: https://mench.com/about
+// behind whoever asks once it is five minutes old; and what is made of intents is dropped by what is written about it.
+// Run: node memory.test.js      What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), memory = require('./memory');
 let passed = 0; const waiting = [];
@@ -55,6 +56,58 @@ test('one page asks each question once, until it writes or two seconds have pass
   await w.kept.page(ask); assert.strictEqual(w.asked, 10, 'what one page asked was kept for another');
 });
 test('more changes than can be told drop everything', async () => { const w = world(); await w.menu(); w.kept.changed(null); await w.menu(); assert.strictEqual(w.asked, 4); });
+
+// A Mench of intents, of which a question asks the likes: what each has, and who likes them
+const LIKES = 'SELECT l.intent_in, count(*) AS n FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = 4983 GROUP BY 1';
+const liked = () => { const w = { t: 1e6, asked: 0, n: 1, slow: 0, news: null };
+  w.kept = memory({ now: () => w.t, told: async () => { if (w.news) { const n = w.news; w.news = null; w.kept.touched(n); } }, q: async () => { w.asked++; const n = w.n; await new Promise(r => setTimeout(r, 1)); w.t += w.slow; return [{ intent_in: '700', n: String(n) }]; } });
+  w.made = (how, key = 'likes') => w.kept.made(key, async () => Number((await w.kept.asks(LIKES, [5]))[0].n), how); w.rest = () => new Promise(r => setTimeout(r, 6)); return w; };
+
+test('which questions read intents is told from their words: a link that may hold one, an intent, an interaction that may name one', () => {
+  const mench = require('./interactions'), { SOME } = mench, is = memory.intents, ask = (t, ...a) => { let sql; mench[t](async s => { sql = s; return []; }, ...a); return is(sql); };
+  for (const [t, where] of [['links', { entity_in: 5, alone: true }], ['entities', { id: 5 }], ['interactions', { entity_in: 5, alone: true }], ['links', { with: { u: 'entity_out' }, entity_in: 5, alone: true }]]) assert.strictEqual(ask(t, where), false, t + JSON.stringify(where));
+  for (const [t, where] of [['links', { entity_in: 5 }], ['links', { entity_in: 5, intent_in: SOME }], ['intents', { id: 5 }], ['interactions', { entity_creator: 5 }], ['links', { with: { p: 'intent_in' }, entity_in: 5, alone: true }]]) assert.strictEqual(ask(t, where), true, t + String(Object.keys(where)));
+  assert.strictEqual(is(`SELECT u.id, (SELECT split_part(bc.value, E'\\n', 1) FROM mench.interactions bc WHERE bc.id = u.id) AS born FROM mench.active_entities u`), false, 'a birth is of its entity alone');
+  let births; require('./born').intentsOf(async sql => { births = sql; return []; }, ['TermsofService']); assert.strictEqual(is(births), false, 'and which intent was born with a hashtag never changes');
+  assert.strictEqual(is('SELECT 1 FROM mench.active_entities u JOIN mench.active_links l ON l.entity_out = u.id AND l.intent_in IS NULL AND l.intent_out IS NULL JOIN mench.active_links m ON m.entity_in = u.id'), true, 'one of its two links may hold an intent');
+});
+test('what is made of intents is made anew once anything is written, and only then', async () => {
+  const w = liked(); assert.strictEqual(await w.made(), 1); w.n = 2; w.t += 200000; assert.strictEqual(await w.made(), 1, 'nothing was written'); assert.strictEqual(w.asked, 1);
+  w.news = [999]; assert.strictEqual(await w.made(), 2, 'what is written is told before a copy is handed out'); assert.strictEqual(w.asked, 2);
+  w.kept.touched(null); w.n = 3; assert.strictEqual(await w.made(), 3);
+});
+test('one that says what it is about is dropped by that, and by what its questions asked for or were answered with, and by nothing else', async () => {
+  const w = liked(), how = { of: [42] }; await w.made(how); w.n = 2;
+  for (const other of [999, 4984, 6]) { w.news = [other]; assert.strictEqual(await w.made(how), 1, 'dropped by ' + other); } assert.strictEqual(w.asked, 1);
+  let n = 1; for (const its of [42, 5, 700]) { w.n = ++n; w.news = [999, its]; assert.strictEqual(await w.made(how), n, 'not dropped by ' + its); }
+  const but = { of: [42], not: [5] }; await w.made(but, 'but'); w.news = [5]; w.n = 6; assert.strictEqual(await w.made(but, 'but'), 4, 'what it says it does not follow'); w.news = [700]; assert.strictEqual(await w.made(but, 'but'), 6);
+  const f = { of: v => [v * 1000] }; w.n = 7; assert.strictEqual(await w.made(f, 'by what was made'), 7); w.n = 8; w.news = [7000]; assert.strictEqual(await w.made(f, 'by what was made'), 8);
+});
+test('whoever comes after something was written waits for what is read after it, and not for what was begun before', async () => {
+  const w = liked(), first = w.made(); await new Promise(r => setImmediate(r)); w.n = 2; w.news = [5]; assert.deepStrictEqual(await Promise.all([first, w.made(), w.made()]), [1, 2, 2]); assert.strictEqual(w.asked, 2); assert.strictEqual(await w.made(), 2); assert.strictEqual(w.asked, 2);
+});
+test('what takes long is handed out as it was while it is made anew, and rests twenty times as long as it took', async () => {
+  const w = liked(), how = { behind: true }; w.slow = 300; assert.strictEqual(await w.made(how), 1); w.n = 2; w.news = [9]; assert.strictEqual(await w.made(how), 1); await w.rest(); assert.strictEqual(w.asked, 1, 'it did not rest');
+  w.t += 6000; assert.strictEqual(await w.made(how), 1); await w.rest(); assert.strictEqual(await w.made(how), 2); assert.strictEqual(w.asked, 2);
+  const outer = () => w.kept.made('of it', async () => '<' + await w.made(how) + '>'); assert.strictEqual(await outer(), '<2>'); w.n = 3; w.news = [9]; w.t += 7000; assert.strictEqual(await outer(), '<2>'); await w.rest(); assert.strictEqual(await outer(), '<3>', 'what is made of it has it made anew, and follows');
+});
+test('what the clock changes is made again once it is as old as it says it may be', async () => {
+  const w = liked(), how = { of: [5], lasts: 60000 }; await w.made(how); w.n = 2; w.t += 59000; assert.strictEqual(await w.made(how), 1); assert.strictEqual(w.asked, 1); w.t += 2000; assert.strictEqual(await w.made(how), 2, 'whoever asks waits for it');
+  const until = { of: [5], lasts: n => n * 1000 }; await w.made(until, 'by what was made'); w.n = 3; w.t += 1999; assert.strictEqual(await w.made(until, 'by what was made'), 2); w.t += 2; assert.strictEqual(await w.made(until, 'by what was made'), 3);
+  const slow = { behind: true, lasts: 60000 }; await w.made(slow, 'heavy'); w.n = 4; w.t += 61000; assert.strictEqual(await w.made(slow, 'heavy'), 3); await w.rest(); assert.strictEqual(await w.made(slow, 'heavy'), 4, 'and what takes long is given as it was meanwhile');
+});
+test('what is made of it is made again with it, and what is not to be kept is never handed out twice', async () => {
+  const w = liked(), how = { of: [5], lasts: 60000 }, outer = () => w.kept.made('of it', async () => '<' + await w.made(how) + '>'); assert.strictEqual(await outer(), '<1>'); w.n = 2; w.t += 59000; assert.strictEqual(await outer(), '<1>'); w.t += 2000; assert.strictEqual(await outer(), '<2>'); assert.strictEqual(w.asked, 2);
+  const none = { behind: true, lasts: n => (n > 5 ? 60000 : 0) }, over = () => w.kept.made('of what is not there yet', async () => '<' + await w.made(none, 'not yet') + '>'); assert.deepStrictEqual([await w.made(none, 'not yet'), await over()], [2, '<2>']); w.n = 6;
+  assert.deepStrictEqual([await over(), await w.made(none, 'not yet')], ['<6>', 6], 'whoever asks waits for it'); const asked = w.asked; await over(); await w.made(none, 'not yet'); assert.strictEqual(w.asked, asked, 'and then it is kept');
+});
+test('a view is told to what counts the views of whoever looked, and to nothing else', async () => {
+  const w = liked(), mine = { of: [42], seen: [7] }; await w.made(mine); await w.made({ of: [42] }, 'other'); w.n = 2; w.kept.saw([8]); assert.strictEqual(await w.made(mine), 1); w.kept.saw([7, 9]); assert.strictEqual(await w.made(mine), 2); assert.strictEqual(await w.made({ of: [42] }, 'other'), 1);
+});
+test('what is made of something made of intents is dropped with it', async () => {
+  const w = liked(), outer = () => w.kept.made('outer', async () => 'n' + await w.made({ of: [42] })); assert.strictEqual(await outer(), 'n1'); w.n = 2; w.news = [999]; assert.strictEqual(await outer(), 'n1'); w.news = [42]; assert.strictEqual(await outer(), 'n2'); assert.strictEqual(w.asked, 2);
+  w.kept.forget('likes'); w.n = 3; assert.strictEqual(await outer(), 'n3', 'one that is forgotten takes with it what was made of it');
+});
 
 test('no two places keep something under one name: the second would be handed what the first made', () => {
   const fs = require('fs'), path = require('path'), at = new Map();

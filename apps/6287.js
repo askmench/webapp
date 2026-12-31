@@ -136,7 +136,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
           WHERE x.entity_out = u.id AND x.entity_type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS connector
       FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out
       WHERE l.entity_in = $1 AND l.entity_type = ${pub.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link is not
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in = ANY($2))         -- a person listed under @apps is not an app
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in = ANY($2) AND c.intent_in IS NULL AND c.intent_out IS NULL)         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
     // Apps and connectors are apart. An app that needs a connection to something outside Mench is a connector, and is in

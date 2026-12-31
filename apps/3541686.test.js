@@ -236,7 +236,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(r.listings.map(l => l.handle), ['S0000000000000a', 'none']);
     assert.strictEqual(await inbox.pending(me), 2);
     // while the listings are still being read: none of the property management system's conversations, and no number for the menu
-    on = null; inbox.forget(me);
+    on = null;
     r = await inbox.list(site, me, {});
     assert.deepStrictEqual(r.threads.map(t => t.tag), ['T103']);
     assert.strictEqual(r.waiting, true);

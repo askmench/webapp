@@ -162,7 +162,7 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
   });
   await test('every statement that writes is told, through the pool or a connection taken from it; a reading is not', async () => {
     let told = 0; const pool = { query: async () => ({ rows: [] }), connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) };
-    L.track(pool, () => told++); await pool.query('SELECT 1'); await pool.query({ text: '  WITH x AS (SELECT 1) SELECT 1' }); assert.strictEqual(told, 0);
+    L.track(pool, { wrote: () => told++ }); await pool.query('SELECT 1'); await pool.query({ text: '  WITH x AS (SELECT 1) SELECT 1' }); assert.strictEqual(told, 0);
     await pool.query('SELECT mench.append(1, 2, 3)'); const c = await pool.connect(); await c.query('BEGIN'); await c.query('SELECT 1'); await c.query('COMMIT'); assert.strictEqual(told, 3);
   });
 

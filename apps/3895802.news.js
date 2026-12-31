@@ -2,6 +2,7 @@
 // The models an AI's maker brought out since the last look: found by a loop, written as entities, and told by email.
 'use strict';
 const Sx = require('../say');
+const { made } = require('../memory');
 
 module.exports = ({ ai, esc, hostOf, models, pathOf, quiet, reach, writeTo }) => {
   // New Models: "Every day, at the end of the day, if you did find a new model in that loop, also send me an email
@@ -47,27 +48,24 @@ module.exports = ({ ai, esc, hostOf, models, pathOf, quiet, reach, writeTo }) =>
     const no = await writeTo(me.id, { kind: 'loops', one: 'i' + loop.intent, subject, text: lines.join('\n'), site });
     console.log('[models] member ' + me.id + (no ? ' was not emailed the ' : ' was emailed the ') + added.length + ' new models' + (no ? ': ' + reach.WHY[no] : ''));
   }
-  const allModelsMemo = { at: 0, key: '', body: null };
+  const pageAt = (site, origin, key) => made('the page of every AI model at ' + key, async () => {
+    const r = await models.index(null), list = r.models, shut = r.retired || [], n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
+    const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · ' + esc(Sx('SayOfferedBy7lh4', "offered by {}", m.offered.map(o => o.who).join(', '))) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
+      + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td></tr>').join('');
+    const promos = list.filter(m => m.promo);
+    const title = Sx('SayAllAIModelsRankedPricesReleaseDatesAndScores90wt', "All {AI models}, ranked: prices, release dates and scores"), about = Sx('SayAIModelsOnRankedByTotalScoreWithTheirInputAn0sns', "{} {AI models} on {}, ranked by total score, with their input and output prices, release dates and {Arena} score.", list.length, site.name);
+    const body = '<div class="head"><h1>' + esc(title) + '</h1></div><div class="amseo"><p>' + esc(about) + '</p>'
+      + (promos.length ? '<h2>' + esc(Sx('SayFreePeriodsAndPromotions', "Free periods and promotions")) + '</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
+      + '<table><thead><tr>' + [Sx('SayRank', "Rank"), Sx('SayModel', "{Model}"), Sx('SayTotalScore', "Total score"), Sx('SayReleased', "Released"), Sx('SayArenaScore', "{Arena} score"), Sx('SayPricePer1MTokensInOut5yxv', "Price per 1M tokens, in / out")].map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>'
+      + (shut.length ? '<h2>' + esc(Sx('SayRetiredModels', "Retired {models}")) + '</h2><ul>' + shut.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.next ? Sx('SayShutItDownOnAnswersInItsPlace6c6v', "{} shut it down on {}. {} answers in its place.", m.app.who || m.app.name, m.day, m.next.name) : Sx('SayShutItDownOn9mnu', "{} shut it down on {}.", m.app.who || m.app.name, m.day)) + '</li>').join('') + '</ul>' : '')
+      + '<p>' + esc(Sx('SayArenaScoreTextWithStyleControlReleaseDatesEa46ak', "{Arena} score: {}, text, with style control. Release dates: {}, each maker's own lists and announcements.", '\u0001', '\u0002')).replace('\u0001', '<a href="https://arena.ai/leaderboard/text">' + esc(Sx('SayArena', "{Arena}")) + '</a>').replace('\u0002', '<a href="https://artificialanalysis.ai/">' + esc(Sx('SayArtificialAnalysis9i2e', "{Artificial Analysis}")) + '</a>') + '</p></div>';
+    const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, description: about, url: key, numberOfItems: list.length,
+      itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: Sx('SayAIModel46ib', "{AI model}"), url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
+        ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: Sx('SayPerMillionInputTokens46k1', "per million input tokens") } } : {}) } })) };
+    return { title: title + ' | ' + site.name, about, main: body, head: '<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '</script>\n' };
+  }, { behind: true });
   async function allModelsPage(html, site) {
-    const origin = hostOf(site), path = await pathOf('AllModels'), key = origin + path;
-    if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
-      const r = await models.index(null), list = r.models, shut = r.retired || [], n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
-      const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · ' + esc(Sx('SayOfferedBy7lh4', "offered by {}", m.offered.map(o => o.who).join(', '))) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
-        + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td></tr>').join('');
-      const promos = list.filter(m => m.promo);
-      const title = Sx('SayAllAIModelsRankedPricesReleaseDatesAndScores90wt', "All {AI models}, ranked: prices, release dates and scores"), about = Sx('SayAIModelsOnRankedByTotalScoreWithTheirInputAn0sns', "{} {AI models} on {}, ranked by total score, with their input and output prices, release dates and {Arena} score.", list.length, site.name);
-      const body = '<div class="head"><h1>' + esc(title) + '</h1></div><div class="amseo"><p>' + esc(about) + '</p>'
-        + (promos.length ? '<h2>' + esc(Sx('SayFreePeriodsAndPromotions', "Free periods and promotions")) + '</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
-        + '<table><thead><tr>' + [Sx('SayRank', "Rank"), Sx('SayModel', "{Model}"), Sx('SayTotalScore', "Total score"), Sx('SayReleased', "Released"), Sx('SayArenaScore', "{Arena} score"), Sx('SayPricePer1MTokensInOut5yxv', "Price per 1M tokens, in / out")].map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>'
-        + (shut.length ? '<h2>' + esc(Sx('SayRetiredModels', "Retired {models}")) + '</h2><ul>' + shut.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.next ? Sx('SayShutItDownOnAnswersInItsPlace6c6v', "{} shut it down on {}. {} answers in its place.", m.app.who || m.app.name, m.day, m.next.name) : Sx('SayShutItDownOn9mnu', "{} shut it down on {}.", m.app.who || m.app.name, m.day)) + '</li>').join('') + '</ul>' : '')
-        + '<p>' + esc(Sx('SayArenaScoreTextWithStyleControlReleaseDatesEa46ak', "{Arena} score: {}, text, with style control. Release dates: {}, each maker's own lists and announcements.", '\u0001', '\u0002')).replace('\u0001', '<a href="https://arena.ai/leaderboard/text">' + esc(Sx('SayArena', "{Arena}")) + '</a>').replace('\u0002', '<a href="https://artificialanalysis.ai/">' + esc(Sx('SayArtificialAnalysis9i2e', "{Artificial Analysis}")) + '</a>') + '</p></div>';
-      const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, description: about, url: key, numberOfItems: list.length,
-        itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: Sx('SayAIModel46ib', "{AI model}"), url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
-          ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: Sx('SayPerMillionInputTokens46k1', "per million input tokens") } } : {}) } })) };
-      allModelsMemo.at = Date.now(); allModelsMemo.key = key;
-      allModelsMemo.body = { title: title + ' | ' + site.name, about, main: body, head: '<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '</script>\n' };
-    }
-    const b = allModelsMemo.body, at = s => s.replace(/\$/g, '$$$$');
+    const origin = hostOf(site), b = await pageAt(site, origin, origin + await pathOf('AllModels')), at = s => s.replace(/\$/g, '$$$$');
     return html.replace(/<title>[^<]*<\/title>/, '<title>' + at(esc(b.title)) + '</title>').replace(/(<meta name="description" content=")[^"]*(")/, '$1' + at(esc(b.about)) + '$2')
       .replace(/(<meta property="og:title" content=")[^"]*(")/, '$1' + at(esc(b.title)) + '$2').replace(/(<meta property="og:description" content=")[^"]*(")/, '$1' + at(esc(b.about)) + '$2')
       .replace('</head>', at(b.head) + '</head>').replace('<main id="main"></main>', '<main id="main">' + at(b.main) + '</main>');

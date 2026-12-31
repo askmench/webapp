@@ -30,7 +30,7 @@ const { may } = require('../rights');
 const together = require('../together'), given = require('../given');
 const Sx = require('../say');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
-const born = require('../born'), { made } = require('../memory');
+const born = require('../born'), { made, sign } = require('../memory');
 const { onList, onLists } = require('../listed');      // what is said of an entity and of an intent, by the entities that say it
 const standing = require('./3900264.bookings'), onMench = require('../entities');                // where a booking stands and how a listing is built, by what Mench says of a PMS's words
 const theirWords = require('../theirwords'), { means } = theirWords;
@@ -151,25 +151,18 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
-  const readers = new Map();                                 // a member → the connections they read, for half a minute
   // The connections a member reads: what these apps show. (There was a space a member was in, which narrowed it to that
-  // space's connections; A connection belongs to the spaces it is shared with, and apps read them all.) `every` is
-  // kept for the callers that asked for all of them, which is now the same
-  async function readerOf(me, every = false) {
-    const key = me.id + (every ? '*' : ''), had = readers.get(key);
-    if (had && Date.now() - had.at < 30000) return had.r;
-    const all = await readable(me), scope = null, conns = all, keepers = [...new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]).filter(Boolean))].sort((a, b) => a - b);
-    const r = { conns, keepers, key: keepers.join(','), names: new Map(conns.map(c => [N(c.id), { handle: c.handle, name: c.name, app: c.app ? c.app.name : '' }])) };
-    if (readers.size > 500) readers.clear();
-    readers.set(key, { at: Date.now(), r });
-    return r;
-  }
+  // space's connections; A connection belongs to the spaces it is shared with, and apps read them all.)
+  const readerOf = me => made('the connections ' + me.id + ' reads what was brought in by', async () => {
+    const conns = await readable(me), keepers = [...new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]).filter(Boolean))].sort((a, b) => a - b);
+    return { conns, keepers, key: keepers.join(','), names: new Map(conns.map(c => [N(c.id), { handle: c.handle, name: c.name, app: c.app ? c.app.name : '' }])) };
+  }, { of: [me.id] });
   function storeOf(r) {
     const now = Date.now();
     for (const [k, s] of stores) if (now - s.used > COUNTS.kept && !s.loading.size) stores.delete(k);
     let st = stores.get(r.key);
     if (!st) {
-      st = { key: r.key, keepers: r.keepers, own: new Set(r.keepers), last: 0, checked: 0, used: now, objs: new Map(), lost: new Set(), handles: new Map(), loaded: new Set(), loading: new Map(), queue: [], busy: false, progress: {}, opts: null, optsAt: 0, turn: Promise.resolve() };
+      st = { key: r.key, keepers: r.keepers, own: new Set(r.keepers), last: 0, sign: null, used: now, objs: new Map(), lost: new Set(), handles: new Map(), loaded: new Set(), loading: new Map(), queue: [], busy: false, progress: {}, turn: Promise.resolve() };
       stores.set(r.key, st);
       if (stores.size > 6) { const old = [...stores.values()].filter(s => s !== st && !s.loading.size).sort((a, b) => a.used - b.used)[0]; if (old) stores.delete(old.key); }
     }
@@ -206,23 +199,20 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
 
   /* ---------- reading Mench ---------- */
   // the options of the choices these apps read (a tag, a channel, a status): option entity → { choice, name }
-  async function optionsOf(st, E) {
-    if (st.opts && Date.now() - st.optsAt < 60000) return st.opts;
+  const optionsOf = E => made('every option of the choices a connection fills', async () => {
     const choices = new Map([...new Set(Object.values(SECTIONS).flatMap(s => s.choices))].map(k => [N(E.choice.get(k)), k]).filter(x => x[0]));
     const m = new Map();
     if (choices.size) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...choices.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, u.name'))
       if (!m.has(N(r.entity_out))) m.set(N(r.entity_out), { choice: choices.get(N(r.entity_in)), name: String(r.name || '').replace(/\s+/g, ' ').trim() });
-    st.opts = m; st.optsAt = Date.now();
     return m;
-  }
-  // the channels there are, each by its entity, with the key apps/3900264.bookings.js knows it by: Map(id → { key, name })
-  async function channelKeys(st) { const all = [...await optionsOf(st, await engine.ids())].filter(([, x]) => x.choice === 'Channels'); await standing.readSites(q, all.map(([id]) => id)); return new Map(all.map(([id, x]) => [id, { key: standing.siteOf(x.name), name: x.name }])); }
+  });
+  async function channelKeys(st) { const all = [...await optionsOf(await engine.ids())].filter(([, x]) => x.choice === 'Channels'); await standing.readSites(q, all.map(([id]) => id)); return new Map(all.map(([id, x]) => [id, { key: standing.siteOf(x.name), name: x.name }])); }
   // These objects read afresh into the store, for what `spec` says: each one's kind and the connections that placed it
   // under it, its options, what it is tied to, and its values. One no longer of these kinds leaves the store.
   async function readObjects(st, ids, spec, progress = null) {
     const E = await engine.ids();
     const kindIds = new Map(spec.kinds.map(k => [N(E.kind.get(k)), k]).filter(x => x[0])), fieldIds = new Map(spec.fields.map(k => [N(E.field.get(k)), k]).filter(x => x[0]));
-    const opts = await optionsOf(st, E), keep = st.keepers;
+    const opts = await optionsOf(E), keep = st.keepers;
     let work = 0;
     for (const part of slices(ids, 2000)) {
       const recs = new Map();
@@ -279,8 +269,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // What the connections wrote since the store was last brought up to date: each object of a part already read that an
   // interaction touched (a value, an option, a tie, its place under its kind, or one of these links removed) is read again
   async function catchUp(st) {
-    if (!st.loaded.size || Date.now() - st.checked < 4000) return;
-    st.checked = Date.now();
+    if (!st.loaded.size) return; const now = await sign('what the connections ' + st.key + ' write', st.keepers); if (now === st.sign) return;
+    st.sign = now;
     const rows = await mench.interactions(q, { entity_creator: st.keepers, id: { over: st.last } }, 'id, entity_in, entity_out, replaces', 'id', 20001);
     if (!rows.length) return;
     if (rows.length > 20000) { st.objs.clear(); st.loaded.clear(); st.progress = {}; st.last = 0; log('[portfolio] a store of ' + st.keepers.length + ' connections is read afresh: over 20,000 interactions since'); return; }
@@ -292,7 +282,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const touched = new Set();
     for (const r of [...rows, ...back]) { const o = N(r.entity_out); if (o && (st.objs.has(o) || kinds.has(N(r.entity_in)))) touched.add(o); }
     if (!touched.size) return;
-    st.opts = null;                                          // a new tag or channel may have come with them
     await readObjects(st, [...touched], spec);
   }
 
@@ -305,7 +294,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const want = entities.map(N).filter(Boolean), can = new Map(st.keepers.map(k => [N(k), new Set([N(k)])])), out = [];
     for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.num, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND ${says ? (out$ ? 'l.entity_out IS NOT NULL' : 'l.entity_out = ANY($1::bigint[])') + ' AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
       const o = st.objs.get(N(r.entity_out)), of = st.objs.get(N(r.entity_in)), by = N(r.creator); if (!o || !fits(o)) continue;
-      if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by }, true)).keepers));
+      if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by })).keepers));
       if ([o, of].every(x => !x || [...x.keepers].some(k => can.get(by).has(k)))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, num: r.num, value: r.value });
     }
     return out;
@@ -364,18 +353,16 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // listing Genie is on for: itself, or the multi-unit it is a unit of.
   const liveOf = (st, on) => id => { if ((st.objs.get(id) || {}).gone) return false; if (on.has(id)) return true; const x = st.objs.get(id), p = x && x.kind === 'Listings' ? parentOf(st, x) : null; return !!(p && on.has(p.id)); };
   // Every listing Genie is on for, by id, a unit of an activated multi-unit included: the properties Messages lists
-  // conversations about. null while the listings are still being read. Kept fifteen seconds for a store: Messages asks
-  // often.
-  const liveKept = new WeakMap();
+  // conversations about. null while the listings are still being read
   async function genieLive(me, wait = 8000) {
     const { st } = await begin(me);
     if (!st) return new Set();
-    const had = liveKept.get(st); if (had && Date.now() - had.at < 15000) return had.ids;
     if (!(await ensure(st, ['listings'], wait))) return null;
-    const live = liveOf(st, await genieOf(st)), ids = new Set();
-    for (const o of st.objs.values()) if (o.kind === 'Listings' && live(o.id)) ids.add(o.id);
-    liveKept.set(st, { at: Date.now(), ids });
-    return ids;
+    return made('the listings Genie is on for, of the connections ' + st.key, async () => {
+      const live = liveOf(st, await genieOf(st)), ids = new Set();
+      for (const o of st.objs.values()) if (o.kind === 'Listings' && live(o.id)) ids.add(o.id);
+      return ids;
+    }, { of: [await genieId(), ...st.keepers] });
   }
   /* What a checkout cleaning needs, read from what a member's connections brought in (apps/7691979.checkout.js): every listing whose
      PMS custom field Cleaning Task Template holds a value, with that value, its Cleaning Task Group and its Instructions
@@ -447,7 +434,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const { r, st } = await begin(me);
     if (!st) return { listings: [], bookings: [], title: () => '', home: id => id, zone: () => '' };
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
-    if (now) { st.checked = 0; if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null; }
     const E = await engine.ids(), values = await cleanValues(st), days = await daysOf(r, st);
     const listings = [];
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
@@ -781,9 +767,9 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   }
 
   /* ---------- the apps ---------- */
-  const begin = async (me, every = false) => {
+  const begin = async me => {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const r = await readerOf(me, every); if (!r.keepers.length) return { r, st: null };
+    const r = await readerOf(me); if (!r.keepers.length) return { r, st: null };
     await standing.read(q);                                  // where each booking stands, before any is judged (apps/3900264.bookings.js)
     return { r, st: storeOf(r) };
   };
@@ -858,7 +844,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     await together(pool, async run => {
       for (const part of slices(rows, 300)) await mench.writeAll(run, site.id, me.id, part.map(interactionOf));
     });
-    liveKept.delete(st);      // Messages and Genie AI go by this at once: neither writes to the guests of a listing just turned off
     log('[portfolio] member ' + me.id + ' turned Genie ' + (on ? 'on' : 'off') + ' for ' + (on ? rows.length : picked.length) + ' listings in ' + rows.length + ' interactions');
     return { ok: true, changed: on ? rows.length : picked.length, interactions: rows.length, on };
   }
@@ -1084,7 +1069,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && !o.gone && (query.every === true || yes(o.f.Active) !== false));
       const up = o => kindOfListing(o) === 'multi' ? null : parentOf(st, o), byHandle = new Map([...st.objs.values()].filter(o => o.kind === 'Listings').map(o => [o.handle, o]));
       // a tag by its entity, so a filter that is kept goes on after the tag is renamed
-      const tagId = new Map([...await optionsOf(st, await engine.ids())].filter(([, x]) => x.choice === 'ListingTags').map(([id, x]) => [low(x.name), id])), tagged = o => (o.o.ListingTags || []).map(t => tagId.get(low(t))).filter(Boolean);
+      const tagId = new Map([...await optionsOf(await engine.ids())].filter(([, x]) => x.choice === 'ListingTags').map(([id, x]) => [low(x.name), id])), tagged = o => (o.o.ListingTags || []).map(t => tagId.get(low(t))).filter(Boolean);
       const laneOf = o => { const multi = kindOfListing(o) === 'multi', par = up(o); return { h: o.handle, t: titleOf(o), parent: par ? titleOf(par) : '', ph: par ? par.handle : '', multi: multi || undefined, inactive: yes(o.f.Active) === false || undefined, unlisted: yes(o.f.Listed) === false || undefined, tags: tagged(o), bars: [], blocks: blocksOf(o, from, to) }; };
       const byH = new Map(lists.map(o => [o.handle, laneOf(o)]));
       for (const b of shown) { if (!b.listing) continue; if (!byH.has(b.listing.h)) { const o = byHandle.get(b.listing.h); byH.set(b.listing.h, o ? laneOf(o) : { h: b.listing.h, t: b.listing.t, parent: b.listing.parent, ph: '', tags: [], bars: [], blocks: [] }); } byH.get(b.listing.h).bars.push(b); }
@@ -1095,7 +1080,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const all$ = lanes.flatMap(l => l.blocks), [stay, place] = await Promise.all([byPmsId(st, 'Reservations', all$.map(b => b.booking)), byPmsId(st, 'Listings', all$.map(b => b.listing))]);
       for (const l of lanes) l.blocks = l.blocks.map(({ booking, listing, ...b }) => { const o = stay(booking), w = o ? bookingRow(st, o) : null, x = place(listing), at = w && w.listing ? w.listing : x ? { h: x.handle, t: titleOf(x) } : null;
         return l.bars.some(z => w && z.h === w.h) ? null : { ...b, note: b.note || undefined, ...(w ? { stay: w.h, guest: w.guest, in: w.in, out: w.out } : {}), ...(at && at.h !== l.h ? { of: at.t, oh: at.h } : {}) }; }).filter(Boolean);
-      const used = new Set(lanes.flatMap(l => l.tags)), tags = [...await optionsOf(st, await engine.ids())].filter(([id]) => used.has(id)).map(([id, x]) => ({ id, name: x.name })).sort((a, b) => listOrder.titles(a.name, b.name));
+      const used = new Set(lanes.flatMap(l => l.tags)), tags = [...await optionsOf(await engine.ids())].filter(([id]) => used.has(id)).map(([id, x]) => ({ id, name: x.name })).sort((a, b) => listOrder.titles(a.name, b.name));
       return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, 600), more: lanes.length > 600 || undefined, tags };
     }
     // by default the stays still to end come first, the soonest first, then the ones that ended, the latest first
@@ -1123,7 +1108,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // listing does not have it. Each is a link by that connection, with its time.
   async function activatedOn(st, r, o) {
     const E = await engine.ids(), F = k => N(E.field.get(k)), kind = N(E.kind.get('Listings')), ids = [kind, F('Active'), F('Listed'), F('PriceSync')].filter(Boolean);
-    if (!st.listers || Date.now() - st.listers.at > 300000) st.listers = { at: Date.now(), ids: new Set((await mench.links(q, { entity_in: [kind, F('PriceSync')].filter(Boolean), entity_creator: st.keepers, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_creator AS creator')).map(x => N(x.creator))) };
+    const listers = await made('which of the connections ' + st.key + ' hold listings', async () => new Set((await mench.links(q, { entity_in: [kind, F('PriceSync')].filter(Boolean), entity_creator: st.keepers, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_creator AS creator')).map(x => N(x.creator))), { of: [], not: st.keepers });
     const conns = connOf(r), per = new Map();
     for (const l of await mench.links(q, { with: { c: 'id' }, entity_out: o.id, entity_in: ids, entity_creator: st.keepers, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_creator AS creator, l.value, c.time', 'l.id DESC')) {
       const c = conns.get(N(l.creator)); if (!c) continue;
@@ -1131,7 +1116,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const key = N(l.entity_in) === F('Active') ? 'active' : N(l.entity_in) === F('Listed') ? 'listed' : N(l.entity_in) === F('PriceSync') ? 'sync' : '';
       if (key && t[key] === undefined) t[key] = yes(l.value);
     }
-    const holds = c => [N(c.id), ...(c.kin || []).map(N)].some(k => st.listers.ids.has(k));
+    const holds = c => [N(c.id), ...(c.kin || []).map(N)].some(k => listers.has(k));
     return r.conns.filter(c => per.has(N(c.id)) || holds(c)).map(c => { const t = per.get(N(c.id));
       return { h: c.handle, name: c.name, app: c.app ? c.app.name : '', has: !!t, active: t ? t.active ?? null : null, listed: t ? t.listed ?? null : null, sync: t ? t.sync ?? null : null, at: t ? t.at : undefined,
         on: !t ? false : t.sync !== undefined ? t.sync === true : t.active !== false }; });
@@ -1185,52 +1170,46 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       list.push({ intent: N(r.id), tag: r.hashtag, title: w.title, what: w.what, p: N(r.pattern), state: r.task ? K.states.get(N(r.state)) || 'Pending' : r.dismissed ? 'dismissed' : 'suggested' }); tasks.set(N(r.rating), list); }
     return { reasons, tasks };
   }
-  // Every rating these connections brought in, the latest first: read again at most once a minute for a store
-  async function ratingRows(st) {
-    if (st.rated && Date.now() - st.rated.at < 60000) return st.rated.rows;
-    if (st.rating) return st.rating;
-    st.rating = (async () => {
-      const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating')), when = N(E.field.get('ReviewedAt')), came = N(E.field.get('ReviewPublishedAt')), rows = [];
-      const subs = new Map(SE.CATEGORIES.map(k => [N(E.field.get('Rating' + k)), k]).filter(x => x[0])), K = await ratingIds(), skip = new Set([rating, kind, N(E.field.get('RatingOutOf')), N(E.field.get('MessageAt')), N(E.field.get('Language'))]);
-      if (kind && rating) {
-        const opts = await optionsOf(st, E), keeps = new Set(st.keepers);
-        const got = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS intent, r.value, p.hashtag, p.entity_creator AS creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.interactions c WHERE c.id = r.intent_in) AS time,
-            (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.active_links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL) AS names
-          FROM mench.active_links r JOIN mench.active_intents p ON p.id = r.intent_in
-          WHERE r.entity_in = $1 AND r.entity_creator = ANY($3::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL      -- (written by the connection that brought it in: anybody can write an intent that names a rating and a home)
-            AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = r.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL)
-            AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = r.intent_in AND w.entity_in = ANY($3::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)
-          ORDER BY r.intent_in, r.id DESC`, [rating, kind, st.keepers]);
-        let work = 0;
-        for (const r of got) {
-          const value = num(r.value);
-          if (value === null || value < 0 || value > 10) continue;
-          const row = { intent: N(r.intent), tag: r.hashtag, value, at: 0, wrote: 0, came: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: RT.wordsOf(r.body), refs: [], sub: {}, reasons: [], tasks: [] };
-          for (const [id, v] of r.names || []) {
-            const u = N(id), o = st.objs.get(u);
-            if (u === when || (came && u === came)) { const t = Date.parse(v); if (Number.isFinite(t)) row[u === when ? 'wrote' : 'came'] = t; }
-            else if (subs.has(u)) { const x = num(v); if (x !== null) row.sub[subs.get(u)] = x; }
-            else if (skip.has(u)) continue;
-            else if (keeps.has(u)) row.keeper = row.keeper || u;
-            else if (opts.has(u) && opts.get(u).choice === 'Channels') row.site = row.site || opts.get(u).name;
-            else if (o && o.kind === 'Listings') row.listing = row.listing || u;
-            else if (o && o.kind === 'Reservations') row.booking = row.booking || u;
-            else if (row.refs.length < 16) row.refs.push(u);      // its reservation or its guest, where those are not read yet: placed when they are (tiesOf)
-          }
-          if (!row.wrote) row.wrote = row.came || new Date(r.time).getTime() || 0;      // one with no day of its own: when it was brought in
-          row.at = SE.received(row.wrote, row.came);
-          rows.push(row);
-          if (++work % 2000 === 0) await breathe();
+  // Every rating these connections brought in, the latest first
+  const ratingRows = st => made('the ratings the connections ' + st.key + ' brought in, beside their ' + [...st.loaded].sort().join(' and '), async () => {
+    const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating')), when = N(E.field.get('ReviewedAt')), came = N(E.field.get('ReviewPublishedAt')), rows = [];
+    const subs = new Map(SE.CATEGORIES.map(k => [N(E.field.get('Rating' + k)), k]).filter(x => x[0])), K = await ratingIds(), skip = new Set([rating, kind, N(E.field.get('RatingOutOf')), N(E.field.get('MessageAt')), N(E.field.get('Language'))]);
+    if (kind && rating) {
+      const opts = await optionsOf(E), keeps = new Set(st.keepers);
+      const got = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS intent, r.value, p.hashtag, p.entity_creator AS creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.interactions c WHERE c.id = r.intent_in) AS time,
+          (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.active_links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL) AS names
+        FROM mench.active_links r JOIN mench.active_intents p ON p.id = r.intent_in
+        WHERE r.entity_in = $1 AND r.entity_creator = ANY($3::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL      -- (written by the connection that brought it in: anybody can write an intent that names a rating and a home)
+          AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = r.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL)
+          AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = r.intent_in AND w.entity_in = ANY($3::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)
+        ORDER BY r.intent_in, r.id DESC`, [rating, kind, st.keepers]);
+      let work = 0;
+      for (const r of got) {
+        const value = num(r.value);
+        if (value === null || value < 0 || value > 10) continue;
+        const row = { intent: N(r.intent), tag: r.hashtag, value, at: 0, wrote: 0, came: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: RT.wordsOf(r.body), refs: [], sub: {}, reasons: [], tasks: [] };
+        for (const [id, v] of r.names || []) {
+          const u = N(id), o = st.objs.get(u);
+          if (u === when || (came && u === came)) { const t = Date.parse(v); if (Number.isFinite(t)) row[u === when ? 'wrote' : 'came'] = t; }
+          else if (subs.has(u)) { const x = num(v); if (x !== null) row.sub[subs.get(u)] = x; }
+          else if (skip.has(u)) continue;
+          else if (keeps.has(u)) row.keeper = row.keeper || u;
+          else if (opts.has(u) && opts.get(u).choice === 'Channels') row.site = row.site || opts.get(u).name;
+          else if (o && o.kind === 'Listings') row.listing = row.listing || u;
+          else if (o && o.kind === 'Reservations') row.booking = row.booking || u;
+          else if (row.refs.length < 16) row.refs.push(u);      // its reservation or its guest, where those are not read yet: placed when they are (tiesOf)
         }
-        rows.sort((a, b) => b.at - a.at || b.intent - a.intent);
-        const read = await readOf(rows.map(x => x.intent), K);
-        for (const x of rows) { x.reasons = read.reasons.get(x.intent) || []; x.tasks = read.tasks.get(x.intent) || []; }
+        if (!row.wrote) row.wrote = row.came || new Date(r.time).getTime() || 0;      // one with no day of its own: when it was brought in
+        row.at = SE.received(row.wrote, row.came);
+        rows.push(row);
+        if (++work % 2000 === 0) await breathe();
       }
-      st.rated = { at: Date.now(), rows };
-      return rows;
-    })().finally(() => { st.rating = null; });
-    return st.rating;
-  }
+      rows.sort((a, b) => b.at - a.at || b.intent - a.intent);
+      const read = await readOf(rows.map(x => x.intent), K);
+      for (const x of rows) { x.reasons = read.reasons.get(x.intent) || []; x.tasks = read.tasks.get(x.intent) || []; }
+    }
+    return rows;
+  }, { of: [], not: st.keepers });
   // the property a rating counts for: its listing, or the multi-unit that listing is a unit of
   const propertyOf = (st, id) => { const o = st.objs.get(id); if (!o || o.kind !== 'Listings') return null; return parentOf(st, o) || o; };
   // the connection a keeper stands for: itself, or the one that took an earlier connection to the same account over
@@ -1284,7 +1263,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     const status = ['listed', 'every'].includes(query.status) ? query.status : '', stands = o => !!o && (status === 'every' || (status === 'listed' ? !o.gone && counts_(o) : live(o.id)));
     const from = status === 'listed' ? every.filter(x => stands(propOf(x))) : status || hands.length || tab === 'cleaners' ? every : rows;
-    const opts = tags.length || tab === 'filters' ? await optionsOf(st, await engine.ids()) : new Map(), wears = tags.map(id => low((opts.get(N(id)) || {}).name)).filter(Boolean), worn = o => (o && o.o.ListingTags) || [], wornBy = x => [...worn(st.objs.get(x.listing)), ...worn(propOf(x))], wearing = list => { const has = new Set(list.map(low)); return wears.every(t => has.has(t)); };
+    const opts = tags.length || tab === 'filters' ? await optionsOf(await engine.ids()) : new Map(), wears = tags.map(id => low((opts.get(N(id)) || {}).name)).filter(Boolean), worn = o => (o && o.o.ListingTags) || [], wornBy = x => [...worn(st.objs.get(x.listing)), ...worn(propOf(x))], wearing = list => { const has = new Set(list.map(low)); return wears.every(t => has.has(t)); };
     const kept = from.filter(x => (!sites.length || sites.includes(low(x.site) || '-')) && (!sources$.length || sources$.includes(low((conns.get(x.keeper) || {}).handle))) && (!places.length || [propOf(x), st.objs.get(x.listing)].some(o => o && places.includes(low(o.handle))))
       && (!hands.length || cleanersOf(x).some(u => hands.includes(low(u.h)))) && (!wears.length || wearing(wornBy(x))));
     const byWritten = query.by === 'written', scope = byWritten ? SE.sorted(kept.map(x => ({ ...x, at: x.wrote })), 'wrote') : kept;
@@ -1387,7 +1366,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   async function ratingsToRead(me, most = 5000) {
     const { r, st } = await begin(me);
     if (!st || !(await ensure(st, ['listings', 'bookings', 'people'], 180000))) return null;
-    st.rated = null;                                         // read afresh: what an earlier run wrote is seen
     const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), K = await ratingIds();
     const items = [];
     for (const x of rows) {
@@ -1411,7 +1389,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const can = new Map();
       for (const x of await mench.interactions(q, { entity_in: id, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'c.id, c.entity_out, c.entity_creator AS creator, c.time, (SELECT v.time FROM mench.interactions v WHERE v.replaces = c.id ORDER BY v.id LIMIT 1) AS ended', 'c.id')) {
         const o = st.objs.get(N(x.entity_out)); if (!o || o.kind !== 'Listings') continue;
-        const who = N(x.creator); if (!can.has(who)) can.set(who, new Set((await readerOf({ id: who }, true)).keepers));
+        const who = N(x.creator); if (!can.has(who)) can.set(who, new Set((await readerOf({ id: who })).keepers));
         if (![...o.keepers].some(k => can.get(who).has(k))) continue;      // as genieOf: only a member who reads the listing turns Genie on for it
         if (!hist.has(o.id)) hist.set(o.id, []);
         hist.get(o.id).push([new Date(x.time).getTime(), x.ended ? new Date(x.ended).getTime() : null]);
@@ -1437,7 +1415,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const companies = [...new Set(r.conns.map(c => N(c.company)).filter(Boolean))];
     return { props, stays, companies };
   }
-  const ratingsFresh = async me => { const { st } = await begin(me); if (st) st.rated = null; };
   // a task suggested from one of this member's ratings, by the hashtag of its intent: { rating, task } or null
   async function ratingTask(me, tag) {
     const { st } = await begin(me); if (!st || !(await ensure(st, ['listings'], 20000))) return null;
@@ -1527,12 +1504,12 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     // most of those connections are in (else the member's own)
     const counts = new Map(); for (const c of r.conns) for (const w of (c.spaces || [])) if (N(w) && N(w) !== me.id) counts.set(N(w), (counts.get(N(w)) || 0) + 1);
     const spaces = [...[...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([w]) => w), me.id], space = spaces[0];
-    const K = await chanIds(), E = await engine.ids(), opts = await optionsOf(st, E);
+    const K = await chanIds(), E = await engine.ids(), opts = await optionsOf(E);
     const byName = new Map(), name = new Map(), rooms = new Map();      // the channels by name and by id; the room types by id
     for (const [id, o] of opts) { if (o.choice === 'Channels') { if (!byName.has(o.name)) byName.set(o.name, id); name.set(id, o.name); } else if (o.choice === 'RoomType') rooms.set(id, o.name); }
     await standing.readSites(q, [...name.keys()]);
     const first = (((await onMench.tree(q, 'ChannelsFirst')) || {}).kids || []).map(x => x.id);      // the channels a grid begins with, in Mench's order
-    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by }, true)).keepers)); return reads.get(by); };
+    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by })).keepers)); return reads.get(by); };
     const off = new Map();                                   // channel id → the links that unticked it for this space
     if (K.off) for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: K.off, alone: true, entity_out: spaces }, 'l.id, l.num AS channel, l.entity_creator AS creator', 'l.id')) {
       const c = N(l.channel); if (!name.has(c)) continue;
@@ -1707,7 +1684,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!st || !(await ensure(st, ['listings'], 120000))) return null;
     const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), out = [];
     // and each listing's license numbers, to look for on its live pages (Licenses)
-    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by }, true)).keepers)); return reads.get(by); };
+    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by })).keepers)); return reads.get(by); };
     const lics = await licSeenOf(st, props, readsOf), src = await licSources(me, props);
     let nopage = 0;
     for (const o of props) for (const [name, holder] of channelsOf(o, units.get(o.id) || [])) {
@@ -1810,7 +1787,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!(await ensure(st, ['listings']))) return waiting(st);
     const people = await ensure(st, ['people'], 2500);
     const on = await genieOf(st), { props, units } = propertiesOf(st, on), plan = await planOf(st, r, me, props, units), today = day(opts.day) || await siteDay();
-    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by }, true)).keepers)); return reads.get(by); };
+    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by })).keepers)); return reads.get(by); };
     const { seen } = await licSeenOf(st, props, readsOf), counted$ = props.filter(counts_), src = await licSources(me, counted$), shows = await licChannels();
     // each listing's page at its PMS, where a member changes its license
     const pages = new Map();
@@ -2181,12 +2158,9 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       over: new Map(told.flatMap(id => { const p = parentOf(st, at(id)); return p ? [[id, p.id]] : []; })), called: id => titleOf(at(id)) || '@' + at(id).handle };
   }
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  // what was read of who reads which connections, forgotten when a space changes (apps/3900164.js tells)
-  const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
-  const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, tookIn, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, payouts, paces, ahead, takings, tookIn, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

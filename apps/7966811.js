@@ -20,7 +20,7 @@
 
    Whoever reads a stay is given its link in the window of the reservation, and the list of the stays to come has every link. Whoever runs the space turns the pages on, says what is asked, and makes a new link. Nothing here
    sends a link to a guest. */
-const mench = require('../interactions');
+const mench = require('../interactions'), { made } = require('../memory');
 const crypto = require('crypto');
 const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -65,11 +65,11 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   // the space that looks after what a connection brings in: the one it was made for, else the first it is shared with. `r`: the connection, as pms.reach gives it
   async function keeperOf(r) { const all = await skills.spacesOf({ id: N(r.conn.creator) }); return all.find(x => x.id === N(r.conn.company) && x.conns.has(N(r.conn.id))) || all.find(x => x.conns.has(N(r.conn.id))) || null; }
   // the spaces of a member that look after stays. Another one their connection is shared with reads the same stays, and what was said there would reach no guest
-  const minded = new Map();
   async function minds(me) {
-    const mine = await skills.spacesOf(me), had = minded.get(me.id); if (had && now() - had.at < 60000) return mine.filter(p => had.ids.has(p.id)); const ids = new Set();
-    for (const c of new Set(mine.flatMap(p => p.list.map(x => N(x.id))))) { const r = await pms.reach(c).catch(() => null); if (r && r.conn.pms && (r.conn.pms.adapter.kinds || []).some(k => k.born === 'Reservations')) { const p = await keeperOf(r); if (p) ids.add(p.id); } }
-    if (minded.size > 500) minded.clear(); minded.set(me.id, { at: now(), ids }); return mine.filter(p => ids.has(p.id));
+    const mine = await skills.spacesOf(me), those = await made('which spaces of ' + me.id + ' look after stays', async () => { const ids = new Set();
+      for (const c of new Set(mine.flatMap(p => p.list.map(x => N(x.id))))) { const r = await pms.reach(c).catch(() => null); if (r && r.conn.pms && (r.conn.pms.adapter.kinds || []).some(k => k.born === 'Reservations')) { const p = await keeperOf(r); if (p) ids.add(p.id); } }
+      return ids; }, { of: [me.id, ...mine.flatMap(p => [p.id, ...p.list.map(x => x.id)])] });
+    return mine.filter(p => those.has(p.id));
   }
   // the stay with this handle: { id, h, me: with whose rights it is read, p: the space that looks after it, conn, on: its guests have pages, mark: of its newest link }, or null
   async function stayAt(h) {

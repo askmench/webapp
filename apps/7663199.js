@@ -147,19 +147,13 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
 
   /* ---------- how much a member may bring in a day ---------- */
-  const spent = new Map();                                   // member → { at, n }: read from Mench once a minute, added to as this server writes
   const capOf = async me => (may(me, 'MayGoPastLimits') ? DAY$.admin : await fresh(me).catch(() => false) ? DAY$.fresh : DAY$.member);
-  async function spentToday(me) {
-    const had = spent.get(me.id);
-    if (had && Date.now() - had.at < 60000) return had.n;
+  const spentToday = me => made('what ' + me.id + ' brought in within a day', async () => {
     const [cut] = await mench.interactions(q, { if: `time > now() - interval '24 hours'` }, 'id', 'time, id', 1);
     const [r] = cut ? await mench.interactions(q, { entity_creator: me.id, id: { from: cut.id }, entity_type: ANY, entity_in: me.id, intent_in: mench.SOME }, 'count(*)::int AS n') : [{ n: 0 }];
-    if (spent.size > 5000) spent.clear();
-    spent.set(me.id, { at: Date.now(), n: r.n });
     return r.n;
-  }
+  }, { of: [me.id], lasts: 60000 });
   const leftToday = async me => Math.max(0, await capOf(me) - await spentToday(me));
-  const took = (me, n) => { const had = spent.get(me.id); if (had) had.n += n; };
 
   // The page: the services (connected first), what the member brought in, and what the harness keeps for them.
   async function state(site, me) {
@@ -324,7 +318,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const out = []; let interactions = 0, intents = 0;
     for (const it of (Array.isArray(body.items) ? body.items : []).slice(0, MOST.items)) {
       if (!it || typeof it !== 'object') continue;
-      try { const r = await one(site, me, c, it); out.push(r); interactions += r.interactions || 0; intents += r.intents || 0; c.left -= r.intents || 0; took(me, r.intents || 0); }
+      try { const r = await one(site, me, c, it); out.push(r); interactions += r.interactions || 0; intents += r.intents || 0; c.left -= r.intents || 0; }
       catch (e) { if (!(e instanceof Say)) throw e; out.push({ id: String(it.id || '').slice(0, 300), error: e.message, full: c.left <= 0 || undefined }); }
     }
     if (interactions) { moved(); log('[mydata] member ' + me.id + ' brought in ' + intents + ' intents in ' + interactions + ' interactions from ' + imp.provider); }
@@ -386,7 +380,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
       }
       return { interactions, intents, left };
     });
-    moved(); spent.delete(me.id);
+    moved();
     log('[mydata] member ' + me.id + ' took back ' + r.intents + ' intents of import ' + imp.id + ' in ' + r.interactions + ' interactions' + (r.left ? ', ' + r.left + ' conversations left' : ': the import is gone'));
     return { ok: true, intents: r.intents, left: r.left, done: !r.left };
   }

@@ -20,14 +20,13 @@
 const mench = require('../interactions');
 const { INCLUDE, INCLUDES_ANY, MENTION, SEEN_ENTITY, SEEN_INTENT, LISTED_INTENT } = require('../ids'), { firstId } = require('../listed');
 const Sx = require('../say');
-const together = require('../together'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), { CHOICE, ANSWERS } = require('../readers');
+const together = require('../together'), { made } = require('../memory'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), { CHOICE, ANSWERS } = require('../readers');
 const ROWS = require('../numbers')({ ai: 'AnswersOfAnAIAtOnce', direct: 'DirectMessagesAtOnce' });
 // what a member's mark on a conversation says, each an entity (named.js): "@… 4390112, @… 4390112, @…", and always first how far they read
 const SAYS = require('../named')({ read: 'ConversationRead', done: 'MessagesDone', unread: 'MessagesShowUnread', pending: 'MessagesPending', starred: 'MessagesShowStarred', priority: 'MessagesShowPriority', snoozed: 'MessagesSnoozed' });
 const WAS = 'in messages: ', MARK = col => `(${SAYS.at(col, 'read')} OR ${col} LIKE '${WAS}%')`, UNMARKED = col => `${MARK(col)} IS NOT TRUE`;      // (WAS: how Mench's history says it)
 const N = Number, AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const DID = `NOT (c.entity_type = ANY($3::bigint[]) AND c.entity_out IS NULL)`;      // an interaction says that its writer did something: more than that they saw an intent, or that it was shown to them
-const FRESH = 3000;                                           // how long a member's list stands before it is read again: a page asks for it several times in a row
 const newest = list => list.reduce((m, x) => Math.max(m, N(x) || 0), 0);
 
 /** What a member's mark on a conversation says, and the words of one. Pure */
@@ -76,16 +75,10 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     return (await q(`${b.sql} SELECT s.who, s.under AS space, max(s.id) AS last, min(s.id) AS first, count(*)::int AS n FROM msgs s WHERE ${b.if} GROUP BY s.who, s.under`, b.args)).map(r => ({ who: r.who.map(N), space: N(r.space), last: N(r.last), first: N(r.first), n: N(r.n) }));
   }
 
-  /* Every conversation of a member, kept for a moment: { at, rows, byKey, floor }. A row: { own, key: whom it is with, by their numbers, who, kind, mine, theirs, first, count, starter, acts, item: the
+  /* Every conversation of a member, made again once something in it was written or seen by them: { at, rows, byKey, floor }. A row: { own, key: whom it is with, by their numbers, who, kind, mine, theirs, first, count, starter, acts, item: the
      newest of it, last: the second it happened, waits, unread, … its marks } */
-  const lists = new Map();
-  const forget = me => { if (me) lists.delete(me.id); else lists.clear(); };
-  const hears = ids => { if (!ids) return lists.clear(); for (const id of ids) lists.delete(N(id)); };      // new interactions by them, or about them (apps/4341.pulse.js)
-  async function index(me) {
-    const had = lists.get(me.id); if (had && (had.busy || now() - had.at < FRESH)) return had.busy || had;
-    const work = build(me).then(got => { if (lists.size > 500) lists.clear(); lists.set(me.id, got); return got; }, e => { lists.delete(me.id); throw e; });
-    lists.set(me.id, { busy: work }); return work;
-  }
+  const until = ix => Math.min(300000, ...ix.rows.map(c => c.snoozeUntil - ix.at).filter(ms => ms > 0));
+  const index = me => made('the conversations of ' + me.id + ' with people, models and spaces', () => build(me), { of: ix => [me.id, ...ix.places], seen: [me.id], lasts: until });
   async function build(me) {
     const at = now(), k = await actions.known(), floor = k.since || Infinity, m = await api.messageSql(me), sets = await api.aiSets(), appOf = new Map(sets.flatMap(s => s.ids.map(id => [N(id), N(s.app.id)])));
     const [chats, pairs, room, did, lv, away, welcome, loops, asks, others$] = await Promise.all([
@@ -124,7 +117,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
         item: top && top.id > msg ? top : null, top: Math.max(msg, top ? top.id : 0), theirsTop: Math.max(c.theirs, top ? top.id : 0) });
     }
     const when = await secondsOf(rows.map(c => c.top)); for (const c of rows) c.last = when.get(c.top) || 0;
-    return { at, floor, rows, byKey: new Map(rows.map(c => [c.key, c])), appOf };
+    return { at, floor, rows, byKey: new Map(rows.map(c => [c.key, c])), appOf, places: [...how.in.keys(), ...how.opens] };
   }
   // the second each interaction was written: it never changes, so what was asked once is kept
   const seconds = new Map();
@@ -286,9 +279,9 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
       if (written(s) === written(was)) return false;
       const at = c.kind === 'groups'; await mench.write(run, site.id, me.id, at ? SEEN_INTENT : SEEN_ENTITY, { ...(at ? { entity_in: me.id, intent_in: c.first } : { entity_in: c.who[0], entity_out: me.id }), value: written(s), replaces: had && had.id });
       return true;
-    }).finally(() => forget(me));
+    });
   }
-  return { index, dress, tags, open, act, forget, moved: hears, whoOf, listed, viewOf, near };
+  return { index, dress, tags, open, act, whoOf, listed, viewOf, near };
 };
 const isMark = value => SAYS.of(value) === 'read' || String(value || '').startsWith(WAS);
 Object.assign(module.exports, { kept, written, stands, WAS, MARK, isMark });

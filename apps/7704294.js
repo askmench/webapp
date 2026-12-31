@@ -317,7 +317,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
      lockbox codes: which of them a guest is told is said field by field, by whoever runs the space: @GenieTells is
      said of the space (listed.js), its number the field; its value is who is told, and whether the field is one of a listing or of a
      reservation, each an entity. A field with no such link is told to nobody. The newest word of whoever runs the space stands. */
-  const toldKept = new Map();                                   // space → { at, list }: read for every message, so kept half a minute
   async function tellsOf(p) {
     const U = await entities(), out = new Map();
     if (!U.tells || !p || !p.runners.size) return out;
@@ -328,16 +327,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return out;
   }
   // what a space has Genie AI tell besides, as portfolio.genieFacts takes it: [{ id, name, tier, of }]
-  async function tellsFor(p) {
-    if (!p) return [];
-    const had = toldKept.get(p.id);
-    if (had && now() - had.at < 30000) return had.list;
+  const tellsFor = async p => (!p ? [] : made('what the space ' + p.id + ' has Genie AI tell besides, as ' + [...p.runners].sort((a, b) => a - b).join('+') + ' say', async () => {
     const t = await tellsOf(p), names = new Map((t.size ? await mench.entities(q, { id: [...t.keys()] }, `id, coalesce(nullif(name, ''), handle) AS name`) : []).map(r => [N(r.id), r.name]));
-    const list = [...t].map(([id, v]) => ({ id, name: names.get(id) || '', tier: v.tier, of: v.of })).filter(x => x.name);
-    if (toldKept.size > 200) toldKept.clear();
-    toldKept.set(p.id, { at: now(), list });
-    return list;
-  }
+    return [...t].map(([id, v]) => ({ id, name: names.get(id) || '', tier: v.tier, of: v.of })).filter(x => x.name);
+  }));
   // the custom fields of the space's connections, as the member's are listed (apps/3900164.js customFields): [{ id, handle, name, of, values }]
   async function customOf(site, me, p) {
     const all = await pms.customFields(site, me, '').catch(e => { if (e instanceof Say) return null; throw e; });
@@ -376,7 +369,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
     await together(pool, async run => { const had = (await mench.links(run, { entity_type: INCLUDE, entity_in: U.tells, alone: true, entity_out: p.id, num: f.id }, 'l.id', 'l.id')).map(r => N(r.id)), last = tier === 'off' ? undefined : had.pop();
       await mench.takeBack(run, site.id, me.id, had); if (tier !== 'off') await mench.write(run, site.id, me.id, INCLUDE, { entity_in: U.tells, entity_out: p.id, num: f.id, value: TELLS.say(tier, OF[f.of]), replaces: last }); });
-    toldKept.delete(p.id);
     log('[genie] member ' + me.id + ' has @' + f.handle + ' told to ' + (tier === 'off' ? 'nobody' : tier) + ' in space ' + p.id);
     return { ok: true, field: f.handle, tier };
   }
@@ -492,7 +484,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!me.handle || !(await ai.featureBy(me, BORN.feature))) return 'off';
     const [head] = await mench.intents(q, { id: N(e.head), body: mench.SOME }, 'hashtag');
     if (!head) return 'gone';
-    inbox.forget(me);
     const ix = await inbox.index(me).catch(() => null);
     if (ix && ix.waiting) return 'reading';                       // which properties Genie is on for is still being read after a start
     const th = await inbox.thread(site, me, head.hashtag);
@@ -531,7 +522,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
       if (done.ok) await stand(site, me.id, got.reading.id, N(e.head), 'auto', N(lastIntent.id));
       else log('[genie] #' + got.reading.tag + ' was not sent by itself: ' + String(done.why).slice(0, 160));
     }
-    inbox.forget(); moved();
+    moved();
     return 'read';
   }
   // What waits for a person in a space: the questions guests asked on the page of their stay (apps/7966811.js), and the answers to conversations
@@ -555,7 +546,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const k = intent ? (await readingsOf([N(intent.id)])).get(N(intent.id)) : null, m = k && WHERE.of(k.where) === 'thread' ? /^@\S+ (\d+)$/.exec(k.where) : null;
     if (!m) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
     const [head] = await mench.intents(q, { id: N(m[1]) }, 'hashtag');
-    inbox.forget(me);
     const f = head ? await inbox.found(me, head.hashtag) : null;
     if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
@@ -577,7 +567,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (pages) { const [i] = await mench.intents(q, { named: String(body.reading || '').replace(/^#/, '').slice(0, 60), body: mench.SOME }, 'id'), k = i ? (await readingsOf([N(i.id)])).get(N(i.id)) : null, done = k && await pages.act(site, me, what, k, N(i.id), body.text); if (done) return done; }      // asked on the page of a stay
     const x = await mine(me, body.reading);
     if (x.st.state !== 'read') throw new Say(x.st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
-    if (what === 'dismiss') { await stand(site, me.id, x.id, x.head, 'dismissed', x.st.message); inbox.forget(me); moved(); return { ok: true, state: 'dismissed' }; }
+    if (what === 'dismiss') { await stand(site, me.id, x.id, x.head, 'dismissed', x.st.message); moved(); return { ok: true, state: 'dismissed' }; }
     if (x.f.row.tail !== x.st.message) throw new Say(Sx('SayTheConversationHasMovedOnSinceGenieAIReadItO0rne', "The {conversation} has moved on since {Genie AI} read it. Open it to answer"));
     const text = String(body.text || x.k.reply || '').trim();
     if (!x.k.reply && !String(body.text || '').trim()) throw new Say(Sx('SayGenieAIHasNoAnswerToThisWriteItYourself6cik', "{Genie AI} has no answer to this: write it yourself"));
@@ -585,7 +575,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const done = await messaging.send(site, me, { thread: x.tag, text });
     const as = text === x.k.reply ? 'sent' : 'edited';
     await stand(site, me.id, x.id, x.head, as, x.st.message);
-    inbox.forget(me); moved();
+    moved();
     log('[genie] member ' + me.id + ' sent the answer of #' + x.k.tag + (as === 'sent' ? ' as Genie AI wrote it' : ', changed'));
     return { ok: true, state: 'sent', via: done.via };
   }

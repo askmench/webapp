@@ -8,7 +8,7 @@ const skill = require('../skills').reads({
   TranslateANoteFaithfully: { needs: 'language, words', may: 'ai, model, member, intent', holds: ['"title"', '"text"'], both: true }
 });
 module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked, harnessOf, budgetOf, fields, spentSays, latest, marks, guardOf, protocol, modelEntity, priceOf,
-  standsNow, paid }) => {
+  standsNow }) => {
   const { Say, Refuse } = pub;
   // Translation: a member who has connected an AI app has an intent put into another language by it, with their own key.
   // Mench pays for no AI: a member with no app connected is not offered it. The translation is published like an answer,
@@ -82,7 +82,6 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
       try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, tagBase), language: to.code }); }      // the language it was asked for, not read from the words
       catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
-    paid.delete(me.id);
     log('[ai] @' + by.handle + ' translated #' + p.hashtag + ' into ' + to.name + ' as #' + done.hashtag + ', asked by member ' + me.id);
     return { ok: true, hashtag: done.hashtag, by: by.handle, existing: false };
   }

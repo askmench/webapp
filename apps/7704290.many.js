@@ -14,10 +14,10 @@
 
    A part of them is asked of the database as it is needed, fifty at a time: those of one app by their names, or whichever hold the words somebody typed. A word that is the name of an app narrows them to that app: "slack
    message" is every skill of Slack with a message in it, and those come first, since the whole name of Slack was typed. */
-const mench = require('../interactions'), born = require('../born'), { made } = require('../memory');
+const mench = require('../interactions'), born = require('../born'), { made, sign } = require('../memory');
 const { MENTION, INCLUDE } = require('../ids'), EFFECTS = require('./7748583').births('SkillEffects');
 const N = Number, low = v => String(v || '').toLowerCase();
-const WHOLE = 600000, SOON = 1000, FEW = 4000;                // how often all of it is counted again, how often what is new is looked at, and how many are looked through for some words
+const WHOLE = 600000, FEW = 4000;                            // how often all of it is counted again, whatever was written, and how many are looked through for some words
 const PART = 50;
 
 /** The words somebody typed, as the database looks for them: each begins a word of the text. '' where nothing was typed that could be one. Pure */
@@ -71,16 +71,18 @@ module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(),
     const a = await args(); if (!a[0].length) return { counts: new Map(), n: 0, own: [], older: [], top: 0, last: 0 };
     const [r] = await q(SURVEY(!!h), h ? [...a, h.top, h.last] : a); return { counts: new Map((r.counts || []).map(([id, n]) => [N(id), N(n)])), n: N(r.n), own: (r.own || []).map(N), older: r.older || [], top: N(r.top), last: N(r.last) };
   }
-  const whole = () => (busy = busy || (async () => { const t = now(), r = await read(); held = { ...r, own: new Set(r.own), at: now(), whole: now(), stale: false }; if (now() - t > 2000) log('[skills] the skills of the apps were counted in ' + (now() - t) + ' ms'); })().finally(() => { busy = null; }));
-  // What became a skill since the last look. One that was an intent before may have been another app's, or counted already: then all of it is counted again, soon
+  const whole = () => (busy = busy || (async () => { const t = now(), r = await read(); held = { ...r, own: new Set(r.own), whole: now(), took: now() - t, stale: false, sign: held && held.sign }; if (now() - t > 2000) log('[skills] the skills of the apps were counted in ' + (now() - t) + ' ms'); })().finally(() => { busy = null; }));
+  // What became a skill since the last look: how many. One that was an intent before may have been another app's, or counted already: then all of it is counted again, soon
   const fresh = () => (news = news || (async () => {
-    const h = held, r = await read(h); if (held !== h) return;
+    const h = held, r = await read(h); if (held !== h) return 1;
     if (r.older.length) h.stale = true; else { for (const [id, n] of r.counts) h.counts.set(id, (h.counts.get(id) || 0) + n); h.n += r.n; } for (const id of r.own) h.own.add(id);
-    Object.assign(h, { top: Math.max(h.top, r.top), last: Math.max(h.last, r.last), at: now() });
+    Object.assign(h, { top: Math.max(h.top, r.top), last: Math.max(h.last, r.last) }); return r.n + r.own.length;
   })().finally(() => { news = null; }));
-  /** { counts: Map(an app → how many skills it has in place), n: how many there are of all apps, own: Set(the skills that are no app's, or wait for a yes) }, as it is now */
+  /** { counts: Map(an app → how many skills it has in place), n: how many there are of all apps, own: Set(the skills that are no app's, or wait for a yes) }, as it is now. Counting all of it takes seconds, what is new since no
+      time. Where something was written of a skill and none is new, one was taken back, or is another app's from now on: then all of it is counted again behind whoever asks, which rests as what takes long does (memory.js) */
   async function look() {
-    if (!held) await whole(); else { const old = now() - held.whole; if (old > WHOLE || (held.stale && old > WHOLE / 20)) whole().catch(e => log('[skills] the skills of the apps were not counted again: ' + String(e && e.message).slice(0, 160))); if (now() - held.at > SOON) await fresh(); }
+    const now$ = await sign('whether a skill was written or taken back', await kinds()); if (!held) await whole(); else if (held.sign !== now$ && !(await fresh())) held.stale = true;
+    held.sign = now$; const old = now() - held.whole; if (old > WHOLE || (held.stale && old > held.took * 20)) whole().catch(e => log('[skills] the skills of the apps were not counted again: ' + String(e && e.message).slice(0, 160)));
     return held;
   }
 

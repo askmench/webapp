@@ -1,22 +1,34 @@
 // @ts-check
 // https://mench.com/@4341 Interactions
-// Memory: what the server has read of Mench's entities and of the lists they stand in, kept, so that a page asks the
-// database nothing for them. What Mench is, in full: https://mench.com/about
+// Memory: what the server has read of Mench, kept, so that nothing is asked of the database twice, and let go of the moment
+// Mench changes. What Mench is, in full: https://mench.com/about
 'use strict';
 /* kept(sql, args)     answers a question about entities and the links between two entities (what one is called, what stands
                          under it) from memory: the first who asks waits for the database, everybody after is answered at once
-     kept.made(key, f)   the same for something made of such answers (the menus, the words of the site): f is run once, and
-                         again only when one of the answers it read has changed
+     kept.made(key, f)   the same for something made of what Mench holds (the menus, the words of the site, what a member
+                         paid today): f is run once, and again only when something it was made of has changed
      kept.page(work)     while one page is put together, what it has asked the database once (kept.once) it does not ask
                          again: the parts of a page need the same few things, and each asks for itself
 
-   An answer more than five minutes old is given as it is, and read again behind whoever asked. A new interaction that is about
-   what an answer was made of (told by apps/4341.pulse.js) drops that answer alone, so what is renamed, placed or put in another
-   order on the site shows at once, and an import that writes a thousand entities drops nothing it has no part in.
+   Nothing here goes by the clock. Before anything kept is handed out, what was written since is told (`told`: apps/4341.pulse.js, asked once a second at the
+   most, and at once by whoever wrote something themselves), and drops what it touches:
 
-   Never for an intent, a link with an intent in it, or a count of either: those change all day, and are asked of the database. */
-const { AsyncLocalStorage } = require('async_hooks');
-const EVERY = 300000, IDLE = 3600000, MOST = 8000;
+     an answer about entities      where an entity it holds, or asked for, was written, or a link of the list it asked for was made or taken back. What is renamed, placed or
+                                   put in another order on the site shows at once, and an import that writes a thousand entities drops nothing it has no part in
+     something made of these       where one of its answers was dropped and says something else now
+     something made of intents     where anything at all was written. An intent, or a link with an intent in it, is asked of the database each time such a thing is made, and
+                                   whether an interaction changes what it says cannot be told from the question. What says how it follows, with any of these, is such a
+                                   thing, and nothing it asks is kept beside it:
+                                   `of`: what it is about, as numbers of entities and intents, or f(what was made) that gives them (null: anything). Then only an interaction that one of these wrote,
+                                   that names one of these or is about an intent one of them wrote drops it, and one that touches what its questions asked for by number or were answered with
+                                   `not`: what its questions ask for by number, and whose every doing it does not follow: a connection, which writes all that it brings in
+                                   `behind`: what takes long to make is handed out as it was while it is made anew, which is begun no sooner than twenty times as long after the last as that one took
+                                   `lasts`: what the clock itself changes (what was paid in the last day, a snooze that ends) is made again once it is this old, in milliseconds, or f(what was made)
+                                   `seen`: the members whose views it counts. A view is told to nothing else (SEEN_ONLY, apps/4341.pulse.js)
+
+   And all of it is read again behind whoever asks once it is five minutes old, should anything ever not have been told. */
+const { AsyncLocalStorage } = require('async_hooks'), { ENTITY, INTENT } = require('./ids');
+const EVERY = 300000, IDLE = 3600000, MOST = 8000, RESTS = 20;
 
 // every id among these values, however deep: a number, or the digits PostgreSQL sends a bigint as
 const idsIn = (v, into) => {
@@ -25,42 +37,60 @@ const idsIn = (v, into) => {
   return into;
 };
 const wordsIn = (v, into) => { if (typeof v === 'string') into.add(v.replace(/^@/, '').toLowerCase()); else if (Array.isArray(v)) for (const x of v) wordsIn(x, into); return into; };
+const named = /** @param {string} sql */ sql => (sql.match(/\b\d{3,18}\b/g) || []).map(Number);      // the ids a question says in its own words
+
+/* Whether a question reads intents: an intent itself, a link with one in it, or an interaction that may name one. Read from its words: each table of links in it has to say that there is
+   no intent (`alone`, interactions.js), or that it is asked for what was written of entities (their births, their names). A record asked for by its number is of that entity alone. Which intent was born
+   with a hashtag (born.intentsOf) never changes either, and one that nobody has found yet is looked for again every five minutes. */
+const RECORD = /\bmench\.(?:interactions|active_links)\s+(?:AS\s+)?(\w+)\s+(?:WHERE|ON)\s+\1\.id\s*=/gi, NONE = /(?:\b\w+\.)?\bintent_(?:in|out)\s+IS\s+NULL\b/gi, OF_ENTITIES = new RegExp('\\bentity_type = ' + ENTITY + '\\b', 'g'), BIRTHS = new RegExp('\\bFROM mench\\.interactions bc WHERE [^]*\\bbc\\.entity_type = ' + INTENT + ' AND bc\\.intent_in IS NOT NULL AND bc\\.entity_in IS NULL AND bc\\.entity_out IS NULL AND bc\\.intent_out IS NULL GROUP BY 1$'), seen = new Map();
+const intents = /** @param {string} sql @returns {boolean} */ sql => {
+  let is = seen.get(sql); if (is !== undefined) return is;
+  const tables = (sql.replace(RECORD, '').match(/\bmench\.(?:active_links|interactions)\b/gi) || []).length, alone = (sql.match(/\bintent_in\s+IS\s+NULL\b/gi) || []).length + (sql.match(OF_ENTITIES) || []).length;
+  is = !BIRTHS.test(sql) && (/\bmench\.active_intents\b/i.test(sql) || /\bintent_(?:in|out)\b/i.test(sql.replace(NONE, '')) || tables > alone); if (seen.size > 5000) seen.clear(); seen.set(sql, is); return is;
+};
 
 /**
- * @param {{ q: Mench.Query, now?: () => number, every?: number, log?: (line: string) => void }} at
+ * @param {{ q: Mench.Query, now?: () => number, every?: number, told?: () => any, log?: (line: string) => void }} at
  */
-const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
+const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () => {} }) => {
   /** @type {Map<string, any>} */ const held = new Map();
   /** @type {Map<string, any>} */ const things = new Map();
-  const reading = new AsyncLocalStorage(), counts = { asked: 0, read: 0, dropped: 0 };
+  const reading = new AsyncLocalStorage(), counts = { asked: 0, read: 0, dropped: 0, made: 0 };
+  let tidied = now(), turn = 1;                                              // moves whenever anything here is dropped or says something else: what was found whole at this turn is whole still
 
   async function ask(h, sql, args) {
     counts.read++;
     const rows = await q(sql, args), text = JSON.stringify(rows);
-    if (h.text !== text) { h.rev++; h.text = text; h.rows = rows; h.has = new Set(); for (const r of rows) for (const k in r) idsIn(r[k], h.has); }
+    if (h.text !== text) { h.rev++; turn++; h.text = text; h.rows = rows; h.has = new Set(); for (const r of rows) for (const k in r) idsIn(r[k], h.has); }
     h.at = now();
     return rows;
   }
   /** @type {any} */
   const kept = async (sql, args = []) => {
+    await told();
     const key = sql + '\u0000' + JSON.stringify(args), t = now(); let h = held.get(key);
     counts.asked++;
     if (!h) {
       if (held.size >= MOST) tidy(t);
-      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, has: new Set(), asks: idsIn(args, new Set((sql.match(/\b\d{3,18}\b/g) || []).map(Number))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.active_links|FROM mench\.interactions c\b/g) || []).length };      // (`links`: how many times it asks which entities stand under which, of what stands today or of every record there ever was (interactions.js, interactions); a birth, born.js, is no such question)
+      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, has: new Set(), asks: idsIn(args, new Set(named(sql))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.active_links|FROM mench\.interactions c\b/g) || []).length };      // (`links`: how many times it asks which entities stand under which, of what stands today or of every record there ever was (interactions.js, interactions); a birth, born.js, is no such question)
       held.set(key, h);
     }
     h.used = t;
     const by = reading.getStore();
     if (!h.rows || h.stale) { if (!h.busy) h.busy = (async () => { h.stale = false; try { return await ask(h, sql, args); } catch (e) { h.stale = true; if (!h.rows) held.delete(key); throw e; } finally { h.busy = null; } })(); await h.busy; }
     else if (t - h.at > every) { if (!h.busy) h.busy = ask(h, sql, args).catch(e => log('not read again, and answered as it was: ' + String(e && e.message).slice(0, 160))).finally(() => { h.busy = null; }); if (by && by.wait) await h.busy; }
-    if (by && !by.of.has(h)) by.of.set(h, h.rev);
+    if (by && !by.from.has(h)) by.from.set(h, h.rev);
     return h.rows.map(r => ({ ...r }));
   };
   // a question that only reads, and is answered the same however often it is asked
   const reads = /** @param {string} sql */ sql => /^\s*(SELECT|WITH)\b/.test(sql) && !/mench\.append|advisory|nextval|setval|random\(|FOR UPDATE/.test(sql);
-  /** is this asked while something is being made of Mench's entities, and a reading? then it is kept @param {string} sql */
-  kept.here = sql => !!reading.getStore() && reads(sql);
+  /** How every module asks the database. While something is being made, what it asks about entities is kept, and what it asks about intents is asked afresh and noted: it follows these too
+      @param {string} sql @param {any[]} [args] @returns {Promise<any[]>} */
+  kept.asks = (sql, args = []) => {
+    const by = reading.getStore(); if (!by || !reads(sql)) return kept.once(sql, args); if (!by.how && !intents(sql)) return kept(sql, args);
+    by.intents = true; const { near } = by; if (near) { idsIn(args, near); for (const id of named(sql)) near.add(id); }
+    return q(sql, args).then(rows => { if (near) for (const r of rows) for (const k in r) idsIn(r[k], near); return rows; });
+  };
   // One page: its questions, each with when it was asked. Two seconds long, so that what waits for Mench to change (an
   // open page's own line to the server) goes on seeing it change; and anything the page writes ends it (kept.wrote).
   const page = new AsyncLocalStorage();
@@ -76,25 +106,37 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
     const rows = q(sql, args); p.set(key, { at: t, rows }); rows.catch(() => p.delete(key));
     return rows.then(copy);
   };
-  // what nobody asked for in an hour goes; and the oldest, should that not be enough
+  // what nobody asked for in an hour goes; and the oldest, should that not be enough. (What was made of something that goes is made again: nothing would drop it any more)
   function tidy(t) {
-    for (const all of [held, things]) { for (const [k, h] of all) if (t - h.used > IDLE && !h.busy) all.delete(k);
-      if (all.size >= MOST) for (const [k] of [...all].sort((a, b) => a[1].used - b[1].used).slice(0, MOST / 4)) all.delete(k); }
+    tidied = t;
+    const goes = (all, k, h) => { all.delete(k); h.stale = true; turn++; };
+    for (const all of [held, things]) { for (const [k, h] of all) if (t - h.used > IDLE && !h.busy) goes(all, k, h);
+      if (all.size >= MOST) for (const [k, h] of [...all].sort((a, b) => a[1].used - b[1].used).slice(0, MOST / 4)) goes(all, k, h); }
   }
 
-  /** @template T @param {string} key @param {() => Promise<T>} make @returns {Promise<T>} */
-  kept.made = async (key, make) => {
-    const outer = reading.getStore(), pass = m => { if (outer) for (const [h, rev] of m.of) if (!outer.of.has(h)) outer.of.set(h, rev); return m.value; };      // what this was made of, what is made of this is made of too
-    const m = things.get(key), whole = !!m && !!m.of && [...m.of].every(([h, rev]) => h.rev === rev && !h.stale);
+  // Nothing it was made of says something else now. (What is made of something that is handed out as it was goes on with that, and has it made anew)
+  const past = m => m.ends !== null && (!m.ends || now() - m.at > m.ends);      // (`lasts`: its time is over, or it is not kept at all)
+  function whole(m) {
+    if (m.stale) return false; if (m.turn === turn && now() < m.next) return true; let sure = true;
+    for (const [x, rev] of m.from) { if (x.rev !== rev) return false; if (x.from ? !whole(x) || past(x) : x.stale) { if (!x.behind || x.ends === 0) return false; x.again(); sure = false; } }
+    if (sure) m.turn = turn; return true;
+  }
+  /** @template T @param {string} key @param {() => Promise<T>} make @param {Follows<T>} [how] @returns {Promise<T>} */
+  kept.made = async (key, make, how) => {
+    await told(); const { of = null, not = null, behind = false, lasts = null, seen: eyes = null } = how || {};
+    const outer = reading.getStore(), t = now(), give = m => { if (outer && !outer.from.has(m)) outer.from.set(m, m.rev); return m.value; };      // what this was made of, what is made of this is made of too
+    let m = things.get(key); if (things.size >= MOST || t - tidied > IDLE / 6) tidy(t);
+    if (!m) things.set(key, m = { value: undefined, rev: 0, from: new Map(), near: null, intents: false, stale: false, late: false, turn: 0, next: 0, ends: null, at: 0, tried: 0, took: 0, used: t, fed: t, busy: null, behind, again: () => {} });
     // made in the background it waits for what it reads to be read again; made while somebody waits, it takes that as it is
-    if (!m && things.size >= MOST) tidy(now());
-    const run = wait => { const t = things.get(key) || { value: null, of: null, at: 0, used: now(), busy: null }, by = { of: new Map(), wait };
-      t.busy = reading.run(by, make).then(value => { Object.assign(t, { value, of: by.of, at: now() }); }).finally(() => { t.busy = null; if (!t.of) things.delete(key); });
-      things.set(key, t); return t.busy.then(() => t); };
-    if (m) m.used = now();
-    if (whole) { const t = now(); for (const [h] of m.of) h.used = t; if (t - m.at > every && !m.busy) run(true).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); return pass(m); }
-    if (m && m.busy) { await m.busy; return pass(m); }
-    return pass(await run(false));
+    const run = wait => { const by = { from: new Map(), near: of ? new Set() : null, intents: !!how, how: !!how, wait }, began = now(); m.late = false; m.tried = began;
+      return m.busy = reading.run(by, async () => make()).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) { for (const id of not || []) by.near.delete(Number(id)); if (ids) idsIn([...ids], by.near); } counts.made++; turn++;
+        Object.assign(m, { value, ends: lasts === null ? null : typeof lasts === 'function' ? lasts(value) : lasts, seen: eyes ? new Set([...eyes].map(Number)) : null, rev: m.rev + 1, from: by.from, near: ids ? by.near : null, intents: by.intents, stale: by.intents && m.late, turn: 0, at: now(), took: now() - began, next: Math.min(...[...by.from.keys()].filter(x => x.from).map(x => Math.min(x.next, x.ends === null ? Infinity : x.at + x.ends))) }); }).finally(() => { m.busy = null; if (!m.rev && things.get(key) === m) things.delete(key); }); };
+    const soon = () => { if (!m.busy) run(true).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); };
+    m.again = () => { if (now() - m.tried >= m.took * RESTS) soon(); }; m.used = t; if (t - m.fed > 60000) { m.fed = t; for (const [h] of m.from) h.used = t; }
+    if (m.rev && m.ends !== 0 && whole(m)) { const old = t - m.at; if (old > every || (behind && m.ends !== null && old > m.ends)) soon(); if (behind || m.ends === null || old <= m.ends) return give(m); m.stale = true; turn++; }
+    if (m.rev && m.ends !== 0 && behind) { m.again(); return give(m); }
+    if (m.busy) { await m.busy; if (whole(m)) return give(m); }      // (it was being made already: right for whoever came meanwhile, unless something was written since it was begun)
+    await (m.busy || run(false)); return give(m);
   };
   /**
    * What new interactions are about, as apps/4341.pulse.js tells it: [an entity, null, the handle it now has] for an entity written or
@@ -102,22 +144,35 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
    * @param {[number, number | null, (string | null)?][] | null} changes
    */
   kept.changed = changes => {
-    if (!changes) { for (const h of held.values()) h.stale = true; counts.dropped += held.size; return; }
+    if (!changes) { turn++; for (const h of held.values()) h.stale = true; counts.dropped += held.size; return; }
     for (const h of held.values()) if (!h.stale) for (const [a, b, name] of changes) {
       const at = Number(a) || 0, out = Number(b) || 0;
-      if (!out ? h.has.has(at) || h.asks.has(at) || (name && h.words.has(String(name).replace(/^@/, '').toLowerCase())) : h.links && (h.asks.has(at) || h.asks.has(out) || (h.links > 1 && h.has.has(at)))) { h.stale = true; counts.dropped++; break; }
+      if (!out ? h.has.has(at) || h.asks.has(at) || (name && h.words.has(String(name).replace(/^@/, '').toLowerCase())) : h.links && (h.asks.has(at) || h.asks.has(out) || (h.links > 1 && h.has.has(at)))) { h.stale = true; turn++; counts.dropped++; break; }
     }
   };
+  const meet = (a, b) => { const [few, many] = a.size < b.size ? [a, b] : [b, a]; for (const x of few) if (many.has(x)) return true; return false; };
+  /** Who and what new interactions name, whoever wrote them, and whose intents they are about, all as one list of numbers: what is made of intents is dropped by these. null: more than can be told @param {number[] | null} ids */
+  kept.touched = ids => {
+    const all = ids && new Set(ids.map(Number));
+    for (const m of things.values()) { if (m.busy) m.late = true; if (m.intents && !m.stale && (!all || !m.near || meet(m.near, all))) { m.stale = true; turn++; counts.dropped++; } }      // (what is being made may have read what stood before this)
+  };
+  /** Which members looked at something: what counts their views (`seen`) is dropped. null: it may be anybody @param {number[] | null} ids */
+  kept.saw = ids => { const all = ids && new Set(ids.map(Number)); for (const m of things.values()) { if (m.busy) m.late = true; if (m.seen && !m.stale && (!all || meet(m.seen, all))) { m.stale = true; turn++; counts.dropped++; } } };
   /** everything is read afresh: after a merge, or a fork @param {string} [key] one made thing alone */
-  kept.forget = key => { if (key) things.delete(key); else { held.clear(); things.clear(); } };
-  kept.counts = () => ({ ...counts, held: held.size, made: things.size });
+  kept.forget = key => { turn++; if (key) { const m = things.get(key); if (m) { m.stale = true; things.delete(key); } } else { for (const all of [held, things]) for (const h of all.values()) h.stale = true; held.clear(); things.clear(); } };
+  kept.counts = () => ({ ...counts, held: held.size, things: things.size });
+  kept.things = () => [...things].map(([key, m]) => ({ key, intents: m.intents, near: m.near ? m.near.size : null, took: m.took, made: m.rev, behind: m.behind }));
   return kept;
 };
+/** @template T @typedef {{ of?: Iterable<any> | ((value: T) => Iterable<any> | null) | null, not?: Iterable<any>, behind?: boolean, lasts?: number | ((value: T) => number), seen?: Iterable<any> }} Follows what drops what was made of intents */
 
 /* The server has one memory, and any module may ask it: `made(key, make)`. Where there is none (a test, a script) a thing is
    made each time it is asked for. */
 /** @type {any} */ let one = null;
-/** @template T @param {string} key @param {() => Promise<T>} make @returns {Promise<T>} */
-const made = (key, make) => one ? one.made(key, make) : make();
+/** @template T @param {string} key @param {() => Promise<T>} make @param {Follows<T>} [how] @returns {Promise<T>} */
+const made = (key, make, how) => one ? one.made(key, make, how) : make();
+const forget = /** @param {string} key */ key => { if (one) one.forget(key); };
+/** A sign that is another one once anything about these was written, for what keeps itself up to date by its own means @param {string} key @param {Iterable<any>} of @returns {Promise<symbol>} */
+const sign = (key, of) => made(key, async () => Symbol(key), { of });
 const use = kept => (one = kept);
-module.exports = Object.assign(memory, { made, use });
+module.exports = Object.assign(memory, { made, forget, sign, use, intents });

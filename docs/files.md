@@ -21,7 +21,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
   a line may stand for an entity there, such as which channel, which rating, which list. A test reads them from `theirwords.test.json`.
 - `tray.js` what the code needs and Mench does not hold yet: entities, links, texts, skills and intents to be written once, and words of a description a change makes untrue. Usually empty. How: `#LayInTheTrayWhatTheCodeNeeds`.
 - `registry.js` writes what is in the tray, once, where Mench never held it.
-- `memory.js` what the server has read of Mench's entities and lists, kept: read once, again every five minutes behind whoever asks, and at once when an interaction changes what it was made of. How: `#KeepInMemoryWhatEveryPageAsksFor`.
+- `memory.js` what the server has read of Mench, kept: names and lists, and what is made of intents, each made once and again as soon as an interaction changes what it was made of. How: `#KeepInMemoryWhatEveryPageAsksFor`.
 - `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, what a list leaves out, two entities joined by a type whose value names what for; and the 54 types of link there are.
 - `named.js` what a link says by naming an entity, in place of a word typed in the code: `const ROLE = require('./named')({ admin: 'TeamRolesAdministrator' })`, then `ROLE.admin` is what the link
   says and `ROLE.of(value)` reads it. How: `#SayWhatALinkIsAboutByAnEntity`.

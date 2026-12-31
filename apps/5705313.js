@@ -27,7 +27,7 @@
 // The file is made from Mench as it is, at most once in six hours, and kept until then: GET /fork.sql gives it,
 // /api/fork says what is in it.
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), { made } = require('../memory');
 const { under } = require('../db/keep');                      // the schema under a postfix
 const { isRef } = require('../listed');
 const fs = require('fs'), path = require('path');
@@ -96,7 +96,6 @@ const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_type',
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
   const N = Number, S$ = x => String(x);
-  const memo = { at: 0, made: null, running: null };
 
   // The basic entities and the interactions that carry them. `withSites`: every site Mench gives a domain comes too (a fork made
   // inside this database, below); the file for an empty database starts with the home site alone, as before.
@@ -214,12 +213,8 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     return { sql, about };
   }
 
-  // the file as it was last made, or a new one when that one is six hours old; one at a time
-  async function get() {
-    if (memo.made && Date.now() - memo.at < 6 * 3600000) return memo.made;
-    if (!memo.running) memo.running = make().then(m => { Object.assign(memo, { at: Date.now(), made: m }); return m; }).finally(() => { memo.running = null; });
-    return memo.running;
-  }
+  // the file as it was last made, while a new one is made where anything was written since
+  const get = () => made('the basic Mench, as a file', make, { behind: true });
   /* ---------- a fork inside this database ----------
      "Update the fork app to allow for a new postfix to be added, which is going to be a required postfix ... recreate all
      four main tables of Mench for Genie: add an underline followed by that postfix ... create four tables ... in the same

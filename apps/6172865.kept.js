@@ -11,35 +11,28 @@
 
    A work whose intent says no number is not done, and Test Cases says so. */
 const mench = require('../interactions'), born = require('../born'), entities = require('../entities'), { MENTION, LISTED_INTENT: LISTED } = require('../ids'), { SECONDS } = require('./3904406');
-const N = Number, FRESH = 15000;
+const N = Number;
 
 /** jobs(): the keeper of the turns. loops(): what a loop is read and written with (3904406.run.js)
-    @param {{ q: Mench.Query, home: () => number, made: any, jobs: () => any, loops: () => any, now?: () => number }} x */
-module.exports = ({ q, home, made, jobs, loops, now = Date.now }) => {
+    @param {{ q: Mench.Query, home: () => number, made: any, jobs: () => any, loops: () => any }} x */
+module.exports = ({ q, home, made, jobs, loops }) => {
   const works = () => made('the works of the server', async () => ((await entities.tree(q, 'BackgroundJobs', 1)) || { kids: [] }).kids), app = async () => N(await born.idOf(q, 'Loops')) || 0;
-  let held = /** @type {any[] | null} */ (null), heldAt = 0, stopped = /** @type {Map<string, any> | null} */ (null), stoppedAt = 0;
-  /** what is remembered of them is asked again: one was paused, or set going again */
-  const forget = () => { held = null; stopped = null; };
-  /** Each of them, in the order of their works: { key, intent, hashtag, every, work } (`key`: what the keeper knows it by; `every`: milliseconds) */
-  async function all() {
-    if (held && now() - heldAt < FRESH) return held;
+  /** Each of them, in the order of their works: { key, intent, hashtag, every, work } (`key`: what the keeper knows it by; `every`: milliseconds) @returns {Promise<any[]>} */
+  const all = () => made('the loops Mench keeps for itself', async () => {
     const keyOf = new Map(jobs().keys().map((/** @type {string} */ k) => [k.toLowerCase(), k])), list = (await works()).filter((/** @type {any} */ w) => keyOf.has(w.born)), at = await app(), by = new Map();
     for (const r of at && list.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: [at, ...list.map((/** @type {any} */ w) => w.id)], entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': home() }, 'l.intent_in, l.entity_in, l.value, p.hashtag', 'l.id') : []) {
       const x = by.get(N(r.intent_in)) || { intent: N(r.intent_in), hashtag: r.hashtag, every: -1, work: null }, said = String(r.value || '').trim(); by.set(x.intent, x);
       if (N(r.entity_in) !== at) x.work = x.work || list.find((/** @type {any} */ w) => w.id === N(r.entity_in)); else if (SECONDS.test(said)) x.every = N(said) * 1000;
     }
     const found = [...by.values()].filter(x => x.work && x.every >= 0);
-    held = list.flatMap((/** @type {any} */ w) => found.filter(x => x.work === w).slice(0, 1)).map((/** @type {any} */ x) => ({ ...x, key: keyOf.get(x.work.born) })); heldAt = now(); return held;
-  }
+    return list.flatMap((/** @type {any} */ w) => found.filter(x => x.work === w).slice(0, 1)).map((/** @type {any} */ x) => ({ ...x, key: keyOf.get(x.work.born) }));
+  }, { of: [] });
   const byKey = async (/** @type {string} */ key) => (await all()).find(x => x.key === key) || null;
   const byTag = async (/** @type {any} */ tag) => { const t = String(tag || '').replace(/^#/, '').toLowerCase(); return (await all()).find(x => x.hashtag.toLowerCase() === t) || null; };
   /** how often each has its turn: key → milliseconds */
   const pace = async () => new Map((await all()).filter(x => x.every > 0).map(x => [x.key, x.every]));
-  /** the ones somebody paused: key → { link, by, at } */
-  async function paused() {
-    if (stopped && now() - stoppedAt < FRESH) return stopped;
-    const list = await all(), got = await loops().loopPaused(list.map(x => x.intent)); stopped = new Map(list.filter(x => got.has(x.intent)).map(x => [x.key, got.get(x.intent)])); stoppedAt = now(); return stopped;
-  }
+  /** the ones somebody paused: key → { link, by, at } @returns {Promise<Map<string, any>>} */
+  const paused = () => made('which loops of its own Mench has paused', async () => { const list = await all(), got = await loops().loopPaused(list.map(x => x.intent)); return new Map(list.filter(x => got.has(x.intent)).map(x => [x.key, got.get(x.intent)])); }, { of: [] });
   /** a turn kept as a run of its loop, written by who started it: Loops when its time came, else the member who ran it @param {any} j @param {any} e @param {{ id: number } | null} by */
   async function record(j, e, by) {
     const x = await byKey(j.key); if (!x) return;
@@ -57,5 +50,5 @@ module.exports = ({ q, home, made, jobs, loops, now = Date.now }) => {
     return turns.sort((/** @type {any} */ a, /** @type {any} */ b) => place(a) - place(b)).map((/** @type {any} */ j) => { const x = mine.find(y => y.key === j.key), w = (x && x.work) || kinds.find((/** @type {any} */ y) => y.born === j.key.toLowerCase()) || { handle: j.key, name: j.key, cover: '' }, p = j.can.pause ? stop.get(j.key) : null;
       return { ...j, every: x ? x.every : j.every, intent: x ? x.intent : 0, hashtag: x ? x.hashtag : '', handle: w.handle, name: w.name, cover: w.cover, state: p ? 'paused' : j.state, paused: p ? { by: p.by, at: p.at } : null }; });
   }
-  return { all, byTag, pace, paused, record, runs, list, forget, run: (/** @type {string} */ key, /** @type {any} */ by) => jobs().run(key, by) };
+  return { all, byTag, pace, paused, record, runs, list, run: (/** @type {string} */ key, /** @type {any} */ by) => jobs().run(key, by) };
 };

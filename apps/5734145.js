@@ -52,8 +52,8 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    connections the connections a member reads (apps/3900164.js) staff        who the connections brought into these spaces: Map(space → [ids]), null while they are read
    paying      which of these spaces have a payroll set (apps/7687070.js): a Set
    login       how an account is made for somebody else: { newcomer, account } (apps/4269.js)          siteOf   a site by its entity's id, with the address it answers at
-   changed     told when who reads which connections changed    home         the home site's own space, which stands for the whole platform */
-module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), siteOf = async () => null, moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+   home        the home site's own space, which stands for the whole platform */
+module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), siteOf = async () => null, moved = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -239,7 +239,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const at = await ids(), what = String(body.do || '');
     if (!at.workspaces) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     if (!made(me.id, MAY.changes)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
-    const p = await spaces.now(), how = await spaces.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { changed(); log('[spaces] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
+    const p = await spaces.now(), how = await spaces.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { log('[spaces] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
     const space = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}")); return t; };
     const mustRun = t => { if (!runs(t)) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only {an administrator} of {} does that", t.name)); return t; };
     const above = body.under && (what === 'new' || what === 'adopt') ? mustRun(space(body.under)) : null; if (above && spaces.level(p, above.id) >= spaces.DEEPEST) throw new Say(Sx('SaySpacesGoLevelsDeepAtMost3eta', "{Spaces} go {} levels deep at most", spaces.DEEPEST));

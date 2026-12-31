@@ -12,7 +12,7 @@
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
 const entities = require('../entities'), spaces = require('../spaces'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
-const N = Number, LIST = 'ListingsAreFoundBy', KEPT = 60000;
+const N = Number, LIST = 'ListingsAreFoundBy';
 /** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
 /* ---------- pure ---------- */
@@ -61,17 +61,13 @@ function asOne(rows, ties) {
 }
 
 /* `around`: the connections shared with a project the member is in or with one above it (apps/3900164.js); `choices`: the listings Genie is on for of some of a member's connections (apps/3900176.js) */
-/** @param {{ q: Mench.Query, around: (me: any) => Promise<any[]>, choices: (me: any, conns: number[], how: any) => Promise<any>, now?: () => number }} x */
-module.exports = ({ q, around, choices, now = Date.now }) => {
-  const held = /** @type {Map<string, { at: number, run: Promise<any> }>} */ (new Map());
+/** @param {{ q: Mench.Query, around: (me: any) => Promise<any[]>, choices: (me: any, conns: number[], how: any) => Promise<any> }} x */
+module.exports = ({ q, around, choices }) => {
   const fields = () => made('what a listing is found by', async () => (((await entities.tree(q, LIST)) || {}).kids || []).map((/** @type {any} */ x) => N(x.id)));
   /** Every home of a member: { rows, checkouts: whether the reservations are read }, null while the listings are. `next`: each with the day its next guest checks out
       @param {any} me @param {{ next?: boolean }} [how] @returns {Promise<{ rows: Home[], checkouts?: boolean } | null>} */
-  async function of(me, { next = false } = {}) {
-    if (!me) return { rows: [] }; const key = me.id + (next ? '+' : ''), had = held.get(key); if (had && now() - had.at < KEPT) return had.run;
-    const run = read(me, next); held.set(key, { at: now(), run }); if (held.size > 500) held.delete([...held.keys()][0]);
-    const got = await run.catch(e => { held.delete(key); throw e; }); if (!got || (next && got.checkouts === false)) held.delete(key); return got;
-  }
+  const of = async (me, { next = false } = {}) => (!me ? { rows: [] } : made('the homes of ' + me.id + (next ? ', each with its next check-out' : ''), () => read(me, next),
+    { of: got => [me.id, ...(got ? got.conns : [])], lasts: got => (!got || (next && got.checkouts === false) ? 0 : 300000) }));      // (what is still being read is not kept)
   /** @param {any} me @param {boolean} next */
   async function read(me, next) {
     const conns = await around(me), p = await spaces.now(), theirs = new Set((await spaces.told(me)).map(t => t.id)), by = new Map(), out = new Map(), ties = /** @type {any[]} */ ([]), finds = conns.length ? await fields() : []; let checkouts = true;
@@ -82,7 +78,7 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
         // the projects its connections are shared with, the nearest to its people first
         at: [...new Set(list.filter((/** @type {any} */ c) => [c.id, ...(c.kin || [])].some(id => (r.by || []).includes(N(id)))).flatMap((/** @type {any} */ c) => c.spaces || []).map(N))].filter(id => theirs.has(id)).sort((a, b) => spaces.level(p, b) - spaces.level(p, a)) });
     }
-    return { rows: asOne([...out.values()], ties), checkouts: next ? checkouts : undefined };
+    return { rows: asOne([...out.values()], ties), checkouts: next ? checkouts : undefined, conns: conns.flatMap((/** @type {any} */ c) => [c.id, ...(c.kin || [])]) };
   }
   const shown = (/** @type {Home} */ { h, t, parent, city, day, next, also }) => ({ h, t, parent: parent || undefined, city: city || undefined, also: also.length ? also : undefined, day, next });
   /** the one of this handle, or of exactly this nickname, whichever of its listings that is @param {any} me @param {any} what @param {{ next?: boolean }} [how] @returns {Promise<Home | null>} */
@@ -106,6 +102,6 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, one, among, called, page, goesTo, shown, forget: () => held.clear() };
+  return { of, one, among, called, page, goesTo, shown };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });

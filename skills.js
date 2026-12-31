@@ -25,8 +25,9 @@
    made (refusal, handed to publish.js), and should one reach Mench some other way the newest version that does hold
    them is read in its place, and said in the log and in Test Cases.
 
-   Kept in memory (`held`), all of them read in one question at a start, and again every five minutes in the background
-   (EVERY); one changed on this site is read again at once. Nobody waits for a reading but the first.
+   Kept in memory (`held`), all of them read in one question at a start, and again as soon as one of them, or an entity or an intent one names,
+   is written about, whoever wrote it (`touched`, which the pulse tells: apps/4341.pulse.js). Whoever changed one on this site waits for that reading
+   (`changed`); nobody else waits for any but the first. Should anything ever not have been told, they are read again every five minutes (EVERY).
 
    A skill a new part of the code needs is written once by the server from tray.js, in the name given there: the site's own
    until its owner has read it. The tray is emptied once Mench holds it: see that file. */
@@ -38,7 +39,7 @@ const born = require('./born');
 const Mench = require('./engine/mench');                        // the grammar: which words of a text are references
 
 const { INTENT, MENTION, ENTITY, LISTED_INTENT: LISTED } = require('./ids');
-const N = Number, EVERY = 300000;
+const N = Number, EVERY = 300000, RESTS = 20;
 const OF = ['Skill', 'MENCH'];                                 // what every skill of the core engine references: the app's own entity, and the space it belongs to
 
 /* ---------- a skill as a template: pure ---------- */
@@ -185,14 +186,14 @@ const WIRE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?![A-Za-z0-9])/;      // as Mench 
 // ...from its words as Mench keeps them. `named` puts the names back in the references inside a line
 const told = (body, named = /** @param {string} t */ t => t) => clean(named(saysOf(String(body || '').replace(/\r/g, '').split('\n'), l => WIRE.test(l))));
 const ids = new Map();                                       // a skill's id, by the hashtag it was born with: found once, it never changes
-const state = { at: 0, busy: null, timer: null, late: null, troubles: new Map(), all: new Set(), ask: null, of: [] };
+const state = { at: 0, took: 0, busy: null, timer: null, late: null, rests: null, troubles: new Map(), all: new Set(), about: new Set(), ask: null, of: [] };
 
 /**
  * Reads every skill the code uses, in two questions: the intents, and the names of what they reference. The ids are found once.
  * @param {{ q: Mench.Query, pub: any, by?: () => Promise<number[]>, log?: (line: string) => void }} at
  */
 async function read({ q, pub, by = async () => [], log = () => {} }) {
-  const want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set((await by()).map(N));
+  const began = Date.now(), want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set((await by()).map(N));
   if (!state.of.length) { const at = await born.idsOf(q, OF); state.of = OF.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean); if (state.of.length < OF.length) state.of = []; }
   if (lost.length) for (const r of await mench.interactions(q, { entity_type: [INTENT, ENTITY], replaces: mench.NONE, if: `lower(left(split_part(c.value, E'\n', 1), 130)) = ANY(:x) AND c.entity_type = ${INTENT} AND c.intent_in = c.id`, given: { x: lost.map(k => '#' + k) } }, `lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.entity_creator AS creator`, 'c.id')) {
     // only what one of those wrote (`by`: the site itself, and whoever may change any intent) is an instruction of the site's: an intent of that name by anybody else is theirs
@@ -213,7 +214,7 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
         const body = String(v.value).split('\n').slice(1).join('\n'), t = told(body, x => pub.named(x, names)); if (wrong(spec, t)) continue;
         const nm = await pub.lookup(q, [body], []); words = told(body, x => pub.named(x, nm)); version = N(v.id); break;
       }
-      if (!words) { if (!had) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
+      if (!words) { if (!had && state.troubles.get(key) !== bad) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
     }
     const more = { title: row ? pub.named(String(row.body).split('\n')[0], names).trim() : had && had.title, ...(spec.kinds.length ? { refs, entities: null } : {}) };      // title: what the intent is called
     if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version, ...more }); }
@@ -229,7 +230,8 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
   }
   abouts.clear(); for (const [id, h] of found) abouts.set(id, h);
   for (const [k, why] of troubles) if (state.troubles.get(k) !== why) log('#' + declared.get(k).key + ' is read as it was before its last change: ' + why);
-  state.troubles = troubles; state.at = Date.now(); state.all = new Set([...ids.values(), ...others.map(r => N(r.id))]);
+  state.troubles = troubles; state.at = Date.now(); state.took = state.at - began; state.all = new Set([...ids.values(), ...others.map(r => N(r.id))]);
+  state.about = new Set([...state.all, ...state.of.slice(0, 1), list, ...rows.flatMap(r => (String(r.body).match(/[@#]\d+/g) || []).map(x => N(x.slice(1)))).filter(id => id !== state.of[1])]);      // (not the space itself, in whose name the site writes all that it does)
   if (said.length) log('read again, and said as Mench has them now: ' + said.map(k => '#' + k).join(', '));
   return { of: want.length, held: want.filter(k => held.has(k)).length, more: others.length, missing: want.filter(lacks).map(k => declared.get(k).key), changed: said };
 }
@@ -247,6 +249,13 @@ async function start({ every = EVERY, ...at }) {
   if (state.timer.unref) state.timer.unref();
   return got;
 }
+/** Something was written about these, whoever wrote it (null: about anything). Where a skill is among them, or what one names, all are read again: at once, and a while after the last reading
+    where that was only now @param {number[] | null} ids */
+const touched = ids => {
+  if (!state.ask || (ids && !ids.some(id => state.about.has(N(id))))) return;
+  const rest = state.at + state.took * RESTS - Date.now(); if (rest <= 0) return late(); if (state.rests) return;
+  state.rests = setTimeout(() => { state.rests = null; late(); }, rest); if (state.rests.unref) state.rests.unref();
+};
 /** An intent was changed on this site: where it is one of these skills, all are read again at once. @param {number} id */
 const changed = async id => { if (state.ask && state.all.has(N(id))) await anew(); };
 /** the hashtag a skill goes by today, by the one it was born with @param {string} key @returns {string} */
@@ -351,4 +360,4 @@ function stub() {
 /** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] }. `stay`: stub() leaves them @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] @param {boolean} [stay] */
 const put = (key, words, refs, stay) => { if (stay) stays.add(String(key).toLowerCase()); if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : {}); };
 
-module.exports = { OF, EVERY, reads, actions, say, start, read, again, changed, isCore, at, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };
+module.exports = { OF, EVERY, reads, actions, say, start, read, again, touched, changed, isCore, at, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };

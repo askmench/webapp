@@ -143,21 +143,20 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
        alone       the intent is its writer's alone to read: only then may a connection it does not name be opened
        outside     for an app outside Mench (Context Server), which decides by its own switch: said as what is connected
      { text, n, chars, list } or null. No model is asked, and nothing of a credential is read. */
-  const linesKept = new Map();                               // member, spaces, who reads, what their settings say → the line, kept twenty seconds: an intent asked of forty versions reads it once
+  // (an intent asked of forty versions reads it once)
   async function connectionsLine({ me, spaces = [], alone = false, outside = false, among = null }) {      // among: the connections an agent may use, where its maker chose them
     if (!acts || typeof acts.lineFor !== 'function' || !me || !me.id) return null;
     if (!outside && (me.viaKey || me.viaLoop)) return null;
     const set = await harnessOf(me);
     if (!outside && (!set.line || set.actions === 'off')) return null;
-    const key = [me.id, spaces.map(t => N(t.id)).sort().join('.'), alone ? 1 : 0, outside ? 1 : 0, set.actions, among ? [...among].sort().join('.') || '-' : ''].join(':'), had = linesKept.get(key);
-    if (had && Date.now() - had.at < 20000) return had.line;
-    const keep = line => { if (linesKept.size > 2000) linesKept.clear(); linesKept.set(key, { at: Date.now(), line }); return line; };
-    // the AI keys shared with a space the intent names: an answer for the space may be paid by one of them
-    const keys = [];
-    if (spaces.length) try { for (const [, c] of await sharedFor(me, spaces.map(t => ({ id: N(t.id), handle: t.handle, name: t.name || t.handle })))) { const app = (await apps()).find(a => a.id === N(c.app !== undefined ? c.app : 0)) || null; keys.push(Sx('SaySharedByWithTheSpace97yq', "{} (shared by @{} with the {space} @{})", app ? app.name : c.name, c.shared.owner.handle, c.shared.space.handle)); } } catch (e) { /* said without them */ }
-    const line = await acts.lineFor(me, { spaces, readOnly: set.actions === 'read', reads: !!alone, outside, keys, among });
-    if (!line) return keep(null);
-    return keep({ text: line.text, n: line.n, chars: line.chars, list: line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, space: c.space || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })), keys: keys.length });
+    return made('the line of what is connected: ' + [me.id, spaces.map(t => N(t.id)).sort().join('.'), alone ? 1 : 0, outside ? 1 : 0, set.actions, among ? [...among].sort().join('.') || '-' : ''].join(':'), async () => {
+      // the AI keys shared with a space the intent names: an answer for the space may be paid by one of them
+      const keys = [];
+      if (spaces.length) try { for (const [, c] of await sharedFor(me, spaces.map(t => ({ id: N(t.id), handle: t.handle, name: t.name || t.handle })))) { const app = (await apps()).find(a => a.id === N(c.app !== undefined ? c.app : 0)) || null; keys.push(Sx('SaySharedByWithTheSpace97yq', "{} (shared by @{} with the {space} @{})", app ? app.name : c.name, c.shared.owner.handle, c.shared.space.handle)); } } catch (e) { /* said without them */ }
+      const line = await acts.lineFor(me, { spaces, readOnly: set.actions === 'read', reads: !!alone, outside, keys, among });
+      if (!line) return null;
+      return { text: line.text, n: line.n, chars: line.chars, list: line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, space: c.space || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })), keys: keys.length };
+    }, { of: [me.id, ...spaces.map(t => t.id)] });
   }
 
   /* ---------- What an intent would be answered with (apps/7724804.js) ----------

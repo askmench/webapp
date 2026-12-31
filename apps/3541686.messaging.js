@@ -106,7 +106,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   }
   // A thread this member reads, with its connection and what it runs through. Refused for anyone else.
   async function threadFor(me, tag) {
-    inbox.forget(me);
     const f = await inbox.found(me, String(tag || '').replace(/^#/, ''));
     if (!f || !f.source) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const r = await pms.reach(f.source.id), driver = r ? driverOf(r.conn) : '';
@@ -181,7 +180,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (!got || !got.id) throw new Say(Sx('SayDidNotSayItTookTheMessage4kt5', "{} did not say it took the {message}", app));
       await pms.take(r.conn.id, A.born, [A.said(t.wires.conv, got, { text, who: who.name || who.handle || '', entity: me.id, to: was.guest })]);
       log('[msg] member ' + me.id + ' answered a conversation through connection ' + r.conn.id + ' (' + way.key + ')');
-      inbox.forget(me); moved();
+      moved();
       return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent', via: way.name };
     }
     if (driver === 'twilio') {
@@ -197,7 +196,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       follow(r.conn.id, our, their, m.sid);
       log('[msg] member ' + me.id + ' sent a text through connection ' + r.conn.id);
       const head = await headOf(r, 'PMSTexts', our + '|' + their);
-      inbox.forget(me); moved();
+      moved();
       return { ok: true, thread: head ? head.tag : String(body.thread || '').replace(/^#/, ''), state: String(m.status || 'sent') };
     }
     // WhatsApp: plain words, to someone who wrote in the last day. WhatsApp says so itself when it is later than that
@@ -208,7 +207,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const got = await ask(() => client.send({ from: num.at.id, to: their, wa, body: text }));
     await writeChat(r.conn.id, { id: num.at.id + ':' + (W.phoneOf(their) || wa), our, their, wa, name, msgs: [{ id: got.id, at: now(), side: 'out', words: text, by: { entity: me.id }, who: who.name || who.handle || '' }] });
     log('[msg] member ' + me.id + ' sent a WhatsApp message through connection ' + r.conn.id);
-    inbox.forget(me); moved();
+    moved();
     return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent' };
   }
 
@@ -234,7 +233,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (!got || !got.id) return { ok: false, why: Sx('SayThePMSDidNotSayItTookTheMessage51z1', "the {PMS} did not say it took the {message}") };
     await pms.take(t.r.conn.id, A.born, [A.said(t.wires.conv, got, { text: words, who: who || '', entity: by, to: was.guest })]);
     log('[msg] Genie AI answered a conversation through connection ' + t.r.conn.id + ' (' + way.key + ')');
-    inbox.forget(); moved();
+    moved();
     return { ok: true, state: 'sent', via: way.name };
   }
 
@@ -254,7 +253,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (!c || !c.sid) throw new Say(Sx('SayTwilioDidNotSayItPlacedTheCall', "{Twilio} did not say it placed the call"));
     // told in the thread when it has ended: the leg that rang the other side is the call, written in the name of whoever made it
     const connId = t.r.conn.id, by = me.id, look = async () => { const legs = await client.legsOf(c.sid), done = legs.filter(l => ['completed', 'busy', 'failed', 'no-answer', 'canceled'].includes(l.status)); if (!done.length) return (await client.callBy(c.sid) || {}).status;
-      await writeTwilio(connId, our, their, { calls: done.map(l => ({ ...l, way: 'out', first: c.sid, from: our, to: their })) }, by); inbox.forget(); moved(); return 'written'; };
+      await writeTwilio(connId, our, their, { calls: done.map(l => ({ ...l, way: 'out', first: c.sid, from: our, to: their })) }, by); moved(); return 'written'; };
     let ended = false;
     for (const ms of [45000, 180000, 600000, 1800000, 3900000].map(x => x * pace)) later(async () => { if (ended) return; try { const s = await look(); if (s === 'written' || ['completed', 'busy', 'failed', 'no-answer', 'canceled'].includes(s)) ended = true; } catch (e) { /* the next look at the account tells it */ } }, ms);
     log('[msg] member ' + me.id + ' placed a call through connection ' + connId);
@@ -475,7 +474,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const sid = String(P.MessageSid || P.SmsSid || '');
       later(() => { reach.textSaid(connId, T.phoneOf(their), String(P.Body || '')).catch(e => log('[text] a STOP or a START was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
       if (sid && our && their) later(() => { writeTwilio(connId, our, their, { texts: [{ sid, direction: 'inbound', from: their, to: our, body: String(P.Body || ''), num_media: N(P.NumMedia) || 0, status: 'received', date_sent: new Date(now()).toUTCString() }] })
-        .then(res => { if (!res || !res.interactions) return; s.written++; inbox.forget(); moved(); if (res.intents && assistant.texts(lineOf(st, our), 'twilio')) assistant.soon({ connId, driver, our, their, id: our + '|' + their }); }, e => log('[msg] a text for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
+        .then(res => { if (!res || !res.interactions) return; s.written++; moved(); if (res.intents && assistant.texts(lineOf(st, our), 'twilio')) assistant.soon({ connId, driver, our, their, id: our + '|' + their }); }, e => log('[msg] a text for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
       return TWIML('');
     }
     // whoever picks up hears first what it is, and presses a key to take it (asked on their side of the call, while the caller still hears it ring)
@@ -492,7 +491,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     // dial: how the passing on came out. (whoever picked up and pressed no key was connected to nobody: Twilio says so beside the status)
     const how = String(P.DialCallStatus || ''), took = P.DialBridged === undefined ? how === 'completed' || how === 'answered' : P.DialBridged === 'true', secs = N(P.DialCallDuration) || 0, again = !!(query && query.again);
     const wrote = !sid || !our || !their || (again && !took) ? Promise.resolve() : new Promise(done => later(() => writeTwilio(connId, our, their, { calls: [{ sid, direction: 'inbound', from: their, to: our, status: 'completed', start_time: new Date(now() - secs * 1000).toUTCString(), duration: secs, way: 'in', legs: [{ status: took ? 'completed' : how === 'completed' ? 'no-answer' : how || 'no-answer', duration: took ? Math.max(1, secs) : 0 }] }] })
-      .then(res => { if (res && res.interactions) { s.written++; inbox.forget(); moved(); } }, e => log('[msg] a call for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))).then(done), 0));
+      .then(res => { if (res && res.interactions) { s.written++; moved(); } }, e => log('[msg] a call for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))).then(done), 0));
     if (took || over) return TWIML(T.hangup());
     if (again) return TWIML(T.say(Sx('SayNobodyCouldTakeTheCallSomebodyWasToldAndWill6xz7', "Nobody could take the call. Somebody was told, and will call you back. If anybody is in danger, hang up and call 911 now.")) + T.hangup());
     // nobody took it: the assistant does, once the missed call stands in the conversation it goes on in
@@ -507,14 +506,14 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       for (const c of part.chats) {
         const raw = { ...c, our, msgs: c.msgs.map(m => ({ ...m, side: m.type === 'reaction' ? 'note' : 'in' })) }, res = await writeChat(connId, raw);      // (a reaction is something that happened: nobody waits for an answer to it)
         if (!res || !res.intents) continue;                     // on Mench already: Meta calls again when it is not answered in time
-        s.written++; inbox.forget(); moved();
+        s.written++; moved();
         const last = c.msgs[c.msgs.length - 1];
         if (assistant.texts(l, 'whatsapp') && last && last.type !== 'reaction') assistant.soon({ connId, driver: 'whatsapp', our, their: c.their, id: c.id, name: c.name, from: part.number, chat: { id: c.id, our, their: c.their, wa: c.wa, name: c.name } });
       }
       for (const f of part.fates) {
         if (f.status !== 'failed' || !f.chat) continue;
         await writeChat(connId, { id: f.chat, our, their: f.their, wa: f.wa, name: '', msgs: [{ id: f.id + ':x', at: f.at || now(), side: 'note', how: Sx('SayNotDelivered', "Not delivered"), words: Sx('SayAMessageDidNotReachThem09gw', "{A message} did not reach them{}.", f.why ? ' (' + f.why + ')' : '') }] });
-        inbox.forget(); moved();
+        moved();
       }
     }
   }

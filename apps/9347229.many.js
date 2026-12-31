@@ -14,7 +14,7 @@ const mench = require('../interactions'), together = require('../together'), Men
 const N = Number, low = v => String(v || '').toLowerCase(), AT_ONCE = 100;
 
 /** @param {any} at */
-module.exports = ({ q, pool, pub, born, changed = () => {}, log = () => {} }) => async function many(site, me, body = {}) {
+module.exports = ({ q, pool, pub, born, log = () => {} }) => async function many(site, me, body = {}) {
   if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first")); if (!may(me, 'MayChangeIntents')) throw new pub.Refuse(refused());
   const asked = (Array.isArray(body.intents) ? body.intents : []).filter(x => x && typeof x === 'object').map(x => ({ h: String(x.h || '').replace(/^#/, ''), text: String(x.text || '').trim() })), left = [], done = { made: 0, changed: 0, there: 0 };
   if (asked.length > AT_ONCE) throw new pub.Say(Sx('SayAtOnceAtMost9sel', "{} at once at most", AT_ONCE)); const law = N((await born.idsOf(q, ['GenieLaw'])).genielaw), self = { id: site.id, handle: site.handle, admin: true };
@@ -28,5 +28,5 @@ module.exports = ({ q, pool, pub, born, changed = () => {}, log = () => {} }) =>
       if (N(p.hand) !== N(site.id)) { left.push([x.h, 'hand']); continue; } await pub.writeOne(run, { site, me: self, text: x.text, hashtag: x.h, edit: N(p.id), language: 'en', trusted: true }); done.changed++;
     }
   });
-  if (done.made || done.changed) { log('[law] ' + done.made + ' intents of the law were written and ' + done.changed + ' written anew, brought by member ' + me.id); changed(); } return { ok: true, ...done, left };
+  if (done.made || done.changed) { log('[law] ' + done.made + ' intents of the law were written and ' + done.changed + ' written anew, brought by member ' + me.id); } return { ok: true, ...done, left };
 };

@@ -52,8 +52,8 @@
 const crypto = require('crypto');
 const mench = require('../interactions'), Mench = require('../engine/mench.js'), born = require('../born'), lanes = require('./3900164.lanes'), outbound = require('../outbound'), M = require('./3900164.pmsmodel');
 const Sx = require('../say');
-const { PmsError } = require('./43017'), { INCLUDE } = require('../ids'), { means } = require('../theirwords');
-const N = Number, KEPT = 15000, LETTERS = 4000;      // how long a key may be: some are a whole text of their own (a JWT)
+const { PmsError } = require('./43017'), { INCLUDE } = require('../ids'), { means } = require('../theirwords'), { made } = require('../memory');
+const N = Number, LETTERS = 4000;      // how long a key may be: some are a whole text of their own (a JWT)
 const MOST = require('../numbers')({ pages: 'PagesOfADescribedList', values: 'ValuesAskedForAtOnce', each: 'ThingsAListIsAskedForOneAtATime', rows: 'RowsOfADescribedList', every: 'MinutesBetweenReadingsOfAList', minute: 'RequestsAMinuteToADescribedApp' });
 const PARTS = { connectorspeaksto: 'app', connectorsaidat: 'page', connectoraddress: 'address', connectorheader: 'header', connectorkey: 'key', connectortoken: 'token', connectorsignin: 'signin', connectorquestion: 'question', connectortry: 'tries', connectorasks: 'asks', connectoreach: 'each', connectoraminute: 'minute', connectorlist: 'list', connectorrows: 'rows', connectorrowid: 'id',
   connectorrowname: 'name', connectorrowof: 'of', connectornext: 'next', connectorevery: 'every', connectorfinds: 'finds', connectorwhere: 'where', connectorunknown: 'unknown', connectorlookup: 'lookup', connectorstep: 'step' };      // what a line says, by the handle its first entity was born with
@@ -361,7 +361,6 @@ const stoodIn = base => async (url, { method = 'GET', headers = {}, form, body }
 /** approvers(): who may say where a key is sent. home(): the site itself */
 module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.now }) => {
   const call = base ? stoodIn(base) : outbound.call;
-  let held = { at: -KEPT, stamp: '', by: new Map() }, asking = null, turn = 0;
   // who the names in a text are: by their numbers, or by the handles they go by today. A function that knows them
   async function whoIn(text) {
     const said = new Set(); for (const ln of Mench.tokenize(String(text || ''))) for (const s of ln.segs) if (s.ref && s.sign === '@') said.add(s.name);
@@ -384,15 +383,10 @@ module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.no
     }
     return { stamp: rows.map(r => r.version).join('.') + '/' + [...by.keys()].join('.'), by };
   }
-  /** What is described, kept for some seconds: { stamp: changes when any of it does, by: Map } */
-  async function all() {
-    if (now() - held.at < KEPT) return held;
-    const mine = turn, one = asking = asking || look().then(got => { if (mine === turn) held = { at: now(), ...got }; }, e => { held = { ...held, at: now() }; log('[pms] the connectors described on Mench were not read: ' + String(e && e.message).slice(0, 160)); }).finally(() => { if (asking === one) asking = null; });
-    await one; return mine === turn ? held : all();      // (one was written while they were read: what was read before it does not count)
-  }
-  const forget = () => { turn++; asking = null; held = { ...held, at: -KEPT }; }, made = new Map();
+  /** What is described: { stamp: changes when any of it does, by: Map } */
+  const all = () => made('the connectors that are described on Mench', look, { of: [] }), adapters = new Map();
   /** The adapter of an app whose connector is described: kept while its description stands @param {any} d @param {any} app */
-  const adapterOf = (d, app, on = null) => { const key = d.intent + ':' + JSON.stringify([d.body, app.name]), had = made.get(app.id); if (had && had.key === key) return had.adapter; const a = adapter(d, app, { call, now }), whole = on ? on(a, { now }) : a; made.set(app.id, { key, adapter: whole }); return whole; };      // (`on`: the program of an app that takes more than reading)
+  const adapterOf = (d, app, on = null) => { const key = d.intent + ':' + JSON.stringify([d.body, app.name]), had = adapters.get(app.id); if (had && had.key === key) return had.adapter; const a = adapter(d, app, { call, now }), whole = on ? on(a, { now }) : a; adapters.set(app.id, { key, adapter: whole }); return whole; };      // (`on`: the program of an app that takes more than reading)
   /** a text that is to become a description, before it is one: what it says, and what in it cannot be meant */
   const check = async text => { await M.look(q); const d = read(text, await whoIn(text)), odd = d.needs.length ? await notTyped(d.needs) : []; for (const b of odd) d.wrong.push(Sx('SayNoKeyIsTypedInThisField4c38', "no key is typed in this field: {}", b)); return d; };
   // of these fields, by birth, the ones no key is typed in: what is typed in a field is kept as a credential only where the list @PMSCredentials has it
@@ -409,7 +403,7 @@ module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.no
     for (const l of out.size ? await mench.links(q, { entity_in: [...fields.keys()], entity_out: [...out.keys()], entity_creator: [...by.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id') : []) out.get(N(l.entity_out)).values[fields.get(N(l.entity_in))] = String(l.value || '');
     return [...out.values()].filter(h => keys.some(k => h.values[k]));
   }
-  return { all, adapterOf, check, refusal, forget, holding, notTyped, call };
+  return { all, adapterOf, check, refusal, holding, notTyped, call };
 };
 // what says where a key goes: no API key adds one of these to an intent, or changes what it says there (publish.js, guardWith)
 const KEYS = ['ConnectorSpeaksTo', 'ConnectorAddress', 'ConnectorKey', 'ConnectorToken', 'ConnectorSignIn', 'ConnectorSaidAt'];
