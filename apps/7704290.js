@@ -406,7 +406,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const K = await kinds(), of = await ruleKinds(), theirs = [...of].filter(x => x[1].some(id => apps.includes(id))).map(x => x[0]); if (!me || !K.ids.length || !apps.length) return { spaces: [], skills: [] };
     const named = async at => (at.length ? await mench.links(q, { entity_in: at, entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: "coalesce(l.value, '') = ''" }, 'DISTINCT l.intent_in AS id', '', 2000) : []).map(r => N(r.id)), [about, rules] = await Promise.all([named(apps), named(theirs)]);
     const skill = about.length ? (await mench.links(q, { intent_in: about, entity_in: [...K.ids, ...of.keys()], entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: "coalesce(l.value, '') = ''" }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)) : [], ids = [...new Set([...skill, ...rules])];
-    return ids.length ? list(me, 1200, ids) : { spaces: [], skills: [] };
+    return ids.length ? list(me, 60, ids) : { spaces: [], skills: [] };      // (it waits for no listing: which ones a skill names is not said here)
   }
 
   return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, some, counts, inPlay };

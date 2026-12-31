@@ -3474,7 +3474,7 @@ const READS = new Map(Object.entries({
     paypalinvoice: (site, me, arg) => invoices.list(me, some(arg, 'tab', 'before')),      // what the member owes and is owed (apps/43758.js)
     spaces: (site, me, arg) => told(spacesApp.list(me, { find: arg('find'), reads: arg('reads') === '1' })), 'spaces/one': (site, me, arg) => told(payroll.spaceView(me, arg('space'))), 'spaces/reach': (site, me, arg) => told(spacesApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' })),
     // Payroll: a project's, for whoever runs it, and a member's own (view=mine)
-    payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page', 'done')) : arg('view') === 'all' ? payroll.overview(me, some(arg, 'done', 'page')) : payroll.page(me, some(arg, 'space', 'start')),
+    payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page', 'done')) : arg('view') === 'person' ? payroll.ofPerson(me, some(arg, 'person')) : arg('view') === 'all' ? payroll.overview(me, some(arg, 'done', 'page')) : payroll.page(me, some(arg, 'space', 'start')),
     geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')), 'geniebilling/pdf': (site, me, arg) => genieBilling.file(site, me, some(arg, 'company', 'invoice')),
     loops: (site, me, arg) => loopsOf(me, arg('of') || ''), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')),
     contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : arg('works') ? ctxServer.works(me) : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
@@ -3958,7 +3958,8 @@ const serve = async (req, res) => {
       readIt(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
         const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type), worn = joined ? joined.v : file === ICONS ? iconsV() : BUILD;
-        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === worn ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
+        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === worn ? 'public, max-age=31536000, immutable' : u.searchParams.get('v') ? 'no-cache' : 'public, max-age=300', vary: 'Accept-Encoding',      // (while an update goes live, a page of the new one may be answered by the old: what it gets then is asked for again, and not kept)
+          ...(html ? { 'x-powered-by': PLATFORM } : {}),
           // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: the page's code, agentAsk)
           ...(html && u.searchParams.has('connect') ? { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } : {}) };
         if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality (the words, which change more often, at the next), and kept

@@ -113,7 +113,7 @@
       + (x.gone ? '<p class="hint">' + icon('trash') + '<b>' + esc(pfGone(x.gone)) + '</b> ' + '<span>' + Hx('SayItKeepsEverythingItHeldAndIsLeftOutOfEveryLi991d', "It keeps everything it held, and is left out of every list.") + '</span></p>' : '')
       + '<p class="pfbtns"><a class="btn small" href="/@' + esc(x.h) + '">' + icon('arrow-up-right-from-square') + '<span>' + Hx('SayOpenTheListingsEntity3mc6', "Open the {listing}'s {entity}") + '</span></a>' + pfEditBtn(x.h)
       + '<button type="button" class="btn small line" data-pfonebook="' + esc(x.h) + '" data-name="' + esc(x.t) + '">' + icon('calendar') + '<span>' + Hx('SayItsReservations', "Its {reservations}") + '</span></button></p>'
-      + '<dl class="pfdl">' + rows.map(k => '<dt>' + k[0] + '</dt><dd>' + k[1] + '</dd>').join('') + '</dl>'
+      + '<dl class="pfdl">' + rows.map(k => '<dt>' + k[0] + '</dt><dd>' + k[1] + '</dd>').join('') + '</dl><section class="pfsec" id="rnbox" data-rnbox="' + esc(x.h) + '" hidden></section>'
       + sec(Hx('SayActivatedOn', "Activated on"), '<ul class="pfact">' + act(!!g, Hx('SayGenie', "{Genie}"), g ? (g.via ? Hx('SayOnThroughItsMultiUnit17g9', "On, through its {multi-unit}") : Hx('SayOn', "On")) + (g.by ? ' · ' + esc(g.by.name) : '') + (g.at ? ' · ' + esc(pfAgo$(g.at)) : '') : Hx('SayOff', "Off"))
         + (r.activated || []).map(c => act(c.on, esc(c.name) + (c.app && c.app !== c.name ? ' <small class="dim">' + esc(c.app) + '</small>' : ''),
           !c.has ? Hx('SayThisListingIsNotOnIt', "This {listing} is not on it") : [c.sync !== null ? (c.sync ? Hx('SaySendingPrices', "Sending prices") : Hx('SayNotSendingPrices', "Not sending prices")) : '', c.active !== null ? (c.active ? Hx('SayActive', "Active") : Hx('SayInactive', "Inactive")) : '', c.listed !== null ? (c.listed ? Hx('SayListed', "Listed") : Hx('SayNotListed', "Not listed")) : '',
@@ -121,6 +121,7 @@
       + (r.units.length ? sec(Hx('SayItsUnits', "Its units"), '<ul class="pftk">' + r.units.map(u => '<li><button type="button" class="pflink" data-pfone="' + esc(u.h) + '">' + esc(u.t || '@' + u.h) + '</button><small class="dim">' + (u.active === false ? Hx('SayInactiveInThePMS6syx', "Inactive in the {PMS}") : '') + '</small></li>').join('') + '</ul>') : '')
       + (r.fields.length ? sec(Hx('SayEverythingItsProfileHolds', "Everything its {profile} holds"), pfFields(r.fields)) : ''));
     dlgApp('Listings');      // its app's window, wherever it was opened from (a search result, another window)
+    late('rnBox', 'listing', x.h);      // what its reservations are still to bring in (apps/7930782.page.owed.js)
   }
   document.addEventListener('click', e => {                    // before the page's own links: a listing named anywhere opens its window
     const one = e.target.closest('[data-pfone]'), book = e.target.closest('[data-pfonebook]');

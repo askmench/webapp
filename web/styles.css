@@ -1850,6 +1850,7 @@ body.folded .wdg { display: none; }
 .skbars b { font-weight: 650; }
 .skbars span { margin-inline-start: 6px; color: var(--muted); }
 #skplay { border-top: 1px solid var(--line); background: var(--bg); max-height: min(62vh, 620px); overflow-y: auto; }
+#skplay > .hint { margin: 0; padding: 12px 16px; }
 .pfchip.on { border-color: var(--ink); font-weight: 600; }
 .prpt .repst { vertical-align: 2px; }
 .exdo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }

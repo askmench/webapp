@@ -100,7 +100,7 @@
     dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.pic, p.cover) + '<div><span class="pfkind">' + pic(p.k, PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
       + (p.own ? '' : '<p class="pfbtns">' + pfEditBtn(p.h) + '</p>')
       // the parts are Mench's (@PersonSections, apps/7748583.js), in the order of its followers; what the person's profile holds stands after the listings
-      + menuCells('PersonSections', { account: r.account ? sec(esc(menuSay('PersonSections', 'account')), pfAccount(r.account)) : '', genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as {a guest}: every {guest} of {a Genie} {listing} is enrolled.") + '</p>'
+      + menuCells('PersonSections', { account: r.account ? sec(esc(menuSay('PersonSections', 'account')), pfAccount(r.account)) : '', pay: r.account ? '<section class="pfsec" id="prbox" data-prbox="' + esc(r.account.h) + '" hidden></section>' : '', genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as {a guest}: every {guest} of {a Genie} {listing} is enrolled.") + '</p>'
         : p.g === 'away' ? '<p class="hint">' + Hx('SayOffGenieIsOnForNoListingThisGuestBookedSoItD0p4w', "Off: {Genie} is on for no {listing} this {guest} booked, so it does not write to them.") + '</p>'
         : '<p class="pfgline"><button type="button" class="pfsw" role="switch" aria-checked="' + (p.g === 'on') + '" data-pfpgenie="' + esc(p.h) + '" data-in="1"><i></i><span>' + (p.g === 'on' ? Hx('SayOnGenie2rd9', "On {Genie}") : Hx('SayNotOnGenie31xk', "Not on {Genie}")) + '</span></button>'
           + (p.g === 'on' && p.gby ? '<small class="dim">' + Hx('SayTurnedOnBy7tcx', "Turned on by @{}", esc(p.gby.handle)) + (p.gat ? ' · ' + esc(ago(p.gat)) : '') + '</small>' : '') + '</p>') : '',
@@ -111,6 +111,7 @@
         : '<p class="hint">' + (p.own ? Hx('SayNoTaskNamesThem3zy0', "No {task} names them.") : Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No {task} names them. {Tasks} {a PMS} keeps show here once its {tasks} are brought in.")) + '</p>') : '',
         owns: r.owns.length && !(r.listings && r.listings.length) ? sec(esc(menuSay('PersonSections', 'owns')), '<ul class="pftk">' + r.owns.map(x => '<li><a href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc(x.where) + '</small></li>').join('') + '</ul>') : '' }));
     dlgApp('People');      // its app's window, wherever it was opened from (a search result, another window)
+    if (r.account) late('prBox', r.account.h);      // what they are paid (apps/7687070.page.person.js)
   }
   document.addEventListener('input', e => {
     if (e.target.id === 'pfpq') { pf.p.q = e.target.value; clearTimeout(pf.p.timer); pf.p.timer = setTimeout(() => pfPeopleLoad(false), 220); }

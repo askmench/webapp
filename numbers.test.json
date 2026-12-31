@@ -503,6 +503,7 @@
  "CharactersOfBillingDetails": 500,
  "DaysUntilChargedAgain": [3, 5, 7],
  "PayPeriodsOnAPage": 5,
+ "PayrollsShownOfAPerson": 4,
  "LargestExpense": 100000,
  "ExpensesShown": 100,
  "ItemsOfOneListing": 200,

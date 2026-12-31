@@ -70,12 +70,13 @@ function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, old
     channels: channels.sort((x, y) => y.sum - x.sum || y.n - x.n), tags: tags.sort((x, y) => titles(x.name, y.name)) } };
 }
 /** What of it one press shows: 'due', all that is due; 'late', what of it is overdue, and 'now', what is not; 'later', what is not due yet; 'before', what is due of the ones that began before those days; 'ahead', what is due of a
-    stay that is still to begin; '@Loft', what is due of one listing, or of every unit of a building; '16-30', of the stays that began so many days ago; 'in-16-30', what should be there in so many days, and 'in-91' in that many or
+    stay that is still to begin; '@Loft', what is due of one listing, or of every unit of a building, and 'late@Loft' or 'later@Loft' what of it is that; '16-30', of the stays that began so many days ago; 'in-16-30', what should be there in so many days, and 'in-91' in that many or
     more; anything else, all that is still to come */
 const of = (s, listing) => [s.l.h, s.l.over].some(h => h && low(h) === low(listing));      // (over: the building a unit is of)
 function some({ its, before, today }, which) {
+  const [, how, home] = /^([a-z]*)@(.+)$/i.exec(which) || []; if (home) return some({ its, before, today }, how || 'due').filter(o => of(o.s, home));
   const [, soon, from, to] = /^(in-)?(\d+)(?:-(\d+))?$/.exec(which) || [], within = v => v >= Number(from) && (!to || v <= Number(to)), due = its.filter(o => o.cents);
-  return which === 'before' ? before : which === 'due' ? due : which === 'late' ? due.filter(o => o.late !== null) : which === 'now' ? due.filter(o => o.late === null) : which === 'later' ? its.filter(o => o.later) : which === 'ahead' ? due.filter(o => o.age < 0) : /^@/.test(which) ? due.filter(o => of(o.s, which.slice(1)))
+  return which === 'before' ? before : which === 'due' ? due : which === 'late' ? due.filter(o => o.late !== null) : which === 'now' ? due.filter(o => o.late === null) : which === 'later' ? its.filter(o => o.later) : which === 'ahead' ? due.filter(o => o.age < 0)
     : from && soon ? its.filter(o => o.later && within(o.next - today)) : from ? due.filter(o => within(o.age)) : its;
 }
 /* How it went: what was due at the end of each of these days, how much of it was overdue, and what was not due yet: [{ day, n, sum, late, later }], `n` of the ones something was due of.

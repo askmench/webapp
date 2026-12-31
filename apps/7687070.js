@@ -23,7 +23,7 @@ const Sx = require('../say');
 const mench = require('../interactions'), together = require('../together'), spaces = require('../spaces'), zones = require('../zones'), { saysOf } = require('../listed');
 const { INCLUDE } = require('../ids'), days = require('./7687070.skill'), past = require('./7687070.past'), jobs = require('./7687070.work'), things = require('./7687070.items'), papers = require('./7687070.sheet');
 const { FREQS, periodOf, nextOf, beforeOf, allOf, payDaysOf, isDay, addDays, parts } = days, { amountOf, addTo } = jobs, { breakdown, totalOf } = papers;
-const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage' });
+const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage', person: 'PayrollsShownOfAPerson' });
 const NAMES = ['Payroll', 'PayrollProjects', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment', 'EveryPayroll', 'PayrollHourlyRate', 'ProjectTeamUser', 'PayrollNextPeriod',
   'FixedPayoutCAD', 'FixedPayoutUSD', 'EstimatedMinutes', ...papers.SUMS, 'todo', 'Finished', 'Pending', 'Working', 'Cancelled', 'ArchivedTasks', 'DueDate', 'Skill', 'TimeTracked', 'TimeStarted', 'TimeEnded', ...FREQS.map(f => f[1])];
 // Who of a space's staff is in it by hand and not by what their connection says: a link of @ProjectTeamUser says that somebody is in it, or was taken out of it
@@ -133,6 +133,20 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const pages = Math.max(1, Math.ceil(list.length / PAGES.periods)), at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), part = list.slice(at * PAGES.periods, (at + 1) * PAGES.periods);
     return { ok: true, spaces: (mine.length ? mine : all).map(shown), space: shown(x), person: x.paid, currency: x.currency && { handle: x.currency.handle, name: x.currency.name, code: x.code }, set: await setOf(me, b), today: b.today, rate: x.rates.has(me.id) ? x.rates.get(me.id) : null, pending: some.filter(p => pending(p, b)).length, settled: some.filter(settled).length,
       history: part.map(p => { const s = of(p); return { ...spanOf(p), hashtag: x.runs ? p.hashtag : undefined, current: p.end >= b.today, shut: b.shut(p) <= now(), ...s, breakdown: breakdown(s) }; }), page: at, pages, total: list.length, next: x.runs ? undefined : { start: next.start, end: next.end, seen: addDays(next.end, 1) } };
+  }
+
+  /** GET /api/payroll?view=person&person=: what the payrolls this member runs pay one person, for the window of that person in People: { pays: [{ space, rate, due: what their pending ones come to, history: their latest ones, each as in `history`, `more`: whether there are others }] }.
+      `none`: this member runs no payroll that pays them */
+  async function ofPerson(me, query = {}) {
+    if (!me || me.viaKey) return { signin: true };
+    const k = await ids(), [u] = ready(k) && low(query.person) ? await mench.entities(q, { named: low(query.person) }, 'id') : [], pays = []; if (!u) return { ok: true, none: true };
+    for (const x of (await theirs(me, k)).filter(y => y.runs)) {
+      const who = N(u.id), b = await bookOf(k, x), days$ = b.all(b.first, b.today).slice(0, PAGES.periods), sheets = days$.length ? (await compute(me, k, x.co, x, b, days$, who)).sheets : new Map(), due = {};
+      const list = days$.filter(p => (sheets.get(p.start) || new Map()).has(who)).map(p => { const s = sheets.get(p.start).get(who); return { ...spanOf(p), current: p.end >= b.today, ...s, breakdown: breakdown(s) }; }); if (!list.length && !x.people.has(who)) continue;
+      for (const p of list) if (!settled(p) && !p.current) for (const [cur, v] of Object.entries(p.breakdown.net)) addTo(due, cur, v);
+      pays.push({ space: shown(x), rate: x.rates.has(who) ? x.rates.get(who) : null, due, history: list.filter((p, i) => i < PAGES.person || (!settled(p) && !p.current)), more: list.length > PAGES.person || undefined });
+    }
+    return pays.length ? { ok: true, pays } : { ok: true, none: true };
   }
 
   /* ---------- what Expenses asks (apps/7703504.js) ---------- */
@@ -283,6 +297,6 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   }
   const quiet = () => Promise.all([...line.values()].map(p => p.catch(() => {})));      // (for a test: all of it is written)
 
-  return { page, history, overview, act, follows, loopRun, spaceView, staffIn, paying, open, quiet, soon, ids, ready, theirs, company, bookOf, forHome, logged, waiting, items, Say };
+  return { page, history, overview, ofPerson, act, follows, loopRun, spaceView, staffIn, paying, open, quiet, soon, ids, ready, theirs, company, bookOf, forHome, logged, waiting, items, Say };
 };
 require('../numbers').live(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, amountOf, FREQS, breakdown, get PER_PAGE() { return PAGES.periods; } });

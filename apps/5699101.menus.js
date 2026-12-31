@@ -7,7 +7,7 @@ module.exports = {
   PeopleFilters: { _: 'names', genie: 'PeopleFiltersGenieStatus', source: 'PeopleFiltersBroughtInBy' },
   PeopleGenieStatus: { '': 'PeopleGenieStatusOnOrOff', on: 'PeopleGenieStatusActiveOnGenie', off: 'PeopleGenieStatusNotActiveOnGenie' },
   PeopleGenieStates: { _: 'names', auto: 'PeopleGenieStatesOnGenieAsAGuest', on: 'PeopleGenieStatesOnGenie', off: 'PeopleGenieStatesNotOnGenie' },
-  PersonSections: { _: 'names', account: 'PersonSectionsTheirAccount', genie: 'GenieUserActivated', listings: 'PersonSectionsListingsTheyAreLinkedTo', bookings: 'PersonSectionsBookings',
+  PersonSections: { _: 'names', account: 'PersonSectionsTheirAccount', pay: 'PersonSectionsPay', genie: 'GenieUserActivated', listings: 'PersonSectionsListingsTheyAreLinkedTo', bookings: 'PersonSectionsBookings',
     tasks: 'PersonSectionsTasksGivenToThem', owns: 'PersonSectionsListingsTheyOwn' },
   // Leads (apps/5699101.leads.js): what one would be, how it stands, which of them are shown, and what is asked of one
   LeadKinds: { _: 'names', '': 'LeadKindsAll', TeamUsers: 'TeamUsers', HomeOwners: 'HomeOwners', Guests: 'Guests' },

@@ -97,3 +97,12 @@
 .prpager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 4px; }
 .prpager > span.dim { font-size: 13px; }
 @media (max-width: 640px) { .prhmore { padding-left: 16px; } .prhwhen small { white-space: normal; } }
+/* what one person is paid, in their window in People */
+.prone .prat { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 0 8px; }
+.prone .prat > span { color: var(--muted); font-size: 14px; }
+.prone .prat > span b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.prone .prhrow { padding-inline: 0; }
+.prone .prhmore { padding-inline: 0; }
+.prone { padding-bottom: 0; }
+.prone .hint { margin: 8px 0 18px; }
+.prone .hint:last-child { margin-bottom: 0; }

@@ -178,3 +178,19 @@
   .rncs .rn-course { grid-column: auto; } .rnst { padding: 12px 14px 10px; } .rnst > p > b { font-size: 25px; } .rnst ul { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 2px 4px; } .rnsh { padding: 5px 6px; } .rnsh b { font-size: 15.5px; } .rnsh > span { font-size: 12.5px; }
   .rnts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rnts li { padding: 9px 12px 10px; } .rnts b { font-size: 21px; } .rncs { grid-template-columns: minmax(0, 1fr); } .rnby { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
+/* the skills no reservation of these goes by, folded under those that count */
+.rnoff { border-top: 1px solid var(--line); }
+.rnoff summary { padding: 11px 0; color: var(--muted); font-size: 14px; cursor: pointer; }
+.pf .rnoff summary { padding-inline: 16px; }
+/* what is still to come of one reservation or one listing, in the window of each */
+.rnbx { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 6px; }
+.rnbx b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.rnbx span { color: var(--muted); font-size: 14px; }
+.rnbx .rn-late { color: var(--red); }
+.rnbx .rn-now { color: var(--warn); }
+.rnbx + .hint a { text-decoration: underline; text-underline-offset: 3px; }
+.rnsws.pfchips { gap: 6px; padding: 0; }
+.rnsws b { font-variant-numeric: tabular-nums; }
+.rnsws a::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--chart1); }
+.rnsws .rnsw-late::before { background: var(--red); }
+.rnsws .rnsw-now::before { background: var(--amber); }
