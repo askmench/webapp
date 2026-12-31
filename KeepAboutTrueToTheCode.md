@@ -9,4 +9,4 @@ About is where every person and every bot is sent (mench.com/about, /about.md, /
 - To show a list Mench holds (the kinds of link, the AI models), reference the entity that lists it alone on a line, and reference the entity born EntityList: never write the list out.
 - Some references make an intent act (one to start, a task, a domain, an AI model): name one in an intent of About and the intent does what it says. Each says so on its own page.
 
-#KeepAboutTrueToTheCode @Skills @MENCH
+#KeepAboutTrueToTheCode @Skills @MENCH @OpenSource

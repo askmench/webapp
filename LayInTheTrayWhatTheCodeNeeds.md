@@ -11,4 +11,4 @@ Nothing Mench holds is said again in the code: no name, no picture, no descripti
 
 It is never a new type of link (https://mench.com/KeepTheTypesOfLinkFew): the database refuses one from anybody but the owner. A setting or a state of an entity is an Include from the field that says it: `saysOf('l', field)` reads it. A state of an intent is a list it stands on: `onList('l', list)`. A field of an intent is a line of it, a Mention with a value. Two entities are tied by an Include or a Follow whose value names what ties them (`for$`). `listed.js` and `docs/interactions.md` say each. What other links say already is not written again.
 
-#LayInTheTrayWhatTheCodeNeeds @Skills @MENCH
+#LayInTheTrayWhatTheCodeNeeds @Skills @MENCH @OpenSource

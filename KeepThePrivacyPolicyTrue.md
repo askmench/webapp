@@ -7,4 +7,4 @@ https://mench.com/PrivacyPolicy says what Mench keeps of a person, who else sees
 - Read it before the change.
 - A change that makes a line of it untrue waits for the owner. He reads the new words first, and they go up with the change. What matters to people is said on Mench before it takes effect, as the policy promises.
 
-#KeepThePrivacyPolicyTrue @Skills @MENCH
+#KeepThePrivacyPolicyTrue @Skills @MENCH @OpenSource

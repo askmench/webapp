@@ -10,4 +10,4 @@ It is https://mench.com/LetAReferenceDecideAndNeverAWord in the code: whoever re
 - What is kept by its name, because it was read from another service, is found by every name its entity was ever called (`called` in `entities.js`).
 - What a member keeps for themselves goes on Mench (`apps/5736774.keeps.js`), never in one browser alone.
 
-#LetWhatStandsWhereDecide @Skills @MENCH
+#LetWhatStandsWhereDecide @Skills @MENCH @OpenSource

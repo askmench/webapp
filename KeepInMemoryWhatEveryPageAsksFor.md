@@ -6,4 +6,4 @@ What an entity is called and what stands under a list are asked for on every pag
 What is made of intents is kept the same way, and says what it is about: `made('what it is', async () => …, { of: [numbers] })`. It is made again once an interaction is written by one of these, names one of these or one its questions asked for or were answered with, or is about an intent one of these wrote. `behind: true` hands out what takes long as it was while it is made anew, and `lasts` says how old it may get where the clock itself changes it, such as what was paid in the last day. The head of `memory.js` says all of it.
 Never read a copy again by the clock alone. An intent itself, and who may read what, are asked of the database each time (`q`). While one page is put together, the same question is asked of the database once.
 
-#KeepInMemoryWhatEveryPageAsksFor @Skills @MENCH
+#KeepInMemoryWhatEveryPageAsksFor @Skills @MENCH @BackgroundView

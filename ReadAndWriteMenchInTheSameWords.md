@@ -15,4 +15,4 @@ Whenever a file asks the database or writes to it.
 - `node tools/interactions.js` finds what is written out and need not be, and `interactions.test.js` fails where there is one. `--write` says it anew by itself. After a merge that met another change in a question, keep your side of it and run that.
 - A test that stands in for the database reads both forms with `tools/standin.js`: `links.filter(fits(sql, args))`, `writes(sql, args, c => …)`.
 
-#ReadAndWriteMenchInTheSameWords @Skills @MENCH
+#ReadAndWriteMenchInTheSameWords @Skills @MENCH @OpenSource

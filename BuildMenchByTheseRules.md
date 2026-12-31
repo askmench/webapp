@@ -8,7 +8,7 @@ Before anything about Mench is changed, by a person or an AI. Each rule is an in
 
 Before anything is shown, stored or decided.
 
-#KeepMenchTheSourceOfTruth @Skills @MENCH
+#KeepMenchTheSourceOfTruth @Skills @MENCH @OpenSource
 
 ### Show nothing that is not an entity or an intent, so anyone can open whatever they see
 
@@ -121,7 +121,7 @@ Whenever something a member can do is added, changed or ended.
 Shervin, 15 December 2026: "reference mench.com/about where we give a further full insight on that about page to all the bots."
 Shervin, 22 December 2026: "form a note tree, where all the notes of the about are referenced on Mench as a form of a unified tree that explains Mench."
 
-#SayAllOfMenchOnAbout @Skills @MENCH
+#SayAllOfMenchOnAbout @Skills @MENCH @OpenSource
 
 ### Make every entity and every intent a context, read from Mench as it stands now
 

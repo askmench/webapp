@@ -68,7 +68,7 @@ Nothing Mench holds is said again in the code: no name, no picture, no descripti
 
 It is never a new type of link (https://mench.com/KeepTheTypesOfLinkFew): the database refuses one from anybody but the owner. A setting or a state of an entity is an Include from the field that says it: `saysOf('l', field)` reads it. A state of an intent is a list it stands on: `onList('l', list)`. A field of an intent is a line of it, a Mention with a value. Two entities are tied by an Include or a Follow whose value names what ties them (`for$`). `listed.js` and `docs/interactions.md` say each. What other links say already is not written again.
 
-#LayInTheTrayWhatTheCodeNeeds @Skills @MENCH
+#LayInTheTrayWhatTheCodeNeeds @Skills @MENCH @OpenSource
 
 ## Let where an entity stands decide what the site does, never what it is called
 
@@ -82,7 +82,7 @@ It is https://mench.com/LetAReferenceDecideAndNeverAWord in the code: whoever re
 - What is kept by its name, because it was read from another service, is found by every name its entity was ever called (`called` in `entities.js`).
 - What a member keeps for themselves goes on Mench (`apps/5736774.keeps.js`), never in one browser alone.
 
-#LetWhatStandsWhereDecide @Skills @MENCH
+#LetWhatStandsWhereDecide @Skills @MENCH @OpenSource
 
 ## Say what a link is about by an entity it names, so anyone can read it and find every link that says it
 
@@ -128,7 +128,7 @@ Whenever a file asks the database or writes to it.
 - `node tools/interactions.js` finds what is written out and need not be, and `interactions.test.js` fails where there is one. `--write` says it anew by itself. After a merge that met another change in a question, keep your side of it and run that.
 - A test that stands in for the database reads both forms with `tools/standin.js`: `links.filter(fits(sql, args))`, `writes(sql, args, c => …)`.
 
-#ReadAndWriteMenchInTheSameWords @Skills @MENCH
+#ReadAndWriteMenchInTheSameWords @Skills @MENCH @OpenSource
 
 ## Keep in memory what is asked for often, and say what it follows, so that it changes the moment Mench does
 
@@ -138,7 +138,7 @@ What an entity is called and what stands under a list are asked for on every pag
 What is made of intents is kept the same way, and says what it is about: `made('what it is', async () => …, { of: [numbers] })`. It is made again once an interaction is written by one of these, names one of these or one its questions asked for or were answered with, or is about an intent one of these wrote. `behind: true` hands out what takes long as it was while it is made anew, and `lasts` says how old it may get where the clock itself changes it, such as what was paid in the last day. The head of `memory.js` says all of it.
 Never read a copy again by the clock alone. An intent itself, and who may read what, are asked of the database each time (`q`). While one page is put together, the same question is asked of the database once.
 
-#KeepInMemoryWhatEveryPageAsksFor @Skills @MENCH
+#KeepInMemoryWhatEveryPageAsksFor @Skills @MENCH @BackgroundView
 
 ## Give a number that decides an entity of its own, so anyone who may can change it
 
@@ -222,7 +222,7 @@ About is where every person and every bot is sent (mench.com/about, /about.md, /
 - To show a list Mench holds (the kinds of link, the AI models), reference the entity that lists it alone on a line, and reference the entity born EntityList: never write the list out.
 - Some references make an intent act (one to start, a task, a domain, an AI model): name one in an intent of About and the intent does what it says. Each says so on its own page.
 
-#KeepAboutTrueToTheCode @Skills @MENCH
+#KeepAboutTrueToTheCode @Skills @MENCH @OpenSource
 
 ## Say what an app does in an intent of its own, in words a member knows
 
@@ -245,7 +245,7 @@ https://mench.com/PrivacyPolicy says what Mench keeps of a person, who else sees
 - Read it before the change.
 - A change that makes a line of it untrue waits for the owner. He reads the new words first, and they go up with the change. What matters to people is said on Mench before it takes effect, as the policy promises.
 
-#KeepThePrivacyPolicyTrue @Skills @MENCH
+#KeepThePrivacyPolicyTrue @Skills @MENCH @OpenSource
 
 ## Change a page in the part that draws it, since every part reads the names of the others
 
@@ -306,7 +306,7 @@ Whenever a file that begins with // @ts-check is changed, or one is to be checke
 There is no TypeScript to build. A file that begins with `// @ts-check` is checked by `npm run types` from what its comments say of each function (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.Entity`, `Mench.Interaction`, `Mench.Query`).
 To bring a file in, add the line, run it, and say what it asks for. A line the checker is wrong about is marked `// @ts-expect-error` with the reason.
 
-#SayTheTypesOfAFile @Skills @MENCH
+#SayTheTypesOfAFile @Skills @MENCH @OpenSource
 
 ## Work from the one list of what is left, so nobody builds a thing twice
 
