@@ -38,7 +38,7 @@ MD|reg-yes|gbr 15-209||On a computer, every guest and every receipt.
 MD|data-act|gcl 14-4705||
 MD|text-yes|gcl 14-4502||
 MD|traf-post|gbr 15-207||
-MD|other-rule|gps 9-1103;gps 9-1105||Post the way out and the emergency numbers, and have an extinguisher, in a short-term rental in Maryland~This holds since October 2026 for stays under 30 days. A platform asks the host to confirm it, and from July 2028 at the latest each county inspects such homes every year.
+MD|other-rule|gps 9-1103;gps 9-1105||Post the way out and the emergency numbers, and have an extinguisher, in a short-term rental in Maryland~This holds since October 2026 for stays under 30 days. A platform asks the host to confirm it, and from July 2028 at the latest each county inspects such homes every year. {change=2028-07-01 each county inspects such homes every year}
 MA|lic-state|64G § 6;62C § 67||The Department of Revenue registers every one of them and keeps a list that anybody may read.
 MA|city-ban|64G § 14||A town may license, inspect, limit how many there are and say who may rent.
 MA|tax-lodging|64G § 3|5.7%|5%, and a surtax on it.

@@ -2,7 +2,7 @@
 BC/Vancouver|home-yes|Licence By-law No. 4450||The host lives there most of the year. The whole of it may be let, or rooms in it.|R
 BC/Vancouver|lic-local|Licence By-law No. 4450||One licence to a person, renewed by 31 December every year, with the agreement of the strata or the landlord. In 2026 it costs $1,108, and $77 to apply.|R
 BC/Vancouver|num-host|Licence By-law No. 4450||On every listing on the internet, the new number each year.|R
-BC/Vancouver|ctax-cap|PST Act, s. 123|3% and 2.5%|The 2.5% pays for major events, and ends on 31 January 2030. GST is charged on both.|R|https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/accommodation
+BC/Vancouver|ctax-cap|PST Act, s. 123|3% and 2.5%|The 2.5% pays for major events, and ends on 31 January 2030. GST is charged on both. {change=2030-01-31 the 2.5% for major events ends}|R|https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/accommodation
 BC/Vancouver|other-rule|Licence By-law No. 4450||Count a stay of less than 90 days as short in Vancouver~From 90 days in a row on the tenancy rules of the province are what matters.|R
 BC/Victoria|home-yes|Short-Term Rental Regulation Bylaw No. 18-036||Two bedrooms at the most while the host is home, or the whole home for 160 nights a year at the most while the host is away.|R
 BC/Victoria|lic-local|Short-Term Rental Regulation Bylaw No. 18-036||For stays of less than 30 nights. It costs $150 a year. A tenant needs the consent of the owner.|R
@@ -71,7 +71,7 @@ TX/Austin|num-both|Austin City Code c. 4-23||
 TX/Austin|other-rule|Austin City Code c. 11-2||File the hotel tax report every quarter in Austin, also where the platform pays the tax~The report says what each source of bookings brought in, and what a platform paid already.|R
 TX/SanAntonio|lic-local|San Antonio City Code c. 16, art. XXII||One kind of permit for a home the owner or operator lives in ($450), another for the rest ($1,000), of which each side of a block has only so many.|R
 TX/Houston|lic-local|Houston Code c. 28||A certificate of registration, for stays of less than 30 days.|R
-TX/Houston|num-both|Houston Code c. 28||From 1 January 2027 the city has platforms take down a listing without one.|R
+TX/Houston|num-both|Houston Code c. 28||From 1 January 2027 the city has platforms take down a listing without one. {change=2027-01-01 platforms take down a listing without a number}|R
 TX/Houston|traf-train|Houston Code c. 28||The certificate of the course is kept for the city to see.|R
 TN/Nashville|lic-local|Metro Code § 6.28.030||Four sleeping rooms at the most, to one party at a time.|R
 TN/Nashville|home-some|Metro Code § 17.16.250||A permit for a home the owner lives in goes to people, not to companies, one to a lot. In most residential zones no other new permit is given.|R
@@ -86,7 +86,7 @@ MA/Boston|lic-local|City of Boston Code § 9-14||$25 a year for a room, $200 for
 MA/Boston|num-both|City of Boston Code § 9-14||
 FL/MiamiBeach|city-ban|City Code § 142-1111||A stay of less than six months and a day is forbidden in every single-family home, and in many buildings.|R
 FL/MiamiBeach|num-both|City Code § 102-386||The number of the business tax receipt and that of the resort tax certificate, in every advertisement.|R
-GA/Atlanta|lic-local|Atlanta Code c. 20||For the home the host lives in and one more, whether they own them or rent them for long. The council has voted to end that limit on 1 January 2027; the new rules are enforced from 1 February 2027.|R
+GA/Atlanta|lic-local|Atlanta Code c. 20||For the home the host lives in and one more, whether they own them or rent them for long. The council has voted to end that limit on 1 January 2027; the new rules are enforced from 1 February 2027. {change=2027-01-01 the limit of one more home ends, and the new rules are enforced from 1 February}|R
 GA/Atlanta|num-host|Atlanta Code c. 20||On every advertisement.|R
 GA/Savannah|lic-local|Savannah Code, part 8, c. 11||A certificate for the home, which does not pass to a new owner.|R
 GA/Savannah|other-rule|Savannah Code, part 8, c. 11||Find out whether your ward in Savannah is full~In the historic districts a fifth of the homes of a ward at the most may be let for short stays without the owner in them. A full ward has a waiting list.|R
