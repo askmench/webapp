@@ -1,7 +1,7 @@
 // The widgets of the left menu: what each shows. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A widget is a few lines of something, under the entries of the left menu. Which there are is said on Mench, by what stands under @LeftMenuWidgets: an entity, as anything is placed under a list, and an intent
-   by a line of its words that references @LeftMenuWidgets, written by whoever may change any intent. Which of them somebody has, and in what order, their menu says (apps/3904759.js). What each shows:
+   by a line of its words that references @LeftMenuWidgets, written by whoever may change any intent (`placed`). Which of them somebody has, and in what order, their menu says (apps/3904759.js). What each shows:
 
      nine that the code reads     by the handle each was born with (READS, and DRAWN: three that their own app draws). The title of one leads to the app that stands under it, or to itself where it is an app
      a space                      its open tasks, and those of the spaces under it. Its title leads to them in Tasks
@@ -14,9 +14,10 @@
 
    How many lines it shows is the number on the link that places it there ("10"); where that says none, @LinesOfAWidget. Its title begins with how many there are in all. */
 const mench = require('../interactions'), born = require('../born'), pub = require('../publish'), spaces = require('../spaces'), menus = require('./3904759');
-const { made } = require('../memory'), { INCLUDE } = require('../ids'), { UNDER } = require('../listorder');
+const { made } = require('../memory'), { INCLUDE, MENTION } = require('../ids'), { UNDER } = require('../listorder');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const SAID = require('../numbers')({ lines: 'LinesOfAWidget', ahead: 'DaysAheadOfUpcomingEvents', views: 'InteractionsWeighedForTrending' });
+const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (apps/6287.updates.js)
 const N = Number, DAY = 86400000, FOUR_MONTHS = 120;            // (the most a calendar reads at once: apps/44349.js)
 const DRAWN = new Set(['aichats', 'recentlycreated', 'whotofollow']);      // apps/5992479.page.js, page/menufoot.js, apps/3895642.page.js: the server says here that they are there, and how they are called
 const few = n => Math.min(50, Math.max(1, Math.round(N(n)) || 1));      // (from one line to fifty, whatever its link says: a slip of the hand makes no menu without an end)
@@ -102,3 +103,10 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
 };
 module.exports.READS = ['trendingposts', 'recentlyviewed', 'recentlysaved', 'mytasksdue', 'upcomingevents', 'aispend'];
 module.exports.DRAWN = DRAWN;
+/* The intents that are widgets, as whoever chooses among them (`eyes`) and whoever has the menu (`me`) may both read them. `hands`: whose intents the site works by. An update of the site names the list too, as
+   what it changed, and is no widget */
+module.exports.placed = ({ q, READABLE, TITLE, hands, cover }) => async (me, eyes = me) => {
+  const list = N(await born.idOf(q, 'LeftMenuWidgets').catch(() => 0)); if (!list) return [];
+  return mench.links(q, { with: { p: 'intent_in' }, entity_in: list, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, given: { hands: await hands() },
+    if: `l.entity_creator = ANY(:hands::bigint[]) AND NOT ${UPDATE.at("coalesce(l.value, '')", 'changed')} AND ${READABLE(me)}` + (eyes === me ? '' : ' AND ' + READABLE(eyes)) }, `p.id, p.hashtag, ${TITLE('p.body', eyes)} AS title, l.value, ${cover}`, 'l.id');
+};

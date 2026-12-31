@@ -17,7 +17,7 @@
    A rule that names a space is that space's own, for what is its (`spaces`, the module of that name, for a caller that tells its spaces apart): it holds there where whoever runs that space wrote it, and nowhere
    else. What a space says itself comes before what holds for everybody, which is for the caller to do. */
 const mench = require('../interactions');
-const { MENTION } = require('../ids'), { LEADS } = require('../listorder');
+const { MENTION } = require('../ids'), { LEADS } = require('../listorder'), UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (apps/6287.updates.js)
 const N = Number, low = v => String(v ?? '').trim().toLowerCase();
 const COMPARED = /^(<=|>=|[<>=≤≥])\s*([-−]?\d{1,9}(?:\.\d{1,4})?)\s*%?$/, BY = /^([-+−])\s*(\d{1,4}(?:\.\d{1,2})?)\s*%$/, TO = /^(\d{1,9}(?:\.\d{1,2})?)\s*%?$/, WORDS = /^(=|!=|≠)\s*([\p{L}\p{N}].{0,80})$/u;
 const IS = { '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b, '=': (a, b) => a === b }, SAME = { '≤': '<=', '≥': '>=' };
@@ -33,7 +33,8 @@ const follows = (key, value) => { const v = String(value ?? '').trim(), by = BY.
 async function read(q, { of, when, words = new Map(), does, by, spaces = null }) {
   if (!of || !by.length) return [];
   const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: of, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, ...(spaces ? {} : { 'p.entity_creator': by.map(N) }) }, 'p.id, p.hashtag, p.body' + (spaces ? ', p.version, p.entity_creator AS creator' : ''), 'p.id');
-  let all = [...new Map(rows.map(r => [N(r.id), r])).values()]; const lines = all.length ? await mench.links(q, { intent_in: all.map(r => N(r.id)), ...(spaces ? {} : { entity_type: MENTION }), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value' + (spaces ? ', entity_type AS type' : ''), LEADS('')) : [], its = new Map();
+  let all = [...new Map(rows.map(r => [N(r.id), r])).values()]; const its = new Map(), lines = (all.length ? await mench.links(q, { intent_in: all.map(r => N(r.id)), ...(spaces ? {} : { entity_type: MENTION }), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value' + (spaces ? ', entity_type AS type' : ''), LEADS('')) : [])
+    .filter(l => !UPDATE.of(l.value));      // (an update of the site names what it changed, a kind of rules among it: a line of no rule)
   if (spaces) {
     const { byId } = await spaces.now(), ours = new Set(by.map(N)), ran = new Map();
     for (const r of all) {

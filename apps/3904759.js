@@ -55,6 +55,7 @@ const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, FOLLOW, BLOCK, PIN, ENTITY, MENTION, APPS, EMAIL, PHONE } = require('../ids');
 const numbers = require('../numbers'), MAY = require('../numbers')({ entries: 'EntriesInALeftMenu', pins: 'PinsOfAMember' });      // apps in one menu; intents and entities in one
+const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (apps/6287.updates.js)
 const N = Number, LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 const LIST = 'LeftMenu', WIDGETS = 'LeftMenuWidgets', KINDS = { site: 'SiteLeftMenus', space: 'SpaceLeftMenus', own: 'PersonalLeftMenus' }, WIDGETS_FROM = 1000;
@@ -100,17 +101,17 @@ const listed = q => made('every app, by its number', async () => {
   const groups = N(await born.idOf(q, 'ConnectorGroups').catch(() => 0));
   return new Map((await under([APPS, ...(groups ? await under([groups]) : []).map(r => N(r.id))])).map(r => [N(r.id), { born: r.born, handle: r.handle }])); });
 /* Which of these are apps with no view: entities (`kind`) Mench lists as apps, and intents that are a skill (they reference @Skill, or @Skills as they once did) or a loop (they
-   reference @Loops with when it runs). None of them stands in a menu as the entity or the intent it is. Everything else is no app, and can. `view`: whether one has a view, by
-   the handle it was born with (server.js hasView). */
+   reference @Loops with when it runs). None of them stands in a menu as the entity or the intent it is. Everything else is no app, and can: an update of the site that changed Skills
+   or Loops names them too (apps/6287.updates.js), and is neither. `view`: whether one has a view, by the handle it was born with (server.js hasView). */
 async function viewless(q, kind, ids, view) {
   if (!ids.length) return new Set();
   if (kind === 'entity') { const all = await listed(q); return new Set(ids.map(N).filter(id => all.has(id) && !view(all.get(id).born))); }
   const at = await born.idsOf(q, ['Skill', 'Skills', 'Loops']);
-  return new Set((await mench.links(q, { intent_in: ids.map(N), entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `(l.entity_in = ANY(:skills) OR (l.entity_in = :loops AND coalesce(l.value, '') <> ''))`, given: { skills: [at.skill, at.skills].filter(Boolean).map(N), loops: N(at.loops) || 0 } }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)));
+  return new Set((await mench.links(q, { intent_in: ids.map(N), entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `(l.entity_in = ANY(:skills) OR (l.entity_in = :loops AND coalesce(l.value, '') <> '')) AND NOT ${UPDATE.at("coalesce(l.value, '')", 'changed')}`, given: { skills: [at.skill, at.skills].filter(Boolean).map(N), loops: N(at.loops) || 0 } }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)));
 }
 // The same of the words of an intent, as they are kept: whether they make it a skill or a loop
 const viewlessWords = q => made('the marks of a skill and of a loop', async () => { const at = await born.idsOf(q, ['Skill', 'Skills', 'Loops']), skills = [at.skill, at.skills].filter(Boolean).map(N).join('|');
-  const is = new RegExp((skills ? '@(?:' + skills + ')(?![A-Za-z0-9])' : '(?!)') + (at.loops ? '|(?:^|\\n)[ \\t]*@' + N(at.loops) + '[ \\t]+\\S' : '')); return body => is.test(String(body || '')); });
+  const none = '(?![ \\t]+' + UPDATE.changed + '(?![A-Za-z0-9]))', is = new RegExp((skills ? '@(?:' + skills + ')(?![A-Za-z0-9])' + none : '(?!)') + (at.loops ? '|(?:^|\\n)[ \\t]*@' + N(at.loops) + none + '[ \\t]+\\S' : '')); return body => is.test(String(body || '')); });
 
 /* ---------- a menu as Mench keeps it ----------
    One entry of a menu: { link, what: 'app' | 'entity' | 'intent', of, by: the app that opens it or 0, num, says: '' | 'place' | 'out' } */

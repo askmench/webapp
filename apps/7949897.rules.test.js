@@ -26,6 +26,10 @@ const read = (...intents) => rules.read(world(intents), { of: 9, when: WHEN, doe
     assert.deepStrictEqual(r.odd, [{ id: 1, value: 'a lot' }]); assert.strictEqual(rules.holds(r, { behind: 99, next30: 1 }), null);
     const [bare] = await read({ id: 13, creator: 7, body: 'A\n@3', lines: [[3, '-10%']] }); assert.strictEqual(rules.holds(bare, {}), null, 'one that asks for nothing would hold everywhere');
   });
+  await test('an update of the site names what it changed, a kind of rules and what they speak of among it, and is no rule', async () => {
+    const changed = require('../named')({ changed: 'ChangedByAnUpdate' }).changed, body = 'The rules say more\n@9 ' + changed + '\n@5 ' + changed, lines = [[9, changed], [5, changed], [1, changed]];
+    assert.deepStrictEqual((await read({ id: 14, creator: 7, body, lines }, { id: 15, creator: 7, body: 'A\n@1 > 1\n@5', lines: [[1, '> 1'], [5, null]] })).map(r => [r.id, r.odd]), [[15, []]]);
+  });
   await test('only those of whom the caller names, and an intent that names the kind and no line of it is none', async () => {
     assert.deepStrictEqual((await read({ id: 1, creator: 8, body: 'A', lines: [[1, '> 1'], [3, '-1%']] }, { id: 2, creator: 7, body: 'About the rules', lines: [[9, null]] }, { id: 3, creator: 7, body: 'B', lines: [[1, '> 1'], [5, null]] })).map(r => [r.id, r.does]), [[3, [{ key: 'look' }]]]);
     assert.deepStrictEqual(await rules.read(async () => { throw new Error('asked'); }, { of: 0, when: WHEN, does: DOES, by: [7] }), []);

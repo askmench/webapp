@@ -2357,8 +2357,7 @@ const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands:
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: async id => { const u = await memberAs(id); return u && { ...u, ...(await rights.of(id)) }; }, bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
   intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, entity_type: [T.pin, ID.BLOCK], entity_out: mench.NONE, intent_in: mench.NONE, if: READABLE(me) }, `l.id, l.entity_type AS type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
-  // and those that are widgets: their words reference @LeftMenuWidgets, by the hand of whoever the site works by
-  placed: async (me, eyes = me) => { const list = await born.idOf(q, 'LeftMenuWidgets').catch(() => 0); return !list ? [] : mench.links(q, { with: { p: 'intent_in' }, entity_in: list, entity_type: T.mention, entity_out: mench.NONE, intent_out: mench.NONE, if: 'l.entity_creator = ANY(:hands::bigint[]) AND ' + READABLE(me) + (eyes === me ? '' : ' AND ' + READABLE(eyes)), given: { hands: await byWhom() } }, `p.id, p.hashtag, ${TITLE('p.body', eyes)} AS title, l.value, ${menuCover}`, 'l.id'); },
+  placed: require('./apps/7661211').placed({ q, READABLE, TITLE, hands: byWhom, cover: menuCover }),      // and those that are widgets
   able: w => widgets.able(w),
   intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuCover}`))[0] || null,
   // what an intent or an entity in a menu opens on, itself or an app (apps/3904759.pins.js)

@@ -58,5 +58,20 @@ const said = r => r.rows.map(x => x.title);
     const at = foot.indexOf('    const row = x => '), row = new Function('esc', 'avatar', 'icon', 'n', foot.slice(at, foot.indexOf('\n', at)) + '\nreturn row;')(String, u => '[' + u.cover + ']', k => '(' + k + ')', String);
     assert.strictEqual(row({ href: '/@Pine', title: 'Pine Street', cover: 'far fa-house', handle: 'Pine' }), '<li><a href="/@Pine" title="Pine Street" data-glance="@Pine">[far fa-house]<span>Pine Street</span></a></li>'); assert.strictEqual(row({ href: '/T1', title: 'Do T1', sub: '2027-01-02', count: 3 }), '<li><a href="/T1" title="Do T1"><span>Do T1 <small class="dim">2027-01-02</small></span><b>3</b></a></li>');
   });
+  // on a Mench of its own (MENCH_TEST_PG)
+  if (process.env.MENCH_TEST_PG) await test('an intent that references the list is a widget, by the hand of whoever the site works by; an update of the site names what it changed, and is no widget, no skill and no loop', async () => {
+    const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), q = async (sql, args) => (await pool.query(sql, args)).rows, pub = require('../publish'), ID = require('../ids'), born = require('../born');
+    try {
+      await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();
+      const HOME = 12274, H = {}, E = async (h, id = null, mark = '') => (H[h] = N((await q('SELECT mench.append(12274, $3, 12274, p_id => $2, p_value => $1) AS id', ['@' + h + '\n' + mark + '\n' + h, id, HOME]))[0].id));
+      await E('Mention', ID.MENTION, '@'); await q('SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)', [ID.MENTIONS, ID.MENTION]); await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), (SELECT max(id) FROM mench.interactions))`);
+      for (const h of ['LeftMenuWidgets', 'Skill', 'Loops', 'SiteUpdates', 'ChangedByAnUpdate', 'Ann', 'Bo']) await E(h); pub.limitWith({ limits: [] }); await pub.types(q, true).catch(() => {}); await require('../named').look(q);
+      const say = async (who, text) => N((await pub.publish(pool, q, { site: { id: HOME }, me: { id: H[who], handle: who }, text })).id), rules = await say('Ann', 'House rules\n@LeftMenuWidgets'), skill = await say('Ann', 'Answer a guest\n@Skill'), loop = await say('Ann', 'Look each morning\n@Loops 0 9 * * *'), other = await say('Bo', 'Look at me\n@LeftMenuWidgets');
+      const update = await say('Ann', 'The menu is said on Mench\n@SiteUpdates 2026-12-31 22:25 e177a4ed\n' + ['LeftMenuWidgets', 'Skill', 'Loops'].map(h => '@' + h + ' @ChangedByAnUpdate').join('\n'));
+      const placed = make.placed({ q, READABLE: () => 'true', TITLE: () => "''", hands: async () => [H.Ann], cover: "'' AS cover" }); assert.deepStrictEqual((await placed(ME)).map(x => N(x.id)), [rules]);
+      assert.deepStrictEqual([...await menus.viewless(q, 'intent', [rules, skill, loop, other, update], () => true)].sort(), [skill, loop].sort()); const bare = await menus.viewlessWords(q);
+      assert.deepStrictEqual((await q('SELECT id, body FROM mench.active_intents WHERE id = ANY($1) ORDER BY id', [[rules, skill, loop, other, update]])).map(p => [N(p.id), bare(p.body)]), [[rules, false], [skill, true], [loop, true], [other, false], [update, false]]);
+    } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+  });
   console.log('widgets: ' + passed + ' tests passed');
 })();
