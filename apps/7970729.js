@@ -13,15 +13,14 @@
                 owed     guests who arrive, or are staying, and have not paid all of it: those who pay the host themselves, as whoever booked directly does
      payouts  what is overdue in Payout Monitor (apps/7930782.js): the number beside it, over as many days back as it opens on. They are said with the money that is late, and are not in that sum: none of them is of today
      late     what another app was still reading: said, and never taken for nothing */
-const { LOOK } = require('./7691979');
 const NEEDS = ['guests', 'cleans', 'units', 'fix', 'owed', 'more', 'leads'], N = Number;
 const SHOWS = require('../numbers')({ lines: 'LinesOfAPartOfToday' });      // of the guests who wait, of what is to be fixed, and of late payouts: how many are shown before the rest is opened in its own app
 
-/** How the cleaning after a departure stands, from its line of Task Mapper: { state, tasks: [{ hashtag, title, state, closed, people }], nobody: its open task is given to nobody, look: somebody has to look at it } @param {any} r */
+/** How the cleaning after a departure stands, from its line of Task Mapper, which says itself whether somebody has to look at it: { state, tasks: [{ hashtag, title, state, closed, people }], nobody: its open task is given to nobody, look: somebody has to look at it } @param {any} r */
 function cleanOf(r) {
   const tasks = (r.tasks || []).map((/** @type {any} */ t) => ({ hashtag: t.hashtag, title: t.title, state: t.state, closed: t.state === 'Finished' || t.state === 'Cancelled', people: (t.people || []).map((/** @type {any} */ p) => p.name) }));
   const open = tasks.filter((/** @type {any} */ t) => !t.closed), nobody = open.length > 0 && !open.some((/** @type {any} */ t) => t.people.length);
-  return { state: r.state, tasks, nobody: nobody || undefined, look: LOOK.has(r.state) || nobody || undefined };
+  return { state: r.state, tasks, nobody: nobody || undefined, look: !!r.look || nobody || undefined };
 }
 /** What needs somebody, each a number; null where it is not known yet @param {any} x @returns {Record<string, number | null>} */
 const needsOf = ({ arrivals = [], departures = [], staying = [], guests = 0, fix = 0, more = 0, leads = 0 }) => ({ guests, cleans: departures.filter((/** @type {any} */ x) => x.clean && x.clean.look).length, units: arrivals.filter((/** @type {any} */ x) => !x.given).length, fix,

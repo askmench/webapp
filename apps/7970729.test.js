@@ -6,14 +6,14 @@ const ME = { id: 7 }, L = t => ({ h: 'S' + t, t, parent: '' }), task = (state, p
 const BOOK = { day: '2026-12-28', homes: 53, taken: 41, on: 1, staying: [{ h: 'B9', guest: 'Zoe', listing: L('R9'), owes: 80, cur: 'USD', out: '2027-01-02' }],
   arrivals: [{ h: 'A1', guest: 'Ana', listing: L('R201'), given: true, turn: 'D1', at: '16:00' }, { h: 'A2', guest: 'Bo', listing: L('Building'), given: false }, { h: 'A3', guest: 'Cy', listing: L('R7'), given: true, owes: 997.93, cur: 'CAD' }],
   departures: [{ h: 'D1', guest: 'Di', listing: L('R201'), next: '16:00' }, { h: 'D2', guest: 'Ed', listing: L('R3') }, { h: 'D3', guest: 'Flo', listing: L('R9') }, { h: 'D4', guest: 'Gus', listing: L('R4') }] };
-const MAP = { ok: true, rows: [{ b: { h: 'D1' }, state: 'linked', tasks: [task('Working', ['Atousa'])] }, { b: { h: 'D2' }, state: 'linked', tasks: [task('Pending')] }, { b: { h: 'D3' }, state: 'missing', tasks: [] }] };
+const MAP = { ok: true, rows: [{ b: { h: 'D1' }, state: 'linked', tasks: [task('Working', ['Atousa'])] }, { b: { h: 'D2' }, state: 'linked', tasks: [task('Pending')] }, { b: { h: 'D3' }, state: 'missing', look: true, tasks: [] }] };
 const thread = (tag, time, way = 'in') => ({ tag, kind: 'Conversations', title: 'Guest ' + tag, time, listing: { name: 'R1' }, last: { way, text: 'Where is the key?' } }), BOX = { matching: 9, threads: [thread('old', '2026-12-27T18:00:00Z'), thread('new', '2026-12-28T18:00:00Z')] };
 const FIX = [{ hashtag: 'F1', title: 'R1: The tap drips', day: '' }, { hashtag: 'F2', title: 'R2: A lamp', day: '2027-01-03' }, { hashtag: 'F3', title: 'R3: The lock', day: '2026-12-27' }], LATE = { n: 12, sums: [{ cur: 'USD', cents: 100000 }], rows: [{ h: 'B1' }], days: 90 };
 const app = (o = {}) => { const asked = {}, has = (k, or) => (k in o ? o[k] : or); return { asked, a: make({ portfolio: { dayBook: async (me, how) => (asked.how = how, has('book', BOOK)) }, cleanings: { page: async () => has('map', MAP) }, inbox: { list: async (site, me, how) => (asked.box = how, has('box', BOX)) }, genie: { count: async () => 3 }, fixes: { app: 'fix', open: async () => has('fix', FIX) }, stays: { hours: async (me, who) => [me.id, who], asks: async () => has('more', 2) }, payouts: { direct: 'by the payout rules', late: async (me, how) => (asked.late = how, has('late', LATE)) } }) }; };
 
 (async () => {
   await test('a cleaning needs somebody where Task Mapper says so, or where its open task is given to nobody', () => {
-    const is = (state, tasks = []) => !!make.cleanOf({ state, tasks }).look; assert.deepStrictEqual(['missing', 'twice', 'otherday', 'dropped', 'later', 'notemplate', 'extended', 'past'].map(s => is(s)), [true, true, true, true, false, false, false, false]);
+    const is = (state, tasks = [], look = undefined) => !!make.cleanOf({ state, tasks, look }).look; assert.deepStrictEqual([is('missing', [], true), is('later')], [true, false]);
     assert.deepStrictEqual([is('linked', [task('Pending', ['Atousa'])]), is('linked', [task('Pending')]), is('done', [task('Finished')]), make.cleanOf({ state: 'linked', tasks: [task('Pending')] }).nobody], [false, true, false, true]);
   });
   await test('what needs somebody is counted once each, and its sum is the number beside the app; late payouts are said and are not in it', async () => {

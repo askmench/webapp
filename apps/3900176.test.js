@@ -421,7 +421,8 @@ function make() {
     for (const t of [nobody, told('Inquiry', '2026-12-16', '2026-12-19'), before, soon, during, after]) for (const w of ['700', 'mess', 'Complained', 'Owner is away', 'linen', 'VIP owner', '210']) assert.ok(!t.all.includes(w), w);
   });
   await test('who is told a field is Mench\'s to say, but for where a home is and what lets someone in: those open no earlier, wherever somebody places them', async () => {
-    const list = G.list([...under('anyone', 'KeyCode CheckInInstructions Address PostalCode Title HostPayout'), ...under('confirmed', 'Title TotalPaid'), ...under('nobody', 'City')]);
+    const BEFORE = new Map([['Address', 'confirmed'], ['PostalCode', 'confirmed'], ['KeyCode', 'near'], ['CheckInInstructions', 'near']]), rows = [...under('anyone', 'KeyCode CheckInInstructions Address PostalCode Title HostPayout'), ...under('confirmed', 'Title TotalPaid'), ...under('nobody', 'City')], list = G.list(rows, BEFORE);
+    assert.deepStrictEqual(G.list(rows, new Map([['Title', 'near']])).filter(x => ['Title', 'Address'].includes(x.key)).map(x => x.key + ' ' + x.tier), ['Address anyone', 'Title near'], 'what that list says, and nothing the code adds');
     assert.deepStrictEqual(list.map(x => x.key + ' ' + x.tier), ['Title anyone', 'HostPayout anyone', 'Address confirmed', 'PostalCode confirmed', 'TotalPaid confirmed', 'KeyCode near', 'CheckInInstructions near']);
     const say = (status, cin, cout) => { const r = G.told({ list, lf: LF, lo: LO, bf: BF(cin, cout), bo: { ReservationStatus: [status] }, guest: 'Ana', address: '5658 Elizabeth Street', today: TODAY }); return [...r.stay.facts, ...r.place].map(x => x[0]); };
     assert.deepStrictEqual(say('Inquiry', '2026-12-16', '2026-12-19'), ['HostPayout', 'Title']); assert.deepStrictEqual(say('Confirmed', '2026-12-26', '2026-12-29'), ['HostPayout', 'TotalPaid', 'Title', 'Address']); assert.deepStrictEqual(say('Confirmed', '2026-12-17', '2026-12-20'), ['HostPayout', 'TotalPaid', 'KeyCode', 'Title', 'Address', 'CheckInInstructions']);
@@ -434,7 +435,7 @@ function make() {
     assert.ok(!there.some(x => /640|TotalPaid|BalanceDue|Currency/.test(x)), there.join('; ')); assert.ok(!say({ id: 77, name: 'Paid Where It Was Booked' }, 'Inquiry').some(x => /Paid/.test(x)), 'who only asked has paid nothing');
   });
   await test('what one more guest costs is told with its currency, and nothing where nobody filled it in; the house manual opens near the stay, wherever it is placed', async () => {
-    const list = G.list(under('anyone', 'Title GuestsIncluded ExtraPersonFee HouseManual')), place = (more, booked = false) => G.told({ list, lf: { ...LF, HouseManual: 'The heat is by the door.', ...more }, bf: booked ? BF('2026-12-17', '2026-12-20') : null, bo: { ReservationStatus: ['Confirmed'] }, today: TODAY }).place.map(x => x[0] + ': ' + x[1]);
+    const list = G.list(under('anyone', 'Title GuestsIncluded ExtraPersonFee HouseManual'), new Map([['HouseManual', 'near']])), place = (more, booked = false) => G.told({ list, lf: { ...LF, HouseManual: 'The heat is by the door.', ...more }, bf: booked ? BF('2026-12-17', '2026-12-20') : null, bo: { ReservationStatus: ['Confirmed'] }, today: TODAY }).place.map(x => x[0] + ': ' + x[1]);
     assert.deepStrictEqual(place({ GuestsIncluded: '2', ExtraPersonFee: '30', Currency: 'CAD' }), ['Title: Suite 201', 'GuestsIncluded: 2', 'ExtraPersonFee: 30 CAD a night, for each guest beyond the ones the price includes']);
     assert.deepStrictEqual(place({ GuestsIncluded: '1', ExtraPersonFee: '0', Currency: 'CAD' }), ['Title: Suite 201']); assert.deepStrictEqual(place({}, true), ['Title: Suite 201', 'HouseManual: The heat is by the door.']);
   });

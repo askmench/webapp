@@ -39,8 +39,13 @@ const TASKS = [
   T(13, [900], '2026-12-21', { text: 'another room' })];      // in the group that day, naming another room: no match
 
 let asked = null;
+// what Mench says of these: which states need a look (those under the choice Needs a look), and which comment names why a cleaning was cancelled
+const born = require('../born'), { CheckoutStates, CheckoutsShow } = require('./7691979.menus'), C = require('./7691979.checkout'), LOOKS = ['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen'], NUMBER = new Map([[CheckoutsShow.look, 700], ...Object.entries(CheckoutStates).filter(([k]) => k !== '_').map(([k, h], i) => [h, 701 + i])]);
+born.idsOf = async (q, handles) => Object.fromEntries(handles.filter(h => NUMBER.has(h)).map(h => [h.toLowerCase(), NUMBER.get(h)]));
+let looks = LOOKS, said = [];
+const links = sql => (/l\.entity_out AS id/.test(sql) ? looks.map(k => ({ id: NUMBER.get(CheckoutStates[k]) })) : /l\.intent_in, l\.intent_out/.test(sql) ? said.map(([task], i) => ({ intent_in: 5000 + i, intent_out: task })) : /l\.intent_in, l\.entity_in/.test(sql) ? said.map(([, why], i) => ({ intent_in: 5000 + i, entity_in: C.WHY.id(why) })) : []);
 const site = (listings, bookings, tasks, at, hidden = []) => make({
-  q: async (sql, args) => /lower\(u\.handle\) = ANY/.test(sql) ? [{ id: 900, handle: 'CleanA' }, { id: 901, handle: 'Ali' }].filter(u => args[0].includes(u.handle.toLowerCase())) : /lower\(p\.hashtag\) = ANY/.test(sql) ? [{ id: 800, hashtag: 'CADClean' }].filter(p => args[0].includes(p.hashtag.toLowerCase())) : [],
+  q: async (sql, args) => /lower\(u\.handle\) = ANY/.test(sql) ? [{ id: 900, handle: 'CleanA' }, { id: 901, handle: 'Ali' }].filter(u => args[0].includes(u.handle.toLowerCase())) : /lower\(p\.hashtag\) = ANY/.test(sql) ? [{ id: 800, hashtag: 'CADClean' }].filter(p => args[0].includes(p.hashtag.toLowerCase())) : links(sql),
   portfolio: { checkoutBook: async () => ({ listings: listings.map(l => ({ ...l })), bookings, activated: 2 }) },
   tasks: { mapped: async (me, a) => { asked = a; return { tasks, hidden }; } },
   now: () => Date.parse(at) });
@@ -86,11 +91,18 @@ const drawn = r => Object.fromEntries(r.lines.map(l => [[l.t, ...l.also].join(' 
   for (const [a, c] of [[{ gid: 50 }, { gid: 50 }], [{ guest: 'Ada Lovelace' }, { guest: 'ADA LOVELACE' }]]) assert.deepStrictEqual(await grown([B(1, 101, '2026-12-17', a), B(2, 101, '2026-12-20', { ...c, in: '2026-12-17' })], [T(1, [1, 101], '2026-12-17', CANCELLED), T(2, [2, 101], '2026-12-20')]), { '12-20': ['linked T2'], '12-17': ['cancelled T1 extended'] }, 'the same guest, by their number or by first and last name');
   // one guest cancels and another takes the days: both tasks stand in that day
   assert.deepStrictEqual(await grown([B(1, 101, '2026-12-18', { taken: false }), B(2, 101, '2026-12-18')], [T(1, [1, 101], '2026-12-18', CANCELLED), T(2, [2, 101], '2026-12-18')]), { '12-18': ['linked T2', 'cancelled T1 cancelled'] });
+  // why it was cancelled is what the comment on it names, the newest, and else what became of its reservation; how many there were of each is counted
+  said = [[1, 'cancelled'], [1, 'another']]; const two = await site(L.slice(0, 1), [B(1, 101, '2026-12-18', { taken: false }), B(2, 101, '2026-12-18'), B(3, 101, '2026-12-19', { taken: false })], [T(1, [1, 101], '2026-12-18', CANCELLED), T(2, [2, 101], '2026-12-18'), T(3, [3, 101], '2026-12-19', CANCELLED)], SEVEN).page({}, { id: 1 }, {});
+  assert.deepStrictEqual([drawn(two).R201['12-18'], two.sums.whys], [['linked T2', 'cancelled T1 another'], { another: 1, cancelled: 1 }]); said = [];
   // ... or the task goes on for the other: it is that of the one that stands, and nothing to look at
   assert.deepStrictEqual(await grown([B(1, 101, '2026-12-18', { taken: false }), B(2, 101, '2026-12-18')], [T(1, [1, 2, 101], '2026-12-18')]), { '12-18': ['linked T1'] });
   // nobody needs it any more, and it is still open; a guest who left yesterday, whose cleaning was put off to today; and one that is finished
   assert.deepStrictEqual(await grown([B(1, 101, '2026-12-18', { taken: false }), B(2, 101, '2026-12-14'), B(3, 101, '2026-12-16')], [T(1, [1, 101], '2026-12-18'), T(2, [2, 101], '2026-12-15', { dues: ['2026-12-14', '2026-12-15'] }), T(3, [3, 101], '2026-12-16', { state: 'Finished', closed: true })]),
     { '12-16': ['done T3'], '12-15': ['otherday T2'], '12-18': ['open T1 cancelled look'] });
+
+  // which states need a look is Mench's to say: one taken out from under that choice needs none
+  const memory = require('../memory'); looks = LOOKS.filter(k => k !== 'extendedopen'); memory.forget(); const calm = await grown([B(1, 101, '2026-12-18', { taken: false })], [T(1, [1, 101], '2026-12-18')]); looks = LOOKS; memory.forget();
+  assert.deepStrictEqual(calm, { '12-18': ['open T1 cancelled'] });
 
   // a home that is listed twice is one line, whichever of the two a guest is at; a multi-unit has one only where something stands on it itself; one its PMS has turned off says so
   const more = [{ id: 1, handle: 'a', title: 'Suite 10', parent: 'House', template: '', group: '', names: ['@Ali', '#cadclean'], home: 1 }, { id: 2, handle: 'b', title: 'Suite 9', parent: 'House', template: '#CADClean', group: '@CleanA', names: ['#CADClean', '@CleanA'], home: 1 }, { id: 3, handle: 'c', title: 'House', parent: '', template: '#CADClean', group: '@CleanA', home: 3, multi: true },

@@ -96,16 +96,16 @@ const totalOf = f => {
                        days before it starts until it ends
    Which field stands in which is Mench's to say: each is placed under the entity that says who may be told (the choices of @GenieMayTell), in its order, and what
    stands under none of them is told to nobody: cleaning notes, what the host is paid, a listing's notes. What both a listing and a booking hold is told of the booking.
-   Where a home is, and what lets someone in, is told no earlier than GENIE_SHUT says, wherever somebody placed it. A guest who asked, holds dates or has yet to pay has no
+   Where a home is, and what lets someone in, is told no earlier than its link under @GenieNeverTellsBefore says (GENIE_BEFORE), wherever somebody placed it. A guest who asked, holds dates or has yet to pay has no
    confirmed booking, and so has one whose status this does not know. Of a booking whose site took the guest's money itself (apps/3900264.bookings.js, paidThere) no
    amount is told: what a PMS holds of it, and calls unpaid, is between the site and the host. */
 const GENIE_AT = require('./7704294.menus').GenieMayTell, GENIE_TIERS = ['anyone', 'confirmed', 'near'];
-const GENIE_SHUT = { Address: 'confirmed', Street: 'confirmed', PostalCode: 'confirmed', Latitude: 'confirmed', Longitude: 'confirmed', CheckInInstructions: 'near', KeyCode: 'near', HouseManual: 'near' };
+const GENIE_BEFORE = 'GenieNeverTellsBefore';                // the list of what is told no earlier than its link says: a field stands under it, and the link names one of the choices
 const GENIE_MONEY = new Set(['Currency', 'AccommodationFare', 'CleaningFare', 'Subtotal', 'TotalTaxes', 'TotalFees', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid']);
 const GENIE = require('../numbers')({ near: 'DaysBeforeAStayItsKeyIsTold' });
 const OF_STAY = { has: k => M.keysOf('Reservations').includes(k) }, OF_PLACE = { has: k => !OF_STAY.has(k) && M.keysOf('Listings').includes(k) };
-// the list as Mench has it, [{ key, tier, name }] in its order: each once, the most open place it stands in, and none more open than it may be
-const genieList = rows => { const at = new Map(); for (const x of rows) { const t = Math.max(GENIE_TIERS.indexOf(x.tier), GENIE_TIERS.indexOf(GENIE_SHUT[x.key] || 'anyone')); if (GENIE_TIERS.includes(x.tier) && (!at.has(x.key) || at.get(x.key).t > t)) at.set(x.key, { ...x, tier: GENIE_TIERS[t], t }); }
+// the list as Mench has it, [{ key, tier, name }] in its order: each once, the most open place it stands in, and none more open than it may be. `before`: Map(key → the choice it is told no earlier than)
+const genieList = (rows, before = new Map()) => { const at = new Map(); for (const x of rows) { const t = Math.max(GENIE_TIERS.indexOf(x.tier), GENIE_TIERS.indexOf(before.get(x.key) || 'anyone')); if (GENIE_TIERS.includes(x.tier) && (!at.has(x.key) || at.get(x.key).t > t)) at.set(x.key, { ...x, tier: GENIE_TIERS[t], t }); }
   return [...at.values()].sort((a, b) => a.t - b.t).map(({ t, ...x }) => x); };
 const geniePhase = (cin, cout, today) => { if (!cin || !cout || !today) return ''; if (cout < today) return 'after'; if (cin <= today) return 'during'; const soon = new Date(Date.parse(today + 'T00:00:00Z') + GENIE.near * 86400000).toISOString().slice(0, 10); return cin <= soon ? 'soon' : 'before'; };
 const genieNear = phase => phase === 'soon' || phase === 'during';
@@ -604,10 +604,12 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
   }
   // The fields of a listing and of a booking Genie AI may tell, and whom, as Mench has them: [{ key, tier, name }]
   const genieTells = () => made('what Genie may tell a guest', async () => {
-    const E = await engine.ids(), keyOf = new Map([...E.field, ...E.choice].map(([k, id]) => [N(id), k])), at = await born.idsOf(q, GENIE_TIERS.map(t => GENIE_AT[t])), tierOf = new Map(GENIE_TIERS.map(t => [N(at[GENIE_AT[t].toLowerCase()]), t]).filter(x => x[0]));
+    const E = await engine.ids(), keyOf = new Map([...E.field, ...E.choice].map(([k, id]) => [N(id), k])), at = await born.idsOf(q, [GENIE_BEFORE, ...GENIE_TIERS.map(t => GENIE_AT[t])]), tierOf = new Map(GENIE_TIERS.map(t => [N(at[GENIE_AT[t].toLowerCase()]), t]).filter(x => x[0]));
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...tierOf.keys()], entity_type: INCLUDE, alone: true }, `l.entity_in AS at, l.entity_out AS id, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l'));
+    // what is told no earlier than its link says; one that names none of the choices is told near the stay alone
+    const shut = N(at[GENIE_BEFORE.toLowerCase()]) ? await mench.links(q, { entity_in: N(at[GENIE_BEFORE.toLowerCase()]), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.value') : [], before = new Map(shut.filter(r => keyOf.has(N(r.id))).map(r => [keyOf.get(N(r.id)), tierOf.get(N(String(r.value || '').slice(1))) || 'near']));
     const [where] = await mench.entities(q, { id: N(await born.idOf(q, 'ListingChannels')) }, 'name');      // (the entity the channels stand under is the app Reviews as well, and is called that: what a stay was booked on is said by the name of the channels)
-    return genieList(rows.filter(r => keyOf.has(N(r.id))).map(r => ({ key: keyOf.get(N(r.id)), tier: tierOf.get(N(r.at)) || '', name: (keyOf.get(N(r.id)) === 'Channels' && where && where.name) || r.name, id: N(r.id) })));
+    return genieList(rows.filter(r => keyOf.has(N(r.id))).map(r => ({ key: keyOf.get(N(r.id)), tier: tierOf.get(N(r.at)) || '', name: (keyOf.get(N(r.id)) === 'Channels' && where && where.name) || r.name, id: N(r.id) })), before);
   });
   /* What Genie AI is told about a property and a stay, by the tiers genieTold keeps (above). `listing`, `reservation`: handles.
      { listing: { id, pid, h, t, live, keepers, title: what it is called to guests, photo, facts } | null, stay: { id, h, who: the guest's entity, guest, status, booked, in, out, phase, facts } | null,

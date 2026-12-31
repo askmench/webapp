@@ -17,37 +17,49 @@
                      open ones whose reservation was cancelled, or whose guest stays on
 
    A checkout's state (said in words by the page):
-     linked      a task references its reservation and is open, due that day             fine
-     byhand      a task made by hand or imported is there for that room that day         fine
-     done        its task is Finished                                                    fine
-     extended    the guest stays on: there is no checkout to clean, and no open task     fine
-     later       no task yet: the sync makes them DAYS days ahead                        fine
-     notemplate  no task: the listing has no Cleaning Task Template                      fine (nothing asks for one)
-     past        no task, and its cleaning time is already over today                   fine
-     hidden      a task is there that the member may not open                            fine
-     missing     no task, though the sync should have made one                           needs a look
-     twice       more than one open task                                                 needs a look
-     otherday    its open task is due on another day                                     needs a look
-     elsewhere   its open task is for another home than the one its guest is at          needs a look
-     dropped     its only task was cancelled, though the checkout still needs a cleaning  needs a look
-     extendedopen the guest stays on, but a task is still open                           needs a look
+     linked      a task references its reservation and is open, due that day
+     byhand      a task made by hand or imported is there for that room that day
+     done        its task is Finished
+     extended    the guest stays on: there is no checkout to clean, and no open task
+     later       no task yet: the sync makes them DAYS days ahead
+     notemplate  no task: the listing has no Cleaning Task Template
+     past        no task, and its cleaning time is already over today
+     hidden      a task is there that the member may not open
+     missing     no task, though the sync should have made one
+     twice       more than one open task
+     otherday    its open task is due on another day
+     elsewhere   its open task is for another home than the one its guest is at
+     dropped     its only task was cancelled, though the checkout still needs a cleaning
+     extendedopen the guest stays on, but a task is still open
    What else follows a stay (@WorkThatFollowsAStay, 7691979.follows.js), such as an inspection, stands in the calendar too, on the day it begins, or the one it is due once that has passed, with the picture of its kind: it is no cleaning, and is counted among none.
-   In the calendar a task may stand in three ways more: cancelled, open (though its reservation was cancelled, or its guest stays on), and
+   Which of them need a look is Mench's to say: those that stand under the choice Needs a look (looks). In the calendar a task may stand in three ways more: cancelled, open (though its reservation was cancelled, or its guest stays on), and
    moved, on a day it was due before. */
 'use strict';
 const mench = require('../interactions');
 const listOrder = require('../listorder');
 const zones = require('../zones');
 const C = require('./7691979.checkout');
+const born = require('../born'), { made } = require('../memory'), { INCLUDE, MENTION, REPLY } = require('../ids'), { CheckoutStates: STATES, CheckoutsShow: SHOWS } = require('./7691979.menus');
 const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
 const MAY = require('../numbers')({ windows: 'DaysOfCheckoutsToChooseFrom' });
-const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen']), BARE = new Set(['missing', 'later', 'notemplate', 'dropped']);
+const BARE = new Set(['missing', 'later', 'notemplate', 'dropped']);
 // the space a listing's Cleaning Task Group names, the first of its names, as 7691979.checkout.js reads it
 const groupHandle = v => C.namesIn(v)[0] || '';
 const dayOf = v => String(v || '').slice(0, 10);
 
 module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
+  // the states that need a look: what stands under that choice of the filter
+  const looks = () => made('the checkouts that need a look', async () => {
+    const states = Object.entries(STATES).filter(([k]) => k !== '_'), at = await born.idsOf(q, [SHOWS.look, ...states.map(x => x[1])]), id = N(at[low(SHOWS.look)]), under = new Set((id ? await mench.links(q, { entity_in: id, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id') : []).map(r => N(r.id)));
+    return new Set(states.filter(([, h]) => under.has(N(at[low(h)]))).map(([k]) => k));
+  });
+  // why each of these was cancelled, as the newest comment on it that names a reason says: Map(task → the reason, C.WHY)
+  async function whysOf(ids) {
+    const said = ids.length ? await mench.links(q, { entity_type: REPLY, intent_in: mench.SOME, intent_out: ids, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out') : [], of = new Map(said.map(l => [N(l.intent_in), N(l.intent_out)])), out = new Map(), whys = C.WHY.keys().map(k => C.WHY.id(k)).filter(Boolean);
+    if (of.size && whys.length) for (const l of await mench.links(q, { entity_type: MENTION, intent_in: [...of.keys()], entity_in: whys }, 'l.intent_in, l.entity_in', 'l.id')) out.set(of.get(N(l.intent_in)), C.WHY.of('@' + l.entity_in));
+    return out;
+  }
   async function page(site, me, { days } = {}) {
     const book = await portfolio.checkoutBook(me);
     if (!book) return { ok: true, loading: true };
@@ -69,7 +81,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const ofBooking = new Map(), hiddenOf = new Set(); got.tasks = got.tasks.filter(t => !kindOf(t.refs));
     for (const t of got.tasks) if (t.start) for (const id of t.refs) if (byId.has(id)) ofBooking.set(id, [...(ofBooking.get(id) || []), t]);      // (one that says no start is about something else, such as a payment in dispute)
     for (const h of got.hidden) if (!kindOf(h.refs)) for (const id of h.refs) if (byId.has(id)) hiddenOf.add(id);
-    const linked = new Set([...ofBooking.values()].flat().map(t => t.id));
+    const linked = new Set([...ofBooking.values()].flat().map(t => t.id)), [LOOK, whys] = await Promise.all([looks(), whysOf(got.tasks.filter(t => t.state === 'Cancelled').map(t => t.id))]);
     const out = t => ({ hashtag: t.hashtag, title: t.title, time: t.time, author: t.author, due: t.due, start: t.start, state: t.state, stateAt: t.stateAt, stateBy: t.stateBy, people: t.people });
     const bookingOut = b => ({ h: b.h, code: b.code, guest: b.guest, ch: b.ch, in: b.in, out: b.out, status: b.status });
     const listingOut = l => ({ t: l.title, parent: l.parent, template: l.template, group: l.group });
@@ -115,7 +127,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     for (const r of its) for (const t of r.all) if (t.state !== 'Cancelled') stand(t, r.b, { is: r.state, look: r.look });
     for (const [id, list] of [...ofBooking].sort((x, y) => Number(booked(byId.get(y[0]))) - Number(booked(byId.get(x[0]))))) for (const t of list) {      // (a cleaning of two reservations is that of the one that stands)
       const b = byId.get(id), same = !dayOf(t.due) || dayOf(t.due) === b.out, why = !booked(b) ? 'cancelled' : extended(b) ? 'extended' : !at(t, b) ? 'elsewhere' : same ? '' : 'moved', over = b.out < (listings.get(b.listing) || { today }).today;      // over: that guest has left, and the cleaning was put off
-      stand(t, b, t.state === 'Cancelled' ? { is: 'cancelled', why, look: (!why && standing.get(id) === 'dropped') || undefined } : t.closed ? { is: 'done' } : why === 'cancelled' || why === 'extended' ? { is: 'open', why, look: true } : same ? { is: 'linked' } : { is: 'otherday', look: !over || undefined });
+      stand(t, b, t.state === 'Cancelled' ? { is: 'cancelled', why: why && whys.get(t.id) || why, look: (!why && standing.get(id) === 'dropped') || undefined } : t.closed ? { is: 'done' } : why === 'cancelled' || why === 'extended' ? { is: 'open', why, look: LOOK.has('extendedopen') || undefined } : same ? { is: 'linked' } : { is: 'otherday', look: (!over && LOOK.has('otherday')) || undefined });
     }
     for (const r of its) {
       const home = homeOf(r.b.listing), t = r.all.find(x => !x.closed); if (r.state === 'extended' || r.all.some(x => stood.get(x.id) === home + ' ' + r.b.out)) continue;
@@ -128,7 +140,8 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
 
     // what needs a look, each reservation once, and how many tasks there are in these days, and how many of them were cancelled
     const cells = calendar.flatMap(l => Object.values(l.days).flat()), once = cells.filter(c => c.task && !c.to && !c.kind);
-    const sums = { checkouts: rows.length, look: new Set(cells.filter(c => c.look).map(c => c.b.h)).size, tasks: once.filter(c => c.is !== 'cancelled').length, cancelled: once.filter(c => c.is === 'cancelled').length, withTask: rows.filter(r => r.tasks.length).length };
+    const sums = { checkouts: rows.length, look: new Set(cells.filter(c => c.look).map(c => c.b.h)).size, tasks: once.filter(c => c.is !== 'cancelled').length, cancelled: once.filter(c => c.is === 'cancelled').length, withTask: rows.filter(r => r.tasks.length).length, whys: {} };
+    for (const c of once) if (c.is === 'cancelled' && c.why) sums.whys[c.why] = (sums.whys[c.why] || 0) + 1;
     for (const r of rows) sums[r.state] = (sums[r.state] || 0) + 1;
     return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: C.DAYS, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, lines: calendar, kinds: [...kinds.values()].map(k => ({ h: k.handle, name: k.name, cover: k.cover })) };
   }
@@ -141,4 +154,4 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
   async function bare(site, me) { const r = await page(site, me, { days: C.DAYS }).catch(() => null); return r && r.ok && !r.loading && !r.none ? r.rows.filter(x => BARE.has(x.state)).length : r && r.none ? 0 : null; }
   return { page, count, bare };
 };
-Object.assign(module.exports, { LOOK, groupHandle });
+Object.assign(module.exports, { groupHandle });

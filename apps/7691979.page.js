@@ -12,12 +12,13 @@
   // how it stands, in a sentence: the first line of its state on Mench (@CheckoutStates, apps/7748583.js), or what happened to it and to its reservation
   function tmSaid(c, day) {
     if (tmWork(c)) return tmWork(c).name;
-    const t = c.task, by = t && t.stateBy ? t.stateBy.name : '', what = c.why === 'cancelled' ? Tx('SayTheReservationIs4sl1', "the {reservation} is {}", c.b.status || Tx('SayCancelled6u8f', "cancelled")) : c.why === 'extended' ? Tx('SayTheStayWasExtended93kk', "the stay was extended") : c.why === 'elsewhere' ? Tx('SayTheGuestMovedToAnotherListing5t1h', "the {guest} moved to another {listing}") : c.why === 'moved' ? Tx('SayTheCheckoutMoved5hqv', "the checkout moved") : c.look ? Tx('SayThoughTheCheckoutStillNeedsACleaning40ux', "though the checkout still needs a cleaning") : '';
+    const t = c.task, by = t && t.stateBy ? t.stateBy.name : '', what = c.why ? menuSay('CleaningWhys', c.why) : c.look ? Tx('SayThoughTheCheckoutStillNeedsACleaning40ux', "though the checkout still needs a cleaning") : '';
     if (c.is === 'moved') return Tx('SayMovedItWasDueAndIsDueNow5cbh', "Moved: it was due {}, and is due {} now", tmDay(day), tmDay(c.to));
-    if (c.is === 'open') return Tx('SayStillOpenThough0r2i', "Still open, though {}", what);
+    if (c.is === 'open') return Tx('SayStillOpen1q92', "Still open: {}", what);
     if (c.is === 'cancelled') return (t.stateAt ? Tx('SayCancelled0qe8', "Cancelled {}", tmStamp(t.stateAt)) + (by ? ' ' + Tx('SayBy0l3o', "by {}", by) : '') : Tx('SayCancelled', "Cancelled")) + (what ? (c.why ? ': ' : ', ') + what : '');
     const e = menuEntry('CheckoutStates', c.is); return e ? menuFill(e.about || '', [tm.data.syncDays]) : c.is;
   }
+  const tmWhys = by => menuPairs('CleaningWhys').filter(([k]) => by[k]).map(([k, name]) => name + ' ' + n(by[k])).join(', ');      // why they were, each with how many
   const tmKind = c => c.to && c.is !== 'elsewhere' ? 'moved' : !c.task && c.is === 'hidden' ? 'shut' : !c.task || c.to ? 'none' : c.is === 'cancelled' ? 'cancelled' : low(c.task.state);
   const tmSign = { cancelled: 'times', finished: 'check', moved: 'arrow-right', shut: 'lock' };
   // what is said in full, and in short where there is little room: tmFit chooses
@@ -34,7 +35,7 @@
   const tmFits = (l, but = '') => (but === 'pms' || !tm.pms || (tm.pms === 'active' ? tmOn(l) : !!l.off)) && (but === 'show' || !tm.show || TM_SHOWS[tm.show](l))
     && low(tm.q).split(/\s+/).filter(Boolean).every(w => low([l.t, ...l.also, l.parent, ...l.names.map(x => x.name), ...tmCells(l).flatMap(c => [c.b.guest, c.b.code, c.b.ch, c.task && c.task.title, c.task && c.task.hashtag])].filter(Boolean).join(' ')).includes(w));
   const tmSums = ({ sums: s, to }) => Hx('SayCleaningTasksForTheCheckoutsFromTodayTo78k4', "{} cleaning {tasks} for the {} checkouts from today to {}.", '<b>' + n(s.tasks) + '</b>', '<b>' + n(s.checkouts) + '</b>', esc(tmDay(to))) + ' '
-    + (s.cancelled ? Hx('SayWereCancelled1gus', "{} were cancelled.", '<b>' + n(s.cancelled) + '</b>') + ' ' : '')
+    + (s.cancelled ? Hx('SayWereCancelled1gus', "{} were cancelled.", '<b>' + n(s.cancelled) + '</b>') + (tmWhys(s.whys) ? ' (' + tmWhys(s.whys) + ')' : '') + ' ' : '')
     + (s.look ? Hx('SayNeedALook3g8e', "{} need a look.", '<b class="tmlook">' + n(s.look) + '</b>') : Hx('SayNothingNeedsALook70wm', "Nothing needs a look."));
   const tmAsk = () => '/api/taskmapper' + (tm.days ? '?days=' + tm.days : '');
   views.taskmapper = async () => {
