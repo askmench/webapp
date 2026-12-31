@@ -24,7 +24,8 @@ const ten = x => {
     const all = await said(at[1]); for (const [, its] of page.matchAll(/"(\/app\.\d+\.js\?v=[^"]+)"/g)) for (const [k, own] of Object.entries(await said(its))) all[k] = { ...own, ...all[k] };
     return all;
   };
-  const now = async handle => { const r = await x.get('/api/entity/' + encodeURIComponent(handle)); return r.moved || r.handle || handle; };      // what is born with this handle goes by another today, where somebody renamed it
+  // what is born with this handle goes by another today, where somebody renamed it: a page is told which. One no page names is found by the handle itself, which leads to it as long as no other entity took it
+  const now = async handle => { const said = ((await words()).words || {})[handle]; if (said && said.handle) return said.handle; const r = await x.get('/api/entity/' + encodeURIComponent(handle)); return r.moved || r.handle || handle; };
   const entity = async handle => { const r = await x.get('/api/manage/entity/' + encodeURIComponent(await now(handle))); if (!r.entity) throw new Error('@' + handle + ' is not on this Mench'); return r.entity; };
   // (what is refused was not changed, or not read: the site is not to blame for it)
   const good = r => { if (r.error || r.ok === false) throw new Error('refused: ' + (r.error || JSON.stringify(r).slice(0, 200))); return r; }, get = async path => good(await x.get(path)), post = async (path, body) => good(await x.post(path, body));
