@@ -4,7 +4,7 @@
 const assert = require('assert');
 const fs = require('fs'), path = require('path');
 const fontsOf = require('./42582.fonts');
-const { families, googleHref, cssFamily, scaleOf, scaled, resolve, rules, head, FIELD, GOOGLE, CSS_FAMILY, SIZES } = fontsOf;
+const { families, fontHref, cssFamily, scaleOf, scaled, resolve, rules, head, FIELD, GOOGLE, CSS_FAMILY, SIZES } = fontsOf;
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -30,20 +30,20 @@ const world = () => {
 
 (async () => {
   await test('what Google Fonts is asked for: a family alone, with its styles, several, or a whole address', async () => {
-    assert.strictEqual(googleHref('DM+Serif+Display'), 'https://fonts.googleapis.com/css?family=DM+Serif+Display:400,500,700&display=swap');
-    assert.strictEqual(googleHref('Montserrat:400,700'), 'https://fonts.googleapis.com/css?family=Montserrat:400,700,500&display=swap');
-    assert.strictEqual(googleHref(' Open Sans '), 'https://fonts.googleapis.com/css?family=Open+Sans:400,500,700&display=swap');
-    assert.strictEqual(googleHref('Roboto:300,400italic|Bitter'), 'https://fonts.googleapis.com/css?family=Roboto:300,400italic,400,500,700|Bitter:400,500,700&display=swap');
-    assert.strictEqual(googleHref('Inter:wght@400;500;700'), 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
-    assert.strictEqual(googleHref('https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;1,700&family=Gugi&display=swap'), 'https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;1,700&family=Gugi&display=swap');
-    assert.strictEqual(googleHref('https://fonts.googleapis.com/css?family=Bitter:400,700|Alike&display=swap'), 'https://fonts.googleapis.com/css?family=Bitter:400,700,500|Alike:400,500,700&display=swap');
+    assert.strictEqual(fontHref('DM+Serif+Display'), '/fonts/css?family=DM+Serif+Display:400,500,700&display=swap');
+    assert.strictEqual(fontHref('Montserrat:400,700'), '/fonts/css?family=Montserrat:400,700,500&display=swap');
+    assert.strictEqual(fontHref(' Open Sans '), '/fonts/css?family=Open+Sans:400,500,700&display=swap');
+    assert.strictEqual(fontHref('Roboto:300,400italic|Bitter'), '/fonts/css?family=Roboto:300,400italic,400,500,700|Bitter:400,500,700&display=swap');
+    assert.strictEqual(fontHref('Inter:wght@400;500;700'), '/fonts/css2?family=Inter:wght@400;500;700&display=swap');
+    assert.strictEqual(fontHref('https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;1,700&family=Gugi&display=swap'), '/fonts/css2?family=Source+Sans+3:ital,wght@0,400;1,700&family=Gugi&display=swap');
+    assert.strictEqual(fontHref('https://fonts.googleapis.com/css?family=Bitter:400,700|Alike&display=swap'), '/fonts/css?family=Bitter:400,700,500|Alike:400,500,700&display=swap');
     assert.deepStrictEqual(families('PT+Serif:400,700'), [{ name: 'PT Serif', spec: '400,700', v2: false }]);
   });
 
   await test('a value that names no family is asked of nobody: nothing a Mench holds reaches an address unchecked', async () => {
     for (const v of ['', null, undefined, 'x" onload="alert(1)', 'Pacifico:400;}', 'Roboto&callback=x', '../../etc', 'A'.repeat(700), 'Lato:wght@400;700</style>', 'Lato|<b>', '%E0%A4%A', 'javascript:alert(1)'])
-      assert.strictEqual(googleHref(v), '', JSON.stringify(v));
-    for (const h of ['DM+Serif+Display', 'Roboto:300,400italic|Bitter', 'Inter:wght@400;500;700']) assert.ok(/^https:\/\/fonts\.googleapis\.com\/css2?\?family=[A-Za-z0-9+:,;@.|&=]+&display=swap$/.test(googleHref(h)), h);
+      assert.strictEqual(fontHref(v), '', JSON.stringify(v));
+    for (const h of ['DM+Serif+Display', 'Roboto:300,400italic|Bitter', 'Inter:wght@400;500;700']) assert.ok(/^\/fonts\/css2?\?family=[A-Za-z0-9+:,;@.|&=]+&display=swap$/.test(fontHref(h)), h);
   });
 
   await test('a CSS family as Mench writes it is made a list of quoted names, a generic one bare', async () => {
@@ -84,9 +84,9 @@ const world = () => {
 
   await test('the fonts and sizes Mench offers, each with what it draws; what cannot be drawn is offered as no design', async () => {
     const { fonts } = world(), cat = await fonts.catalog();
-    assert.deepStrictEqual(cat.head.map(f => [f.handle, f.css, f.href]), [['DMSerifDisplayHeader', '"DM Serif Display", serif', 'https://fonts.googleapis.com/css?family=DM+Serif+Display:400,500,700&display=swap'],
-      ['MontserratHeader', '"Montserrat", sans-serif', 'https://fonts.googleapis.com/css?family=Montserrat:400,700,500&display=swap'], ['SystemHeader', '"Georgia", serif', '']]);
-    assert.deepStrictEqual(cat.body.map(f => [f.handle, f.css, f.href]), [['InterBody', '"Inter"', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap']]);      // its CSS family is its Google family where Mench gives no other
+    assert.deepStrictEqual(cat.head.map(f => [f.handle, f.css, f.href]), [['DMSerifDisplayHeader', '"DM Serif Display", serif', '/fonts/css?family=DM+Serif+Display:400,500,700&display=swap'],
+      ['MontserratHeader', '"Montserrat", sans-serif', '/fonts/css?family=Montserrat:400,700,500&display=swap'], ['SystemHeader', '"Georgia", serif', '']]);
+    assert.deepStrictEqual(cat.body.map(f => [f.handle, f.css, f.href]), [['InterBody', '"Inter"', '/fonts/css2?family=Inter:wght@400;700&display=swap']]);      // its CSS family is its Google family where Mench gives no other
     assert.deepStrictEqual(cat.size.map(s => [s.handle, s.scale]), [['LargeFont', 1.15], ['MediumFont', 1]]);
     assert.deepStrictEqual(cat.left.map(x => x.handle), ['BrokenBody', 'HugeFont']);
     const { options } = await fonts.offered();
@@ -99,7 +99,7 @@ const world = () => {
     const { fonts } = world();
     const m = await fonts.pieces(500);
     assert.deepStrictEqual([m.head.handle, m.body, m.size], ['DMSerifDisplayHeader', null, { handle: 'LargeFont', name: 'Large Font', scale: 1.15 }]);
-    assert.deepStrictEqual(await fonts.pieces(600), { head: null, body: { handle: 'InterBody', name: 'Inter Body', css: '"Inter"', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap' }, size: null });
+    assert.deepStrictEqual(await fonts.pieces(600), { head: null, body: { handle: 'InterBody', name: 'Inter Body', css: '"Inter"', href: '/fonts/css2?family=Inter:wght@400;700&display=swap' }, size: null });
     assert.deepStrictEqual(await fonts.pieces(700), { head: null, body: null, size: null }, 'an option that cannot be drawn is nobody\'s design');
     assert.deepStrictEqual(await fonts.pieces(800), { head: null, body: null, size: null });
     assert.deepStrictEqual(await fonts.pieces(0), { head: null, body: null, size: null });
@@ -118,7 +118,7 @@ const world = () => {
     const { fonts } = world(), d = resolve(await fonts.pieces(600), await fonts.pieces(500));
     assert.strictEqual(rules(d), ':root{--head:"DM Serif Display", serif;--font:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;--fs:1.15;}h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}');
     const h = head(d);
-    assert.ok(h.startsWith('<link rel="stylesheet" id="design-head" href="https://fonts.googleapis.com/css?family=DM+Serif+Display:400,500,700&amp;display=swap"><link rel="stylesheet" id="design-body" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&amp;display=swap"><style id="design">:root{'));
+    assert.ok(h.startsWith('<link rel="stylesheet" id="design-head" href="/fonts/css?family=DM+Serif+Display:400,500,700&amp;display=swap"><link rel="stylesheet" id="design-body" href="/fonts/css2?family=Inter:wght@400;700&amp;display=swap"><style id="design">:root{'));
     assert.ok(h.endsWith('</style>') && (h.match(/</g) || []).length === 4);
     assert.strictEqual(head(resolve(null, null)), '');
     assert.strictEqual(head(null), '');

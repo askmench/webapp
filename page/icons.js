@@ -5,7 +5,10 @@
   // @Interface). Its cover says what is drawn, so Mench decides every icon; until Mench holds one, its name does.
   const iconEntity = name => word(name === 'search' ? 'IconMagnifier' : 'Icon' + name.replace(/[^a-z0-9]/gi, ''));      // @IconSearch was an app already, so the magnifying glass has a handle of its own
   // An icon of the kit, by its classes. rotate-1 to rotate-360 among them (or fa-rotate-) turns it that many degrees and leaves it there
-  const iconBy = (classes, more = '') => { const turn = /(?:^| )(?:fa-)?rotate-(\d{1,3})(?= |$)/.exec(classes); return '<i class="' + classes + '"' + (turn ? ' style="rotate:' + turn[1] + 'deg"' : '') + more + ' aria-hidden="true"></i>'; };
+  // the faces of a style few icons are worn in, and the names of an earlier Font Awesome, come with the first icon that needs them, where the icons are this site's own (apps/3898679.iconfiles.js)
+  const RARE = /(?:^| )(?:fa[lt]?|fad[rlt]?|fass|fas[rlt]|fasd[srlt]|fa-(?:light|thin|duotone|sharp)[a-z-]*)(?= |$)/; let rare = false;
+  const bringRare = () => { rare = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/icons.more.css?v=' + window.MENCH_KIT; document.head.append(l); };
+  const iconBy = (classes, more = '') => { if (!rare && window.MENCH_KIT && RARE.test(classes)) bringRare(); const turn = /(?:^| )(?:fa-)?rotate-(\d{1,3})(?= |$)/.exec(classes); return '<i class="' + classes + '"' + (turn ? ' style="rotate:' + turn[1] + 'deg"' : '') + more + ' aria-hidden="true"></i>'; };
   // Until the kit has come an icon is drawn from the small set, or its place is kept where that has none, and it says which of the kit's it stands for (data-fa). That one
   // takes its place by itself (kitDraws): the page is not read and drawn again for it
   const iconSoon = (d, classes, more = '') => '<svg class="ic" data-fa="' + esc(classes) + '"' + (d ? ' viewBox="0 0 ' + d[0] + ' ' + d[1] + '"' : '') + more + ' aria-hidden="true">' + (d ? '<path d="' + d[2] + '"/>' : '') + '</svg>';
@@ -36,7 +39,7 @@
   const kitDraws = () => { kit = true; document.querySelectorAll('[data-fa]').forEach(x => { x.outerHTML = iconBy(x.dataset.fa, x.dataset.icon ? ' data-icon="' + esc(x.dataset.icon) + '"' : ''); }); };
   (function kitLook(wait, left) {
     const box = document.createElement('div'); box.setAttribute('aria-hidden', 'true'); box.style.cssText = 'position:absolute;top:0;left:0;visibility:hidden;pointer-events:none';
-    if (window.FontAwesomeKitConfig) { box.innerHTML = [...new Set(['far fa-check', ...[...document.querySelectorAll('[data-fa]')].map(x => x.dataset.fa)])].map(c => iconBy(c)).join(''); document.body.append(box); }
+    if (window.MENCH_KIT || window.FontAwesomeKitConfig) { box.innerHTML = [...new Set(['far fa-check', ...[...document.querySelectorAll('[data-fa]')].map(x => x.dataset.fa)])].map(c => iconBy(c)).join(''); document.body.append(box); }
     const read = box.firstChild && box.offsetWidth >= 0 && getComputedStyle(box.firstChild, '::before').content !== 'none';      // (laid out, so the fonts they need are asked for)
     if (read) return Promise.race([document.fonts.ready, new Promise(done => setTimeout(done, 3000))]).then(() => { box.remove(); for (const ms of [0, 1000, 5000]) setTimeout(kitDraws, ms); });      // (and once more for what was put together before and shown after)
     box.remove(); if (left > 0) setTimeout(kitLook, wait, Math.min(1000, wait * 1.3), left - wait);

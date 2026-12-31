@@ -1781,9 +1781,8 @@ async function freeHandle(run, wanted) {                   // made from the name
 // Managing entities, intents and links by hand (apps/31912.js). The entities this code finds by id are kept from being removed there.
 const HELD = new Set(ID.all);
 const fonts = fontsOf({ q });      // what each font and size draws, and what a member or a site chose
-// The fonts and the icons, sent from here (apps/42582.fontfiles.js, apps/3898679.iconfiles.js). No page asks for them yet
-const fontFiles = require('./apps/42582.fontfiles')({ offered: async () => { const all = await fonts.catalog(); return [...all.head, ...all.body].map(f => f.href.replace('https://fonts.googleapis.com', '/fonts')).filter(Boolean); }, log: line => console.error('[fonts] ' + line) });
-const iconFiles = require('./apps/3898679.iconfiles')({ log: line => console.error('[icons] ' + line) });
+const fontFiles = require('./apps/42582.fontfiles')({ offered: async () => { const all = await fonts.catalog(); return [...all.head, ...all.body].map(f => f.href).filter(Boolean); }, log: line => console.error('[fonts] ' + line) });      // the fonts themselves, sent from here
+const iconFiles = require('./apps/3898679.iconfiles')({ log: line => console.error('[icons] ' + line) });      // and the icons
 const homePage = require('./apps/14565')({ q, title: pub.TITLE_PLAIN('p.body'), open: OPEN.replace('$L', ':limits'), limits: LIMITS, esc: s => esc(s) });      // what stands under the left menu of Mench's own home page
 const covers = require('./apps/14565.covers')({ q, pool, walk: (site, tag) => api.discover(site, tag, null), look: (site, me, typed) => listBar.look(me, { of: '@' + site.handle, list: ID.VIEWS, type: ID.PIN, q: typed }), reads: OPEN.replace('$L', ':limits'), limits: LIMITS, Say: pub.Say, log: line => console.log('[home] ' + line),
   cards: ids => reader.run({ me: null }, async () => present(await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = ANY($1) AND ${OPEN.replace('$L', '$2')}`, [ids, LIMITS]))) });      // the trees a site opens on, as covers
@@ -2672,7 +2671,7 @@ const unassign = require('./apps/7703989')({ q, pool, pub, pms, spacesApp, portf
    before it answers everybody. */
 const WARM = 25000, DOORS_BY = 45000;                          // the longest this may take, and when the port opens whatever happened
 async function warmUp() {
-  Promise.all([fontFiles.begin(), iconFiles.begin()]).then(([f, i]) => console.log('[fonts] the fonts are ' + (f ? 'here' : 'not here') + ', and the icons are ' + (i ? 'here' : 'not here')));
+  const lent = Promise.all([fontFiles.begin(), iconFiles.begin()]).then(([f, i]) => console.log('[fonts] the fonts are ' + (f ? 'here' : 'not here') + ', and the icons are ' + (i ? 'here' : 'not here'))); await Promise.race([lent, new Promise(r => setTimeout(r, 4000))]);      // (the first page has its fonts and its icons from here, where Google and Font Awesome answer by then)
   const inner = http.createServer(answer); await new Promise((done, fail) => { inner.once('error', fail); inner.listen(0, '127.0.0.1', done); });
   const port = inner.address().port, admins = [...ADMINS].map(id => ({ id, admin: true }));
   const work = [
@@ -2680,7 +2679,7 @@ async function warmUp() {
     forms.look().catch(e => console.error('[forms] not read ahead: ' + quiet(e))),      // which intents the forms of the apps are: found among everything ever written, once
     (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, what it reads first, and at the end each app's code and styles, as nearly every browser takes them
       for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0], port });
-      for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await toldNow()).every.v, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV()]) await healthGet(file, { port, take });
+      for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await toldNow()).every.v, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV(), '/icons.css']) await healthGet(file, { port, take });
       for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/inbox', '/api/forest', '/api/apps', '/api/skills', '/api/today']) await healthGet(path, { me, port }); }
       const its = [...Object.keys(pageparts.said().v).map(id => codeAt(id, toldHeld)), ...pageparts.said().css.map(sheetAt)]; await Promise.all([0, 1, 2].map(async () => { while (its.length) await healthGet(its.pop(), { port, take: 'br' }); }));
     })()];
@@ -3114,14 +3113,14 @@ const PLATFORM = 'Mench (https://mench.com)';
 // The page names what it is drawn with by the version of what each says: its code (pageparts.js), the words (legend), the stylesheet and
 // the icons. So an update shows at the next page load, and a browser takes anew only what the update changed.
 const packed = new Map();                                    // static files, compressed once per way of compressing: the last of each
-// The stylesheet is sent with the colors of Mench (apps/7888518.js) and its sizes (apps/3898679.sizes.js), with every size of text multiplied by --fs (apps/42582.fonts.js, scaled) and without its comments, worked out once until one of
+// The stylesheet is sent with the fonts it names (apps/42582.fontfiles.js), the colors of Mench (apps/7888518.js) and its sizes (apps/3898679.sizes.js), with every size of text multiplied by --fs (apps/42582.fonts.js, scaled) and without its comments, worked out once until one of
 // them changes. Its version says both, `<the sheet>-<the colors and the sizes>`, so an open page can tell what changed on Mench from an update of the site, and takes it (page/shell.js, designOwn)
 const sizes = require('./apps/3898679.sizes');
 const SHEET = path.join(WEB, 'styles.css'), ICONS = path.join(WEB, 'icons.js'), stamp = file => (process.env.MENCH_DEV ? fs.statSync(file).mtimeMs : 0), sheets = new Map(); let iconsHeld = { key: -1, v: '' };
 // `id`: of which app; '' for what every page shares
 function sheet(id = '') {
-  const file = path.join(__dirname, pageparts.sheetOf(id)), looks = colors.mark() + sizes.mark(), key = looks + ':' + stamp(file), had = sheets.get(id); if (had && had.key === key) return had;
-  const plain = fs.readFileSync(file, 'utf8'), as = css => pageparts.bareCss(fontsOf.scaled(css)), text = Buffer.from(as(sizes.dress(colors.dress(plain))));
+  const faces = fontFiles.faces(), file = path.join(__dirname, pageparts.sheetOf(id)), looks = colors.mark() + sizes.mark() + fontFiles.mark(), key = looks + ':' + stamp(file), had = sheets.get(id); if (had && had.key === key) return had;
+  const plain = fs.readFileSync(file, 'utf8'), as = css => pageparts.bareCss(fontsOf.scaled(css)), text = Buffer.from((id ? '' : faces) + as(sizes.dress(colors.dress(plain))));
   const now = { key, text, v: (id ? pageparts.said().v[id] : pageparts.version(as(plain))) + '-' + looks }; sheets.set(id, now); return now;
 }
 const sheetAt = id => pageparts.address(id, 'css') + sheet(id).v.replace(/^[^-]*/, '');      // where a page asks for the styles of an app: by its version, and that of the colors
@@ -4214,12 +4213,12 @@ const serve = async (req, res) => {
         if (html) {                                                                   // the page itself: filled for this site, then compressed
           // the fonts and the size the reader chose, or the site's own, are in the page from its first moment
           const known = pool && state.mench && (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site).then(me => ({ me }), () => null) : { me: null }), reader = known ? known.me : null;      // (null: it could not be asked)
-          const looks = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
+          const worn$ = fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null), looks = fontsOf.head(worn$), font = worn$.body && worn$.body.href ? fontFiles.first(worn$.body.href) : fontFiles.first();
           // what a link to this page says where it is pasted (apps/7763693.sharecard.js). A member's own page needs none of it: the page names itself once it is drawn
           const says = pool && state.mench && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
           const fillIn = { early: earlyOf(u, told, site), who: reader ? session.mark(req) : known ? 'nobody' : '', name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : homeIs.logo),
-            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), legend: told ? '<script src="/words.js?v=' + told.every.v + '"></script>\n' : '', mark: told ? told.of.mark : '', v: iconsV(), sheet: sheet().v, bg: colors.of('bg'), bgdark: colors.of('bg', true), design: looks, pulse: beat.v, code: pageparts.shared(), parts: told ? told.parts : JSON.stringify(pageparts.said()), first: codeOf(u, told, site), law: pool && state.mench ? await homePage.law(site).catch(e => { console.error('[home] the links to the policy and the terms were not read: ' + quiet(e)); return ''; }) : '', home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
+            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), legend: told ? '<script src="/words.js?v=' + told.every.v + '"></script>\n' : '', mark: told ? told.of.mark : '', v: iconsV(), sheet: sheet().v, bg: colors.of('bg'), bgdark: colors.of('bg', true), font: font ? '<link rel="preload" href="' + esc(font) + '" as="font" type="font/woff2" crossorigin>\n' : '', kit: iconFiles.tag(), design: looks, pulse: beat.v, code: pageparts.shared(), parts: told ? told.parts : JSON.stringify(pageparts.said()), first: codeOf(u, told, site), law: pool && state.mench ? await homePage.law(site).catch(e => { console.error('[home] the links to the policy and the terms were not read: ' + quiet(e)); return ''; }) : '', home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
           let page$ = data.toString('utf8').replace(/\{\{([a-z]+)\}\}/g, (all, key) => key in fillIn ? fillIn[key] : all);
           if (pool && state.mench && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           if (pool && state.mench && u.pathname === '/' && site.homeKind === 'genie') page$ = await genieHome.filled(page$, site).catch(e => { console.error('[home] what Genie does was not sent with the page: ' + quiet(e)); return page$; });

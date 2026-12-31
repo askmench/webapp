@@ -113,7 +113,7 @@ A reader who asked their device for less motion gets the tree standing still.
 
 Three of those fields change how the site looks: `@HeaderFontStyle`, `@BodyFontStyle` and `@FontSize`, asked of a member in Discovery Design and of a site in Website Settings. What each option draws is on Mench as well (`apps/42582.fonts.js`), where the earlier platform kept it:
 
-- **`@GoogleFontFamily`** lists every font; the value of the link that lists one is what Google Fonts is asked for (`DM+Serif+Display`, `Montserrat:400,700`, `Inter:wght@400;700`).
+- **`@GoogleFontFamily`** lists every font; the value of the link that lists one is what Google Fonts is asked for (`DM+Serif+Display`, `Montserrat:400,700`, `Inter:wght@400;700`). The server asks, once, and sends the font from this site (`apps/42582.fontfiles.js`): no browser asks Google for one.
 - **`@CSSFontFamily`** lists every font; the value of that link is its CSS font-family (`'DM Serif Display', serif`). A font with no Google family is drawn from this alone.
 - **`@CSSFontSize`** lists the sizes; the value of that link is how large the size draws the text, as a multiple of the usual size (`1` for Small and Medium, `1.15` for Large; a number from 0.7 to 1.6, changed on Mench alone).
 

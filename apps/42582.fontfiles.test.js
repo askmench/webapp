@@ -38,9 +38,9 @@ const world = (over = {}) => {
     const w = world({ down: true }); assert.strictEqual(await w.begin(), null); assert.strictEqual(await w.begin(), null); assert.strictEqual(w.asked.length, 1); assert.strictEqual(w.faces(), ''); assert.strictEqual(w.said.length, 1);
     w.over.down = false; w.later(31000); assert.ok(await w.begin()); assert.ok(w.faces());
   });
-  await test('the families are the ones the stylesheet names', () => {
+  await test('the families are the ones the stylesheet names, and no page asks another company for one', () => {
     const fs = require('fs'), path = require('path'), at = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); for (const f of ['Rubik', 'Roboto Mono', 'Bodoni Moda', 'Dancing Script']) assert.ok(at('web/styles.css').includes('"' + f + '"') || fs.readdirSync(__dirname).some(x => /\.css$/.test(x) && at('apps/' + x).includes(f)), f + ' is drawn nowhere');
-    assert.ok(BASE.includes('Rubik'));
+    assert.ok(BASE.includes('Rubik')); assert.ok(!/fonts\.(googleapis|gstatic)/.test(at('web/index.html') + at('apps/42582.fonts.js')));
   });
   console.log('the fonts sent from here: ' + n + ' tests passed');
 })();

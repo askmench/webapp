@@ -68,11 +68,6 @@ module.exports = {
     // a task that repeats (apps/3897375.repeats.js)
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
-    // what an agent costs a month (apps/7694826.price.js): its numbers. What says it waits (below)
-    { handle: 'LeastAnAgentCosts', name: 'Least {an Agent} Costs a Month', cover: 'far fa-tag', under: [['AgentLimits', 43, '1']], bio: 'The smallest price a month that whoever made {an agent} can ask for it, in the currency they choose.' },
-    { handle: 'MostAnAgentCosts', name: 'Most {an Agent} Costs a Month', cover: 'far fa-tag', under: [['AgentLimits', 44, '5000']], bio: 'The largest price a month that whoever made {an agent} can ask for it, in the currency they choose.' },
-    { handle: 'DaysAnAgentAnswersUnpaid', name: 'Days {an Agent} Answers Unpaid', cover: 'far fa-calendar-days', under: [['AgentLimits', 45, '3']], bio: 'For how many days {an agent} goes on answering whoever pays for it by the month once a payment did not go through, while the card is tried again.' },
-    { handle: 'MinutesBetweenLooksAtAPayment', name: 'Minutes Between Looks at a Payment', cover: 'far fa-clock', under: [['AgentLimits', 46, '10']], bio: 'How many minutes lie between two times {Stripe} is asked how one payment for {an agent} stands.' },
   ],
   /** @type {any[][]} */ links: [
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
@@ -100,10 +95,6 @@ module.exports = {
     { intent: 'PrivacyWhatWeKeep', was: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.', now: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.\n- What you ask {Genie} through the code on the wall of a home: your question and the answer, with the home it is about. Your question goes to the maker of the {AI model} that company uses. The people of that company read both. They can remove them, and so can we if you ask.' },
     { intent: 'PrivacyPolicy', was: 'Last changed on December 31, 2026.', now: 'Last changed on January 1, 2027.' },
     { intent: 'HangACodeInEveryHome', was: '- The code never tells how somebody gets in, nor who stays there.', now: '- They can ask {Genie} about the home there as well, once whoever runs the {space} has turned that on, in {Listings} under QR Codes.\n- The code never tells how somebody gets in, nor who stays there.' },
-    // what About says of Link Map, of a question with every view on it and of an article that many write (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
-    { intent: 'SeeAllThatIsLinked', was: 'Whoever made or runs one chooses which of these lists its page shows.', now: 'Choose {Link Map} in its three dots, and it stands in the middle with all of this around it, each with the reason why. Whoever made or runs one chooses which of these lists its page shows.' },
-    { intent: 'GatherPeopleAroundWhatMatters', was: 'Open {an intent} to everyone, or only to the group you name.', now: 'Open {an intent} to everyone, or only to the group you name.\nWhere people see a question differently, reference {@EverySide} in it. The views on it then stand side by side, each with who holds it and why.' },
-    { intent: 'GiveEveryIdeaAnAddress', was: 'Link to it, answer it and build on it, years later.', now: 'Link to it, answer it and build on it, years later.\nMany can write about one thing: the article about a city, a law or a company is made of short {intents}, each with the page that says so and with who wrote it. Anyone puts a part right or adds one.' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
@@ -153,6 +144,8 @@ module.exports = {
     // a message becomes a task in one press (apps/3897375.said.js)
     { intent: 'GiveWorkAndSeeItDone', was: 'What you chose stays for the next task.', now: 'What you chose stays for the next {task}.\n- {A message} becomes {a task} with one press on the list beside it, whether a {guest} wrote it or {a member}. Its words, the home and the booking are in the {task} already, and so is the {space} that looks after that home. The {task} leads back to the {message}, and the {message} opens its {task}.' },
     { intent: 'AnswerEveryoneFromOneInbox', was: "- A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.", now: "- A {guest}'s {conversation} shows the booking too: made, moved or called off, the check-in, the check-out and the review.\n- Press the list beside {a message} to make {a task} of it. A green one says that it became one, and opens it." },
+    // the fonts and the icons are sent by this site itself (apps/42582.fontfiles.js, 3898679.iconfiles.js)
+    { intent: 'PrivacyWhoElseSeesIt', was: 'Google, Font Awesome and GIPHY, which your browser asks for fonts, icons and GIFs.', now: '{GIPHY}, which your browser asks for GIFs.' },
     // Genie AI answers from the listing and the stay where no skill fits, leaves only the rest to a person, and says which facts it went by (apps/7704294.js)
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     // whoever may only confirms that somebody is erased (apps/7663199.erase.js)

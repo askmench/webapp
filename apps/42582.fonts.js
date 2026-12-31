@@ -53,15 +53,15 @@ function families(value) {
   }
   return out.slice(0, 4);
 }
-// The stylesheet Google Fonts is asked for: one address, or '' when the value names no family.
-function googleHref(value) {
+// The stylesheet of the families a value names, at this site's own address, which asks Google Fonts for it (42582.fontfiles.js): one address, or '' when the value names no family.
+function fontHref(value) {
   const list = families(value), plus = n => n.replace(/ /g, '+');
   if (!list.length) return '';
-  if (list.some(f => f.v2)) return 'https://fonts.googleapis.com/css2?' + list.map(f => 'family=' + plus(f.name) + (f.v2 ? ':' + f.spec : '')).join('&') + '&display=swap';
+  if (list.some(f => f.v2)) return '/fonts/css2?' + list.map(f => 'family=' + plus(f.name) + (f.v2 ? ':' + f.spec : '')).join('&') + '&display=swap';
   // the earlier address takes any weight asked for and answers with the ones the family has, so the weights the
   // stylesheet draws with are asked for too: a heading is bold where its font has a bold, and regular where it has none
   const spec = f => [...new Set([...f.spec.split(',').filter(Boolean), ...WEIGHTS])].join(',');
-  return 'https://fonts.googleapis.com/css?family=' + list.map(f => plus(f.name) + ':' + spec(f)).join('|') + '&display=swap';
+  return '/fonts/css?family=' + list.map(f => plus(f.name) + ':' + spec(f)).join('|') + '&display=swap';
 }
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji']);
 // A CSS font-family as Mench writes it, made safe to put in a stylesheet: every family quoted, a generic one bare.
@@ -135,7 +135,7 @@ module.exports = ({ q }) => {
       } else {
         const named = families(r.google), css = cssFamily(r.css) || (named.length ? named.map(f => '"' + f.name + '"').join(', ') : '');
         if (!css) { data.left.push({ ...base, kind, why: r.css || r.google ? Sx('SayItsFamilyIsNotAListOfNames0l4b', "its family is not a list of names") : Sx('SayNoFamilyUnderCSSFontFamilyOrGoogleFontFamily3oex', "no family under {@CSSFontFamily} or {@GoogleFontFamily}") }); continue; }
-        const font = { ...base, css, href: googleHref(r.google) };
+        const font = { ...base, css, href: fontHref(r.google) };
         data[kind].push(font); data.by.set(id, { kind, ...font });
       }
     }
@@ -161,4 +161,4 @@ module.exports = ({ q }) => {
   }
   return { catalog, pieces, offered };
 };
-Object.assign(module.exports, { FIELD, GOOGLE, CSS_FAMILY, families, googleHref, cssFamily, scaleOf, scaled, resolve, rules, head });
+Object.assign(module.exports, { FIELD, GOOGLE, CSS_FAMILY, families, fontHref, cssFamily, scaleOf, scaled, resolve, rules, head });
