@@ -7,7 +7,7 @@
 // the numbers and the button stand in one element of ours that the page cannot look into.
 
 // what is laid behind the words: read by Chrome from the extension, not from the page
-export const YELLOW = '::highlight(mench-idea) { background-color: #fff09a; color: #111418; } ::highlight(mench-lit) { background-color: #ffd400; color: #111418; }';
+export const behind = color => '::highlight(mench-idea) { background-color: color-mix(in srgb, ' + color('marker')[0] + ' 62%, white); color: black; } ::highlight(mench-lit) { background-color: ' + color('markerstrong')[0] + '; color: black; }';
 
 export function inPage(says) {
   if (globalThis.menchSnap) globalThis.menchSnap.end(); if (!globalThis.CSS || !CSS.highlights || typeof Highlight !== 'function') return;
@@ -37,7 +37,7 @@ export function inPage(says) {
   // ---------- the numbers beside them, and the button under a selection ----------
   const host = document.createElement('mench-snap'), root = host.attachShadow({ mode: 'closed' }); host.style.cssText = 'all: initial; position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 2147483646;';
   root.innerHTML = '<style>:host{all:initial}button{all:unset;box-sizing:border-box;cursor:pointer;position:fixed;font-family:Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;background:#000;color:#fff;-webkit-font-smoothing:antialiased}'
-    + '.n{width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:600;line-height:22px;text-align:center;box-shadow:0 0 0 2px #fff}.n.lit{background:#ffd400;color:#000}button:focus-visible{outline:2px solid #1f6bff;outline-offset:2px}'
+    + '.n{width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:600;line-height:22px;text-align:center;box-shadow:0 0 0 2px #fff}.n.lit{background:' + says.lit + ';color:#000}button:focus-visible{outline:2px solid ' + says.blue + ';outline-offset:2px}'
     + '.keep{display:flex;align-items:center;gap:8px;height:38px;padding:0 15px 0 8px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 0 0 1px #ffffff40,0 6px 22px #0000004d}.keep img{width:23px;height:23px;flex:none;border-radius:50%;box-shadow:0 0 0 1px #fff}</style>';
   document.documentElement.append(host);
   let marks = [], lit = 0, pill = null, due = 0;

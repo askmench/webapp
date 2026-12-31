@@ -14,9 +14,9 @@ import { api } from './shared.js';
 import { siteOf, matchesFor, fit } from './site.js';
 import { codeOf } from './code.js';
 import * as vault from './vault.js';
-import { Tx } from './words.js';
+import { Tx, Nx } from './words.js';
 
-const FOR = 120000, session = async name => ((await chrome.storage.session.get(name))[name] || {}), put = (name, value) => chrome.storage.session.set({ [name]: value });
+const lasts = () => Nx('MinutesAnAISignsIn', { most: 2 }) * 60000, session = async name => ((await chrome.storage.session.get(name))[name] || {}), put = (name, value) => chrome.storage.session.set({ [name]: value });
 const NEXT = 6000, GONE = 4600;      // how long the page after a user name has to come up, and after how long a password was taken out of its field again (content.js)
 const say = (id, answer) => api('/api/ext/asks', { method: 'POST', body: { id, answer } }).catch(() => {});
 let got = { at: 0, asks: [] };
@@ -30,7 +30,7 @@ export async function form({ tab, doc, at, has }, open) {
   const v = await vault.kept(); if (!v.connected || !v.agents || (await vault.said()).noAsks) return { on: false };
   const here = siteOf(at), all = await session('asks'), mine = Object.values(all).find(x => x.tab === tab && x.doc !== doc && Date.now() < x.until && siteOf(x.page).base === here.base); if (mine) { Object.assign(mine, { doc, page: at }); await put('asks', all); }      // (the page was loaded anew while they are being asked)
   const a = (await waiting()).find(x => !all[x.id] && !taken.has(x.id) && siteOf(x.url) && siteOf(x.url).base === here.base); if (!a) return { on: true }; taken.add(a.id);
-  for (const [id, x] of Object.entries(all)) if (Date.now() - x.at > FOR * 3) delete all[id]; all[a.id] = { ...a, tab, doc, page: at, at: Date.now(), until: Date.now() + (a.lives || FOR) }; await put('asks', all);
+  for (const [id, x] of Object.entries(all)) if (Date.now() - x.at > lasts() * 3) delete all[id]; all[a.id] = { ...a, tab, doc, page: at, at: Date.now(), until: Date.now() + (a.lives || lasts()) }; await put('asks', all);
   if (await vault.none(at)) { await refuse(a.id, 'none'); return { on: true }; }      // (nothing is kept for this site: nobody is asked)
   await say(a.id, 'heard'); await open('ask=' + encodeURIComponent(a.id) + '&tab=' + tab); return { on: true };
 }
@@ -47,7 +47,7 @@ export async function refuse(id, answer = 'no') { await say(id, answer); await f
 export async function signIn({ ask, entry }) {
   const a = (await session('asks'))[ask], e = await vault.entry(entry), why = !(await vault.openedLately()) ? Tx('SayYourVaultIsLocked0xxd', "Your {vault} is locked.") : !a || !(Date.now() < a.until) ? Tx('SayThatHasRunOut58t6', "That has run out.") : !e || !fit(e, a.page) ? Tx('SayThatPageIsNoLongerThere5scv', "That page is no longer there.") : '';
   if (why) { await refuse(ask, 'failed'); return { ok: false, error: why }; } const t = await chrome.tabs.get(a.tab).catch(() => null), rest = Object.fromEntries(Object.entries(await session('signing')).filter(([k, x]) => k !== String(a.tab) && Date.now() < x.until));
-  await put('signing', { ...rest, [a.tab]: { ask, id: String(entry), base: siteOf(a.page).base, who: a.who, until: Date.now() + FOR, did: [] } }); await chrome.tabs.update(a.tab, { active: true }).catch(() => {}); if (t && t.windowId) chrome.windows.update(t.windowId, { focused: true }).catch(() => {});
+  await put('signing', { ...rest, [a.tab]: { ask, id: String(entry), base: siteOf(a.page).base, who: a.who, until: Date.now() + lasts(), did: [] } }); await chrome.tabs.update(a.tab, { active: true }).catch(() => {}); if (t && t.windowId) chrome.windows.update(t.windowId, { focused: true }).catch(() => {});
   const r = await step(a.tab, a.doc, a.page, ''); if (!r.ok) { await put('signing', rest); await say(ask, 'failed'); } await forget(ask); return r;
 }
 const telling = new Map();      // ask → the moment it is told that it was done

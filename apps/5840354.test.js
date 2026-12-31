@@ -6,6 +6,7 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
 const one = { title: 'Guesty', url: 'https://app.guesty.com', username: 'me@example.com', password: 'p@ss "w,ord', notes: 'line one\nline two' };
 
 (async () => {
+  (await import('../extension/words.js')).use(await require('./7722704.set').of(async () => [], 0));      // (what the extension goes by, as ready() gives it in a browser)
   const share = await import('../extension/share.js'), seal = await import('../extension/seal.js'), bring = await import('../extension/bring.js'), code = await import('../extension/code.js');
   await test('a credential is locked in the browser, says nothing of itself, and opens with its member\'s own key alone', async () => {
     const key = seal.newKey(), v = await seal.seal(key, 7, one);

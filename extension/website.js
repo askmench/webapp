@@ -8,12 +8,12 @@
 //   put         nothing is on Mench until they say so: all of it at once, or page by page in the panel of Snap (snap.js, ?kept=)
 //   again       the same pages once more, at a press or after some days. What their words come to says which are new or changed, which is free; those are read at a press
 import { api, server, account, esc, avatar, leads } from './shared.js';
-import { extract, analyze, canonical } from './read.js';
+import { extract, analyze, canonical, byWords } from './read.js';
 import { belong } from './again.js';
 import { fetched, inside } from './ask.js';
 import { pagesOf, sections, newest } from './pages.js';
 import { looked, found, toLook, toRead, toPut, shown, isNew, wanted, unsure } from './kept.js';
-import { Tx, Hx, ready } from './words.js';
+import { Tx, Hx, Nx, ready } from './words.js';
 
 const $ = id => document.getElementById(id), main = $('main'), side = $('side'), foot = $('foot'), box = chrome.storage.local, start = canonical(new URLSearchParams(location.search).get('at'));
 const hostOf = a => { try { return new URL(a).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } }, host = hostOf(start), KEY = 'site:' + host;
@@ -56,12 +56,12 @@ function plan() {
 const cents = x => (x < .0095 ? x.toPrecision(1) : x.toFixed(2)), each = () => (W.cost[0] > 2 ? W.cost[1] / W.cost[0] : (look && look.model && look.model.cost) || 0), withAI = () => W.mode === 'ai' && W.ai && look && look.model;
 
 /* ---------- reading them ---------- */
-const AT = 'kept:' + host + ':at', HOLDS = 3;                                               // how often a site that says it is busy is asked again before its reader is told
+const AT = 'kept:' + host + ':at';
 async function readOne(w, free) {
-  await turn(); let r; for (let n = 0; ; n++) { r = await fetched(w.u); if (r.status !== 429 && r.status !== 503) break; if (n >= HOLDS) throw new Error(Tx('SayTheWebsiteAsksForABreakGoOnALittleLater2vco', "The website asks for a break. Go on a little later")); await pause(30000 * (n + 1)); }
+  await turn(); let r; for (let n = 0; ; n++) { r = await fetched(w.u); if (r.status !== 429 && r.status !== 503) break; if (n >= Nx('TimesABusyWebsiteIsAskedAgain')) throw new Error(Tx('SayTheWebsiteAsksForABreakGoOnALittleLater2vco', "The website asks for a break. Go on a little later")); await pause(30000 * (n + 1)); }
   const set = st => { w.st = st; w.r = today(); delete w.again; }; if (r.status === 401 || r.status === 403) return set('shut'); if (r.status < 200 || r.status > 299) return set('gone'); if (hostOf(r.url) !== hostOf(W.root)) return set('else'); if (r.type && !/html|xml/i.test(r.type)) return set('bare');
   // (a page can be made to keep a browser at work without an end. The one it was reading when it stopped is read once more, and then no more)
-  const { [AT]: had } = await box.get(AT), n = had && had.u === w.u ? had.n + 1 : 1; if (n > 2) { await box.remove(AT); return set('bare'); } await box.set({ [AT]: { u: w.u, n } }); const got = extract({ html: r.text, url: r.url }); await box.remove(AT); if (got.hidden) return set('asked'); const p = { ...analyze(got), from: w.u, favicon: W.icon }, h = markOf(flat(p.text)); w.t = p.title; w.d = p.day; if (p.text.length < 200) return set('bare');
+  const { [AT]: had } = await box.get(AT), n = had && had.u === w.u ? had.n + 1 : 1; if (n > 2) { await box.remove(AT); return set('bare'); } await box.set({ [AT]: { u: w.u, n } }); const got = extract({ html: r.text, url: r.url }, byWords()); await box.remove(AT); if (got.hidden) return set('asked'); const p = { ...analyze(got), from: w.u, favicon: W.icon }, h = markOf(flat(p.text)); w.t = p.title; w.d = p.day; if (p.text.length < 200) return set('bare');
   if (w.h === h) { set(w.was || w.st || 'read'); return 'same'; } if (W.work.some(x => x !== w && x.h === h && x.st && x.st !== 'twin')) return set('twin'); if (free) { w.was = w.st; w.st = ''; w.again = true; return 'changed'; }
   const old = await record(w), S = { page: p, open: 'open', look: null, names: [], ideas: [], mode: 'free', who: '', found: null, done: null }; looked(S, await snap('look', toLook(S))); look = S.look;
   if (withAI() && (w.again || !S.look.kept.length)) { found(S, await snap('read', toRead(S))); W.cost = [W.cost[0] + 1, W.cost[1] + (S.found.cost || 0)]; }
@@ -93,10 +93,9 @@ async function again() {
 
 /* ---------- on Mench ---------- */
 // what the website says, under one intent with a branch for each section, so that whoever follows its reader meets one intent and not hundreds. A branch leads to so many ideas at the most
-const LEADS = 400;
 async function gather(done) {
   const who = W.who, T = W.tops[who] = W.tops[who] || { at: '', parts: {} }, parts = new Map();
-  for (const [w, S] of done) { const ideas = S.done.at; if (!ideas.length) continue; let n = 1, k; for (;; n++) { k = w.s + (n > 1 ? ' ' + n : ''); const had = ((T.parts[k] || {}).n || 0) + (parts.has(k) ? parts.get(k).ideas.length : 0); if (had + ideas.length <= LEADS || !had) break; } if (!parts.has(k)) parts.set(k, { k, name: nameOf(secOf(w.s)) + (n > 1 ? ' ' + n : ''), at: (T.parts[k] || {}).at || '', ideas: [] }); parts.get(k).ideas.push(...ideas); }
+  for (const [w, S] of done) { const ideas = S.done.at; if (!ideas.length) continue; let n = 1, k; for (;; n++) { k = w.s + (n > 1 ? ' ' + n : ''); const had = ((T.parts[k] || {}).n || 0) + (parts.has(k) ? parts.get(k).ideas.length : 0); if (had + ideas.length <= Nx('IdeasUnderOnePartOfAWebsite') || !had) break; } if (!parts.has(k)) parts.set(k, { k, name: nameOf(secOf(w.s)) + (n > 1 ? ' ' + n : ''), at: (T.parts[k] || {}).at || '', ideas: [] }); parts.get(k).ideas.push(...ideas); }
   if (!parts.size) return ''; const list = [...parts.values()], r = await snap('gather', { url: W.root, website: W.name, who: who === 'all' || who === 'me' ? who : '@' + who, at: T.at, parts: list.map(({ name, at, ideas }) => ({ name, at, ideas })) });
   T.at = r.at; r.parts.forEach((p, i) => { T.parts[list[i].k] = { at: p.at, n: ((T.parts[list[i].k] || {}).n || 0) + list[i].ideas.length }; }); return r.undo;
 }
@@ -211,7 +210,7 @@ async function begin() {
   if (me) $('who').innerHTML = avatar(me, 26) + '<span>' + leads(base, me.handle) + '</span>'; W = { ...fresh(), ...((await box.get(KEY))[KEY] || {}) }; now = { wait: true }; draw();
   try {
     look = await snap('look', { url: new URL('/', start).toString(), names: [], size: 9000 }); if (await belong(look.of)) W = fresh(); W.days = look.site.days; if (!W.mode) W.mode = look.model ? 'ai' : 'free'; if (!W.who) W.who = look.first === 'me' || look.spaces.some(s => s.handle === look.first) ? look.first : 'all';
-    if (!W.name) { const r = await fetched(new URL('/', start).toString()).catch(() => null); if (r && r.status < 300) { const got = extract({ html: r.text, url: r.url }), p = analyze(got); W.name = p.website; W.icon = /^https:/.test(got.icon) ? got.icon : ''; } }
+    if (!W.name) { const r = await fetched(new URL('/', start).toString()).catch(() => null); if (r && r.status < 300) { const got = extract({ html: r.text, url: r.url }, byWords()), p = analyze(got); W.name = p.website; W.icon = /^https:/.test(got.icon) ? got.icon : ''; } }
     await listed(); now = {}; if (!list.shut) { if (!W.going) plan(); await save(); }
   } catch (e) { return one(Hx('SayThatDidNotWork', "That did not work"), esc(e.message), '<button class="pillbtn" data-do="retry">' + Hx('SayTryAgain', "Try again") + '</button>'); }
   await thin(900000);

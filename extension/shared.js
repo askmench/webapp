@@ -2,7 +2,7 @@
 // Mench for Chrome: what the background, the popup and the panel of Snap share. The server is the Mench site the extension
 // was downloaded from (defaults.json), or the one chosen in the popup; the browser's key is kept in this browser alone.
 
-import { Tx } from './words.js';
+import { Tx, Nx } from './words.js';
 
 export const VERSION = chrome.runtime.getManifest().version;
 
@@ -76,8 +76,8 @@ export async function api(path, { method = 'GET', body } = {}, again = false) {
   return data;
 }
 
-// A strong password: twenty characters, each class at least once, none that reads like another (0 and O, 1 and l)
-export function strongPassword(length = 20) {
+// A strong password: twenty characters or more, each class at least once, none that reads like another (0 and O, 1 and l)
+export function strongPassword(length = Nx('CharactersInANewPassword', { least: 20 })) {
   const sets = ['abcdefghjkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '-_!@#$%*?'], all = sets.join('');
   const pick = s => { const a = new Uint32Array(1); for (;;) { crypto.getRandomValues(a); const lim = Math.floor(0xffffffff / s.length) * s.length; if (a[0] < lim) return s[a[0] % s.length]; } };
   for (;;) { const out = Array.from({ length }, () => pick(all)).join(''); if (sets.every(s => [...out].some(c => s.includes(c)))) return out; }

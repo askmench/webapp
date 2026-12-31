@@ -10,13 +10,13 @@
 // While it is open the ideas are marked in the page itself (mark.js).
 // ?kept= shows one page of a website that was read page by page (website.js), as it is kept in this browser until its reader puts it on Mench.
 import { api, server, account, esc, avatar, leads } from './shared.js';
-import { extract, analyze } from './read.js';
+import { extract, analyze, byWords } from './read.js';
 import { openTo } from './open.js';
-import { inPage, YELLOW } from './mark.js';
+import { inPage, behind } from './mark.js';
 import { same, looked, found, nears, toLook, toRead, toNear, toPut, shown as shownOf, isNew as newOf, wanted as wantedOf, shut as shutOf } from './kept.js';
-import { Tx, Hx, ready } from './words.js';
+import { Tx, Hx, Nx, ready, color } from './words.js';
 
-const $ = id => document.getElementById(id), main = $('main'), bar = $('bar'), query = new URLSearchParams(location.search), tabId = Number(query.get('tab')) || -1, KEPT = query.get('kept') || '', NAMES = 12, LONG = () => (S.look && S.look.most) || 280;      // LONG: how long an idea may be, as Mench says it
+const $ = id => document.getElementById(id), main = $('main'), bar = $('bar'), query = new URLSearchParams(location.search), tabId = Number(query.get('tab')) || -1, KEPT = query.get('kept') || '', LONG = () => (S.look && S.look.most) || 280;      // LONG: how long an idea may be, as Mench says it
 const fresh = () => ({ page: null, open: '', look: null, names: [], ideas: [], mode: 'free', who: '', menu: false, kinds: -1, edit: -1, reading: false, found: null, putting: false, done: null, moved: false, all: false, error: '' });
 let S = fresh(), base = '', me = null, line = null, turn = 0, lit = 0;
 
@@ -41,7 +41,7 @@ function top() {
 // The names: those Mench has, each a link to it, and those it does not, which a press adds. A person is never added unasked
 function names() {
   const l = S.look, open = S.who === 'all', site = !shut() && !l.website && S.page.website, on = S.names.filter(n => n.on), had = [...(l.website ? [{ name: l.website.name, on: l.website }] : []), ...on.filter(n => !l.website || n.on.handle !== l.website.handle)], add = open && l.make ? S.names.map((n, i) => ({ ...n, i })).filter(n => !n.on && !n.no && !(site && same(n.name, S.page.website)) && (S.mode !== 'ai' || S.found || n.hand || n.want)) : [];      // (what plain rules took for a name is offered to who goes without an AI)
-  const more = S.all ? 0 : Math.max(0, had.length - NAMES), fresh = (site && open ? 1 : 0) + add.filter(n => n.want).length; if (!had.length && !add.length && !(site && open)) return '';
+  const more = S.all ? 0 : Math.max(0, had.length - Nx('NamesShownOfAPage')), fresh = (site && open ? 1 : 0) + add.filter(n => n.want).length; if (!had.length && !add.length && !(site && open)) return '';
   const count = [had.length ? Tx('SayOnMench5bms', "{} on {Mench}", had.length) : '', fresh ? Tx('SayToAdd5xbo', "{} to add", fresh) : ''].filter(Boolean).join(', ');
   return '<div class="head" style="margin-top:14px"><b>' + Hx('SayEntities', "{Entities}") + '</b><span class="n">' + esc(count) + '</span></div><div class="chips">'
     + had.slice(0, had.length - more).map(n => '<a class="chip" href="' + at(n.on) + '" target="_blank">' + face(n.on, 20, n.on.person) + '<span class="t">' + esc(n.on.name) + '</span></a>').join('') + (more ? '<button class="chip word" data-do="all" style="padding-left:12px">' + Hx('SayMore4ihj', "{} more", more) + '</button>' : '')
@@ -134,7 +134,7 @@ chrome.runtime.onConnect.addListener(port => {
   line = port; marked = ''; mark(); port.onDisconnect.addListener(() => { if (line === port) line = null; });
   port.onMessage.addListener(m => { if (typeof m.keep === 'string') add(m.keep); else if (m.press) { light(Number(m.press)); const li = main.querySelector('[data-n="' + Number(m.press) + '"]'); if (li) li.scrollIntoView({ block: 'center', behavior: 'smooth' }); } });
 });
-async function beside() { try { await chrome.scripting.insertCSS({ target: { tabId }, css: YELLOW }); await chrome.scripting.executeScript({ target: { tabId }, func: inPage, args: [{ keep: Tx('SayKeepThisIdea', "Keep this idea") }] }); } catch (e) { /* a page Chrome lets nothing into: ideas are only listed here */ } }
+async function beside() { try { await chrome.scripting.insertCSS({ target: { tabId }, css: behind(color) }); await chrome.scripting.executeScript({ target: { tabId }, func: inPage, args: [{ keep: Tx('SayKeepThisIdea', "Keep this idea"), lit: color('markerstrong')[0], blue: color('blue')[0] }] }); } catch (e) { /* a page Chrome lets nothing into: ideas are only listed here */ } }
 const light = n => { if (n === lit) return; lit = n; for (const li of main.querySelectorAll('.idea[data-n]')) li.classList.toggle('lit', Number(li.dataset.n) === n); tell({ lit: n }); };
 const bare = u => String(u || '').split('#')[0];
 chrome.tabs.onUpdated.addListener((id, info, tab) => {
@@ -198,7 +198,7 @@ async function start() {
   if (KEPT) return stored();
   let tab, got; try { tab = await chrome.tabs.get(tabId); } catch (e) { return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayThePageToSnapWasClosed31o6', "The page to snap was closed.")); }
   if (!/^https?:/.test(tab.url || '')) return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayOnlyAWebPageCanBeSnapped1tbu', "Only a web page can be snapped."));
-  try { [{ result: got }] = await chrome.scripting.executeScript({ target: { tabId }, func: extract }); } catch (e) { return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayChromeLetsNoExtensionReadThisPage6gcp', "{Chrome} lets no extension read this page.")); }
+  try { [{ result: got }] = await chrome.scripting.executeScript({ target: { tabId }, func: extract, args: [null, byWords()] }); } catch (e) { return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayChromeLetsNoExtensionReadThisPage6gcp', "{Chrome} lets no extension read this page.")); }
   if (run !== turn) return; if (!got) return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayThePageCouldNotBeRead6me0', "The page could not be read."));
   S.page = { ...analyze(got), from: tab.url, favicon: /^https:/.test(tab.favIconUrl || '') ? tab.favIconUrl : '' }; draw(); beside(); if (S.page.selection.length > 11) add(S.page.selection);
   const open = await openTo(S.page); if (run !== turn) return; S.open = open;

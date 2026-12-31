@@ -28,5 +28,7 @@
   "ColorChart5": "#ee7fac, #e24d8b",
   "ColorChart6": "#008a17, #0aac23",
   "ColorChart7": "#6a4ce2, #9887ef",
-  "ColorChart8": "#ec4647, #eb6263"
+  "ColorChart8": "#ec4647, #eb6263",
+  "ColorMarker": "#ffe94d",
+  "ColorMarkerStrong": "#ffd400"
 }

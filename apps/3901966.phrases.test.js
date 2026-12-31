@@ -9,6 +9,7 @@ const hits = (line, text, at) => P.pattern(P.listOf(line), at).test(P.flat(text)
 test('a phrase is words: either of two, one that may be missing, the beginning of one, a few of any kind', () => {
   assert.ok(hits('can/could you [please] tell', 'Could you please tell me') && hits('can/could you [please] tell', 'can you tell') && !hits('can/could you [please] tell', 'would you tell'));
   assert.ok(hits('unlist*', 'UNLISTED') && !hits('unlist*', 'listed'));
+  assert.ok(hits('*user*', 'txtUsername', 'any') && hits('*user*', 'a superuser', 'any') && hits('verif*code*', 'verificationCode2', 'any') === false && hits('verif*code*', 'verificationcode2', 'any') && !hits('*user*', 'use it', 'any'), 'a star stands before a word as well, and inside one');
   assert.ok(hits('i am a ... looking for', 'I am a teacher at a small school looking for a desk'));
   assert.ok(hits('arrêt', 'Arret!') && hits('arret', 'ARRÊT'), 'an accent makes no difference, on either side');
 });

@@ -37,6 +37,7 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
   });
   await test('every number the code asks for is one a test knows, and nothing else is', () => {
     const said = new Set(measures()); for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\('\.\.?\/numbers'\)\(\{([\s\S]*?)\}\)/g)) for (const h of m[1].matchAll(/'([A-Za-z0-9]+)'/g)) said.add(h[1]);
+    for (const h of require('./apps/7722704.set').asked.N) said.add(h);      // (what Mench for Chrome names, read from its own files)
     const lists = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/\bchoices\('([A-Za-z0-9]+)'\)/g)].map(m => m[1])).filter(h => h !== 'x')), choice = v => !!v && typeof v === 'object' && !Array.isArray(v);
     assert.ok(said.size > 400); assert.deepStrictEqual([...said].filter(h => typeof held[h] !== 'number' && !Array.isArray(held[h])), [], 'add it to numbers.test.json, with what it is'); assert.deepStrictEqual([...lists].filter(h => !choice(held[h])), [], 'add its choices to numbers.test.json, each with its number');
     assert.deepStrictEqual(Object.keys(held).filter(h => !said.has(h) && !(choice(held[h]) && lists.has(h))), [], 'nothing asks for it any more');

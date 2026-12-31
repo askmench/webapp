@@ -40,6 +40,8 @@ const come = comes({ has: () => skill.has(KEY), ask: async () => require('./skil
 const says = what => skill.has(KEY) && !!skill.line(KEY, { ...MEANS, ...MAY }[what]);
 /** The phrases of a line as they are written, for what reads them where this file is not (a browser) @param {keyof typeof MEANS | keyof typeof MAY} what @returns {string[]} */
 const wordsOf = what => skill.has(KEY) ? phrases.listOf(skill.line(KEY, { ...MEANS, ...MAY }[what])) : [];
+/** Which meaning the line of that name says, '' where the skill has none of that name (apps/7722704.set.js) @param {string} name @returns {any} */
+const keyOf = name => (Object.entries({ ...MEANS, ...MAY }).find(([, n]) => n === name) || [''])[0];
 /**
  * The words of one service, or of one thing, from the skill that has them. `means`: what the code calls a meaning, and the name of its line; `which`: what it
  * calls a kind of entity, and the words the lines of that kind begin with; `may`: a meaning the skill may go without, with nothing taken to mean it then. A phrase
@@ -73,4 +75,4 @@ function of(key, { means: must = {}, may = {}, which: kinds }, test) {
     said: (kind, who) => (all(kind).find(its(who)) || { words: '' }).words
   };
 }
-module.exports = { means, come, comes, says, wordsOf, of, stand, KEY };
+module.exports = { means, come, comes, says, wordsOf, keyOf, of, stand, KEY };

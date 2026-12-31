@@ -7,10 +7,10 @@
 //   sections   those pages by the first part of their address that tells them apart
 import { inside } from './ask.js';
 import { canonical } from './read.js';
+import { Nx, Lx } from './words.js';
 
-const OWN = 'menchforchrome', FOR_SOMEBODY = ['chatgpt-user', 'claude-user', 'perplexity-user', 'mistralai-user', 'duckassistbot'];      // FOR_SOMEBODY: what AI makers call the program that reads a page because a person asked
-const LIST = 2e7, RULES = 5000;      // how much of a list is taken in (a site may put 50,000 pages in one), and with how many parts a site can ask to be left alone before all of it is
-const FILE = /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|mp[34]|m4[av]|mov|webm|wav|zip|gz|docx?|xlsx?|pptx?|csv|xml|json|rss|atom|css|js|ics|txt|epub|dmg|exe|apk)$/i;
+const OWN = 'menchforchrome', RULES = 5000;      // RULES: with how many parts a site can ask to be left alone before all of it is
+const isFile = path => { const [, end] = /\.([a-z0-9]{1,6})$/i.exec(path) || []; return !!end && Lx('an address leads to a file').includes(end.toLowerCase()); };
 
 /* ---------- what a site asks ---------- */
 // a rule of robots.txt: from the start of the path, * for anything, $ for its end. Taken apart once, held against every page
@@ -33,7 +33,7 @@ export function rulesOf(text) {
   // the longest rule that fits decides, and of two as long the one that allows
   const may = (rules, path) => { let best = null; for (const r of rules) if ((!best || r.size > best.size || (r.size === best.size && r.allow)) && fits(r, path)) best = r; return !best || best.allow; };
   const mine = of(OWN) || of('*') || { rules: [], wait: 0 }; if (mine.rules.length > RULES) mine.rules = [ruleOf(false, '/')]; const pathOf = a => { try { const u = new URL(a); return u.pathname + u.search; } catch (e) { return '/'; } };
-  return { lists, wait: mine.wait, may: a => may(mine.rules, pathOf(a)), ai: a => FOR_SOMEBODY.every(who => { const g = of(who); return !g || may(g.rules, pathOf(a)); }) };
+  return { lists, wait: mine.wait, may: a => may(mine.rules, pathOf(a)), ai: a => Lx('an AI maker reads a page for somebody as').every(who => { const g = of(who); return !g || may(g.rules, pathOf(a)); }) };
 }
 
 /* ---------- a list of pages ---------- */
@@ -62,14 +62,14 @@ export function linksIn(html, base) {
 
 const host = a => { try { return new URL(a).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } };
 /* { root, pages: [{ at, day, often }], from: 'list' or 'links', cut: were there more than are kept, wait, ai, shut: 'asked' (it wants to be left alone), 'later' (it does not answer now) or '' } */
-export async function pagesOf(address, get, { lists = 40, most = 20000 } = {}) {
+export async function pagesOf(address, get, { lists = Nx('ListsReadOfAWebsite'), most = Nx('PagesListedOfAWebsite') } = {}) {
   const ask = async (a, most) => { try { return await get(a, { most }); } catch (e) { return { status: 0, url: a, text: '' }; } }, ok = r => r.status >= 200 && r.status < 300;
   const first = await ask(new URL('/robots.txt', address).toString()), root = host(first.url) === host(address) ? new URL('/', first.url).toString() : new URL('/', address).toString(), rules = rulesOf(ok(first) ? first.text : ''), out = { root, pages: [], from: 'list', cut: false, wait: rules.wait, may: rules.may, ai: rules.ai(root), shut: '' };
   if (first.status >= 500 || !first.status) return { ...out, shut: 'later' }; if (!rules.may(root) && !rules.may(address)) return { ...out, shut: 'asked' };
-  let left = most * 3; const seen = new Set(), add = p => { if (out.cut || !left--) { out.cut = true; return; } const at = canonical(p.at); if (!at || seen.has(at) || host(at) !== host(root) || FILE.test(new URL(at).pathname) || !rules.may(at)) return; if (out.pages.length >= most) { out.cut = true; return; } seen.add(at); out.pages.push({ ...p, at }); };
-  const queue = rules.lists.length ? rules.lists.map(at => ({ at })) : ['sitemap.xml', 'sitemap_index.xml', 'sitemap-index.xml', 'wp-sitemap.xml', 'sitemap.txt'].map(f => ({ at: root + f, guess: true })), asked = new Set(); let guessed = false;
+  let left = most * 3; const seen = new Set(), add = p => { if (out.cut || !left--) { out.cut = true; return; } const at = canonical(p.at); if (!at || seen.has(at) || host(at) !== host(root) || isFile(new URL(at).pathname) || !rules.may(at)) return; if (out.pages.length >= most) { out.cut = true; return; } seen.add(at); out.pages.push({ ...p, at }); };
+  const queue = rules.lists.length ? rules.lists.map(at => ({ at })) : Lx('a website lists its pages in').map(f => ({ at: root + f, guess: true })), asked = new Set(); let guessed = false;
   while (queue.length && asked.size < lists && !out.cut) {
-    const l = queue.shift(); if (asked.has(l.at) || (l.guess && guessed)) continue; asked.add(l.at); if (inside(host(l.at)) && host(l.at) !== host(root)) continue; const r = await ask(l.at, LIST); if (!ok(r)) continue;      // (never one that is in its reader's own network, where the website is not)
+    const l = queue.shift(); if (asked.has(l.at) || (l.guess && guessed)) continue; asked.add(l.at); if (inside(host(l.at)) && host(l.at) !== host(root)) continue; const r = await ask(l.at, Nx('LargestListOfAWebsiteInMB') * 1e6); if (!ok(r)) continue;      // (never one that is in its reader's own network, where the website is not)
     const got = listIn(r.text); if (l.guess && (got.lists.length || got.pages.length)) guessed = true;
     queue.unshift(...got.lists.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)).filter(x => !asked.has(x.at)).map(x => ({ at: x.at }))); got.pages.forEach(add);
   }
@@ -83,7 +83,7 @@ const parts = at => new URL(at).pathname.split('/').filter(Boolean).map(p => { t
 const words = s => { const t = String(s).replace(/\.[a-z]{2,5}$/i, '').replace(/[-_+\s]+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
 const tongue = code => { if (!/^[a-z]{2}([-_][a-z]{2,4})?$/i.test(code)) return ''; try { const n = new Intl.DisplayNames(undefined, { type: 'language', fallback: 'none' }).of(code.replace('_', '-')); return n || ''; } catch (e) { return ''; } };
 /* [{ key, name, pages, daily, years: [first, last] or null, some: up to three of its pages by the words their address ends with }], the largest first; what is by itself under '' */
-export function sections(pages, { most = 12 } = {}) {
+export function sections(pages, { most = Nx('SectionsShownOfAWebsite') } = {}) {
   const all = pages.map(p => ({ p, way: parts(p.at) })), deep = all.filter(x => x.way.length > 1); let skip = 0;      // (a part they all begin with says nothing: /en/guides/one is a guide)
   while (deep.length > 9 && deep.filter(x => x.way.length > skip + 1 && x.way[skip] === deep[0].way[skip]).length > deep.length * .95) skip++;
   const heads = new Set(all.filter(x => x.way.length > skip + 1).map(x => x.way[skip].toLowerCase())), of = new Map();

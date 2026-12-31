@@ -1,7 +1,7 @@
 /* https://mench.com/@7722704 Mench for Chrome */
 /* Mench for Chrome: Snap, the panel beside a page. Black on white with one yellow, for what is new and what to press next. */
-:root { --yellow: #ffe94d; --on: #000; --chip: #e2e5e9; --link: #1557d6; }
-@media (prefers-color-scheme: dark) { :root { --chip: #2b3037; --link: #7fa9ff; } }
+:root { --on: black; --chip: color-mix(in srgb, var(--ink) 2.2%, var(--line)); --link: color-mix(in srgb, var(--blue) 82%, var(--ink)); --edge: color-mix(in srgb, var(--muted) 70%, var(--bg)); }
+@media (prefers-color-scheme: dark) { :root { --edge: var(--muted); } }
 html, body.snap { height: 100%; }
 body.snap { display: flex; flex-direction: column; min-width: 300px; max-width: 640px; margin: 0 auto; font-size: 14.5px; -webkit-font-smoothing: antialiased; }
 body.beside .top { display: none; }
@@ -22,7 +22,7 @@ b, strong { font-weight: 600; }
 .under:hover { color: var(--ink); }
 .pillbtn { height: 34px; padding: 0 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600; white-space: nowrap; background: var(--ink); color: var(--bg); }
 .pillbtn:hover { opacity: .86; }
-.pillbtn.line { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px #8b949f99; }
+.pillbtn.line { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--edge) 60%, transparent); }
 .pillbtn.line:hover { background: var(--hover); opacity: 1; }
 .pillbtn.small { height: 30px; padding: 0 14px; font-size: 13px; }
 
@@ -36,7 +36,7 @@ section + section { border-top: 8px solid var(--soft); }
 /* the page: what it is, and whether it is on Mench */
 .is { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font-size: 13px; line-height: 18px; color: var(--muted); }
 .is .new, .is .had { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-weight: 600; font-size: 12.5px; }
-.is .new { background: var(--yellow); color: var(--on); }
+.is .new { background: var(--marker); color: var(--on); }
 .is .had { background: var(--ink); color: var(--bg); }
 .is .wait { background: var(--soft); color: var(--muted); }
 .name { margin: 11px 0 0; font-size: 16px; line-height: 21px; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
@@ -50,7 +50,7 @@ a.chip:hover, button.chip:hover { background: var(--hover); }
 .chip .ic { width: 14px; height: 14px; stroke-width: 3; }
 .chip.yes, .chip.no { padding-right: 9px; }
 .chip.yes { border: 1.5px solid var(--ink); }
-.chip.no { border: 1.5px dashed #8b949f; color: var(--muted); }
+.chip.no { border: 1.5px dashed var(--edge); color: var(--muted); }
 .chip.no .ic { stroke-width: 2.4; }
 .chip.word { color: var(--muted); }
 .kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 13px; }
@@ -68,7 +68,7 @@ a.chip:hover, button.chip:hover { background: var(--hover); }
 .idea:last-child { border-bottom: 1px solid var(--chip); }
 .num { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; line-height: 1; }
 .idea.off .num, .idea.off .t { opacity: .42; }
-.idea.lit .num { background: #ffd400; color: #000; }
+.idea.lit .num { background: var(--markerstrong); color: var(--on); }
 .idea .w { flex: 1 1 0; min-width: 0; }
 .idea .t { display: block; font-size: 14.5px; line-height: 20px; font-weight: 500; text-wrap: pretty; overflow-wrap: anywhere; }
 a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -91,12 +91,12 @@ a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .twin { margin-top: 9px; padding: 10px 12px 11px; border-radius: 12px; background: var(--soft); font-size: 12.5px; line-height: 17px; color: var(--muted); }
 .twin .o { display: block; margin-top: 2px; font-size: 14px; line-height: 19px; color: var(--ink); }
 .twin .b { display: flex; gap: 8px; margin-top: 9px; }
-.empty { margin-top: 12px; padding: 24px 22px; border: 1.5px dashed #8b949f99; border-radius: 16px; text-align: center; color: var(--muted); line-height: 20px; text-wrap: balance; }
+.empty { margin-top: 12px; padding: 24px 22px; border: 1.5px dashed color-mix(in srgb, var(--edge) 60%, transparent); border-radius: 16px; text-align: center; color: var(--muted); line-height: 20px; text-wrap: balance; }
 .empty b { display: block; margin-bottom: 5px; font-size: 16.5px; line-height: 22px; color: var(--ink); }
-.ask { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 16px 18px; border-radius: 16px; background: var(--yellow); color: var(--on); }
+.ask { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 16px 18px; border-radius: 16px; background: var(--marker); color: var(--on); }
 .ask p { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px; line-height: 19px; text-wrap: pretty; }
 .ask b { display: block; font-size: 15px; line-height: 21px; }
-.ask .pillbtn { flex: none; background: #000; color: #fff; height: 36px; }
+.ask .pillbtn { flex: none; background: black; color: white; height: 36px; }
 .reads { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 16px 18px; border-radius: 16px; background: var(--soft); font-size: 14px; }
 .spin { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--chip); border-top-color: var(--ink); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -105,7 +105,7 @@ a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* a page only its member can open */
 .shut { display: flex; align-items: center; gap: 12px; }
-.shut .lock { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--yellow); color: var(--on); }
+.shut .lock { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--marker); color: var(--on); }
 .shut .lock .ic { width: 23px; height: 23px; }
 .shut h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 600; text-wrap: balance; }
 .shut small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
@@ -118,7 +118,7 @@ a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .card .w { flex: 1 1 auto; min-width: 0; }
 .card b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
 .card small { display: block; margin-top: 1px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.card .o { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #8b949f; color: transparent; }
+.card .o { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--edge); color: transparent; }
 .card .o .ic { width: 13px; height: 13px; stroke-width: 3.2; }
 .card[aria-checked=true] { border-color: var(--ink); }
 .card[aria-checked=true] .o { background: var(--ink); border-color: var(--ink); color: var(--bg); }
@@ -128,7 +128,7 @@ a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
 #bar { flex: none; position: relative; padding: 13px 20px; border-top: 1px solid var(--line); background: var(--bg); }
 #bar .in { display: flex; gap: 10px; }
 #bar .err { margin: 0 0 10px; font-size: 13px; line-height: 18px; }
-.whom { flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 46%; height: 44px; padding: 0 13px 0 15px; border: 1px solid #8b949f99; border-radius: 999px; font-weight: 500; }
+.whom { flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 46%; height: 44px; padding: 0 13px 0 15px; border: 1px solid color-mix(in srgb, var(--edge) 60%, transparent); border-radius: 999px; font-weight: 500; }
 .whom span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .whom:hover { background: var(--hover); }
 .put { flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 9px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -145,14 +145,14 @@ a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* it is there */
 .done { padding: 52px 28px 28px; text-align: center; }
-.done .big { display: grid; place-items: center; width: 84px; height: 84px; margin: 0 auto 20px; border-radius: 50%; background: var(--yellow); color: var(--on); }
+.done .big { display: grid; place-items: center; width: 84px; height: 84px; margin: 0 auto 20px; border-radius: 50%; background: var(--marker); color: var(--on); }
 .done .big .ic { width: 40px; height: 40px; stroke-width: 3; }
 .done h2 { margin: 0; font-size: 26px; line-height: 32px; font-weight: 600; }
 .done > p { margin: 5px 0 0; color: var(--muted); }
 .lines { list-style: none; margin: 24px 0; padding: 0; text-align: left; border-bottom: 1px solid var(--chip); }
 .lines li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--chip); line-height: 20px; }
 .lines .c { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 14px; }
-.lines .c.y { background: var(--yellow); color: var(--on); }
+.lines .c.y { background: var(--marker); color: var(--on); }
 .lines .av:not(.round) { border-radius: 7px; }
 .done .put { width: 100%; display: grid; place-items: center; }
 .done .undo { margin-top: 20px; font-weight: 600; color: var(--muted); }
@@ -165,7 +165,7 @@ a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .one .pillbtn { height: 40px; margin-top: 6px; }
 .moved { display: flex; align-items: center; gap: 12px; padding: 11px 20px; background: var(--ink); color: var(--bg); font-size: 13.5px; }
 .moved span { flex: 1 1 auto; }
-.moved .pillbtn { background: var(--yellow); color: var(--on); height: 30px; padding: 0 13px; font-size: 13px; }
+.moved .pillbtn { background: var(--marker); color: var(--on); height: 30px; padding: 0 13px; font-size: 13px; }
 @media (max-width: 380px) { section, .top, #bar { padding-left: 16px; padding-right: 16px; } .ask { flex-wrap: wrap; } .two button { padding: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .bone, .spin { animation-duration: 3s; } }
 .more { margin: 0; padding: 16px 20px 24px; border-top: 8px solid var(--soft); }

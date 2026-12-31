@@ -13,9 +13,9 @@ import { api, account } from './shared.js';
 import { siteFor, siteOf } from './site.js';
 import { seal, unseal, printOf, random, b64, unb64, b64url, forgetKeys } from './seal.js';
 import { openKey, openRow, sealRow } from './share.js';
-import { Tx } from './words.js';
+import { Tx, Nx } from './words.js';
 
-const FRESH_FOR = 60000, GOOD_FOR = 86400000, AT_ONCE = 100, WAS_MOST = 10, FIELDS = ['title', 'url', 'username', 'password', 'notes', 'otp'], LONGEST = { title: 200, url: 2000, username: 500, password: 2000, notes: 8000, otp: 1000 };
+const FRESH_FOR = 60000, AT_ONCE = 100, FIELDS = ['title', 'url', 'username', 'password', 'notes', 'otp'], LONGEST = { title: 200, url: 2000, username: 500, password: 2000, notes: 8000, otp: 1000 };
 const local = async name => (await chrome.storage.local.get(name))[name];
 
 // ---- what Mench holds, locked ----
@@ -27,7 +27,7 @@ export async function kept({ fresh = false } = {}) {
   if (fresh && asking) await asking.catch(() => {});
   const had = await local('vault'), age = had ? Date.now() - had.at : Infinity;
   if (!fresh && age < FRESH_FOR) return { connected: true, ...had };
-  const now = asking || askMench(had); if (fresh || !had || !had.allowed || age > GOOD_FOR) return now;
+  const now = asking || askMench(had); if (fresh || !had || !had.allowed || age > Nx('HoursAVaultIsHeld', { most: 24 }) * 3600000) return now;
   now.catch(() => {}); return { connected: true, ...had };
 }
 function askMench(had) {
@@ -53,8 +53,9 @@ export async function forget({ again = false } = {}) { read = blank(); await chr
 
 // ---- its key ----
 export async function key() { const { key: k } = await chrome.storage.session.get('key'); return k ? unb64(k.k) : null; }
-// opened a moment ago: what shows a password itself, and does not only fill it in, asks for the fingerprint again after two minutes
-export async function openedLately(within = 120000) { const { key: k } = await chrome.storage.session.get('key'); return !!k && Date.now() - k.at < within; }
+// opened a moment ago: what shows a password itself, and does not only fill it in, asks for the fingerprint again after two minutes, or sooner
+export const lately = () => Nx('MinutesAPasskeyCounts', { most: 2 }) * 60000;
+export async function openedLately(within = lately()) { const { key: k } = await chrome.storage.session.get('key'); return !!k && Date.now() - k.at < within; }
 export async function open(raw) {
   const v = await kept(), print = await printOf(raw);
   if (v.ways && v.ways.length && v.ways[0].f !== print) throw new Error(Tx('SayThatOpensAnotherVaultNotThisOne3qbl', "That opens another {vault}, not this one."));
@@ -92,7 +93,7 @@ export function clean(e, was) {
   const before = [...((was || e).was || [])], had = was || e; if (out.password) out.since = was && was.password !== out.password ? new Date().toISOString() : had.since || (before[0] || {}).at || (was || e.id ? '' : new Date().toISOString());
   if (!out.since) delete out.since; for (const k of ['ai', 'shared', 'seen']) if (had[k]) out[k] = had[k];      // (which AI signed in with it, since when a project shares it, and which one did before)
   if (was && was.password && was.password !== out.password) before.unshift({ password: was.password, at: new Date().toISOString() });
-  if (before.length) out.was = before.slice(0, WAS_MOST);
+  if (before.length) out.was = before.slice(0, Nx('EarlierPasswordsKept', { least: 10 }));
   return out.title && (out.username || out.password || out.notes || out.url || out.otp) ? out : null;
 }
 

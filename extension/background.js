@@ -17,21 +17,21 @@ import * as vault from './vault.js';
 import { settle } from './spaces.js';
 import * as asks from './asks.js';
 import * as websites from './again.js';
-import { Tx, ready } from './words.js';
+import { Tx, Nx, ready, says, css, color } from './words.js';
 
-const PENDING_FOR = 180000, PAIR_FOR = 600000, IDLE = 600;
+// how long a typed password waits for Save, and how long Connect waits for its member's yes
+const typedFor = () => Nx('MinutesATypedPasswordWaits', { most: 3 }) * 60000, pairFor = () => Nx('MinutesToConnectABrowser', { most: 10 }) * 60000;
 
 // ---- a newer version on offer ----
 // Installed from the zip, the extension does not update itself: the site says which version it hands out now
 // (/api/ext/version), and the popup says so when that one is newer than this one. With it come the texts Mench calls
-// something else by now (words.js).
-const LATEST_FOR = 6 * 3600000;
+// something else by now, and what this extension goes by: its numbers, words and colors (words.js).
 async function latest(fresh = false) {
   const { latest: had } = await chrome.storage.local.get('latest');
-  if (!fresh && had && had.words && Date.now() - had.at < LATEST_FOR) return had.version;
+  if (!fresh && had && had.words && had.set && Date.now() - had.at < Nx('HoursBetweenLooksForANewerVersion') * 3600000) return had.version;
   try {
     const r = await fetch((await server()) + '/api/ext/version', { credentials: 'omit', cache: 'no-store' }), d = await r.json();
-    if (d && d.version) { await chrome.storage.local.set({ latest: { version: String(d.version), words: d.words || {}, policy: /^\/[A-Za-z0-9]{1,60}$/.test(d.policy || '') ? d.policy : '', at: Date.now() } }); await menus(); return String(d.version); }
+    if (d && d.version) { await chrome.storage.local.set({ latest: { version: String(d.version), words: d.words || {}, set: d.set || {}, policy: /^\/[A-Za-z0-9]{1,60}$/.test(d.policy || '') ? d.policy : '', at: Date.now() } }); await menus(); return String(d.version); }
   } catch (e) { /* not reached: asked again next time */ }
   return had ? had.version : '';
 }
@@ -55,8 +55,8 @@ function placeOf(sender) {
 }
 async function neverFor(address) { const s = siteOf(address); return !!s && (await vault.said()).sites.includes(s.base); }
 
-// ---- the vault shuts by itself: the computer left alone for ten minutes, or its screen locked ----
-chrome.idle.setDetectionInterval(IDLE);
+// ---- the vault shuts by itself: the computer left alone for ten minutes or less, or its screen locked ----
+ready().then(() => chrome.idle.setDetectionInterval(Nx('MinutesUntilTheVaultLocks', { most: 10 }) * 60));
 chrome.idle.onStateChanged.addListener(how => { if (how !== 'active') shutVault(); });
 async function shutVault() { await vault.shut(); chrome.runtime.sendMessage({ type: 'shut' }).catch(() => {}); const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); if (t) badge(t.id, t.url); }
 // The window that asks for the passkey, over the middle of the one in front. `more`: what is to be done once it is open
@@ -79,7 +79,7 @@ async function wasOpened(tabId, site = '') {
 async function badge(tabId, address) {
   try {
     const c = (await account()) ? await credentials() : null, n = c && c.open ? matchesFor(c.rows, address).length : 0;
-    await chrome.action.setBadgeBackgroundColor({ tabId, color: '#000000' });
+    await chrome.action.setBadgeBackgroundColor({ tabId, color: color('ink')[0] || 'black' });
     await chrome.action.setBadgeText({ tabId, text: n ? String(n) : '' });
   } catch (e) { /* the tab is gone */ }
 }
@@ -126,7 +126,7 @@ async function connect(tabId) {
 async function paired(msg, sender) {
   const base = await server(), { pair } = await chrome.storage.session.get('pair');
   if (!sender.origin || sender.origin !== base) return { ok: false, error: Tx('SayThisPageIsNotTheMenchThisBrowserConnectsTo513d', "This page is not the {Mench} this browser connects to.") };
-  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > PAIR_FOR) return { ok: false, error: Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open {Mench for Chrome} and press {[Connect]} again.") };
+  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > pairFor()) return { ok: false, error: Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open {Mench for Chrome} and press {[Connect]} again.") };
   if (!/^menchx_[A-Za-z0-9_-]{43}$/.test(String(msg.token || ''))) return { ok: false, error: Tx('SayThatIsNotAKeyMenchMakes3fwt', "That is not a key {Mench} makes.") };
   await chrome.storage.session.remove('pair'); if (await account()) await api('/api/ext/signout', { method: 'POST', body: {} }).catch(() => {});      // (the connection it had: this one takes its place)
   await vault.forget({ again: true }); await useSigner();
@@ -145,7 +145,7 @@ async function disconnect() {
 // ---- what was typed into a sign-in form ----
 // By tab, in the browser's memory (chrome.storage.session): the address, the user name, the password, and what the vault says of it
 const typedAll = async () => (await chrome.storage.session.get('typed')).typed || {};
-const setTyped = async (tabId, item) => { const all = await typedAll(); for (const [id, x] of Object.entries(all)) if (Date.now() - x.at > PENDING_FOR) delete all[id]; if (item) all[tabId] = item; else delete all[tabId]; await chrome.storage.session.set({ typed: all }); };
+const setTyped = async (tabId, item) => { const all = await typedAll(); for (const [id, x] of Object.entries(all)) if (Date.now() - x.at > typedFor()) delete all[id]; if (item) all[tabId] = item; else delete all[tabId]; await chrome.storage.session.set({ typed: all }); };
 const forgetTyped = tabId => setTyped(tabId, null).catch(() => {});
 const hearing = new Map();                             // tab → what was typed there, still being looked at: the page that comes next waits for it
 const secretOf = async id => ((await vault.entry(id)) || {}).password;
@@ -163,7 +163,7 @@ async function looked(msg, sender) {
 }
 async function pendingFor(sender) {
   const tabId = sender.tab && sender.tab.id; await Promise.resolve(hearing.get(tabId)).catch(() => {}); const item = tabId ? (await typedAll())[tabId] : null;
-  if (!item || item.wanted || Date.now() - item.at > PENDING_FOR) return null;
+  if (!item || item.wanted || Date.now() - item.at > typedFor()) return null;
   const here = sender.url || (sender.tab && sender.tab.url) || ''; if (!siteOf(here) || siteOf(here).base !== siteOf(item.url).base) return null;      // only a page of the same site is asked
   return { found: item.found, host: item.host, username: item.username, title: item.title || '', space: item.space || '', kind: item.kind, set: item.set };
 }
@@ -202,7 +202,7 @@ async function put(e, { id, tab, doc, at, what = '' }) {
 }
 // The passkey is asked for before one goes into a page, unless its member switched that off (vault.said, `each`): the window that asks for it has it put in
 // (unlock.js, ?fill=). Their yes holds for that site for two minutes, since its sign-in code comes after its password.
-const SURE_FOR = 120000, yesFor = base => chrome.storage.session.set({ sure: { base, until: Date.now() + SURE_FOR } });
+const yesFor = base => chrome.storage.session.set({ sure: { base, until: Date.now() + vault.lately() } });
 async function sure(address) { if (!(await vault.said()).each) return true; const { sure: s } = await chrome.storage.session.get('sure'), at = siteOf(address); return !!s && !!at && s.base === at.base && Date.now() < s.until; }
 async function askFirst(to) { const word = crypto.randomUUID(); await chrome.storage.session.set({ first: { ...to, id: String(to.id), word } }); await askToOpen('fill=' + word); return { ok: true, asks: true }; }
 const placeIn = sender => ({ tab: sender.tab && sender.tab.id, doc: sender.documentId, at: placeOf(sender) });
@@ -213,7 +213,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const words = await ready();
     switch (msg && msg.type) {
       // from the script in a site
-      case 'words': return words;
+      case 'words': return { words, says: says(), css: css(':host') };
       case 'matches': {
         const at = placeOf(sender), c = at ? await credentials() : { connected: false, rows: [] };
         // one kept for another address of the same owner says which: what is offered always says whose it is

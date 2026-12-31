@@ -8,6 +8,7 @@
 //   open    everyone can      shut    only its member can, or only whoever has its address: never made public      ask    it cannot be told from here
 import { fetched, inside } from './ask.js';
 import { siteOf } from './site.js';
+import { Nx } from './words.js';
 
 const flat = s => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
@@ -19,7 +20,7 @@ export function secretIn(address) {
 }
 
 // Some words out of the middle of each long piece of the page, spread over all of it: what a stranger must be shown too
-export function samples(blocks, most = 10) {
+export function samples(blocks, most = Nx('SentencesComparedWithAStranger')) {
   const long = blocks.filter(b => !/^## /.test(b)).map(flat).filter(t => t.split(' ').length >= 9), step = Math.max(1, long.length / most), out = [];
   for (let i = 0; i < long.length && out.length < most; i += step) { const w = long[Math.floor(i)].split(' '), at = Math.floor((w.length - 7) / 2); out.push(w.slice(at, at + 7).join(' ')); }
   return out;
@@ -40,7 +41,7 @@ export async function openTo(page) {
   const asked = page.now || page.url; let u; try { u = new URL(asked); } catch (e) { return 'shut'; }
   if (inside(u.hostname) || u.username || u.password) return 'shut'; if (secretIn(asked)) return 'ask';
   try {
-    const r = await fetched(asked, { most: 4e6, wait: 9000, cache: 'no-store' }); if (r.status >= 200 && r.status < 300 && r.type && !/html|xml|text\/plain/i.test(r.type)) return 'ask';
+    const r = await fetched(asked, { wait: Nx('SecondsToSeeWhoCanOpenAPage') * 1000, cache: 'no-store' }); if (r.status >= 200 && r.status < 300 && r.type && !/html|xml|text\/plain/i.test(r.type)) return 'ask';
     return judged({ status: r.status, url: r.url, html: r.text }, { ...page, url: asked });
   } catch (e) { return 'ask'; }
 }

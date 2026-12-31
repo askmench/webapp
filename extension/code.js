@@ -1,6 +1,8 @@
 // https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: sign-in codes, the six digits that change every half minute (RFC 6238), and what is wrong with a password.
 // What Mench is, in full: https://mench.com/about  (It asks nothing of Chrome, so Node's tests read it as it is.)
+import { Nx, Lx } from './words.js';
+
 const { subtle } = globalThis.crypto, BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 // What a site gives to set a code up with: the text behind its QR code (otpauth://totp/…), or the key it writes beside it.
@@ -28,15 +30,18 @@ export async function codeOf(given, now = Date.now()) {
 // ---- what is wrong with a password ----
 // Weak: a program that guesses finds it within hours. How much there is to guess is counted from its length and the kinds of signs in it. A word
 // counts for one choice among the words people use (14 bits), and a run (1234, aaaa, qwerty), a year and what everybody uses for next to nothing.
-const RUNS = ['0123456789', '9876543210', 'abcdefghijklmnopqrstuvwxyz', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'], USUAL = /passwor[dt]|passw0rd|welcome|letmein|admin|iloveyou|monkey|dragon|football|sunshine|princess|master|login|secret|changeme|default|test|hello/gi;
+// The runs and the words are these and whatever Mench adds to them
+const RUNS = ['0123456789', '9876543210', 'abcdefghijklmnopqrstuvwxyz', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'], USUAL = ['password', 'passw0rd', 'welcome', 'letmein', 'admin', 'iloveyou', 'monkey', 'dragon', 'football', 'sunshine', 'princess', 'master', 'login', 'secret', 'changeme', 'default', 'test', 'hello'];
+const runs = () => [...new Set([...RUNS, ...Lx('a run on a keyboard')])]; let usual = { of: null, re: null };
+function everybodys() { const more = Lx('a password everybody tries'); if (!usual.re || usual.of !== more) usual = { of: more, re: new RegExp([...new Set([...USUAL, ...more])].sort((a, b) => b.length - a.length).map(w => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|'), 'gi') }; return usual.re; }
 export function bitsOf(password) {
-  let s = String(password || '').replace(USUAL, '0').replace(/(19|20)\d\d/g, '0').replace(/(.)\1{2,}/g, '$1'), words = 0;
-  for (const run of RUNS) for (let n = run.length; n >= 4; n--) for (let i = 0; i + n <= run.length; i++) { const at = s.toLowerCase().indexOf(run.slice(i, i + n)); if (at >= 0) s = s.slice(0, at) + '0' + s.slice(at + n); }
+  let s = String(password || '').replace(everybodys(), '0').replace(/(19|20)\d\d/g, '0').replace(/(.)\1{2,}/g, '$1'), words = 0;
+  for (const run of runs()) for (let n = run.length; n >= 4; n--) for (let i = 0; i + n <= run.length; i++) { const at = s.toLowerCase().indexOf(run.slice(i, i + n)); if (at >= 0) s = s.slice(0, at) + '0' + s.slice(at + n); }
   s = s.replace(/[A-Za-z]{4,}/g, w => /^([A-Z]?[a-z]+|[A-Z]+)$/.test(w) && /[aeiouy]/i.test(w) && !/[^aeiouy]{5}/i.test(w) ? (words += Math.ceil(w.length / 9), '') : w);
   const kinds = (/[a-z]/.test(s) ? 26 : 0) + (/[A-Z]/.test(s) ? 26 : 0) + (/\d/.test(s) ? 10 : 0) + (/[^A-Za-z0-9]/.test(s) ? 30 : 0);
   return words * 14 + s.length * Math.log2(kinds || 1);
 }
-export const weak = password => !!password && bitsOf(password) < 50;
+export const weak = password => !!password && bitsOf(password) < Nx('BitsOfAStrongPassword', { least: 50 });
 // Used in more than one place: whoever learns it at one signs in at the others. The same account of one owner at two addresses is one place.
 export function reused(entries, placeOf) {
   const by = new Map();

@@ -1,6 +1,7 @@
 // https://mench.com/@7722704 Mench for Chrome
 // Mench for Chrome: what another password app wrote into a file, read as credentials. What Mench is, in full: https://mench.com/about
 // It is read in this browser and nowhere else. (It asks nothing of Chrome, so Node's tests read it as it is.)
+import { Ix } from './words.js';
 export const FIELDS = ['title', 'url', 'username', 'password', 'notes', 'otp'];
 
 // A table to rows of cells: cells apart by tabs, as copied from a spreadsheet, or by commas or semicolons, as an app exports them
@@ -18,12 +19,10 @@ export function table(text) {
 }
 // Which column is which, by its heading: the names Apple Passwords, Chrome, 1Password, Bitwarden, LastPass, Dashlane and a hand-made sheet
 // use. { headed, map }: each field a column number, or -1; `headed` is false when the first row is no heading.
-const HEADS = { title: /^(name|title|account|site ?name|service|entry|item|label)$/, url: /^(urls?|uri|website|web ?site|site|login_?uri|address|link|web ?address|domain|location)$/,
-  username: /^(user ?name|user|login|login_?name|login_?username|e-?mail|email ?address|user ?id|account ?name|id)$/, password: /^(password|pass|pwd|login_?password|pass ?word|secret|passcode)$/, notes: /^(notes?|extra|comments?|description|memo|remarks?|notesplain)$/,
-  otp: /^(otp ?auth|otp ?secret|otp|totp|login_?totp|one[- ]?time ?(password|code)|2fa|authenticator|verification ?code)$/ };
+const HEADS = { title: h => Ix('a column holds the name', h), url: h => Ix('a column holds the address', h), username: h => Ix('a column holds the user name', h), password: h => Ix('a column holds the password', h), notes: h => Ix('a column holds the notes', h), otp: h => Ix('a column holds the code', h) };
 export function columns(rows) {
-  const head = (rows[0] || []).map(c => String(c).trim().toLowerCase()), map = Object.fromEntries(FIELDS.map(f => [f, -1]));
-  for (const f of FIELDS) map[f] = head.findIndex((h, i) => HEADS[f].test(h) && !Object.values(map).includes(i));
+  const head = (rows[0] || []).map(c => String(c).trim()), map = Object.fromEntries(FIELDS.map(f => [f, -1]));
+  for (const f of FIELDS) map[f] = head.findIndex((h, i) => HEADS[f](h) && !Object.values(map).includes(i));
   const headed = map.password >= 0 || (map.username >= 0 && map.url >= 0);
   if (headed) return { headed, map };
   const n = Math.max(0, ...rows.slice(0, 5).map(r => r.length)), order = n >= 4 ? ['title', 'url', 'username', 'password', 'notes'] : n === 3 ? ['title', 'username', 'password'] : ['title', 'password'];      // no heading: the usual order of a hand-made sheet

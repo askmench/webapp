@@ -14,9 +14,9 @@ import { askPasskey, makePasskey, lockName } from './ways.js';
 import { codeOf } from './code.js';
 import { siteOf } from './site.js';
 import * as vault from './vault.js';
-import { Tx, Hx, ready } from './words.js';
+import { Tx, Hx, Nx, ready } from './words.js';
 
-const $ = id => document.getElementById(id), main = $('main'), asked = new URLSearchParams(location.search), PASS_LEAST = 10;
+const $ = id => document.getElementById(id), main = $('main'), asked = new URLSearchParams(location.search), least = () => Nx('CharactersInAComputerPassword', { least: 10 }), rounds = () => Nx('TimesAComputerPasswordIsStretched', { least: ROUNDS });
 const tell = msg => chrome.runtime.sendMessage(msg).catch(() => null);
 const art = (how = '') => '<div class="art ' + how + '" id="art"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="shackle" d="M20 32V21a12 12 0 0 1 24 0v11"/><rect class="body" x="12" y="29" width="40" height="28" rx="8"/><circle class="hole" cx="32" cy="41" r="2.4"/><path class="hole" d="M32 43v5"/></svg></div>';
 const steps = at => '<div class="steps" aria-hidden="true">' + [0, 1, 2].map(i => '<i class="' + (i <= at ? 'on' : '') + '"></i>').join('') + '</div>';
@@ -29,10 +29,10 @@ const touch = () => { const n = lockName(); return n ? Hx('SayUse8a00', "Use {}"
 
 // ---- a password of this computer's own ----
 // For a computer whose passkeys give no secret. What it opens is kept in this browser alone, so nobody can guess at it from anywhere else.
-async function keepPassword(password, key, owner) { const s = random(16); await chrome.storage.local.set({ pass: { s: b64(s), i: ROUNDS, w: await wrap(await stretch(password, s), 'password', owner, key), f: await printOf(key) } }); }
+async function keepPassword(password, key, owner) { const s = random(16); const i = rounds(); await chrome.storage.local.set({ pass: { s: b64(s), i, w: await wrap(await stretch(password, s, i), 'password', owner, key), f: await printOf(key) } }); }
 async function byPassword(password, pass, owner) { try { return await unwrap(await stretch(password, unb64(pass.s), pass.i), 'password', owner, pass.w); } catch (e) { throw new Error(Tx('SayThatIsNotThePasswordOfThisComputer11ee', "That is not the password of this computer.")); } }
-const passwordForm = go => '<form class="form" id="own"><label>' + Hx('SayAPasswordForThisComputer', "A password for this computer") + '<input class="field" type="password" name="a" autocomplete="new-password" required minlength="' + PASS_LEAST + '"></label><label>' + Hx('SayTheSameOnceMore', "The same once more") + '<input class="field" type="password" name="b" autocomplete="new-password" required></label><button class="btn wide">' + go + '</button></form>';
-const onPassword = done => { $('own').onsubmit = async e => { e.preventDefault(); const f = e.target, a = f.a.value; if (a.length < PASS_LEAST) return fail(new Error(Tx('SayTenCharactersOrMore8ffa', "Ten characters or more."))); if (a !== f.b.value) return fail(new Error(Tx('SayTheTwoAreNotTheSame2mas', "The two are not the same."))); try { await done(a); } catch (x) { fail(x); } }; f0(); };
+const passwordForm = go => '<form class="form" id="own"><label>' + Hx('SayAPasswordForThisComputer', "A password for this computer") + '<input class="field" type="password" name="a" autocomplete="new-password" required minlength="' + least() + '"></label><label>' + Hx('SayTheSameOnceMore', "The same once more") + '<input class="field" type="password" name="b" autocomplete="new-password" required></label><button class="btn wide">' + go + '</button></form>';
+const onPassword = done => { $('own').onsubmit = async e => { e.preventDefault(); const f = e.target, a = f.a.value; if (a.length < least()) return fail(new Error(Tx('SayCharactersOrMore56hu', "{} characters or more.", least()))); if (a !== f.b.value) return fail(new Error(Tx('SayTheTwoAreNotTheSame2mas', "The two are not the same."))); try { await done(a); } catch (x) { fail(x); } }; f0(); };
 const inFront = () => document.hasFocus() ? Promise.resolve() : new Promise(done => addEventListener('focus', done, { once: true }));      // (Chrome asks for a passkey only from the window in front)
 const f0 = () => { const i = main.querySelector('input, textarea'); if (i) i.focus(); };
 

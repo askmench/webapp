@@ -1,7 +1,7 @@
 // Mench for Chrome (apps/7722704.js, extension/). Run: node apps/7722704.test.js
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin'), zlib = require('zlib'), fs = require('fs'), path = require('path');
-const ext = require('./7722704'), EXT = path.join(__dirname, '..', 'extension');
+const ext = require('./7722704'), goes = require('./7722704.set'), EXT = path.join(__dirname, '..', 'extension');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
@@ -18,7 +18,7 @@ function unzip(buf) {
 }
 
 (async () => {
-  const site = await import('../extension/site.js');
+  const site = await import('../extension/site.js'), words = await import('../extension/words.js'), set = await goes.of(async () => [], 0); words.use(set);      // (as ready() does in a browser)
   await test('a site is told by its host and the name its owner holds', () => {
     const base = a => site.siteOf(a).base;
     assert.deepStrictEqual(site.siteOf('https://www.Airbnb.com/login?x=1'), { host: 'airbnb.com', base: 'airbnb.com' });
@@ -126,16 +126,34 @@ function unzip(buf) {
     // what goes to Mench is said before anybody connects, in the browser and on the site, and the policy is named once there is one
     const says = fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8'), page = fs.readFileSync(path.join(__dirname, '7722704.page.js'), 'utf8'); for (const [where, text] of [['the window', says], ['the page', page]]) assert.ok(/"Agree and connect"/.test(text) && /and the ideas you pick go to \{Mench\}\./.test(text) && /and can open none\./.test(text), where);
     assert.strictEqual(v.data.policy, undefined); policyIs = 77; assert.strictEqual((await call('GET', '/api/ext/version')).data.policy, '/HowMenchKeepsYourData'); policyIs = 0;
+    // and so does what it goes by: every number, list and color its files name, today's, and the sheet wears the colors. No file of it types one
+    assert.deepStrictEqual([v.data.set, read('set.json')], [set, set]); assert.ok(Object.keys(set.numbers).length > 20 && set.lists['an address leads to a file'].includes('pdf') && Object.values({ ...set.lists, ...set.any, ...set.whole }).every(l => l.length && l.every(p => p && typeof p === 'string')) && set.colors.marker.length === 1, 'none of them is empty');
+    assert.deepStrictEqual(Object.keys(set).sort(), ['any', 'colors', 'lists', 'numbers', 'whole'], 'words, numbers and colors, and nothing that runs');
+    const ui = String(back.find(f => f.name === 'mench-for-chrome/ui.css').data); assert.ok(ui.includes(':root{--bg:#ffffff;') && !ui.includes('{{')); for (const f of fs.readdirSync(EXT).filter(f => /\.css$/.test(f))) assert.deepStrictEqual(fs.readFileSync(path.join(EXT, f), 'utf8').match(/#(?!0{6})[0-9a-f]{6}\b|#(?!000|fff)[0-9a-f]{3}\b(?![0-9a-z-])/gi), null, f + ' names its colors');
     said = {}; require('../say').told({});
     // what the extension's words.js says: Mench's words where it has others, a value as it is given, and the words made safe inside HTML
-    global.chrome = { storage: { local: { get: async () => ({ latest: { words: { SayA: 'Now <b>{}</b> of {}' } } }) } }, runtime: { getURL: x => x } };
-    const w = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(EXT, 'words.js'), 'utf8'))); await w.ready(); delete global.chrome;
+    // (a new version of it may name what a browser was not told of yet: it has that from its own download)
+    global.chrome = { storage: { local: { get: async () => ({ latest: { words: { SayA: 'Now <b>{}</b> of {}' }, set: { numbers: { MinutesUntilTheVaultLocks: 7 }, lists: { 'a list': ['new'] } } } }) } }, runtime: { getURL: x => 'data:application/json,' + encodeURIComponent(JSON.stringify(x === 'set.json' ? { numbers: { MinutesUntilTheVaultLocks: 10, JustNamed: 3 }, lists: { 'a list': ['old'] }, any: { 'a line': ['said'] } } : {})) } };
+    const w = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(EXT, 'words.js'), 'utf8'))); await w.ready(); delete global.chrome; assert.deepStrictEqual([w.Nx('MinutesUntilTheVaultLocks'), w.Nx('JustNamed'), w.Lx('a list'), w.Wx('a line', 'It was said')], [7, 3, ['new'], true]);
     assert.deepStrictEqual([w.Tx('SayA', 'Was {}', 1, 2), w.Hx('SayA', 'Was {}', '<i>1</i>', 2), w.Mx('SayA', 'Was {}', 1, 2), w.Tx('SayB', 'Was {}', 1), w.Hx('SayB', 'It\'s {}')], ['Now <b>1</b> of 2', 'Now &lt;b&gt;<i>1</i>&lt;/b&gt; of 2', 'Now <b>1</b> of 2', 'Was 1', 'It&#39;s ']);
   });
   await test('a handle in its windows opens the entity on Mench', async () => {
     const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), line = shared.slice(shared.indexOf('export const leads'), shared.indexOf('export function avatar')), esc = /export const (esc = .*)/.exec(shared)[1], { leads } = await import('data:text/javascript,' + encodeURIComponent('const ' + esc + '\n' + line));
     assert.deepStrictEqual([leads('https://mench.com/', 'Ana'), leads('https://mench.com', '')], ['<a class="at" href="https://mench.com/@Ana" target="_blank">@Ana</a>', '@']);
     for (const f of ['popup.js', 'snap.js', 'website.js', 'passwords.js', 'unlock.js']) assert.ok(!/>@' \+ esc\(/.test(fs.readFileSync(path.join(EXT, f), 'utf8')), f + ' writes a handle that leads nowhere');
+  });
+  await test('what guards a password Mench makes stricter and never looser, and a field, a button and a column are known by the words Mench has', async () => {
+    const { Nx, Wx, Ix, Lx, use } = words, { weak } = await import('../extension/code.js'), { inside } = await import('../extension/ask.js');
+    use({ numbers: { MinutesUntilTheVaultLocks: 60, CharactersInANewPassword: 8, BitsOfAStrongPassword: 5, NamesShownOfAPage: 30 } }); assert.deepStrictEqual([Nx('MinutesUntilTheVaultLocks', { most: 10 }), Nx('CharactersInANewPassword', { least: 20 }), Nx('NamesShownOfAPage')], [10, 20, 30]); assert.ok(weak('Password123') && inside('router.lan') && !weak('x9$Kq2!vBn7@Lm4#'), 'with none of its lists as well');
+    use({ numbers: { MinutesUntilTheVaultLocks: 5, CharactersInANewPassword: 32, BitsOfAStrongPassword: 'many' }, lists: { 'a password everybody tries': ['kelowna'], 'an address inside a network': ['camp'] } }); assert.deepStrictEqual([Nx('MinutesUntilTheVaultLocks', { most: 10 }), Nx('CharactersInANewPassword', { least: 20 }), Nx('BitsOfAStrongPassword', { least: 50 }), Nx('Nothing', { most: 3 }), Nx('Nothing')], [5, 32, 50, 3, 0]); assert.ok(weak('Kelowna2026!') && weak('Password123') && inside('a.camp') && inside('a.local') && !inside('a.example'));
+    use(set); const field = (line, ...names) => names.map(n => Wx(line, n)), t = true, f = false;
+    assert.deepStrictEqual(field('a field takes a user name', 'txtUserName', 'user_login', 'Email or phone', 'Benutzername', 'q Search'), [t, t, t, t, f]); assert.deepStrictEqual(field('a field takes no user name', 'Search', 'zipCode', 'address-line1', 'Email address', 'username'), [t, t, t, f, f], 'an email address is no address'); assert.deepStrictEqual(field('a field takes a sign-in code', 'verificationCode', 'one-time-code', 'otp', 'comment'), [t, t, t, f]);
+    assert.deepStrictEqual(field('a button leads to another way in', 'Continue with Google', 'Forgot password?', 'Sign in'), [t, t, f]); assert.deepStrictEqual(field('a button sends a sign-in', 'Sign in', 'Se connecter', 'Go', 'Google', 'Menu'), [t, t, t, f, f]); assert.deepStrictEqual(['User ID', 'login_username', 'user name of the owner'].map(h => Ix('a column holds the user name', h)), [t, t, f], 'a heading is that and nothing more'); assert.deepStrictEqual(Lx('no such line'), []);
+    assert.strictEqual(words.css(':host'), ':host{' + Object.entries(set.colors).map(([n, p]) => '--' + n + ':' + p[0]).join(';') + '}@media (prefers-color-scheme:dark){:host{' + Object.entries(set.colors).filter(([, p]) => p[1]).map(([n, p]) => '--' + n + ':' + p[1]).join(';') + '}}'); use({ colors: { ink: ['red;}*{display:none'], Blue: ['#fff'], bg: ['#fff', '#000'] } }); assert.strictEqual(words.css(), ':root{--bg:#fff}@media (prefers-color-scheme:dark){:root{--bg:#000}}', 'and nothing that is no color'); use(set);
+    // the script in a page has a copy of the reading, since it cannot ask for that file
+    const page = fs.readFileSync(path.join(EXT, 'content.js'), 'utf8').split('\n').filter(l => /^  const (flat|Wx) = /.test(l)).join('\n'), mine = new Function('kinds', 'patterns', page + '\nreturn Wx;')(words.says(), new Map()); for (const n of ['txtUserName', 'E-Mail-Adresse', 'coupon', 'Bestätigungscode']) for (const line of Object.keys(set.any)) assert.strictEqual(mine(line, n), Wx(line, n), line + ': ' + n);
+    // and a pattern is made of the words in the browser as Mench makes one of them
+    const theirs = { ...set.any, more: ['[please] sign/log in', 'pass*', '*code*', 'thank you ... for', 'c++ (x)'] }, { pattern } = require('./3901966.phrases'); use({ any: theirs, whole: theirs }); for (const [line, list] of Object.entries(theirs)) { assert.strictEqual(words.says()[line], pattern(list, 'any').source, line); for (const n of ['Log in', 'please sign in', 'passwort', 'Bestätigungscode', 'Thank you so much for', 'c++ (x)']) assert.strictEqual(Ix(line, n), pattern(list, 'whole').test(require('./3901966.phrases').flat(n)), line + ': ' + n); } use(set);
   });
   await test('Save to my context: the extension opens the site with what would be kept after the #, and sends nothing itself', async () => {
     const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), src = shared.slice(shared.indexOf('export function keepAddress'), shared.indexOf('export async function server'));

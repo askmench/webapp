@@ -28,7 +28,7 @@ const crypto = require('crypto'), fs = require('fs'), path = require('path'), zl
 const Sx = require('../say');
 const often = require('../often'), theKey = require('./3901691'), { ENTITY } = require('../ids');
 const words = require('./3901966'), terms = require('./7780728');
-const { canonical } = require('./7722709');
+const { canonical } = require('./7722709'), goes = require('./7722704.set'), colors = require('./7888518');      // goes: the numbers, words and colors the extension goes by
 
 const MAY = require('../numbers')({ name: 'CharactersInAName', browsers: 'BrowsersAMemberConnects', pages: 'WebPagesAddedAnHour', searches: 'SearchesAMinuteFromABrowser', refs: 'WebPagesAddedAtOnce',
   clock: ['SecondsABrowserClockMayBeOff', 1000] });
@@ -198,7 +198,7 @@ module.exports = function browserExt(d) {
     try {
       if (post && !/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { ok: false, error: Sx('SaySendJSON175d', "Send JSON") }); }
       const body = post ? await readJson(req, sub === 'vault' ? 4000000 : sub === 'snap' ? 200000 : sub === 'entities' ? 60000 : 20000) : {};
-      if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says(), ...(await policy()) });      // the version this site hands out, for anyone: an installed one older than it is told so; and what Mench calls the extension's texts
+      if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says(), set: await goes.of(q, site.id), ...(await policy()) });      // the version this site hands out, for anyone: an installed one older than it is told so; what Mench calls the extension's texts, and what it goes by
       if (sub === 'pair' || sub === 'browsers' || sub === 'forget') {                  // on the app's page, signed in on the site
         if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") });
         if (post && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return json(res, 403, { ok: false, error: Sx('SayConnectABrowserFromThisSite', "Connect a browser from this {site}") });
@@ -232,19 +232,19 @@ module.exports = function browserExt(d) {
   }
 
   // The extension as one zip, for the address it is downloaded from: the browser talks to the site it came from. With `store`, as the Chrome Web Store takes it. Its name, what
-  // it says of itself and every text of its windows go in as Mench has them that day
+  // it says of itself, every text of its windows and what it goes by go in as Mench has them that day
   const zips = new Map();
-  async function download(origin, store = false) {
-    const own = await says(), [app] = await mench.entities(q, { id: Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0 }, 'name');
+  async function download(origin, store = false, site = 0) {
+    const own = await says(), set = await goes.of(q, site), [app] = await mench.entities(q, { id: Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0 }, 'name');
     const manifest = JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8'));
     if (app && app.name) manifest.name = String(app.name).slice(0, 75);
     manifest.description = Sx('SayYourPasswordsWhereYouSignInLockedSoOnlyYouCa609k', "Your passwords where you sign in, locked so only you can open them. Any page snapped to see what {Mench} holds of it, or saved to it.").slice(0, 132);      // (as long as Chrome takes)
     manifest.short_name = manifest.action.default_title = Sx('SayMench', "{Mench}");
     if (store) manifest.name = manifest.short_name;      // (one that names Google's browser has to say so in Google's own words, with a credit line)
     manifest.commands.snap.description = Sx('SaySnapThisPageToMench0dzk', "Snap this page to {Mench}");
-    const given = { 'defaults.json': { server: origin }, 'words.json': own, 'manifest.json': manifest }, key = JSON.stringify([origin, store, own, manifest]);
+    const given = { 'defaults.json': { server: origin }, 'words.json': own, 'set.json': set, 'manifest.json': manifest }, key = JSON.stringify([origin, store, own, set, manifest]), wears = colors.rules(Object.entries(set.colors).map(([name, pair]) => ({ name, pair })));
     if (!zips.has(key)) {
-      const files = [...extensionFiles().filter(f => !given[f.name]), ...Object.entries(given).map(([name, value]) => ({ name, data: Buffer.from(JSON.stringify(value, null, 2) + '\n') }))];
+      const files = [...extensionFiles().filter(f => !given[f.name]).map(f => (f.name === 'ui.css' ? { ...f, data: Buffer.from(String(f.data).replace('/*{{colors}}*/', () => wears)) } : f)), ...Object.entries(given).map(([name, value]) => ({ name, data: Buffer.from(JSON.stringify(value, null, 2) + '\n') }))];
       if (zips.size > 20) zips.clear();
       zips.set(key, zip(files.map(f => ({ ...f, name: (store ? '' : ZIP_NAME + '/') + f.name }))));      // (the store takes the files themselves, and not a folder of them)
     }

@@ -43,10 +43,10 @@ body.lock { min-height: 100vh; display: grid; place-items: center; padding: 24px
 .picks { display: grid; gap: 8px; width: 100%; } .pickone { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; text-align: left; } .pickone:hover { background: var(--hover); } .pickone span { min-width: 0; display: grid; } .pickone b, .pickone small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pickone small { color: var(--muted); } .pickone small:empty { display: none; }
 
 @media print {
-  body.lock { display: block; background: #fff; color: #000; padding: 0; }
+  body.lock { display: block; background: white; color: black; padding: 0; }
   .card { display: none; }
   .sheet { display: block; max-width: 520px; margin: 40px auto; font: 15px/1.6 Georgia, serif; }
   .sheet h1 { font-size: 26px; margin: 0 0 4px; }
-  .sheet .code { font-size: 22px; border: 2px solid #000; margin: 22px 0; }
+  .sheet .code { font-size: 22px; border: 2px solid black; margin: 22px 0; }
   .sheet p { margin: 0 0 10px; }
 }
