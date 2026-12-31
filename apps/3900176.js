@@ -38,7 +38,7 @@ const spaces = require('../spaces');                      // which entities are 
 const sitekey = require('../sitekey');                    // the plain form of a phone number
 const { joined } = require('./3900242');                 // which of the things that are tied belong together
 const zones = require('../zones');                        // what day it is where a home stands
-const M = require('./3900164.pmsmodel');
+const M = require('./3900164.pmsmodel'), fromList = require('./3900164.named');
 const RT = require('./3900252.ratings'), SE = require('./3900252.sentiment'), ranges = require('./3904641');
 const { namesIn } = require('./7691979.checkout');        // what a listing's Cleaning Task Group names: its space, then whoever cleans it
 const { tokenize } = require('../engine/mench');         // which words of a text are references
@@ -227,16 +227,16 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const got = [...recs.keys()];
       for (const u of await mench.entities(q, { id: got }, 'id, handle')) { recs.get(N(u.id)).handle = u.handle; st.handles.set(N(u.id), u.handle); }
       // links without a value: an option it has, or another object it is tied to (a booking to its listing and guest, a unit to its multi-unit, a listing to its owners)
-      const bare = await mench.links(q, { entity_out: got, entity_creator: keep, entity_type: INCLUDE, value: mench.NONE, entity_in: mench.SOME, alone: true }, 'l.entity_in, l.entity_out', 'l.id');
-      const unknown = [...new Set(bare.map(l => N(l.entity_in)).filter(a => !opts.has(a) && !st.own.has(a) && !st.handles.has(a)))];
+      const from = new Map(), bare = await mench.links(q, { entity_out: got, entity_creator: keep, entity_type: INCLUDE, value: mench.NONE, entity_in: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator', 'l.id');
+      const unknown = [...new Set(bare.map(l => N(l.entity_in)).filter(a => !opts.has(a) && !E.lists.fieldOf(a) && !st.own.has(a) && !st.handles.has(a)))];
       for (const s of slices(unknown, 5000)) for (const u of await mench.entities(q, { id: s }, 'id, handle')) st.handles.set(N(u.id), u.handle);
       for (const l of bare) {
-        const a = N(l.entity_in), o = recs.get(N(l.entity_out)), opt = opts.get(a);
-        if (opt) { if (spec.choices.includes(opt.choice) && opt.name) { const list = o.o[opt.choice] || (o.o[opt.choice] = []); if (!list.includes(opt.name)) list.push(opt.name); } }
+        const a = N(l.entity_in), o = recs.get(N(l.entity_out)), opt = opts.get(a), key = fieldIds.get(E.lists.fieldOf(a));
+        if (key) { const at = o.id + ':' + key, by = N(l.creator), had = from.get(at); if (had === by && o.f[key]) o.f[key] += ', ' + E.lists.word(a); else if (had !== o.by || by === o.by) { o.f[key] = E.lists.word(a); from.set(at, by); } }      // one of a list, by its letters (CAD): said as a value is
+        else if (opt) { if (spec.choices.includes(opt.choice) && opt.name) { const list = o.o[opt.choice] || (o.o[opt.choice] = []); if (!list.includes(opt.name)) list.push(opt.name); } }
         else if (OPAQUE.test(st.handles.get(a) || '') && !o.rel.includes(a)) o.rel.push(a);
       }
       // values: the newest of each field, and what the connection that placed it wrote over another's (a PMS over a pricing tool)
-      const from = new Map();
       if (fieldIds.size) for (const l of await mench.links(q, { entity_out: got, entity_in: [...fieldIds.keys()], entity_creator: keep, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id DESC')) {
         const o = recs.get(N(l.entity_out)), key = fieldIds.get(N(l.entity_in)), by = N(l.creator);
         if (!o || !key || l.value === null || l.value === '') continue;
@@ -427,7 +427,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // The newest value of some fields the store does not keep, of these objects alone: Map(id → { field: value })
   async function fieldsOf(st, ids, keys) {
     const E = await engine.ids(), at = new Map(keys.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), out = new Map(ids.map(id => [id, {}])); if (!ids.length || !at.size) return out;
-    for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: [...at.keys()], entity_out: ids, entity_creator: st.keepers, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC')) { const f = out.get(N(l.entity_out)), k = at.get(N(l.entity_in)); if (!(k in f)) f[k] = String(l.value || ''); }
+    for (const l of await fromList.said(q, E.lists, [...at.keys()], { entity_out: ids, entity_creator: st.keepers })) { const f = out.get(l.obj), k = at.get(l.field); if (!(k in f)) f[k] = String(l.value || ''); }
     return out;
   }
   async function checkouts(me, { from, to, wait = 60000, also = [], now = false } = {}) {
@@ -550,8 +550,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const E = await engine.ids(), f = {}, opts = {}, from = new Map();
     const fieldIds = new Map(fields.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), choiceIds = new Map(choices.map(k => [N(E.choice.get(k)), k]).filter(x => x[0]));
     for (const id of entities) if (N(id)) fieldIds.set(N(id), '@' + N(id));      // a field named by its own entity (a custom field): its value is kept under @<id>
-    if (fieldIds.size) for (const l of await mench.links(q, { entity_out: o.id, entity_in: [...fieldIds.keys()], entity_creator: st.keepers, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_creator AS creator, l.value', 'l.id DESC')) {
-      const key = fieldIds.get(N(l.entity_in)), by = N(l.creator), had = from.get(key);
+    if (fieldIds.size) for (const l of await fromList.said(q, E.lists, [...fieldIds.keys()], { entity_out: o.id, entity_creator: st.keepers })) {
+      const key = fieldIds.get(l.field), by = l.creator, had = from.get(key);
       if (!key || l.value === null || l.value === '' || (had !== undefined && (had === o.by || by !== o.by))) continue;
       f[key] = String(l.value); from.set(key, by);
     }
@@ -961,6 +961,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       if (!key || vals.has(key) || !l.value) continue;
       vals.set(key, String(l.value));
     }
+    for (const l of await fromList.said(q, E.lists, [...E.lists.fields.keys()], { entity_out: o.id, entity_creator: st.keepers })) { const key = byId.get(l.field); if (l.of && key && !vals.has(key)) vals.set(key, l.of.map(E.lists.name).join(', ')); }      // one of a list, by what it is called
     const names = await peopleById([...vals.keys()].map(k => E.field.get(k))), order = M.keysOf(o.kind);
     return [...vals].sort((a, b) => ((order.indexOf(a[0]) + 1) || 999) - ((order.indexOf(b[0]) + 1) || 999))
       .map(([key, value]) => { const u = names.get(N(E.field.get(key))) || {}, spec = M.fieldOf.get(key) || {}; return { key, name: u.name || spec.name || key, type: spec.type || 'text', value }; });

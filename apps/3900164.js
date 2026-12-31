@@ -156,7 +156,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
   const runs = new Map();                                    // connection id → its preview or its import as far as it has come. A preview is in memory only: it writes nothing
   const starts = often(Infinity, { now });                   // imports started an hour by one member
-  const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved }), places = require('./3900164.places');
+  const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved }), places = require('./3900164.places'), fromList = require('./3900164.named');
   const doing = require('./3900164.doing')({ q, write: work => write(work), kinds: async () => (await engine.ids()).kind, now, log });      // how each connection is doing, as Mench holds it
   const sayValue = require('./3900164.pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
   // The member's earlier connections to the same account as this one, removed since: found by the account's blind index, which stays on a removed connection.
@@ -1892,8 +1892,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const at = await ids(), out = new Map(); if (!me || !at.pmsconnections) return out;
     const all = await pmss(at), conns = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool), E = await engine.ids(); if (!conns.length || !E.ready) return out;
     const of = new Map(Object.keys(TOLD).map(k => [N(E.field.get(k)), TOLD[k]]).filter(x => x[0])), by = new Map(conns.map(c => [c.id, c])), seen = new Map();
-    for (const l of await mench.links(q, { entity_creator: [...by.keys()], entity_in: [...of.keys()], entity_type: INCLUDE, entity_out: mench.SOME, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id')) {
-      const key = N(l.entity_out) + ' ' + N(l.creator), x = seen.get(key) || seen.set(key, { obj: N(l.entity_out), conn: by.get(N(l.creator)) }).get(key), k = of.get(N(l.entity_in));
+    for (const l of (await fromList.said(q, E.lists, [...of.keys()], { entity_creator: [...by.keys()], entity_out: mench.SOME })).filter(l => l.value !== null).reverse()) {
+      const key = l.obj + ' ' + l.creator, x = seen.get(key) || seen.set(key, { obj: l.obj, conn: by.get(l.creator) }).get(key), k = of.get(l.field);
       x[k] = ['base', 'min', 'max', 'recommended'].includes(k) ? N(l.value) || null : k === 'sync' ? l.value === shown(true) : String(l.value);
     }
     for (const { obj, conn, ...x } of seen.values()) if (!out.has(obj) || (x.sync && !out.get(obj).sync)) out.set(obj, { conn: conn.handle, app: conn.pms.name, mine: conn.creator === me.id, ...x });
@@ -2415,6 +2415,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     log('[pms] member ' + me.id + ' switched live updates on for connection ' + conn.id + ': @' + conn.pms.handle + ' calls for ' + hk.events.length + ' kinds of change');
     return { ok: true, connection: conn.handle, live: true };
   }
+  // What a connection brought in before Mench held what it names has its place from the next start of the server on: a currency or a language that stands as a word (apps/3900164.named.js), and
+  // whoever lives in a city or a country Mench holds by now (apps/3900164.places.js). A few hundred at a time with a rest between, since every app that shows these things reads them again
+  async function settled$() {
+    const at = await ids(), E = await engine.ids(); if (!at.pmsconnections || !E.ready) return 0;
+    const field = k => N(E.field.get(k)) || 0, how = { write: work => together(pool, work), add: require('./3900164.pmsimport').addMany, rest: () => new Promise(done => { setTimeout(done, 1000 / quick).unref(); }) }, s = await fromList.sweep({ q, lists: E.lists, ...how }); let laid = 0;
+    if (s.placed) log('[pms] ' + s.placed + ' currencies and languages that stood as a word were placed under what they name: ' + s.interactions + ' interactions' + (s.left.size ? '. ' + [...s.left.values()].reduce((n, x) => n + x, 0) + ' name nothing Mench holds, in ' + s.left.size + ' words: ' + [...s.left.keys()].slice(0, 12).map(w => w.slice(0, 20)).join(', ') : ''));
+    for (const [id, people] of await places.unlaid(q, Object.keys(M.KINDS).filter(k => M.KINDS[k].people).map(k => N(E.kind.get(k))).filter(Boolean), field('Country'))) { const conn = await connById(at, id); if (conn) laid += await places.lay(q, { site: conn.site, by: id, kin: await kinOf({ id: conn.creator }, at, conn), field, ...how }, people); }
+    if (laid) log('[pms] whoever lives in a place Mench holds was laid in it: ' + laid + ' interactions');
+    return s.interactions + laid;
+  }
   // The calls a connection was switched on for, when the site has come to follow more of them since: the subscription it has at
   // its PMS is given the ones asked for now, by itself, once.
   // Kept beside its key (`ev`), so they are not asked for again. And one the PMS holds no more (it may end one whose calls it could not
@@ -2537,7 +2547,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       let differs = '', ofList = false;                      // ofList: a value only the list's copy shows, which can lag behind what the listing holds
       if (!h) differs = 'new';
       else {
-        for (const [key, f] of fid) { const text = sayValue((rec.fields || {})[key]); if (text !== '' ? !mine(f).includes(text) : mine(f).length > 0) { differs = key; break; } }
+        for (const [key, f] of fid) { const text = sayValue((rec.fields || {})[key]), its = mine(f), chosen = E.lists.at(f, text); if (text !== '' ? !its.includes(text) && !(chosen && chosen.length === its.length && chosen.every(id => its.includes('@' + id))) : its.length > 0) { differs = key; break; } }
         if (!differs && marks.size) {
           // a room of a multi-unit shows its multi-unit's values among its own: one of those is no change of its own
           const up = ((rec.links || {}).Listings || []).find(Boolean), parent = up ? held.get(String(up)) : null, doc = new Map((rec.custom || []).map(x => [String(x.id), sayValue(x.value)]));
@@ -2885,7 +2895,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // What this site says of itself to whoever signs its members in: the document at the address that is its client ID there (apps/5707023.signin.js)
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, around, linked, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born),
-    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
+    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

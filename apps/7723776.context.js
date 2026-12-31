@@ -97,12 +97,13 @@ const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].fil
      isFile(ids)                which of these entities are photos, videos and files: an intent shows them, and they have no context
      values(rows, them, me)     of these links, those whose value everybody of `them` may read, as they read
      imported(handle)           did a connection bring this entity in? titles(rows, me): what those are called, for one who reads the connection
+     chosen(id)                 what such a one stands under that a field of its chooses from a list (its currency), as the link that says it in words would be: [{ id, type, entity_in: the field, entity_out, creator, value, handle, name }]
      seen(alias, reader)        in SQL, whether an entity may be seen at all (a photo of a closed intent)
      hidden(me)                 the members this one muted or blocked
      plans(space, { me, tells }) what a project says of itself as a whole, of the intents `tells` gives back: [{ field, value, ids }]
      aside()                    the values of the other lines that bring nothing: that an update of the site changed an entity (apps/6287.updates.js)
      quiet(), says              what an answer says of itself: those entities, and the values of the line that names who asked (apps/7723776.conversation.js, own) */
-module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, titles = async () => {}, seen: MAY_SEE = () => 'TRUE',
+module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, titles = async () => {}, chosen = async () => [], seen: MAY_SEE = () => 'TRUE',
   hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], says = new Set(), aside = () => [], log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
   // What Mench says of context, read from memory: { about, kept: the types of link, ends: [[a list, its steps, does a value count]], rooms, depths: how far, as Mench names the choices }
   const known = () => made('what Mench says of context', async () => {
@@ -216,7 +217,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   async function fieldsOf(u, { me, them, want }) {
     const brought = imported(u.handle), open = brought && them.open ? [] : (await facts.told(q, u.id).catch(() => [])).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.value) })).slice(0, MOST.fields); if (them.open) return open;      // where it is, and what anybody may read of it. Of a home, that it lies in a city is for those who read its connection
     const rows = await q(`SELECT l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.value, l.entity_creator AS creator, f.handle, coalesce(nullif(f.name, ''), f.handle) AS name FROM (SELECT * FROM mench.active_links WHERE entity_out = $1 AND entity_type = $2 AND intent_in IS NULL AND intent_out IS NULL AND coalesce(value, '') <> '' OFFSET 0) l JOIN mench.active_entities f ON f.id = l.entity_in
-      WHERE NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.entity_out = l.entity_in AND t.entity_in = ANY($3::bigint[]) AND t.entity_type = $2 AND t.intent_in IS NULL AND t.intent_out IS NULL) ORDER BY l.id LIMIT 500`, [u.id, INCLUDE, CONTACT]);
+      WHERE NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.entity_out = l.entity_in AND t.entity_in = ANY($3::bigint[]) AND t.entity_type = $2 AND t.intent_in IS NULL AND t.intent_out IS NULL) ORDER BY l.id LIMIT 500`, [u.id, INCLUDE, CONTACT]); if (brought) rows.push(...await chosen(u.id).catch(() => []));
     const listed = new Set((await facts.fields(q)).map(f => f.id)), out = [...open], had = new Set(), told = rows.length ? await values(rows, them, me) : [], names = told.some(r => /@\d/.test(r.value)) ? await pub.lookup(q, told.map(r => r.value), []) : null, said = v => (names ? pub.named(v, names) : v);      // (what a value names by its number is told by its handle)
     for (const r of told.filter(x => !listed.has(N(x.entity_in))).map(x => ({ ...x, value: said(x.value) })).map((x, i) => ({ ...x, i, score: near(want, x.name, x.value) })).sort((a, b) => b.score - a.score || a.i - b.i)) {
       const value = oneLine(r.value, r.score ? MOST.matched : MOST.value), key = r.name + ' ' + value; if (!value || had.has(key)) continue;      // (two connections that keep one listing say the same of it)

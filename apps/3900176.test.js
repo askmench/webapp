@@ -1,7 +1,7 @@
 // The store of what connections brought in reads its small part first (apps/3900176.js, FIRST). A stand-in Mench that
 // takes its time: the people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000
 // and 600 objects).
-const assert = require('assert'), spaces = require('../spaces'), { fits, writes } = require('../tools/standin');
+const assert = require('assert'), spaces = require('../spaces'), fromList = require('./3900164.named'), { fits, writes } = require('../tools/standin');
 spaces.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
 // what Mench says where a booking stands, how a listing is built and what a booking site means by its words (apps/3900264.bookings.js, theirwords.js)
 require('./3900264.bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', 'checked in': 'in', 'checked out': 'over', completed: 'over', canceled: 'off', cancelled: 'off', declined: 'off', expired: 'off' }, built: { 'multi-unit': 'multi', 'sub-unit': 'sub' } });
@@ -14,7 +14,7 @@ function make() {
     if (/max\(id\)/.test(sql)) return [{ id: 100 }];
     return [];
   };
-  const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries(KIND)), field: new Map(), choice: new Map() }) };
+  const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries(KIND)), field: new Map(), choice: new Map(), lists: await fromList.read(q, []) }) };
   const p = require('./3900176')({ q, pool: null, engine, readable: async () => [{ id: 11, handle: 'Conn', name: 'Conn' }], Say: class extends Error {}, Refuse: class extends Error {}, log: m => read.push(String(m).replace(/^\[portfolio\] (\w+) read.*$/, '$1')) });
   return { p, read, asked };
 }
@@ -61,7 +61,9 @@ function make() {
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
-    const put = (kind, id, pms, fields, under = [], by = 11) => { link(KIND[kind], id, { num: id, value: pms + '\nprint', creator: by }); for (const [k, v] of Object.entries(fields)) link(F[k], id, { value: String(v), creator: by }); for (const u of under) link(u, id, { creator: by }); };
+    // a currency is one of a list Mench holds (3900164.named.js): what is paid in Canadian dollars stands under them, and a word nobody placed yet is read as well
+    const COINS = { 451: ['CanadianDollars', 'Canadian Dollars', 'CAD'], 452: ['USDollars', 'US Dollars', 'USD'] }, coins = fromList.read(async () => Object.entries(COINS).map(([id, [handle, name, value]]) => ({ list: 450, id, handle, name, value, born: handle })), [{ id: F.Currency, key: 'Currency', many: false, list: 450 }]);
+    const put = (kind, id, pms, fields, under = [], by = 11) => { link(KIND[kind], id, { num: id, value: pms + '\nprint', creator: by }); for (const [k, v] of Object.entries(fields)) if (v === 'CAD') link(451, id, { creator: by }); else link(F[k], id, { value: String(v), creator: by }); for (const u of under) link(u, id, { creator: by }); };
     const q = async (sql, args) => {
       const inc = (list, x) => [].concat(list).map(Number).includes(x);
       if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['customfieldcleaningtaskgroup', 340], ['reviewcategories', 336]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
@@ -83,7 +85,7 @@ function make() {
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => l.value !== null && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).reverse();
       if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
       if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));
-      if (/l\.entity_creator AS creator, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => l.value !== null && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
+      if (/l\.entity_creator AS creator, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => (l.value !== null || COINS[l.entity_in]) && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
       return [];
     };
     // two listings of one home, each blocked while the other is booked; a house of two rooms; one that is turned off; and one of a connection somebody else runs
@@ -99,7 +101,7 @@ function make() {
     link(101, 102, { value: '@' + SAME, creator: 1 }); link(105, 101, { value: '@' + SAME, creator: 66 }); link(101, 102, { value: '@' + PRICE }); link(101, 102, { value: '@' + PRICE, creator: 12 });
     link(102, 101, { value: '@' + CALENDAR }); link(101, 102, { value: '@' + CALENDAR }); link(103, 104, { value: '@' + CALENDAR }); link(106, 105, { value: '@' + CALENDAR, creator: 1 }); link(101, 105, { value: 'the same', creator: 1 });
     more({ put, link, links });
-    const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries({ ...KIND, GuestReviews: 6, ListingCustomFields: 342 })), field: new Map(Object.entries({ ...F, ReviewRating: 331, ReviewedAt: 332, ReviewPublishedAt: 333, RatingCleanliness: 334, RatingValue: 335 })), choice: new Map(Object.entries(C)) }) };
+    const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries({ ...KIND, GuestReviews: 6, ListingCustomFields: 342 })), field: new Map(Object.entries({ ...F, ReviewRating: 331, ReviewedAt: 332, ReviewPublishedAt: 333, RatingCleanliness: 334, RatingValue: 335 })), choice: new Map(Object.entries(C)), lists: await coins }) };
     const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: writes(sql, args, c => { wrote.push(c); return 9000 + wrote.length; }) || await q(sql, args || []) }), release() {} }) };
     return require('./3900176')({ q, pool, engine, cleaned, tasks, mates: async (m, near) => (near.has(50) ? team : []).map(({ by, ...x }) => x), readable: async m => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50], app: { name: 'Guesty' }, kin: [12] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }].filter(c => m.id !== 66 || c.id === 13), Say: class extends Error {}, Refuse: class extends Error {} });
   }

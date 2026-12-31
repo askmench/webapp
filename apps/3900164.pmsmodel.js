@@ -11,6 +11,8 @@
 //                city and a guest's city are the same @PMSCity
 //   a choice     a field whose answers are entities (a status, a channel, a tag, an amenity): the object is placed under
 //                the option. Options a PMS brings that Mench does not hold yet are written as they are met
+//   one of a list   a choice of all that stands on a list of Mench (a currency, a language), which its type names. Here it is a field like
+//                the others: an app says it in a word, and the object is placed under what the word names (apps/3900164.named.js)
 //   an object    an entity with a random handle and its kind's name, cover and description: what it is called, who it is
 //                and every detail are private values, so a list of Mench says that a guest exists and nothing about them
 'use strict';
@@ -153,28 +155,29 @@ const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompany
   'PMSLines PMSAssistant PMSSendMessage PMSCall PMSNewThread PMSActions PMSCallsWaiting').split(' ');
 
 /* Which fields a profile asks, in which order, and the type of data each takes, are Mench's to say: read here (look), and again when an interaction changes one of them. A field is
-   what stands under a profile and under a type of data; one under Single or Multiple Choice is a choice. Its key is the handle it was born with, without PMS. A field taken out of a profile
-   is written no more; it is still known, by every profile it ever stood in, so that what was written of it stays as private as it was (server.js, privateFields) */
+   what stands under a profile and under a type of data; one under Single or Multiple Choice is a choice, and where that link says which list it chooses from ("@8453201") a field of that list. Its key is the handle
+   it was born with, without PMS. A field taken out of a profile is written no more; it is still known, by every profile it ever stood in, so that what was written of it stays as private as it was (server.js, privateFields) */
 const fieldOf = new Map(), choiceOf = new Map(), profileOf = new Map(), byBirth = new Map(), PROFILES = [...new Set(Object.values(KINDS).flatMap(k => k.profiles || []))];
 const keyOf = handle => handle.replace(/^PMS(?=[A-Z])/, ''), isChoice = type => type === 'one' || type === 'many';
-// { profiles: { a profile: [its fields] }, types: { every field: its type } }, all by the handles they were born with
-function take({ profiles, types }) {
+// { profiles: { a profile: [its fields] }, types: { every field: its type }, lists: { a field that chooses from a list: the list, by its number } }, all by the handles they were born with
+function take({ profiles, types, lists = {} }) {
   const lacks = PROFILES.filter(p => !(profiles[p] || []).length); if (lacks.length) throw new Error('Mench lists no fields under @' + lacks.join(', @'));
   fieldOf.clear(); choiceOf.clear(); profileOf.clear(); byBirth.clear();
-  for (const [handle, type] of Object.entries(types)) { const key = keyOf(handle); if (isChoice(type)) choiceOf.set(key, { key, handle, many: type === 'many', prefix: (NEW[key] || [key])[0], about: (NEW[key] || [])[1] || (() => '') }); else fieldOf.set(key, { key, handle, type }); }
+  for (const [handle, type] of Object.entries(types)) { const key = keyOf(handle), list = isChoice(type) ? Number(lists[handle]) || 0 : 0; if (list) fieldOf.set(key, { key, handle, type: 'text', list, many: type === 'many' }); else if (isChoice(type)) choiceOf.set(key, { key, handle, many: type === 'many', prefix: (NEW[key] || [key])[0], about: (NEW[key] || [])[1] || (() => '') }); else fieldOf.set(key, { key, handle, type }); }
   for (const h of Object.keys(types)) byBirth.set(h.toLowerCase(), keyOf(h));
   for (const p of PROFILES) profileOf.set(p, { handle: p, fields: profiles[p].map(keyOf) });
 }
 /** @param {Mench.Query} q */
 async function ask(q) {
-  const at = await born.idsOf(q, PROFILES), named = new Map(PROFILES.filter(p => at[p.toLowerCase()]).map(p => [Number(at[p.toLowerCase()]), p])), typed = new Map(Object.entries(TYPE).map(([k, id]) => [Number(id), k])), profiles = {}, types = {};
+  const at = await born.idsOf(q, PROFILES), named = new Map(PROFILES.filter(p => at[p.toLowerCase()]).map(p => [Number(at[p.toLowerCase()]), p])), typed = new Map(Object.entries(TYPE).map(([k, id]) => [Number(id), k])), profiles = {}, types = {}, lists = {};
+  const typeOf = r => { if (types[r.born]) return; types[r.born] = typed.get(Number(r.type)); const m = /^@(\d+)$/.exec(String(r.list || '').trim()); if (m) lists[r.born] = Number(m[1]); };
   // (an entity is born by the interaction whose number it has: its first line is the handle it was born with, as it was written)
-  const OF = (from, now) => `SELECT l.entity_in AS at, l.entity_out AS id, substr(split_part(b.value, E'\n', 1), 2) AS born, t.entity_in AS type, ${now} AS now FROM ${from} l JOIN mench.interactions b ON b.id = l.entity_out
+  const OF = (from, now) => `SELECT l.entity_in AS at, l.entity_out AS id, substr(split_part(b.value, E'\n', 1), 2) AS born, t.entity_in AS type, t.value AS list, ${now} AS now FROM ${from} l JOIN mench.interactions b ON b.id = l.entity_out
     JOIN mench.active_links t ON t.entity_out = l.entity_out AND t.entity_in = ANY($2::bigint[]) AND t.entity_type = ${ID.INCLUDE} AND t.intent_in IS NULL AND t.intent_out IS NULL WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = ${ID.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL`;
   const args = [[...named.keys()], [...typed.keys()]];
-  for (const r of await q(OF('mench.active_links', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); if (!types[r.born]) types[r.born] = typed.get(Number(r.type)); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
-  for (const r of await q(OF('mench.interactions', false) + ' ORDER BY l.id', args)) if (!types[r.born]) types[r.born] = typed.get(Number(r.type));
-  return { profiles, types };
+  for (const r of await q(OF('mench.active_links', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); typeOf(r); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
+  for (const r of await q(OF('mench.interactions', false) + ' ORDER BY l.id', args)) typeOf(r);
+  return { profiles, types, lists };
 }
 /** the key of the field born with this handle, in any case */
 const keyBorn = born => byBirth.get(String(born || '').toLowerCase());
