@@ -83,6 +83,17 @@ test('one that says what it is about is dropped by that, and by what its questio
   const but = { of: [42], not: [5] }; await w.made(but, 'but'); w.news = [5]; w.n = 6; assert.strictEqual(await w.made(but, 'but'), 4, 'what it says it does not follow'); w.news = [700]; assert.strictEqual(await w.made(but, 'but'), 6);
   const f = { of: v => [v * 1000] }; w.n = 7; assert.strictEqual(await w.made(f, 'by what was made'), 7); w.n = 8; w.news = [7000]; assert.strictEqual(await w.made(f, 'by what was made'), 8);
 });
+test('who wrote something drops what is about them, and not what merely names them in an answer', async () => {
+  const w = liked(), how = { of: [42] }; await w.made(how); w.n = 2; w.kept.touched([999], [5, 700, 1]); assert.strictEqual(await w.made(how), 1, 'whoever stands in a question or an answer wrote something else'); w.kept.touched([999], [42]); assert.strictEqual(await w.made(how), 2);
+});
+test('what is written while something is being made drops it only where it has to do with it', async () => {
+  const w = liked(), during = async (names, wrote, how) => { w.kept.forget('likes'); const p = w.made(how); await new Promise(r => setImmediate(r)); w.kept.touched(names, wrote); await p; const n = w.asked; await w.made(how); return w.asked - n; };
+  assert.deepStrictEqual([await during([999], [998], { of: [42] }), await during([700], [], { of: [42] }), await during([999], [42], { of: [42] }), await during([999], []), await during(null, [], { of: [42] })], [0, 1, 1, 1, 1]);
+});
+test('after a merge all is read afresh, and what takes long is handed out as it was until it is made anew, which rests as ever', async () => {
+  const w = liked(), slow = { behind: true }; w.slow = 300; await w.made(slow, 'heavy'); w.slow = 0; await w.made({ of: [42] }); const n = w.asked; w.n = 2; for (let i = 0; i < 5; i++) { w.kept.forget(); assert.strictEqual(await w.made(slow, 'heavy'), 1); await w.rest(); } assert.strictEqual(w.asked, n, 'it did not rest'); assert.strictEqual(await w.made({ of: [42] }), 2);
+  w.t += 6000; await w.made(slow, 'heavy'); await w.rest(); assert.strictEqual(await w.made(slow, 'heavy'), 2);
+});
 test('whoever comes after something was written waits for what is read after it, and not for what was begun before', async () => {
   const w = liked(), first = w.made(); await new Promise(r => setImmediate(r)); w.n = 2; w.news = [5]; assert.deepStrictEqual(await Promise.all([first, w.made(), w.made()]), [1, 2, 2]); assert.strictEqual(w.asked, 2); assert.strictEqual(await w.made(), 2); assert.strictEqual(w.asked, 2);
 });

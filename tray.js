@@ -64,8 +64,8 @@ module.exports = {
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
-    // no GIFs of GIPHY in the window New any more
-    ['NewNoteAdd', 'NewNoteGIF'],
+    // what is kept follows every interaction (memory.js), so nothing asks after how long it is read again
+    ['IntentLimits', 'MinutesPointsAreKept'], ['GenieLimits', 'SecondsTheLawIsKept'],
     // Duplicate Contacts has nothing left to show, and is no app any more. It stays the app that what was done in it was done through
     ...['apps', 'AppsSetUp', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation', 'MayMergeEntities', 'CountDuplicates'].map(list => [list, 'DuplicateContacts']), ['NumbersOfHowMany', 'CountDuplicates'], ['Menus', 'DuplicateContactsMenus'],
     ...['DuplicatesOnAPage', 'DuplicatesMergedAtOnce', 'DuplicatesLeftForLater'].map(number => ['IntentLimits', number])],
@@ -82,6 +82,20 @@ module.exports = {
     // Tasks and its calendar are as wide as the window (page/shell.js)
     { handle: 'WidthOfAWidePage', was: 'The same for Tasks and Messages, which have a menu of their own, and for a month of the Calendar.', now: 'The same for {Messages}, which has a menu of its own beside its list.' },
     { intent: 'KeepEveryPageInOneColumn', by: '', was: '- A list with a menu of its own, and a month, are as wide as @WidthOfAWidePage says. A home page and what has a column for each day or each field have all that the menu leaves. A sheet has the whole window.', now: '- A list with a menu of its own is as wide as @WidthOfAWidePage says. A home page, {Tasks}, whose lines have columns, a month, and what has a column for each day or each field have all that the menu leaves. A sheet has the whole window.\n- An app with two tabs has them on the line of its name, at the right end of it, and what begins something new stands right beside the name.' },,
+    // what is kept in memory follows every interaction (memory.js)
+    { intent: 'KeepInMemoryWhatEveryPageAsksFor', by: '', was: "Keep in memory what every page asks for, and ask the database for the rest each time",
+      now: "Keep in memory what is asked for often, and say what it follows, so that it changes the moment {Mench} does" },
+    { intent: 'KeepInMemoryWhatEveryPageAsksFor', by: '', was: "Whenever a page needs a name, a list or anything else that is the same for every reader.",
+      now: "Whenever a page needs a name, a list, a count or anything else that is asked for again and again." },
+    { intent: 'KeepInMemoryWhatEveryPageAsksFor', by: '', was: "Never keep an intent, a link with an intent in it, a count of either, or who may read what: those are asked of the database each time (`q`). While one page is put together, the same question is asked of the database once.",
+      now: "What is made of {intents} is kept the same way, and says what it is about: `made('what it is', async () => …, { of: [numbers] })`. It is made again once {an interaction} is written by one of these, names one of these or one its questions asked for or were answered with, or is about {an intent} one of these wrote. `behind: true` hands out what takes long as it was while it is made anew, and `lasts` says how old it may get where the clock itself changes it, such as what was paid in the last day. The head of `memory.js` says all of it.\nNever read a copy again by the clock alone. An {intent} itself, and who may read what, are asked of the database each time (`q`). While one page is put together, the same question is asked of the database once." },
+    { intent: 'ReadMenchFromMemory', by: '', was: "Read from memory what the site uses all the time, and refresh it every five minutes, so no page waits for it",
+      now: "Read from memory what the site uses all the time, and refresh it the moment {Mench} changes, so no page waits and none shows what was" },
+    { intent: 'ReadMenchFromMemory', by: '', was: "Names, menus, texts, skills, sites and models are read from Mench once and kept in memory. They are read again in the background every five minutes, and at once when one of them is changed on the site. No page asks the database for them, and nobody waits for a reading but the first.",
+      now: "Names, menus, texts, skills, sites, models, {conversations} and counts are read from {Mench} once and kept in memory. Whatever is written is told to that memory before anything kept is handed out, and what it touches is read again: at once for whoever wrote it, within a second for everybody else. What takes long to put together is shown as it was while it is made anew, so nobody waits for a reading but the first. Should anything ever not have been told, all of it is read again behind whoever asks once it is five minutes old." },
+    { intent: 'ReadMenchFromMemory', by: '', was: "(and not constantly read from the database to slow the codebase down).\"",
+      now: "(and not constantly read from the database to slow the codebase down).\"\nShervin, 31 December 2026: \"If a certain logic is used frequently, it needs to be cached locally but still synchronized with the {Mench} interactions\"" },
+    { intent: 'KnowWhoMayChangeWhat', was: 'and lose its rights within a minute of its being taken back.', now: 'and lose its rights the moment it is taken back.' },
     // what two teammates write is read by whoever runs their space
     { intent: 'PrivacyWhoElseSeesIt', was: 'The people or the project you choose, for the rest.', now: 'The people or the {space} you choose, for the rest.\n- When you write to one person you share {a space} with, whoever runs that {space} can read it too. The box you write in says so before you send.' },
     { intent: 'AnswerEveryoneFromOneInbox', was: '- What you write in a conversation is read only by whoever is in it.', now: '- What you write in {a conversation} is read by whoever is in it. What you write to one person you share {a space} with is read by whoever runs that {space} too: the line over the box says who.' },
@@ -90,7 +104,6 @@ module.exports = {
     { intent: 'ShareAnIntentAnywhere', was: "A limited intent shows only the name of its site.", now: "A limited {intent} shows only the name of its site.\nEvery site that runs on this {Mench} shows it, and each tells search engines which address is its own: the one at the site it was written on." },
     // two more things that are kept: which emails and texts went out (apps/7817864.reach.js, wentOut), and the day a key was last used (apps/3901682.keys.js). The owner read both lines before they were
     { intent: 'PrivacyWhatWeKeep', was: 'All of this is kept as a list of', now: '- Emails and texts we send you: which one it was and when it went. Not what it said.\n- Keys you make for other apps: the day each was last used.\nAll of this is kept as a list of' },
-    { handle: 'GIPHY', was: 'A library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New window there, and what a member picks is shown in the intent. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.', now: 'A library of GIFs: moving pictures of a few seconds, each with an address of its own.' },
     { handle: 'SeePrivateReply', was: 'to let them read and manage it, whatever its limits.', now: 'to let them read it, change its words and manage it, whatever its limits.' },
     { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '@DuplicateContacts the contacts that share an email, a phone or a name\n', now: '' },
     { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '#DuplicateContactsListDuplicateContacts\n#DuplicateContactsMergeContacts\n#DuplicateContactsKeepContactsApart\n\n', now: '' },

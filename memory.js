@@ -20,7 +20,8 @@
                                    whether an interaction changes what it says cannot be told from the question. What says how it follows, with any of these, is such a
                                    thing, and nothing it asks is kept beside it:
                                    `of`: what it is about, as numbers of entities and intents, or f(what was made) that gives them (null: anything). Then only an interaction that one of these wrote,
-                                   that names one of these or is about an intent one of them wrote drops it, and one that touches what its questions asked for by number or were answered with
+                                   that names one of these or is about an intent one of them wrote drops it, and one that names what its questions asked for by number or were answered with (who wrote
+                                   that does not matter: the owner's own number is in many an answer)
                                    `not`: what its questions ask for by number, and whose every doing it does not follow: a connection, which writes all that it brings in
                                    `behind`: what takes long to make is handed out as it was while it is made anew, which is begun no sooner than twenty times as long after the last as that one took
                                    `lasts`: what the clock itself changes (what was paid in the last day, a snooze that ends) is made again once it is this old, in milliseconds, or f(what was made)
@@ -114,6 +115,9 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
       if (all.size >= MOST) for (const [k, h] of [...all].sort((a, b) => a[1].used - b[1].used).slice(0, MOST / 4)) goes(all, k, h); }
   }
 
+  const meet = (a, b) => { const [few, many] = a.size < b.size ? [a, b] : [b, a]; for (const x of few) if (many.has(x)) return true; return false; };
+  // Does something that was written drop it? [what the new interactions name, who wrote them and the intents they are about], null: more than can be told
+  const drops = (m, told$) => !told$ || !m.near || meet(m.near, told$[0]) || meet(m.whose, told$[0]) || meet(m.whose, told$[1]);
   // Nothing it was made of says something else now. (What is made of something that is handed out as it was goes on with that, and has it made anew)
   const past = m => m.ends !== null && (!m.ends || now() - m.at > m.ends);      // (`lasts`: its time is over, or it is not kept at all)
   function whole(m) {
@@ -126,11 +130,11 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
     await told(); const { of = null, not = null, behind = false, lasts = null, seen: eyes = null } = how || {};
     const outer = reading.getStore(), t = now(), give = m => { if (outer && !outer.from.has(m)) outer.from.set(m, m.rev); return m.value; };      // what this was made of, what is made of this is made of too
     let m = things.get(key); if (things.size >= MOST || t - tidied > IDLE / 6) tidy(t);
-    if (!m) things.set(key, m = { value: undefined, rev: 0, from: new Map(), near: null, intents: false, stale: false, late: false, turn: 0, next: 0, ends: null, at: 0, tried: 0, took: 0, used: t, fed: t, busy: null, behind, again: () => {} });
+    if (!m) things.set(key, m = { value: undefined, rev: 0, from: new Map(), near: null, whose: new Set(), follows: !!how, intents: false, stale: false, heard: [], looked: false, turn: 0, next: 0, ends: null, at: 0, tried: 0, took: 0, used: t, fed: t, busy: null, behind, again: () => {} });
     // made in the background it waits for what it reads to be read again; made while somebody waits, it takes that as it is
-    const run = wait => { const by = { from: new Map(), near: of ? new Set() : null, intents: !!how, how: !!how, wait }, began = now(); m.late = false; m.tried = began;
-      return m.busy = reading.run(by, async () => make()).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) { for (const id of not || []) by.near.delete(Number(id)); if (ids) idsIn([...ids], by.near); } counts.made++; turn++;
-        Object.assign(m, { value, ends: lasts === null ? null : typeof lasts === 'function' ? lasts(value) : lasts, seen: eyes ? new Set([...eyes].map(Number)) : null, rev: m.rev + 1, from: by.from, near: ids ? by.near : null, intents: by.intents, stale: by.intents && m.late, turn: 0, at: now(), took: now() - began, next: Math.min(...[...by.from.keys()].filter(x => x.from).map(x => Math.min(x.next, x.ends === null ? Infinity : x.at + x.ends))) }); }).finally(() => { m.busy = null; if (!m.rev && things.get(key) === m) things.delete(key); }); };
+    const run = wait => { const by = { from: new Map(), near: of ? new Set() : null, intents: !!how, how: !!how, wait }, began = now(); m.heard = []; m.looked = false; m.tried = began;
+      return m.busy = reading.run(by, async () => make()).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) for (const id of not || []) by.near.delete(Number(id)); counts.made++; turn++;
+        Object.assign(m, { value, ends: lasts === null ? null : typeof lasts === 'function' ? lasts(value) : lasts, seen: eyes ? new Set([...eyes].map(Number)) : null, rev: m.rev + 1, from: by.from, near: ids ? by.near : null, whose: idsIn([...(ids || [])], new Set()), intents: by.intents, turn: 0, at: now(), took: now() - began, next: Math.min(...[...by.from.keys()].filter(x => x.from).map(x => Math.min(x.next, x.ends === null ? Infinity : x.at + x.ends))) }); m.stale = (m.intents && m.heard.some(x => drops(m, x))) || (!!m.seen && m.looked); }).finally(() => { m.busy = null; if (!m.rev && things.get(key) === m) things.delete(key); }); };
     const soon = () => { if (!m.busy) run(true).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); };
     m.again = () => { if (now() - m.tried >= m.took * RESTS) soon(); }; m.used = t; if (t - m.fed > 60000) { m.fed = t; for (const [h] of m.from) h.used = t; }
     if (m.rev && m.ends !== 0 && whole(m)) { const old = t - m.at; if (old > every || (behind && m.ends !== null && old > m.ends)) soon(); if (behind || m.ends === null || old <= m.ends) return give(m); m.stale = true; turn++; }
@@ -150,16 +154,16 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
       if (!out ? h.has.has(at) || h.asks.has(at) || (name && h.words.has(String(name).replace(/^@/, '').toLowerCase())) : h.links && (h.asks.has(at) || h.asks.has(out) || (h.links > 1 && h.has.has(at)))) { h.stale = true; turn++; counts.dropped++; break; }
     }
   };
-  const meet = (a, b) => { const [few, many] = a.size < b.size ? [a, b] : [b, a]; for (const x of few) if (many.has(x)) return true; return false; };
-  /** Who and what new interactions name, whoever wrote them, and whose intents they are about, all as one list of numbers: what is made of intents is dropped by these. null: more than can be told @param {number[] | null} ids */
-  kept.touched = ids => {
-    const all = ids && new Set(ids.map(Number));
-    for (const m of things.values()) { if (m.busy) m.late = true; if (m.intents && !m.stale && (!all || !m.near || meet(m.near, all))) { m.stale = true; turn++; counts.dropped++; } }      // (what is being made may have read what stood before this)
+  /** What new interactions name, and who wrote them and the intents they are about, each as a list of numbers: what is made of intents is dropped by these. null: more than can be told
+      @param {number[] | null} names @param {number[]} [wrote] */
+  kept.touched = (names, wrote = []) => {
+    const told$ = names && [new Set(names.map(Number)), new Set(wrote.map(Number))];
+    for (const m of things.values()) { if (m.busy) m.heard.push(told$); if (m.intents && !m.stale && drops(m, told$)) { m.stale = true; turn++; counts.dropped++; } }      // (what is being made may have read what stood before this: looked at once it is made)
   };
   /** Which members looked at something: what counts their views (`seen`) is dropped. null: it may be anybody @param {number[] | null} ids */
-  kept.saw = ids => { const all = ids && new Set(ids.map(Number)); for (const m of things.values()) { if (m.busy) m.late = true; if (m.seen && !m.stale && (!all || meet(m.seen, all))) { m.stale = true; turn++; counts.dropped++; } } };
-  /** everything is read afresh: after a merge, or a fork @param {string} [key] one made thing alone */
-  kept.forget = key => { turn++; if (key) { const m = things.get(key); if (m) { m.stale = true; things.delete(key); } } else { for (const all of [held, things]) for (const h of all.values()) h.stale = true; held.clear(); things.clear(); } };
+  kept.saw = ids => { const all = ids && new Set(ids.map(Number)); for (const m of things.values()) { if (m.busy) m.looked = true; if (m.seen && !m.stale && (!all || meet(m.seen, all))) { m.stale = true; turn++; counts.dropped++; } } };
+  /** everything is read afresh: after a merge, or a fork. What takes long to make is handed out as it was meanwhile, and rests, as ever @param {string} [key] one made thing alone */
+  kept.forget = key => { turn++; if (key) { const m = things.get(key); if (m) { m.stale = true; things.delete(key); } } else { for (const all of [held, things]) for (const h of all.values()) h.stale = true; held.clear(); for (const [k, m] of things) if (!m.follows) things.delete(k); } };
   kept.counts = () => ({ ...counts, held: held.size, things: things.size });
   kept.things = () => [...things].map(([key, m]) => ({ key, intents: m.intents, near: m.near ? m.near.size : null, took: m.took, made: m.rev, behind: m.behind }));
   return kept;

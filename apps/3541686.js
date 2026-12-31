@@ -195,7 +195,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }]. Read from the links alone (3541686.threads.js), nothing opened, and made again once something of
   // it was written, a snooze ends, or it is known which properties Genie is on for
   const threads = require('./3541686.threads')({ q, now, log }), until = ix => (ix.waiting ? 1500 : Math.min(300000, ...ix.rows.map(r => r.snoozeUntil - ix.at).filter(ms => ms > 0)));
-  const index = me => made('the conversations the connections of ' + me.id + ' brought in', () => build(me), { of: [me.id], lasts: until });
+  const index = me => made('the conversations the connections of ' + me.id + ' brought in', () => build(me), { of: ix => [me.id, ...ix.sources.map(s => s.id)], lasts: until });
   async function build(me) {
     const at = await engine.ids(), sources = await pms.readable(me), out = { at: now(), sources, rows: [], ready: !!(at.ready && at.done) };
     if (!out.ready || !sources.length) return out;
