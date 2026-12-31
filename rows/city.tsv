@@ -41,7 +41,7 @@ CA/SanFrancisco|home-yes|Admin. Code c. 41A||The home the host lives in for at l
 CA/SanFrancisco|lic-local|Admin. Code c. 41A||A certificate of the Office of Short-Term Rentals, after a business registration with the Treasurer.|R
 CA/SanFrancisco|num-both|Admin. Code c. 41A||The certificate number, on every listing.|R
 CA/SanFrancisco|ctax-cap|Business and Tax Regulations Code art. 7|14%|For stays of less than 30 days. The guest pays it, on top of the rent. An assessment for the tourism district may come with it.|2026-12-31|https://sftreasurer.org/business/taxes-fees/transient-occupancy-tax-tot
-CA/SanFrancisco|ins-sum|Admin. Code c. 41A|$500,000|A platform with as much cover counts.
+CA/SanFrancisco|ins-sum|Admin. Code c. 41A|$500,000|A platform with as much cover counts, where the home is booked there alone.|2026-12-31|https://sfplanning.org/node/2005
 CA/SanFrancisco|other-rule|Admin. Code c. 41A||Rent the whole home 90 nights a year at the most in San Francisco~Nights when the host sleeps there as well are not counted.|R
 CA/SanDiego|lic-local|SDMC § 510.0101||One licence to a host, of four kinds: for 20 days a year at the most, for a home the host lives in, and for whole homes, whose number is limited, in Mission Beach and in the rest of the city. In December 2026 none was left in Mission Beach.|R
 CA/SanDiego|num-host|SDMC § 510.0107(l)||Two numbers: that of the licence and that of the certificate for the hotel tax. Both stand on a notice outside the home as well, with somebody to call.|2026-12-31|https://docs.sandiego.gov/municode/MuniCodeChapter05/Ch05Art10Division01.pdf
@@ -55,8 +55,9 @@ CA/PalmSprings|ins-sum|PSMC c. 5.25|$500,000|For each occurrence, shown with the
 CA/PalmSprings|other-rule|PSMC c. 5.25||Take 26 bookings a year at the most for a vacation home in Palm Springs, and have somebody there within 30 minutes~A neighbourhood where a fifth of the homes hold a certificate gives no new one. A junior certificate, for six bookings a year, is not counted. No music is heard at the edge of the property.|R
 CO/Denver|home-yes|DRMC c. 33, art. III||Owners may, and so may whoever rents it for long.|R
 CO/Denver|lic-local|DRMC c. 33, art. III||With an account for the lodger’s tax.|R
-CO/Denver|num-host|DRMC c. 33, art. III||
-CO/Denver|ctax-cap|DRMC c. 53, art. IV|10.75%|
+CO/Denver|num-host|DRMC c. 33, art. III||The number of the business licence, on every advertisement. On Airbnb it stands in the field for it.|2026-12-31|https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Business-Licensing/Business-licenses/Short-term-rentals/Short-term-rentals-laws-rules-regulations
+CO/Denver|ctax-cap|DRMC c. 53, art. IV|10.75%|Whoever hosts files it, also where a platform collects it, and pays the occupational privilege tax of $48 a year.|2026-12-31|https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Business-Licensing/Business-licenses/Short-term-rentals/Short-term-rental-FAQ
+CO/Denver|ins-sum|DRMC c. 33, art. III|$1,000,000|A platform with as much cover counts, where the home is listed on such platforms alone.|2026-12-31|https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Business-Licensing/Business-licenses/Short-term-rentals/New
 WA/Seattle|lic-local|SMC c. 6.600||An operator’s licence for the year, beside the business licence. A home the host does not live in is on the city’s rental register as well.|R
 WA/Seattle|home-some|SMC c. 6.600||Most hosts may let two homes: the one they live in, and one other.|R
 WA/Seattle|num-both|SMC c. 6.600||A platform may take a listing down where the number is not written as the city writes it.|R
@@ -81,7 +82,8 @@ LA/NewOrleans|lic-local|City Code c. 26, art. XI||A licence for the home, renewe
 LA/NewOrleans|num-both|City Code c. 26, art. XI||The number of the permit, where a guest sees it.|2026-12-31|https://nola.gov/next/short-term-rental-administration/topics/overview-of-short-term-rentals-in-new-orleans/
 LA/NewOrleans|other-rule|CZO § 20.3.LLL||Find out whether your square in New Orleans has its one short-term rental already~In residential districts one home on a square may be let for short stays, drawn by lot where several asked. Who does not renew in time waits for the next draw.|R
 IL/Chicago|lic-local|MCC c. 4-14||A registration for each home of six sleeping rooms at the most, $250 a year, and an operator’s licence from the second home on.|R
-IL/Chicago|num-both|MCC c. 4-14||
+IL/Chicago|num-both|MCC c. 4-13 and 4-14||The number of the registration, where a guest sees it. A platform removes hosts the city did not approve.|2026-12-31|https://webapps4.chicago.gov/chicagohouseshare/static-pages/faq
+IL/Chicago|ctax-cap|MCC c. 3-24|4.5% and 6%|The 4.5% is the hotel tax of the city, the 6% its surcharge on shared housing. A licensed platform pays both in. For a booking on a site of your own, you do.|2026-12-31|https://www.chicago.gov/city/en/sites/chicago-business-licensing/home/sharedhousingregistrationsandaccommodationslicenses.html
 IL/Chicago|other-rule|MCC c. 4-14||See whether your building in Chicago is on the list that forbids short stays~Owners of a building may have it put on the city’s list of prohibited buildings, and some precincts are closed to new ones.|R
 MA/Boston|home-yes|City of Boston Code § 9-14||A room in it, the whole of it, or a unit beside it in a house of two or three units the owner lives in.|R
 MA/Boston|lic-local|City of Boston Code § 9-14||$25 a year for a room, $200 for a whole home.|R
@@ -178,6 +180,9 @@ AZ/Mesa|ctax-cap|Mesa tax code|5%|It is paid through the state’s tax office. A
 NV/Henderson|lic-local|Henderson Municipal Code||The registration costs $848 for each property.|2026-12-31
 NV/Henderson|ins-sum|Henderson Municipal Code|$1,000,000||2026-12-31
 NV/Henderson|ctax-yes|Henderson Municipal Code, ch. 4.48||It is reported and paid by the 15th of every month. Whoever does not pay it loses the registration.|2026-12-31
+NV/ClarkCounty|lic-local|Clark County Code ch. 7.100||It holds outside the cities, as on the Strip and in Paradise. One licence to a person or a company, 1,000 feet from the next short-term rental and 2,500 feet from a resort hotel, and none for a unit in an apartment building. They stop at 1% of all homes. Since November 2026 one may apply all year, at an appointment, from 5 January 2027 on.|2026-12-31|https://www.clarkcountynv.gov/adobe/assets/urn:aaid:aem:0e8a2cec-de9d-4e02-9c40-d1a03d0de5a1/original/as/str-whats-changing-how-to-apply-112026.pdf
+NV/ClarkCounty|ins-sum|Clark County Code s. 7.100.170(c)|$500,000|For each occurrence. The certificate names the home as one for short stays, and is with the county before the first guest.|2026-12-31|https://www.clarkcountynv.gov/business/doing_business_with_clark_county/divisions/regulated_business/short_term_rentals/
+NV/ClarkCounty|other-rule|Clark County Code ch. 7.100||Take one booking at a time in Clark County, for two nights at the least and ten guests at the most~Two guests to a bedroom at the most, and no parties. Amplified sound stays indoors, and the pool, the spa, the barbecue and the fire pit rest from 10 at night to 7 in the morning. To let a home without a licence costs $1,000 to $10,000 for each day.|2026-12-31|https://www.clarkcountynv.gov/adobe/assets/urn:aaid:aem:0e8a2cec-de9d-4e02-9c40-d1a03d0de5a1/original/as/str-whats-changing-how-to-apply-112026.pdf
 CO/Breckenridge|city-ban|Breckenridge Town Code||!See whether Breckenridge has a licence left for the zone before you buy a home for short stays~The town caps the licences zone by zone, and a licence does not go with the home when it is sold.|2026-12-31
 CO/Breckenridge|lic-local|Breckenridge Town Code||For stays of less than 30 days, with a licence tax and a regulatory fee for each home.|2026-12-31
 CO/Breckenridge|num-host|Breckenridge Town Code||The licence number, in all advertising of the home.|2026-12-31

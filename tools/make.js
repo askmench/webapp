@@ -26,7 +26,7 @@ const TXC = { TX: 'Tax Code', LG: 'Local Government Code', PE: 'Penal Code', PR:
 const cite = (st, s) => {
   const P = PLACES.get(st), c = P.cite, two = () => { const p = s.split('-'); return p.length > 2 ? [p.slice(0, 2).join('-'), 'chapter ' + p.slice(0, 2).join('-')] : [p[0], 'title ' + p[0]] }
   if (st === 'US') { const m = /^(\d+) (USC|CFR) ([^.]+)(.*)$/.exec(s), NAME = { 42: 'Civil rights and disability', 18: 'Crimes', 26: 'Internal Revenue Code', 15: 'Commerce and trade', 47: 'Telecommunications', 29: 'Labor' }, REG = { '16 464': 'Rule on Unfair or Deceptive Fees', '16 465': 'Rule on Reviews and Testimonials', '28 36': 'Nondiscrimination by Public Accommodations', '47 64': 'Rules on Calls and Texts', '24 35': 'Lead-Based Paint Disclosure', '26 1': 'Income Tax Regulations' }; return m[2] === 'USC' ? [`${m[1]} U.S.C. § ${m[3]}${m[4]}`, 'usc' + m[1], `United States Code, title ${m[1]}: ${NAME[m[1]]}`] : [`${m[1]} C.F.R. § ${m[3]}${m[4]}`, `cfr${m[1]}p${m[3]}`, `${m[1]} C.F.R. part ${m[3]}: ${REG[m[1] + ' ' + m[3]]}`] }
-  if (CANADA.has(st)) { const k = s.split(' ')[0], n = s.slice(k.length + 1), a = ACTS[st][k]; return [`${a[0]}, ${a[1]}, ${st === 'QC' && k === 'CCQ' ? 'art. ' + n : /^Sch/.test(n) ? n : 's. ' + n}`, k.toLowerCase(), a[0]] }
+  if (CANADA.has(st)) { const k = s.split(' ')[0], n = s.slice(k.length + 1), a = ACTS[st][k]; return [`${a[0]}, ${a[1]}${n ? ', ' + (st === 'QC' && k === 'CCQ' ? 'art. ' + n : /^Sch/.test(n) ? n : 's. ' + n) : ''}`, k.toLowerCase(), a[0]] }
   if (st === 'CA-S') { const [k, n] = s.split(' '); return [`Cal. ${CAC[k]} § ${n}`, k.toLowerCase(), `California ${CAC[k]}`] }
   if (st === 'NY') { const [k, n] = s.split(' '); return [`N.Y. ${NYC[k]} § ${n}`, k.toLowerCase(), `New York ${NYC[k]}`] }
   if (st === 'TX') { const [k, n] = s.split(' '); return [`Tex. ${TXC[k]} § ${n}`, k.toLowerCase(), `Texas ${TXC[k]}`] }
@@ -87,10 +87,11 @@ const one = (P, key, secs, v, noted, city, at) => {
   const { words: note, read: given, change } = apart(noted)
   const a = A.get(key); if (!a) { bad.push(P.code + ' ' + key); return }
   let title, says, extra = note; const unknown = v === '?'; if (unknown) v = ''
-  if (key === 'other-rule') { const i = note.indexOf('~'); title = note.slice(0, i); says = note.slice(i + 1); extra = '' } else if (city && CITY[key]) [title, says] = CITY[key]; else { title = unknown ? 'Look up how much is owed for what a guest loses in {place}' : a.rule; says = a.says }
+  if (key === 'other-rule') { const i = note.indexOf('~'); title = note.slice(0, i); says = note.slice(i + 1); extra = '' } else if (city && CITY[key]) [title, says] = CITY[key]; else { title = unknown ? 'Look up how much is owed for what a guest loses in {place}' : a.rule; says = CANADA.has(P.code) && a.ca || a.says }
   if (/^=/.test(extra)) { says = extra.slice(1); extra = '' }
   if (/^!/.test(extra)) { const i = extra.indexOf('~'); title = extra.slice(1, i); says = extra.slice(i + 1); extra = '' }      // a rule of the same kind that holds only for some: said in words of its own
   if (['YT', 'NT', 'NU'].includes(P.code)) says = says.replace('Cities, counties and boroughs may', 'A city or town may')
+  if (CANADA.has(P.code) && !city) { const town = x => x.replace(/city or a county/g, 'city or a town').replace(/city or county/g, 'city or town').replace(/([Cc])ities or counties/g, '$1ities or towns').replace(/([Cc])ities and counties/g, '$1ities and towns').replace(/Cities, counties or districts/g, 'Cities, towns or districts'); title = town(title); says = town(says) }
   const name = city ? city.name : P.name, bare = name.replace(/^the /, '')
   title = fill(title, P, v, name).replace('in the USA', 'in the USA'); says = city ? fill(says, P, v, name).replace(/the state or province|the state|the province/g, m => m) : fill(says, P, v, name)
   const h = tag(key === 'other-rule' ? short(title, 55) : TAG[key.split('-')[0]] + (city ? city.key : P.short))

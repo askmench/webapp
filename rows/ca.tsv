@@ -9,10 +9,10 @@ BC|long-days|PSTX 133|27 days in a row or more|
 BC|ten-vac|RTA 4||
 BC|eject-inn|HKA 1;HKA 3||Tenancy law leaves a holiday stay out, so the agreement with the guest decides.
 BC|skip-crime|HKA 2||The federal Criminal Code makes it an offence, and an innkeeper has a lien on what the guest left behind.
-BC|fair-wide|HRC 8||
-BC|animal-fine|GDSD 2;GDSD 4||The dog and its handler show a certificate of the province.
+BC|fair-wide|HRC 8||The Human Rights Code names Indigenous identity, ancestry, place of origin, marital and family status and age as well. {read=2026-12-31}
+BC|animal-fine|GDSD 2;GDSD 4;GDSD 8||Where it is not plain to see, ask whether the dog is a guide or service dog. Turn nobody away for want of a certificate: it is voluntary, and the Human Rights Code protects a guest who has none. To refuse a certified team, to charge for the dog, or to pass off a dog as one costs up to $3,000. {read=2026-12-31}
 BC|data-all|PIPA 6;PIPA 34||
-BC|reg-yes|HGR 2;STRAA 23||Name, home address, and the vehicle’s licence plate. A platform keeps its own records of each host and stay.
+BC|reg-yes|HGR 2;HGR 3;HGR 4;STRAA 23||In it stand the name and home address of the guest and of everybody in the party, the days they came and left, and the make and licence plate of their car. Nobody gets a room before they gave that. A police officer may look at it at any time. A platform keeps its own records of each host and stay. {read=2026-12-31}
 BC|mgr-estate|RESA 3;RESA 1||The act speaks of rental property management for owners. Ask the BC Financial Services Authority whether short stays alone need it.
 BC|trust-yes|RESA 27||
 BC|comp-one|WCA 4||
@@ -24,18 +24,18 @@ BC|other-rule|STRAA 12||Put nothing false in a registration or a listing in Brit
 BC|other-rule|STRAA 26;STRAA 27||Know what a breach of the short-term rental act costs in British Columbia~The province itself may fine a host or a platform, for each day a breach goes on, beside what a city does. To offer a home that is not registered costs $5,000 the first time and up to $10,000 after that.
 BC|other-rule|BPCPA 4||Say nothing in a listing that misleads a guest in British Columbia~A photo, a price or a description that could mislead is a deceptive act, whether or not it was meant so.
 BC|other-rule|STRAA 1;STRAA 6||Register as the property manager, not as the host, when you run somebody else’s home in British Columbia~The manager gives the registry the host’s name, contact details, date of birth and Social Insurance Number. Whoever applies as the host by mistake has to start again. A new host needs a new registration, and any other change is told to the registry within 14 days.|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/registry/host-registration
-AB|city-ban|MGA 640||
-AB|lic-tax|TLA 3||
-AB|tax-lodging|TLA 2|6%|It was 4% until April 2026. There is no sales tax.
-AB|coll-platform|TLA 3||An online broker collects the levy on what it books and is paid for.
-AB|long-days|TLA 1|28 days in a row or more|
-AB|ten-days|RTA 2|six months in a row|A guest of a hotel or a place like it is no tenant before that.
-AB|fair-wide|AHRA 4||
-AB|animal-fine|SDA 5||A fine of up to $300.
-AB|leak-soon|PIPA 34.1||To the commissioner, who may have you tell the people concerned.
-AB|data-all|PIPA 11||
-AB|mgr-pm|REA 17||
-AB|comp-one|WCA 14||
+AB|city-ban|MGA 640||Every municipality has a land use bylaw, and it says how each piece of land may be used. {read=2026-12-31}|https://www.alberta.ca/municipal-planning-bylaws
+AB|lic-tax|TLA 3||Whoever is paid by the guest registers: the host, or the platform that takes the money. A return is due within 28 days of the end of each period. {read=2026-12-31}|https://www.alberta.ca/tourism-levy
+AB|tax-lodging|TLA 2|6%|It was 4% for what was booked before April 2026. The fees for cleaning, pets and booking are taxed with the price. There is no sales tax of the province. {read=2026-12-31}|https://www.alberta.ca/tourism-levy
+AB|coll-platform|TLA 3||An online broker collects the levy on what it books and is paid for. {read=2026-12-31}|https://www.alberta.ca/tourism-levy
+AB|long-days|TLA 1|28 days in a row or more|{read=2026-12-31}|https://www.alberta.ca/tourism-levy
+AB|ten-days|RTA 2|six months in a row|A guest of a hotel, a tourist home or another place for a holiday is no tenant before that. {read=2026-12-31}|https://www.alberta.ca/information-for-landlords-and-tenants
+AB|fair-wide|AHRA 4||Hotels are named among the places it holds for. {read=2026-12-31}|https://albertahumanrights.ab.ca/what-are-human-rights/about-human-rights/discrimination/
+AB|animal-right|SDA||A card of the province shows that a dog and its handler are qualified. Do not ask about the disability, nor for a demonstration. A business that refuses a qualified team pays up to $3,000, and whoever falsely claims to be covered up to $300. {read=2026-12-31}|https://www.alberta.ca/service-dogs-in-public
+AB|leak-soon|PIPA 34.1||To the commissioner, who may have you tell the people concerned. {read=2026-12-31}|https://oipc.ab.ca/breach-notification/
+AB|data-all|PIPA 11||Collect only what a reasonable purpose needs, and mostly with the consent of the person. {read=2026-12-31}|https://www.alberta.ca/collecting-personal-information
+AB|mgr-pm|REA 17||The council for real estate licenses property managers apart from brokers. {read=2026-12-31}|https://www.recaprotects.ca/renting-a-home/
+AB|comp-one|WCA 14||In the industries that need it, which are most. Open the account within 15 days of the first worker. A cleaner on contract without an account of their own counts as one. {read=2026-12-31}|https://www.wcb.ab.ca/insurance-and-premiums/types-of-coverage/worker-coverage.html
 AB|lost-cap|INN 8|?|
 SK|city-ban|PDA 52||
 SK|tax-sales|PST 5|6%|
@@ -45,7 +45,7 @@ SK|fair-wide|HRC 12||
 SK|mgr-pm|REA 18;REA 2||To agree a lease for an owner, or to hold the rent, is property management under the act.
 SK|comp-one|WCA 3||
 SK|eject-inn|HKA 12||
-SK|reg-yes|HKA 14||Name, usual place of residence and the number of the room.
+SK|reg-yes|HKA 14||Name, usual place of residence and the number of the room. A hotel keeper without one loses the limit on what is owed for the belongings of guests. {read=2026-12-31}
 SK|lost-cap|HKA 8;HKA 9|nothing, unless it is the hotel keeper’s own fault or was handed over|Those sections have to hang at the entrance.
 SK|other-rule|PAR 3.1;PAR 5.1||Keep a place for travellers clean, sound and at 18°C at the least in Saskatchewan~The rules for public accommodation name hotels, bed and breakfasts and rental cabins let for less than 30 days as a rule. They ask for drinking water, toilets, light, heat and air, and that bedbugs, cockroaches and mice are got rid of.
 MB|city-ban|PLA 71||Winnipeg licenses short-term rentals and holds most of them to the host’s own home.
@@ -54,7 +54,7 @@ MB|ctax-yes|MFA 3||A by-law of the city or town, approved by the province.
 MB|coll-platform|RST 9||An online sales platform collects it for whoever sells on it, and a stay booked on one is taxed however few rooms there are.
 MB|ten-vac|RTA 3||
 MB|fair-wide|HRC 13;HRC 9||
-MB|animal-right|HRC 13;SAPA 2||
+MB|animal-right|HRC 13;HRC 9;SAPA 2||The Human Rights Code protects reliance on a service animal as it does the disability itself. Ask only what you need to know to make room for it.
 MB|lost-cap|HKA 7|nothing, unless it is the hotel keeper’s own fault or was handed over|
 MB|comp-one|WCA 2||
 MB|long-days|RST 4|a month or more|
@@ -66,8 +66,8 @@ ON|ctax-yes|MA 400.1;TAT 1||Most places that have one ask for 4% to 6%.
 ON|long-days|TAT 1|30 days or more|That is how most municipal by-laws are written. The sales tax ends at a month in a row.
 ON|ten-vac|RTA 5||For a stay of a season or less.
 ON|fair-wide|HRC 1||
-ON|animal-right|IASR 80.47||
-ON|reg-yes|HRGA 2||
+ON|animal-right|IASR 80.45;IASR 80.47||It counts as one when a vest or a harness shows it, or when a letter of a regulated health professional, such as a doctor or a nurse, says that the guest needs it. Ask for the letter only where it does not show. This standard binds whoever has an employee in Ontario, and the Human Rights Code everybody. {read=2026-12-31}
+ON|reg-yes|HRGA 1;HRGA 2||In it stand the name and the usual home of each guest. The act means hotels of six bedrooms or more that serve food as well, so a home let for short stays is mostly left out. {read=2026-12-31}
 ON|alarm-both|FC 1||The Fire Code asks for smoke alarms on every storey and carbon monoxide alarms near every bedroom, where something in the home burns fuel or a garage is attached.
 ON|mgr-estate|TRESA 4||To trade in a lease for somebody else needs a registration.
 ON|comp-one|WSIA 67||
@@ -84,7 +84,7 @@ QC|long-days|QST 541.23|32 days or more|
 QC|ten-vac|CCQ 1892||
 QC|price-all|CPA 224||No price may be asked that is higher than the one advertised.
 QC|fair-wide|CHR 10;CHR 12||
-QC|animal-right|CHR 10||The means to make up for a handicap are protected with the person.
+QC|animal-right|CHR 10||The means to make up for a disability are protected with the person. The province certifies no animal, so there is no official card to ask for. The school that trained it can say what it has learned. {read=2026-12-31}|https://www.cdpdj.qc.ca/en/your-obligations/prohibited-grounds/handicap-animaux
 QC|leak-soon|P391 3.5||To the Commission d’accès à l’information, and to the people concerned, where there is a risk of serious injury.
 QC|data-act|P391 27;P391 28||
 QC|ins-sum|TAR 8|$2,000,000|
@@ -96,7 +96,7 @@ QC|other-rule|CFL 52;CFL 55||Put the listing and the contract in French first in
 NB|city-ban|CPA 53||
 NB|ctax-yes|LGA 10||A tourism accommodation levy, by by-law; most that have one ask for 3.5%.
 NB|fair-wide|HRA 6;HRA 2.1||
-NB|animal-right|HRA 6||
+NB|animal-right|HRA 6||To turn it away is to turn away the person, which the Human Rights Act forbids. Ask only what you need to know to make room for it.
 NB|lost-cap|INN 4|$100|More where it was the innkeeper’s own fault, or was handed over for the safe.
 NB|comp-one|WCA 2||
 NB|tax-sales|HST 165|15%|It is the harmonized sales tax, 10% of it for the province. The federal act sets how it is charged.
@@ -106,8 +106,8 @@ NS|city-ban|MGA 220||
 NS|ctax-cap|MGA 75A|3%|It reaches every place that has to be registered as a short-term rental, and no stay of more than 30 days.
 NS|ten-out|RTA 2||A home registered as a short-term rental is outside the act only while it is let as one.
 NS|fair-wide|HRA 5||
-NS|animal-fine|SDA 13||
-NS|comp-few|WCA 3|three workers|Regulations set that number, and say which businesses are in it.
+NS|animal-fine|SDA 11;SDA 13;SDA 14;SDA 18||The dog wears a collar or a harness that says so, and its handler shows the card of the province when you ask for it. To refuse the two, or to pass off a dog as one, costs $500 to $3,000. The Human Rights Act protects a guest without that card as well. {read=2026-12-31}
+NS|comp-few|WCA 3|three workers|It holds for the businesses the board names. Directors who work in the company count, and so do subcontractors. Register within 10 days of the third. {read=2026-12-31}|https://www.wcb.ns.ca/employers/workplace-injury-insurance/do-you-need-coverage
 NS|tax-sales|HST 165|14%|It is the harmonized sales tax, 9% of it for the province. The federal act sets how it is charged.
 NS|other-rule|STRR 4||Expect a platform to keep seven years of your bookings in Nova Scotia~It keeps the name, the address and the registration number of each host, the nights and the prices, and the province may look at them.
 PE|lic-state|TIA 2||For any stay of less than a month, also only to advertise it. The licence runs from April to March, and ends when the home is sold or leased. Without one the first fine is $1,000 at the least, for each day.
@@ -126,7 +126,7 @@ NL|lic-state|TAA 3||
 NL|reg-yes|TAA 4||Records and reports, as the regulations ask.
 NL|ctax-cap|TLGA 118|4%|
 NL|fair-wide|HRA 11;HRA 9||
-NL|animal-right|SAA 4||
+NL|animal-right|SAA 2;SAA 4;SAA 6||Where it does not show what the animal is for, a letter of a doctor or a nurse says so. To charge a fee for it is an offence too. A company that breaks the act pays up to $1,000. {read=2026-12-31}
 NL|ten-vac|RTA 3||
 NL|lost-cap|INN 3|$200|
 NL|tax-sales|HST 165|15%|It is the harmonized sales tax, 10% of it for the province. The federal act sets how it is charged.

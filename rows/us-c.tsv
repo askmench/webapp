@@ -143,22 +143,22 @@ NE|mgr-estate|81-885.01||
 NE|work-abc|48-604||
 NE|comp-one|48-106||
 NE|lost-cap|41-208|$500|
-NV|lic-local|244.353545;268.0957||Large counties and their cities have to license them.
+NV|lic-local|244.353545;268.0957||The law of 2021 has the large counties and their cities license them. {read=2026-12-31}|https://www.clarkcountynv.gov/government/departments/administrative_services/intergovernmental_relations/short-term-rentals
 NV|num-both|244.353545;268.0957||
-NV|tax-none|244.3352||
-NV|ctax-yes|244.3352;268.096||
+NV|tax-none|244.3352||The department of taxation only records what the counties collect. {read=2026-12-31}|https://tax.nv.gov/tax-types/lodging-tax/
+NV|ctax-yes|244.3352;268.096||The county sets it and collects it: at least 1%, or 2% where 700,000 people live or more, and 3% more from 300,000 people on. {read=2026-12-31}|https://tax.nv.gov/tax-types/lodging-tax/
 NV|ten-out|118A.180||
 NV|eject-inn|651.020||
 NV|skip-crime|205.445||
-NV|fair-wide|651.070||
+NV|fair-wide|651.070||Hotels are named among the places it holds for. {read=2026-12-31}|https://detr.nv.gov/nerc
 NV|animal-fine|426.805||
 NV|cam-crime|200.604||
 NV|leak-soon|603A.220||
 NV|rec-all|200.620||For the telephone.
-NV|mgr-pm|645.6052||
+NV|mgr-pm|645.230;645.6052||It takes the licence of a broker or a salesperson, and a permit for property management with it. Without them the fine is up to $5,000, or as much as was earned where that is more. {read=2026-12-31}|https://www.red.nv.gov/siteassets/publications/bulletins/IB12PropertyManagement.pdf
 NV|trust-yes|645.310||
-NV|work-ctrl|608.0155||
-NV|comp-one|616B.612||
+NV|work-ctrl|608.0155||What a contract calls them does not decide it. {read=2026-12-31}|https://www.dir.nv.gov/uploadedFiles/dirnvgov/content/WCS/EmployersDocs/IndependentContractors.pdf
+NV|comp-one|616B.612||A contractor counts as an employee too, unless they run a business of their own. To have none is a crime. {read=2026-12-31}|https://www.dir.nv.gov/uploadedFiles/dirnvgov/content/WCS/EmployersDocs/EmployerCoverageRequirements.pdf
 NV|hoa-docs|116.340||
 NV|lost-cap|651.010|?|
 NH|lic-tax|78-A:4||
