@@ -225,6 +225,10 @@ Six steps, about four minutes.
 ;@Members
 
 It names a club, leads on to the first step, and opens to members only. When a line opens with an entity, the rest of the line is kept with the link: a date, a price, a caption.
+Where plain words are not enough, write Markdown, and it shows:
+- `**bold**`, `*italic*`, `~~struck through~~` and `[words](https://an.address)`
+- `# A heading`, `- an entry of a list`, `1. a numbered one`, `- [ ] a box` and `> a quote`
+- `| a | table |` with a line of dashes under its first row, and three backticks above and below what is to stay as it is
 
 #WriteAnIntentInPlainText @New
 
