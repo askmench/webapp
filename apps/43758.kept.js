@@ -17,7 +17,7 @@
      @InvoiceHolds       what is on it: one for each intent with a price, and how many of it
 
    They are private values. One that changes takes the place of the one before it, so what PayPal said on any day can be read back. */
-const mench = require('../interactions'), born = require('../born'), named = require('../named'), layer = require('./6287.layer'), { births } = require('./7748583');
+const mench = require('../interactions'), born = require('../born'), named = require('../named'), { births } = require('./7748583');
 const { INVOICED, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, STATES = named(births('InvoiceStates')), LISTS = { number: 'InvoiceNumber', stands: 'InvoiceStands', total: 'InvoiceComesTo', left: 'InvoiceOwed', due: 'InvoiceDueOn', url: 'InvoicePage', print: 'InvoicePrint', holds: 'InvoiceHolds' };
 const money = (/** @type {any} */ v) => (Math.round(N(v) * 100) / 100).toFixed(2);
@@ -34,7 +34,7 @@ function factsOf(at, here, link, v, state) {
 }
 /** What some links of invoices and of what is known of them say. `rows`: { id, value, creator, time }, `facts`: { entity_out, intent_out, num, value }. One the earlier platform wrote is null. Pure @param {Record<string, number>} at @param {any[]} rows @param {any[]} facts @returns {Map<number, Invoice | null>} */
 function read(at, rows, facts) {
-  const is = new Map(Object.entries(at).map(([k, id]) => [N(id), k])), out = new Map(rows.map(r => [N(r.id), String(r.value || '').trim() ? /** @type {Invoice} */ ({ link: N(r.id), conn: N(r.creator), id: String(r.value).split('\n')[0].trim(), number: '', status: '', total: '', currency: '', left: '', due: '', url: '', print: '', holds: [], at: r.time ? new Date(r.time).toISOString() : '' }) : null]));
+  const is = new Map(Object.entries(at).map(([k, id]) => [N(id), k])), out = new Map(rows.map(r => [N(r.id), String(r.value || '').trim() ? /** @type {Invoice} */ ({ link: N(r.id), conn: N(r.creator), id: String(r.value).trim(), number: '', status: '', total: '', currency: '', left: '', due: '', url: '', print: '', holds: [], at: r.time ? new Date(r.time).toISOString() : '' }) : null]));
   for (const f of facts) {
     const v = out.get(N(f.num)), k = is.get(N(f.entity_out)), value = String(f.value ?? ''), [currency, amount] = value.split(' '); if (!v || !k) continue;
     if (k === 'stands') v.status = STATES.rest(value).toUpperCase(); else if (k === 'total') Object.assign(v, { currency, total: amount || '' }); else if (k === 'left') v.left = amount || ''; else if (k === 'holds') v.holds.push([String(f.intent_out), N(value)]);
@@ -67,15 +67,4 @@ async function keep(run, here, v, had, state, whole, paid = null) {
   if (paid && !said.some(l => N(l.entity_out) === at.stands && whole(STATES.rest(l.value)))) await mench.write(run, here.site, here.by, paid.type, { entity_in: here.who, intent_in: here.start, intent_out: here.root, value: paid.value });
   return link;
 }
-/** Those that stand as one text of ten lines, as they were first kept, said link by link at the moment they were made. Gives how many
- *  @param {Mench.Query} q @param {(work: (run: Mench.Query) => Promise<any>) => Promise<any>} write @param {(word: string) => string} state */
-async function settle(q, write, state) {
-  let n = 0; if (Object.keys(await at$(q)).length < Object.keys(LISTS).length) return 0;
-  for (const r of (await every(q, { like: '%\n%' })).reverse()) {      // (the oldest first, so that they stay in their order)
-    const [id, number, status, amount, print, url, left, due, lines, at] = String(r.value).split('\n').map(x => x.trim()), here = { site: N(r.site), by: N(r.creator), who: N(r.entity_in), start: r.intent_in, root: r.intent_out }, [currency, total] = amount.split(' ');
-    const v = { number, status, currency, total, print, url, left, due, holds: [...String(lines || '').matchAll(/(\d+)x(\d+)/g)].map(m => [m[1], N(m[2])]) };
-    await write(run => layer.when(at || r.time, 'PayPalInvoice', async () => { const link = await mench.write(run, here.site, here.by, INVOICED, { entity_in: here.who, intent_in: here.start, intent_out: here.root, value: id, replaces: N(r.id) }); await mench.facts(run, here.site, here.by, factsOf(await at$(run), here, link, v, state), { num: true }); })); n++;
-  }
-  return n;
-}
-module.exports = { LISTS, STATES, factsOf, read, find, keep, settle, money };
+module.exports = { LISTS, STATES, factsOf, read, find, keep, money };

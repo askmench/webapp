@@ -16,8 +16,8 @@
    whoever asked reads them on the answer, and no list, search or download does.
 
    What an action is done with is whatever its app takes, one thing inside the other: facts.js says each thing at its end by itself, and puts them together again as they were. */
-const mench = require('../interactions'), born = require('../born'), named = require('../named'), layer = require('./6287.layer'), together = require('../together'), { facts } = require('../facts');
-const { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
+const mench = require('../interactions'), born = require('../born'), named = require('../named'), together = require('../together'), { facts } = require('../facts');
+const { LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, STANDS = named({ approved: 'ActionApproved', declined: 'ActionDeclined', done: 'ActionCarriedOut', refused: 'ActionNotTaken' }), PART = named({ new: 'PartIsNew', deleted: 'PartIsDeleted', changed: 'PartIsChanged', given: 'PartIsGiven' });
 const LISTS = { says: 'PMSActions', tool: 'ActionTool', about: 'ActionAbout', with: 'ActionWith', changes: 'ActionChanges', stands: 'ActionStands' };
 /** @typedef {{ what: string, path: string, lines: string[] }} Part */
@@ -63,24 +63,6 @@ module.exports = ({ q, pool }) => {
   /** Adds how it stands from now on: said by its member, or by the connection @param {number} site @param {number} by @param {{ answer: number, conn: number, n: number }} p @param {string} state @param {string} [said] */
   async function stand(site, by, p, state, said = '') { const at = await lists(); if (!at) throw new Error('@' + LISTS.stands + ' is not on Mench yet'); return together(pool, run => mench.write(run, site, by, LISTED, { entity_out: at.stands, entity_in: p.conn, intent_in: p.answer, num: p.n, value: STANDS.say(state, said) })); }
 
-  /** The ones that stand as one text each, as they were first kept, said link by link at the moments they were made and decided. `tells`: the intent that tells of an action, by whose it is and what the code calls it
-   *  @param {(conn: number, act: string) => Promise<number>} tells @returns {Promise<number>} how many */
-  async function settle(tells) {
-    const at = await lists(); let n = 0; if (!at) return 0; const STATE = { 2: 'done', 3: 'refused', 4: 'declined' };
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: at.says, entity_type: INCLUDE, entity_out: mench.SOME, value: { like: '{%' }, alone: true }, 'l.id, l.entity_out AS conn, l.entity_creator AS creator, l.value, c.entity_domain AS site', 'l.id')) {
-      /** @type {any} */ let j = null; try { j = JSON.parse(l.value); } catch (e) { continue; } if (!j || !j.intent || !j.says) continue;
-      const p = { answer: N(j.intent), conn: N(l.conn), n: N(j.i) || 1, says: String(j.says), about: String(j.on || ''), with: j.with || {}, tells: await tells(N(l.conn), String(j.act || '')), tool: String(j.act || ''), changes: (Array.isArray(j.shows) ? j.shows : []).map((/** @type {any} */ s) => ({ what: String(s.what || ''), path: String(s.path || ''), lines: (s.lines || []).map(String) })) };
-      const site = N(l.site), done = /** @type {Record<number, string>} */ (STATE)[N(j.s)], stands = (/** @type {number} */ by, /** @type {string} */ state, said = '') => ({ by, link: { type: LISTED, entity_out: at.stands, entity_in: p.conn, intent_in: p.answer, num: p.n, value: STANDS.say(state, said) } });
-      const after = !done ? [] : done === 'declined' ? [stands(N(j.member), 'declined')] : [stands(N(j.member), 'approved'), stands(p.conn, done, String((j.did || {}).said || ''))];
-      await together(pool, async run => {
-        await layer.when(N(j.at) || Date.now(), 'PMSImporter', () => mench.writeAll(run, site, N(j.model) || N(l.creator), linksOf(at, p)));
-        for (const a of after) await layer.when(N((j.did || {}).at) || N(j.at) || Date.now(), 'PMSImporter', () => mench.writeAll(run, site, a.by, [a.link]));
-        await mench.takeBack(run, site, N(l.creator), N(l.id));
-      });
-      n++;
-    }
-    return n;
-  }
-  return { of, waiting, keep, stand, settle };
+  return { of, waiting, keep, stand };
 };
 Object.assign(module.exports, { LISTS, STANDS, PART, linksOf, keptIn });

@@ -15,11 +15,9 @@ const { facts, given } = require('../facts');
 const N = Number, some = (/** @type {any} */ hint) => (hint && typeof hint === 'object' && Object.values(hint).some(v => v !== undefined) ? hint : undefined);
 /** What the link of a call says. `kind`: the number of its kind @param {number} kind @param {any} w */
 const said = (kind, w) => [('@' + kind + ' ' + (w.id || '')).trim(), ...facts({ event: w.event || undefined, tries: w.tries || undefined, gone: w.gone === true || undefined, beside: w.beside === true || undefined, hint: some(w.hint) }, { lines: true })].join('\n');
-const whole = (/** @type {any} */ w) => ({ born: String(w.born), id: String(w.id || ''), hint: some(w.hint) || {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0, ...(w.gone === true ? { gone: true } : {}), ...(w.beside === true ? { beside: true } : {}) });
-/** ...and the calls it says: one, or, of a server from before each was a link of its own, all of a connection in one text. `kinds`: what the code calls a kind, by its number @param {Map<number, string>} kinds @param {any} value */
+/** ...and the call it says, or null. `kinds`: what the code calls a kind, by its number @param {Map<number, string>} kinds @param {any} value */
 function heard(kinds, value) {
-  const [first, ...lines] = String(value || '').split('\n'), m = /^@(\d+)(?: (.*))?$/.exec(first); let all = m ? [{ ...given(lines), born: kinds.get(N(m[1])), id: m[2] }] : [];
-  if (!m) try { const old = JSON.parse(value); if (Array.isArray(old)) all = old; } catch (e) { /* no call */ }
-  return all.filter(w => w && w.born).map(whole);
+  const [first, ...lines] = String(value || '').split('\n'), m = /^@(\d+)(?: (.*))?$/.exec(first), born = m && kinds.get(N(m[1])); if (!m || !born) return null; const w = given(lines);
+  return { born, id: m[2] || '', hint: some(w.hint) || {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0, ...(w.gone === true ? { gone: true } : {}), ...(w.beside === true ? { beside: true } : {}) };
 }
 module.exports = { said, heard };

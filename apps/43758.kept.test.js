@@ -13,8 +13,8 @@ test('each thing known of an invoice is a link of its own at the same place, and
   assert.deepStrictEqual(factsOf(at, here, 10, { status: 'CANCELLED', total: '5', currency: 'CAD', left: '' }, state).filter(f => f.off).map(f => f.entity_out - 8000), [0, 3, 4, 5, 6]); assert.strictEqual(read(at, [{ id: 10, value: 'x' }], [{ entity_out: 8005, num: 10, value: 'javascript:x' }]).get(10).url, '');
 });
 
-if (process.env.MENCH_TEST_PG) test('on a Mench: kept as it is made and as PayPal says it stands, paid once, over with another, and one kept as a text before is said link by link', async () => {
-  const { Pool } = require('pg'), pool = require('./6287.layer').track(new Pool({ connectionString: process.env.MENCH_TEST_PG })), q = async (sql, args) => (await pool.query(sql, args)).rows, mench = require('../interactions'), ID = require('../ids'), named = require('../named'), together = require('../together'), write = work => together(pool, work);
+if (process.env.MENCH_TEST_PG) test('on a Mench: kept as it is made and as PayPal says it stands, paid once, and over with another', async () => {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows, mench = require('../interactions'), ID = require('../ids'), named = require('../named'), together = require('../together'), write = work => together(pool, work);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();
     const site = ID.ENTITY, me = ID.INTENT, entity = h => mench.write(q, site, me, ID.ENTITY, { value: '@' + h + '\n\n' + h }), intent = t => mench.write(q, site, me, ID.INTENT, { value: '#' + t + '\nWords' }); for (const [h, id] of [['Invoice', ID.INVOICED], ['Paid', ID.PAID]]) { await q('SELECT mench.append($1, $1, $1, p_id => $2, p_value => $3)', [site, id, '@' + h + '\n\n' + h]); await mench.write(q, site, site, ID.INCLUDE, { entity_in: ID.VIEWS, entity_out: id }); }
@@ -26,9 +26,5 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: kept as it is made and as PayPa
     // another takes its place: nothing that was known of the one before stands. And what another server changed meanwhile is not written over
     const first = await one(), next = await write(run => kept.keep(run, here, { ...v, id: 'INV2-B', status: 'SENT' }, first, state, whole)); assert.deepStrictEqual((await kept.find(q)).map(r => [r.v.id, r.v.status, r.v.holds.length]), [['INV2-B', 'SENT', 1]]); assert.strictEqual(await write(run => kept.keep(run, here, now, had, state, whole)), 0); assert.deepStrictEqual((await kept.find(q, { id: 'INV2-A' })).length, 0);
     await write(async run => kept.keep(run, here, null, await one(), state, whole)); assert.deepStrictEqual(await kept.find(q), []); assert.strictEqual((await mench.links(q, { entity_type: ID.LISTED_INTENT, num: next }, 'l.id')).length, 0);
-    // one of the earlier platform, and one kept as ten lines
-    await mench.write(q, site, me, ID.INVOICED, { entity_in: ann, intent_in: start, intent_out: root }); await mench.write(q, site, conn, ID.INVOICED, { entity_in: ann, intent_in: start, intent_out: root, value: ['INV2-C', '0009', 'SENT', 'USD 1000.00', 'a.b', 'https://www.paypal.com/y', '1000.00', '2027-01-15', item + 'x1', '2026-12-20T10:00:00.000Z'].join('\n') });
-    assert.strictEqual(await kept.settle(q, write, state), 1); assert.strictEqual(await kept.settle(q, write, state), 0, 'once'); const [c, old] = await kept.find(q); assert.strictEqual(old.v, null);
-    assert.deepStrictEqual({ ...c.v, link: 0 }, { link: 0, conn, id: 'INV2-C', number: '0009', status: 'SENT', total: '1000.00', currency: 'USD', left: '1000.00', due: '2027-01-15', url: 'https://www.paypal.com/y', print: 'a.b', holds: [[String(item), 1]], at: '2026-12-20T10:00:00.000Z' });
   } finally { await pool.end(); }
 });

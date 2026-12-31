@@ -1482,6 +1482,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       const rows = await q(`SELECT x.* FROM (${CONNS(at)}) x WHERE x.pms = ANY($4::bigint[]) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), apps.map(p => p.id), at.pmscompanyof || 0]);
       await keeping.look(at, rows.map(r => connOf(r, all))).catch(e => log('[pms] who keeps the connections was not looked at: ' + String(e && e.message).slice(0, 160)));
       await trouble.look(at, rows.map(r => connOf(r, all))).catch(e => log('[pms] what is wrong with the connections was not looked at: ' + String(e && e.message).slice(0, 160)));
+      const come = [];
       for (const conn of rows.map(r => connOf(r, all))) {
         try {
           const me = { id: conn.creator }, adapter = conn.pms && conn.pms.adapter;
@@ -1511,10 +1512,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
           const whole = await doing.readOf(at, conn.id), due = reads.filter(k => unread.has(conn.id + ':' + k.born) || (!instep.looksAt(conn.id, adapter, k.born) && !instep.awaits(conn.id, adapter, k.born) && turns.due(conn.id, k.born, paceOf(adapter, k.born), (whole.get(k.born) || {}).from)));
           const proof = due.length ? null : await instep.due(at, conn, reads);      // the proof of the day: one kind at a time
           if (proof) due.push(proof);
-          if (!due.length) continue;
+          if (due.length) come.push({ conn, due, proof, first: due.some(k => unread.has(conn.id + ':' + k.born)), size: due.reduce((n, k) => n + ((whole.get(k.born) || {}).read || 0), 0) });
+        } catch (e) { log('[pms] connection ' + conn.id + ' was not looked at: ' + String(e && e.message).slice(0, 160)); }
+      }
+      // those whose turn has come, one after the other (apps/3900164.instep.js, inOrder)
+      for (const { conn, due, proof, first } of INSTEP.inOrder(come)) {
+        try {
+          const me = { id: conn.creator }, adapter = conn.pms.adapter;
           if (!INSTEP.room([...runs.values()], proof ? 'proof' : 'sync')) continue;      // it stays due, and is started at a later look
           if (adapter.signin && !(await openOf(q, conn, at.pmsaccount))) continue;      // not signed in to at its maker yet
-          const first = due.some(k => unread.has(conn.id + ':' + k.born)), { kinds } = await lastKinds(at, conn);
+          const { kinds } = await lastKinds(at, conn);
           const pick = kinds.filter(k => (M.KINDS[k.born] || {}).as === 'self' || due.some(d => d.born === k.born));
           if (!pick.some(k => (M.KINDS[k.born] || {}).as !== 'self')) continue;
           if (proof) instep.trying(conn, proof.born);
@@ -2623,7 +2630,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         const all = await mench.links(run, { ...left, entity_out: connId }, 'l.id, l.entity_creator AS creator, l.value', 'l.id'); if (all.length) await mench.takeBack(run, conn ? conn.site : 0, N(all[0].creator), all.map(l => N(l.id))); return all; });
       if (!conn) continue;
       const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
-      for (const w of links.flatMap(l => Waits.heard(kinds, l.value))) if (line.items.size < 5000) { line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint)), w); n++; }
+      for (const w of links.map(l => Waits.heard(kinds, l.value))) if (w && line.items.size < 5000) { line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint)), w); n++; }
       if (!line.busy) waits.push(drain(conn.id).catch(e => log('[pms] the calls kept for connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160))));
     }
     if (n) log('[pms] ' + n + ' calls the server before this one had kept are taken up');

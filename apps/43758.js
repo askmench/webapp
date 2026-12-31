@@ -439,6 +439,5 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     return { ok: true, hashtag: p.hashtag };
   }
   // The invoices kept as one text each before each thing known of them was a link of its own, said so now
-  const tidy = async () => { const n = await kept.settle(q, work => together(pool, work), stateOf); if (n) log('[invoice] ' + n + (n === 1 ? ' invoice' : ' invoices') + ' kept as one text each are said link by link'); return n; };
-  return { tidy, after, turn, samePrint, mine, waiting, told, holds, treeOf, walkOf, wayOf, invoiceOf, changed, look, list, unpaid, sellAgain, onSale, takenOf, plain, INVOICE };
+  return { after, turn, samePrint, mine, waiting, told, holds, treeOf, walkOf, wayOf, invoiceOf, changed, look, list, unpaid, sellAgain, onSale, takenOf, plain, INVOICE };
 };

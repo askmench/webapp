@@ -386,13 +386,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
       return { ok: true, state, stands: STANDS.name(state), said };
     } finally { await claim.free(nameOf(first)).catch(() => {}); }
   }
-  // Those kept as one text each before each thing said of them was a link of its own, said so now (apps/5699954.kept.js)
-  async function settle() {
-    const n = await kept.settle(async (conn, act) => { const r = await pms.reach(conn).catch(() => null); return tellsOf((r ? actsOf(pms.adapterOf(r.conn)) : everyAct()).find(a => a.key === act)); });
-    if (n) log('[acts] ' + n + (n === 1 ? ' proposal' : ' proposals') + ' kept as one text each are said link by link'); return n;
-  }
-
-  return { acting, asked, waiting, decide, settle, named, lineFor, listOf, openable, Say, LIST };
+  return { acting, asked, waiting, decide, named, lineFor, listOf, openable, Say, LIST };
 };
 module.exports.objectIn = objectIn;
 module.exports.wantsOf = wantsOf;

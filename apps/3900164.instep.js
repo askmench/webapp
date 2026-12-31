@@ -127,4 +127,7 @@ const instep = ({ q, fared = () => {}, doing, kinds, client, read, soon, waits, 
 /** May one more reading begin beside the runs under way? Two at the most, and of the clock's (sync) and of a proof one each: a proof may take an hour, and what is read on its clock does not
     wait for it @param {{ state: string, what: string, how: string }[]} runs @param {string} how */
 const room = (runs, how) => { const under = runs.filter(x => x.state === 'running' && x.what === 'import'); return under.length < 2 && !under.some(x => x.how === how); };
-module.exports = Object.assign(instep, { LOOK, room });
+/** In which order those whose turn has come are read: first what was never read through a connection, since somebody waits for it, then the ones that bring the least. A long reading that an update of the site
+    cuts short begins again, and would keep every other from its turn for as long as updates follow one another @template {{ first: boolean, size: number }} T @param {T[]} come @returns {T[]} */
+const inOrder = come => [...come].sort((a, b) => Number(b.first) - Number(a.first) || a.size - b.size);
+module.exports = Object.assign(instep, { LOOK, room, inOrder });
