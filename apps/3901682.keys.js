@@ -10,7 +10,7 @@ const applayer = require('./6287.layer'), born = require('../born'), handover = 
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
 
-const MAY = require('../numbers')({ keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
+const MAY = require('../numbers')({ name: 'CharactersInAName', keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
 module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
@@ -65,7 +65,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
   }
   // via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }
   async function keyMake(site, me, body, via) {
-    const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), scope = String(body.may || 'read');
+    const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAY.name), scope = String(body.may || 'read');
     if (!name) throw new pub.Say(Sx('SayGiveTheKeyANameSoYouCanTellYourKeysApart1ipt', "Give the key a name, so you can tell your keys apart"));
     if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!mayAll(me) || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));
     const field = await keyField();

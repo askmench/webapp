@@ -341,7 +341,7 @@
       const on = mark.dataset.inmark === '1', tags = [...chatState.picked], many = tags.length;
       if (!many || mark.disabled) return;
       // many at once is said again before it is done: a second press does it
-      if (many > longest('marked') && !mark.dataset.armed) { mark.dataset.armed = '1'; mark.querySelector('span').textContent = on ? Tx('SayPressAgainToMarkAsDone6w6g', "Press again to mark {} as done", n(many)) : Tx('SayPressAgainToMarkAsPending9xbo', "Press again to mark {} as pending", n(many)); return; }
+      if (many > longest('ConversationsMarkedAtOnePress') && !mark.dataset.armed) { mark.dataset.armed = '1'; mark.querySelector('span').textContent = on ? Tx('SayPressAgainToMarkAsDone6w6g', "Press again to mark {} as done", n(many)) : Tx('SayPressAgainToMarkAsPending9xbo', "Press again to mark {} as pending", n(many)); return; }
       for (const b of document.querySelectorAll('#main .inpickbar button')) b.disabled = true;
       let made = 0;
       for (let i = 0; i < tags.length; i += 100) {
@@ -384,7 +384,7 @@
   // one press makes a task of a message (apps/3897375.said.js), and opens it where it became one already
   const workBtn = (m, of = '') => { const say = m.became ? Tx('SayOpenItsTask', "Open its {task}") : Tx('SayMakeATaskOfIt', "Make {a task} of it"); return '<button type="button" data-tmsg="' + esc(m.tag || m.hashtag) + '" data-of="' + esc(of) + '"' + (m.became ? ' class="on"' : '') + ' aria-label="' + esc(say) + '" title="' + esc(say) + '">' + icon('list-check') + '</button>'; };
   // whether an AI model or an agent is still at what was written last: one that looks things up takes a while, and says so until its answer is there
-  const chatAtIt = (r, now = Date.now()) => { const last = r.items[r.items.length - 1]; return r.kind === 'ai' && !!r.connected && !!last && !!last.mine && !last.price && !last.runs && now - Date.parse(last.time) < longest('waits'); };
+  const chatAtIt = (r, now = Date.now()) => { const last = r.items[r.items.length - 1]; return r.kind === 'ai' && !!r.connected && !!last && !!last.mine && !last.price && !last.runs && now - Date.parse(last.time) < longest('MinutesAnAnswerMayTake') * 60000; };
   /* A conversation of the member's own, with a person, a few people, an AI model, a space or an app: what was said in bubbles, the reader's own on the right, and what was done between
      them (apps/3541686.page.actions.js). The box at its end always writes to them in private; an intent anyone can read is answered on its own page. */
   async function talkPage(who) {
@@ -398,7 +398,7 @@
     const msg = m => {
       const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
       const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? (m.head || m.title) + '\n' : '') + String(m.text || ''), m.known, m.files, ai || m.task ? 'task' : 'chat', drop);      // (with an AI model, and of a task, the lines that only wire an intent are left out: its ideas, the intent it answers. The intent itself has them all)
-      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, longest('quote')), named = (many || ai) && !m.mine;
+      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, longest('CharactersOfAQuotedMessage')), named = (many || ai) && !m.mine;
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || Tx('SayAPhotoOrAVideo', "A photo or a video")) + '">' + (named ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (named ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers && !m.answers.near ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')

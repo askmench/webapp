@@ -154,24 +154,27 @@ function names() {
   const by = new Map(), about = new Set(); for (const [id, code] of at.sent) { const app = id.split('.')[0], text = code.toString(); for (const n of new Set(text.toLowerCase().match(/[a-z][a-z0-9_]*/g))) { const had = by.get(n); by.set(n, had === undefined || had === app ? app : ''); } for (const m of text.matchAll(/\bofItself\('(\w+)'\)/g)) about.add(m[1].toLowerCase()); }
   return (at.names = { by, about });
 }
+/** The numbers of Mench the page goes by, by the handles they were born with, as a part writes them out: longest('CharactersInAName') */
+const measures = () => [...new Set([...now().sent.values()].flatMap(code => [...code.toString().matchAll(/\blongest\('(\w+)'\)/g)].map(m => m[1])))].sort();
 /* What Mench says (LEGEND, legendRead in server.js), divided as the code is: { every, own }. `every` is told to every page, `own` (app → what) comes with the code of an app, since its own parts alone name it.
      words   by the handle each was born with: its handle, its name and its icon, and what it says of itself where a part asks for that. An icon is its handle and its cover, and every page has them all
      tree    the menus, in the same way
+     most    the numbers a page goes by, such as how long a name may be (longest, page/start.js)
      lists   what the window New offers, which comes with it (WRITING)
    A name that no part says is told to nobody. `always`: the ones every page needs though no part spells them: the rows of tabs, the apps whose page is said on Mench */
 const WRITING = '44403';
 /** @param {any} data @param {Iterable<string>} [always] */
 function told(data, always = []) {
-  const { by, about } = names(), keep = new Set([...always].map(k => k.toLowerCase())), own = /** @type {Map<string, any>} */ (new Map([[WRITING, { lists: data.lists }]])), every = { ...data, words: {}, tree: {}, lists: undefined, mark: undefined };
+  const { by, about } = names(), keep = new Set([...always].map(k => k.toLowerCase())), own = /** @type {Map<string, any>} */ (new Map([[WRITING, { lists: data.lists }]])), every = { ...data, words: {}, tree: {}, most: {}, lists: undefined, mark: undefined };
   const put = (/** @type {string} */ kind, /** @type {string} */ k, /** @type {any} */ x) => { const app = keep.has(k) || /^icon/.test(k) ? '' : by.get(k); if (app === undefined) return; if (app && !own.has(app)) own.set(app, {}); const at = app ? own.get(app) : every; (at[kind] = at[kind] || {})[k] = x; };
   for (const [k, w] of Object.entries(data.words)) put('words', k, /^icon/.test(k) ? { handle: w.handle, cover: w.cover } : { handle: w.handle, name: w.name, cover: w.cover, about: about.has(k) ? w.about : undefined });
-  for (const [k, t] of Object.entries(data.tree)) put('tree', k, t);
+  for (const [k, t] of Object.entries(data.tree)) put('tree', k, t); for (const [k, n] of Object.entries(data.most || {})) put('most', k, n);
   return { every, own };
 }
 /* The two as a browser reads them: a script every page asks for, and the first words of an app's code (tell in page/start.js). tools/proof.js reads them back */
 const asCode = { every: (/** @type {any} */ x) => 'window.MENCH_WORDS = ' + JSON.stringify(x) + ';\n', own: (/** @type {any} */ x) => 'tell(' + JSON.stringify(x) + '); ' };
 
-module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, pages, address, names, told, asCode, parts, where, sentAt };
+module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, pages, address, names, measures, told, asCode, parts, where, sentAt };
 
 if (require.main === module) {
   const arg = process.argv[2] || '', all = parts();

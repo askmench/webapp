@@ -62,7 +62,7 @@
       return '<button type="button" class="aeall" data-aeall="' + key + ':' + c + '" title="' + (c ? Hx('SayTakeAllOfIt', "Take all of it") : Hx('SayKeepAllOfItsOwnWords', "Keep all of its own words")) + '"><b>' + esc(nm) + '</b>' + (col && col.cost !== undefined ? '<small class="dim">' + esc(cxCost(col.cost)) + '</small>' : '') + '</button>'; }).join('') + '</div>';
     const gone = aeGone(r, intent);
     return '<section class="aeintent" style="--aecols:' + names.length + '">' + (many ? '<h3>' + esc(intent.title) + ' ' + aeTag(intent.intent) + '</h3>' : '')
-      + (ae.hand === intent.intent ? '<label class="vh" for="aehand">' + Hx('SayTheNewVersion', "The new {version}") + '</label><textarea class="field aetext" id="aehand" rows="12" maxlength="19000">' + esc(aeText(r, intent)) + '</textarea><p class="aeby">' + aeBtn('data-aehanded="' + key + '"', Hx('SayDone', "Done"), true) + '</p>'
+      + (ae.hand === intent.intent ? '<label class="vh" for="aehand">' + Hx('SayTheNewVersion', "The new {version}") + '</label><textarea class="field aetext" id="aehand" rows="12" maxlength="' + longest('CharactersInANewVersion') + '">' + esc(aeText(r, intent)) + '</textarea><p class="aeby">' + aeBtn('data-aehanded="' + key + '"', Hx('SayDone', "Done"), true) + '</p>'
         : head + rows + '<p class="aeby"><button type="button" class="linkish" data-aehand="' + key + '">' + icon('pen') + ' ' + Hx('SayWriteInItByHand', "Write in it by hand") + '</button>'
           + (intent.kept.length ? '<span class="dim">' + Hx('SayKeptAsTheyAre9cc5', "Kept as they are: {}", esc(intent.kept.join('  '))) + '</span>' : '') + '</p><p class="aegone err" data-aegone="' + key + '">' + aeGoneSays(gone) + '</p>') + '</section>';
   }

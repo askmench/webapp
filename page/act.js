@@ -75,7 +75,7 @@
       }
       if (does === 'reportIntent' || does === 'reportEntity') return dialog(doName(does), coverIcon(doEntry(does).cover, 'circle'),
         '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAnIntentOfYoursTh7mxo', "This goes to the moderators of {}, as {an intent} of yours that only they and you can open.", esc(SITE.name)) + '</p>'
-        + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.intent ? '#' + c.intent : '@' + c.entity)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
+        + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.intent ? '#' + c.intent : '@' + c.entity)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="' + longest('CharactersInADescription') + '" autofocus></textarea>')
         + dlgEnd(doName(does), true), { save: 'report', intent: c.intent && does === 'reportIntent' ? c.intent : '', entity: does === 'reportEntity' ? c.entity : '' });
       if (does === 'unlink') return dialog(entry.name, coverIcon(entry.cover, 'circle'),
         '<p class="say">' + Hx('SayThisTakesBackTheLinkWhatItJoinedStaysAndMenc0egm', "This takes back the {link}{}. What it joined stays, and {Mench} keeps a history of it.", (c.entity ? ' ' + Hx('SayWith1333', "with {}", '<b>@' + esc(c.entity) + '</b>') : c.intent ? ' ' + Hx('SayWith1333', "with {}", '<b>#' + esc(c.intent) + '</b>') : '')) + '</p>' + dlgEnd(entry.name, true),

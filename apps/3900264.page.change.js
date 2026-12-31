@@ -27,7 +27,7 @@
       + (d.do === 'end' && !r.asked ? fl('pfcb', Tx('SayWhoEndsIt', "Who ends it"), '<select class="field" id="pfcb" name="by">' + menuOpts('ReservationChangeBy', d.by) + '</select>') : '')
       + (wants ? fl('pfcp', Tx('SayPrice', "Price"), '<select class="field" id="pfcp" name="price">' + menuOpts('ReservationChangePrices', d.price, { app: [esc(r.app)] }) + '</select>') + (d.price === 'set' ? field('amount', Hx('SayAccommodationFare', "Accommodation fare") + (cur ? ' (' + esc(cur) + ')' : ''), 'text', ' inputmode="decimal" required') : '')
         + '<label class="ck"><input type="checkbox" name="terms"' + (d.terms ? ' checked' : '') + '><span>' + Hx('SayPassOverTheListingsTermsMinimumNightsAdvance5qgn', "Pass over the {listing}'s terms: minimum nights, advance notice") + '</span></label>' : '')
-      + fl('pfcw', Tx('SayWhy', "Why"), '<input class="field" id="pfcw" name="why" maxlength="300" required autocomplete="off" value="' + esc(d.why) + '">', Hx('SayOneLineItIsKeptWithTheChange3a9n', "One line. It is kept with the change."))
+      + fl('pfcw', Tx('SayWhy', "Why"), '<input class="field" id="pfcw" name="why" maxlength="' + longest('CharactersInAValue') + '" required autocomplete="off" value="' + esc(d.why) + '">', Hx('SayOneLineItIsKeptWithTheChange3a9n', "One line. It is kept with the change."))
       + dlgEnd(Tx('SayNext', "Next"));
     const dlg = dialog(pfcTitle(), icon('calendar'), body, { pfcform: '1' }); dlgApp('Reservations'); if (err) sayIn(dlg.querySelector('form'), err);
   }

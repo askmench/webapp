@@ -31,6 +31,7 @@ const { INCLUDE, REMOVAL } = require('../ids');
 const N = Number, low = s => String(s ?? '').toLowerCase().replace(/^[@#]/, ''), line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
 const SAYS = require('../numbers')({ late: 'DaysAPayoutMayBeLate', early: 'DaysAPayoutMayBeEarly', most: 'ReservationsAddedUpAtMost', chance: 'PercentASumMayBeByChance', fee: 'PercentAPaymentFeeMayBe', agree: 'MatchesThatSayACurrency', share: 'PercentOfMatchesThatSayIt',
   offers: 'TransactionsOfferedAtOnce', rows: 'ReconciliationsOnAPage', again: 'MatchesAnHour', days: 'DaysPayoutMonitorLooksBack', parts: 'PartsTheDaysAreDrawnIn', soon: 'DaysAheadThatAreDrawn', drawn: 'DaysPayoutsAreDrawnOver' });
+const TYPED = require('../numbers')({ note: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const ABOUT = 'KnowWhatIsOutstanding';                        // the intent that says how payouts work, by the hashtag it was born with
 // from how many days past its last one a payout is overdue, as the rules on Mench say it: null where none does. And for how many days one is, undefined where it is not
 const overdue = () => warns.of('Reconciliation').first('late', 'past'), past = days => { const from = overdue(); return from !== null && days >= from ? days : undefined; };
@@ -265,7 +266,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, spaces = 
      { do: 'aside', pay, note }, { do: 'back', pay }   for no reservation, and back among the others
      { do: 'since', value }                            from which day on stays are reconciled; empty: from the first day there is money for */
   async function act(site, me, body = {}) {
-    signedIn(me); const many = v => [].concat(v ?? []).slice(0, 200), note = line(body.note).slice(0, 300);
+    signedIn(me); const many = v => [].concat(v ?? []).slice(0, 200), note = line(body.note).slice(0, TYPED.note);
     if (body.do === 'match') { if (!working.has(me.id) && !asks(me.id)) throw new pub.Say(Sx('SayTheyWereMatchedAMomentAgoTryAgainLater1bss', "They were matched a moment ago. Try again later")); const r = await matchAll(site, me); return { ok: true, ...r }; }
     const { at, all } = await whole(me), marked = (map, id) => (map.has(id) ? [{ replaces: map.get(id).id }] : []);
     if (body.do === 'tie') {

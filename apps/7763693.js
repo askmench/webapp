@@ -47,7 +47,7 @@ function tidy(typed) {
 /** A name for the site, from its domain: my-brand.com is My Brand, shop.mybrand.co.uk is Mybrand Shop */
 function nameFrom(host) {
   const labels = String(host).split('.'), at = labels.length - suffixOf(labels) - 1, said = l => domainToUnicode(l).split(/[-_]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
-  return [said(labels[at] || ''), ...labels.slice(0, at).reverse().filter(l => l !== 'www').map(said)].filter(Boolean).join(' ').slice(0, 60);
+  return [said(labels[at] || ''), ...labels.slice(0, at).reverse().filter(l => l !== 'www').map(said)].filter(Boolean).join(' ').slice(0, TYPED.name);
 }
 
 /* ---------- what its DNS says ---------- */
@@ -112,6 +112,7 @@ const ledHere = (d, target) => (d.root ? (d.www || [])[0] === target.host || (d.
 const KEYS = Object.fromEntries(Object.entries(require('./7763693.menus').SiteKinds).filter(([k]) => k !== '_').map(([k, h]) => [String(h).toLowerCase(), k]));
 const kindsIn = (list, outs = new Map()) => ((list && list.kids) || []).map(k => ({ key: KEYS[k.born] || k.handle, name: k.name, cover: k.cover, about: k.about, apps: k.kids || [], out: [...(outs.get(k.id) || [])] }));
 const HOUR = 3600000, DAY = 24 * HOUR, WAITS = require('../numbers')({ for: ['DaysADomainIsWaitedFor', DAY] });      // how long a domain is waited for before its owner is told and it is left
+const TYPED = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', intent: 'CharactersInAnIntent' });      // how long what is typed may be: its window says the same
 
 const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(h => h.includes('.'));
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
@@ -233,7 +234,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   /* ---------- what a member presses ---------- */
   // Make my site: an entity of theirs that is a space of theirs too, its menu, its first intent, and its domain on its way. With
   // `site`, a second domain (or the first again) for a site that is there already, and nothing else is written.
-  const words = v => pub.clean(String(v ?? '')).trim().slice(0, 4000);
+  const words = v => pub.clean(String(v ?? '')).trim().slice(0, TYPED.intent);
   async function make(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey) throw new Refuse(Sx('SayASiteIsMadeByItsOwnerSignedInOnMench741r', "{A site} is made by its owner, signed in on {Mench}"));
@@ -257,7 +258,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
       log(t.host + ' is on its way for @' + there.handle + ', asked by member ' + me.id);
       return { ok: true, host: t.host, site: there.handle };
     }
-    const every = await kinds(), kind = every.find(k => k.key === body.kind) || every[0] || { key: '', name: '', apps: [], out: [] }, name = oneLine(body.name, 60) || nameFrom(t.host), line = oneLine(body.line, 160), intent = words(body.intent);
+    const every = await kinds(), kind = every.find(k => k.key === body.kind) || every[0] || { key: '', name: '', apps: [], out: [] }, name = oneLine(body.name, TYPED.name) || nameFrom(t.host), line = oneLine(body.line, TYPED.about), intent = words(body.intent);
     if (name.length < 2) throw new Say(Sx('SayGiveYourSiteANameOfTwoLettersOrMore', "Give your {site} a name of two letters or more"));
     let cover = '';
     const pic = /^@?([A-Za-z0-9]{1,60})$/.exec(String(body.cover || '').trim());

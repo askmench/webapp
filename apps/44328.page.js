@@ -176,7 +176,7 @@
   function fxSign(p, a) {
     const blank = Tx('SayYourName', "Your name"), draw = a.mode === 'draw';
     return '<div class="fxsign"><p class="fxhow">' + esc(W('AgreementSign')) + ' <span class="fxmust">' + esc(W('Required')) + '</span></p>'
-      + '<label class="fxfield"><span class="fxhow">' + Hx('SayYourFullName', "Your full name") + '</span><input id="fxv" type="text" maxlength="120" autocomplete="name" value="' + esc(a.value) + '"></label>'
+      + '<label class="fxfield"><span class="fxhow">' + Hx('SayYourFullName', "Your full name") + '</span><input id="fxv" type="text" maxlength="' + longest('CharactersInASignature') + '" autocomplete="name" value="' + esc(a.value) + '"></label>'
       + '<div class="fxsigmode" role="group" aria-label="' + esc(W('SignModes')) + '">' + menuChoices('SignModes').map(e => '<button type="button" class="btn small line" data-fx="sig' + e.key + '" aria-pressed="' + (draw === (e.key === 'draw')) + '">' + coverIcon(e.cover, 'pen') + ' ' + esc(e.name) + '</button>').join('') + '</div>'
       + '<div class="fxsigbox write" id="fxsigtb"' + (draw ? ' hidden' : '') + '><span class="agrsig hand" id="fxsigt" data-blank="' + esc(blank) + '">' + esc(a.value.trim() || blank) + '</span></div>'
       + '<div class="fxsigbox draw" id="fxsigdb"' + (draw ? '' : ' hidden') + '><canvas id="fxsigc" width="' + SIG.w + '" height="' + SIG.h + '" aria-label="' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '"></canvas><span class="fxsighint dim"' + (a.drawn ? ' hidden' : '') + '>' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '</span><button type="button" class="btn small line" data-fx="sigclear">' + Hx('SayClear', "Clear") + '</button></div>'
@@ -248,7 +248,7 @@
     // (one written answer is the field #fxv; among several each is told apart by its kind)
     const typed = k => { const v = several ? String(a.vals[k] || '') : a.value, id = several ? 'data-fxk="' + k + '"' : 'id="fxv"';
       return '<label class="fxfield"><span class="fxhow">' + (p.most ? Hx('SayHowManyFromTo5p09', "How many, from {} to {}", Math.max(1, p.least || 1), Math.min(p.most, p.left === undefined ? p.most : p.left)) : esc(menuSay('FormFields', k)) + mark) + '</span>'
-        + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="' + longest('answer') + '">' + esc(v) + '</textarea>'
+        + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="' + longest('CharactersInAWrittenAnswer') + '">' + esc(v) + '</textarea>'
           : '<input ' + id + ' enterkeyhint="next" ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
     let ask = fxFills(p, a); if (ask) ask = (must ? '<p class="fxhow">' + must + '</p>' : '') + ask;
     else if (p.unsold) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisIsNotOnSaleNow29gx', "This is not on sale now.") + (p.unsold === 'mine' ? ' <button type="button" class="u" data-sellagain="' + esc(p.hashtag) + '" data-name="' + esc(p.title || '#' + p.hashtag) + '">' + Hx('SaySellItAgain', "Sell it again") + '</button>' : '') + '</span></p>';

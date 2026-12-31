@@ -53,7 +53,7 @@
     return treeAt.get(String(key).toLowerCase()) || null;
   };
   const menuKids = key => (menuNode(key) || {}).kids || [];
-  const longest = what => (LEGEND.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, and what else a page goes by, as Mench says (server.js, LENGTHS)
+  const longest = handle => (LEGEND.most || {})[String(handle).toLowerCase()] || '';      // how long what somebody types may be, and what else a page goes by: a number of Mench, by the handle it was born with, written out here since the page is told it of no other. The server goes by the same one, so a field takes no more than is kept
   // (a page the server of before a deploy sent, read by this script: it was told in another way, so all of it is asked for once, now)
   if (!LEGEND.mark) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (l && l.tree && !LEGEND.mark) { LEGEND = l; saidIn(); } }).catch(() => {});
   // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in Mench's order:

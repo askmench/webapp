@@ -17,6 +17,8 @@
   "CharactersToldOfEachPhoneMessage": 4000,
   "CharactersInAnIntent": 20000,
   "ReferencesInAnIntent": 500,
+  "CharactersInAName": 233,
+  "CharactersInAUnit": 24,
   "CharactersInADescription": 5000,
   "CharactersInAMessage": 8000,
   "MembersInAChat": 50,

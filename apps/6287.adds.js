@@ -31,7 +31,7 @@ const skill = require('../skills').reads({
   FindTheServiceSomebodyMeans: { needs: 'words', lists: { groups: 'n, name, about' }, holds: ['"name"', '"site"', '"about"', '"group"'], both: true },
   WriteAGoalFromPlainWords: { needs: 'words, now, most results', holds: ['"title"', '"why"', '"keys"', '"due"', '"guess"'], both: true },
   WriteABusinessModelFromPlainWords: { needs: 'words', lists: { blocks: 'n, name, about' }, holds: ['"blocks"'], both: true } });
-const MOST = require('../numbers')({ hour: 'WrittenFromPlainWordsAnHour', words: 'CharactersOfWhatIsWanted', fields: 'FieldsOfANewApp', results: 'KeyResultsOfAGoal' });
+const MOST = require('../numbers')({ hour: 'WrittenFromPlainWordsAnHour', words: 'CharactersOfWhatIsWanted', fields: 'FieldsOfANewApp', results: 'KeyResultsOfAGoal', name: 'CharactersInAName', about: 'CharactersInADescription' });
 const LISTS = { view: 'AppKinds', connector: 'ConnectorGroups', agent: 'AgentGroups' }, TABS = { view: 'AppViews', connector: 'PMSImporter', agent: 'CustomAgents' }, WAITS = 'PendingSkills', SITE = 'SiteOfItsMaker', BLOCKS = 'BusinessModelBlocks', FIELDS = ['text', 'number', 'date', 'url', 'choice', 'several', 'listing', 'photo'];
 const N = Number, low = v => String(v ?? '').trim().replace(/^@/, '').toLowerCase();
 
@@ -57,7 +57,7 @@ const KINDS = {
     for (const f of Array.isArray(o.fields) ? o.fields : []) { const label = line(f && f.name, 60), kind = String((f && f.kind) || '').trim().toLowerCase(), options = (Array.isArray(f && f.options) ? f.options : String((f && f.options) || '').split(',')).map(x => line(String(x), 60).replace(/,/g, '')).filter(Boolean); const picks = kind === 'choice' || kind === 'several';
       if (!label || had.has(low(label)) || (kind === 'listing' && fields.some(x => x.kind === 'listing'))) continue; had.add(low(label)); fields.push({ name: label, kind: !FIELDS.includes(kind) || (picks && options.length < 2) ? 'text' : kind, options: picks && options.length > 1 ? options.join(', ') : '', optional: (f && f.need) !== true }); if (fields.length >= MOST.fields) break; }
     return { name, about: one(o.about, 300), title: line(o.title, 60), fields, misses: one(o.misses, 300), group: pickOf(o.group, groups) }; } },
-  connector: { by: 'FindTheServiceSomebodyMeans', list: 'connector', read: (o, { groups }) => { const name = line(o.name, 80); return name ? { name, site: siteOf(o.site), about: one(o.about, 300), group: pickOf(o.group, groups) } : null; } },
+  connector: { by: 'FindTheServiceSomebodyMeans', list: 'connector', read: (o, { groups }) => { const name = line(o.name, MOST.name); return name ? { name, site: siteOf(o.site), about: one(o.about, MOST.about), group: pickOf(o.group, groups) } : null; } },
   goal: { by: 'WriteAGoalFromPlainWords', read: (o, { today }) => { const title = line(o.title, 160), had = new Set(), results = [], day = String(o.due || '').trim(); if (!title) return null;
     for (const k of Array.isArray(o.keys) ? o.keys : []) { const name = line(k && k.name, 160), [from, to] = [k && k.from, k && k.to].map(numberOf); if (!name || had.has(low(name))) continue; had.add(low(name)); results.push({ name, ...(to === null ? {} : { from: from || 0, to, unit: one(k.unit, 24) }) }); if (results.length >= MOST.results) break; }
     return { title, about: one(o.why, 600), results, due: dayIn(day) >= today ? day : '', guess: one(o.guess, 300) }; } },
@@ -126,13 +126,13 @@ module.exports = ({ q, pool, pub, asks, once = async () => true, ai, catalogue, 
     return '';
   }
   async function connector(site, me, b = {}) {
-    signed(me); const web = siteOf(b.site), typed = one(b.name, 80); if (!typed && !web) throw new Say(Sx('SayWriteWhatTheServiceIsCalledOrItsWebAddress0owt', "Write what the service is called, or its web address"));
+    signed(me); const web = siteOf(b.site), typed = one(b.name, MOST.name); if (!typed && !web) throw new Say(Sx('SayWriteWhatTheServiceIsCalledOrItsWebAddress0owt', "Write what the service is called, or its web address"));
     if (String(b.site || '').trim() && !web) throw new Say(Sx('SayThatIsNoWebAddressItLooksLikeExampleCom04um', "That is no web address. It looks like example.com"));
     const boss = await mayAnswer(me, 'connector'), all = await groupsOf('connector'), group = all.find(g => low(g.handle) === low(b.group)); if (!group) throw new Say(Sx('SayChooseACategory', "Choose a category"));
     const there = await held(typed, web); if (there) return { ok: true, there: true, app: there.handle, name: there.name };
     if (!(await once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later"));
-    const page = web ? await pageOf(web).catch(() => null) : null, name = typed || (page && one(page.name, 80)) || web.split('.')[0].replace(/^./, c => c.toUpperCase());
-    const got = await catalogue.apps(site, me, { apps: [{ name, handle: name, about: one(b.about, 300) || (page && one(page.about, 300)) || '', cover: (page && await pictureOf(page).catch(() => '')) || '', group: group.handle, site: web }] }, { waits: boss ? 0 : (await known())[WAITS.toLowerCase()] }), [a] = got.apps;
+    const page = web ? await pageOf(web).catch(() => null) : null, name = typed || (page && one(page.name, MOST.name)) || web.split('.')[0].replace(/^./, c => c.toUpperCase());
+    const got = await catalogue.apps(site, me, { apps: [{ name, handle: name, about: one(b.about, MOST.about) || (page && one(page.about, 300)) || '', cover: (page && await pictureOf(page).catch(() => '')) || '', group: group.handle, site: web }] }, { waits: boss ? 0 : (await known())[WAITS.toLowerCase()] }), [a] = got.apps;
     if (!a || a.how === 'left') throw new Say(Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); if (!boss && a.how === 'made') await say({ name, does: 'connector', by: me });
     changed(); return { ok: true, app: a.handle, name: a.name, there: a.how === 'there' || undefined, waits: !boss || undefined };
   }

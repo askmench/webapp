@@ -136,7 +136,7 @@
   // the way in: a box written like an intent, that grows with its lines. What stands under it is drawn by taskAddSync.
   function taskAdd() {
     return '<form class="tadd" data-tadd novalidate><div class="taddbox"><span class="tnewst" aria-hidden="true">' + stateIcon('Pending') + '</span>'
-      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('message') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
+      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
       + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
       + '<div class="taddrow" data-taddrow></div>'
       + '<p class="hint tprivsay" data-tprivsay hidden></p>'

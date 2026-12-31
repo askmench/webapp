@@ -31,7 +31,7 @@
     const tokens = Math.ceil(p.chars / 4);
     return '<form class="agnew kspre" data-ksadd novalidate><h2 class="sec"><span>' + (p.url ? Hx('SayReadFromThePage', "Read from the page") : Hx('SayReadFromTheFile', "Read from the file")) + '</span></h2>'
       + '<p class="dim ksfrom">' + icon(p.url ? 'globe' : 'file-lines') + ' <span>' + esc(p.url || p.name) + '</span></p>'
-      + fl('kstitle', Tx('SayName', "Name"), '<input class="field" id="kstitle" name="title" maxlength="120" autocomplete="off" value="' + esc(p.title) + '">')
+      + fl('kstitle', Tx('SayName', "Name"), '<input class="field" id="kstitle" name="title" maxlength="' + longest('CharactersInTheTitleOfADocument') + '" autocomplete="off" value="' + esc(p.title) + '">')
       + '<p class="ksn"><b>' + (p.parts.length === 1 ? Hx('Say1Part9nqs', "1 part") : Hx('SayParts5fqj', "{} parts", n(p.parts.length))) + '</b> <span class="dim">' + Hx('SayCharactersAboutTokensWhenAllOfItIsTold2jxq', "{} characters, about {} tokens when all of it is told", n(p.chars), n(tokens)) + (p.pages ? ', ' + (p.pages === 1 ? Hx('Say1Page5ro1', "1 page") : Hx('SayPages1zxe', "{} pages", n(p.pages))) : '') + '</span></p>'
       + (p.over ? '<p class="err">' + Hx('SayItIsLongerThanADocumentHoldsTheFirstPartsAre0knp', "It is longer than a document holds: the first {} parts are kept, and {} more are left out. Split the file to keep all of it.", n(d.most.parts), n(p.over)) + '</p>' : '')
       + '<blockquote class="kssample">' + esc(p.sample) + (p.chars > p.sample.length ? ' …' : '') + '</blockquote>'

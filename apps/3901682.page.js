@@ -51,7 +51,7 @@
             + '<button type="button" class="btn small line bad" data-keydrop="' + esc(k.id) + '" data-ask="' + say('APISayRevokeAsk', esc(k.name)) + '" data-word="' + say('APISayRevoke') + '" data-failed="' + say('APISayFailed') + '">' + say('APISayRevoke') + '</button></li>').join('') + '</ul>'
           : '<p class="dim">' + say('APISayNoKeys') + '</p>')
         + '<form class="apkf" data-keynew data-failed="' + say('APISayFailed') + '"><h3>' + say('APISayNewKey') + '</h3>'
-        + '<label class="fl" for="apk_n"><span>' + say('APISayKeyName') + '</span><input class="field" id="apk_n" name="name" maxlength="60" placeholder="' + say('APISayKeyNameHint') + '" autocomplete="off" required></label>'
+        + '<label class="fl" for="apk_n"><span>' + say('APISayKeyName') + '</span><input class="field" id="apk_n" name="name" maxlength="' + longest('CharactersInAName') + '" placeholder="' + say('APISayKeyNameHint') + '" autocomplete="off" required></label>'
         + '<fieldset class="apks"><legend>' + say('APISayKeyMay') + '</legend>' + d.scopes.filter(s => s.key !== 'admin' || (mine && mine.admin)).map((s, i) => '<label><input type="radio" name="may" value="' + esc(s.key) + '"' + (i === 0 ? ' checked' : '') + '><span><b>' + named(s) + '</b><small>' + esc(s.about) + '</small></span></label>').join('') + '</fieldset>'
         + '<p class="err" role="alert" hidden></p><p class="apkgo"><button class="btn">' + say('APISayCreate') + '</button><small class="dim">' + say('APISayMost', esc((mine && mine.most) || 10)) + '</small></p></form>';
     // how it works, in Mench's own sentences

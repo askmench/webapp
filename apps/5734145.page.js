@@ -139,7 +139,7 @@
   /* ---------- the box: it finds a space, adds one, makes an entity one, and asks to join ---------- */
   const wsBox = { items: [], at: 0, found: [], for: '', timer: 0, adding: false };      // adding: one was added since the caret came to it, so a list of names goes in one after the other
   const spacesBox = to => { const say = to ? Tx('SayNewSpaceUnder7iie', "New {space} under {}", to.name) : Tx('SayFindASpaceOrAddOne13o8', "Find {a space}, or add one");
-    return '<div class="wsbox"><span class="wsic">' + icon(to ? 'plus' : 'search') + '</span><input type="text" data-wsq maxlength="60" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '">'
+    return '<div class="wsbox"><span class="wsic">' + icon(to ? 'plus' : 'search') + '</span><input type="text" data-wsq maxlength="' + longest('CharactersInANameLookedUp') + '" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '">'
       + (to ? '<button type="button" class="pmsib" data-wsaddx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>' : '') + '<ul class="sug" role="listbox" hidden></ul></div>'; };
   const spacesBoxOf = el => el.closest('.wsaddr') ? spacesBy(ws.add) : null;      // the space its box adds to; none for the one over the list
   const spaceOfBox = el => el.dataset.wsq === 'member' ? spacesBy(el.closest('[data-wsid]').dataset.wsid) : null;      // the space whose people it adds to (apps/5734145.page.space.js)

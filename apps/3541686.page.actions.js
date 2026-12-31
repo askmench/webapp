@@ -4,7 +4,7 @@
      eye once somebody looked at it, and a lock: closed where only some can read it, open where everyone can. Each says more at a press (the bubble of data-rlock, page/intents.js). */
   const actEntry = kind => menuChoices('ActionsThatCount').find(e => e.key === kind) || menuChoices('ActionsOnlyShown').find(e => e.key === kind) || {};
   const actIcon = kind => coverIcon(actEntry(kind).cover, 'circle');
-  const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(shortOf(c.title, longest('act')).text);      // (its first words: the whole of it is a press away)
+  const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(shortOf(c.title, longest('CharactersInTheTitleOfAnAction')).text);      // (its first words: the whole of it is a press away)
   // a task whose last member stepped off it, or was taken off; and one that is said to be free: by a loop that gives it to nobody, or by the agent of the site when it starts soon. Then who has it since
   const offSays = (x, by, to) => { const since = x.taken ? x.taken.handle === ME.handle ? Hx('SayYouHaveItNow', "You have it now") : Hx('SayHasItNow4ih5', "{} has it now", actWho(x.taken)) : x.now ? Hx('SayItIsNow6zav', "It is {} now", '<b>' + esc(x.now) + '</b>') : '';
     return (x.still ? since ? Hx('SayNobodyHadTakenThisTaskYet', "Nobody had taken this {task} yet") : Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this {task} yet") : x.let ? since ? Hx('SayThisTaskWasFreeToTake', "This {task} was free to take") : Hx('SayThisTaskIsFreeToTake', "This {task} is free to take")
@@ -75,8 +75,8 @@
       if (fresh && !news && Number(x.id || x.sec) >= Number(fresh)) { news = true; html += '<li class="mnew"><span>' + Hx('SayNew', "New") + '</span></li>'; }
       if (x.type !== 'act') { html += msg(x); i++; continue; }
       let j = i + 1; while (j < items.length && key(x) && key(items[j]) === key(x) && dayOf(items[j].at) === day && !(fresh && !news && Number(items[j].id || items[j].sec) >= Number(fresh))) j++;
-      const run = items.slice(i, j); if (run.length > longest('fold')) html += '<li class="mact mfold"><button type="button" class="linkbtn" data-mfold="' + (run.length - 1) + '" aria-expanded="false">' + Hx('SayMoreLikeTheOneBelow92wv', "{} more like the one below", n(run.length - 1)) + '</button></li>';
-      html += run.map((y, k) => actLine(y, run.length > longest('fold') && k < run.length - 1)).join(''); i = j;
+      const run = items.slice(i, j); if (run.length > longest('ActionsInARowBeforeTheyFold')) html += '<li class="mact mfold"><button type="button" class="linkbtn" data-mfold="' + (run.length - 1) + '" aria-expanded="false">' + Hx('SayMoreLikeTheOneBelow92wv', "{} more like the one below", n(run.length - 1)) + '</button></li>';
+      html += run.map((y, k) => actLine(y, run.length > longest('ActionsInARowBeforeTheyFold') && k < run.length - 1)).join(''); i = j;
     }
     return html;
   }

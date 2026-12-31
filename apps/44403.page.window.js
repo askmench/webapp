@@ -137,7 +137,7 @@
     // opens with the title still to write above a reference, comes after it)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="' + longest('intent') + '" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayText', "Text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>' + (draft.help || '')
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayText', "Text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>' + (draft.help || '')
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
@@ -159,7 +159,7 @@
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + coverIcon(choiceForm(draft.poll.multi).cover, 'list-check') + ' ' + esc(choiceForm(draft.poll.multi).name) + '</legend>'
     + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW3mpw', "The answers to pick among. Type words for a new answer, which becomes {an intent} of its own, or the #{hashtag} of {an intent} that exists.") + '</p>'
-    + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" aria-label="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" autocomplete="off">'
+    + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="' + longest('CharactersInAName') + '" value="' + esc(o) + '" placeholder="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" aria-label="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" autocomplete="off">'
       + (draft.poll.options.length > 1 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveAnswer9jfj', "Remove answer {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
     + '<div class="pollrow">' + (draft.poll.options.length < 20 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnAnswer', "Add an answer") + '</button>' : '<span></span>') + '</div></fieldset>';
   const redrawIns = () => { const b = $('pollin'); if (b) b.innerHTML = pollIn(); };

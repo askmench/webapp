@@ -18,7 +18,7 @@
   function bmCanvas() {
     const may = !!bmNow.r.may, all = bmBlocks();
     return '<div class="bmc ' + bmLayout() + '" id="bmc" data-home="' + esc(bmHome()) + '">' + all.map(b => '<section class="bmb bm-' + esc(b.key) + '" data-bmb="' + esc(b.handle) + '"><header>' + coverIcon(b.cover) + '<h2>' + esc(b.name) + '</h2><small data-bmn>' + (b.its.length ? n(b.its.length) : '') + '</small></header><p class="bmq">' + esc(b.about || '') + '</p><ul>' + bmIts(b, may) + '</ul>'
-      + (may ? '<form class="bmadd" data-bmadd><textarea rows="1" maxlength="4000" aria-label="' + Hx('SayAddTo9rm9', "Add to {}", esc(b.name)) + '" placeholder="' + Hx('SayAdd', "Add") + '"></textarea><button type="submit" aria-label="' + Hx('SayAddTo9rm9', "Add to {}", esc(b.name)) + '">' + icon('plus') + '</button></form>' : '') + '</section>').join('') + '</div>';
+      + (may ? '<form class="bmadd" data-bmadd><textarea rows="1" maxlength="' + longest('CharactersInAnIntent') + '" aria-label="' + Hx('SayAddTo9rm9', "Add to {}", esc(b.name)) + '" placeholder="' + Hx('SayAdd', "Add") + '"></textarea><button type="submit" aria-label="' + Hx('SayAddTo9rm9', "Add to {}", esc(b.name)) + '">' + icon('plus') + '</button></form>' : '') + '</section>').join('') + '</div>';
   }
   // What stands in the blocks drawn anew, each in its place
   function bmLists() {
@@ -94,7 +94,7 @@
   // The nine blocks at once, a line for each intent: typed, or written out by their own AI model from how they say the business works
   const bmFill = windowOnce(async () => {
     const all = bmBlocks(), say = await late('adSay', 'canvas', d => { for (const b of all) { const ta = $('bmf_' + b.key), lines = (d.blocks || {})[b.handle]; if (ta && lines) { ta.value = [ta.value.trim(), ...lines].filter(Boolean).join('\n'); bmGrow(ta); } } });
-    dialog(Tx('SayFillInTheCanvasOf3zri', "Fill in the canvas of {}", bmNow.r.space.name), pic('BusinessModel', 'chart-tree-map'), say + '<p class="hint">' + Hx('SayOneThingToALineTheyAreAddedBelowWhatIsThere6pl1', "One thing to a line. They are added below what is there.") + '</p><div class="bmfs">' + all.map(b => fl('bmf_' + b.key, b.name, '<textarea class="field" id="bmf_' + esc(b.key) + '" data-block="' + esc(b.handle) + '" rows="2" maxlength="8000" placeholder="' + esc(b.about || '') + '"></textarea>')).join('') + '</div>' + dlgEnd(Tx('SayAddToTheCanvas', "Add to the canvas")), { save: 'canvas', home: bmHome() });
+    dialog(Tx('SayFillInTheCanvasOf3zri', "Fill in the canvas of {}", bmNow.r.space.name), pic('BusinessModel', 'chart-tree-map'), say + '<p class="hint">' + Hx('SayOneThingToALineTheyAreAddedBelowWhatIsThere6pl1', "One thing to a line. They are added below what is there.") + '</p><div class="bmfs">' + all.map(b => fl('bmf_' + b.key, b.name, '<textarea class="field" id="bmf_' + esc(b.key) + '" data-block="' + esc(b.handle) + '" rows="2" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + esc(b.about || '') + '"></textarea>')).join('') + '</div>' + dlgEnd(Tx('SayAddToTheCanvas', "Add to the canvas")), { save: 'canvas', home: bmHome() });
   });
   document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.bmfs')) bmGrow(e.target); });
   saves.canvas = async form => {

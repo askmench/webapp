@@ -81,7 +81,7 @@
   /* Anything that is typed: a box where the value stands */
   function feType(b, kind) {
     const k = SET_KINDS[kind] || SET_KINDS.text, row = b.closest('.fvl'), f = document.createElement('form'); f.className = 'fve'; f.noValidate = true;
-    f.innerHTML = '<input class="field" type="' + k.type + '"' + (k.mode ? ' inputmode="' + k.mode + '"' : '') + ' value="' + esc(b.dataset.was) + '" maxlength="4000" autocomplete="off" aria-label="@' + esc(b.dataset.fv) + '"><span class="fveb"><button class="btn small">' + Hx('SaySave', "Save") + '</button><button type="button" class="btn small line" data-fex>' + Hx('SayCancel', "Cancel") + '</button>'
+    f.innerHTML = '<input class="field" type="' + k.type + '"' + (k.mode ? ' inputmode="' + k.mode + '"' : '') + ' value="' + esc(b.dataset.was) + '" maxlength="' + longest('CharactersInAValue') + '" autocomplete="off" aria-label="@' + esc(b.dataset.fv) + '"><span class="fveb"><button class="btn small">' + Hx('SaySave', "Save") + '</button><button type="button" class="btn small line" data-fex>' + Hx('SayCancel', "Cancel") + '</button>'
       + (b.dataset.was ? '<button type="button" class="btn small line" data-fegone>' + Hx('SayRemove', "Remove") + '</button>' : '') + '</span><p class="err" role="alert" hidden></p>';
     f.fvOf = b; row.classList.add('typing'); row.appendChild(f); const i = f.querySelector('input'); i.focus({ preventScroll: true }); i.select(); f.scrollIntoView({ block: 'nearest' });
   }

@@ -26,7 +26,7 @@ const KINDS = ['TeamUsers', 'HomeOwners', 'Guests'], STAGES = { new: 'LeadNew', 
 const FIELDS = { place: 'LeadPlace', link: 'LeadLink', next: 'LeadNextStep', from: 'LeadSource' }, WAYS = { email: 'LeadEmail', phone: 'LeadPhone' }, APART = ['Skill', 'Loops', 'AppPage'];      // (a skill, a loop or a page that speaks of leads is none)
 const HEARS = { yes: 'GuestSaidYes', stop: 'GuestSaidStop' };      // whether a guest wants to hear from the space
 const BORN = ['Leads', ...KINDS, ...Object.values(STAGES), ...Object.values(FIELDS), ...Object.values(WAYS), ...Object.values(HEARS)];
-const MOST = require('../numbers')({ rows: 'LeadsBroughtInAtOnce', list: 'LeadsInOneList', hour: 'LeadsAddedAnHour', shown: 'PeopleOnAPage', bytes: ['LargestListInMB', 1048576], text: 'CharactersInAnImportedField' });
+const MOST = require('../numbers')({ name: 'CharactersInAName', address: 'CharactersInTheAddressOfAWebPage', rows: 'LeadsBroughtInAtOnce', list: 'LeadsInOneList', hour: 'LeadsAddedAnHour', shown: 'PeopleOnAPage', bytes: ['LargestListInMB', 1048576], text: 'CharactersInAnImportedField' });
 
 /* ---------- pure ---------- */
 // what somebody typed names nobody and leads nowhere; the details keep their lines
@@ -36,11 +36,11 @@ const siteOf = link => { try { return new URL(link).hostname.replace(/^www\./, '
 /** What was typed of one, or stands in a row: { f, bad: [[the field, what is wrong with it]] }. A lead has a name, a way to reach them, a place or a web page: `none` says it has nothing of these */
 function read(values = {}) {
   const f = {}, bad = [], typed = k => one(values[k]), say = v => v.slice(0, 80);
-  if (typed('name')) f.name = typed('name').slice(0, 120);
+  if (typed('name')) f.name = typed('name').slice(0, MOST.name);
   if (typed('email')) { const e = sitekey.email(typed('email')); if (e) f.email = e; else bad.push(['email', Sx('SayIsNotAnEmailAddress9g36', "{} is not an email address", say(typed('email')))]); }
   if (typed('phone')) { const v = typed('phone'); if ((v.match(/\d/g) || []).length >= 5) f.phone = sitekey.phone(v) || v.slice(0, 60); else bad.push(['phone', Sx('SayIsNotAPhoneNumber21jk', "{} is not a phone number", say(v))]); }
-  if (typed('place')) f.place = typed('place').slice(0, 200);
-  if (typed('link')) { const v = /^[a-z][a-z0-9+.-]*:/i.test(typed('link')) ? typed('link') : 'https://' + typed('link'); if (/^https?:\/\/[^\s"<>]+\.[^\s"<>]+$/i.test(v) && siteOf(v)) f.link = v.slice(0, 1000); else bad.push(['link', Sx('SayIsNotAWebAddress7wr0', "{} is not a web address", say(typed('link')))]); }
+  if (typed('place')) f.place = typed('place').slice(0, MOST.name);
+  if (typed('link')) { const v = /^[a-z][a-z0-9+.-]*:/i.test(typed('link')) ? typed('link') : 'https://' + typed('link'); if (/^https?:\/\/[^\s"<>]+\.[^\s"<>]+$/i.test(v) && siteOf(v)) f.link = v.slice(0, MOST.address); else bad.push(['link', Sx('SayIsNotAWebAddress7wr0', "{} is not a web address", say(typed('link')))]); }
   if (typed('next')) { const d = dayOf(typed('next')); if (d) f.next = d; else bad.push(['next', Sx('SayIsNotADaySuchAs202701316ayq', "{} is not a day, such as 2027-01-31", say(typed('next')))]); }
   const details = linesOf(values.details).join('\n').slice(0, MOST.text); if (details) f.details = details;
   return { f, bad, none: !['name', 'email', 'phone', 'place', 'link'].some(k => f[k]) };
@@ -49,7 +49,7 @@ function read(values = {}) {
 const titleOf = f => f.name || f.place || (f.link && siteOf(f.link)) || Sx('SayNoNameYet', "No name yet");
 /** The words of a lead. `at`: the handles its lines name; `more`: the lines somebody wrote in it besides; `keeps`: the ones that say who reads it */
 const textOf = (f, { kind, from, at, more = [], keeps }) => [inert(titleOf(f)), ...(f.details ? ['', f.details] : []), '', '@' + at.Leads, '@' + at[kind], ...(f.place ? ['@' + at.LeadPlace + ' ' + inert(f.place)] : []), ...(f.link ? ['@' + at.LeadLink + ' ' + f.link] : []),
-  ...(f.next ? ['@' + at.LeadNextStep + ' ' + f.next] : []), ...(from ? ['@' + at.LeadSource + ' ' + inert(from).slice(0, 120)] : []), ...more, ...keeps].join('\n');
+  ...(f.next ? ['@' + at.LeadNextStep + ' ' + f.next] : []), ...(from ? ['@' + at.LeadSource + ' ' + inert(from).slice(0, MOST.name)] : []), ...more, ...keeps].join('\n');
 const LINE = /^\s*[;:_+.,]?[@#]([A-Za-z0-9_.]+)/;      // a line that opens with a reference
 /** the title and the details of a lead, out of its words: whatever is no line of a reference */
 function saidIn(text) { const [title, ...rest] = String(text || '').split('\n'); return { title: one(title), details: rest.filter(l => !LINE.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim() }; }
@@ -181,7 +181,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
     if (does === 'add') { needsKind(); const got = await bring(site, me, t, { space: body.space, kind, rows: [{ n: 1, values: body.values }], from: Sx('SayAddedByHand', "Added by hand"), strict: true }); log('[leads] member ' + me.id + (got.made.length ? ' added one' : ' typed one that is there')); return { ok: true, made: got.made.length, lead: got.lead.h, name: got.lead.title }; }
     if (does === 'import') {
       needsKind(); const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, MOST.rows).map(r => ({ n: N(r && r.n) || 0, values: (r && r.values) || {} })); if (!rows.length) throw new pub.Say(Sx('SayThereIsNobodyInThatList', "There is nobody in that list"));
-      const { lead, ...got } = await bring(site, me, t, { space: body.space, kind, rows, from: one(body.from).slice(0, 120) || Sx('SayAList', "A list") }); log('[leads] member ' + me.id + ' brought in ' + got.made.length + ', ' + got.had + ' were there, ' + got.left.length + ' left out'); return { ok: true, ...got };
+      const { lead, ...got } = await bring(site, me, t, { space: body.space, kind, rows, from: one(body.from).slice(0, MOST.name) || Sx('SayAList', "A list") }); log('[leads] member ' + me.id + ' brought in ' + got.made.length + ', ' + got.had + ' were there, ' + got.left.length + ' left out'); return { ok: true, ...got };
     }
     if (does === 'take') { needsKind(); return found.take(site, me, t, { ...body, kind }); } if (does === 'leave') return found.leave(site, me, body);
     const all = await load(me, t, true), of = h => all.find(l => low(l.h) === low(h)), gone = () => new pub.Say(Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more"));

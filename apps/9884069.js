@@ -17,7 +17,7 @@ const mench = require('../interactions'), listOrder = require('../listorder'), s
 const { idsOf } = require('../born'), { NEXT, MENTION, LISTED_INTENT: LISTED } = require('../ids');
 const { inert, oneLine, whole } = require('./7663199');
 const Sx = require('../say');
-const MOST = require('../numbers')({ results: 'KeyResultsOfAGoal', behind: 'PointsBehindAGoalMayBe', hour: 'GoalChangesAnHour' });
+const MOST = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', unit: 'CharactersInAUnit', results: 'KeyResultsOfAGoal', behind: 'PointsBehindAGoalMayBe', hour: 'GoalChangesAnHour' });
 const N = Number, DAY = 86400000, READ = 200, low = v => String(v ?? '').trim().replace(/^[@#]/, '').toLowerCase();
 
 /* ---------- what needs no database ---------- */
@@ -30,7 +30,7 @@ function numberOf(v) { const all = String(v ?? '').match(NUMBER) || []; return a
 function targetOf(value) {
   const s = String(value ?? '').trim(), all = [...s.matchAll(NUMBER)].slice(0, 2); if (!all.length) return null; const last = all[all.length - 1], first = all[0], sign = s.slice(0, first.index).trim();
   const from = all.length > 1 ? asNumber(first[0]) : 0, to = asNumber(last[0]); if (![from, to].every(n => Number.isFinite(n) && Math.abs(n) < 1e12)) return null;
-  return { from, to, unit: s.slice(last.index + last[0].length).trim().slice(0, 24), sign: SIGN.test(sign) ? sign : '' };
+  return { from, to, unit: s.slice(last.index + last[0].length).trim().slice(0, MOST.unit), sign: SIGN.test(sign) ? sign : '' };
 }
 /** The same as such a line says it @param {{ from: number, to: number, unit?: string, sign?: string }} t */
 const sayTarget = t => (t.sign ? t.sign + (/[A-Za-z]$/.test(t.sign) ? ' ' : '') : '') + short(t.from) + ' → ' + short(t.to) + (t.unit ? ' ' + t.unit : '');
@@ -121,10 +121,10 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   }
 
   /* ---------- what a member writes ---------- */
-  const line = (v, most = 160) => inert(oneLine(v, most)), lines = v => inert(whole(v)).replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
+  const line = (v, most = MOST.name) => inert(oneLine(v, most)), lines = v => inert(whole(v)).replace(/\n{3,}/g, '\n\n').trim().slice(0, MOST.about);
   // a key result as a window sends it: what is to be reached, and its numbers, or none where it is done or not
   function resultIn(r) {
-    const title = line(r && r.name); if (!title) return null; const typed = v => String(v ?? '').trim(), from = typed(r.from), to = typed(r.to), unit = line(r.unit, 24); if (!from && !to) return { title };
+    const title = line(r && r.name); if (!title) return null; const typed = v => String(v ?? '').trim(), from = typed(r.from), to = typed(r.to), unit = line(r.unit, MOST.unit); if (!from && !to) return { title };
     const a = from ? numberOf(from) : 0, b = numberOf(to); if (b === null || a === null) throw new Say(Sx('SayWriteTheNumberIsToReachAndTheOneItBeginsAt921m', "Write the number “{}” is to reach, and the one it begins at", title)); return { title, aim: { from: a, to: b, unit: SIGN.test(unit) ? '' : unit, sign: SIGN.test(unit) ? unit : '' } };
   }
   const resultsIn = b => { const all = (Array.isArray(b.results) ? b.results : []).map(resultIn).filter(Boolean); if (all.length > MOST.results) throw new Say(Sx('SayAGoalHasKeyResultsAtMost4vnu', "{A goal} has {} key results at most", MOST.results)); return all; };

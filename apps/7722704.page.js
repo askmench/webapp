@@ -55,7 +55,7 @@
     return appHead('ChromeExtension') + '<form class="agask mfcpair" data-mfcpair="' + esc(word) + '" novalidate>'
       + '<h2><span class="mfclogo small">' + pic('ChromeExtension', 'globe') + '</span><span>' + Hx('SayConnectThisBrowserToYourMench22tx', "Connect this browser to your {Mench}") + '</span></h2>'
       + '<p class="agme">' + Hx('SayYouAreSignedInAs5v2g', "You are signed in as {}.", '<b>@' + esc(ME.handle) + '</b>') + '</p>'
-      + '<label class="mfcname"><span>' + Hx('SayNameThisBrowser', "Name this browser") + '</span><input class="field" name="name" maxlength="60" value="' + esc(mfcName()) + '" autocomplete="off"></label>'
+      + '<label class="mfcname"><span>' + Hx('SayNameThisBrowser', "Name this browser") + '</span><input class="field" name="name" maxlength="' + longest('CharactersInAName') + '" value="' + esc(mfcName()) + '" autocomplete="off"></label>'
       + '<ul class="mfcgives">' + [Hx('SayPasswordsYouSaveAreLockedInThisBrowserWithAK6yef', "Passwords you save are locked in this browser with a key that only you have. {Mench} keeps them and can open none."), Hx('SayAPageYouOpenSnapOnIsReadInThisBrowserItsAddr3ve3', "A page you open Snap on is read in this browser. Its address, the names on it and the ideas you pick go to {Mench}."),
         Hx('SayWhichOtherPagesYouOpenStaysInThisBrowserNoth2r87', "Which other pages you open stays in this browser. Nothing is sold, or used for ads."), Hx('SayItActsAsYouFromThisBrowserOnlyDisconnectItOn9f5c', "It acts as you, from this browser only. Disconnect it on this page whenever you like.")].map(t => '<li>' + icon('check') + '<span>' + t + '</span></li>').join('') + '</ul>' + mfcPolicy(offered)
       + '<p class="err" role="alert" hidden></p>'

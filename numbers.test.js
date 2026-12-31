@@ -1,7 +1,7 @@
 // The numbers the site decides by (numbers.js): read from Mench, followed where they change, and never typed where they decide.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const numbers = require('./numbers'), often = require('./often'), held = require('./numbers.test.json');
+const numbers = require('./numbers'), often = require('./often'), held = require('./numbers.test.json'), { measures, scripts, read, files: parts } = require('./pageparts');
 
 let passed = 0;
 const test = async (name, f) => { try { await f(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n ', e.message); process.exitCode = 1; } };
@@ -36,7 +36,7 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
     const r = await numbers.ask(q); assert.deepStrictEqual(r.of.get('airesponsedelay'), [{ id: 20, born: 'delay15seconds', n: 15 }, { id: 21, born: 'delay5seconds', n: 5, first: true }], 'one added there is one more, and one with no number is none');
   });
   await test('every number the code asks for is one a test knows, and nothing else is', () => {
-    const said = new Set(); for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\('\.\.?\/numbers'\)\(\{([\s\S]*?)\}\)/g)) for (const h of m[1].matchAll(/'([A-Za-z0-9]+)'/g)) said.add(h[1]);
+    const said = new Set(measures()); for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\('\.\.?\/numbers'\)\(\{([\s\S]*?)\}\)/g)) for (const h of m[1].matchAll(/'([A-Za-z0-9]+)'/g)) said.add(h[1]);
     const lists = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/\bchoices\('([A-Za-z0-9]+)'\)/g)].map(m => m[1])).filter(h => h !== 'x')), choice = v => !!v && typeof v === 'object' && !Array.isArray(v);
     assert.ok(said.size > 400); assert.deepStrictEqual([...said].filter(h => typeof held[h] !== 'number' && !Array.isArray(held[h])), [], 'add it to numbers.test.json, with what it is'); assert.deepStrictEqual([...lists].filter(h => !choice(held[h])), [], 'add its choices to numbers.test.json, each with its number');
     assert.deepStrictEqual(Object.keys(held).filter(h => !said.has(h) && !(choice(held[h]) && lists.has(h))), [], 'nothing asks for it any more');
@@ -47,6 +47,12 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
     const typed = []; for (const f of files) { const s = fs.readFileSync(f, 'utf8'), at = path.relative(__dirname, f); if (at === 'often.js' || at === 'numbers.js') continue;
       for (const m of s.matchAll(/\b(MOST|LIMIT|LIMITS|\w+_MOST) = (?:\{[^}]*?: *\d|\d{2,})|\boften\(\d/g)) if (!WORK.has(at + ': ' + m[0])) typed.push(at + ': ' + m[0].slice(0, 60)); }
     assert.deepStrictEqual(typed, [], 'lay it in tray.js, in a list under @NumbersThatDecide, and read it with numbers.js (https://mench.com/GiveANumberThatDecidesItsEntity)');
+  });
+  await test('how long what somebody types may be is said on Mench: a field of a page goes by the number the server goes by', () => {
+    // what the database, a standard or another service fixes: a handle or a hashtag (55, with its sign, or an address of it), an email address, a domain, a phone number, a code to sign in with, a text of Twilio's; a name of letters and digits alone; and a field for a few digits
+    const FIXED = new Set([55, 60, 61, 62, 254, 253, 6, 1600, 16, 30, 3, 9, 12, 14]), typed = []; let asked = 0;
+    for (const f of new Set([...parts(), ...scripts()])) { const s = read(f); asked += (s.match(/ maxlength="' \+ longest\('/g) || []).length; for (const m of s.matchAll(/maxlength="(\d+)"/g)) if (!FIXED.has(Number(m[1]))) typed.push(f + ': ' + m[0]); }
+    assert.ok(asked > 90, 'the fields were not found: ' + asked); assert.deepStrictEqual(typed, [], "write maxlength=\"' + longest('CharactersInAName') + '\", with the number the server cuts it at (numbers.js)");
   });
   console.log(process.exitCode ? 'numbers: some tests failed' : 'numbers: ' + passed + ' tests passed');
 })();

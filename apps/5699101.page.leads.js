@@ -34,10 +34,10 @@
   const plStage = (x, more) => '<select class="plstage" data-now="' + esc(x.stage) + '" ' + more + '>' + menuOpts('LeadStages', x.stage) + '</select>';
 
   /* ---------- one of them ---------- */
-  const PL_IS = { email: 'type="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254"', phone: 'type="tel" inputmode="tel" maxlength="60"', link: 'type="url" inputmode="url" maxlength="1000"', next: 'type="date"' };
+  const PL_IS = { email: 'type="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254"', phone: 'type="tel" inputmode="tel" maxlength="60"', link: 'type="url" inputmode="url" maxlength="' + longest('CharactersInTheAddressOfAWebPage') + '"', next: 'type="date"' };
   const plKinds = now => fl('pl_kind', Tx('SayTheyWouldBe', "They would be"), '<select class="field" id="pl_kind" name="kind"' + (now ? '' : ' autofocus') + '>' + (now ? '' : '<option value="">' + Hx('SayChoose', "Choose") + '</option>') + menuPairs('LeadKinds').filter(([k]) => k).map(([k]) => '<option value="' + k + '"' + (k === now ? ' selected' : '') + '>' + esc(plKind(k)) + '</option>').join('') + '</select>');
   const plFields = (x, off = '') => menuPairs('LeadFields').map(([k]) => fl('pl_' + k, menuSay('LeadFields', k), k === 'details' ? '<textarea class="field" id="pl_details" name="details" rows="4"' + off + '>' + esc((x || {}).details || '') + '</textarea>'
-    : '<input class="field" id="pl_' + k + '" name="' + k + '" ' + (PL_IS[k] || 'type="text" maxlength="200"') + ' autocomplete="off" value="' + esc((x || {})[k] || '') + '"' + off + '>')).join('');
+    : '<input class="field" id="pl_' + k + '" name="' + k + '" ' + (PL_IS[k] || 'type="text" maxlength="' + longest('CharactersInAName') + '"') + ' autocomplete="off" value="' + esc((x || {})[k] || '') + '"' + off + '>')).join('');
   // where they are kept: a space the member opens, or themselves alone. The one chosen last is offered first
   const plWhere = r => { const now = pl.space === '' || r.spaces.some(s => s.h === pl.space) ? pl.space : r.first;
     return fl('pl_space', Tx('SaySpace', "{Space}"), '<select class="field" id="pl_space" name="space">' + r.spaces.map(s => '<option value="' + esc(s.h) + '"' + (s.h === now ? ' selected' : '') + '>' + '\u2003'.repeat(s.deep) + esc(s.name) + '</option>').join('') + '<option value=""' + (now ? '' : ' selected') + '>' + Hx('SayOnlyMe', "Only me") + '</option></select>', Hx('SayWhoeverIsInThisSpaceReadsThemAndNobodyElse4es5', "Whoever is in this {space} reads them, and nobody else.")); };

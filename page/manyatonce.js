@@ -54,7 +54,7 @@
     const removes = /^remove/.test(a.does), what = a.does === 'unlink' ? (count === 1 ? Hx('Say1Link0ilm', "1 {link}") : Hx('SayLinks0a8w', "{} {links}", n(count))) : sel.kind === 'entities' ? (count === 1 ? Hx('Say1Entity3xke', "1 {entity}") : Hx('SayEntities8fr6', "{} {entities}", n(count))) : count === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(count));
     dialog(a.name, coverIcon('', removes ? 'times' : 'check'),
       '<p class="say">' + Hx('SayOn412i', "{} on {}.", esc(a.name), '<b>' + what + '</b>') + (removes ? ' ' + Hx('SayEachIsRemovedByTheSameRulesAsOneAtATimeAndNo8uf5', "Each is removed by the same rules as one at a time, and no press brings it back. {Mench} keeps a history of it.") : a.does === 'unlink' ? ' ' + Hx('SayEachLinkIsTakenBackWhatItJoinedStays1bnx', "Each {link} is taken back; what it joined stays.") : ' ' + Hx('SayEachIsChangedByTheSameRulesAsOneAtATime6223', "Each is changed by the same rules as one at a time.")) + '</p>'
-      + a.ask.map(k => fl('bk_' + k, askOf(k)[0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(askOf(k)[1]))).join('')
+      + a.ask.map(k => fl('bk_' + k, askOf(k)[0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="' + longest('CharactersInAValue') + '" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(askOf(k)[1]))).join('')
       + (removes ? fl('bk_confirm', Tx('SayTypeToGoOn7ja6', "Type {} to go on", count), '<input class="field" id="bk_confirm" name="confirm" inputmode="numeric" autocomplete="off">') : '')
       + dlgEnd(a.name, removes || a.does === 'unlink'), { save: 'bulk', action: a.id, links: a.does === 'unlink' ? '1' : '' });
   });
@@ -99,7 +99,7 @@
   // A reply is an intent like any other, whose text names the intent it answers with the mark of Public Reply ("+#").
   const replyBox = p => { if (!ME) return '<p class="replyin" id="reply"><a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToReply4fb7', "to reply.") + '</p>';
     const kept = !!(p.readers && p.readers.length), word = esc(replyWord(kept));      // (who reads it comes with the intent: readers.js)
-    return '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="' + longest('intent') + '" placeholder="' + word + '" aria-label="' + word + '"></textarea>'
+    return '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + word + '" aria-label="' + word + '"></textarea>'
       + '<button class="btn small" type="submit">' + word + '</button><p class="err" role="alert" hidden></p>'
       + (kept ? '<p class="hint replyto">' + icon('lock') + ' ' + Hx('SayYourReplyIsReadByOnlyAsThisIntentIs7ze9', "Your {reply} is read by {} only, as this {intent} is.", esc(whoList(p.readers))) + (!p.reads ? '' : ' ' + (p.reads === 1 ? Hx('SayThatIsOnlyYou59au', "That is only you.") : Hx('SayThatIsPeople9peb', "That is {} people.", n(p.reads)))) + '</p>' : '') + '</form>'; };
   // which AI answers what is written here, as the reply window says it (writing.js, hearsSync): asked once, when the box is pressed

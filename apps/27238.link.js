@@ -23,7 +23,7 @@ const born = require('../born'), pub = require('../publish'), zones = require('.
 const { made } = require('../memory'), { needs, mayAll } = require('../rights'), { ENTITY, INCLUDE, ACTIVE } = require('../ids');
 
 const N = Number, DAY = 86400000, RIGHT = 'MayLogInAs', WORD = /^[A-Za-z0-9_-]{43}$/, PASSWORDS = 'MayKeepPasswords', { picture } = require('./3898679.pictures');
-const MAY = require('../numbers')({ days: 'DaysASignInLinkLasts' });
+const MAY = require('../numbers')({ name: 'CharactersInAName', days: 'DaysASignInLinkLasts' });
 const digest = word => crypto.createHash('sha256').update('sign-in link:' + word).digest('hex'), same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };      // (by their bytes: a letter may be several)
 const isDay = day => { const t = Date.parse(day + 'T00:00:00Z'); return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === day; };
 const oneLine = text => String(text ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -74,7 +74,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
   const said = async (run, site, me, field, id, v, was) => { const [stands] = was ? await mench.links(run, { id: was }, 'id') : []; return mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: id, value: JSON.stringify({ ...v, s: await signed(id, site.id, v) }), replaces: stands && stands.id }); };
   /** A link: for a new account, { name, passwords }, or in place of the one before, { entity }. body: { day } the last it is good for. The word is in the answer, and nowhere else */
   async function make(site, me, body) {
-    may(me); const at = await born.idsOf(q, ['SignInLinks', PASSWORDS]), day = String(body.day ?? ''), { day: from, last } = await list(site, me), u = body.entity ? await oneOf(site, body.entity) : null, name = oneLine(body.name).slice(0, 60);
+    may(me); const at = await born.idsOf(q, ['SignInLinks', PASSWORDS]), day = String(body.day ?? ''), { day: from, last } = await list(site, me), u = body.entity ? await oneOf(site, body.entity) : null, name = oneLine(body.name).slice(0, MAY.name);
     if (!at.signinlinks) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
     if (!u && name.length < 2) throw new Say(Sx('SayGiveTheAccountAName', "Give the account a name"));
     if (!isDay(day) || day < from || day > last) throw new Say(Sx('SayChooseALastDayFromTo4hjq', "Choose a last day from {} to {}", from, last));

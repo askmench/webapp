@@ -43,7 +43,7 @@ const KNOWN = new Set(Object.values(TYPE));
 const PLACED = [INCLUDE, PIN];                                 // the two links that place one entity under another
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential, by any name it ever had, is shown locked and its value is never sent, whoever asks: a rename never opens one
-const MAY = require('../numbers')({ options: 'OptionsInOneChoice' });                                              // the most options one choice offers, and the most fields one profile shows
+const MAY = require('../numbers')({ value: 'CharactersInAValue', options: 'OptionsInOneChoice' });                                              // the most options one choice offers, and the most fields one profile shows
 
 module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', wrong = async () => '', menus = [] }) => {
   const { Say } = pub;
@@ -215,10 +215,10 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         if (!got.on && f.on) { gone.push(...f.links); lost.push(f.name); }
       } else if (f.pms) {                                        // kept by a PMS: the change is written as one to send there, not as a value of its own
         const v = (Array.isArray(got.values) ? got.values : [])[0]; if (!v) continue;
-        const to = String(v.value ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim().slice(0, 4000);
+        const to = String(v.value ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim().slice(0, MAY.value);
         if (to !== String((f.values[0] || {}).value ?? '')) toPms.push({ field: f.id, name: f.name, to });
       } else {
-        const typed = (Array.isArray(got.values) ? got.values : []).slice(0, 20).map(v => ({ link: /^\d{1,18}$/.test(String(v && v.link || '')) ? String(v.link) : '', value: String(v && v.value || '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim().slice(0, 4000) }));
+        const typed = (Array.isArray(got.values) ? got.values : []).slice(0, 20).map(v => ({ link: /^\d{1,18}$/.test(String(v && v.link || '')) ? String(v.link) : '', value: String(v && v.value || '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim().slice(0, MAY.value) }));
         const left = new Set(f.values.map(v => v.value));
         for (const v of typed) {
           const was = v.link ? f.values.find(x => x.link === v.link) : null;

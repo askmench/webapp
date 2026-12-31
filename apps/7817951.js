@@ -35,6 +35,7 @@ const N = Number, FIRST = Symbol('the first link of a change');
 const named = require('../named'), { births } = require('./7748583'), WAY = named(births('SendToListWays')), STAND = named(births('SendToListStates')), NOT = named(births('NotReached'));
 const SENDS = require('../numbers')({ first: 'FirstSentToAList', most: 'PeopleOneSendingReaches', wait: ['MinutesBeforeTheRest', 60000], bad: ['PercentThatMayBounce', 0.01],
   chars: 'CharactersInATextToAList' });
+const TYPED = require('../numbers')({ address: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // how many texts a phone company counts one as: 160 plain letters, or 70 where one is not, and a little less in each of several
 const GSM = /^[\n\r -~£¥èéùìòÇØøÅåÆæßÉÄÖÑÜ§¿äöñüà€]*$/;
@@ -145,7 +146,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   }
   // It goes: written down as on its way, and followed from there by the job
   async function send(site, me, body) {
-    const x = await plan(site, me, body), address = String(body.address || '').replace(/\s+/g, ' ').trim().slice(0, 200), t = await ids();
+    const x = await plan(site, me, body), address = String(body.address || '').replace(/\s+/g, ' ').trim().slice(0, TYPED.address), t = await ids();
     if (!x.at.size) throw new Say(Sx('SayNobodyOnThatListCanBeSentIt', "Nobody on that list can be sent it"));
     if (N(body.get) !== x.at.size) return { ok: false, again: true, error: Sx('SayTheListChangedAMomentAgoItGoesToPeopleNowLoo4ge0', "The list changed a moment ago: it goes to {} people now. Look again, then press Send", x.at.size) };
     if (x.by === 'email' && address.length < 8) throw new Say(Sx('SayWriteThePostalAddressYouCanBeReachedAtFirst', "Write the postal address you can be reached at first"));

@@ -146,6 +146,7 @@ function merged(can, was, olds, list) {
 const HOUR = require('../numbers')({ searches: 'SearchesOfAnImportAnHour', tries: 'ConnectionsTriedAnHour', begins: 'SignInsBegunAnHour', previews: 'PreviewsAnHour', imports: 'ImportsStartedAnHour',
   runs: 'RunsOfAScheduleAnHour', fields: 'ImportsOfFieldsAnHour', afresh: 'ListingsReadAfreshAnHour', asked: 'ListingsAskedAboutAnHour',
   prices: 'PriceChangesAnHour', changes: 'ChangesSentToAConnectionAnHour' });
+const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
   lost: 'MissingRecordsAskedForAtOnce' });
 const ROOM = require('../numbers')({ call: ['LargestCallOfAConnectionInMB', 1048576] });
@@ -671,7 +672,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const again = !!body.renew, held = again ? await (body.take ? toTake : mine)(me, body.renew) : body.finish ? await mine(me, body.finish) : null, on = held ? held.conn : null;
     if (on && ((!pms.adapter && again) || !on.pms || on.pms.id !== pms.id || (!again && await openOf(q, on, at.pmsaccount)))) throw new Say(Sx('SayNeedsNothingMoreToBeConnected7j55', "@{} needs nothing more to be connected", on.handle));
     if (on) site = held.own;
-    const typed = on ? on.name : oneLine(body.name, 60), creds = answers(pms, await withKept(me, pms, body));
+    const typed = on ? on.name : oneLine(body.name, TYPED.name), creds = answers(pms, await withKept(me, pms, body));
     const company = on ? { id: on.company } : await companyFor(me, at, body.company);      // whom it imports for: asked before anything is tried or written
     // nobody has connected it before: its connector is built now, with what was typed, and this connection and every other one that waits are connected once it is there (3900164.builds.js)
     if (!pms.adapter) {

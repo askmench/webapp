@@ -30,7 +30,7 @@ const { saysOf, saysAnyOf } = require('../listed');      // what is said of a me
 const { needs } = require('../rights'), { spaced } = require('../sitekey');
 
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
-const MAY = require('../numbers')({ changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
+const MAY = require('../numbers')({ about: 'CharactersInADescription', changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
 const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
@@ -255,7 +255,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (want && (!/^[A-Za-z0-9]{1,55}$/.test(want) || !/[A-Za-z]/.test(want))) throw new Say(Sx('SayAHandleIsLettersAndDigitsWithAtLeastOneLette2u8b', "{A handle} is letters and digits, with at least one letter"));
       const mine = await sorted(me), out = await write(async run => {
         if (want && (await mench.entities(run, { named: want }, '1', '', 1)).length) throw new Say(Sx('SayIsTaken0p99', "@{} is taken", want));
-        const handle = want || await freeHandle(run, name), id = await add(run, site, me, ENTITY, { value: '@' + handle + '\n' + (await coverOf(run, body.cover)) + '\n' + name + (body.bio ? '\n' + String(body.bio).replace(/\r/g, '').trim().slice(0, 2000) : '') });
+        const handle = want || await freeHandle(run, name), id = await add(run, site, me, ENTITY, { value: '@' + handle + '\n' + (await coverOf(run, body.cover)) + '\n' + name + (body.bio ? '\n' + String(body.bio).replace(/\r/g, '').trim().slice(0, MAY.about) : '') });
         await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id });
         await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: ROLE.admin });
         return { id, handle, interactions: 3 + await settle(run, id, mine) }; });

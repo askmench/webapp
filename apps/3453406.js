@@ -34,6 +34,7 @@ const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies eve
 const N = Number;
 
 const { may, mayAll, needs } = require('../rights'), opensAny = me => may(me, 'MayOpenLimitedIntents');
+const TYPED = require('../numbers')({ why: 'CharactersInADescription' });      // how long what is typed may be: its window says the same
 const HOUR = require('../numbers')({ presses: 'LikesAndFollowsAnHour', reports: 'ReportsAnHour', seen: 'ViewsKeptAnHour', listed: 'ViewsInAListKeptAnHour' });
 module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
   const { Say, Refuse } = pub;
@@ -221,7 +222,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   async function report(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (reported.did(me.id).length >= HOUR.reports) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
-    const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+    const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TYPED.why);
     const mods = (await mench.entities(q, { id: [MODERATORS, N(await require('../born').idOf(q, 'MayReadReports').catch(() => 0)) || 0] }, 'handle', 'id')).map(r => '\n;@' + r.handle).join('');
     if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisMench2y31', "Reports are not set up on this {Mench}"));
     let target, line;

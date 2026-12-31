@@ -11,6 +11,7 @@
 const mench = require('../interactions'), born = require('../born'), { unitsOf, centsOf } = require('./20326');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE } = require('../ids'), N = Number;
+const TYPED = require('../numbers')({ why: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 // what a link says of a card: { cus, most, brand, last4, pm, next: the most they agree to with the card they are leaving now }, those of the card '' while there is none; null where it says none
 const cardOf = value => { const [cus, most, brand = '', last4 = '', pm = '', next] = String(value || '').split(' '); return /^cus_\w+$/.test(cus) ? { cus, most: N(most) || 0, brand, last4, pm, next: N(next) || 0 } : null; };
 const said = k => [k.cus, k.most, ...(k.pm ? [k.brand || 'card', k.last4 || '0000', k.pm, ...(k.next ? [k.next] : [])] : [])].join(' ');
@@ -45,7 +46,7 @@ module.exports = ({ q, pub, step, account, askAt, put, log = () => {}, now = Dat
   // A charge, by somebody who runs the space and confirmed it: `cents` in `cur`, and `why`, what it is for. `home`: what the guest knows the home by
   async function charge(site, me, s, x, { cur, cents, why, home }) {
     const at = N(await born.idOf(q, 'GuestStayCharge').catch(() => 0)), l = await kept(s, x.who), k = l && cardOf(l.value); if (!at || !k || !k.pm) throw new Say(Sx('SayThatGuestLeftNoCard', "That {guest} left no card"));
-    const words = String(why || '').replace(/\s+/g, ' ').trim().slice(0, 300); if (words.length < 3) throw new Say(Sx('SaySayWhatItIsForTheGuestReadsIt1wqb', "Say what it is for: the {guest} reads it")); if (!Number.isInteger(cents) || cents < 100) throw new Say(Sx('SaySayHowMuch1OrMore8n1u', "Say how much, 1 or more"));
+    const words = String(why || '').replace(/\s+/g, ' ').trim().slice(0, TYPED.why); if (words.length < 3) throw new Say(Sx('SaySayWhatItIsForTheGuestReadsIt1wqb', "Say what it is for: the {guest} reads it")); if (!Number.isInteger(cents) || cents < 100) throw new Say(Sx('SaySayHowMuch1OrMore8n1u', "Say how much, 1 or more"));
     if (busy.has(s.id)) throw new Say(Sx('SaySomebodyIsChargingThatDepositRightNow', "Somebody is charging that deposit right now")); busy.add(s.id);
     try {
       const done = (await charges([s.id], [...s.p.runners])).get(s.id), left = k.most - done.reduce((n, d) => n + d.cents, 0); if (cents > left) throw new Say(left > 0 ? Sx('SayIsLeftOfTheDeposit87kw', "{} is left of the deposit", money(left, cur)) : Sx('SayNothingIsLeftOfTheDeposit', "Nothing is left of the deposit"));

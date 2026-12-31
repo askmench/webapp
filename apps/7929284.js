@@ -26,7 +26,7 @@ const together = require('../together'), { homesOf, headsOf } = require('./39002
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL, ENTITY, REPLY, MENTION } = require('../ids'), given = require('../given');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, ''), LIST = 'InventoryItems', REPORT = 'InventoryReport';
-const MOST = require('../numbers')({ items: 'ItemsOfOneListing', asked: 'InventoryReportsAskedForAtOnce', count: 'LargestCountOfAnItem', name: 'CharactersInTheNameOfAnItem', shown: 'InventoryReportsShown' });
+const MOST = require('../numbers')({ note: 'CharactersInAMessage', items: 'ItemsOfOneListing', asked: 'InventoryReportsAskedForAtOnce', count: 'LargestCountOfAnItem', name: 'CharactersInTheNameOfAnItem', shown: 'InventoryReportsShown' });
 
 // A number as somebody types it ("12", "1,200", "0.5"): null where nothing is said, undefined where it is no number
 const numberOf = v => { const t = String(v ?? '').replace(/[\s,]/g, ''); return !t ? null : /^\d{1,7}(\.\d{1,2})?$/.test(t) && N(t) <= MOST.count ? N(t) : undefined; };
@@ -219,7 +219,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     const [who] = await mench.entities(q, { named: low(body.who) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), p = await spaces.now(), how = await spaces.of(me);
     if (!who) throw new pub.Say(Sx('SayChooseWhoCounts', "Choose who counts"));
     const at$ = homes.map(x => askable(p, how, x).get(N(who.id)) || 0), out = at$.indexOf(0); if (out >= 0) throw new pub.Say(Sx('SayIsInNoSpaceThatIsSharedWith1u5p', "{} is in no {space} that {} is shared with", who.name, homes[out].top[0].t));
-    const named = new Map((await mench.entities(q, { id: at.report }, 'id, handle')).map(u => [N(u.id), u.handle])), note = String(body.note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000);
+    const named = new Map((await mench.entities(q, { id: at.report }, 'id, handle')).map(u => [N(u.id), u.handle])), note = String(body.note || '').replace(/\r\n?/g, '\n').trim().slice(0, MOST.note);
     const open = new Set((await reports(me, at)).filter(r => !r.made && !r.done && r.people.some(u => low(u.handle) === low(who.handle))).map(r => low(r.listing))); let made = 0, had = 0;
     for (const [i, x] of homes.entries()) {
       if (x.of.some(l => open.has(low(l.h)))) { had++; continue; }
@@ -238,7 +238,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   }
   /* What a report says: a title that says how it stands, what is not there and what is short, the words of whoever counted, and what it references: @InventoryReport, the home, and each item with how many there are of how many */
   function wordsOf(at, x, told, note) {
-    const l = x.top ? x.top[0] : x, few = told.filter(c => tooFew(c)), none = few.filter(c => !c.n), some = few.filter(c => c.n), said = String(note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000), t = inert(l.t);
+    const l = x.top ? x.top[0] : x, few = told.filter(c => tooFew(c)), none = few.filter(c => !c.n), some = few.filter(c => c.n), said = String(note || '').replace(/\r\n?/g, '\n').trim().slice(0, MOST.note), t = inert(l.t);
     const title = few.length ? (few.length === 1 ? Sx('Say1ItemOfItsInventoryIsShort24h2', "{}: 1 item of its {inventory} is short", t) : Sx('SayItemsOfItsInventoryAreShort44v5', "{}: {} items of its {inventory} are short", t, few.length)) : told.length === x.items.size && told.every(c => c.should !== null) ? Sx('SayAllOfItsInventoryIsThere559q', "{}: all of its {inventory} is there", t) : told.length === 1 ? Sx('Say1ItemOfItsInventoryIsCounted82fp', "{}: 1 item of its {inventory} is counted", t) : Sx('SayItemsOfItsInventoryAreCounted61dm', "{}: {} items of its {inventory} are counted", t, told.length);
     const says = [none.length ? Sx('SayNotThere4gkn', "Not there: {}", none.map(c => inert(c.u.name)).join(', ')) : '', some.length ? Sx('SayTooFew32x7', "Too few: {}", some.map(c => inert(c.u.name) + ' ' + c.n + '/' + c.should).join(', ')) : ''].filter(Boolean);
     return { short: few.length, lines: [title, ...(says.length ? ['', ...says] : []), ...(said ? ['', inert(said)] : []), '', '@' + at.word, '@' + x.of.find(y => y.id === x.on).h, ...told.map(c => '@' + c.u.h + ' ' + c.n + (c.should === null ? '' : '/' + c.should))] };

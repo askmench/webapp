@@ -36,7 +36,7 @@
     const add = Tx('SayAddAMemberANameOrAHandle797s', "Add {a member}: a name or {a handle}"), entities = p.entities || [];
     return (w.everywhere ? '<p class="wsp wsall">' + icon('globe') + ' ' + Hx('SayThisOneStandsForTheWholePlatformATwilioAmazo8tuz', "This one stands for the whole platform. {A Twilio}, {Amazon Web Services} or {PayPal} {connection} {an administrator} assigns to it is used by every {site}, for its texts, its email and files, and its payments.") + '</p>' : '')
       + asking + '<h3>' + Hx('SayMembers', "{Members}") + ' <small class="dim">' + n(p.members.length) + (p.staff.length ? ' ' + Hx('SayAndStaff4ud8', "and {} staff", n(p.staff.length)) : '') + '</small>' + (can && given('MayAddTeammates') ? '<button type="button" class="btn small line" data-wsmate>' + icon('user-plus') + Hx('SayNewTeammate', "New {teammate}") + '</button>' : '') + '</h3>'
-      + (can ? '<div class="wsbox"><span class="wsic">' + icon('plus') + '</span><input type="text" data-wsq="member" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="' + esc(add) + '" aria-label="' + esc(add) + '"><ul class="sug" role="listbox" hidden></ul></div>' : '')
+      + (can ? '<div class="wsbox"><span class="wsic">' + icon('plus') + '</span><input type="text" data-wsq="member" maxlength="' + longest('CharactersInANameLookedUp') + '" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="' + esc(add) + '" aria-label="' + esc(add) + '"><ul class="sug" role="listbox" hidden></ul></div>' : '')
       + '<ul class="wspeople">' + people + '</ul>' + others + (p.reading ? '<p class="dim">' + Hx('SayReadingYourTeamFromYourConnections37aq', "Reading your team from your {connections}…") + '</p>' : '')
       + (entities.length ? '<p class="hint">' + Hx('SayPlacedInItWithNoAccountOnMenchSoNotCounted1l9k', "Placed in it with no account on {Mench}, so not counted: {}.", entities.map(u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>' + (can ? ' <button type="button" class="linkbtn" data-wsremove="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '')).join(', ')) + '</p>' : '')
       + '<p class="hint">' + Hx('SayEveryoneAddedHereOpensItsIntentsItsTasksAndW3goy', "Everyone added here opens its {intents}, its {tasks} and what its {connections} bring in, and those of every {space} under it, and is on its {payroll}.") + (p.staff.length || p.off ? ' ' + Hx('SayStaffOfAConnectionHaveNoAccountAndOpenNothin9z25', "Staff of {a connection} have no account, and open nothing.") : '')
@@ -111,10 +111,10 @@
     if (!ME) return go(loginFor());
     const cover = await late('coverField', 'nu_cover', { cover: (word('PictureOfASpace') || {}).cover, name: '' }, true);
     dialog(Tx('SayNewSpace', "New {space}"), pic('workspace', 'folder-open'),
-      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
+      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="' + longest('CharactersInTheNameOfASpace') + '" autocomplete="off" required>')
       + fl('nu_handle', W('entityhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
       + cover
-      + fl('nu_bio', W('EntityBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
+      + fl('nu_bio', W('EntityBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="' + longest('CharactersInADescription') + '"></textarea>')
       + dlgEnd(Tx('SayMakeTheSpace', "Make the {space}")), { save: 'newspace' });
   }
   saves.newspace = async (form, d) => {

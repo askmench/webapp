@@ -175,7 +175,7 @@
   }
   const rnSay = text => { const d = $('dlg'), f = d && d.open && d.querySelector('form'); if (f && f.querySelector('.err')) sayIn(f, text); else toast(text); }, rnDone = text => { const d = $('dlg'); if (d && d.open) { d.dataset.dirty = ''; d.close(); } if (text) toast(text); rnLoad(); };
   // a few words that are asked for: how a payout was settled, what a transaction is, since which day. `send`: what is posted, or what does it itself
-  function rnWords(title, label, hint, button, send, input = '<input class="field" id="rnwords" type="text" maxlength="300" autocomplete="off" autofocus>') {
+  function rnWords(title, label, hint, button, send, input = '<input class="field" id="rnwords" type="text" maxlength="' + longest('CharactersInAValue') + '" autocomplete="off" autofocus>') {
     const d = dialog(title, pic('Reconciliation'), fl('rnwords', label, input, hint) + dlgEnd(button)); dlgApp('Reconciliation'); const form = d.querySelector('form');
     form.addEventListener('submit', async e => { e.preventDefault(); const go$ = form.querySelector('button[type=submit]'); go$.disabled = true; sayIn(form, ''); const x = send($('rnwords').value), r = typeof x.then === 'function' ? await x : await rnPost(x); go$.disabled = false; if (!r.ok) return sayIn(form, r.error); rnDone(r.said); });
   }

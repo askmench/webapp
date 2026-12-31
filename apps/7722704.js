@@ -29,7 +29,7 @@ const handover = require('./6172865.handover');
 const words = require('./3901966'), terms = require('./7780728');
 const { canonical } = require('./7722709');
 
-const MAY = require('../numbers')({ browsers: 'BrowsersAMemberConnects', pages: 'WebPagesAddedAnHour', searches: 'SearchesAMinuteFromABrowser', refs: 'WebPagesAddedAtOnce',
+const MAY = require('../numbers')({ name: 'CharactersInAName', browsers: 'BrowsersAMemberConnects', pages: 'WebPagesAddedAnHour', searches: 'SearchesAMinuteFromABrowser', refs: 'WebPagesAddedAtOnce',
   clock: ['SecondsABrowserClockMayBeOff', 1000] });
 const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/;                 // a member's browser connections at once
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
@@ -132,7 +132,7 @@ module.exports = function browserExt(d) {
     const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisMenchYet8bvi', "Browser connections are not set up on this {Mench} yet"));
     if ((await list(me)).total >= MAY.browsers) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MAY.browsers));
     const signer = signerOf(body.signer); if (body.signer && !signer) throw new Say(Sx('SayThatIsNotAKeyABrowserSignsWith', "That is not a key a browser signs with"));
-    const name = oneLine(body.name, 60) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
+    const name = oneLine(body.name, MAY.name) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
     const id = await mench.write(q, site.id, me.id, pub.INCLUDE, { entity_in: f, entity_out: me.id, num: siteKey.blind(k, f, dd), value: JSON.stringify({ d: dd, n: name, t: token.slice(-4), ...(signer ? { k: String(body.signer) } : {}) }) });
     memo.delete(dd); moved();
     log('[browser] member ' + me.id + ' connected a browser (link ' + id + ')'); told(site, me, 'browser', name);

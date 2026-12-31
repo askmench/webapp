@@ -71,6 +71,9 @@ module.exports = {
     // a sheet: how large the field over it is, kept for its member on every device, and how many of its cells are changed at once (apps/13790.md)
     { handle: 'SheetFieldHeight', name: 'My Field Over {a Sheet}', cover: 'far fa-arrows-up-down', named: 'sheet', under: [['PrivateValues']], bio: 'How high you made the field over a sheet, where the chosen cell is read and changed, so that it is as large on every device.' },
     { handle: 'CellsChangedAtOnce', name: 'Cells Changed at Once', cover: 'far fa-hashtag', under: [['IntentLimits', 42, '500']], bio: 'How many cells of the sheet of {an intent} are changed in one go at the most, such as a column that is pasted.' },
+    // how long a name may be, and the word for what a key result counts: a window says the same as the server (longest, page/start.js; apps/31912.js, apps/9884069.js)
+    { handle: 'CharactersInAName', name: 'Characters in the Name of {an Entity}', cover: 'far fa-hashtag', under: [['IntentLimits', 48, '233']], bio: 'How long the name of {an entity} may be.' },
+    { handle: 'CharactersInAUnit', name: 'Characters in What a Number Counts', cover: 'far fa-hashtag', under: [['IntentLimits', 75, '24']], bio: 'How long the word may be that says what the numbers of a key result count, such as bookings.' },
     // what somebody is paid, in their window in People (apps/7687070.page.person.js)
     { handle: 'PersonSectionsPay', name: 'Pay', cover: 'far fa-money-check-dollar', under: [['PersonSections', 2]], bio: 'What the {payrolls} you run pay them: their hourly rate, what is still to be paid, and their latest {payrolls}, each with the work it pays.' },
     { handle: 'PayrollsShownOfAPerson', name: 'Payrolls Shown of a Person', cover: 'far fa-hashtag', under: [['PaymentLimits', 20, '4']], bio: 'How many of the latest {payrolls} the window of a person in {People} shows, beside those that are still to be paid.' },
@@ -91,6 +94,8 @@ module.exports = {
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [],
   /** @type {any[][]} */ apart: [
+    // how long a name may be is said among the numbers now (@CharactersInAName)
+    [ID.SETTINGS, ID.NAME_MAX],
     // a stretch of time is no entity with a picture any more (apps/3898243.js)
     ['PicturesForNewThings', 'PictureOfTimeOnATask']
   ],
@@ -107,6 +112,9 @@ module.exports = {
     // Sheet and the Editor of Listings are used as one spreadsheet is, and a cell of Sheet is changed where it stands (apps/13790.md)
     { intent: 'ReadEveryAnswerInOneSheet', was: '- The columns are what the intent and its steps ask. Press the head of one to sort by it.', now: '- The columns are what the {intent} and its steps ask. The arrow in the head of one sorts by it, and changes it for everybody shown.\n- Press a cell to see all it holds in the field over the sheet. Drag the lower edge of that field, or press the arrow at its end, and it is as large as you want it.\n- Whoever may read {private values} and change {intents} corrects an answer in its cell, or ticks who stands under {an entity}. It is saved as you leave the cell, Undo takes it back, and the history of the question still has what was answered first.' },
     { intent: 'KeepEveryListingInOnePlace', was: 'Press a cell to see all it holds and to change it, paste it into as many others as you like, or change a whole column.', now: 'Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column.' },
+    // a field goes by the number the server goes by (longest, page/start.js)
+    { intent: 'GiveANumberThatDecidesItsEntity', was: "4. A sentence that says the number is given it: `Sx('', \"At most {} {intents} an hour\", MAY.intents)`.", now: "4. A sentence that says the number is given it: `Sx('', \"At most {} {intents} an hour\", MAY.intents)`.\n5. A field that somebody types in takes as many characters as the server keeps: `maxlength=\"' + longest('CharactersInAName') + '\"`, by the handle the number was born with. A page is told the numbers its own parts name, and no others." },
+    { handle: 'username', was: 'Its value under @PlatformDefault is the longest a name may be.', now: 'How long it may be, @CharactersInAName says.' },
     // how an app opens is said on Mench, and no more in three lists of the code (apps/6287.js)
     { intent: 'AddAnAppToMench', was: "One that does need code is three things: an entity under the one born apps (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its handle in `DRAWN` (`apps/6287.js`), what the code has a page or a window for.", now: "One that does need code is two things: {an entity} under the one born apps (laid in `tray.js`), whose description says what the app is, and its entry in `APP_VIEWS` (`page/start.js`), by the handle that {entity} was born with. How its page is, is {Mench}'s to say, by the lists it stands on: as wide as the window under AppsAsWideAsTheWindow, a sheet under AppsThatAreASheet, left as it stands while {Mench} moves under AppsThatKeepThemselvesCurrent." },
     { intent: 'AddAnAppToMench', was: "Only an app with a page of its own (`page` in `DRAWN`) can stand in a left menu.", now: "Only an app with a page of its own can stand in {a left menu}." },

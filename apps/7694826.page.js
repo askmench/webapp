@@ -89,7 +89,7 @@
   function agBook(a) {
     const d = agWindow(), name = Tx('SayNotebookOf9fu7', "{Notebook} of {}", a.name); d.setAttribute('aria-label', name);
     d.innerHTML = '<form class="sortform" ' + a.form + ' novalidate><div class="dhead"><b>' + esc(name) + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
-      + fl('agntext', Tx('SayWhatItKeepsBetweenItsAnswers', "What it keeps between its answers"), '<textarea class="field" id="agntext" name="text" rows="11" maxlength="1800">' + esc(a.text || '') + '</textarea>', a.hint)
+      + fl('agntext', Tx('SayWhatItKeepsBetweenItsAnswers', "What it keeps between its answers"), '<textarea class="field" id="agntext" name="text" rows="11" maxlength="' + longest('CharactersToldOfANotebook') + '">' + esc(a.text || '') + '</textarea>', a.hint)
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SaySave', "Save") + '</button></div></form>';
     if (!d.open) d.showModal();
   }

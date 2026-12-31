@@ -19,10 +19,10 @@
 const mench = require('../interactions'), spaces = require('../spaces'), often = require('../often'), together = require('../together'), zones = require('../zones'), sitekey = require('../sitekey');
 const Sx = require('../say');
 const { INCLUDE } = require('../ids'), { like, cities, table } = require('./5699101.earns');
-const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = (s, most = 200) => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
+const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = (s, most = MOST.name) => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
 /** what the code calls each page → the handle it was born with, and what somebody who sends it would be */
 const PAGES = { join: ['Join', 'TeamUsers'], earn: ['Earn', 'HomeOwners'], guestlist: ['GuestList', 'Guests'] };
-const MOST = require('../numbers')({ sent: 'SentFromOneAddressAnHour', page: 'SentThroughOnePageAnHour', seen: 'EstimatesAnHour', text: 'CharactersInAnImportedField' }), SAYS = 500, SOON = 2000;
+const MOST = require('../numbers')({ sent: 'SentFromOneAddressAnHour', page: 'SentThroughOnePageAnHour', seen: 'EstimatesAnHour', text: 'CharactersInAnImportedField', name: 'CharactersInAName', says: 'CharactersInADescription' }), SOON = 2000;
 const keyOf = v => Object.keys(PAGES).find(k => k === low(v) || low(PAGES[k][0]) === low(v)) || '';
 /** a sum as it is said to whoever asked: CA$2,900 */
 const money = (v, cur) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(v); } catch (e) { return N(v).toLocaleString('en-US') + ' ' + cur; } };
@@ -39,7 +39,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   async function opened(id) {
     const t = await ids(), of = Object.entries(t.of).filter(x => x[1]), out = {}; if (!of.length || !id) return out; const p = await spaces.now(), s = p.byId.get(N(id)); if (!s || s.archived) return out;
     const rows = await mench.links(q, { entity_in: of.map(x => x[1]), entity_type: INCLUDE, entity_out: s.id, alone: true }, 'l.id, l.entity_in, l.entity_creator AS creator, l.value', 'l.id'); if (!rows.length) return out;
-    const ran = await spaces.ran(s.id), today = spaces.runners(p, s.id, false); for (const l of rows) if (ran(N(l.creator), N(l.id))) out[of.find(x => x[1] === N(l.entity_in))[0]] = { link: N(l.id), says: one(l.value, SAYS), who: today.has(N(l.creator)) ? N(l.creator) : [...spaces.heads(p, s.id), ...today][0] || N(l.creator) };
+    const ran = await spaces.ran(s.id), today = spaces.runners(p, s.id, false); for (const l of rows) if (ran(N(l.creator), N(l.id))) out[of.find(x => x[1] === N(l.entity_in))[0]] = { link: N(l.id), says: one(l.value, MOST.says), who: today.has(N(l.creator)) ? N(l.creator) : [...spaces.heads(p, s.id), ...today][0] || N(l.creator) };
     return out;
   }
   /** A page, by its name and its space: with no space named, the one whose site this is. { k, s, on, me: who runs it, as a member } or null */
@@ -79,7 +79,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   // what a home like this earned, in the words of whoever reads the lead
   const worked = (got, city, beds) => [beds === 0 ? Sx('SayAStudioIn3gbi', "A studio in {}", city) : beds === 1 ? Sx('SayAHomeWith1BedroomIn152v', "A home with 1 bedroom in {}", city) : Sx('SayAHomeWithBedroomsIn56ro', "A home with {} bedrooms in {}", beds, city),
     !got || got.few ? Sx('SayTheyWereToldNoNumberTooFewHomesAreLikeIt9sl9', "They were told no number: too few homes are like it") : Sx('SayTheyWereToldThatHomesLikeItEarnedToAMonth130e', "They were told that {} homes like it earned {} to {} a month", got.homes, money(got.low, got.cur), money(got.high, got.cur))].join('\n');
-  const typed = body => ({ city: one(body.city, 80), beds: Math.min(20, Math.max(0, Math.round(N(body.beds)) || 0)) });
+  const typed = body => ({ city: one(body.city), beds: Math.min(20, Math.max(0, Math.round(N(body.beds)) || 0)) });
   const nameOf = async (id, col = 'name') => { const [u] = id ? await mench.entities(q, { id }, `handle, coalesce(nullif(name, ''), handle) AS name`) : []; return u ? u[col] : ''; };
   // whoever answers for the space hears of it at once: who, and what they want. How they are reached stands in the lead alone
   async function told(x, lead) {
@@ -110,7 +110,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
       await bring({ values: { email, details: says }, hears: { k: 'stop', words: says } });
       log('[pages] somebody asked @' + s.handle + ' for no more offers'); return { ok: true, stopped: true };
     }
-    const values = { name: one(v.name, 120), email: one(v.email, 254), phone: one(v.phone, 60), place: one(v.place) }, words = String(v.details || '').slice(0, MOST.text), says = []; let hears = null;
+    const values = { name: one(v.name), email: one(v.email, 254), phone: one(v.phone, 60), place: one(v.place) }, words = String(v.details || '').slice(0, MOST.text), says = []; let hears = null;
     if (!values.name) throw new pub.Say(Sx('SayWriteYourName', "Write your name")); if (!values.email && !values.phone) throw new pub.Say(Sx('SayWriteYourPhoneNumberOrYourEmailAddress', "Write your phone number or your email address"));
     if (k === 'join') { const days = (Array.isArray(body.days) ? body.days : []).map(d => one(d, 20)).filter(Boolean).slice(0, 7); if (days.length) says.push(Sx('SayCanWorkOn3a0l', "Can work on {}", days.join(', '))); }
     if (k === 'earn' && asks.city) { const list = await homesOf(me, p, s).catch(() => null); says.push(worked(list && like(list, asks.city, asks.beds), asks.city, asks.beds)); if (!values.place) values.place = asks.city; }
@@ -145,7 +145,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
       if (text !== (had || {}).text) await together(pool, run => (text ? mench.write(run, site.id, me.id, INCLUDE, { entity_in: t.address, entity_out: s.id, value: text, replaces: had ? had.link : undefined }) : mench.takeBack(run, site.id, me.id, had && had.link)));
       return mine(site, me, s.handle);
     }
-    const k = keyOf(body.page), had = k && (await opened(s.id))[k], says = one(body.says === undefined ? (had || {}).says : body.says, SAYS); if (!k || !t.of[k]) throw shut();
+    const k = keyOf(body.page), had = k && (await opened(s.id))[k], says = one(body.says === undefined ? (had || {}).says : body.says, MOST.says); if (!k || !t.of[k]) throw shut();
     if (body.on && k === 'guestlist' && !((await postal(s.id)) || {}).text) throw new pub.Say(Sx('SayWriteThePostalAddressYouCanBeReachedAtFirst', "Write the postal address you can be reached at first"));
     if (body.on ? !had || had.says !== says : had) await together(pool, run => (body.on ? mench.write(run, site.id, me.id, INCLUDE, { entity_in: t.of[k], entity_out: s.id, value: says || undefined, replaces: had ? had.link : undefined }) : mench.takeBack(run, site.id, me.id, had.link)));
     log('[pages] member ' + me.id + ' turned ' + k + (body.on ? ' on' : ' off') + ' for @' + s.handle); return mine(site, me, s.handle);

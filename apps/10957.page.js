@@ -29,7 +29,7 @@
     const b = e.target.closest && e.target.closest('[data-supadd]'); if (!b) return;
     const box = document.createElement('form'); box.className = 'supgive'; box.noValidate = true;
     box.setAttribute('data-adder', ''); box.setAttribute('data-people', ''); box.dataset.of = b.dataset.supadd; box.dataset.side = 'under';
-    box.innerHTML = '<input class="field" name="who" list="addsug" placeholder="@' + Hx('SayHandle72zy', "{handle}") + '" aria-label="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist><button class="btn small" type="submit">' + Hx('SayGive', "Give") + '</button><p class="err" role="alert" hidden></p>';
+    box.innerHTML = '<input class="field" name="who" list="addsug" placeholder="@' + Hx('SayHandle72zy', "{handle}") + '" aria-label="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '" maxlength="' + longest('CharactersInANameLookedUp') + '" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist><button class="btn small" type="submit">' + Hx('SayGive', "Give") + '</button><p class="err" role="alert" hidden></p>';
     const had = $('addsug'); if (had) had.remove();
     b.replaceWith(box); box.who.focus();
   });

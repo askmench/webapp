@@ -35,6 +35,7 @@ const phoneOf = v => { const t = String(v || '').trim(), d = t.replace(/[\s().-]
 const one = s => String(s || '').replace(/\s+/g, ' ').trim();
 
 const HOUR = require('../numbers')({ bookings: 'ReservationsMadeAnHour' });
+const TYPED = require('../numbers')({ note: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = Date.now, soon = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); } }) => {
   const mayMake = often(() => HOUR.bookings, { now }), making = new Set();     // bookings an hour for one member, and one at a time
 
@@ -129,7 +130,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
       if (!o) throw new Say(l.owners.length ? Sx('SayChooseWhichOwnerItIsFor', "Choose which owner it is for") : Sx('SayNamesNoOwnerForThisListingSoAnOwnersStayCann8pc0', "{} names no owner for this {listing}, so an owner's stay cannot be made on it", way.app));
       const ownerId = o.keepers.includes(way.id) ? await engine.pmsIdOf(way.id, 'HomeOwners', o.id) : '';
       if (!ownerId) throw new Say(Sx('SayNoLongerKeepsThisOwner0gdn', "{} no longer keeps this owner", way.name));
-      const note = String(body.note || '').replace(/\r/g, '').trim().slice(0, 2000);
+      const note = String(body.note || '').replace(/\r/g, '').trim().slice(0, TYPED.note);
       Object.assign(want, { owner: { id: ownerId, name: o.name, email: o.email, phone: phoneOf(o.phone) }, family: kind === 'family', note });
       Object.assign(seen, { status: 'confirmed', owner: { h: o.h, name: o.name || '@' + o.h }, note });
     }

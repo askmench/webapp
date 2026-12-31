@@ -42,7 +42,7 @@
   async function plan() {
     const box = $('plan'), ta = $('ta');
     if (!box || !ta) return;
-    const c = $('count'); if (c) c.textContent = ta.value.length > longest('intent') * 0.75 ? n(ta.value.length) + ' / ' + n(longest('intent')) : '';
+    const c = $('count'); if (c) c.textContent = ta.value.length > longest('CharactersInAnIntent') * 0.75 ? n(ta.value.length) + ' / ' + n(longest('CharactersInAnIntent')) : '';
     if (!ta.value.trim()) { planSeq++; setsHold(); box.innerHTML = ''; spvEnd(); spvButton(); setsSync(); upPreview([]); $('tag').placeholder = tagNone(false); lockSeen = []; lockSync(''); return; }
     const mine = ++planSeq;
     let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }

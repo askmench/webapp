@@ -8,6 +8,7 @@ const { made } = require('../memory');
 const { BORN, idsOf } = require('../born'), harness = require('./5705434'), spaces = require('../spaces'), misses = require('./3467924.misses'), together = require('../together'), outbound = require('../outbound');
 const { amount, SAID, ASKS } = require('./3895805.tally'), { has, GENERIC, ALLOWS } = require('./3467924.makers'), { AI_LINKS } = require('./7880038'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, REMOVAL, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
+const TYPED = require('../numbers')({ name: 'CharactersInAName', value: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const skill = require('../skills').reads({
   TryWhetherAModelAnswers: { both: true }
 });
@@ -219,7 +220,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   async function write(work) {
     return together(pool, work);
   }
-  const nameOk = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const nameOk = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TYPED.name);
   const coverOf = app => app.cover && !/^https?:/i.test(app.cover) ? app.cover : picture('PictureOfAnAIModel');
   const about = app => Sx('SayAKeyConnectedToMenchByItsMemberWhoNamedItThe75ay', "A {} key connected to {Mench} by its {member}, who named it. Their {intents} that reference @{} are answered with it. Its key is kept locked.", app.name, app.handle);
   // the model it answers with: the value of its link under its app, written again when it changes
@@ -248,7 +249,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const a = await at();
     if (!a.pmsconnections || !a.aiapikey) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const typed = String(body.key || '').trim();
-    if (typed.length < 12 || typed.length > 400 || /\s/.test(typed)) throw new Say(Sx('SayThatDoesNotLookLikeAnAPIKey0i93', "That does not look like an API key"));
+    if (typed.length < 12 || typed.length > TYPED.value || /\s/.test(typed)) throw new Say(Sx('SayThatDoesNotLookLikeAnAPIKey0i93', "That does not look like an API key"));
     // a service of the member's own: its address is kept with its key, as one private value. A new key alone keeps the address it had
     const before = app.service.own ? (await connections(q, me)).find(x => x.app === app.id) : null, was = before && before.key.includes(' ') ? before.key.slice(0, before.key.indexOf(' ')) : '';
     const address = app.service.own ? outbound.endpoint(body.address) || (String(body.address || '').trim() ? null : outbound.endpoint(was)) : null;
@@ -341,7 +342,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
      ("meta/muse-ember-1.1:free"; where it knows it by more than one, each on a line of its own). Written by the route,
      once, the first time the model answers through it. The model's maker is the app whose list of versions holds it. */
   async function routeFollows(site, app, entityId, model) {
-    const id = String(model || '').trim().slice(0, 200);
+    const id = String(model || '').trim().slice(0, TYPED.name);
     if (!app || !app.service || !app.service.open || !entityId || !id) return 0;
     const idsOn = l => String(l.value || '').split('\n').map(x => x.trim()).filter(Boolean);
     const live = run => mench.links(run, { entity_type: FOLLOW, entity_in: entityId, entity_out: app.id, alone: true }, 'id, value', 'id DESC');
@@ -466,7 +467,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       }
       let listed = null;
       if (key && app.service && app.service.listing) { try { listed = await app.service.listing(key, model); } catch (e) { listed = null; } }
-      const name = (listed && listed.name) || model.slice(0, 120);
+      const name = (listed && listed.name) || model.slice(0, TYPED.name);
       const id = await mench.write(run, site.id, app.id, ENTITY, { value: '@' + handle + '\n' + (app.cover || picture('PictureOfAnAIModel')) + '\n' + name + '\n' + Sx('SayTheModelOfItAnswersIntentsThatReferenceOrThi1qde', "The {model} {} of {}. It answers {intents} that reference @{} or this {entity}, with the key of the {member} who asks.", model.slice(0, 120), app.name, app.handle) });
       await mench.write(run, site.id, app.id, INCLUDE, { entity_in: list.id, entity_out: id, value: listed && listed.name ? model : null });
       let priced = 0;

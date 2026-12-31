@@ -217,7 +217,7 @@ const LEGEND = { stats: ID.STATS, nodes: ID.NODES, links: ID.LINKS, removal: ID.
   forms: ID.FORMS, groups: ID.ENTITY_GROUPS, byMembers: ID.BY_MEMBERS,          // what the stats page lists under intents and under entities, and the groups counted through their members
   mentionOf: ID.MENTION_OF, placedBy: ID.PLACED_BY,                          // the types that count as "an intent of this form" and "an entity of this group"
   orgTypes: ID.ORGANIZATIONS,                                             // @OrganizationTypes: the kinds of organisation (For-Profit Incorporations, LLCs, Non-Profit Organizations and so on)
-  defaults: ID.SETTINGS, perPage: ID.PER_PAGE, codeSeconds: ID.CODE_SECONDS, nameMax: ID.NAME_MAX, nameMin: ID.NAME_MIN,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
+  defaults: ID.SETTINGS, perPage: ID.PER_PAGE, codeSeconds: ID.CODE_SECONDS, nameMin: ID.NAME_MIN,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how short a name may be
   emailUs: ID.EMAIL_US,                                             // each site's own address is the value of the link that places it under @EmailUs
   entityMenu: ID.ENTITY_MENU, intentMenu: ID.INTENT_MENU, entityOrder: ID.ENTITY_ORDER, intentOrder: ID.INTENT_ORDER,      // the two menus, and which of their entries opens first
   evenEmpty: ID.EVEN_EMPTY,                                           // @ShowEvenifEmpty: entries offered with nothing in them, to whoever can add to them
@@ -602,7 +602,8 @@ async function agentsDue() {
 const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'MessagesAnHour', files: 'FilesAnHour', changes: 'ChangesByHandAnHour', fields: 'FieldChangesAnHour', freshDays: 'DaysAnAccountIsNew',
   freshIntents: 'IntentsAnHourOfANewAccount', freshMessages: 'MessagesAnHourOfANewAccount', freshEntities: 'EntitiesAnHourOfANewAccount',
   freshNamed: 'EntitiesANewAccountNames', keys: 'KeysAMemberHolds', looks: 'SearchesAMinuteFromOneAddress' });
-const LENGTHS = require('./numbers')({ intent: 'CharactersInAnIntent', about: 'CharactersInADescription', message: 'CharactersInAMessage', answer: 'CharactersInAWrittenAnswer', quote: 'CharactersOfAQuotedMessage', act: 'CharactersInTheTitleOfAnAction', fold: 'ActionsInARowBeforeTheyFold', marked: 'ConversationsMarkedAtOnePress', waits: ['MinutesAnAnswerMayTake', 60000] });      // how long what somebody types may be, and what else a page goes by: it is told, so that a field takes no more
+// The numbers a page goes by, how long what somebody types may be above all, so that a field takes no more than is kept: each by the handle a part of the page writes it with (longest, page/start.js). One Mench lacks is told to no page: Test Cases names it
+const PAGED = require('./numbers')(Object.fromEntries(pageparts.measures().map(h => [h.toLowerCase(), h]))), paged = () => Object.fromEntries(Object.keys(PAGED).flatMap(k => { try { return [[k, PAGED[k]]]; } catch (e) { return []; } }));
 // New accounts: for its first three days an account intents, messages and names people less in an hour than it may
 // later, so a new account cannot be used to flood the site. Whoever may go past the limits is not held to it.
 const joinedAt = new Map(), freshDid = often();
@@ -782,7 +783,7 @@ async function legendRead() {
   const set = await under(LEGEND.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   let trees = null; await colors.look(q); await numbers.look(q); await firstPictures.look(q); await lookApps();      // (read here too, so that a color or the width of a page that changes makes this reading anew)
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEGEND.stats, 2000, 600000, 8000), perPage: num(LEGEND.perPage, 5, 200, 34),
-    codeSeconds: num(LEGEND.codeSeconds, 60, 3600, 600), nameMax: num(LEGEND.nameMax, 20, 400, 233), nameMin: num(LEGEND.nameMin, 1, 20, 2), most: { ...LENGTHS },
+    codeSeconds: num(LEGEND.codeSeconds, 60, 3600, 600), nameMin: num(LEGEND.nameMin, 1, 20, 2), most: paged(),
     menus: await manage.menus(),
     pics: media.home() || undefined,      // where a picture whose address an intent holds is loaded from by itself (page/renderers.js, picOurs)
     // the left menu, as Mench lists it under @LeftMenu (apps/3904759.js). `key`: what this code calls the entry, where it has a name for it; `page`: it has a view of its own, so that a menu can lead to it

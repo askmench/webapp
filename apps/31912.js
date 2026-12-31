@@ -33,7 +33,7 @@ const BULK_ENTRIES = {
   [ID.ADD_REFERENCE]: { does: 'mention', ask: ['entity'] }, [ID.DROP_REFERENCE]: { does: 'unmention', ask: ['entity'] } };
 // and the entries of the dropdowns that also work on many: removing, and unlinking
 const BULK_ALSO = { entities: [[ID.DELETE_ENTITY, 'removeEntity']], intents: [[ID.DELETE_INTENT, 'removeIntent']], links: [[ID.UNLINK, 'unlink']] };
-const MAY = require('../numbers')({ many: 'ChangedInBulkAtOnce', copied: 'LinksCopiedAtOnce', removed: 'LinksTakenBackAtOnce', typed: 'LinksThatAskForTheName', about: 'CharactersInADescription' });                                            // the most one bulk action takes
+const MAY = require('../numbers')({ name: 'CharactersInAName', value: 'CharactersInAValue', address: 'CharactersInTheAddressOfAWebPage', many: 'ChangedInBulkAtOnce', copied: 'LinksCopiedAtOnce', removed: 'LinksTakenBackAtOnce', typed: 'LinksThatAskForTheName', about: 'CharactersInADescription' });                                            // the most one bulk action takes
 const CONTACT = [ID.EMAIL, ID.PHONE];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
 const SECRET = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
 const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK_ENTRIES).map(Number), ...Object.values(BULK_LISTS)]);   // the entities this file finds by id
@@ -100,7 +100,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   /* ---------- an entity ---------- */
   // A cover is an emoji, icon classes, the address of an image (who may change any entity), or a reference to an entity that stands
   // for a photo ("@Image0ba0…"): the picture is then that entity's, and changes with it.
-  const coverOk = async (cover, me, was) => cover === '' || cover === was || isEmoji(cover) || ICON.test(cover) || (may(me, CHANGE) && /^https:\/\/[^\s"'<>]{4,400}$/.test(cover))
+  const coverOk = async (cover, me, was) => cover === '' || cover === was || isEmoji(cover) || ICON.test(cover) || (may(me, CHANGE) && cover.length <= MAY.address && /^https:\/\/[^\s"'<>]{4,}$/.test(cover))
     || (/^@[A-Za-z0-9]{1,55}$/.test(cover) && (await mench.entities(q, { named: cover.slice(1), if: `u.cover ~* '^https://[^[:space:]]+[.](jpe?g|png|gif|webp)([?][^[:space:]]*)?$'` }, '1')).length > 0);
   // The value of a link as a person reads it, each entity it names said by its handle; and as it is kept, those that links say something by (named.js) by their number, so that
   // renaming one changes nothing
@@ -113,7 +113,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const name = line(body.name, 4000), handle = String(body.handle ?? '').trim().replace(/^@/, ''), cover = String(body.cover ?? '').trim();
     const bio = String(body.bio ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim();
     if (name.length < (set.nameMin || 2) && !(name && was && name === was.name)) throw new Say(Sx('SayEnterAName', "Enter a name"));
-    if (name.length > (set.nameMax || 233)) throw new Say(Sx('SayANameIsCharactersAtMost1wq2', "A name is {} characters at most", (set.nameMax || 233)));
+    if (name.length > MAY.name) throw new Say(Sx('SayANameIsCharactersAtMost1wq2', "A name is {} characters at most", MAY.name));
     if (bio.length > MAY.about) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", MAY.about.toLocaleString('en-US')));
     if (was === undefined && !handle) return { name, handle: '', cover, bio };          // a new entity: the handle is made from the name
     if (!/^[A-Za-z0-9]{1,55}$/.test(handle) || !/[A-Za-z]/.test(handle)) throw new Say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "{A handle} is letters and digits only, with at least one letter, 55 at most"));
@@ -218,7 +218,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const [l] = await mench.links(q, { with: { u: 'entity_in' }, id: String(want.id), entity_in: entity, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.entity_type AS type, l.value, l.intent_in, u.handle');
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That {link} no longer exists"));
     if (await limited(l.intent_in)) throw new Say(Sx('SayAValueOfALimitedIntentIsChangedByItsOwnReade9528', "A value of a limited {intent} is changed by its own readers, not here"));
-    const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000), was = (await read$(l.value)).trim();
+    const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, MAY.value), was = (await read$(l.value)).trim();
     if (value === was) return 0;
     const pid = String(l.intent_in), src = await sourceOf(pid), rows = src.split('\n');
     const line = new RegExp('^(\\s*[^\\sA-Za-z0-9@#]{0,2}@' + l.handle + ')(?![A-Za-z0-9])(.*)$', 'i');
@@ -245,7 +245,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const typedNum = String(want.num ?? '').trim();
     if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say(Sx('SayTheNumberOfALinkIsAWholeNumber', "The number of {a link} is a whole number"));
     const num = fixed ? l.num : typedNum === '' ? null : typedNum;
-    const value = kept ? l.value : await kept$(run, String(want.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null);
+    const value = kept ? l.value : await kept$(run, String(want.value ?? '').replace(/\r/g, '').trim().slice(0, MAY.value) || null);
     if (fixed && type !== N(l.type)) throw new Say(Sx('SayAMembersContactIsNotChangedHereTheyChangeItB9g14', "{A member}'s contact is not changed here: they change it by signing in"));
     if (type === N(l.type) && String(num ?? '') === String(l.num ?? '') && (value ?? '') === (l.value ?? '')) return 0;
     if (value && (value ?? '') !== (l.value ?? '')) { const no = await unique(run, N(l.entity_in), N(l.entity_out), value); if (no) throw new Say(no); }      // a value no two entities may share (apps/7660794.js)
@@ -315,7 +315,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     if (type !== INCLUDE) needs(me, PLACE);                 // (whom somebody follows, mutes or blocks is theirs to press: apps/3453406.js)
     const typedNum = String(body.num ?? '').trim();
     if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say(Sx('SayTheNumberOfALinkIsAWholeNumber', "The number of {a link} is a whole number"));
-    const value = String(body.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null;
+    const value = String(body.value ?? '').replace(/\r/g, '').trim().slice(0, MAY.value) || null;
     const fresh = who.startsWith('@') ? null : await freshEntity(me, who, body.cover);
     return write(async run => {
       const [focus] = await mench.entities(run, { id: String(body.of) }, 'id, handle');

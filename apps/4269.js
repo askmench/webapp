@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey'), { made } = require('../memory');
 const Sx = require('../say');
 
-const MAY = require('../numbers')({ codes: 'SignInCodesAnHour', apart: ['SecondsBetweenSignInCodes', 1000], codesHere: 'SignInCodesFromOneAddress', tries: 'TriesOfASignInCode',
+const MAY = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', codes: 'SignInCodesAnHour', apart: ['SecondsBetweenSignInCodes', 1000], codesHere: 'SignInCodesFromOneAddress', tries: 'TriesOfASignInCode',
   textsHome: 'TextsToNewNumbersAtHome', textsHomeRange: 'TextsToOneRangeAtHome', textsAway: 'TextsToNewNumbersInOneCountry',
   textsAwayRange: 'TextsToOneRangeOfACountry', newHere: 'NewPeopleFromOneAddress', newEmails: 'NewPeopleEmailedAnHour',
   newTexts: 'NewPeopleTextedAnHour', joinsHere: 'NewAccountsFromOneAddress', joins: 'NewAccountsAnHour' });
@@ -160,7 +160,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
   /* What is typed of somebody who is to be given an account: their name, and an email address, a phone number or both, each in the form a sign-in knows it by. Answers { name, contacts } for `account`,
      and `has`, whoever has one of the two already, each once: then no account is made */
   async function newcomer({ name, email, phone } = {}) {
-    const set = await legend(), called = oneLine(name, set.nameMax || 233), typed = [[EMAIL, oneLine(email, 254), siteKey.email], [PHONE, oneLine(phone, 60), siteKey.phone]].filter(([, text]) => text), contacts = [];
+    const set = await legend(), called = oneLine(name, MAY.name), typed = [[EMAIL, oneLine(email, 254), siteKey.email], [PHONE, oneLine(phone, 60), siteKey.phone]].filter(([, text]) => text), contacts = [];
     if (called.length < (set.nameMin || 2)) throw new pub.Say(Sx('SayEnterTheirName', "Enter their name"));
     for (const [field, text, tidy] of typed) { const plain = tidy(text); if (plain) contacts.push([field, plain]); else throw new pub.Say(field === PHONE ? Sx('SayIsNotAPhoneNumberOutsideCanadaAndTheUnitedSt78m9', "{} is not a phone number. Outside Canada and the United States, begin with + and the number of the country", text) : Sx('SayIsNotAnEmailAddress9g36', "{} is not an email address", text)); }
     if (!contacts.length) throw new pub.Say(Sx('SayEnterAnEmailAddressOrAPhoneNumberItIsWhatThe30x2', "Enter an email address or a phone number. It is what they log in with"));
@@ -175,7 +175,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return say(Sx('SayThatTookALittleLongAskForANewCodeToStartAgai14gw', "That took a little long. Ask for a new code to start again"));
     const field = Number(m[1]), typed = Buffer.from(m[2], 'base64url').toString('utf8'), text = field === EMAIL ? siteKey.email(typed) : field === PHONE ? siteKey.phone(typed) : null;
     if (!text) return say(Sx('SayThatTookALittleLongAskForANewCodeToStartAgai14gw', "That took a little long. Ask for a new code to start again"));
-    const set = await legend(), name = oneLine(body.name, set.nameMax || 233), bio = String(body.bio ?? '').replace(/\r/g, '').trim().slice(0, 2000);
+    const set = await legend(), name = oneLine(body.name, MAY.name), bio = String(body.bio ?? '').replace(/\r/g, '').trim().slice(0, MAY.about);
     if (name.length < (set.nameMin || 2)) return say(Sx('SayEnterYourName', "Enter your name"));
     const asked = String(body.handle || '').trim().replace(/^@/, '');
     if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "{A handle} is letters and digits only, with at least one letter, 55 at most"));

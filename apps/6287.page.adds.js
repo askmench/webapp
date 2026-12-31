@@ -14,7 +14,7 @@
   /** Over what a window asks for: a box for somebody's own words, and the press that has the rest filled in. `fill(draft)` puts what was written out in its place */
   function adSay(kind, fill) {
     Object.assign(ad, { kind, fill, was: null }); if (!(ME && ME.aiApps)) return '<p class="hint adsay">' + adNone() + '</p>';
-    return '<div class="adsay">' + fl('adwords', adAsks[kind] ? adAsks[kind]() : Tx('SaySayWhatYouWantInYourOwnWords', "Say what you want in your own words"), '<textarea class="field" id="adwords" rows="2" maxlength="4000" placeholder="' + esc(adHint[kind]()) + '"></textarea>') + '<p class="adgo">' + adBy() + adSaid + '</span></p></div>';
+    return '<div class="adsay">' + fl('adwords', adAsks[kind] ? adAsks[kind]() : Tx('SaySayWhatYouWantInYourOwnWords', "Say what you want in your own words"), '<textarea class="field" id="adwords" rows="2" maxlength="' + longest('CharactersOfWhatIsWanted') + '" placeholder="' + esc(adHint[kind]()) + '"></textarea>') + '<p class="adgo">' + adBy() + adSaid + '</span></p></div>';
   }
   /** The same in the window that writes an intent, under the intent's own words: a skill, a loop. `more`: what else stands there */
   function adHelp(kind, more = '') { Object.assign(ad, { kind, fill: adIntent, was: null }); return '<div class="adsay adhelp">' + more + '<p class="adgo">' + adBy() + adSaid + (adNone() || Hx('SaySayAboveInYourOwnWordsWhatYouWantYourAIModel4oi8', "Say above, in your own words, what you want. Your {AI model} writes it out.")) + '</span></p></div>'; }
@@ -44,9 +44,9 @@
   const adYes = does => given('MayPlaceEntities') && (does !== 'connector' || given('MayApproveConnectors')), adWaitsFor = () => Hx('SayEverybodyHasItOnceAnAdministratorSaysYesYouA3kk0', "Everybody has it once {an administrator} says yes. You are told.");
   function adConnector() {
     dialog(Tx('SayNewConnector', "New {connector}"), icon('plus'), adSay('connector', d => { for (const k of ['name', 'site', 'about', 'group']) if (d[k]) $('ac_' + k).value = d[k]; adHereSay(); })
-      + fl('ac_name', Tx('SayWhatTheServiceIsCalled', "What the service is called"), '<input class="field" id="ac_name" name="name" maxlength="80" autocomplete="off">', '<span id="ac_here" role="status" aria-live="polite"></span>')
-      + fl('ac_site', Tx('SayItsWebAddress', "Its web address"), '<input class="field" id="ac_site" name="site" maxlength="200" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayExampleCom8car', "example.com") + '">', Hx('SayItsPictureAndWhatItIsForWhereYouLeaveThatEmp37g3', "Its picture, and what it is for where you leave that empty, are read from there."))
-      + fl('ac_about', Tx('SayWhatItIsFor', "What it is for"), '<input class="field" id="ac_about" name="about" maxlength="300" autocomplete="off">')
+      + fl('ac_name', Tx('SayWhatTheServiceIsCalled', "What the service is called"), '<input class="field" id="ac_name" name="name" maxlength="' + longest('CharactersInAName') + '" autocomplete="off">', '<span id="ac_here" role="status" aria-live="polite"></span>')
+      + fl('ac_site', Tx('SayItsWebAddress', "Its web address"), '<input class="field" id="ac_site" name="site" maxlength="' + longest('CharactersInTheAddressOfAWebPage') + '" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayExampleCom8car', "example.com") + '">', Hx('SayItsPictureAndWhatItIsForWhereYouLeaveThatEmp37g3', "Its picture, and what it is for where you leave that empty, are read from there."))
+      + fl('ac_about', Tx('SayWhatItIsFor', "What it is for"), '<input class="field" id="ac_about" name="about" maxlength="' + longest('CharactersInADescription') + '" autocomplete="off">')
       + fl('ac_group', Tx('SayCategory', "Category"), '<select class="field" id="ac_group" name="group">' + adOptions(adGroups(), adGroups().some(g => g.handle === st.group) ? st.group : '') + '</select>')
       + (adYes('connector') ? '' : '<p class="hint">' + adWaitsFor() + '</p>') + dlgEnd(Tx('SayAddTheConnector', "Add the {connector}")), { save: 'newconnector' });
   }
