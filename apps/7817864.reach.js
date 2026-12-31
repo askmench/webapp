@@ -17,6 +17,10 @@
                       value the phone. Taken back when it sends START
      @SignInText      what became of a sign-in text: said of the member (or the site) by @twilio, num the phone's
                       fingerprint, value "delivered", or how it failed and the number Twilio gives that
+     @Email, @SMS     one that went out: from whom it went to (the site, where it is nobody's yet) to which it was: a kind of email,
+                      a sign-in code (@LoginCode), or the app that sent it. Written by the site. Never what it said, nor the address.
+                      The privacy policy says that this much is kept (#PrivacyWhatWeKeep). What goes to a list is kept with its
+                      sending (7817951.js)
 
    Nothing is sent from here. server.js asks before an email or a text goes out (held, never, textHeld), puts the way to stop it
    in every email (token), and tells what came back (returned, textFate, textStop). */
@@ -24,7 +28,7 @@ const mench = require('../interactions');
 const Sx = require('../say');
 const colors = require('./7888518');
 const spaces = require('../spaces'), together = require('../together'), often = require('../often'), { means } = require('../theirwords'), { INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysOf } = require('../listed');
-const { REMOVAL, EMAIL, PHONE } = require('../ids');
+const { REMOVAL, EMAIL, PHONE, SENT_EMAIL, SENT_SMS } = require('../ids');
 const N = Number;
 const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
@@ -102,6 +106,12 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
       + (fresh && !off ? '<script>if(!navigator.webdriver)setTimeout(function(){document.querySelector("button.go").click()},400)</script>' : '') + '</body></html>';
   }
 
+  /* ---------- what went out ---------- */
+  // what: a kind of email, by its key, or the handle an entity was born with (@LoginCode). Nothing that is sent waits for this, or fails with it
+  const wentOut = async (id, by, what) => { try {
+    const kind = (await menu()).find(k => k.key === what), which = kind ? N(kind.id) : N(await born.idOf(q, what)); if (which) await write([[home, by === 'text' ? SENT_SMS : SENT_EMAIL, { from: N(id) || home, to: which }]]);
+  } catch (e) { log('[' + by + '] that it went out was not kept: ' + String(e && e.message).slice(0, 160)); } };
+
   /* ---------- an address that bounced or reported us ---------- */
   // 'bounced', 'reported', or '' for one that may be written to
   const never = async address => { const t = await at(), from = [t.EmailBounced, t.EmailReported].filter(Boolean);
@@ -170,5 +180,5 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const [s] = t.TextStopped ? await mench.links(q, { entity_type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
     return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
   }
-  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
+  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
 };

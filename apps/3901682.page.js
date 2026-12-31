@@ -47,7 +47,7 @@
     const keys = !ME ? '<p><a class="btn" href="' + esc(loginFor()) + '">' + say('APISaySignIn') + '</a></p>'
       : (apiFresh ? '<div class="apknew" role="status"><p class="warn">' + say('APISayOnce') + '</p><p class="apkval"><code>' + esc(apiFresh.key) + '</code>'
           + '<button type="button" class="btn small" data-keycopy data-said="' + say('APISayCopied') + '">' + say('APISayCopy') + '</button><button type="button" class="btn small line" data-keydone>' + say('APISayDone') + '</button></p></div>' : '')
-        + (mine && mine.keys && mine.keys.length ? '<ul class="apkl">' + mine.keys.map(k => '<li><span><b>' + esc(k.name) + '</b><small>' + esc(scopeName(k.may)) + ' · ' + say('APISayEnds', code(k.ends)) + ' · ' + say('APISayMade', esc(day(k.time))) + '</small></span>'
+        + (mine && mine.keys && mine.keys.length ? '<ul class="apkl">' + mine.keys.map(k => '<li><span><b>' + esc(k.name) + '</b><small>' + esc(scopeName(k.may)) + ' · ' + say('APISayEnds', code(k.ends)) + ' · ' + say('APISayMade', esc(day(k.time))) + (k.used ? ' · ' + Hx('SayLastUsed06j6', "last used: {}", esc(usedWhen(k.used))) : '') + '</small></span>'
             + '<button type="button" class="btn small line bad" data-keydrop="' + esc(k.id) + '" data-ask="' + say('APISayRevokeAsk', esc(k.name)) + '" data-word="' + say('APISayRevoke') + '" data-failed="' + say('APISayFailed') + '">' + say('APISayRevoke') + '</button></li>').join('') + '</ul>'
           : '<p class="dim">' + say('APISayNoKeys') + '</p>')
         + '<form class="apkf" data-keynew data-failed="' + say('APISayFailed') + '"><h3>' + say('APISayNewKey') + '</h3>'

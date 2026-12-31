@@ -55,6 +55,7 @@
   // 23 hours ago", and the date. What the column is, is said once, by the clock on the line of Live Connections.
   function cnxWhen(how, t) {
     if (!t) return '<span class="dim">–</span>';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { const said = Tx('SayLastUsed4amg', "Last used: {}", usedWhen(t)); return '<span class="cnxt" tabindex="0" title="' + esc(said) + '" aria-label="' + esc(said) + '">' + esc(usedWhen(t)) + '</span>'; }
     let full = ''; try { full = new Date(t).toLocaleString(); } catch (e) { full = ''; }
     const said = (how === 'synced' ? Tx('SaySynced5jhu', "Synced {}", agoWords(t)) : how === 'used' ? Tx('SayUsed49u8', "Used {}", agoWords(t)) : Tx('SayConnected2qy5', "Connected {}", agoWords(t))) + (full ? ' · ' + full : '');
     return '<span class="cnxt" tabindex="0" title="' + esc(said) + '" aria-label="' + esc(said) + '">' + esc(ago(t) || '–') + '</span>';

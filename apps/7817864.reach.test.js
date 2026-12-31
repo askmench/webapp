@@ -3,7 +3,7 @@
 const assert = require('assert'), { fits, writes } = require('../tools/standin'), crypto = require('crypto');
 const sitekey = require('../sitekey'), mail = require('./7817864');
 require('../skills').stub();
-const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, REMOVAL = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
+const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, LoginCode: 16, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, REMOVAL = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
 const KINDS = [{ key: 'messages', id: 21, name: 'Messages', about: 'Someone <wrote> to you' }, { key: 'loops', id: 22, name: 'Loops', about: '' }, { key: 'alerts', id: 23, name: 'Alerts', about: '' }];
 // a Mench of links alone, as this file asks it: an interaction with `replaces` takes the link it names away
 function make({ members = {} } = {}) {
@@ -18,7 +18,7 @@ function make({ members = {} } = {}) {
   };
   const pool = { connect: async () => ({ query: async (s, a) => ({ rows: await run(s, a) }), release() {} }) }, key = Buffer.alloc(32, 7);
   const reach = require('./7817864.reach')({ q: run, pool, keys: async () => ({ index: key }), sitekey, sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), home: HOME, menu: async () => KINDS,
-    born: { idsOf: async (q, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), T[h]])) }, memberBy: async (field, text) => members[text] || null, log: l => L.log.push(l) });
+    born: { idsOf: async (q, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), T[h]])), idOf: async (q, h) => T[h] }, memberBy: async (field, text) => members[text] || null, log: l => L.log.push(l) });
   return { L, reach };
 }
 let n = 0; const test = async (name, fn) => { try { await fn(); n++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.message)); process.exitCode = 1; } };
@@ -32,6 +32,12 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     assert.deepStrictEqual(L.links.map(l => [l.creator, l.type, l.entity_in, l.entity_out, l.num]), [[5, INCLUDE, T.EmailStopped, 5, 22]], 'it is written once');
     assert.strictEqual(await reach.held(5, 'loops'), 'kind'); assert.strictEqual(await reach.held(5, 'messages'), ''); assert.strictEqual(await reach.held(6, 'loops'), '');
     await reach.choose(5, 'loops', true); assert.strictEqual(await reach.held(5, 'loops'), ''); assert.strictEqual(L.links.length, 0);
+  });
+  await test('what went out is kept: to whom, which it was, and nothing of what it said', async () => {
+    const { L, reach } = make(), { SENT_EMAIL, SENT_SMS } = require('../ids');
+    await reach.wentOut(5, 'email', 'loops'); await reach.wentOut(5, 'text', 'LoginCode'); await reach.wentOut(0, 'email', 'LoginCode'); await reach.wentOut(5, 'email', 'NothingOfTheKind');
+    assert.deepStrictEqual(L.links.map(l => [l.creator, l.type, l.entity_in, l.entity_out, l.intent_in, l.num, l.value]), [[HOME, SENT_EMAIL, 5, 22, null, null, null], [HOME, SENT_SMS, 5, T.LoginCode, null, null, null], [HOME, SENT_EMAIL, HOME, T.LoginCode, null, null, null]], 'and one to nobody yet is at the site');
+    const quiet = make(); quiet.L.links.push = () => { throw new Error('Mench is full'); }; await quiet.reach.wentOut(5, 'email', 'loops'); assert.match(quiet.L.log[0], /not kept: Mench is full/, 'nothing that was sent fails with it');
   });
   await test('one loop, or one list, stopped by itself', async () => {
     const { L, reach } = make(); await reach.choose(5, 'i77', false); await reach.choose(5, 'e88', false);

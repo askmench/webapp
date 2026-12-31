@@ -250,8 +250,8 @@ BEGIN
   END IF;
 END $$;
 
--- The emails (29399) and the texts (27676) the platform before this one sent: links of these two types stand among the interactions alone, and in no
--- cache. Nobody writes one any more, and no page reads one but the history, which reads the interactions
+-- The emails (29399) and the texts (27676) that went out, each a link from whom it went to at which one it was: links of these two types stand among the
+-- interactions alone, and in no cache. No page reads one but the history, which reads the interactions
 CREATE FUNCTION mench.rests(t bigint) RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
   SELECT $1 IN (29399, 27676)
 $$;

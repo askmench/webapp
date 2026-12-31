@@ -1558,6 +1558,7 @@ async function writeTo(id, { kind, one = '', subject, text, html = '', site = HO
   for (const a of all) if (!(await reach.never(a))) { to = a; break; }      // the newest of theirs that takes mail
   if (!to) return all.length ? 'nomail' : 'noaddress';
   await mailOut(to, { subject, text, html, link: hostOf(site) + '/api/stop/' + await reach.token(Number(id), kind, one), site }, 'member ' + id + ' (' + kind + ')');
+  if (kind !== 'newsletters') await reach.wentOut(id, 'email', kind);      // (who got one of a list, its sending says: apps/7817951.js)
   return '';
 }
 // ...with the way to stop it: `link`, under the words and in the headers. Where that opens a page that asks for the address (`asks`), no mail service is told that it can press it by itself. `who`: for the log of a copy, where nothing is sent
@@ -1787,7 +1788,7 @@ const connectorTell = {
   async texted(site, r) {
     const words = connectorTell.asked(r) + '. ' + await connectorTell.at(site, r.app.handle);
     for (const id of await rights.who('MayApproveConnectors')) { const phone$ = await quietNow(Number(id)).catch(() => false) ? '' : await contactOf(Number(id), PHONE).catch(() => ''); if (!phone$) continue;
-      if (DEV) { console.log('[dev] text for member ' + id + ': ' + words); continue; } try { await sendText(phone$, words, site, false); } catch (e) { if (!e || !e.silent) console.error('[pms] member ' + id + ' was not texted that @' + r.app.handle + ' was asked for: ' + quiet(e)); } }
+      if (DEV) { console.log('[dev] text for member ' + id + ': ' + words); continue; } try { await sendText(phone$, words, site, false); await reach.wentOut(id, 'text', 'requests'); } catch (e) { if (!e || !e.silent) console.error('[pms] member ' + id + ' was not texted that @' + r.app.handle + ' was asked for: ' + quiet(e)); } }
   },
   async built(site, b) {
     const origin = hostOf(site), at = origin + (await pathOf('apps').catch(() => '/apps')) + '/@' + b.app.handle, app = b.app.name, told = new Set();
@@ -2500,7 +2501,7 @@ const leads = require('./apps/5699101.leads')({ q, pool, pub, born, mine: me => 
 const homes = require('./apps/3900242.homes')({ q, around: me => pms.around(me), choices: (...a) => portfolio.genieChoices(...a) });      // the homes a report may be of
 // The pages a space has for whoever has no account, which send it leads (apps/5699101.pages.js)
 const leadPages = require('./apps/5699101.pages')({ q, pool, pub, born, leads, earns, homes: async me => ((await homes.of(me)) || {}).rows || [], memberAs, siteOf, pathOf, as: asApp, tell: what => sets.after('WhenALeadComesIn', what), log: m => console.log(m),
-  mail: async (to, x) => { if (!(await reach.never(to))) await mailOut(to, { ...x, asks: true }, 'a guest'); } });
+  mail: async (to, x) => { if (await reach.never(to)) return; await mailOut(to, { ...x, asks: true }, 'a guest'); await reach.wentOut(await memberBy(q, EMAIL, to), 'email', 'GuestList'); } });
 const expenses = require('./apps/7703504')({ q, pub, payroll, homes, asks: me => forms.says(me, 'Expenses'), kinds: async () => [FILE_KIND.photo, FILE_KIND.document].filter(Boolean), files: ids => filesAmong(ids), log: m => console.log(m) });      // Expenses
 const directRentals = require('./apps/7816010')({ q, pool, pub, portfolio, born });      // Arbitrage
 // what each currency is worth in US dollars, read once every few hours (apps/7970176.js, @JobExchangeRates), and Financials, which adds up by it
@@ -2804,9 +2805,9 @@ const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), 
   // whoever may run them, keeps an email address and has not muted @TestCases, with the sender ready in memory
   ready: async () => { const app = await born.idOf(q, 'TestCases'), runners = await rights.who('MayRunTestCases'), muted = new Set((await mench.links(q, { entity_type: social.TYPE.mute, entity_in: app, entity_out: runners, alone: true }, 'entity_out')).map(r => Number(r.entity_out))), to = [];
     for (const id of runners) if (!muted.has(Number(id)) && !(await reach.held(Number(id), 'checks', 'e' + app))) { const address = await contactOf(Number(id), EMAIL).catch(() => null);
-      if (address && !(await reach.never(address))) to.push({ address, stop: hostOf(HOME) + '/api/stop/' + await reach.token(Number(id), 'checks', 'e' + app) }); }      // (one of them can stop it from the email itself: apps/7817864.reach.js)
+      if (address && !(await reach.never(address))) to.push({ id, address, stop: hostOf(HOME) + '/api/stop/' + await reach.token(Number(id), 'checks', 'e' + app) }); }      // (one of them can stop it from the email itself: apps/7817864.reach.js)
     const email = DEV ? async (to$, subject, text) => console.log('[dev] an email to an administrator: ' + subject + '\n' + text) : to.length ? await emailFor(HOME) : null;
-    return { to: to.length, send: async (subject, text) => { for (const x of to) { const m = mail.stoppable({ text, link: x.stop }); await email(x.address, subject, m.text, m.html, m.headers); } } }; } });
+    return { to: to.length, send: async (subject, text) => { for (const x of to) { const m = mail.stoppable({ text, link: x.stop }); await email(x.address, subject, m.text, m.html, m.headers); reach.wentOut(x.id, 'email', 'TestCases'); } } }; } });
 const failed = require('./apps/3904955.tasks')({ q, tasks, app: async () => (await entities.named(q, ['TestCases'])).testcases, log: line => console.log(line),      // what fails is a task of whoever may run them
   who: async () => (await mench.entities(q, { id: await rights.who('MayRunTestCases') }, 'handle', 'id')).map(u => u.handle) });
 setInterval(() => { if (!stopping.at) watch.silence().catch(e => console.error('[testcases] ' + quiet(e))); }, 60000).unref();

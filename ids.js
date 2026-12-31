@@ -27,6 +27,8 @@ const ID = {
   // an intent another leads to, answers or warns of; and what a member does with one
   NEXT: 4228, REPLY: 31834, WARNING: 42337, SEEN_INTENT: 1309378, LISTED_INTENT: 3112531, LIKE: 42292, DISLIKE: 31840, SAVE: 12896, REPORT_INTENT: 3464734,
   START: 4235, WENT: 4559, SKIP: 31022, CHOOSE: 7712, INVOICED: 44245, PAID: 26595,
+  // an email and a text that went out, to whom and which: among the interactions alone, in no cache (mench.rests, db/schema.sql)
+  SENT_EMAIL: 29399, SENT_SMS: 27676,
 
   // what an intent asks for (@HumanReplies), and what is asked with it
   FORMS: 4737, SINGLE: 6684, MULTI: 7231, TEXT: 6683, NUMBER: 31794, DATE: 30350, URL: 42915, FILE: 7637, FILE_AND_TEXT: 42994, REQUIRED: 28239,
