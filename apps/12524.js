@@ -12,7 +12,7 @@ const Sx = require('../say');                                  // what the serve
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path'), { pipeline } = require('stream/promises');
 
 const MB = 1024 * 1024;
-const LIMIT = require('../numbers')({ photo: ['LargestPhotoInMB', 1048576], video: ['LargestVideoInMB', 1048576], audio: ['LargestSoundInMB', 1048576], data: ['LargestFileInMB', 1048576] });
+const LIMIT = require('../numbers')({ photo: ['LargestPhotoInMB', MB], video: ['LargestVideoInMB', MB], audio: ['LargestSoundInMB', MB], data: ['LargestFileInMB', MB] });
 const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: ['photo', 'image/gif'], webp: ['photo', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'],
   weba: ['audio', 'audio/webm'], m4a: ['audio', 'audio/mp4'], ogg: ['audio', 'audio/ogg'] };      // a voice note: what a browser records (WebM or Ogg with Opus, MP4 with AAC)
 // A recording arrives in the same containers as a video, so the sender says that it is a voice note; it is then kept and
@@ -162,6 +162,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
       const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex')), file = fs.createWriteStream(tmp, { mode: 0o600 });
       let size = 0, ext = null, limit = data ? LIMIT.data : LIMIT.video, head = Buffer.alloc(0), done = false;
       const fail = e => { if (done) return; done = true; file.once('close', () => fs.unlink(tmp, () => {})); file.destroy(); req.resume(); reject(e); };      // the rest of the body is read and dropped, so the answer still reaches the sender
+      req.on('error', fail); file.on('error', fail);
       const said = Number(req.headers['content-length'] || 0);
       if (data && said > LIMIT.data) return fail(new Refuse(Sx('SayThatFileIsTooLargeToKeepUpToMBAreKept83pb', "That file is too large to keep: up to {} MB are kept", (LIMIT.data / MB)), 413));
       if (said > LIMIT.video) return fail(new Refuse(Sx('SayThatFileIsTooLargeAVideoCanBeUpToMB7q2e', "That file is too large: a video can be up to {} MB", (LIMIT.video / MB)), 413));
@@ -184,7 +185,6 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
         if (size > limit) return fail(new Refuse(data ? Sx('SayThatFileIsTooLargeToKeepUpToMBAreKept83pb', "That file is too large to keep: up to {} MB are kept", (limit / MB)) : Sx('SayThatFileIsTooLargeACanBeUpToMB09tj', "That file is too large: a {} can be up to {} MB", (kindOf(ext || 'mp4')[0]), (limit / MB)), 413));
         if (!file.write(d)) { req.pause(); file.once('drain', () => req.resume()); }
       });
-      req.on('error', fail); file.on('error', fail);
       req.on('aborted', () => fail(new Refuse(Sx('SayTheUploadWasInterrupted', "The upload was interrupted"))));
       req.on('end', () => { if (done) return; if (!ext) return fail(new Refuse(Sx('SayThatFileIsEmpty', "That file is empty"))); file.end(() => { if (done) return; done = true; resolve({ tmp, ext, size }); }); });
     });
@@ -247,6 +247,12 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     fs.unlink(tmp, () => {});
     return { tmp: out, size: st.size };
   }
+  // Remove camera metadata before hashing, whether the picture is kept openly or sealed.
+  async function cleanPhoto(tmp, ext) {
+    const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw;
+    if (clean !== raw) await fs.promises.writeFile(tmp, clean);
+    return clean;
+  }
   async function store(got, base, sealing) {
     let { tmp, ext, size } = got;
     if (kindOf(ext)[0] === 'audio') ({ tmp, size } = await soundOnly(tmp, ext, size));
@@ -254,7 +260,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
       let sealedTmp = '';
       try {
         const [kind, type] = kindOf(ext);
-        if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; }
+        if (kind === 'photo') size = (await cleanPhoto(tmp, ext)).length;
         const sha = await hashOf(tmp), blind = sealing.name(sha), name = 's' + blind + '.' + ext;
         sealedTmp = tmp + '.sealed';
         await pipeline(fs.createReadStream(tmp), crypto.createCipheriv('aes-256-ctr', sealing.key(blind), ivAt(0)), fs.createWriteStream(sealedTmp, { mode: 0o600 }));      // (one that breaks off anywhere is refused, and nobody waits for it)
@@ -269,7 +275,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     try {
       const [kind, type] = KINDS[ext];
       let wide = 0, high = 0;
-      if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; [wide, high] = sizeOf(clean, ext); }
+      if (kind === 'photo') { const clean = await cleanPhoto(tmp, ext); size = clean.length; [wide, high] = sizeOf(clean, ext); }
       const sha = await hashOf(tmp), name = sha + '.' + ext;
       await keep(tmp, name, type, size);
       const url = await isOpen(name) ? publicUrl(name) : base + '/' + name;

@@ -26,7 +26,7 @@ const DOES = { [ID.ENTITY_EDITOR]: 'editEntity', [ID.INTENT_EDITOR]: 'editIntent
 // Bulk: Mench lists what can be done to many entities at once (@EntityMassUpdates, "Entity Mass Updates") and to many intents at once
 // (@IntentMassUpdates, "Intent Mass Updates"). These are the entries of those two lists this code carries out, and what each asks for.
 const BULK_LISTS = { entities: ID.MANY_ENTITIES, intents: ID.MANY_INTENTS };
-const BULK = {
+const BULK_ENTRIES = {
   [ID.PLACE_UNDER]: { does: 'under', ask: ['entity'] }, [ID.TAKE_FROM_UNDER]: { does: 'notUnder', ask: ['entity'] },
   [ID.NAME_PREFIX]: { does: 'namePrefix', ask: ['text'] }, [ID.NAME_SUFFIX]: { does: 'namePostfix', ask: ['text'] }, [ID.NAME_REPLACE]: { does: 'nameReplace', ask: ['find', 'with'] },
   [ID.COVER_ALL]: { does: 'cover', ask: ['cover'] }, [ID.COVER_IF_NONE]: { does: 'coverIfNone', ask: ['cover'] }, [ID.COVER_REPLACE]: { does: 'coverReplace', ask: ['find', 'with'] },
@@ -36,7 +36,7 @@ const BULK_ALSO = { entities: [[ID.DELETE_ENTITY, 'removeEntity']], intents: [[I
 const MAY = require('../numbers')({ many: 'ChangedInBulkAtOnce', copied: 'LinksCopiedAtOnce', removed: 'LinksTakenBackAtOnce', typed: 'LinksThatAskForTheName', about: 'CharactersInADescription' });                                            // the most one bulk action takes
 const CONTACT = [ID.EMAIL, ID.PHONE];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
 const SECRET = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
-const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the entities this file finds by id
+const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK_ENTRIES).map(Number), ...Object.values(BULK_LISTS)]);   // the entities this file finds by id
 
 const ICON = /^(?=.*(?:^| )fa-[a-z0-9-]+(?: |$))[A-Za-z0-9_ -]{1,80}$/;      // a picture kept as icon classes
 const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
@@ -89,7 +89,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const named = new Map((await mench.entities(q, { id: Object.values(BULK_ALSO).flat().map(x => x[0]) }, 'id, name, cover')).map(r => [N(r.id), r]));
     out.bulk = {};
     for (const kind of ['entities', 'intents', 'links']) {
-      const list = BULK_LISTS[kind] ? (await under(BULK_LISTS[kind])).filter(e => BULK[e.id]).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: BULK[e.id].does, ask: BULK[e.id].ask })) : [];
+      const list = BULK_LISTS[kind] ? (await under(BULK_LISTS[kind])).filter(e => BULK_ENTRIES[e.id]).map(e => ({ id: e.id, name: e.name, cover: e.cover, ...BULK_ENTRIES[e.id] })) : [];
       const also = BULK_ALSO[kind].filter(([id]) => named.has(id)).map(([id, does]) => ({ id, name: named.get(id).name, cover: named.get(id).cover || '', does, ask: [] }));
       out.bulk[kind] = [...list, ...also];
     }
@@ -369,8 +369,8 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     if (may(me, 'MayRemoveEntities')) return !mayAll(me) && await powered(run, N(u.id)) ? theirs() : '';
     if (N(u.creator) !== me.id) return null;                                             // not theirs: refused outright
     const [c] = await run(`SELECT EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_out = $1 AND m.entity_in = ANY($2)) AS member,
-      (SELECT count(*) FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND l.entity_creator <> $3) AS others`, [u.id, CONTACT, me.id]);
-    return c.member ? Sx('SayAMemberIsRemovedByWhoeverMayDeleteAnyEntity', "{A member} is removed by whoever may delete any {entity}") : N(c.others) ? Sx('SayOthersHaveLinkedToSoOnlyWhoeverMayDeleteAnyE81xc', "Others have linked to @{}, so only whoever may delete any {entity} can remove it now", u.handle) : '';
+      EXISTS (SELECT 1 FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND l.entity_creator <> $3) AS others`, [u.id, CONTACT, me.id]);
+    return c.member ? Sx('SayAMemberIsRemovedByWhoeverMayDeleteAnyEntity', "{A member} is removed by whoever may delete any {entity}") : c.others ? Sx('SayOthersHaveLinkedToSoOnlyWhoeverMayDeleteAnyE81xc', "Others have linked to @{}, so only whoever may delete any {entity} can remove it now", u.handle) : '';
   }
   /* What is deleted opens nothing. A link that keeps an intent to an entity, or to whoever saw another intent, stands when that one is deleted: nobody stands behind it
      any more, and the intent is read by whoever wrote it. Taken back with the rest, it would leave a message to somebody, or the work of a space, open to everyone (publish.js, goneReaders) */
@@ -378,12 +378,12 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   // Where the entity is a type of link, the links of that type that stand go with it: no link is left without a type.
   const OF_TYPE = `SELECT t.id FROM mench.interactions t WHERE t.entity_type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = t.id)`;
   async function entityRemoval(run, u, me) {
+    const mine = await removerOf(run, u, me);
+    if (mine === null) throw new Refuse(refused());
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.active_links l WHERE ${KEEPS('entity')}) AS closed,
         (SELECT count(*) FROM mench.active_intents WHERE entity_creator = $1) AS intents, EXISTS (SELECT 1 FROM mench.active_links d WHERE d.entity_in = $3 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,
         (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MAY.removed + 1}) x) AS typed, $1 = ANY($4::bigint[]) AS typing`, [u.id, limits, DOMAINS, [ENTITY, INTENT, REMOVAL]]);
     const typed = N(c.typed), links = N(c.links) + typed, intents = N(c.intents);
-    const mine = await removerOf(run, u, me);
-    if (mine === null) throw new Refuse(refused());
     const why = N(u.id) === me.id ? Sx('SayYouCannotRemoveYourself', "You cannot remove yourself")
       : mine ? mine
       : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsAnEntityTheSiteItselfReadsSoItStaysItCanSt2nwa', "@{} is {an entity} the {site} itself reads, so it stays. It can still be renamed", u.handle)
@@ -413,6 +413,11 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return intentRemoval(q, p);
   }
   const sameName = (typed, name) => String(typed ?? '').trim().replace(/^[@#]/, '').toLowerCase() === name.slice(1).toLowerCase();
+  function confirmRemoval(r, body) {
+    if (!r.may) throw new Say(r.why);
+    if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
+    if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
+  }
 
   // Remove an entity: every link of its type is removed, where it is one, and every link that has it above or under, but the ones that keep an intent closed; then the entity itself.
   // Nothing is removed on a bare request: the page asks first, and the request says that it did (`confirm`).
@@ -422,9 +427,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       const u = /^\d{1,18}$/.test(String(id)) ? await findEntity(run, String(id)) : null;
       if (!u) throw new Say(Sx('SayThatEntityIsAlreadyGone', "That {entity} is already gone"));
       const r = await entityRemoval(run, u, me);
-      if (!r.may) throw new Say(r.why);
-      if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
-      if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
+      confirmRemoval(r, body);
       const typed = r.ofType ? (await run(OF_TYPE, [u.id])).map(x => x.id) : [];
       const links = (await run(`SELECT l.id FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')} AND l.id <> ALL($3::bigint[])`, [u.id, limits, typed])).map(x => x.id);
       const interactions = await removeAll(run, site, me, typed) + await removeAll(run, site, me, links) + await removeAll(run, site, me, [u.version]);
@@ -439,9 +442,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (!p) throw new Say(Sx('SayThatIntentIsAlreadyGone', "That {intent} is already gone"));
       if (!may(me, 'MayRemoveIntents') && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrWhoeverMayDeleteAnyCanRemoveA0xbk', "Only its author, or whoever may delete any, can remove {an intent}"));
       const r = await intentRemoval(run, p);
-      if (!r.may) throw new Say(r.why);
-      if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
-      if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
+      confirmRemoval(r, body);
       const links = (await run(`SELECT l.id FROM mench.active_links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}`, [p.id, limits])).map(x => x.id);
       const interactions = await removeAll(run, site, me, links) + await removeAll(run, site, me, [p.version]);
       return { ok: true, name: r.name, interactions };

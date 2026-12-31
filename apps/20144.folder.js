@@ -21,6 +21,8 @@ const BASE = 'https://www.googleapis.com/drive/v3', SCOPE = 'https://www.googlea
 const GOOGLES = 'application/vnd.google-apps.', OFFICE = 'application/vnd.openxmlformats-officedocument.', EXCEL = OFFICE + 'spreadsheetml.sheet', FOLDER = GOOGLES + 'folder', OPEN = 'application/octet-stream';
 const AS = { [GOOGLES + 'document']: 'text/markdown', [GOOGLES + 'presentation']: 'text/plain', [GOOGLES + 'spreadsheet']: EXCEL }, FILES = ['application/pdf', OFFICE + 'wordprocessingml.document', EXCEL, OFFICE + 'presentationml.presentation'], WRITTEN = /\.(md|markdown|mdown|txt|rst|adoc|org|csv|tsv|html?|pdf|docx|xlsx|pptx)$/i;
 
+const KINDS = [FOLDER, ...Object.keys(AS), ...FILES, OPEN].map(k => "mimeType = '" + k + "'").join(' or ');
+
 // the folder an address leads to, or an ID typed alone. The whole of a Drive is its own first folder
 const folderOf = v => { const s = String(v || '').trim(), m = /^https:\/\/drive\.google\.com\/(?:drive\/(?:mobile\/)?(?:u\/\d+\/)?(?:mobile\/)?folders\/([A-Za-z0-9_-]{10,})|drive\/(?:u\/\d+\/)?(my-drive)\b|(?:open|folderview)\?(?:[^#]*&)?id=([A-Za-z0-9_-]{10,}))/.exec(s) || /^()()([A-Za-z0-9_-]{15,})$/.exec(s); return m ? (m[2] ? 'root' : m[1] || m[3]) : ''; };
 const nameOf = v => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\//g, '-').replace(/\s+/g, ' ').trim().slice(0, 150) || '-';
@@ -39,11 +41,11 @@ module.exports = (line, id) => {
   })().catch(e => { itself = null; throw e; });
   // every document in it: { files: [{ path, mark, id, as, size }], cut, at }. `cut`: it holds more folders than are looked in
   const docs = () => held = held || (async () => {
-    const top = await folder(), under = new Map([[top.id, '']]), found = [], kinds = [FOLDER, ...Object.keys(AS), ...FILES, OPEN].map(k => "mimeType = '" + k + "'").join(' or '); let level = [top.id], cut = false;
+    const top = await folder(), under = new Map([[top.id, '']]), found = []; let level = [top.id], cut = false;
     while (level.length) {
       const next = [];
       for (let i = 0; i < level.length; i += AT_ONCE) for (let page = ''; ;) {
-        const r = await line.ask('/files', { q: '(' + level.slice(i, i + AT_ONCE).map(x => "'" + x + "' in parents").join(' or ') + ') and trashed = false and (' + kinds + " or mimeType contains 'text/')", fields: 'nextPageToken,files(id,name,mimeType,modifiedTime,md5Checksum,size,parents,capabilities/canDownload)', pageSize: 1000, pageToken: page, includeItemsFromAllDrives: true, ...both, ...(top.drive ? { corpora: 'drive', driveId: top.drive } : {}) });
+        const r = await line.ask('/files', { q: '(' + level.slice(i, i + AT_ONCE).map(x => "'" + x + "' in parents").join(' or ') + ') and trashed = false and (' + KINDS + " or mimeType contains 'text/')", fields: 'nextPageToken,files(id,name,mimeType,modifiedTime,md5Checksum,size,parents,capabilities/canDownload)', pageSize: 1000, pageToken: page, includeItemsFromAllDrives: true, ...both, ...(top.drive ? { corpora: 'drive', driveId: top.drive } : {}) });
         for (const f of (r && r.files) || []) { const at = (f.parents || []).find(p => under.has(p)); if (at === undefined || under.has(f.id)) continue; const path = under.get(at) + nameOf(f.name);
           if (f.mimeType === FOLDER) { if (under.size >= MOST.folders) cut = true; else { under.set(f.id, path + '/'); next.push(f.id); } } else if (isDocument(f)) found.push({ path, id: String(f.id), as: f.mimeType, mark: markOf(f), size: 0 }); }
         page = (r && r.nextPageToken) || ''; if (!page) break;

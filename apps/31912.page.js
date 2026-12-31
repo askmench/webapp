@@ -3,7 +3,7 @@
   async function entityEdit(handle, entry, c) {
     const ed = await get('/api/manage/entity/' + encodeURIComponent(handle) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));
     if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", handle));
-    const u = ed.entity, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: Tx('SayType3jks', "Type {}", l.type), mark: '' }, ...l.types]) : [];
+    const u = ed.entity, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: l.typeName || Tx('SayType3jks', "Type {}", l.type), mark: '' }, ...l.types]) : [];
     const win = dialog(entry.name, coverIcon(entry.cover, 'circle'),
       fl('eh', W('entityhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
         Hx('SayLettersAndDigitsWhateverReferencesItShowsThe4bf5', "Letters and digits. Whatever references it shows the new one at once, and nothing else is changed."))
@@ -28,7 +28,7 @@
   // A handle that was made of the name goes on being so while another name is typed, until somebody types a handle
   document.addEventListener('input', e => {
     const f = e.isTrusted && e.target.closest ? e.target.closest('#dlg form[data-save="entity"]') : null, h = f && f.elements.handle, name = f && f.elements.name; if (!h || !name) return;
-    const made = s => s.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 55), was = h.dataset.was;
+    const made = s => s.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, h.maxLength), was = h.dataset.was;
     if (e.target === h) h.dataset.mine = '1';
     else if (e.target === name && !h.dataset.mine && made(name.defaultValue).toLowerCase() === was.toLowerCase()) { h.value = made(name.value) || was; h.dispatchEvent(new Event('input', { bubbles: true })); }
   });

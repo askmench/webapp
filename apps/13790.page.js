@@ -2,8 +2,11 @@
   const sheet = { data: null, by: '', down: false, full: false };      // by: the column the rows are ordered by ('' is the order they arrived in)
   const HOW = () => ({ all: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAllOf0rtv', "went through all of")], any: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAnyOf568c', "went through any of")], notAll: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayDidNotGoThroughAllOf6tp4', "did not go through all of")], notAny: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayWentThroughNoneOf5l9m', "went through none of")],
     allU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAllOf37tf', "are under all of")], anyU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAnyOf48fx', "are under any of")], notAllU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreNotUnderAllOf6njk', "are not under all of")], notAnyU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreUnderNoneOf4gpy', "are under none of")] });
-  const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThis18pi', "{Members} who went through this.")
-    : Tx('SayMembersWho63f4', "{Members} who {}.", (s.rule.map(r => HOW()[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', ' + Tx('SayAnd698w', "and") + ' ')));
+  function ruleOf(s) {
+    if (!s.rule.length) return Tx('SayMembersWhoWentThroughThis18pi', "{Members} who went through this.");
+    const how = HOW();
+    return Tx('SayMembersWho63f4', "{Members} who {}.", s.rule.map(r => how[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', ' + Tx('SayAnd698w', "and") + ' '));
+  }
   const cellText = c => c === undefined ? '' : c === 1 ? '✓' : c.s ? 'private' : c.u ? c.u : [c.t, ...(c.c || [])].filter(Boolean).join(' · ');
   function sheetRows(s) {
     if (!sheet.by) return s.rows;
@@ -22,7 +25,7 @@
     const th = c => {
       const label = c.kind === 'intent' ? c.title : c.name, pic = c.kind === 'intent' ? '<code>#</code>' : isEmoji(c.cover) ? esc(c.cover) : ICON_CLASS.test(c.cover || '') ? coverIcon(c.cover) : '<code>@</code>';
       const total = c.sum !== undefined ? n(c.sum) : n(c.count);
-      return '<th scope="col" data-sort="' + c.key + '" title="' + esc(label) + (c.kind === 'intent' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' ' + Hx('SayInAll35n7', "in all") : ' ' + Hx('SayOf8utm', " of {}", n(s.count))) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
+      return '<th scope="col" data-sort="' + esc(c.key) + '" title="' + esc(label) + (c.kind === 'intent' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' ' + Hx('SayInAll35n7', "in all") : ' ' + Hx('SayOf8utm', " of {}", n(s.count))) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
     };
     const td = (c, col) => {
       if (c === undefined) return '<td></td>';
@@ -41,7 +44,9 @@
     if (full) { sheet.full = !sheet.full; full.setAttribute('aria-pressed', String(sheet.full)); full.textContent = sheet.full ? Tx('SayShortenAnswers', "Shorten answers") : Tx('SayShowWholeAnswers', "Show whole answers"); }
     else if (sheet.by === th.dataset.sort) { if (sheet.down) { sheet.by = ''; sheet.down = false; } else sheet.down = true; }         // up, then down, then back to the order of arrival
     else { sheet.by = th.dataset.sort; sheet.down = false; }
-    const box = $('sheetbox'), x = box.scrollLeft; box.outerHTML = sheetTable(sheet.data); $('sheetbox').scrollLeft = x;
+    const box = $('sheetbox');
+    if (!box) return;
+    const x = box.scrollLeft; box.outerHTML = sheetTable(sheet.data); $('sheetbox').scrollLeft = x;
   });
 
   views.sheet = async tag => {
