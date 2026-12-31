@@ -9,8 +9,9 @@
                  confirm it in the window that shows what goes and what stays. Nobody can say no to it, and where nobody confirms it, it is given a day by itself, so late that it is
                  done DaysErasingMayTake after the asking
      given a day by that yes, or as whoever may do it erases somebody who wrote to us. It is one link, from @ToBeErased to them, whose value is the day, DaysUntilErased
-                 ahead, and the spaces that lose something by it. Where it waited long for its yes the day is sooner: it is done DaysErasingMayTake after it was asked for,
-                 at the latest. Until the day, asked for or given, it is taken back with one press: what they asked for themselves by them alone, since anybody else would refuse it by that. Their email address is told at once, of both, so whoever sits down at
+                 ahead, and one from @LostByErasing for each space that loses something by it, which its value names. Where it waited long for its yes the day is sooner: it is
+                 done DaysErasingMayTake after it was asked for, at the latest. Until the day, asked for or given, it is taken back with one press: what they asked for themselves by them alone,
+                 since anybody else would refuse it by that. Their email address is told at once, of both, so whoever sits down at
                  somebody else's computer erases nobody unseen
      told        whoever runs such a space, by email (what this sets off, apps/7931624.js) and in Messages (3541686.actions.js): they have until that day to keep what the
                  space still needs. Of it being taken back too
@@ -30,10 +31,10 @@ const born = require('../born'), pub = require('../publish'), spaces = require('
 const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs, mayAll } = require('../rights'), { SHAPE } = require('./7688806');
 const { ENTITY, INTENT, REMOVAL, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUDIO } = require('../ids'), { sorted } = require('./5840354.share');
 
-const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['AsksToBeErased', 'ToBeErased', 'ErasingRemindedOn', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
+const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['AsksToBeErased', 'ToBeErased', 'ErasingRemindedOn', 'LostByErasing', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
 const MAY = require('../numbers')({ wait: 'DaysUntilErased', most: 'DaysErasingMayTake', copies: 'DaysACopyIsKept', asks: 'TimesErasingIsAskedADay' });
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`, NODE = a => `num_nonnulls(${a}.entity_in, ${a}.entity_out, ${a}.intent_in, ${a}.intent_out) = 1`, LIVE = a => `EXISTS (SELECT 1 FROM mench.active_links ll WHERE ll.id = ${a}.id)`;
-const ids$ = rows => rows.map(r => N(r.id)), losers = value => [...String(value || '').matchAll(/ @(\d+)/g)].map(m => N(m[1]));      // the spaces a request names after its day
+const ids$ = rows => rows.map(r => N(r.id));
 
 /* pool, q        the database.  home     the id of the home site.  sites()  every site.  session  apps/4269.session.js
    admins         who administers the site.  powered(id)  was it given a key action, or is it one?  holds(id)  does the site itself read this entity?
@@ -92,7 +93,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     }
     // what ties them to another entity, by who it is of or by the second entity it names (@SaysOfTwo)
     const two = at.saysoftwo ? (await entities.under(q, at.saysoftwo)).map(e => e.id) : [];
-    const share = await shares(ids, at.vaultentry), gone = [...going], ties = await mench.interactions(q, { entity_in: mench.SOME, entity_out: mench.SOME, alone: true, entity_type: { not: stay }, id: { not: share.stay }, if: `(c.entity_in = ANY(:ids::bigint[]) OR c.entity_out = ANY(:ids::bigint[]) OR (c.num = ANY(:ids::bigint[]) AND c.entity_type = ${INCLUDE} AND c.entity_in = ANY(:two::bigint[]))) AND (c.value IS NOT NULL OR ${LIVE('c')}) AND c.entity_in <> ALL(:x::bigint[])`, given: { ids, two, x: [at.signedouteverywhere || 0] } }, 'c.id, c.entity_in', 'c.id'), last = [EMAIL, PHONE, at.tobeerased || 0, at.askstobeerased || 0];
+    const share = await shares(ids, at.vaultentry), gone = [...going], ties = await mench.interactions(q, { entity_in: mench.SOME, entity_out: mench.SOME, alone: true, entity_type: { not: stay }, id: { not: share.stay }, if: `(c.entity_in = ANY(:ids::bigint[]) OR c.entity_out = ANY(:ids::bigint[]) OR (c.num = ANY(:ids::bigint[]) AND c.entity_type = ${INCLUDE} AND c.entity_in = ANY(:two::bigint[]))) AND (c.value IS NOT NULL OR ${LIVE('c')}) AND c.entity_in <> ALL(:x::bigint[])`, given: { ids, two, x: [at.signedouteverywhere || 0] } }, 'c.id, c.entity_in', 'c.id'), last = [EMAIL, PHONE, at.tobeerased || 0, at.askstobeerased || 0, at.lostbyerasing || 0];
     const events = ids$(await q(`SELECT c.id FROM mench.interactions c WHERE c.entity_creator = ANY($1::bigint[]) AND (c.entity_in = ANY($1::bigint[]) OR c.entity_out = ANY($1::bigint[])) AND num_nonnulls(c.intent_in, c.intent_out) > 0 AND c.entity_type <> ALL($3::bigint[]) AND c.entity_type <> ALL($2::bigint[])
       AND (c.value IS NOT NULL OR ${LIVE('c')}) AND NOT ${KEPT('coalesce(c.intent_in, c.intent_out)')} ORDER BY c.id`, [ids, stay, says]));
     // what they made, and the pictures an AI model made for them: gone unless somebody else has linked to it, or an intent that stays shows it
@@ -199,7 +200,8 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     const id = N(u.id), at = await born.idsOf(q, NAMES), day = await dayOf(await ahead(await waiting(id))), list = await losses(x);
     await write(async run => {
       await first(run); const w = await waiting(id, run);
-      await mench.write(run, site.id, by.id, INCLUDE, { entity_in: at.tobeerased, entity_out: id, value: [day, ...list.map(s => '@' + s.id)].join(' '), replaces: w && w.link }); await over(run, site, by, id);      // (it takes the place of what was asked for)
+      await mench.write(run, site.id, by.id, INCLUDE, { entity_in: at.tobeerased, entity_out: id, value: day, replaces: w && w.link }); await over(run, site, by, id);      // (it takes the place of what was asked for)
+      if (at.lostbyerasing) for (const s of list) await mench.write(run, site.id, by.id, INCLUDE, { entity_in: at.lostbyerasing, entity_out: id, value: '@' + s.id });      // (as its value, which nobody else reads and which is blanked with them on the day: a number is neither)
     });
     moved(); log('[erase] member ' + by.id + ' said that ' + (N(by.id) === id ? 'they' : 'entity ' + id) + ' be erased on ' + day);
     await say(id, { site, subject: Sx('SayYouWillBeErasedFromOn8pef', "You will be erased from {} on {}", site.name, day), text: [Sx('SayMenchWasAskedToEraseYouItWillBeDoneOnWhoYouA3cxa', "{Mench} was asked to erase you. It will be done on {}: who you are here, what you wrote and the files you sent are blanked, and cannot be brought back.", day), TAKE_BACK(site, u), NOT_YOU()].join('\n\n') });
@@ -210,10 +212,10 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
   async function back(site, me, body) {
     const { u, own } = await subject(me, body.entity), id = N(u.id), at = await born.idsOf(q, NAMES), day = own ? null : await standing(id);
     if (!own && ((day && day.asked) || await waiting(id))) throw new pub.Refuse(Sx('SayAskedForThisThemselvesSoOnlyTheyCanTakeItBac1yun', "@{} asked for this themselves, so only they can take it back", u.handle));
-    const had = await write(async run => { const rows = await mench.links(run, { entity_in: [at.tobeerased, at.askstobeerased].filter(Boolean), entity_out: id, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.value'); for (const l of rows) await mench.takeBack(run, site.id, me.id, l.id); if (rows.length) await over(run, site, me, id); return rows; });
+    const had = await write(async run => { const rows = await mench.links(run, { entity_in: [at.tobeerased, at.askstobeerased, at.lostbyerasing].filter(Boolean), entity_out: id, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.value', 'l.id'); for (const l of rows) await mench.takeBack(run, site.id, me.id, l.id); if (rows.length) await over(run, site, me, id); return rows; });
     if (!had.length) throw new Say(Sx('SayNobodyAskedForThatOrItIsDone8dqu', "Nobody asked for that, or it is done"));
     moved(); log('[erase] member ' + me.id + ' took it back that entity ' + id + ' be erased');
-    const p = await spaces.now(), list = [...new Set(had.flatMap(l => losers(l.value)))].filter(s => p.byId.has(s)).map(s => ({ id: s, handle: p.byId.get(s).handle }));
+    const p = await spaces.now(), list = [...new Set(had.filter(l => N(l.entity_in) === at.lostbyerasing).map(l => N(String(l.value).slice(1))))].filter(s => p.byId.has(s)).map(s => ({ id: s, handle: p.byId.get(s).handle }));
     if (had.some(l => N(l.entity_in) === at.tobeerased)) await after('WhenErasingIsTakenBack', { erasing: { site, u, list, but: [id, N(me.id)] } });      // (before a yes nobody who runs a space was told)
     return { ok: true };
   }
@@ -309,4 +311,3 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
   }
   return { preview, ask, back, due, plan, isPerson, emailRunners, emailWhoMay };
 };
-module.exports.losers = losers;

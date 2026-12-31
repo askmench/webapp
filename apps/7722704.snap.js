@@ -16,7 +16,7 @@
      Kelowna goes first, on 1 June 2026. It was the only city to ask.      the idea, clear without the page
      @Fact                                                                its kind, as an AI's answer says it (apps/7880038.js). What somebody only holds to be so has none
      @Kelowna                                                             what it is about, a line for each
-     @SaidBy Ministry of Housing                                          who says it
+     @MinistryOfHousing @SaidBy                                           who says it, with what they are behind that. Somebody who is no entity stays words: @SaidBy Ana Diaz, housing minister
      @TownsLeaveTheRentalRulesSooner                                      the page it is from, an entity (apps/7722709.js)
 
    Nothing is there twice. A page is known by its address, a thing by its name (apps/7880057.js), an idea by what it says: one of the member's own that says
@@ -31,6 +31,7 @@ const mench = require('../interactions');
 const crypto = require('crypto'), often = require('../often'), together = require('../together'), standard = require('./7880038'), { canonical } = require('./7722709');
 const { plain } = require('./5710276'), { same: key } = require('./7880057'), { inert, oneLine, whole } = require('./7663199');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const SAID = require('../named')({ by: 'SaidBy' });            // what the link to who says an idea says
 const skill = require('../skills').reads({ FindTheIdeasOfAPage: { needs: 'words', may: 'title, website, writer, day, most ideas, most names, kinds, kinds of entity, there', holds: ['"ideas"', '"t"', '"k"', '"by"', '"a"', '"q"', '"same"', '"names"', '"n"', '"w"'], both: true } });
 
 const { MENTION, INCLUDE, INTENT, REMOVAL } = require('../ids'), N = Number;
@@ -63,16 +64,21 @@ function answerOf(raw, { kinds = [], of = [], there = 0, text = '' } = {}) {
   for (const x of list(j.ideas)) {
     const t = oneLine(x.t, MOST.idea), q = oneLine(x.q, 200); if (t.length < 8 || had.has(t.toLowerCase()) || ideas.length >= MOST.found) continue; had.add(t.toLowerCase());
     const about = [...new Set((Array.isArray(x.a) ? x.a : []).map(n => at[N(n) - 1]).filter(n => n >= 0))], same = N(x.same);
-    names.forEach((o, i) => { if (!about.includes(i) && flat(t).includes(flat(o.name))) about.push(i); });
+    names.forEach((o, i) => { if (!o.says && !about.includes(i) && flat(t).includes(flat(o.name))) about.push(i); });
     ideas.push({ t, kind: standard.kindOf(x.k, kinds), by: oneLine(x.by, MOST.by), about, q: q && words.includes(flat(q).slice(0, 60)) ? q : '', same: Number.isInteger(same) && same > 0 && same <= there ? same : 0 });
+    // who says it is a name of the page too, after those the ideas are about: its reader sees whether they are on Mench, and may make them an entity. A name of its own begins with a capital, a number or a letter that has neither, and neither holds another of them nor is in one (Premier Eby beside Eby)
+    const { name } = speaker(x.by); if (name.length > 1 && names.length < MOST.names && /^[\p{Lu}\p{Lo}\p{N}]/u.test(name) && !names.some(o => key(name).includes(key(o.name)) || key(o.name).includes(key(name)))) names.push({ name: plain(name, MOST.name), kind: null, is: plain(speaker(x.by).is, MOST.is), says: true });
   }
   return { ideas, names };
 }
+// Who says an idea, as a page has it: a name, and what they are behind its first comma (Ana Diaz, housing minister) or in one small word before it (mayor Ana Diaz). A shorter one says nothing (the Ministry of Housing)
+const speaker = by => { const whole = oneLine(by, MOST.by), [said, ...is] = whole.split(/,\s+/), [before = ''] = /^\p{Ll}+\s+(?=\p{Lu})/u.exec(said) || []; return { whole, name: said.slice(before.length), is: [before.trim(), ...is].filter((w, i) => i || w.length > 3).join(', ') }; };
 // An idea as its member's intent. `limits`: the lines that say who reads it; `from`: the lines that say which page it is from
 // who reads an intent, as its lines say it
 const limitsIn = words => String(words || '').split('\n').map(l => l.trim()).filter(l => /^[:;.,][@#]\d+$/.test(l)).sort().join(' ');
-const intentOf = ({ t, limits = [], kind = 0, about = [], said = 0, by = '', from = [], answers = 0 }) => [inert(oneLine(t, MOST.idea)).replace(/^[\s`~]+/, '') || '-', ...limits, ...(kind ? ['@' + N(kind)] : []), ...about.map(id => '@' + N(id)),
-  ...(said && by ? ['@' + N(said) + ' ' + inert(oneLine(by, MOST.by))] : []), ...from, ...(answers ? ['+#' + N(answers)] : [])].join('\n');
+// `by`: who says it, as words. `who`: their number, where they are an entity: the line is theirs then, what it says of them is that they say it, and `by` is no more than what they are
+const intentOf = ({ t, limits = [], kind = 0, about = [], who = 0, by = '', from = [], answers = 0 }) => [inert(oneLine(t, MOST.idea)).replace(/^[\s`~]+/, '') || '-', ...limits, ...(kind ? ['@' + N(kind)] : []), ...about.filter(id => N(id) !== N(who)).map(id => '@' + N(id)),
+  ...(who || by ? [[...(who ? ['@' + N(who)] : []), SAID.say('by', inert(oneLine(by, MOST.by)))].join(' ')] : []), ...from, ...(answers ? ['+#' + N(answers)] : [])].join('\n');
 
 /* q, pool, pub; webPages, things, spaces: apps/7722709.js, apps/7880057.js and spaces.js; bodies(rows, me): the words of intents as this member may read them; ai: { smallest, aside, say(model) };
    manage: { removeIntent, removeEntity }; may: { make(me), once(me) }, who makes an entity and how many an hour; fresh(me): is this account new; keeps: { of(me), keep(site, me, what, value) }; sign(text): what only this site can have written;
@@ -135,7 +141,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
       reshape: raw => { got = answerOf(raw, { kinds, of, there: there.length, text }); return got.ideas.map((x, i) => (i + 1) + '. ' + x.t + (x.by ? ' (' + x.by + ')' : '')).join('\n') || (standard.read(raw) ? Sx('SayItSaysNothingWorthKeeping8qpc', "It says nothing worth keeping.") : ''); } });
     const names = await known(me, got.names), near$ = closest(got.ideas.map(x => x.t), about);
     log('member ' + me.id + ' had a page read by ' + who.name + ': ' + got.ideas.length + ' ideas about ' + names.length + ' names');
-    return { ok: true, by: { handle: made.by.handle, name: who.name }, cost: made.cost, intent: made.hashtag, names: got.names.map((x, i) => ({ ...names[i], kind: x.kind ? x.kind.name : '', hand: (x.kind && x.kind.hand) || undefined, is: x.is })),
+    return { ok: true, by: { handle: made.by.handle, name: who.name }, cost: made.cost, intent: made.hashtag, names: got.names.map((x, i) => ({ ...names[i], kind: x.kind ? x.kind.name : '', hand: (x.kind && x.kind.hand) || x.says || undefined, is: x.is })),
       ideas: got.ideas.map((x, i) => ({ t: x.t, kind: x.kind ? { handle: x.kind.handle, name: x.kind.name } : null, by: x.by, about: x.about, q: x.q, same: x.same ? { ...says(there[x.same - 1]), sure: true } : near$[i] })) };
   }
 
@@ -156,7 +162,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     if (!ideas.length && !(gone.length && seen) && (closed || !open)) throw new Say(Sx('SayKeepAnIdeaFirst', "Keep an idea first"));
     if (names.some(x => x.make) && !(await may.make(me))) throw new Say(Sx('SayNewEntitiesAreMadeByAdministratorsHereChoose0fcr', "New {entities} are made by {administrators} here. Choose one that is on {Mench} already"));
     if (!((await fresh(me)) ? putsNew : puts)(me.id)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later"));
-    const [said] = await ids('SaidBy'), used = await things.pick(names.map(x => ({ name: x.name, kind: x.kind })), { me, people: 'any' }), once = async () => { if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later")); };
+    const used = await things.pick(names.map(x => ({ name: x.name, kind: x.kind })), { me, people: 'any' }), once = async () => { if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later")); };
     // one that says what one of their own says is that one, also where that was written after their browser asked: two pages of a website say the same more often than not
     const lone = ideas.filter(x => !x.same && !x.other), own$ = lone.length ? closest(lone.map(x => x.t), (await around(me, used.filter(Boolean).map(u => u.id), { own: MOST.own })).filter(x => x.mine)) : []; lone.forEach((x, i) => { if (own$[i] && own$[i].sure) x.same = own$[i].hashtag.toLowerCase(); });
     const same = ideas.map(x => x.same).filter(Boolean), twins = new Map((same.length ? await mench.intents(q, { named: same }, 'id, hashtag, body, entity_creator AS creator, version') : []).map(r => [String(r.hashtag).toLowerCase(), r])), mayRead = await bodies([...twins.values()], me);
@@ -179,6 +185,8 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
         if (!x.make) { placed.push(0); continue; }
         await once(); const [n] = await things.settle(run, site, { by: me.id, me, names: [x], hand: true, people: 'any' }); placed.push(n ? n.id : 0); if (n && n.made) { rec.entities.push(n.id); made++; }
       }
+      // who says an idea, by their number: one of those names, or the website itself. Whom its member left out stays words
+      const by$ = x => { const s = speaker(x.by), at = w => { const i = names.findIndex(n => key(n.name) === key(w)); return i >= 0 ? placed[i] : home && key(home.name) === key(w) ? home.id : 0; }, whole = x.by && at(s.whole), who = whole || (x.by && at(s.name)) || 0; return { who, by: whole ? '' : who ? s.is : x.by }; };
       told = own && { page: own.id, names: placed.filter(id => id && (!home || id !== home.id)), day };
       const writer = oneLine(b.writer, MOST.name), byLine = writer ? names.findIndex(x => key(x.name) === key(writer)) : -1;      // an article stands under who wrote it too, once they are an entity
       if (own && open && byLine >= 0 && placed[byLine] && !(await mench.links(run, { entity_in: placed[byLine], entity_out: own.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length) rec.links.push(await add(INCLUDE, { from: placed[byLine], to: own.id }));
@@ -191,10 +199,10 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
           const now = [words.replace(/\s+$/, ''), ...from].join('\n'); await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: now, edit: N(twin.id) }); rec.edits.push([N(twin.id), N(twin.version), await versionOf(run, twin.id)]); continue;
         }
         if (words && !theirs) {                               // any other that is open is answered: this page says it too, for whoever may read this one
-          const r = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: intentOf({ t: x.t, limits, kind: x.kind && x.kind.id, about, said, by: x.by, from, answers: N(twin.id) }) });
+          const r = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: intentOf({ t: x.t, limits, kind: x.kind && x.kind.id, about, ...by$(x), from, answers: N(twin.id) }) });
           if (limits.length && !r.limited) throw new Error('An idea of a page was not limited to its readers'); rec.intents.push(N(r.id)); joined.push(twin.hashtag); at$.push(r.hashtag); continue;
         }
-        const r = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: intentOf({ t: x.t, limits, kind: x.kind && x.kind.id, about, said, by: x.by, from }) });
+        const r = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: intentOf({ t: x.t, limits, kind: x.kind && x.kind.id, about, ...by$(x), from }) });
         if (limits.length && !r.limited) throw new Error('An idea of a page was not limited to its readers');      // never written in the open by mistake: the whole change is taken back
         rec.intents.push(N(r.id)); fresh.push(r.hashtag); at$.push(r.hashtag);
       }

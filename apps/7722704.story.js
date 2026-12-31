@@ -19,6 +19,7 @@
 const mench = require('../interactions');
 const together = require('../together'), standard = require('./7880038'), { LEADS } = require('../listorder'), { inert, oneLine } = require('./7663199');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const SAID = require('../named')({ by: 'SaidBy' });            // what the link to who says an idea says (7722704.snap.js)
 
 const { MENTION, INCLUDE, NEXT, REPLY } = require('../ids'), N = Number, BORN = 'ArticlesSideBySide';
 const MOST = require('../numbers')({ ideas: 'IdeasOfAStory', days: 'DaysBetweenArticlesOfAStory', names: 'NamesTwoArticlesShare', share: ['PercentOfNamesTwoArticlesShare', 0.01], title: 'CharactersInTheTitleOfAKeptPage' });
@@ -48,14 +49,16 @@ module.exports = ({ q, pool, pub, ids, bodies, readersOf, versionOf, sealed, mov
 
   /* ---------- the table under a story ---------- */
   const mark = async () => (await ids(BORN))[0];
-  // { mark: what the entity Story is referenced by today, articles, outlets: [{ handle, name, cover, articles: [{ handle, title, day }] }], rows: [{ hashtag, title, kind, by, at: [places in outlets] }] }
+  // { mark: what the entity Story is referenced by today, articles, outlets: [{ handle, name, cover, articles: [{ handle, title, day }] }], rows: [{ hashtag, title, kind, by, who, at: [places in outlets] }] }
+  // `by`: who says it, as words; `who`: { handle, name } where they are an entity, and `by` is then what they are
   async function of(me, id) {
-    const [said, story] = await ids('SaidBy', BORN), [m] = await mench.entities(q, { id: story }, 'handle');
+    const story = await mark(), [m] = await mench.entities(q, { id: story }, 'handle'), whoOf = words => String(words).split('\n').map(l => /^@(\d+) (@\d+(?: .*)?)$/.exec(l.trim())).find(x => x && SAID.of(x[2]) === 'by');
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out AND p.body IS NOT NULL WHERE l.intent_in = $1 AND l.entity_type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY ${LEADS('l')} LIMIT $2`, [id, MOST.ideas]);
-    const open = await bodies(rows, me), read = rows.map(p => ({ p, words: open.get(String(p.id)) ?? open.get(N(p.id)) })).filter(x => x.words), [{ says, pages }, kinds, names] = await Promise.all([articles(read.map(x => N(x.p.id)), me), standard.kindsOf(q), pub.lookup(q, read.map(x => first(x.words)), [])]);
+    const open = await bodies(rows, me), read = rows.map(p => ({ p, words: open.get(String(p.id)) ?? open.get(N(p.id)) })).filter(x => x.words), speak = [...new Set(read.map(x => whoOf(x.words)).filter(Boolean).map(x => N(x[1])))], [{ says, pages }, kinds, names, who] = await Promise.all([articles(read.map(x => N(x.p.id)), me), standard.kindsOf(q), pub.lookup(q, read.map(x => first(x.words)), []),
+      speak.length ? mench.entities(q, { id: speak }, `id, handle, coalesce(nullif(name, ''), handle) AS name`).then(rows => new Map(rows.map(u => [N(u.id), { handle: u.handle, name: u.name }]))) : new Map()]);
     const outlets = new Map(); for (const p of pages.values()) { if (!outlets.has(p.site.key)) outlets.set(p.site.key, { ...p.site, articles: [], n: 0 }); outlets.get(p.site.key).articles.push({ handle: p.handle, title: p.title, day: p.day }); }
-    const lines = read.map(({ p, words }) => { const has = new Set([...says.get(N(p.id))].map(x => pages.get(x).site.key)), at = String(words).split('\n').map(l => l.trim()), k = kinds.find(x => at.includes('@' + x.id)), by = said && at.find(l => l.startsWith('@' + said + ' ')); for (const s of has) outlets.get(s).n++;
-      return { hashtag: p.hashtag, title: pub.named(first(words), names).trim(), kind: k ? k.name : '', by: by ? by.slice(String(said).length + 2).trim() : '', has }; });
+    const lines = read.map(({ p, words }) => { const has = new Set([...says.get(N(p.id))].map(x => pages.get(x).site.key)), at = String(words).split('\n').map(l => l.trim()), k = kinds.find(x => at.includes('@' + x.id)), by = whoOf(words), said = by ? by[2] : at.find(l => SAID.of(l) === 'by'); for (const s of has) outlets.get(s).n++;
+      return { hashtag: p.hashtag, title: pub.named(first(words), names).trim(), kind: k ? k.name : '', by: SAID.rest(said), who: by && who.get(N(by[1])), has }; });
     const cols = [...outlets.values()].sort((a, b) => b.n - a.n);      // who says most of it first
     return { mark: m ? m.handle : '', articles: pages.size, outlets: cols.map(({ key, n, ...s }) => s), rows: lines.map(({ has, ...r }) => ({ ...r, at: cols.map((s, i) => (has.has(s.key) ? i : -1)).filter(i => i >= 0) })).sort((a, b) => b.at.length - a.at.length) };
   }
@@ -75,7 +78,7 @@ module.exports = ({ q, pool, pub, ids, bodies, readersOf, versionOf, sealed, mov
         JOIN mench.active_links m ON m.intent_in = n.intent_in AND m.entity_type = ${MENTION} AND m.entity_in IS NOT NULL AND m.entity_in <> $2 JOIN mench.active_entities u ON u.id = m.entity_in AND u.bio ${INSIDE}
         JOIN mench.active_links h ON h.entity_out = m.entity_in AND h.entity_type = ${INCLUDE} AND h.intent_in IS NULL AND h.intent_out IS NULL AND h.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND abs(h.value::date - $3::date) <= $4
        GROUP BY 1 HAVING count(DISTINCT n.name) >= $5 ORDER BY count(DISTINCT n.name) DESC LIMIT 12`, [own, page, day, MOST.days, MOST.names])).map(r => N(r.page)); if (!near.length) return null;
-    const theirs = await ideasOf(near, me), skip = new Set([list, ...(await standard.kindsOf(q)).map(k => N(k.id))]), of$ = theirs.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: theirs.map(x => x.id), entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = '' AND coalesce(u.bio, '') !${INSIDE}` }, 'DISTINCT l.intent_in AS idea, l.entity_in AS name') : [];
+    const theirs = await ideasOf(near, me), skip = new Set([list, ...(await standard.kindsOf(q)).map(k => N(k.id))]), of$ = theirs.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: theirs.map(x => x.id), entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `(coalesce(l.value, '') = '' OR ${SAID.at('l.value', 'by')}) AND coalesce(u.bio, '') !${INSIDE}` }, 'DISTINCT l.intent_in AS idea, l.entity_in AS name') : [];
     const about = new Map(); for (const x of theirs) for (const n of of$) if (N(n.idea) === x.id && !skip.has(N(n.name))) about.set(x.page, [...new Set([...(about.get(x.page) || []), N(n.name)])]);
     const with$ = near.filter(p => about.has(p) && alike(own, about.get(p)) >= MOST.share).slice(0, 6); if (!with$.length) return null;
     const { pages } = await articles([...new Set(theirs.filter(x => with$.includes(x.page)).map(x => x.id))], me), told = [...new Set(theirs.filter(x => with$.includes(x.page)).map(x => x.answers || x.id))];

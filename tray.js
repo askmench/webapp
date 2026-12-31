@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what a space loses when somebody is erased, a link for each (apps/7663199.erase.js)
+    { handle: 'LostByErasing', name: 'Lost by Erasing', cover: 'far fa-user-minus', under: [['PrivateValues']], bio: 'Whoever is to be erased, once for each {space} that loses something they wrote or shared there. Whoever runs that {space} is told before the day.' },
     // (apps/3897375.free.js)
     { handle: 'TextsAboutFreeTasksADay', name: 'Texts About Free {Tasks} a Day', cover: 'far fa-comment-sms', under: [['HospitalityLimits', 85, '4']], bio: 'How many texts a day one {member} gets at the most that {a task} is free: somebody left it, or it starts soon and nobody took it. None goes out at night.' },
     // Alerts (apps/11267321.js): what one can be about, how it arrives, what a question is answered with, and the numbers it goes by
@@ -143,6 +145,8 @@ module.exports = {
     { handle: 'TasksOfAPieceOfWork', name: '{Tasks} of a Piece of Work', cover: 'far fa-diagram-project', under: [['ActionLimits', 29, '20']], bio: 'How many {tasks} {an agent} splits one piece of work into at the most.' },
   ],
   /** @type {any[][]} */ links: [
+    // who says an idea taken from a page is a link to them that says this (apps/7722704.snap.js)
+    ['WhatLinksSay', 'SaidBy'],
     // Alerts, an app by itself
     ['apps', 'Alerts'], ['AppsProperties', 'Alerts'], ['RequireMemberApps', 'Alerts'], ['AppsWithoutANumber', 'Alerts'], ['AppsThatKeepThemselvesCurrent', 'Alerts'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
@@ -170,6 +174,13 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // what the privacy policy says, as the owner read it
+    { intent: 'PrivacyWhatWeKeep', was: '- What a service you connect brings in: for a booking system, its listings, reservations, guests and messages. Whoever connected it decides who sees them.', now: '- What a service you connect brings in, such as the {listings}, {reservations}, {guests} and messages of a booking system, the emails of a mailbox, the events of a calendar, the documents of a folder or the payments of an account. Whoever connected it decides who sees them.' },
+    { intent: 'PrivacyWhatWeKeep', was: '- Keys to services you connect: shown to nobody.', now: '- Keys to services you connect: locked, and shown to nobody.' },
+    { intent: 'PrivacyKeepingItSafe', was: 'Passwords are locked with AES-256.', now: 'Passwords, and the keys to services you connect, are locked with AES-256.' },
+    { intent: 'PrivacyOfSnapAndSave', was: 'Nothing is published until you publish it.', now: "Nothing is published until you publish it.\n- Save to my leads opens the window of a new lead, filled in with the page's title and address and what you selected, or the page's own description. Nothing of it reaches us until you press Add." },
+    // who says an idea taken from a page is a link to them
+    { handle: 'SaidBy', was: 'Their name is the rest of the line.', now: 'The line is theirs where they are {an entity}, with what they are after this, and their page shows all they said. Anybody else is named after it in words.' },
     // how much an agent elsewhere is told (apps/5707369.a2aout.js)
     { intent: 'AskAnAgentThatLivesElsewhere', was: 'It is sent the words of your intent and nothing around them.', now: 'It is sent the words of your {intent}, and of what the {intent} names only as much as you choose on its {connection}.' },
     // whoever keeps a phone number is texted too (apps/3897375.free.js)

@@ -35,7 +35,7 @@ const born = require('../born'), given = require('../given'), spaces = require('
 const anew = () => `EXISTS (SELECT 1 FROM mench.interactions o WHERE o.id = c.replaces AND o.entity_in = c.entity_in AND o.entity_out = c.entity_out AND ${ROLE.same('c.value', 'o.value')})`;
 const { SAID } = require('./3895805.tally');      // (the line of an answer that says whose key paid for it names somebody, and tells them nothing: what somebody else asked with it they see where they lent it)
 const harness = require('./5705434'), { saysFor, wasPut, putOn, firstId } = require('../listed');      // an intent on a list: a task on that of its state
-const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../listorder'), { losers } = require('./7663199.erase');
+const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../listorder');
 const N = Number, ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;      // a reference of an intent to an entity; a link between two entities
 const SHOWS = require('../numbers')({ words: 'CharactersShownOfAnAction', loop: 'CharactersShownOfALoopRun' });
@@ -46,11 +46,11 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
   // the references that put somebody on an intent, and the ones among them that give a task (given.js)
   const MARKS = () => [MENTION, ...limits.of({ by: 'entity', out: false }), ...given.TYPES()], GIVES = given.WORKS;      // (GIVES('l'): the link gives a task; GIVES('c', 'entity_type') of an interaction)
   const known = () => made('what Messages reads of what was done', async () => {
-    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'MessagesViews', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'ToldNobodyHasIt', 'Loops', 'ArchivedTasks', 'ActionIntentChanged']);
+    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'MessagesViews', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'LostByErasing', 'PMSChanges', 'ToldNobodyHasIt', 'Loops', 'ArchivedTasks', 'ActionIntentChanged']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
     const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.interactions(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
     return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint, at.pmsactions, at.messagesviews].map(N).filter(Boolean), kept: await under(at.aifeatures),
-      since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, asksErased: N(at.askstobeerased) || 0, changes: N(at.pmschanges) || 0, told: N(at.toldnobodyhasit) || 0, loops: N(at.loops) || 0, archive: N(at.archivedtasks) || 0, heard: N(at.actionintentchanged) || 0 };
+      since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, asksErased: N(at.askstobeerased) || 0, lost: N(at.lostbyerasing) || 0, changes: N(at.pmschanges) || 0, told: N(at.toldnobodyhasit) || 0, loops: N(at.loops) || 0, archive: N(at.archivedtasks) || 0, heard: N(at.actionintentchanged) || 0 };
   });
   /** Which kinds count as new, and which are only shown, as Mench lists them today */
   const levels = async () => { const of = async h => new Set((((await menu(h)) || {}).kids || []).map(x => x.key).filter(Boolean)); return { counts: await of('ActionsThatCount'), shows: await of('ActionsOnlyShown') }; };
@@ -79,7 +79,9 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
       if (k.archive) out.push(ask('shelved', { whom: 'p.entity_creator', intent: 'p.id' }, of, to('p.entity_creator'), `c.entity_type = ${LISTED} AND c.entity_out = ${k.archive} AND c.intent_out = c.intent_in`, by));
     }
     if (run.length || (mine && named)) out.push(ask('asks', { by: 'c.entity_out', whom: 'c.entity_in', about: 'c.entity_in' }, 'mench.interactions c', mine ? 'c.entity_in = ANY($3::bigint[])' : `c.entity_in = ANY(${ids$(run)})`, `c.entity_type = ${INCLUDE} AND ${BARE('c')} AND ${ROLE.is('c.value', 'join')} AND c.entity_creator = c.entity_out AND NOT ${anew()}`, did('c.entity_out')));
-    if (run.length && k.erased) out.push(ask('erase', { line: 'c.entity_out', by: 'c.entity_out', whom: '$1::bigint', val: 'c.value' }, 'mench.interactions c', `c.entity_in = ${k.erased} AND c.entity_type = ${INCLUDE} AND ${BARE('c')} AND c.value ~ '@(${run.map(N).join('|')})( |$)'`, did('c.entity_out')));      // (the request names, after its day, the spaces that lose something)
+    // (the spaces that lose something were written with the request, a link for each. What is read here says them behind its day)
+    const loses = `mench.interactions s WHERE s.entity_in = ${k.lost} AND s.entity_out = c.entity_out AND s.entity_type = ${INCLUDE} AND ${BARE('s')} AND s.id > c.id AND ${same('s', 'c')}`;
+    if (run.length && k.erased && k.lost) out.push(ask('erase', { line: 'c.entity_out', by: 'c.entity_out', whom: '$1::bigint', val: `c.value || (SELECT string_agg(' ' || s.value, '' ORDER BY s.id) FROM ${loses})` }, 'mench.interactions c', `c.entity_in = ${k.erased} AND c.entity_type = ${INCLUDE} AND ${BARE('c')} AND EXISTS (SELECT 1 FROM ${loses} AND s.value = ANY('{${run.map(id => '@' + N(id)).join(',')}}'::text[]))`, did('c.entity_out')));
     if (erases && k.asksErased) out.push(ask('erasing', { line: 'c.entity_out', by: 'c.entity_out', whom: '$1::bigint', val: 'c.value' }, 'mench.interactions c', `c.entity_in = ${k.asksErased} AND c.entity_type = ${INCLUDE} AND ${BARE('c')}`, did('c.entity_out')));
     // (the task that asks which of two values stands is on the list of changes for the thing, the connection it goes through its number: apps/3900164.changes.js)
     if (k.changes && !mine && !named) out.push(ask('sides', { line: 'c.num', by: 'c.num', whom: '$1::bigint', intent: 'c.intent_in' }, 'mench.interactions c', `c.entity_type = ${LISTED} AND c.entity_out = ${k.changes} AND c.entity_in IS NOT NULL AND c.intent_in IS NOT NULL AND c.num IS NOT NULL AND c.entity_creator = $1 AND $3::bigint[] IS NULL`));
@@ -210,7 +212,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
       if (r.kind === 'asks') x.open = !!t && t.asking.includes(r.by) && !x.mine || undefined;
       if (r.kind === 'like' && !liked.has(pair(r.by, r.about))) x.gone = true;
       if (r.kind === 'follow' && !followed.has(pair(r.whom, r.by))) x.gone = true;
-      if (r.kind === 'erase') { Object.assign(x, { day: String(r.said || '').slice(0, 10), spaces: losers(r.said).filter(id => of.has(id) && how.runs.has(id) && (!how.boss || how.in.has(id))).map(id => '@' + of.get(id).handle) }); if (!requests.has(r.id)) x.gone = true; }
+      if (r.kind === 'erase') { Object.assign(x, { day: String(r.said || '').slice(0, 10), spaces: [...String(r.said || '').matchAll(/ @(\d+)/g)].map(m => N(m[1])).filter(id => of.has(id) && how.runs.has(id) && (!how.boss || how.in.has(id))).map(id => '@' + of.get(id).handle) }); if (!requests.has(r.id)) x.gone = true; }
       if (r.kind === 'sides') x.open = requests.has(r.id) || undefined;
       if (r.kind === 'erasing') { x.open = requests.has(r.id) || undefined; if (!x.open) { x.said = ends.get(r.id) || undefined; if (!x.said) x.gone = true; } }
       if (r.kind === 'trouble') Object.assign(x, { why: r.said, model: r.name || '', times: r.times });
