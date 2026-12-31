@@ -2512,7 +2512,7 @@ async function domainLook(me, typed) { if (!mayLook('domain:' + me.id)) return {
 async function domainKinds() {
   return Promise.all((await domains.kinds()).map(async ({ apps, out, ...k }) => ({ ...k, menu: (await leftMenus.first(apps.map(a => a.id), out)).map(({ name, cover }) => ({ name, cover })) })));
 }
-const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), bosses, members, log: m => console.log(m) });
+const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), members, log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
