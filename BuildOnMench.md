@@ -37,7 +37,7 @@ The steps for each agent are in the replies to this intent, and on Context Serve
 
 Mench is open source under the AGPL-3.0 licence: https://github.com/askmench/webapp
 It is plain Node.js and PostgreSQL, with no framework and no build step, so it can be read from top to bottom. AGENTS.md tells a person or an AI where to begin, and every push runs all of its tests.
-Every file says the number of the entity it belongs to: `apps/43017.js` is of Guesty, and that number opens it here. The page of an app in Apps lists the files that are its own.
+Every file says the number of the entity it belongs to: `apps/43017.js` is of Guesty, and that number opens it here. The page of an app in Marketplace lists the files that are its own.
 
 #ReadTheCode @GitHub
 
@@ -62,11 +62,11 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 
 ### Make an app without code
 
-Open Apps, choose its tab Interfaces and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
+Open Marketplace and press Add on its first tab, Apps. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
 
 What its page shows is said in one intent. The button at the foot of the page opens it, and what you change there is what the page shows. You can also write all of it yourself:
 
-1. Make an entity for the app, with its name and its picture, and have an administrator place it under Apps.
+1. Make an entity for the app, with its name and its picture, and have an administrator place it under Marketplace.
 2. Write its form: an intent for each thing it asks, each leading to the next.
 3. Write an intent that references the app behind App Page, and says the rest on lines of its own.
 

@@ -65,7 +65,7 @@ Whenever something new has to be kept.
 There is no new table and no new column. A thing is an entity or an intent. What happens between them is a link: one intent leading to another, an entity named in an intent with the rest of the line as its value, a member's view of an intent, one entity following another. A setting is a field of a profile. A new kind of event is an entity that a link names, never a new type of link.
 Shervin, 10 December 2026: "The Mench tables are the only data structure you have to store stuff."
 
-#KeepEverythingInTheMenchTables @Skills @MENCH @apps
+#KeepEverythingInTheMenchTables @Skills @MENCH @Marketplace
 
 ### Add to Mench and never change or delete what it holds
 
@@ -170,7 +170,7 @@ Whenever anything is written or looked at.
 Every page of Mench is an app, and every interaction names the app it was made through. The app says where a thing was done. It is never a permission.
 Shervin, 12 December 2026: "Apps are used for everything on Mench."
 
-#StampTheAppOnEveryInteraction @Skills @MENCH @apps
+#StampTheAppOnEveryInteraction @Skills @MENCH @Marketplace
 
 ### Publish nothing in a person's name that they have not read or asked for
 
@@ -429,14 +429,14 @@ Shervin, 26 December 2026: "Apps can either take intents or entities as their in
 
 #GiveEveryAppOneKindOfAddress @Skills @MENCH @Interface @URLStructure
 
-### Pin only apps with an interface to a left menu, so every entry of it opens something
+### Pin only apps to a left menu, so every entry of it opens something
 
 Whenever an app can come into a left menu, in whatever way.
 
-An app has one function or several: a connector, an interface, a skill, a loop. An interface is something to open, so only an app that has one stands in a left menu, a member's or a site's. One without is not offered there, cannot be pinned, and is not shown where a menu still holds it. An app that opens on an intent or an entity stands there with that one.
+An app is a page or a window, something to open. A connector, a skill and a loop are not, so only an app stands in a left menu, a member's or a site's. What has no page is not offered there, cannot be pinned, and is not shown where a menu still holds it. An app that opens on an intent or an entity stands there with that one.
 Shervin, 27 December 2026: "only apps with the view function are allowed to be pinned to the left menu"
 
-#PinOnlyAppsWithAnInterface @Skills @MENCH @LeftMenu @apps
+#PinOnlyAppsToALeftMenu @Skills @MENCH @LeftMenu @Marketplace
 
 ### Keep every page in one column, so it reads as one simple list
 
@@ -491,7 +491,7 @@ Every file belongs to one entity on Mench, and says which by its number. What is
 So a file leads to its entity, and an entity to its files: its text at `/@Handle.md` lists them, and so does the page of an app. `layout.test.js` takes no file that says nobody's number, and a test case asks every fifteen minutes that both sides still hold.
 Shervin, 15 December 2026: "for me as a human, I can always know which file on the server is mapping to which app on Mench."
 
-#NameAnAppsFilesByItsNumber @Skills @MENCH @apps
+#NameAnAppsFilesByItsNumber @Skills @MENCH @Marketplace
 
 ### Add no framework, no build step and no dependency the owner did not ask for
 

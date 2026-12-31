@@ -3,7 +3,7 @@
 Everything Mench can do is an app. Here each one you open says what it shows, what you can do in it, who may, and what it keeps.
 When an app changes, its intent here is changed with it.
 
-#SeeWhatEachAppDoes @apps
+#SeeWhatEachAppDoes @Marketplace
 
 ## Write, read and find what matters
 
@@ -274,7 +274,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
-- Loops stand in Apps, under a tab of their own, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
+- Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
 - An AI model may suggest a loop. With your yes it is yours, and runs on your own keys.
 - A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
 
@@ -428,7 +428,7 @@ A chat starts with an intent of yours that names an AI model, and goes on with e
 
 ### Ask an agent, or make one of your own
 
-An agent does one kind of work for whoever asks it: it answers your guests, plans your cleanings, looks after your prices, reads your contracts. Apps lists them in groups, with what each does.
+An agent does one kind of work for whoever asks it: it answers your guests, plans your cleanings, looks after your prices, reads your contracts. Marketplace lists them in groups, with what each does.
 
 - Write to one in Messages, as you would to a person, or reference it in an intent. An AI model you connected answers as it, and it opens what you may open and nothing else.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
@@ -1038,7 +1038,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
 - Anybody else in the project may write one too. It is suggested, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
 - An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.
-- They stand in Apps, under Skills. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
+- They stand in Marketplace, under Skills. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
 - Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
 
 #WriteDownHowGuestsAreAnswered
@@ -1601,10 +1601,10 @@ What you connect stays yours: your account, your key, and your say in what Mench
 
 ### Connect a service, and decide what Mench may do there
 
-Connectors, in Apps, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
+Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
-- Every app there can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
+- Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
 - A preview counts what is there, and you tick what is brought in.
 - From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again.
 - The same person, listing or reservation is one entity here, whichever connection it came through.
@@ -2238,7 +2238,7 @@ Many apps have an MCP server of their own, and @AppServers says where each is. W
 
 #### Set up an app for whoever connects it first
 
-Every app in Apps can be connected, and looks it. One that nobody connected before is set up as somebody does: they paste their key, and are told to give it 10 to 15 minutes. An AI model of theirs that looks things up reads what the maker of the app wrote for programs, on their own key, and writes down how the app is asked and what comes in. Where somebody who may approve connectors has connected Claude Code, that writes it instead. It is a text and no code, so it is there for everybody the moment it is published, and nothing has to be deployed.
+Every connector in Marketplace can be connected, and looks it. One that nobody connected before is set up as somebody does: they paste their key, and are told to give it 10 to 15 minutes. An AI model of theirs that looks things up reads what the maker of the app wrote for programs, on their own key, and writes down how the app is asked and what comes in. Where somebody who may approve connectors has connected Claude Code, that writes it instead. It is a text and no code, so it is there for everybody the moment it is published, and nothing has to be deployed.
 
 - What was connected first comes first, as many at once as @ConnectorsBuiltAtOnce and as many a day as @ConnectorsBuiltADay say.
 - It is tried with the key of whoever connected it, and what does not work is put right, for as many rounds as @RoundsOfAConnector and as many dollars as @DollarsAConnectorMayCost say. What never works is left out.

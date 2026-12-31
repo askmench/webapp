@@ -129,9 +129,9 @@ Mark: one character in front of @ or # that says what a link means.
 Value: the words a link carries, such as a date, a price or a caption.
 Path: intents that lead on to one another.
 Member: a person who signed in.
-App: something Mench can do. A connector and an interface are entities you open, a skill and a loop are intents in place by themselves.
+App: a page or a window that shows or changes something on Mench.
 Connector: what joins Mench to a service outside it.
-Interface: a page or a window that shows or changes something on Mench.
+Marketplace: where every app, connector, agent, skill and loop stands, to use, to read and to add to.
 Skill: something held true, and how it is done.
 Loop: work that is done again and again, by itself.
 Private value: one that is shown only to those it is for.
@@ -190,9 +190,9 @@ Go through an intent somebody else wrote and you both earn points, once for each
 
 ### Keep Mench on your phone
 
-On an iPhone or an iPad, press Share in the browser, then Add to Home Screen. On Android or a computer, press Install at the top of Apps. The site then opens like any other app, under its own name and picture.
+On an iPhone or an iPad, press Share in the browser, then Add to Home Screen. On Android or a computer, press Install at the top of Marketplace. The site then opens like any other app, under its own name and picture.
 
-#KeepMenchOnYourPhone @apps
+#KeepMenchOnYourPhone @Marketplace
 
 ### Share an intent anywhere
 
@@ -544,7 +544,7 @@ Ask one model, several, a team of them, or an agent of your own. All are told th
 - **AI Team** (@AITeam): Each intent this one leads to is a part: one AI answers each, and one draws them together.
 - **AI Workflow** (@AIWorkflow): The intents this one leads to are steps, done in order.
 - **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
-- **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the connectors, the interfaces and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.
+- **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the apps, the connectors and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.
 - **Agent and Loop Notebooks** (@AgentAndLoopNotebooks): An agent or a loop can keep a notebook between its runs: what it did, what it learned, what is pending. Each answer it writes starts from the notebook and hands it back as it should stand. You can read, rewrite or clear it. A loop that references an agent uses the agent's.
 
 #UseYourContextWithAnyAIModel
@@ -718,26 +718,26 @@ Connect your Google Calendar, and its events stand in Calendar beside every othe
 
 ## Make Mench your own
 
-What Mench connects to, the pages it shows, what it knows how to do and what it does by itself stand in Apps: to open, to read and to edit.
+The apps you open, the services Mench connects to, the agents you ask, what it knows how to do and what it does by itself stand in Marketplace: to open, to read, to edit and to add to.
 
 #MakeMenchYourOwn
 
 ### Open the apps you need
 
-What Mench connects to and what it shows are apps, and Apps holds them all, with every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
+Marketplace holds every app you can open, every service Mench can connect to, every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
+- An app shows or changes something on Mench. Open it to use it.
 - A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
-- An interface shows or changes something on Mench. Open it to use it.
-- An agent does one kind of work for you, with the connectors, the interfaces and the skills its page names. Write to it in Messages, or make one of your own.
-- A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
+- An agent does one kind of work for you, with the apps, the connectors and the skills its page names. Write to it in Messages, or make one of your own.
+- A skill is something that can be done when it is asked for: with a connector, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
-- Each app says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
+- Each of them says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
-These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
+These apps are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 
-@apps:
+@Marketplace:
 
 - **Agreements** (@Agreements): The intents of yours that ask for a signature, with every signature collected on each, and the agreements you signed yourself. An intent asks for a signature by referencing @AgreementSign.
 - **AI Settings** (@AISettings): Everything about how your AI models work for you, in one place: your budgets and the limits that keep to them, which model answers, what happens when a model cannot, how long it waits before answering, and your guardrails. Under them, the tokens your AI answers took and what they cost at list price, by AI model and version, over the stretch of time you choose.
@@ -770,7 +770,7 @@ These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what
 - **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
 - **People** (@People): Everyone you work with and host: your users, homeowners and guests, and your projects with the people in each. Search people by name, email or phone, and open one for their reservations, the tasks given to them and the listings they own.
 - **Presentation** (@presentation): An intent's whole tree as slides, one intent a slide, to step through with the arrow keys or a swipe.
-- **Projects** (@Projects): The projects you belong to: a company, a crew or a client, and your personal one. A project has members, and the connections that belong to it are read by all of them. A project can belong to another project, and you can belong to as many as you like. Make a new one, or ask to join one. The projects a connection belongs to are chosen when you connect it, and changed on its row in Apps. Tasks belong to a project too. Every site with a domain is a project, and what an administrator shares with the home site's project is used by the whole platform.
+- **Projects** (@Projects): The projects you belong to: a company, a crew or a client, and your personal one. A project has members, and the connections that belong to it are read by all of them. A project can belong to another project, and you can belong to as many as you like. Make a new one, or ask to join one. The projects a connection belongs to are chosen when you connect it, and changed on its row in Marketplace. Tasks belong to a project too. Every site with a domain is a project, and what an administrator shares with the home site's project is used by the whole platform.
 - **Reservations** (@Reservations): Every booking and inquiry a PMS holds, whatever its status.
 - **Reviews** (@Reviews): All the ratings from booking sites a PMS account is connected to, such as Airbnb, Booking.com and Vrbo.
 - **Saved** (@saved): The intents you saved, newest first.
@@ -788,7 +788,7 @@ These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what
 
 ### Choose what is in your menu
 
-What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. To be in a menu an app needs an interface, something to open: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
+What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. Only what has a page to open can be in a menu: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
 
 #ChooseYourMenu @LeftMenu
 
@@ -1014,7 +1014,7 @@ The steps for each agent are in the replies to this intent, and on Context Serve
 
 Mench is open source under the AGPL-3.0 licence: https://github.com/askmench/webapp
 It is plain Node.js and PostgreSQL, with no framework and no build step, so it can be read from top to bottom. AGENTS.md tells a person or an AI where to begin, and every push runs all of its tests.
-Every file says the number of the entity it belongs to: `apps/43017.js` is of Guesty, and that number opens it here. The page of an app in Apps lists the files that are its own.
+Every file says the number of the entity it belongs to: `apps/43017.js` is of Guesty, and that number opens it here. The page of an app in Marketplace lists the files that are its own.
 
 #ReadTheCode @GitHub
 
@@ -1039,11 +1039,11 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 
 #### Make an app without code
 
-Open Apps, choose its tab Interfaces and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
+Open Marketplace and press Add on its first tab, Apps. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
 
 What its page shows is said in one intent. The button at the foot of the page opens it, and what you change there is what the page shows. You can also write all of it yourself:
 
-1. Make an entity for the app, with its name and its picture, and have an administrator place it under Apps.
+1. Make an entity for the app, with its name and its picture, and have an administrator place it under Marketplace.
 2. Write its form: an intent for each thing it asks, each leading to the next.
 3. Write an intent that references the app behind App Page, and says the rest on lines of its own.
 

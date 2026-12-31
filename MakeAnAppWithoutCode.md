@@ -1,10 +1,10 @@
 # Make an app without code
 
-Open Apps, choose its tab Interfaces and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
+Open Marketplace and press Add on its first tab, Apps. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
 
 What its page shows is said in one intent. The button at the foot of the page opens it, and what you change there is what the page shows. You can also write all of it yourself:
 
-1. Make an entity for the app, with its name and its picture, and have an administrator place it under Apps.
+1. Make an entity for the app, with its name and its picture, and have an administrator place it under Marketplace.
 2. Write its form: an intent for each thing it asks, each leading to the next.
 3. Write an intent that references the app behind App Page, and says the rest on lines of its own.
 

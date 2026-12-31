@@ -52,7 +52,7 @@ A chat starts with an intent of yours that names an AI model, and goes on with e
 
 ## Ask an agent, or make one of your own
 
-An agent does one kind of work for whoever asks it: it answers your guests, plans your cleanings, looks after your prices, reads your contracts. Apps lists them in groups, with what each does.
+An agent does one kind of work for whoever asks it: it answers your guests, plans your cleanings, looks after your prices, reads your contracts. Marketplace lists them in groups, with what each does.
 
 - Write to one in Messages, as you would to a person, or reference it in an intent. An AI model you connected answers as it, and it opens what you may open and nothing else.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.

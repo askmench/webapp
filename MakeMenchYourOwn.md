@@ -1,25 +1,25 @@
 # Make Mench your own
 
-What Mench connects to, the pages it shows, what it knows how to do and what it does by itself stand in Apps: to open, to read and to edit.
+The apps you open, the services Mench connects to, the agents you ask, what it knows how to do and what it does by itself stand in Marketplace: to open, to read, to edit and to add to.
 
 #MakeMenchYourOwn
 
 ## Open the apps you need
 
-What Mench connects to and what it shows are apps, and Apps holds them all, with every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
+Marketplace holds every app you can open, every service Mench can connect to, every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
+- An app shows or changes something on Mench. Open it to use it.
 - A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
-- An interface shows or changes something on Mench. Open it to use it.
-- An agent does one kind of work for you, with the connectors, the interfaces and the skills its page names. Write to it in Messages, or make one of your own.
-- A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
+- An agent does one kind of work for you, with the apps, the connectors and the skills its page names. Write to it in Messages, or make one of your own.
+- A skill is something that can be done when it is asked for: with a connector, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
-- Each app says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
+- Each of them says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
-These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
+These apps are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 
-@apps:
+@Marketplace:
 
 - **Agreements** (@Agreements): The intents of yours that ask for a signature, with every signature collected on each, and the agreements you signed yourself. An intent asks for a signature by referencing @AgreementSign.
 - **AI Settings** (@AISettings): Everything about how your AI models work for you, in one place: your budgets and the limits that keep to them, which model answers, what happens when a model cannot, how long it waits before answering, and your guardrails. Under them, the tokens your AI answers took and what they cost at list price, by AI model and version, over the stretch of time you choose.
@@ -52,7 +52,7 @@ These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what
 - **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
 - **People** (@People): Everyone you work with and host: your users, homeowners and guests, and your projects with the people in each. Search people by name, email or phone, and open one for their reservations, the tasks given to them and the listings they own.
 - **Presentation** (@presentation): An intent's whole tree as slides, one intent a slide, to step through with the arrow keys or a swipe.
-- **Projects** (@Projects): The projects you belong to: a company, a crew or a client, and your personal one. A project has members, and the connections that belong to it are read by all of them. A project can belong to another project, and you can belong to as many as you like. Make a new one, or ask to join one. The projects a connection belongs to are chosen when you connect it, and changed on its row in Apps. Tasks belong to a project too. Every site with a domain is a project, and what an administrator shares with the home site's project is used by the whole platform.
+- **Projects** (@Projects): The projects you belong to: a company, a crew or a client, and your personal one. A project has members, and the connections that belong to it are read by all of them. A project can belong to another project, and you can belong to as many as you like. Make a new one, or ask to join one. The projects a connection belongs to are chosen when you connect it, and changed on its row in Marketplace. Tasks belong to a project too. Every site with a domain is a project, and what an administrator shares with the home site's project is used by the whole platform.
 - **Reservations** (@Reservations): Every booking and inquiry a PMS holds, whatever its status.
 - **Reviews** (@Reviews): All the ratings from booking sites a PMS account is connected to, such as Airbnb, Booking.com and Vrbo.
 - **Saved** (@saved): The intents you saved, newest first.
@@ -70,7 +70,7 @@ These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what
 
 ## Choose what is in your menu
 
-What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. To be in a menu an app needs an interface, something to open: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
+What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. Only what has a page to open can be in a menu: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
 
 #ChooseYourMenu @LeftMenu
 

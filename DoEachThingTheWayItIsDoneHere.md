@@ -179,7 +179,7 @@ Whenever Mench is to have a new app, page or tab.
 
 First see whether it needs code at all. An app that draws a form and lists what was written with it, or lists the intents that reference something, is said on Mench and nowhere else: https://mench.com/MakeAnAppWithoutCode says how, and https://mench.com/ShowTheSuppliesOrdered is one. What such an app cannot do yet is best added to `apps/7938657.js`, for all of them.
 
-One that does need code is three things: an entity under the one born apps (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its handle in `DRAWN` (`apps/6287.js`), what the code has a page or a window for. Whether it is open is Mench's to say: placed under another group of AppStoreGroups than Live it is closed to everyone, with all it does, and under a superpower it is open to whoever was given that (`rights.js`). Only an app with an interface, a page of its own (`page` in `DRAWN`), can stand in a left menu. Then give it its own files from the first day:
+One that does need code is three things: an entity under the one born apps (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its handle in `DRAWN` (`apps/6287.js`), what the code has a page or a window for. Whether it is open is Mench's to say: placed under another group of AppStoreGroups than Live it is closed to everyone, with all it does, and under a superpower it is open to whoever was given that (`rights.js`). Only an app with a page of its own (`page` in `DRAWN`) can stand in a left menu. Then give it its own files from the first day:
 
 1. Start the server once so the entity is written, and read its number on mench.com after the deploy (on a development copy it differs).
 2. The server's side goes in `apps/<id>.js`, as a function that is handed what it needs (`module.exports = ({ pool, q, pub }) => ({ … })`), required once in `server.js`. What its page reads is one line in `READS`: its address, under whom it answers (`anyone`, `member`, `here`: signed in on the site itself, `known`: a refusal for anybody else), and what it gives. What a member writes through it goes through one line in `DOORS`, its address under whom it opens to (`anyone`, `member`, `here`, `person`: signed in on the site, and no loop). Either gives back the answer, or throws what it has to say: `pub.Say` for a mistake, `pub.Refuse` for what is not theirs to do. `doors.test.js` holds that every address the page asks for is there and belongs to its app (`DOING`), so that an app that is closed is closed whole. The group a line stands in is how wide it may be opened at the most. Whom it is open to is Mench's to say (`apps/10957.js`): lay MaySee and MayDo with the handle the app was born with, each under one of the lists of the one born OpenTo, with a name that says what one does with it.
@@ -190,7 +190,7 @@ One that does need code is three things: an entity under the one born apps (laid
 An app that is a tab of another (Licenses, in Listings) is all of the above, with its entity placed in the row of tabs of that app (`ROWS` in `apps/7748583.js` names each) and nothing in the code to say so. Its own address then leads to the tab, and taken out of there it is an app by itself. One that is an app by itself as well (Calendar, in Tasks) stands under TabsThatStandAlone too, one shown only while it has something under TabsWhileThereAreAny. What an app opens on is listed the same way, under AppsThatOpenOnAnIntent and AppsThatOpenOnAnEntity. A tab that is only a part of its app (a kind of person, in People) is an entry of that menu and nothing more: `partAt('people')` says which one the address opens, and `partNums` keeps the number each shows.
 Until the number is known the files may carry a working name at the root. Rename them before the work is called done.
 
-#AddAnAppToMench @Skills @MENCH @apps
+#AddAnAppToMench @Skills @MENCH @Marketplace
 
 ## Make every menu a list of entities, so it is sorted, renamed and added to on Mench
 
@@ -232,7 +232,7 @@ What each app does, in full, is said on mench.com and not in the repository: an 
 - A new app gets one laid under `intents`: `{ key, title, words, refs: ['TheApp'], after: 'TheGroupItStandsIn' }`. Say what it shows, what one can do in it, who may, and what it keeps, a line for each: no name of a file, of a table or of a function.
 - An entity that would make the intent act (a task, one to start, a loop, a skill, a domain, an AI model, a command to one) is written in braces with its sign, `{@todo}`: its handle of the day, and no reference.
 
-#SayWhatAnAppDoesInAnIntent @Skills @MENCH @apps
+#SayWhatAnAppDoesInAnIntent @Skills @MENCH @Marketplace
 
 ## Keep the privacy policy true to the code, and let the owner read every change of it first
 
@@ -295,7 +295,7 @@ Whenever work on an app finds its code in a file that several apps share.
 
 `names.test.js` fails where a file uses a name it does not declare, `page/bring.test.js` where a part of the page says a name of an app whose code may not have come, and `handed.test.js` where it asks another file, or what it is handed, for a function that is not there. Run `npm test`, then start the server on a development copy and compare what it answers before and after.
 
-#MoveAnAppOutOfTheSharedFiles @Skills @MENCH @apps
+#MoveAnAppOutOfTheSharedFiles @Skills @MENCH @Marketplace
 
 ## Say which types a file works with, so a mistake is found before it runs
 

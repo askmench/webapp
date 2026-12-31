@@ -6,4 +6,4 @@ Every file belongs to one entity on Mench, and says which by its number. What is
 So a file leads to its entity, and an entity to its files: its text at `/@Handle.md` lists them, and so does the page of an app. `layout.test.js` takes no file that says nobody's number, and a test case asks every fifteen minutes that both sides still hold.
 Shervin, 15 December 2026: "for me as a human, I can always know which file on the server is mapping to which app on Mench."
 
-#NameAnAppsFilesByItsNumber @Skills @MENCH @apps
+#NameAnAppsFilesByItsNumber @Skills @MENCH @Marketplace

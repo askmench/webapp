@@ -9,4 +9,4 @@ Whenever work on an app finds its code in a file that several apps share.
 
 `names.test.js` fails where a file uses a name it does not declare, `page/bring.test.js` where a part of the page says a name of an app whose code may not have come, and `handed.test.js` where it asks another file, or what it is handed, for a function that is not there. Run `npm test`, then start the server on a development copy and compare what it answers before and after.
 
-#MoveAnAppOutOfTheSharedFiles @Skills @MENCH @apps
+#MoveAnAppOutOfTheSharedFiles @Skills @MENCH @Marketplace

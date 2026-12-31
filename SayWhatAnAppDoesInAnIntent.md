@@ -8,4 +8,4 @@ What each app does, in full, is said on mench.com and not in the repository: an 
 - A new app gets one laid under `intents`: `{ key, title, words, refs: ['TheApp'], after: 'TheGroupItStandsIn' }`. Say what it shows, what one can do in it, who may, and what it keeps, a line for each: no name of a file, of a table or of a function.
 - An entity that would make the intent act (a task, one to start, a loop, a skill, a domain, an AI model, a command to one) is written in braces with its sign, `{@todo}`: its handle of the day, and no reference.
 
-#SayWhatAnAppDoesInAnIntent @Skills @MENCH @apps
+#SayWhatAnAppDoesInAnIntent @Skills @MENCH @Marketplace
