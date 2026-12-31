@@ -41,8 +41,11 @@ async function whole(url) {
 
     // what the server hands it. The pages hold three of the four lists of an entity
     const under = async id => (await mench.links(q, { with: { u: 'entity_out' }, entity_in: N(id), type: INCLUDE, alone: true }, 'u.id, u.handle, u.name', listOrder.UNDER('l'))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: '', about: '' }));
+    // a site, and what its phone app can hold: three apps
+    const shop = await entity('Shop'), apps = []; for (const h of ['PhoneApps', 'AppMenu', 'Tasks', 'Talks', 'Works']) apps.push(await entity(h)); for (const [i, id] of apps.slice(2).entries()) await under$(E.PhoneApps, id, i + 1);
     let pulses = 0; const menus = require('./31916')({ q, pool, under, Say, Refuse, owns: async (me, u) => N(u.id) === inn && me.id === E.Ann, moved: () => { pulses++; }, pages: {
       entity: async (site, me, name) => (name === 'OldInn' ? { moved: 'Inn' } : name !== 'Inn' ? null : { id: inn, name: '@Inn', tabs: can.entity.slice(0, 3).concat(ID.MENTIONS).map((id, i) => ({ id, count: i })), customizes: await menus.mayOf('entity', me, { id: inn, creator: E.Ann }) }),
+      phone: async (site, me, name) => (name !== 'Shop' ? null : { id: shop, name: 'The Shop', customizes: !!me && me.id === E.Ann }),
       intent: async (site, me, name) => (name !== 'Idea' ? null : { id: idea, name: '#Idea', tabs: can.intent.map(id => ({ id, count: 1 })), customizes: await menus.mayOf('intent', me, { id: idea, creator: E.Bo }) }) } });
     const site = { id: ENTITY }, me = (h, ...powers) => ({ id: E[h], handle: h, powers }), ids = async (kind, id) => { const m = await menus.of(kind, id); return [m.own, m.entries.map(e => e.id)]; }, live = async where => (await mench.links(q, where, 'num, value, entity_in, entity_out', listOrder.UNDER('l'))).map(r => [N(r.num), r.value || N(r.entity_in)]);
     const interactions = async () => N((await q('SELECT count(*) AS n FROM mench.interactions'))[0].n), wrote = async work => { const was = await interactions(); await work(); return await interactions() - was; };
@@ -81,6 +84,14 @@ async function whole(url) {
     await test('the Entity Editor says it of the entities that stand for all of them, and of no other', async () => {
       const at = await born.idsOf(q, ['Profile', 'Post']), of = async id => { const x = await menus.said(me('Di', 'maychangemenus'), { id }); return x && [x.page, x.may, x.names.length]; };
       assert.deepStrictEqual([await of(ID.ENTITY), await of(at.profile), await of(ID.INTENT), await of(at.post), await of(inn)], [['entity', true, 3], ['entity', true, 3], ['intent', true, 2], ['intent', true, 2], null]); assert.strictEqual((await menus.said(me('Ann'), { id: ID.ENTITY })).may, false);
+    });
+    await test('what the phone app of a site holds is said of the site: whoever runs it chooses, and until then it has none', async () => {
+      assert.deepStrictEqual(await ids('phone', shop), [false, []]); assert.deepStrictEqual(await menus.saidOfPhone(me('Ann'), { handle: 'Shop' }), { may: true, on: false, page: 'phone', of: 'Shop', names: [] }); assert.strictEqual(await menus.saidOfPhone(me('Ann'), { handle: 'Inn' }), null, 'what is no site has none');
+      assert.deepStrictEqual((await menus.state(site, me('Ann'), 'phone', 'Shop')).entries.map(e => [e.name, e.on]), [['Tasks', false], ['Talks', false], ['Works', false]]);
+      assert.deepStrictEqual(await menus.save(site, me('Ann'), 'phone', 'Shop', { entries: [E.Works, E.Tasks] }), { ok: true, own: true }); assert.deepStrictEqual(await ids('phone', shop), [true, [E.Works, E.Tasks]]);
+      assert.deepStrictEqual(await live({ entity_in: E.AppMenu, entity_out: shop, type: INCLUDE, alone: true }), [[1, '@' + E.Works], [2, '@' + E.Tasks]]); assert.deepStrictEqual((await menus.saidOfPhone(me('Bo'), { handle: 'Shop' })), { may: false, on: true, page: 'phone', of: 'Shop', names: ['Works', 'Tasks'] });
+      await assert.rejects(menus.save(site, me('Bo'), 'phone', 'Shop', { entries: [E.Tasks] }), Refuse); await assert.rejects(menus.save(site, me('Ann'), 'phone', 'Shop', { entries: [] }), /at least one app/); await assert.rejects(menus.save(site, me('Ann'), 'phone', 'Shop', { entries: [E.Inn] }), Say);
+      assert.strictEqual(await menus.state(site, me('Di', 'maychangemenus'), 'phone', ''), null, 'and there is no default of all sites'); assert.strictEqual(await menus.save(site, me('Di', 'maychangemenus'), 'phone', '', { entries: [E.Tasks] }), null);
     });
   } finally { await pool.end(); }
 }
