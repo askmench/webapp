@@ -3893,7 +3893,7 @@ const serve = async (req, res) => {
       // One that acts for its member (Claude Code, in the member's own browser) is named by all that its request does.
       const doer = viaKey ? req.menchApp || await appDir.find('API').catch(() => 0) : await appDir.ofRequest(req, PAGE_APPS).catch(() => 0) || await appDir.find(doerOf(url.slice(5).split('?')[0])).catch(() => 0);
       res.once('close', applayer.enter(doer, !viaKey && await appDir.acts(doer).catch(() => false)));
-      if (url.startsWith('/api/ext/')) return browserExt.handle(req, res, site, me, url, u, { json, readJson });      // Mench for Chrome: a browser's own key, or the site's cookie on the app's page (apps/7722704.js)
+      if (url.startsWith('/api/ext/')) return await browserExt.handle(req, res, site, me, url, u, { json, readJson });      // Mench for Chrome: a browser's own key, or the site's cookie on the app's page (apps/7722704.js)
       if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
         if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this {site}"));
@@ -3970,7 +3970,7 @@ const serve = async (req, res) => {
       if (req.method === 'POST') { const door = doorOf(url.slice(5)); return door ? await through(door, req, res, site, me) : json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }); }      // (see DOORS)
       if (url === '/api/export.json' || url === '/api/export.md') {                    // a member's own data, to keep
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
-        return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
+        return await exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
       const arg = k => u.searchParams.get(k);
       if (url === '/api/shareresults/copy') {                                         // what a member shared, or would, as a Word file or as a page that prints (Share Results): their own, to keep

@@ -47,6 +47,13 @@ test('no other name hides a function where that function is called (31 December 
   assert.deepStrictEqual(hidden('x', 'function go() {} function f(a) { const go = a ? 1 : 2; { go(); } } function g() { go(); }'), ['x:1 calls go']);
   assert.deepStrictEqual(files.flatMap(f => hidden(f, fs.readFileSync(path.join(__dirname, f), 'utf8'))), []);
 });
+test('what goes wrong while a request is answered is answered too, and never stops the server', () => {
+  // a promise that is given back as it is fails outside of the try it stands in: nobody catches it, and the whole server ends with it
+  const serve = require('acorn').parse(server, { ecmaVersion: 'latest' }).body.flatMap(n => n.declarations || []).find(d => d.id.name === 'serve').init, bare = [], AT_ONCE = /^(json|refuse|no|res\.end|fs\.createReadStream\(.*\)\.pipe)$/;
+  const given = n => { if (!n) return; if (n.type === 'ConditionalExpression') { given(n.consequent); given(n.alternate); } else if (n.type === 'LogicalExpression') { given(n.left); given(n.right); } else if (n.type === 'CallExpression') { const f = server.slice(n.callee.start, n.callee.end); if (!AT_ONCE.test(f)) bare.push(f); } };
+  (function walk(n) { if (!n || typeof n.type !== 'string' || (n !== serve && /Function/.test(n.type))) return; if (n.type === 'ReturnStatement') given(n.argument); for (const k in n) [].concat(n[k]).forEach(x => { if (x && typeof x === 'object') walk(x); }); })(serve);
+  assert.deepStrictEqual(bare, [], 'write: return await');
+});
 test('it starts: every line of it runs, and nothing is asked for a line before it is there', () => {
   const env = { ...process.env, MENCH_DEV: '1', PORT: '0' }; delete env.DATABASE_URL;      // (with no database it opens its port at once. What is handed to an app before it exists stops the start of the site, and no other test runs these lines)
   const { stdout, stderr } = require('child_process').spawnSync(process.execPath, ['-e', "process.argv[1] = 'server.js'; const log = console.log; console.log = (...a) => { log(...a); if (/is listening/.test(a[0])) process.exit(0); }; require('./server.js')"], { cwd: __dirname, env, timeout: 60000, encoding: 'utf8' });
