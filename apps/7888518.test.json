@@ -20,5 +20,13 @@
   "ColorDusk": "#2b2140, #1c1530",
   "ColorMarble": "#f3f0f5, #191426",
   "ColorHaze": "#8f7fa6, #a898bf",
-  "ColorPaper": "#fffdf8, #f7f3ea"
+  "ColorPaper": "#fffdf8, #f7f3ea",
+  "ColorChart1": "#257de0, #338ced",
+  "ColorChart2": "#f47230, #e76624",
+  "ColorChart3": "#00b894, #00a888",
+  "ColorChart4": "#f2a600, #d28e05",
+  "ColorChart5": "#ee7fac, #e24d8b",
+  "ColorChart6": "#008a17, #0aac23",
+  "ColorChart7": "#6a4ce2, #9887ef",
+  "ColorChart8": "#ec4647, #eb6263"
 }

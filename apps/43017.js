@@ -351,6 +351,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // starRatingOverall out of 5, starRatings, title and body. One with neither a rating nor a word is not brought in.
   // Every rating is brought to one scale, 1 to 10, whatever the site: five stars are doubled, a rating out of 10 stays as it
   // is. The site's own scale is kept beside it (RatingOutOf), so what the guest gave is not lost.
+  // It says two days: when the guest wrote it, and when Guesty got it from the site (createdAtGuesty), which on Airbnb is once both sides wrote theirs, or two weeks later.
   const rated = name => M.keyBorn((G.which('rated', name) || {}).born);      // the field a rating belongs to
   function review(v) {
     const raw = (v && v.rawReview && typeof v.rawReview === 'object' ? v.rawReview : {}), ch = channel(v.channelId), sc = raw.scoring && typeof raw.scoring === 'object' ? raw.scoring : null, fields = {}, said = [];
@@ -373,7 +374,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const msgs = [{ id: 'review', at, side: 'in', from: guest ? { kind: 'Guests', id: guest } : null, to: [], text: said$(Sx('SayGuest', "{Guest}")) + '\n' + (lines.join('\n\n') || scored || Sx('SayNoWords4xjg', "(no words)")) },
       ...(answer ? [{ id: 'answer', at: when(first(raw.reviewee_response_at, pick(raw, 'response', 'created_timestamp'), pick(raw, 'reply', 'createdDateTime'))) || at, side: 'out', from: null, to: guest ? [{ kind: 'Guests', id: guest }] : [], text: said$(Sx('SayHost', "Host")) + '\n' + plain(answer) }] : [])];
     return { id: first(v._id, v.id), title: (scored ? scored + ' · ' : '') + (ch ? Sx('SayReview3h3e', "{} {review}", ch) : Sx('SayGuestReview', "{Guest} {review}")), msgs, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
-      fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: at, ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
+      fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: at, ReviewPublishedAt: when(v.createdAtGuesty), ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
       options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
   }
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.

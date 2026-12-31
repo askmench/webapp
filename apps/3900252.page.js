@@ -1,101 +1,87 @@
-  /* Channels */
-  /* Ratings, the app born @Channels. Its main number is the rolling average: the last 100 ratings received, whatever the
-     channel, out of 10. Its tabs: every rating, the latest first (more are read as the list is scrolled; narrowed by
-     channel, connection, listing or whoever cleaned from short menus), then the same ratings added up by each of these. A tab
-     or a filter is part of the address, so it can be kept or sent. What somebody who cleans sees is in 3900252.page.cleaned.js. */
-  // Ranked by when they were received, and read for what lies behind them. The latest rating is number 1. The rating is
-  // the average of the latest 100, or of the latest 10 or 1,000 where that is chosen; a line in the list says where those
-  // end, and the ratings under it no longer count. A rating, a pattern or "with a suggested task" narrows what is shown,
-  // and each rating keeps its number. A rating opens on what it is tied to (its property, reservation and guest), why it
-  // was given, and the tasks suggested from it.
-  const RT_KEYS = ['tab', 'channel', 'connection', 'listing', 'cleaner', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo'];
-  const rt = { q: { tab: 'ratings', channel: '', connection: '', listing: '', cleaner: '', window: '', min: '', max: '', below: '', pattern: '', feel: '', todo: '' }, eye: null, turn: 0, lined: false, size: 100, poll: 0 };
+  /* Reviews, the app born @Channels. It opens on the tab Sentiment (3900252.page.sentiment.js): how guests feel about their stays, added up. Then every review in a table (3900252.page.table.js), and the same
+     reviews added up by listing, by whoever cleaned, by what lies behind them, by channel and by connection. What they are narrowed by, and what they count over, holds for every tab, and goes along from one
+     to the next. All of it is part of the address, so it can be kept or sent. What somebody who cleans sees is in 3900252.page.cleaned.js. */
+  // They are ranked by when they were received: the latest is number 1. What counts is the latest 100, or as many as were chosen, or those of some days; a line in the table says where those end, and the reviews
+  // under it no longer count. A review opens on what it is tied to (its listing, reservation and guest), why it was given, and the tasks suggested from it.
+  const RT_MANY = ['tag', 'listing', 'channel', 'connection', 'cleaner'], RT_SCOPE = [...RT_MANY, 'status', 'by', 'window', 'range', 'from', 'to'], RT_KEYS = ['tab', ...RT_SCOPE, 'each', 'unit', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'sort', 'turn', 'inwindow'];
+  const RT_LATEST = ['sentiment', 'ratings', 'patterns'], RT_SORTS = ['came', 'wrote', 'rating', 'Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'];      // the tabs where the latest so many count; and what the table can be in the order of
+  const rt = { q: { tab: 'sentiment' }, eye: null, turn: 0, lined: false, size: 100, poll: 0, only: new Set(), data: null };
+  const rtWords = o => { const sp = new URLSearchParams(); for (const k of [...RT_KEYS, 'skip', 'all', 'tz']) if (o[k]) sp.set(k, o[k]); return sp.toString(); };
+  const rtZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
+  const rtAsk = (extra = {}) => '/api/channels?' + rtWords({ ...rt.q, ...extra, tz: rtZone() });      // what is asked of the server
+  // an address in this app, safe for HTML: what narrows every tab goes along. It says nothing of the tab the app opens on
+  const rtTo = (extra = {}) => { const o = { ...Object.fromEntries(RT_SCOPE.map(k => [k, rt.q[k]])), ...extra }, w = rtWords({ ...o, tab: o.tab === 'sentiment' ? '' : o.tab }); return urlOf('channels') + (w ? '?' + w : ''); }, rtHref = extra => esc(rtTo(extra));
+  const rtList = k => String(rt.q[k] || '').split(',').filter(Boolean), rtHow = k => k === 1 ? Tx('Say1Review6qjh', "1 {review}") : Tx('SayReviews6etb', "{} {reviews}", n(k));
   const rtTen = v => v === null || v === undefined ? '–' : (Math.round(v * 10) / 10).toFixed(1);
   // The app's main number as a share of a perfect 10: at the top of the page and beside the app's entry in the menu.
   // Under that top line every rating and every average stays out of 10.
   const rtPct = v => v === null || v === undefined ? '–' : Math.round(v * 10) + '%';
-  const rtScore = (v, cls, said = rtTen) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : v >= 9 ? ' hi' : v >= 8 ? ' mid' : ' lo') + '">' + said(v) + '</span>';
+  // high, middling or low, by the number as it is written: an 8.0 is never a low one
+  const rtHigh = v => { const at = Math.round(v * 10) / 10; return at >= 9 ? 'hi' : at >= 8 ? 'mid' : 'lo'; };
+  const rtScore = (v, cls, said = rtTen) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : ' ' + rtHigh(v)) + '">' + said(v) + '</span>';
   const rtDay = t => { if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
-  // the window a tab takes when none is chosen: each listing's latest 10 on Listings, the latest 100 elsewhere
-  const rtWinOf = tab => tab === 'listings' ? '10' : '100';
-  const rtQuery = (extra = {}) => { const o = { ...rt.q, ...extra }, sp = new URLSearchParams(); for (const k of [...RT_KEYS, 'skip']) if (o[k] && !(k === 'tab' && o[k] === 'ratings') && !(k === 'window' && String(o[k]) === rtWinOf(o.tab))) sp.set(k, o[k]); const t = sp.toString(); return t ? '?' + t : ''; };
   const rtChip = z => '<i class="rtchip ' + (z.feel > 0 ? 'praise' : 'lack') + '" title="' + esc(z.feel > 0 ? Tx('SayPraised3alh', "Praised: {}", z.name) : Tx('SayLacking88w3', "Lacking: {}", z.name)) + '">' + (z.cover && !/\bfa-/.test(z.cover) ? '<span aria-hidden="true">' + esc(z.cover) + '</span>' : '') + esc(z.name) + '</i>';
   // the line that says where the ratings that count end: drawn once, before the first rating past the window
   const rtLine = () => '<li class="rtline" role="separator"><span>' + Hx('SayUpToHereTheLatestRatingsTheyMakeUpYourRating4h2z', "Up to here, the latest {} {ratings}: they make up your {rating}. From here down, {a rating} no longer counts toward it.", n(rt.size)) + '</span></li>';
-  function rtRow(x) {
-    const line = !x.counts && !rt.lined ? rtLine() : ''; if (!x.counts) rt.lined = true;
-    const what = x.counts ? Tx('SayNumberByWhenItWasReceivedItCountsTowardYourR44x4', "Number {} by when it was received. It counts toward your {rating}", n(x.rank)) : Tx('SayNumberByWhenItWasReceivedItNoLongerCountsTow2rnp', "Number {} by when it was received. It no longer counts toward your {rating}", n(x.rank));
-    return line + '<li' + (x.counts ? '' : ' class="rtpast"') + '><div class="rtrow" role="button" tabindex="0" data-rtopen="' + esc(x.tag) + '"><span class="rtrank" title="' + esc(what) + '" aria-label="' + esc(what) + '">' + n(x.rank) + '</span>' + rtScore(x.rating)
-      + '<span class="rtwho"><b>' + esc(x.listing ? x.listing.t : Tx('SayNoListingNamed', "No {listing} named")) + '</b>'
-      + '<small>' + [x.channel, x.guest, x.reservation && x.reservation.code, rtDay(x.at)].filter(Boolean).map(esc).join(' · ') + '</small>' + (x.words ? '<span class="rtwords">' + esc(x.words) + '</span>' : '')
-      + (x.reasons.length ? '<span class="rtwhy">' + x.reasons.map(rtChip).join('') + '</span>' : '')
-      + (x.open ? '<span class="rttask">' + icon('lightbulb') + '<span>' + esc(x.tasks[0].title) + (x.open > 1 ? ' <small>' + Hx('SayAndMore9k2r', "and {} more", n(x.open - 1)) + '</small>' : '') + '</span></span>' : '')
-      + (x.made ? '<span class="rttask made">' + icon('check') + '<span>' + (x.made === 1 ? Hx('Say1TaskMadeFromIt1ndz', "1 {task} made from it") : Hx('SayTasksMadeFromIt735z', "{} {tasks} made from it", n(x.made))) + '</span></span>' : '')
-      + rtCleaned(x) + (x.read ? '' : '<small class="rtunread">' + Hx('SayNotReadYet', "Not read yet") + '</small>') + '</span></div></li>';
-  }
   const rtMore = r => r.more ? '<div class="rtmore" data-rtmore="' + r.more + '" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>' : '';
-  function rtList(r) {
-    const q = rt.q, shown = q.min || q.max || q.below || q.pattern || q.todo, any = shown || q.channel || q.connection || q.listing || q.cleaner;
-    rt.lined = false; rt.size = r.window;
-    const lead = shown ? Hx('SayOfRatingsFitAveragingAmongTheLatestWhichMake1dv9', "{} of {} {ratings} fit, averaging {}. Among the latest {}, which make up your {rating}: {}.", '<b>' + n(r.total) + '</b>', n(r.of), '<b>' + rtTen(r.average) + '</b>', n(r.window), '<b>' + n(r.inWindow) + '</b>')
-      : Hx('SayRatingsRankedByWhenTheyWereReceivedTheLatest7ikl', "{} {ratings}, ranked by when they were received: the latest is number 1.", '<b>' + n(r.total) + '</b>') + (r.of > r.window ? ' ' + Hx('SayTheLatestMakeUpYourRating4dd4', "The latest {} make up your {rating}.", n(r.window)) : '');
-    const loose = r.untied && (r.untied.reservation || r.untied.guest) ? ' ' + [r.untied.reservation ? Hx('SayTiedToNoReservationYourConnectionsBroughtIn5d6s', "Tied to no {reservation} your {connections} brought in: {}.", n(r.untied.reservation)) : '', r.untied.guest ? Hx('SayTiedToNoGuest56te', "Tied to no {guest}: {}.", n(r.untied.guest)) : ''].filter(Boolean).join(' ') : r.tied === false ? ' ' + Hx('SayTheirReservationsAndGuestsAreStillBeingRead3nnt', "Their {reservations} and {guests} are still being read.") : '';
-    return '<p class="pfrsum rtsum">' + lead + loose + '</p>'
-      + (r.rows.length ? '<ul class="rtlist" id="rtlist">' + r.rows.map(rtRow).join('') + '</ul>' + rtMore(r) : empty(Tx('SayNoRatingsHere', "No {ratings} here"), any ? Tx('SayNoRatingFitsTheseFilters18gu', "No {rating} fits these filters.") : Tx('SayRatingsComeFromTheGuestReviewsYourConnection6ouh', "{Ratings} come from the {guest} {reviews} your {connections} bring in.")));
+  /* The line under the tabs: what the reviews count over, the window Filters, and what is chosen in it, each a chip that is pressed to let it go. On Listings the latest so many of each listing count; the tabs that add
+     everything up count all there are until days are chosen */
+  function rtBar(r) {
+    const q = rt.q, o = r.over || { ranges: [] }, latest = RT_LATEST.includes(r.tab), each = r.tab === 'listings', now = o.range ? 'range=' + o.range : latest ? 'window=' + r.window : each ? 'each=' + r.each : '', chose = o.range || (latest && q.window) || (each && q.each);
+    const over = pfPill('data-rtover', Hx('SayOver', "Over"), [...(latest ? r.windows.map(k => ['window=' + k, Hx('SayTheLatest5304', "the latest {}", n(k))]) : each ? r.eaches.map(k => ['each=' + k, Hx('SayTheLatestOfEach1fh9', "the latest {} of each", n(k))]) : [['', Hx('SayAll', "All")]]), ...o.ranges.filter(w => latest || each || w.kind !== 'all').map(w => ['range=' + w.h, esc(w.name)])], now, chose ? '-' : now);
+    const chip = (label, to) => '<a data-keep class="pfchip on" href="' + rtHref({ ...q, skip: '', ...to }) + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", label)) + '">' + esc(label) + icon('times') + '</a>', c = r.chosen || {}, many = RT_MANY.filter(k => (c[k] || []).length);
+    const chips = many.flatMap(k => c[k].map(x => chip(x.name || Tx('SayNoChannelNamed', "No {channel} named"), { [k]: rtList(k).filter(v => low(v) !== low(x.h)).join(',') })))
+      .concat(q.status ? chip(menuSay('ReviewsOfWhichListings', q.status), { status: '' }) : [], q.by ? chip(menuSay('ReviewDates', q.by), { by: '' }) : [], o.custom ? chip(o.from === o.to ? pfDay(o.from, true) : pfDay(o.from, true) + ' – ' + pfDay(o.to, true), { from: '', to: '' }) : []), on = many.length + [q.status, q.by, o.custom].filter(Boolean).length;
+    return '<div class="fline rvbar" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">' + over + '<button type="button" class="pfchip" data-rtfilters aria-haspopup="dialog">' + icon('filter') + '<span>' + esc(W('ReviewFilters')) + '</span>' + (on ? '<b class="rvbadge">' + on + '</b>' : '') + '</button>' + chips.join('')
+      + (on > 1 ? '<a data-keep class="pfchip clear" href="' + rtHref({ ...q, ...Object.fromEntries([...RT_MANY, 'status', 'by', 'from', 'to'].map(k => [k, ''])), skip: '' }) + '">' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</a>' : '') + '</div>';
   }
+  /* The window Filters: a part for each thing the reviews can be narrowed by (@ReviewFilters), open where something in it is chosen. Read before it opens (page/onewindow.js) */
+  rtFilterOpen = windowOnce(rtFilterOpen);
+  async function rtFilterOpen() {
+    const r = await ask(rtAsk({ tab: 'filters', skip: '' })); if (!r || !r.filters) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const q = rt.q, o = r.over || {}, f = r.filters, is = (k, h) => rtList(k).some(v => low(v) === low(h));
+    const some = k => (f[k] || []).length < (k === 'connection' ? 2 : 1) ? '' : sapSome('rt' + k, f[k].map(x => ({ h: x.h, t: x.name || Tx('SayNoChannelNamed', "No {channel} named"), about: rtHow(x.n) })), f[k].filter(x => is(k, x.h)).map(x => x.h));
+    const one = (name, list, now, count = {}) => '<div class="rvone" role="radiogroup" aria-label="' + esc(W(list)) + '">' + menuChoices(list).map(e => '<label class="saptick"><input type="radio" name="' + name + '" value="' + esc(e.key) + '"' + (e.key === (now || '') ? ' checked' : '') + '><span><b>' + esc(e.name) + '</b><small>' + esc([e.about, count[e.key] === undefined ? '' : rtHow(count[e.key])].filter(Boolean).join(' ')) + '</small></span></label>').join('') + '</div>';
+    const day = (name, label, v) => '<label><span>' + label + '</span><input class="field" type="date" name="' + name + '" value="' + esc(v || '') + '"></label>', on = { status: q.status ? 1 : 0, date: (q.by ? 1 : 0) + (o.custom ? 1 : 0) };
+    const inside = { status: () => one('status', 'ReviewsOfWhichListings', q.status, f.status), date: () => one('by', 'ReviewDates', q.by) + '<div class="rvdays">' + day('from', Hx('SayFrom', "From"), o.custom ? o.from : '') + day('to', Hx('SayTo', "To"), o.custom ? o.to : '') + '</div>' };
+    const d = dialog(W('ReviewFilters'), pic('ReviewFilters', 'filter'), '<div>' + menuChoices('ReviewFilters').map(e => { const html = inside[e.key] ? inside[e.key]() : some(e.key), k = inside[e.key] ? on[e.key] : rtList(e.key).length; return !html ? '' : '<details class="rvf" data-rvf="' + e.key + '"' + (k ? ' open' : '') + '><summary>' + coverIcon(e.cover, 'filter') + '<span><b>' + esc(e.name) + '</b><small>' + esc(e.about) + '</small></span>' + (k ? '<i class="rvbadge">' + k + '</i>' : '') + '</summary>' + html + '</details>'; }).join('')
+      + '</div><p class="rvclear"><button type="button" class="linkish" data-rtnone>' + Hx('SayClearAll', "Clear all") + '</button></p>' + dlgEnd(Tx('SayShowTheReviews', "Show the {reviews}")), { save: 'reviewfilters' });
+    d.classList.add('rtdlg'); d.addEventListener('close', () => d.classList.remove('rtdlg'), { once: true }); return d;
+  }
+  saves.reviewfilters = async (form, f) => {
+    const from = String(f.get('from') || ''), to = String(f.get('to') || ''), today = dayOf(new Date()), days = from || to ? { from: from || to, to: to || (from > today ? from : today) } : { from: '', to: '' };
+    if (days.from > days.to) return Tx('SayTheFirstDayIsAfterTheLastOne1kcz', "The first day is after the last one.");
+    const many = Object.fromEntries(RT_MANY.map(k => { const box = form.querySelector('[data-sapsome="rt' + k + '"]'); return [k, box ? [...box.querySelectorAll('.sapticks input:checked')].map(x => x.value).join(',') : rt.q[k] || '']; }));
+    $('dlg').close(); go(rtTo({ ...rt.q, ...many, status: f.get('status') || '', by: f.get('by') || '', ...days, ...(days.from ? { window: '', range: '' } : {}), skip: '' }), true);
+  };
   // the rating filter, as one menu: this and up, below this, one rating, or between two
   const rtScoreNow = q => q.below ? 'lt' + q.below : q.min && q.max ? (q.min === q.max ? 'eq' + q.min : 'range') : q.min ? 'ge' + q.min : q.max ? 'range' : '';
   const rtScoreSet = v => v === 'range' ? { min: rt.q.min && rt.q.min !== rt.q.max ? rt.q.min : '1', max: rt.q.max && rt.q.min !== rt.q.max ? rt.q.max : '8', below: '' } : /^ge\d+$/.test(v) ? { min: v.slice(2), max: '', below: '' } : /^lt\d+$/.test(v) ? { min: '', max: '', below: v.slice(2) } : /^eq\d+$/.test(v) ? { min: v.slice(2), max: v.slice(2), below: '' } : { min: '', max: '', below: '' };
-  function rtFilters(r) {
-    const f = r.filters || { channels: [], connections: [], listings: [], patterns: [] }, q = rt.q, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
-    const sel = (name, every, list, now) => '<select class="field" name="' + name + '" aria-label="' + every + '">' + opt('', every, !now) + list.map(x => opt(x.v, esc(x.label) + (x.n === undefined ? '' : ' (' + n(x.n) + ')'), low(now) === low(x.v))).join('') + '</select>';
-    const now = rtScoreNow(q);
-    // the scores offered are Mench's (@RatingsScore, apps/7748583.js), in groups: an entry with entries under it is a group
-    const kidsOf = e => (e.kids || []).filter(k => k.key !== undefined);
-    const score = '<select class="field" name="score" aria-label="' + esc(W('RatingsScore')) + '">' + menuChoices('RatingsScore').map(e => kidsOf(e).length ? '<optgroup label="' + esc(e.name) + '">' + kidsOf(e).map(k => opt(k.key, esc(k.name), now === k.key)).join('') + '</optgroup>' : opt(e.key, esc(e.name), now === e.key)).join('') + '</select>'
-      + (now === 'range' ? '<span class="rtrange"><input class="field" type="number" name="min" min="1" max="10" step="1" value="' + esc(q.min || '1') + '" aria-label="' + Hx('SayFromThisRating', "From this {rating}") + '"><span>' + Hx('SayTo81va', "to") + '</span><input class="field" type="number" name="max" min="1" max="10" step="1" value="' + esc(q.max || '10') + '" aria-label="' + Hx('SayToThisRating', "To this {rating}") + '"></span>' : '');
-    const pats = f.patterns || [], pat = pats.length ? '<select class="field" name="pattern" aria-label="' + esc(menuSay('RatingsNarrow', 'pattern')) + '">' + opt('', esc(menuSay('RatingsNarrow', 'pattern')), !q.pattern)
-      + pats.flatMap(x => [opt(x.key + ':lacking', esc(x.name) + ': ' + Hx('SayLacking6t0b', "lacking"), q.pattern === x.key && q.feel !== 'praised'), opt(x.key + ':praised', esc(x.name) + ': ' + Hx('SayPraised5yo5', "praised"), q.pattern === x.key && q.feel === 'praised')]).join('') + '</select>' : '';
-    const set = q.channel || q.connection || q.listing || q.cleaner || now || q.pattern || q.todo;
-    return '<form class="pfbarq rtf" id="rtf" autocomplete="off"><div class="pfrow">' + score
-      + sel('channel', esc(menuSay('RatingsNarrow', 'channel')), f.channels.map(x => ({ v: x.name || '-', label: x.name || Tx('SayNoChannelNamed', "No {channel} named"), n: x.n })), q.channel)
-      + sel('connection', esc(menuSay('RatingsNarrow', 'connection')), f.connections.map(x => ({ v: x.h, label: x.name, n: x.n })), q.connection)
-      + sel('listing', esc(menuSay('RatingsNarrow', 'listing')), (f.listings || []).map(x => ({ v: x.h, label: x.name, n: x.n })), q.listing)
-      + ((f.cleaners || []).length || q.cleaner ? sel('cleaner', esc(menuSay('RatingsNarrow', 'cleaner')), (f.cleaners || []).map(x => ({ v: x.h, label: x.name, n: x.n })), q.cleaner) : '') + pat
-      + (pats.length ? '<label class="rttodo"><input type="checkbox" name="todo" value="1"' + (q.todo ? ' checked' : '') + '><span>' + Hx('SayWithASuggestedTask', "With a suggested {task}") + '</span></label>' : '')
-      + (set ? '<button type="button" class="btn small line" data-rtclear>' + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div></form>';
-  }
-  // The three windows: how many of the latest ratings are averaged, each with what it comes to. They stand under the
-  // tabs, and on Listings they are how many of each listing's own latest ratings count.
-  function rtWindows(r) {
-    if (r.tab === 'listings') return '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfEachListingsLatestRatingsAreAverage6a1z', "How many of each {listing}'s latest {ratings} are averaged") + '">' + (r.eaches || []).map(k => '<a data-keep href="' + urlOf('channels') + rtQuery({ tab: 'listings', window: String(k), skip: '' }) + '"' + (k === r.each ? ' aria-current="true"' : '') + '><span>' + Hx('SayLastPerListing66xv', "Last {} per {listing}", n(k)) + '</span></a>').join('') + '</div>';
-    return '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfTheLatestRatingsMakeUpTheRating', "How many of the latest {ratings} make up the {rating}") + '">' + (r.windows || []).map(w => '<a data-keep href="' + urlOf('channels') + rtQuery({ window: String(w.size), skip: '' }) + '"' + (w.size === r.window ? ' aria-current="true"' : '') + '><span>' + Hx('SayLast31pm', "Last {}", n(w.size)) + '</span><b>' + rtTen(w.rating) + '</b>'
-      + (w.of < w.size ? '<small>' + Hx('SaySoFar8eco', "{} so far", n(w.of)) + '</small>' : '') + '</a>').join('') + '</div>';
-  }
-  // Perfect and imperfect: how many of the latest that count are a 10 out of 10, and how many are anything else. The
-  // goal is always a 10, so the two stand at the top; a press on one shows those ratings.
+  // the table, narrowed further, of the reviews that count alone: where a number or a bar of the tab Sentiment leads
+  const rtShow = extra => rtHref({ tab: 'ratings', inwindow: '1', ...extra });
+  // Perfect and imperfect: how many of those that count are a 10 out of 10, and how many are anything else. The goal is
+  // always a 10. A press on one shows those reviews.
   function rtMix(r) {
     const m = r.mix; if (!m || !(m.perfect + m.imperfect)) return '';
-    const now = rtScoreNow(rt.q), to = v => urlOf('channels') + rtQuery({ tab: 'ratings', ...rtScoreSet(now === v ? '' : v), skip: '' });
-    return '<div class="rtmix" role="group" aria-label="' + Hx('SayPerfectAndImperfectAmongTheLatest2fjw', "Perfect and imperfect among the latest {}", n(m.perfect + m.imperfect)) + '"><a data-keep class="perfect" href="' + to('eq10') + '"' + (now === 'eq10' ? ' aria-current="true"' : '') + '><b>' + n(m.perfect) + '</b><span>' + Hx('SayPerfect6ww4', "perfect") + '</span></a>'
-      + '<a data-keep class="imperfect" href="' + to('lt10') + '"' + (now === 'lt10' ? ' aria-current="true"' : '') + '><b>' + n(m.imperfect) + '</b><span>' + Hx('SayImperfect4yto', "imperfect") + '</span></a><small>' + Hx('SayOfTheLatestAPerfectRatingIsA10OutOf107bjn', "of the latest {}. A perfect {rating} is a 10 out of 10.", n(m.perfect + m.imperfect)) + '</small></div>';
+    return '<div class="rtmix" role="group" aria-label="' + Hx('SayPerfectAndImperfect', "Perfect and imperfect") + '"><a class="perfect" href="' + rtShow(rtScoreSet('eq10')) + '"><b>' + n(m.perfect) + '</b><span>' + Hx('SayPerfect6ww4', "perfect") + '</span></a>'
+      + '<a class="imperfect" href="' + rtShow(rtScoreSet('lt10')) + '"><b>' + n(m.imperfect) + '</b><span>' + Hx('SayImperfect4yto', "imperfect") + '</span></a><small>' + Hx('SayAPerfectRatingIsA10OutOf102hmc', "A perfect {rating} is a 10 out of 10.") + '</small></div>';
   }
-  // The spread of the latest that count over 1 to 10: a bar a rating, its height how many got it. The pointer says how
-  // many; a press opens those ratings in a window, without leaving the page.
+  // The spread of those that count over 1 to 10: a bar a rating, its height how many got it. The pointer says how many. A press
+  // leads to those reviews; for whoever cleaned, who has no table, it opens them in a window, without leaving the page.
   function rtSpread(r) {
     const s = r.spread; if (!s || !s.some(Boolean)) return '';
     const most = Math.max(...s), of = s.reduce((t, v) => t + v, 0);
     return '<div class="rtspread" role="group" aria-label="' + esc(Tx('SayHowTheLatestRatingsSpreadOver1To109nxj', "How the latest {} {ratings} spread over 1 to 10", n(of))) + '">' + s.map((v, i) => { const k = i + 1, said = v === 1 ? Tx('Say1RatingOfAmongTheLatest215j', "1 {rating} of {} among the latest {}", k, n(of)) : Tx('SayRatingsOfAmongTheLatest0f4f', "{} {ratings} of {} among the latest {}", n(v), k, n(of));
-      return '<button type="button" class="rtbar' + (k === 10 ? ' hi' : k >= 8 ? ' mid' : ' lo') + '" data-rtbar="' + k + '"' + (v ? '' : ' disabled') + ' title="' + esc(said) + '" aria-label="' + esc(said) + '"><span class="rtbn">' + (v ? n(v) : '') + '</span><span class="rtbf" style="height:' + (v ? Math.max(4, Math.round(v / most * 100)) : 0) + '%"></span><span class="rtbk">' + k + '</span></button>'; }).join('') + '</div>';
+      const inside = '<span class="rtbn">' + (v ? n(v) : '') + '</span><span class="rtbf" style="height:' + (v ? Math.max(4, Math.round(v / most * 100)) : 0) + '%"></span><span class="rtbk">' + k + '</span>', as = ' class="rtbar' + (k === 10 ? ' hi' : k >= 8 ? ' mid' : ' lo') + '" title="' + esc(said) + '" aria-label="' + esc(said) + '"';
+      return !v ? '<span' + as + '>' + inside + '</span>' : r.mine ? '<button type="button" data-rtbar="' + k + '"' + as + '>' + inside + '</button>' : '<a href="' + rtShow(rtScoreSet('eq' + k)) + '"' + as + '>' + inside + '</a>'; }).join('') + '</div>';
   }
   // the ratings of one bar, in a window: the latest that count that got that rating, each opening as any rating does
   rtBarOpen = windowOnce(rtBarOpen);                        // read before its window opens (page/onewindow.js)
   async function rtBarOpen(k) {
-    let r = null; try { r = await ask('/api/channels' + rtQuery({ tab: 'ratings', min: String(k), max: String(k), below: '', pattern: '', feel: '', todo: '', skip: '' }) + '&inwindow=1'); } catch (e) { r = null; }
+    const at = skip => ask(rtAsk({ tab: 'ratings', min: String(k), max: String(k), inwindow: '1', skip })), r = await at('');
     if (!r || !r.rows) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const all = r.rows.slice(), more = async (skip) => { const m = await ask('/api/channels' + rtQuery({ tab: 'ratings', min: String(k), max: String(k), below: '', pattern: '', feel: '', todo: '', skip: String(skip) }) + '&inwindow=1').catch(() => null); return m && m.rows ? m : null; };
-    let next = r.more; while (next) { const m = await more(next); if (!m) break; all.push(...m.rows); next = m.more; }
-    const d = dialog(all.length === 1 ? Tx('Say1RatingOfAmongTheLatest215j', "1 {rating} of {} among the latest {}", k, n(r.window)) : Tx('SayRatingsOfAmongTheLatest0f4f', "{} {ratings} of {} among the latest {}", n(all.length), k, n(r.window)), icon('star'), '<ul class="rtlist rtbarlist">' + (() => { const was = rt.lined; rt.lined = true; const html = all.map(r.mine ? rtMineRow : rtRow).join(''); rt.lined = was; return html; })() + '</ul><div class="row"><button type="button" class="btn" data-close autofocus>' + Hx('SayClose', "Close") + '</button></div>');
+    const all = r.rows.slice(); let next = r.more; while (next) { const m = await at(String(next)); if (!m || !m.rows) break; all.push(...m.rows); next = m.more; }
+    const d = dialog(all.length === 1 ? Tx('Say1RatingOfAmongTheLatest215j', "1 {rating} of {} among the latest {}", k, n(r.window)) : Tx('SayRatingsOfAmongTheLatest0f4f', "{} {ratings} of {} among the latest {}", n(all.length), k, n(r.window)), icon('star'), '<ul class="rtlist rtbarlist">' + (() => { const was = rt.lined; rt.lined = true; const html = all.map(rtMineRow).join(''); rt.lined = was; return html; })() + '</ul><div class="row"><button type="button" class="btn" data-close autofocus>' + Hx('SayClose', "Close") + '</button></div>');
     d.classList.add('rtdlg'); d.addEventListener('close', () => d.classList.remove('rtdlg'), { once: true });
   }
   // what is read, and what is not yet: a run reads the ratings on the member's own AI key
@@ -111,7 +97,7 @@
     clearTimeout(rt.poll); if (!$('rtread') || !$('rtread').classList.contains('on')) return;
     const mine = rt.turn;
     rt.poll = setTimeout(async () => {
-      let r = null; try { r = await ask('/api/channels?tab=connections'); } catch (e) { r = null; }
+      const r = await ask('/api/channels?tab=connections');
       if (mine !== rt.turn || !$('rtread')) return;
       if (r && (!r.reading || r.reading.state !== 'running')) return render();
       if (r) { const span = $('rtread').children[1], g = r.reading; if (span && g.of) span.innerHTML = Hx('SayReadingYourRatingsForWhatLiesBehindThemOfRea57os', "Reading your {ratings} for what lies behind them: {} of {} read, {} {tasks} suggested so far.", n(g.done), n(g.of), n(g.tasks)); }
@@ -120,14 +106,14 @@
   }
   // Patterns: what lies behind the ratings, added up, the one that costs the most among the latest first
   function rtPatterns(r) {
-    const to = (extra, label) => '<a href="' + urlOf('channels') + '?' + new URLSearchParams(extra) + '">' + label + '</a>', none = '<span class="dim">0</span>';
+    const to = (extra, label) => '<a href="' + rtHref({ tab: 'ratings', ...extra }) + '">' + label + '</a>', none = '<span class="dim">0</span>';
     const th = list => '<thead><tr>' + list.map(c => '<th scope="col"' + (c[1] ? ' class="num"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead>';
-    return '<p class="pfrsum rtsum">' + Hx('SayOfRatingsAreReadWhatGuestsFoundLackingByPatt3ur5', "{} of {} {ratings} are read. What {guests} found lacking, by pattern: the ones that cost the most among the latest {} come first.", '<b>' + n(r.read) + '</b>', n(r.total), n(r.window)) + '</p>'
-      + (r.rows.length ? '<div class="pftable rttab"><table>' + th(menuPairs('RatingsPatternColumns', { lacking: 1, latest: 1, average: 1, praised: 1, suggested: 1, made: 1, done: 1 }, { latest: [n(r.window)] }).map(p => [p[1], p[2]])) + '<tbody>'
+    return '<p class="pfrsum rtsum">' + Hx('SayOfRatingsAreReadWhatGuestsFoundLackingByPatt3ur5', "{} of {} {ratings} are read. What {guests} found lacking, by pattern: the ones that cost the most among the latest {} come first.", '<b>' + n(r.read) + '</b>', n(r.total), n(r.rolling.of)) + '</p>'
+      + (r.rows.length ? '<div class="pftable rttab"><table>' + th(menuPairs('RatingsPatternColumns', { lacking: 1, latest: 1, average: 1, praised: 1, suggested: 1, made: 1, done: 1 }, { latest: [n(r.rolling.of)] }).map(p => [p[1], p[2]])) + '<tbody>'
         + r.rows.map(x => '<tr>' + menuCells('RatingsPatternColumns', { pattern: '<th scope="row"><span class="rtpn">' + (x.cover && !/\bfa-/.test(x.cover) ? '<span aria-hidden="true">' + esc(x.cover) + '</span>' : '') + (x.lacking ? to({ pattern: x.key, feel: 'lacking' }, esc(x.name)) : to({ pattern: x.key, feel: 'praised' }, esc(x.name))) + '</span><small>' + esc(x.about) + '</small>'
           // what was suggested for it most often, and where it was found lacking most: the pattern's fix across the board
           + (x.fixes && x.fixes.length ? '<span class="rtfix">' + icon('lightbulb') + '<span>' + x.fixes.map(f => esc(f.title) + (f.n > 1 ? ' <small>' + Hx('SayTimes7sk0', "{} times", n(f.n)) + '</small>' : '')).join('<br>') + '</span></span>' : '')
-          + (x.at && x.at.length ? '<span class="rtat">' + Hx('SayMostAt7jvp', "Most at: {}", x.at.map(o => '<a href="' + urlOf('channels') + '?' + new URLSearchParams({ listing: o.h, pattern: x.key, feel: 'lacking' }) + '">' + esc(o.t) + '</a> <small>' + n(o.n) + '</small>').join(', ')) + '</span>' : '') + '</th>',
+          + (x.at && x.at.length ? '<span class="rtat">' + Hx('SayMostAt7jvp', "Most at: {}", x.at.map(o => to({ listing: o.h, pattern: x.key, feel: 'lacking' }, esc(o.t)) + ' <small>' + n(o.n) + '</small>').join(', ')) + '</span>' : '') + '</th>',
           lacking: '<td class="num">' + (x.lacking ? to({ pattern: x.key, feel: 'lacking' }, n(x.lacking)) : none) + '</td>', latest: '<td class="num">' + (x.counting ? '<b>' + n(x.counting) + '</b>' : none) + '</td>', average: '<td class="num">' + (x.lacking ? rtScore(x.rating) : '<span class="dim">–</span>') + '</td>',
           praised: '<td class="num">' + (x.praised ? to({ pattern: x.key, feel: 'praised' }, n(x.praised)) : none) + '</td>', suggested: '<td class="num">' + (x.open ? to({ pattern: x.key, todo: '1' }, n(x.open)) : none) + '</td>', made: '<td class="num">' + (x.made ? n(x.made) : none) + '</td>', done: '<td class="num">' + (x.done ? n(x.done) : none) + '</td>' }) + '</tr>').join('') + '</tbody></table></div>'
         : empty(Tx('SayNoPatternYet', "No pattern yet"), Tx('SayPatternsShowOnceYourRatingsAreRead3dix', "Patterns show once your {ratings} are read.")));
@@ -150,9 +136,9 @@
       reservation: x.reservation ? rtAt(x.reservation.h, x.reservation.code || '@' + x.reservation.h) + (x.reservation.from ? ' <small class="dim">' + esc(x.reservation.from) + ' – ' + esc(x.reservation.to) + '</small>' : '') : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>',
       guest: x.person ? rtAt(x.person.h, x.person.name) : x.guest ? esc(x.guest) : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>',
       channel: esc(x.channel || ''),
-      received: esc(rtDay(x.at)),
+      received: esc(rtDay(x.at)) + (x.came && rtDay(x.came) !== rtDay(x.wrote) ? ' <small class="dim">' + Hx('SayWritten0bg2', "written {}", esc(rtDay(x.wrote))) + '</small>' : ''),
       cleaned: rtCleanedBy(x),
-      categories: x.sub ? Object.entries(x.sub).map(([k, v]) => '<span class="rtsub' + (v < 10 ? ' lo' : '') + '">' + esc(k.replace(/([a-z])([A-Z])/g, '$1 $2')) + ' <b>' + rtTen(v) + '</b></span>').join('') : '' };
+      categories: x.sub ? Object.entries(x.sub).map(([k, v]) => '<span class="rtsub' + (v < 10 ? ' lo' : '') + '">' + esc(menuSay('ReviewCategories', k) || k) + ' <b>' + rtTen(v) + '</b></span>').join('') : '' };
     const ties = '<dl class="rtties">' + menuPairs('RatingFacts', tie).map(l => row(l[1], l[2])).join('') + '</dl>';
     const why = x.reasons.length ? '<ul class="rtwl">' + x.reasons.map(z => '<li>' + rtChip(z) + '<span>' + esc(z.why || '') + '</span></li>').join('') + '</ul>'
       : '<p class="dim">' + (x.read ? Hx('SayA10WithNoWordsNothingToRead739d', "A 10 with no words: nothing to read.") : Hx('SayNotReadYetReadYourRatingsFromTheReviewsPageT08qg', "Not read yet. Read your {ratings} from the {Reviews} page to see why it was given and what to do.")) + '</p>';
@@ -169,7 +155,7 @@
     const last = x => x.last ? rtDay(x.last) : '<span class="dim">–</span>', num$ = x => x.ratings ? n(x.ratings) : '<span class="dim">0</span>';
     const num = { listings: 'num', ratings: 'num', average: 'num', latest: 'num' }, cell = v => '<td class="num">' + v + '</td>';      // the columns are Mench's (apps/7748583.js), in the order of their list's followers
     // a row leads to its ratings: the first tab, narrowed to it
-    const to = (key, v, label) => '<a href="' + urlOf('channels') + '?' + new URLSearchParams({ [key]: v }) + '">' + esc(label) + '</a>';
+    const to = (key, v, label) => '<a href="' + rtHref({ tab: 'ratings', [key]: v }) + '">' + esc(label) + '</a>';
     if (r.tab === 'connections') return '<div class="pftable rttab"><table><thead><tr>' + menuHeads('RatingsConnectionColumns', num) + '</tr></thead><tbody>'
       + r.rows.map(x => '<tr>' + menuCells('RatingsConnectionColumns', { connection: '<th scope="row">' + to('connection', x.h, x.name) + '<small>' + esc(x.app) + '</small></th>', ratings: cell(num$(x)), average: cell(rtScore(x.rating)), latest: cell(last(x)) }) + '</tr>').join('') + '</tbody></table></div>';
     if (r.tab === 'channels') return '<div class="pftable rttab"><table><thead><tr>' + menuHeads('RatingsChannelColumns', num) + '</tr></thead><tbody>'
@@ -180,7 +166,7 @@
   // listing's latest ratings there; the first number is of its latest from every channel. A cell leads to those ratings.
   function rtGrid(r) {
     const cols = r.columns || [], each = r.each || 10, none = '<span class="dim">–</span>';
-    const to = (x, ch) => urlOf('channels') + '?' + new URLSearchParams({ listing: x.h, ...(ch === undefined ? {} : { channel: ch || '-' }) });
+    const to = (x, ch) => rtHref({ tab: 'ratings', listing: x.h, ...(ch === undefined ? {} : { channel: ch || '-' }) });
     // `ch` undefined: the listing's latest from every channel
     const cell = (x, ch, c) => { if (!c || !c.n) return '<td class="rtgc' + (ch === undefined ? ' all' : '') + '">' + none + '</td>';
       const where = ch === undefined ? Tx('SayEveryChannel1laz', "every {channel}") : ch || Tx('SayNoChannelNamed', "No {channel} named"), said = Tx('SayOutOf10TheAverageOfItsLatest137z', "{}, {}: {} out of 10, the average of its latest {}", x.t, where, rtTen(c.rating), n(c.n));
@@ -199,10 +185,10 @@
     const more = async () => {
       if (el.dataset.busy) return; el.dataset.busy = '1';
       const mine = rt.turn; let r = null;
-      try { r = await ask('/api/channels' + rtQuery({ skip: el.dataset.rtmore })); } catch (e) { r = null; }
+      try { r = await ask(rtAsk({ skip: el.dataset.rtmore })); } catch (e) { r = null; }
       if (mine !== rt.turn || !el.isConnected) return;
       if (!r || !r.rows) { delete el.dataset.busy; return; }
-      const list = $('rtlist'); if (list) list.insertAdjacentHTML('beforeend', r.rows.map(r.mine ? rtMineRow : rtRow).join(''));
+      const list = $('rtlist'); if (list) list.insertAdjacentHTML('beforeend', r.rows.map(r.mine ? rtMineRow : rvRow).join(''));
       grown = true; el.outerHTML = rtMore(r); rtWatch();
     };
     if (!('IntersectionObserver' in window)) { el.innerHTML = '<button type="button" class="btn line">' + esc(W('SeeMore')) + '</button>'; el.onclick = more; return; }
@@ -212,38 +198,35 @@
   views.channels = async () => {
     document.title = W('Channels') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const at = new URLSearchParams(location.search), num = k => /^\d{1,2}(\.\d)?$/.test(at.get(k) || '') ? at.get(k) : '';
-    const tab = at.get('tab') === 'properties' ? 'listings' : ['connections', 'channels', 'listings', 'patterns', 'cleaners'].includes(at.get('tab')) ? at.get('tab') : 'ratings';
-    rt.q = { tab, channel: at.get('channel') || '', connection: at.get('connection') || '', listing: at.get('listing') || at.get('property') || '', cleaner: at.get('cleaner') || '',
-      window: ['10', '100', '1000'].includes(at.get('window')) && at.get('window') !== rtWinOf(tab) ? at.get('window') : '', min: num('min'), max: num('max'), below: num('below'), pattern: (at.get('pattern') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), feel: at.get('feel') === 'praised' ? 'praised' : at.get('feel') === 'lacking' ? 'lacking' : '', todo: at.get('todo') === '1' ? '1' : '' };
+    const at = new URLSearchParams(location.search), of = k => String(at.get(k) || '').slice(0, 2000), one = (k, list) => list.includes(of(k)) ? of(k) : '', num = k => /^\d{1,2}(\.\d)?$/.test(of(k)) ? of(k) : '', day = k => /^\d{4}-\d{2}-\d{2}$/.test(of(k)) ? of(k) : '';
+    const tabs = menuChoices('RatingsTabs'), tab = of('tab') === 'properties' ? 'listings' : tabs.some(t => t.key === of('tab')) ? of('tab') : ['min', 'max', 'below', 'pattern', 'todo', 'sort'].some(of) ? 'ratings' : 'sentiment';      // (an address that names no tab, and narrows what the table alone narrows, is one of the table)
+    rt.q = { tab, ...Object.fromEntries(['tag', 'listing', 'channel', 'connection', 'cleaner'].map(k => [k, of(k)])), status: one('status', ['listed', 'every']), by: one('by', ['written']), window: one('window', ['10', '100', '1000']), range: of('range').replace(/[^A-Za-z0-9]/g, ''), from: day('from'), to: day('to'), each: one('each', ['10', '100', '1000']),
+      unit: one('unit', ['week', 'month', 'quarter']), min: num('min'), max: num('max'), below: num('below'), pattern: of('pattern').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), feel: one('feel', ['praised', 'lacking']), todo: one('todo', ['1']), sort: one('sort', RT_SORTS), turn: one('turn', ['1']), inwindow: one('inwindow', ['1']) };
+    if (of('property') && !rt.q.listing) rt.q.listing = of('property');
     rt.turn++;
-    const r = await get('/api/channels' + rtQuery());
+    const r = await get(rtAsk());
     if (r && r.loading) return pfLoading('Channels', 'channels', r);
     if (!r || r.none) return pfNone('Channels'); if (r.mine) return rtMine(r);      // (somebody who reads no connection: the reviews of the stays they cleaned for)
+    if (!r.ok) return appHead('Channels') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), r.error || '');
     // (the tabs are the entries of @RatingsTabs, in the order of its followers, each under its own name: apps/7748583.js)
-    const roll = r.rolling || {}, tabs = menuChoices('RatingsTabs').map(e => [e.key, esc(e.name)]);
-    const headline = '<div class="rthead">' + rtScore(roll.rating, 'big', rtPct) + '<p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfTheRatingsThereAreSoFarItBecomes8lqv', "The average of the {} {ratings} there are so far{}. It becomes the average of the latest {} once there are more.", n(roll.of), r.narrowed ? ' ' + Hx('SayThatTheseFiltersKeep1sn4', "that these filters keep") : '', n(r.window))
-        : r.narrowed ? Hx('SayTheAverageOfTheLatestRatingsThatTheseFilters1ben', "The average of the latest {} {ratings} that these filters keep. {} of them in all.", n(r.window), n(roll.total))
-        : Hx('SayTheAverageOfTheLatestRatingsOfTheListingsGen9wap', "The average of the latest {} {ratings} of the {listings} {Genie} is on for, from every {channel}. {} {ratings} in all.", n(r.window), n(roll.total)))
-      : r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "{Genie} is on for no {listing} yet. Turn it on in {}: {ratings} are counted for the {listings} {Genie} is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
-      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No {ratings} yet. They come from the {guest} {reviews} your {connections} bring in: set {Guest Reviews} to {Read} for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>' + (roll.of ? rtMix(r) + rtSpread(r) : '');
-    // a window chosen on Listings is of each listing, so it is not carried to another tab, nor theirs to it
-    const keep = rt.q.window && r.tab !== 'listings' ? '&window=' + rt.q.window : '';
-    const bar = '<div class="tabs sub rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + urlOf('channels') + (t[0] === 'ratings' ? (keep ? '?' + keep.slice(1) : '') : '?tab=' + t[0] + (t[0] === 'listings' ? '' : keep)) + '"' + (t[0] === r.tab ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span></a>').join('') + '</div>';
+    rt.data = r; const row = '<div class="tabs sub rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + rtHref({ tab: t.key }) + '"' + (t.key === r.tab ? ' aria-current="page"' : '') + '><span>' + esc(t.name) + '</span></a>').join('') + '</div>';
+    const none = r.empty && !r.rolling.total ? '<div class="empty">' + (r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "{Genie} is on for no {listing} yet. Turn it on in {}: {ratings} are counted for the {listings} {Genie} is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
+      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No {ratings} yet. They come from the {guest} {reviews} your {connections} bring in: set {Guest Reviews} to {Read} for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</div>' : '';
     ready = () => { rtWatch(); rtPoll(); };
-    return appHead('Channels') + '<div class="pf rt">' + headline + bar + (roll.of ? rtWindows(r) : '') + rtReadBar(r) + (r.tab === 'ratings' ? rtFilters(r) + '<div id="rtout">' + rtList(r) + '</div>' : r.tab === 'patterns' ? rtPatterns(r) : r.tab === 'cleaners' ? rtCleaners(r) : r.rows.length ? rtTable(r) : empty(Tx('SayNothingHere', "Nothing here"), '')) + '</div>';
+    return appHead('Channels') + '<div class="pf rt">' + row + rtBar(r) + (none || rtReadBar(r) + (r.tab === 'sentiment' ? rvSentiment(r) : r.tab === 'ratings' ? rvTable(r) : r.tab === 'patterns' ? rtPatterns(r) : r.tab === 'cleaners' ? rtCleaners(r) : r.rows.length ? rtTable(r) : empty(Tx('SayNoRatingsHere', "No {ratings} here"), Tx('SayNoRatingFitsTheseFilters18gu', "No {rating} fits these filters.")))) + '</div>';
   };
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-rtopen]')) { e.preventDefault(); rtOpen(e.target.dataset.rtopen); } });
-  // a filter chosen: the page at that address, so it can be kept, sent, and gone back from
-  document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#rtf'); if (!f) return; const d = new FormData(f), score = d.get('score') || '', pat = String(d.get('pattern') || '').split(':');
-    const range = score === 'range' && rtScoreNow(rt.q) === 'range' && d.get('min') !== null ? { min: String(d.get('min') || '1'), max: String(d.get('max') || '10'), below: '' } : rtScoreSet(score);
-    go(urlOf('channels') + rtQuery({ tab: 'ratings', channel: d.get('channel') || '', connection: d.get('connection') || '', listing: d.get('listing') || '', cleaner: d.get('cleaner') || '', ...range, pattern: pat[0] || '', feel: pat[0] ? pat[1] || 'lacking' : '', todo: d.get('todo') ? '1' : '', skip: '' }), true); });
+  // over what they count was chosen: the page at that address, so it can be kept, sent, and gone back from. Two days are chosen in the window Filters
+  document.addEventListener('change', e => { const pick = e.target.closest && e.target.closest('[data-rtover]'); if (!pick) return; const [k, v] = pick.value.split('='), o = (rt.data || {}).over || { ranges: [] };
+    if (k === 'range' && (o.ranges.find(w => w.h === v) || {}).kind === 'custom') return rtFilterOpen().then(d => { const part = d && d.querySelector('[data-rvf="date"]'); if (part) { part.open = true; part.querySelector('[name=from]').focus(); } });
+    go(rtTo({ ...rt.q, window: '', range: '', from: '', to: '', each: '', skip: '', ...(k ? { [k]: v } : {}) }), true); });
   document.addEventListener('click', async e => {
     if (!e.target.closest) return;
-    if (e.target.closest('[data-rtclear]')) { e.preventDefault(); return go(urlOf('channels') + (rt.q.window ? '?window=' + rt.q.window : ''), true); }
+    if (e.target.closest('[data-rtfilters]')) return rtFilterOpen();
+    if (e.target.closest('[data-rtnone]')) { const f = e.target.closest('form'); for (const x of f.querySelectorAll('.sapticks input, [data-sapevery]')) x.checked = false; for (const x of f.querySelectorAll('input[type=date]')) x.value = ''; for (const x of f.querySelectorAll('.rvone')) x.querySelector('input').checked = true; for (const x of f.querySelectorAll('.rvf .rvbadge')) x.remove(); return; }
     const bar = e.target.closest('[data-rtbar]'); if (bar) { e.preventDefault(); return rtBarOpen(Number(bar.dataset.rtbar)); }
     const open = e.target.closest('[data-rtopen]'), read = e.target.closest('[data-rtread]'), stop = e.target.closest('[data-rtstop]'), task = e.target.closest('[data-rttask]');
-    if (open) { e.preventDefault(); return rtOpen(open.dataset.rtopen); }      // a rating opens in its window, which leads on to its own page
+    if (open && !e.target.closest('a[href], .linkish')) { e.preventDefault(); return rtOpen(open.dataset.rtopen); }      // a rating opens in its window, which leads on to its own page
     if (read || stop) {
       e.preventDefault(); (read || stop).disabled = true;
       const r = await post('/api/channels/read', stop ? { stop: true } : {}).catch(() => null);

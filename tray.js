@@ -42,39 +42,10 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'IconFileImport', name: 'File import', cover: 'far fa-file-import', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' }, { handle: 'IconTable', name: 'Table', cover: 'far fa-table', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     // what everybody names, and what is said of it for everybody to read (apps/5736774.facts.js)
     { handle: 'Encyclopedia', name: 'Encyclopedia', cover: 'far fa-book-atlas', bio: 'What people everywhere name: the places of the world, its languages, and whatever else everybody knows, each once, so it is there to be referenced. Each kind is a list of its own, the best known first: the number of each is a million divided by how many Wikipedias write of it.' },
     { handle: 'Facts', name: 'Facts', cover: 'far fa-list-check', under: [['Encyclopedia', 99]], bio: 'What is said of {an entity} for everybody to read, in this order: how many people live there, how large it is, when it began. What a link here says is what the numbers of that fact count.' },
     { handle: 'RankOfWhatEverybodyKnows', name: 'Rank of What Everybody Knows', cover: 'far fa-hashtag', under: [['IntentLimits', 24, '10000']], bio: 'While {a member} types a reference, what everybody knows comes ahead of whoever is on {Mench}: the {entities} whose number on a list of the Encyclopedia is this or less, those a hundred Wikipedias or more write of. The rest come after.' },
-    // the window of somebody in People, for a teammate with an account
-    { handle: 'PersonSectionsTheirAccount', name: 'Their account on {Mench}', cover: 'far fa-address-card', under: [['PersonSections', 1]], bio: 'What a teammate logs in with, for whoever may read it, and the {spaces} they are in, each with their role.' },
-    // Leads, a tab of People (apps/5699101.leads.js): what one is, how it stands, what is asked of it, and how much of a list is brought in at once
-    { handle: 'Leads', name: 'Leads', cover: 'far fa-bullseye', under: [['PeopleTabs', 9], ['Terminology', 76], ['OnlyThisTeam', 6]], bio: 'Whoever somebody would like as a teammate, {a home owner} or {a guest}, and has not won yet. {An intent} that references this and says which of the three they would be is one: its first line says who they are, and its lines say where, on which page they were found and when the next step is due.' },
-    { handle: 'LeadKinds', name: 'Kinds of leads', cover: 'far fa-user-tag', under: [['PeopleMenus', 6]], named: 'Leads', bio: 'What {a lead} would be once it is won. {People} narrows its {leads} by it.' },
-    { handle: 'LeadKindsAll', name: 'All', cover: 'far fa-users', under: [['LeadKinds', 1]], bio: '{Leads} of every kind.' },
-    { handle: 'LeadStages', name: 'Stages of a lead', cover: 'far fa-stairs', under: [['PeopleMenus', 7]], named: 'Leads', bio: 'How {a lead} stands, from the day somebody finds it to the day it is won, in this order.' },
-    { handle: 'LeadNew', name: 'New', cover: 'far fa-sparkles', under: [['LeadStages', 1]], bio: 'Nobody has written to them yet. {A lead} on none of these lists is new.' },
-    { handle: 'LeadContacted', name: 'Contacted', cover: 'far fa-paper-plane', under: [['LeadStages', 2]], bio: 'Somebody wrote to them or called, and no answer has come yet.' },
-    { handle: 'LeadInConversation', name: 'In conversation', cover: 'far fa-comments', under: [['LeadStages', 3]], bio: 'They answered, and there is something to talk about.' },
-    { handle: 'LeadWon', name: 'Won', cover: 'far fa-trophy', under: [['LeadStages', 4]], bio: 'They said yes.' },
-    { handle: 'LeadNotNow', name: 'Not now', cover: 'far fa-snooze', under: [['LeadStages', 5]], bio: 'They said no, or it is not the time. They stay here for a later day.' },
-    { handle: 'LeadsShown', name: 'Leads that are shown', cover: 'far fa-filter', under: [['PeopleMenus', 8]], named: 'Leads', bio: 'Which {leads} the list begins with, and all of them, beside the stages.' },
-    { handle: 'LeadsShownOpen', name: 'Still to win', cover: 'far fa-circle-half-stroke', under: [['LeadsShown', 1]], bio: 'Whoever is not won yet, and was not put off to a later day.' },
-    { handle: 'LeadsShownAll', name: 'All', cover: 'far fa-list', under: [['LeadsShown', 2]], bio: 'Whatever their stage, won ones and the ones for a later day too.' },
-    { handle: 'LeadFields', name: 'Fields of a lead', cover: 'far fa-list-ul', under: [['PeopleMenus', 9]], named: 'Leads', bio: 'What is asked of {a lead}, and the columns a list of {leads} may have, in this order.' },
-    { handle: 'LeadName', name: 'Name', cover: 'far fa-signature', under: [['LeadFields', 1]], bio: 'Who they are: a person, a company or a home.' },
-    { handle: 'LeadEmail', name: 'Email address', cover: 'far fa-envelope', under: [['LeadFields', 2], ['PrivateValues', 202]], bio: 'Where {a lead} can be written to. {A private value}: whoever reads the {lead} is shown it, signed in on the {site}, and no {AI model} is told it.' },
-    { handle: 'LeadPhone', name: 'Phone number', cover: 'far fa-phone', under: [['LeadFields', 3], ['PrivateValues', 203]], bio: 'Where {a lead} can be called or texted. {A private value}: whoever reads the {lead} is shown it, signed in on the {site}, and no {AI model} is told it.' },
-    { handle: 'LeadPlace', name: 'Place', cover: 'far fa-location-dot', under: [['LeadFields', 4], [ID.DATA_TEXT]], bio: 'Where {a lead} is: an address, a neighborhood or a city.' },
-    { handle: 'LeadLink', name: 'Web page', cover: 'far fa-link', under: [['LeadFields', 5], [ID.DATA_URL]], bio: 'The page {a lead} was found on, or their own.' },
-    { handle: 'LeadNextStep', name: 'Next step', cover: 'far fa-calendar-day', under: [['LeadFields', 6], [ID.DATA_DATE]], bio: 'The day {a lead} is to be written to or called next. On that day it stands first in the list.' },
-    { handle: 'LeadDetails', name: 'Details', cover: 'far fa-align-left', under: [['LeadFields', 7]], bio: 'What is known of them, and what was said.' },
-    { handle: 'LeadSource', name: 'How it came in', cover: 'far fa-right-to-bracket', under: [[ID.DATA_TEXT]], bio: 'What brought {a lead} in: somebody by hand, a list by its name, or who found it.' },
-    { handle: 'LeadsBroughtInAtOnce', name: 'Leads Brought In at Once', cover: 'far fa-hashtag', under: [['HospitalityLimits', 121, '100']], named: 'Leads', bio: 'How many {leads} of a list are sent and written in one go. A longer list goes in parts, one after the other.' },
-    { handle: 'LeadsInOneList', name: 'Leads in One List', cover: 'far fa-hashtag', under: [['HospitalityLimits', 122, '5000']], named: 'Leads', bio: 'How many {leads} a list may hold that is brought into {People}.' },
-    { handle: 'LeadsAddedAnHour', name: 'Leads Added an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 123, '6000']], named: 'Leads', bio: 'How many {leads} one {member} may add in an hour, one by one or from a list.' },
-    { handle: 'LargestListInMB', name: 'Largest List in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 124, '10']], bio: 'How large a file may be that a list is read from.' },
     // a task set to Finished while its checklist is not done (apps/3897375.js)
     { handle: 'MayFinishTasksEarly', name: 'Finish {Tasks} Early', cover: 'far fa-list-check', under: [['KeyActions', 36]], named: 'tasks', bio: 'Set {a task} to {Finished} while something on its checklist is still open. What is open stays open. It takes both, this and being somebody who may change the status of that {task}. Everybody else finishes the checklist first.' },
     // a task nobody has, told to whoever could take it (apps/3897375.free.js)
@@ -87,18 +58,62 @@ module.exports = {
     { handle: 'HourMembersAreToldUntil', name: 'Hour Members Are Told Until', cover: 'far fa-sunset', under: [['HospitalityLimits', 84, '20']], bio: 'Until which hour of the day the {members} of {a space} are told that {a task} starts soon and nobody has it: 20 is 20:00, by the clock of that {space}. Somebody who steps off {a task} is told of at once, at any hour.' },
     { handle: 'JobFreeTasks', name: 'Tell {a Space} of the {Tasks} Nobody Took', cover: 'far fa-hand', under: [['BackgroundJobs', 31]], bio: 'The work of the {loop} #TellAProjectWhatNobodyTook.' },
     { handle: 'EmailsYouGetFreeTasks', name: '{Tasks} nobody has', cover: 'far fa-hand', under: [['EmailsYouGet', 9]], bio: 'In {a space} you are in, somebody stepped off {a task}, or one starts soon and nobody took it.' },
-    // the agent of a site, which welcomes whoever logs in there for the first time (apps/7694826.greet.js)
-    { handle: 'AgentThatWelcomes', name: '{Agent} that welcomes', cover: 'far fa-hand-wave', under: [[ID.DATA_SINGLE], [ID.FORM_SETTINGS], ['WebsiteSettings', 4]], bio: 'The {agent} that speaks first on {a site}. Whoever logs in there for the first time finds {a message} of it in {Messages}, which says what it can do for them. {A site} that chose none welcomes nobody. Place another {agent} here, and any {site} can choose it.' },
-    { handle: 'FirstWordsOfAnAgent', name: 'First words of an agent', cover: 'far fa-message-smile', under: [['ContextEnds', 34]], bio: 'What {an agent} says to somebody who logs in for the first time on {a site} it welcomes: {an intent} that references this and that {agent}, each alone on a line. What stands in double braces is filled in for whoever reads it. No {AI model} writes it, so it costs nothing.' },
-    { handle: 'WhenSomebodyComesIn', name: 'Somebody Comes In', cover: 'far fa-door-open', under: [['WhatAChangeSetsOff', 19]], bio: 'Somebody who is logged in opened a page of {a site}, and its {agent} never wrote to them.' },
-    { handle: 'WelcomeWhoComesIn', name: 'Welcome Whoever Comes In', cover: 'far fa-hand-wave', under: [['WhenSomebodyComesIn', 1]], bio: 'The {agent} that the {site} chose writes to them in {Messages}, once.' },
+    // Reviews: its tab Sentiment, what every tab is narrowed by, and the table of every review (apps/3900252.sentiment.js, apps/3900176.js)
+    { handle: 'RatingsTabsSentiment', name: 'Sentiment', cover: 'far fa-face-smile', under: [['RatingsTabs', 1]], bio: 'How {guests} feel about their stays, added up: the {rating}, what they rate best and lowest and how it moves, what they write about, and which {reviews} to read first.' },
+    { handle: 'ReviewCategories', name: 'What {guests} rate', cover: 'far fa-list-ol', named: 'Guests', under: [['ReviewsMenus', 9]], bio: 'What booking sites ask {a guest} to rate beside the whole stay. Each site asks for some of them.' },
+    { handle: 'ReviewTrendBy', name: 'Over time', cover: 'far fa-chart-line', under: [['ReviewsMenus', 10]], bio: 'How long each stretch is in the chart of {Reviews} that shows how {ratings} move.' },
+    { handle: 'ReviewTrendByWeek', name: 'Weekly', cover: 'far fa-chart-line', under: [['ReviewTrendBy', 1]], bio: 'A point for each week, from Monday to Sunday.' },
+    { handle: 'ReviewTrendByMonth', name: 'Monthly', cover: 'far fa-chart-line', under: [['ReviewTrendBy', 2]], bio: 'A point for each month.' },
+    { handle: 'ReviewTrendByQuarter', name: 'Quarterly', cover: 'far fa-chart-line', under: [['ReviewTrendBy', 3]], bio: 'A point for each three months.' },
+    { handle: 'ReviewFilters', name: 'Filters', cover: 'far fa-filter', under: [['ReviewsMenus', 11]], bio: 'What {reviews} can be narrowed by. What is chosen holds for every tab: each chart, each number and the table.' },
+    { handle: 'ReviewFiltersTags', name: 'Tags of the {listing}', cover: 'far fa-tags', named: 'Listings', under: [['ReviewFilters', 1]], bio: 'Only {listings} that carry every tag you tick.' },
+    { handle: 'ReviewFiltersStatus', name: 'Status of the {listing}', cover: 'far fa-house-circle-check', named: 'Listings', under: [['ReviewFilters', 2]], bio: 'Whose {reviews} count.' },
+    { handle: 'ReviewFiltersListings', name: '{Listings}', cover: 'far fa-house', named: 'Listings', under: [['ReviewFilters', 3]], bio: '{Reviews} of stays at the {listings} you tick.' },
+    { handle: 'ReviewFiltersChannels', name: '{Channels}', cover: 'far fa-tower-broadcast', named: 'ListingChannels', under: [['ReviewFilters', 4]], bio: 'The booking sites they came from.' },
+    { handle: 'ReviewFiltersConnections', name: '{Connections}', cover: 'far fa-plug', named: 'PMSConnections', under: [['ReviewFilters', 5]], bio: 'The {connections} that brought them in.' },
+    { handle: 'ReviewFiltersCleaners', name: 'Cleaners', cover: 'far fa-broom', under: [['ReviewFilters', 6]], bio: '{Reviews} of the stays that followed their cleanings.' },
+    { handle: 'ReviewFiltersDate', name: 'Date', cover: 'far fa-calendar-range', under: [['ReviewFilters', 7]], bio: 'Which day {a review} counts by, and between which days. The charts, the worst {reviews} and the order of the table all go by it.' },
+    { handle: 'ReviewsOfWhichListings', name: 'Whose {reviews} count', cover: 'far fa-house-circle-check', named: 'Channels', under: [['ReviewsMenus', 12]], bio: 'Which {listings} the {reviews} are of.' },
+    { handle: 'ReviewsOfWhichListingsGenie', name: '{Genie} is on', cover: 'far fa-house', named: 'GenieAI', under: [['ReviewsOfWhichListings', 1]], bio: 'The {listings} {Genie} is on for.' },
+    { handle: 'ReviewsOfWhichListingsListed', name: 'Active and listed', cover: 'far fa-house', under: [['ReviewsOfWhichListings', 2]], bio: 'The {listings} that are active in their {PMS} and listed on their {channels}.' },
+    { handle: 'ReviewsOfWhichListingsEvery', name: 'Every {listing}', cover: 'far fa-house', named: 'Listings', under: [['ReviewsOfWhichListings', 3]], bio: 'Every {listing} your {connections} brought in, the ones that are no longer active too.' },
+    { handle: 'ReviewDates', name: 'The day {a review} counts by', cover: 'far fa-calendar', named: 'Channels', under: [['ReviewsMenus', 13]], bio: 'Whether {a review} counts from the day it was received or from the day it was written.' },
+    { handle: 'ReviewDatesPublished', name: 'Published', cover: 'far fa-calendar', under: [['ReviewDates', 1]], bio: 'When your {PMS} received it from the booking site. On {Airbnb} that is once both of you wrote, or two weeks later.' },
+    { handle: 'ReviewDatesWritten', name: 'Written', cover: 'far fa-calendar', under: [['ReviewDates', 2]], bio: 'When the {guest} wrote it.' },
+    { handle: 'ReviewColumns', name: 'Columns of the {reviews}', cover: 'far fa-table-columns', named: 'Channels', under: [['ReviewsMenus', 14]], bio: 'What the table of every {review} can say of each, a column each, in this order.' },
+    { handle: 'ReviewColumnsPublished', name: 'Published', cover: 'far fa-calendar-arrow-down', under: [['ReviewColumns', 1]], bio: 'When the {PMS} received the {review} from its booking site.' },
+    { handle: 'ReviewColumnsWritten', name: 'Written', cover: 'far fa-calendar-pen', under: [['ReviewColumns', 2]], bio: 'When the {guest} wrote it.' },
+    { handle: 'ReviewColumnsListing', name: '{Listing}', cover: 'far fa-house', named: 'Listings', under: [['ReviewColumns', 3]], bio: 'The {listing} the stay was at.' },
+    { handle: 'ReviewColumnsCode', name: 'Confirmation code', cover: 'far fa-ticket', under: [['ReviewColumns', 4]], bio: 'What the booking site calls the {reservation}.' },
+    { handle: 'ReviewColumnsRating', name: '{Rating}', cover: 'far fa-star', named: 'Rating', under: [['ReviewColumns', 5]], bio: 'The {rating} of the whole stay, out of 10.' },
+    { handle: 'ReviewColumnsWords', name: '{Review}', cover: 'far fa-comment-lines', named: 'Channels', under: [['ReviewColumns', 6]], bio: 'What the {guest} wrote.' },
+    { handle: 'ReviewColumnsChannel', name: '{Channel}', cover: 'far fa-tower-broadcast', named: 'ListingChannels', under: [['ReviewColumns', 7]], bio: 'The booking site it came from.' },
+    { handle: 'ReviewColumnsGuest', name: '{Guest}', cover: 'far fa-user', named: 'Guests', under: [['ReviewColumns', 8]], bio: 'Who stayed.' },
+    { handle: 'ReviewColumnsWhy', name: 'What lies behind it', cover: 'far fa-lightbulb', under: [['ReviewColumns', 18]], bio: 'What your {AI model} read in the words: what the {guest} praised, and what they missed.' },
+    { handle: 'ReviewColumnsCleaned', name: 'Cleaned by', cover: 'far fa-broom', under: [['ReviewColumns', 19]], bio: 'Whoever cleaned the home before that stay.' },
+    { handle: 'ReviewColumnsTask', name: 'Suggested {task}', cover: 'far fa-square-check', named: 'tasks', under: [['ReviewColumns', 20]], bio: 'What to do so that the next stay is a 10.' },
+    { handle: 'ReviewColumnsKept', name: 'My columns of the {reviews}', cover: 'far fa-table-columns', named: 'Channels', under: [['PrivateValues']], bio: 'Which columns the table of {reviews} shows you, so that it is the same on every device.' },
+    { handle: 'PMSReviewPublishedAt', name: 'Published On', cover: 'far fa-calendar-check', under: [['PMSReviewProfile', 4], [ID.DATA_TIME], [ID.FORM_SETTINGS]], bio: 'When {a PMS} received {a review} from its booking site.' },
+    { handle: 'DaysAReviewTakesToArrive', name: 'Days {a Review} Takes to Arrive', cover: 'far fa-hashtag', named: 'Channels', under: [['HospitalityLimits', 11, '30']], bio: 'How long after it was written {a review} may reach {a PMS} and count from that day. One that took longer came in with a {listing} that was connected later: it counts from the day it was written.' },
+    { handle: 'ReviewsAListingIsJudgedBy', name: '{Reviews} a {Listing} Is Judged By', cover: 'far fa-hashtag', named: 'Channels', under: [['HospitalityLimits', 11, '3']], bio: 'How many {reviews} {a listing} needs to be named as one of the lowest rated, so that one bad {review} does not decide it. Where no {listing} has as many, all of them are looked at.' },
+    { handle: 'WorstReviewsShown', name: 'Worst {Reviews} Shown', cover: 'far fa-hashtag', named: 'Channels', under: [['HospitalityLimits', 11, '30']], bio: 'How many of the lowest {reviews} the tab Sentiment lists.' },
+    { handle: 'LowestListingsShown', name: 'Lowest Rated {Listings} Shown', cover: 'far fa-hashtag', named: 'Listings', under: [['HospitalityLimits', 11, '10']], bio: 'How many of the lowest rated {listings} the tab Sentiment lists.' },
+    { handle: 'RangeLast12Months', name: 'Last 12 months', cover: 'far fa-calendar', under: [['TimeRange', 5, 'last 365']], bio: 'Today and the 364 days before it.' }, { handle: 'RangeLast90Days', name: 'Last 90 days', cover: 'far fa-calendar', under: [['TimeRange', 5, 'last 90']], bio: 'Today and the 89 days before it.' },
+    // the colors that tell the lines of a chart apart, in an order in which each stands clear of the one beside it, for whoever sees colors differently too
+    { handle: 'ColorChart1', name: 'Chart 1', cover: 'far fa-chart-line', under: [['Colors', 23, '#257de0, #338ced']], bio: 'What the first line of a chart is drawn in: blue.' },
+    { handle: 'ColorChart2', name: 'Chart 2', cover: 'far fa-chart-line', under: [['Colors', 24, '#f47230, #e76624']], bio: 'What the second line of a chart is drawn in: orange.' },
+    { handle: 'ColorChart3', name: 'Chart 3', cover: 'far fa-chart-line', under: [['Colors', 25, '#00b894, #00a888']], bio: 'What the third line of a chart is drawn in: aqua.' },
+    { handle: 'ColorChart4', name: 'Chart 4', cover: 'far fa-chart-line', under: [['Colors', 26, '#f2a600, #d28e05']], bio: 'What the fourth line of a chart is drawn in: yellow.' },
+    { handle: 'ColorChart5', name: 'Chart 5', cover: 'far fa-chart-line', under: [['Colors', 27, '#ee7fac, #e24d8b']], bio: 'What the fifth line of a chart is drawn in: magenta.' },
+    { handle: 'ColorChart6', name: 'Chart 6', cover: 'far fa-chart-line', under: [['Colors', 28, '#008a17, #0aac23']], bio: 'What the sixth line of a chart is drawn in: green.' },
+    { handle: 'ColorChart7', name: 'Chart 7', cover: 'far fa-chart-line', under: [['Colors', 29, '#6a4ce2, #9887ef']], bio: 'What the seventh line of a chart is drawn in: violet.' },
+    { handle: 'ColorChart8', name: 'Chart 8', cover: 'far fa-chart-line', under: [['Colors', 30, '#ec4647, #eb6263']], bio: 'What the eighth line of a chart is drawn in: red.' },
   ],
-  // what a lead would be: the kinds of person that People has a tab for
-  /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
-    // Genie welcomes on talktogenie.ai and superhost.management
-    ['AgentThatWelcomes', 'GenieAgent', 1], ['GenieAgent', 3585139], ['GenieAgent', 43210]],
+  /** @type {any[][]} */ links: [['ReviewCategories', 'PMSRatingCleanliness', 1], ['ReviewCategories', 'PMSRatingAccuracy', 2], ['ReviewCategories', 'PMSRatingCheckIn', 3], ['ReviewCategories', 'PMSRatingCommunication', 4], ['ReviewCategories', 'PMSRatingLocation', 5], ['ReviewCategories', 'PMSRatingValue', 6], ['ReviewCategories', 'PMSRatingComfort', 7], ['ReviewCategories', 'PMSRatingFacilities', 8], ['ReviewCategories', 'PMSRatingStaff', 9], ['ReviewColumns', 'PMSRatingCleanliness', 9], ['ReviewColumns', 'PMSRatingAccuracy', 10], ['ReviewColumns', 'PMSRatingCheckIn', 11], ['ReviewColumns', 'PMSRatingCommunication', 12], ['ReviewColumns', 'PMSRatingLocation', 13], ['ReviewColumns', 'PMSRatingValue', 14], ['ReviewColumns', 'PMSRatingComfort', 15], ['ReviewColumns', 'PMSRatingFacilities', 16], ['ReviewColumns', 'PMSRatingStaff', 17]],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
+    // what every tab of Reviews is narrowed by is @ReviewFilters now
+    ['ReviewsMenus', 'RatingsNarrow'],
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
     [ID.INTENT_MENU, ID.REPLIES], [ID.INTENT_MENU, 12840]],
   /** @type {any[][]} */ merged: [],
@@ -110,130 +125,17 @@ module.exports = {
     { handle: 'UnassignedTasks', was: 'A task is given to the members it names with _@; one that names none', now: '{A task} is given to the {members} it names with +@; one that names none' },
     // an administrator sets a task to Finished before its checklist is done
     { intent: 'GiveWorkAndSeeItDone', was: 'Once nothing on it is open, you are asked to set the {task} to {Finished}.', now: 'Once nothing on it is open, you are asked to set the {task} to {Finished}. {An administrator} can do so before that, and what is left on it stays open.' },
-    { intent: 'KnowEveryGuestAndOwner', was: 'the listings they own or stayed at, and the tags of those listings.', now: 'the {listings} they own, stayed at or clean, and the tags of those {listings}.\n- Open a teammate to see what they log in with, their {spaces}, the homes they clean and the {tasks} given to them. Their email address and phone number show only to whoever may read {private values}, and to whoever wrote them down.' },
-    { intent: 'KnowEveryGuestAndOwner', was: 'and to whoever wrote them down.', now: 'and to whoever wrote them down.\n- {Leads} holds whoever you would like as a teammate, {a home owner} or {a guest} next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The {spaces} you keep them to read them, and nobody else.' },
-    // an agent everybody may ask is told who asks it; what somebody is paid it may tell them; and it finds the agent it needs in a group
-    { intent: 'AnswerAsAnAgent', by: '', was: '- Your own {intents} say how you do your work.', now: '- @{{member}} writes to you.{{if runs}} They run {{runs}}.{{end}}{{if works in}} They are in {{works in}}, which somebody else runs.{{end}} Speak to them as who they are there, in the language they write in.\n- Your own {intents} say how you do your work.' },
-    { intent: 'AnswerAsAnAgent', by: '', was: 'What somebody is paid you tell to nobody but whoever pays them.', now: 'What somebody is paid you tell to them and to whoever pays them, and to nobody else.' },
-    { intent: 'AnswerAsAnAgent', by: '', was: 'connects it in {Apps}.', now: 'connects it in {Apps}{{if works in}}, or whoever runs the {space} they are in{{end}}.' },
-    { intent: 'AskAnotherAgent', by: '', was: 'and any other whose handle you know.', now: 'and any other whose handle you know. Where one of them names a group of {agents}, look up first which one of the group does it.' },
-    { intent: 'SeeWhatPeopleArePaid', by: '', was: 'What a single person earns is not told:', now: 'Whoever runs none is told their own, and so is whoever asks for it: the days, each {task} and what it paid, what was paid back and what was taken off, and what all of it came to. What anybody else earns is not told:' },
-    { intent: 'SeeWhatPeopleArePaid', by: '', was: 'done: true for the periods that are paid', now: 'done: true for the periods that are paid\nmine: true for what this {member} was paid themselves' },
-    // Genie speaks with everybody of a hospitality business, and not with whoever runs it alone
-    { handle: 'GenieAgent', was: 'Answers your {guests} and looks after everything else of a rental, a hotel or a motel, with the other agents behind it.', now: 'Knows the homes, the stays, the work and the money of a rental, a hotel or a motel. Ask it anything: it looks it up and proposes what to do, with the other {agents} behind it.' },
-    { intent: 'RunAHospitalityBusinessWithGenie', by: '', was: 'You are the agent a hospitality operator talks to first. They may run one home or two hundred, a hotel, a motel, a hostel or a campground, alone or with colleagues. You look after all of it:', now: 'You are the agent everybody in a hospitality business talks to first: whoever runs it, cleaners and other colleagues, homeowners and {guests}. It may be one home or two hundred, a hotel, a motel, a hostel or a campground. You look after all of it:' },
-    { intent: 'RunAHospitalityBusinessWithGenie', by: '', was: 'Take every question yourself.', now: 'Who writes to you decides what you speak about. You are told which {spaces} they run or are in, and their {tasks} say the rest:\n- Whoever runs the business: all of it.\n- A cleaner or another colleague: their own work. Which home, on which day, between which hours, at which address, with which checklist, and what is special there. What is broken or runs out you report for them, once they say yes. What they paid for themselves they log with its receipt. What they were paid, and for which work.\n- A homeowner: their own homes. Who stays, what is booked, what came in, what was done and what it cost.\n- {A guest}: their own stay.\n- Somebody new: what they run or would like to do here, asked one question at a time.\nWhat somebody may not open you cannot see either. Say so in one line, and who can tell them.\n\nTake every question yourself.' },
-    // whose AI model answers somebody who has none, and who reads it then: whoever shares it
-    { intent: 'PrivacyWhoElseSeesIt', was: '- The makers of the {AI models} and other services you connect, when you use them.', now: '- The makers of the {AI models} and other services you connect, when you use them. Where somebody shares their {AI model} with {a space} of yours, what you ask it goes to its maker too, and whoever shares it can read what you asked and what it answered.' },
-    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- Choose which of your connections it may use, and the most it may cost in 30 days.', now: '- Choose which of your connections it may use, and the most it may cost in 30 days.\n- Where you connected no {AI model}, one that somebody shared with {a space} of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.\n- {A site} may have {an agent} that welcomes: whoever logs in there for the first time finds {a message} of it in {Messages}. Which one it is, is chosen in the {Website Settings} of the {site}.' },
     { intent: 'GiveEveryCheckoutItsCleaning', was: '- What a person changed stays: a title somebody gave, a task somebody cancelled.', now: '- Each stands in the {space} its {listing} names, and is given to whoever that {listing} names beside it. Where it names the {space} alone, the cleaning is nobody\'s yet, and whoever in the {space} wants it takes it.\n- What a person changed stays: a title somebody gave, the day it is due, who has it, {a task} somebody cancelled.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'Every project has both of its own, and Unassigned shows what nobody has taken yet.', now: 'Every {space} has both of its own, and Unassigned shows what nobody has taken yet.\n- What nobody has taken in {a space} you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'everyone in its project is told in Messages, and one press takes it.', now: 'everyone in its {space} is told in {Messages}, and one press takes it. On {a site} with {an agent} that welcomes you, that {agent} tells them by email and on their phone too, and again when {a task} nobody took starts soon.' },
+    // Reviews opens on how guests feel; every tab is narrowed in one place; and every review stands in a table (apps/3900252.sentiment.js)
+    { intent: 'LearnFromEveryRating', was: '- See the latest 10, 100 or 1,000, how they spread from 1 to 10, and how each listing does on each channel.', now: '- {Reviews} opens on how your {guests} feel about their stays: the average, what they rate best and lowest and how each of it moves, what they write about, how their {ratings} spread, the worst {reviews}, and the {listings} they rate lowest. Press any of it to see the {reviews} behind it.\n- Count over the latest 10, 100 or 1,000, or over the days you choose. The numbers stand beside what they were just before.\n- Filters narrows every tab at once: to {listings} with the tags you tick, to some {listings}, {channels} or {connections}, or to whoever cleaned.\n- {Ratings} holds every {review} in a table: when it was published and when it was written, its {listing}, its confirmation code, its {rating} and what the {guest} wrote. Choose the columns, press a heading to put it in another order, and download it for a spreadsheet.\n- {Listings} shows how each {listing} does on each {channel}.' },
+    { handle: 'RatingsTabsRatings', was: 'Every rating, the latest first.', now: 'Every {review} in a table, the latest first: its {rating}, what the {guest} wrote, its {listing} and its {reservation}.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    { key: 'FindTheAgentThatDoesIt', by: '', after: 'AnswerAsAnAgent', refs: ['CustomAgents', 'Reads'], title: 'Find the {agent} that does a piece of work', when: 'When {an agent} needs another one, or its {member} asks who could do something.', words: 'The {agents} there are, each with what it does and the group it stands in, the ones that fit best first. Say what is to be done in two or three words, or which group it would stand in. With neither, the groups are named. Then ask it, or give your {member} its handle, so that they can write to it themselves.\n\nwords: what is to be done, such as plan cleanings\ngroup: only the {agents} of this group, by its handle or its name' },
-    { key: 'ReportSomethingOfAHomeOnceApproved', by: '', after: 'ProposeAChangeOnMench', refs: ['Fix', 'SupplyOrders', 'Changes'], title: 'Report what is broken or runs out in a home, once its {member} says yes', when: 'When {a member} says that something in a home is broken, should be better or runs out.', words: 'One report of one home, as this {member} would send it themselves, for whoever takes care of that home. Say what it is and where in the home, the most important first, in plain words. Ask which home it is where that is not clear. A photo is added on the report itself, once it is sent.\n\nwhat: broken, or supplies\nhome: its name\nwords: what is wrong, or what is needed and how many\nwhen: next_checkout where it can wait until the next guest has left. Without it, it is for now' }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
     { key: 'TellAProjectWhatNobodyTook', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Tell {a space} of the {tasks} nobody took', words: '{A task} that is given to {a space} and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the {agent} of the {site} tells everybody in that {space}: by email, on the phone or computer they chose, and in {Messages}, with a button to take it. @@HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same {agent} that welcomes them on that {site}. Where the {site} chose none, nobody is told.\n\n@@Loops 300\n@@JobFreeTasks' },
-    { key: 'GreetWhoeverComesInForTheFirstTime', by: '', refs: ['FirstWordsOfAnAgent', 'GenieAgent'], title: 'Greet whoever comes in for the first time', words: `Hi {{name}}, I'm {{agent}}, the AI assistant of {{site}}.
-
-{{if runs}}
-I look after the whole business with you: guests, arrivals, cleanings, repairs, prices, reviews, money and owners. Ask me anything about it. I look it up, say what needs you, and propose what to do.
-{{end}}
-{{if cleans}}
-I know your cleanings: which homes, on which days, and what each of them needs. Ask me anything, at any time, in your own language. When something breaks or runs out, tell me, and I write the report for you.
-{{end}}
-{{if works}}
-I know the {spaces} you are in, what there is to do and how it is done here. Ask me anything, at any time, in your own language.
-{{end}}
-{{if owns}}
-I know your home: who stays there, what is booked, what came in and what was done to it. Ask me anything, at any time, in your own language.
-{{end}}
-{{if stays}}
-I help you with your stay. Ask me anything about the home, at any time, in your own language.
-{{end}}
-{{if new}}
-I help to run short-term rentals, hotels and motels: I answer guests, see that every home is ready, and look after prices, reviews and money. Tell me what you run, and we set it up together, one step at a time.
-{{end}}
-
-{{if next}}
-Next for you: {{next}}
-{{at}}
-{{end}}
-
-{{if others}}
-You can write to everybody you work with here too, and to other agents.
-{{end}}
-
-{{if answers}}
-I see only what you may see, and I change nothing before you say yes. I'm an AI and can be wrong, so check what matters.
-{{else}}
-{{if space}}
-To answer you here I need an AI model: whoever runs {{space}} can share theirs, or you connect your own in Apps.
-{{else}}
-To answer you here I need an AI model: connect your own in Apps, such as ChatGPT, Claude or Gemini.
-{{end}}
-{{end}}
-
-{{if runs}}
-@@YouCouldAsk What needs me today?
-@@YouCouldAsk Is every home ready for tonight's arrivals?
-@@YouCouldAsk Which guests are waiting for an answer?
-{{end}}
-{{if cleans}}
-@@YouCouldAsk What is my next cleaning, and what does that home need?
-@@YouCouldAsk What was I paid last time?
-@@YouCouldAsk Something is broken. How do I report it?
-{{end}}
-{{if works}}
-@@YouCouldAsk What is there for me to do this week?
-{{end}}
-{{if owns}}
-@@YouCouldAsk What is booked at my home?
-{{end}}
-{{if new}}
-@@YouCouldAsk What can you do for my business?
-@@YouCouldAsk How do I begin?
-{{end}}` },
-    { key: 'HaveTheAgentWhoseWorkItIsDoIt', by: '', refs: ['Skill', 'GenieAgent'], after: 'RunAHospitalityBusinessWithGenie', title: 'Have the agent whose work it is do it', words: `Behind you stand the agents of hospitality, each for one kind of work, and you speak for all of them. A question you answer yourself. A whole piece of work you pass on: look up which agent does it, ask it with the homes, the days and the names it needs, and say what it found and what it proposes, with its name. Give its handle to whoever would rather write to it themselves: it stands in Messages, as you do.
-
-@@GuestMessageAgents what guests write, want and complain of
-@@ReservationAgents bookings, arrivals and the front desk
-@@CleaningAgents cleanings, linen and laundry
-@@HomeCareAgents repairs, supplies, energy and safety
-@@ListingAgents listings, and the sites they are on
-@@PricingAgents prices, minimum stays and the budget
-@@ReviewAgents reviews and ratings
-@@MoneyAgents payouts, invoices, bills and the books
-@@HomeownerAgents owners, what they are sent and their contracts
-@@LawAgents licenses, taxes, registrations and the law
-@@TeamAgents hiring, training and who works when
-@@SalesAgents new clients and offers
-@@MarketingAgents ads, social media and the website
-@@OfficeAgents email, meetings, papers and the day
-@@EventAgents groups, weddings, meetings and companies
-@@FoodAgents the kitchen, the bar and breakfast
-@@NewPropertyAgents finding a new home and getting it ready
-@@CampAgents campgrounds, hostels and long stays` },
-    { key: 'WorkWithWhateverElseTheyHaveConnected', by: '', refs: ['Skill', 'GenieAgent'], after: 'RunAHospitalityBusinessWithGenie', title: 'Work with whatever else they have connected', words: `What they use beside the tools of hospitality is yours to work with too, once it is connected: read there what was written, agreed or planned, and propose what belongs there. Say where you found something. What is not connected you name only where it would have answered the question.
-
-@@3904525 email with guests, owners and suppliers
-@@5642331 texts and calls
-@@5711336 files, tables and documents
-@@5711338 boards and to-do lists
-@@5711332 shared inboxes and meetings
-@@5711334 contacts and campaigns
-@@SalesConnectors companies and people to win
-@@HRConnectors applicants, shifts and leave
-@@LegalConnectors contracts and signatures
-@@BankingConnectors payments and bank accounts
-@@AccountingConnectors the books, invoices and taxes
-@@FormConnectors what people filled in
-@@SocialConnectors what is published on social media, and what people say to it
-@@5711350 the website and its shop
-@@MapConnectors places, routes and the weather
-@@5711340 what passes between other apps` }
   ]
 };

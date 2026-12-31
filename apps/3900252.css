@@ -1,5 +1,4 @@
 .rtof { color: var(--muted); font-size: 18px; font-weight: 600; }
-.rtf .pfrow select.field { flex: 1 1 150px; min-width: 0; max-width: 260px; }
 .rtlist { list-style: none; margin: 0; padding: 0; }
 .rtrow { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .rtrow:hover { background: var(--hover); }
@@ -9,16 +8,8 @@
 .rtwords { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; white-space: pre-line; }
 .rtmore { display: grid; place-items: center; padding: 18px; }
 
-/* Ratings, ranked by when they were received and read for what lies behind them: the three windows under the rating, each
-   rating's number, the line where the ratings that count end, what each was mapped to, the task suggested from it, and the
-   window a rating opens in. */
-.rtwin { display: flex; gap: 8px; padding: 12px 16px 14px; overflow-x: auto; scrollbar-width: none; }
-.rtwin::-webkit-scrollbar { display: none; }
-.rtwin a { flex: none; display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; }
-.rtwin a b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.rtwin a small { font-size: 12px; }
-.rtwin a:hover { background: var(--hover); }
-.rtwin a[aria-current] { border-color: var(--ink); color: var(--ink); font-weight: 600; background: var(--soft); }
+/* Ratings, ranked by when they were received and read for what lies behind them: each rating's number, the line where the
+   ratings that count end, what each was mapped to, and the window a rating opens in. */
 .rtread { display: flex; align-items: center; gap: 12px; margin: 12px 16px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
 .rtread > span:not(.pagespin) { flex: 1; min-width: 0; }
 .rtread .btn { flex: none; display: inline-flex; gap: 6px; align-items: center; }
@@ -34,11 +25,6 @@
 .rtchip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-style: normal; font-size: 12.5px; white-space: nowrap; }
 .rtchip.lack { border-color: var(--red); }
 .rtchip.praise { color: var(--muted); }
-.rttask { display: flex; gap: 7px; align-items: baseline; margin-top: 4px; font-size: 13.5px; font-weight: 500; }
-.rttask svg, .rttask i { flex: none; width: 12px; height: 12px; font-size: 12px; align-self: center; }
-.rttask small { font-weight: 400; color: var(--muted); }
-.rttask.made { font-weight: 400; color: var(--muted); }
-.rtunread { margin-top: 2px; }
 .rtf .rtrange { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .rtf .rtrange input.field { width: 64px; flex: none; }
 .rtf .rttodo { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; cursor: pointer; }
@@ -120,3 +106,192 @@ a.rtclean:hover { color: var(--ink); text-decoration: underline; }
 .rttab .rtat { display: block; margin-top: 4px; max-width: 60ch; font-weight: 400; font-size: 12.5px; color: var(--muted); white-space: normal; }
 .rttab .rtat a { color: var(--ink); }
 .rttab tbody th:has(.rtfix), .rttab tbody th:has(.rtat) { width: 38%; min-width: 340px; }
+
+/* ---------- the line under the tabs, and the window Filters ---------- */
+.rvbar { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.rvbar .pfchip:not(.clear) > .ic, .rvbar .pfchip:not(.clear) > i { font-size: 12px; }
+.rvbadge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 11.5px; font-weight: 600; font-style: normal; font-variant-numeric: tabular-nums; }
+.rvf { border-bottom: 1px solid var(--line); }
+.rvf > summary { display: flex; align-items: center; gap: 12px; padding: 11px 2px; cursor: pointer; list-style: none; }
+.rvf > summary::-webkit-details-marker { display: none; }
+.rvf > summary > svg, .rvf > summary > i:first-child { flex: none; width: 17px; height: 17px; font-size: 16px; text-align: center; color: var(--muted); fill: currentColor; }
+.rvf > summary > span { flex: 1; min-width: 0; }
+.rvf > summary b { display: block; font-size: 15px; }
+.rvf > summary small { display: block; color: var(--muted); font-size: 12.5px; }
+.rvf > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 5px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); }
+.rvf[open] > summary::after { transform: rotate(45deg); }
+.rvf > :not(summary) { margin: 0 2px 12px 31px; }
+.rvone .saptick:last-child { border-bottom: 0; }
+.rvdays { display: flex; flex-wrap: wrap; gap: 10px; }
+.rvdays label { flex: 1 1 140px; display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+.rvclear { margin: 0; font-size: 14px; }
+
+/* ---------- Sentiment: a part under the other, each under its own heading ---------- */
+.rvsec { padding: 22px 16px 4px; }
+.rvsec > header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; }
+.rvsec h3 { margin: 0; font-size: 17px; }
+.rvsec header .hint { margin: 2px 0 0; }
+.rvsec .rtmix { padding: 2px 0 14px; }
+.rvsec .rtspread { margin: 0; }
+.rvtiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; padding: 16px 16px 0; }
+.rvtile { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 12px 14px 13px; border: 1px solid var(--line); border-radius: 14px; color: inherit; }
+.rvtile:hover { background: var(--hover); }
+.rvtile small { color: var(--muted); font-size: 13px; }
+.rvtile b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+.rvtile:first-child b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.rvtile span { color: var(--muted); font-size: 13px; }
+/* how far a number moved against the stretch before */
+.rvgap { margin-left: 7px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rvtile .rvgap.up, .rvgap.up { color: var(--green); }
+.rvtile .rvgap.down, .rvgap.down { color: var(--red); }
+
+/* a line of a list with a bar: what guests rate, and the listings they rate lowest */
+.rvrated, .rvlow { list-style: none; margin: 0 -10px; padding: 0; }
+.rvrated a, .rvlow a { display: grid; grid-template-columns: 20px minmax(110px, 230px) minmax(40px, 1fr) 40px 92px 56px; align-items: center; gap: 4px 12px; padding: 7px 10px; border-radius: 10px; color: inherit; font-size: 14.5px; }
+.rvlow a { grid-template-columns: minmax(150px, 380px) minmax(40px, 1fr) 40px 92px; }
+.rvrated a:hover, .rvlow a:hover { background: var(--hover); }
+.rvrated a > i { font-style: normal; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.rvrated b, .rvlow b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rvrated b small { color: var(--muted); font-weight: 400; font-size: 12.5px; white-space: nowrap; }
+.rvof { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rvb { display: block; height: 10px; border-radius: 3px; background: var(--soft); }
+.rvb u { display: block; height: 100%; border-radius: 3px 4px 4px 3px; background: var(--red); }
+.rvb u.mid { background: var(--amber); }
+.rvb u.hi { background: var(--green); }
+
+/* how it moves: a line a category, over the stretches of the time shown */
+.rvplot { display: grid; grid-template-columns: 24px minmax(0, 1fr); grid-template-rows: 250px 24px; gap: 0 6px; padding: 8px 6px 0 0; border-radius: 8px; }
+.rvplot:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.rvy, .rvarea, .rvx { position: relative; }
+.rvy span { position: absolute; right: 0; transform: translateY(-50%); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rvarea { touch-action: pan-y; }
+.rvarea > u { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.rvarea svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rvarea path { fill: none; stroke: var(--rvhue); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.rvarea path.c9 { stroke-dasharray: 5 4; }
+.rvarea path.all { stroke-width: 3; }
+.rvarea path.off { stroke: var(--line); stroke-width: 1.5; }
+.rvdot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--rvhue); box-shadow: 0 0 0 2px var(--bg); }
+i.rvat { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; box-shadow: 0 0 0 1.5px var(--bg); }
+.rvhair { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+.rvx { grid-column: 2; }
+.rvx span { position: absolute; top: 6px; transform: translateX(-50%); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.rvx span:first-child { transform: none; }
+.rvx span.end { transform: translateX(-100%); }
+.rvkeys { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 0 30px; }
+.rvkeys button { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
+.rvkeys button:hover { background: var(--hover); }
+.rvkeys button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.rvkeys button.off { color: var(--muted); }
+.rvkeys button.off i { opacity: .35; }
+.rvkeys i, .rvread i { flex: none; width: 14px; height: 0; border-top: 3px solid var(--rvhue); border-radius: 2px; }
+.rvkeys .c9 i, .rvread.c9 i { border-top-style: dashed; border-radius: 0; }
+.rvread { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.rvread strong { min-width: 1.9em; font-variant-numeric: tabular-nums; }
+.rvread small { margin-left: auto; padding-left: 10px; font-variant-numeric: tabular-nums; }
+:is(.rvarea, .rvkeys) .all, .rvread.all { --rvhue: var(--ink); }
+:is(.rvarea, .rvkeys) .c1, .rvread.c1 { --rvhue: var(--chart1); }
+:is(.rvarea, .rvkeys) .c2, .rvread.c2 { --rvhue: var(--chart2); }
+:is(.rvarea, .rvkeys) .c3, .rvread.c3 { --rvhue: var(--chart3); }
+:is(.rvarea, .rvkeys) .c4, .rvread.c4 { --rvhue: var(--chart4); }
+:is(.rvarea, .rvkeys) .c5, .rvread.c5 { --rvhue: var(--chart5); }
+:is(.rvarea, .rvkeys) .c6, .rvread.c6 { --rvhue: var(--chart6); }
+:is(.rvarea, .rvkeys) .c7, .rvread.c7 { --rvhue: var(--chart7); }
+:is(.rvarea, .rvkeys) .c8, .rvread.c8 { --rvhue: var(--chart8); }
+:is(.rvarea, .rvkeys) .c9, .rvread.c9 { --rvhue: var(--muted); }
+.rvgrid { margin-top: 12px; font-size: 13.5px; }
+.rvgrid > summary { width: fit-content; padding: 4px 0; color: var(--muted); cursor: pointer; }
+.rvgrid > summary:hover { color: var(--ink); }
+.rvgrid .pftable { padding: 4px 0 0; }
+.rvgrid tbody th { min-width: 130px; }
+
+/* what they write about: missed to the left of the middle, praised to the right */
+.rvwrites { display: grid; }
+.rvwrites p { display: grid; grid-template-columns: minmax(130px, 230px) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0 12px; min-height: 30px; margin: 0; font-size: 14.5px; }
+.rvwrites p > span { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
+.rvwrites p > span i { flex: none; width: 1.4em; font-style: normal; text-align: center; }
+.rvwrites p > small { color: var(--muted); font-size: 12.5px; }
+.rvwrites p > small:nth-child(2) { text-align: right; }
+.rvwrites a { display: flex; align-items: center; gap: 8px; height: 100%; padding: 6px 0; color: inherit; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rvwrites a.lacking { justify-content: flex-end; margin-right: -12px; }
+.rvwrites a.praised { flex-direction: row-reverse; justify-content: flex-end; border-left: 1px solid var(--line); }
+.rvwrites a b { flex: none; font-weight: 600; }
+.rvwrites a u { display: block; min-width: 3px; max-width: calc(100% - 3em); height: 14px; border-radius: 4px 0 0 4px; background: var(--red); }
+.rvwrites a.praised u { border-radius: 0 4px 4px 0; background: var(--green); }
+.rvwrites a[href]:hover u { filter: brightness(.88); }
+
+/* the reviews to read first */
+.rvworst { list-style: none; margin: 0 -10px; padding: 0; }
+.rvworst li { padding: 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.rvworst li:hover { background: var(--hover); }
+.rvworst.few li:nth-child(n + 7) { display: none; }
+.rvworst p { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; margin: 0; }
+.rvworst p a { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rvworst p a:hover { text-decoration: underline; }
+.rvworst p .rtscore { min-width: 1.9em; text-align: left; }
+.rvworst p small { margin-left: auto; color: var(--muted); font-size: 13px; }
+.rvsays { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; width: 100%; margin: 3px 0 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; line-height: 1.45; text-align: left; white-space: pre-line; cursor: pointer; }
+.rvall { margin: 12px 0 0; }
+
+/* ---------- every review, in a table ---------- */
+.rvtools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.rvtools .fline { flex: 1 1 380px; flex-wrap: wrap; min-width: 0; overflow: visible; }
+.rvout { flex: none; display: inline-flex; gap: 8px; }
+.rvout .btn { display: inline-flex; align-items: center; gap: 7px; }
+.rvtab { padding-top: 0; }
+.rvtab th.num, .rvtab td.num { text-align: right; }
+.rvtab thead a { color: inherit; }
+.rvtab thead a:hover, .rvtab thead th[aria-sort] a { color: var(--ink); }
+.rvtab tbody tr[data-rtopen] { cursor: pointer; }
+.rvtab tbody tr[data-rtopen]:hover { background: var(--hover); }
+.rvtab td small { color: var(--muted); font-size: 12px; }
+.rvtab td.rvnum { padding-left: 4px; }
+.rvtab td.rvnum button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.rvtab td.rvnum button:hover { color: var(--ink); text-decoration: underline; }
+.rvtab td.k-listing { min-width: 150px; max-width: 230px; white-space: normal; font-weight: 600; }
+.rvtab td.k-listing a, .rvtab td.k-guest a { color: inherit; }
+.rvtab td.k-words { width: 99%; min-width: 260px; white-space: normal; }
+.rvtab td.k-task { min-width: 180px; white-space: normal; }
+.rvtab td.k-why { min-width: 200px; white-space: normal; }
+.rvtab .rtscore { min-width: 0; }
+.rvtab .rtwhy { margin-top: 0; }
+.rvwords { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 14px; line-height: 1.45; white-space: pre-line; }
+.rvtab tr.rtpast td { color: var(--muted); }
+.rvtab tr.rtline td { padding: 9px 12px; background: var(--soft); font-size: 13.5px; font-weight: 500; white-space: normal; }
+
+@media (max-width: 690px) {
+  .rvtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rvtile b { font-size: 17px; }
+  .rvrated a { grid-template-columns: 18px minmax(0, 1fr) auto 44px; }
+  .rvlow a { grid-template-columns: minmax(0, 1fr) auto 44px; }
+  .rvrated a .rvof, .rvlow a .rvof { order: 1; }
+  .rvrated a .rvgap { display: none; }
+  .rvrated a .rtscore, .rvlow a .rtscore { order: 2; text-align: right; }
+  .rvrated a .rvb, .rvlow a .rvb { order: 3; grid-column: 1 / -1; }
+  .rvrated a .rvb { margin-left: 30px; }
+  .rvrated b small { display: block; }
+  .rvplot { grid-template-rows: 210px 24px; }
+  .rvx .odd { display: none; }
+  .rvkeys { padding-left: 0; }
+  .rvwrites p { grid-template-columns: minmax(96px, 34%) minmax(0, 1fr) minmax(0, 1fr); font-size: 13.5px; }
+  .rvtools .fline { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; }
+  /* each review a block of its own, and the headings a line that is moved along, to put them in another order */
+  .rvtab, .rvtab table, .rvtab tbody { display: block; }
+  .rvtab thead { display: block; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+  .rvtab thead tr { display: flex; gap: 16px; }
+  .rvtab thead th { flex: none; padding: 9px 0; border: 0; }
+  .rvtab thead th:not(:has(a)) { display: none; }
+  .rvtab tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .rvtab tbody td { display: block; width: auto; min-width: 0; max-width: none; padding: 0; border: 0; text-align: left; }
+  .rvtab tbody td.num { text-align: left; }
+  .rvtab tbody td:is(.k-wrote, .k-came, .k-cleaned, .k-task):not(:has(> .dim:only-child))::before { content: attr(data-name) " "; color: var(--muted); }
+  .rvtab tbody td:has(> .dim:only-child):not(.k-why) { display: none; }
+  .rvtab tbody td.k-rating { order: -3; font-size: 17px; }
+  .rvtab tbody td.k-listing { order: -2; flex: 1; min-width: 60%; font-size: 14.5px; }
+  .rvtab tbody td.rvnum { order: -1; }
+  .rvtab tbody td.k-words { order: 1; flex: 1 1 100%; min-width: 100%; }
+  .rvtab tbody td.k-why, .rvtab tbody td.k-task { order: 2; flex: 1 1 100%; min-width: 100%; }
+  .rvtab tbody td.num:not(.k-rating, .rvnum)::before { content: attr(data-name) " "; color: var(--muted); font-weight: 400; }
+  .rvtab tbody tr.rtline { padding: 0; }
+  .rvtab tbody tr.rtline td { flex: 1; padding: 9px 12px; }
+}
