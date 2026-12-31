@@ -40,10 +40,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
-        WindowGroup { Whole().onOpenURL { u in Way.shared.address = u.scheme == "mench" ? String(u.absoluteString.dropFirst(6)) : u.path; Way.shared.follow(Phone.shared.world) }.onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in Way.shared.address = a.webpageURL?.path ?? ""; Way.shared.follow(Phone.shared.world) } }
+        // (what was pressed is a link of the site, or a task on the Home Screen, which the widget names by its number: mench:task:3484801)
+        WindowGroup { Whole().onOpenURL { u in go(u.scheme == "mench" ? String(u.absoluteString.dropFirst(6)) : u.path) }.onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in go(a.webpageURL?.path ?? "") } }
             .onChange(of: phase) { if phase == .background { Phone.shared.away() } }
     }
 }
+@MainActor private func go(_ address: String) { Way.shared.address = address; Way.shared.follow(Phone.shared.world) }
 struct Whole: View {
     private var phone: Phone { Phone.shared }; @Environment(\.scenePhase) private var phase; @State private var way = Way.shared
     var body: some View {

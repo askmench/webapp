@@ -86,7 +86,7 @@ class Main : ComponentActivity() {
     when {
         !Phone.signed && w == null -> SignIn()
         w == null -> Whole { Progress(); Spacer(Modifier.height(16.dp)); Text(said(if (Phone.signal) "getting" else "nosignal"), color = ink("muted")) }
-        Phone.old -> Whole { Text(said("tooold", w.held.number("shows", 3)), textAlign = TextAlign.Center, fontSize = 17.sp); Spacer(Modifier.height(20.dp)); val go = rememberCoroutineScope(); Main(said("retry")) { go.launch { Phone.sync() } } }
+        Phone.old -> Whole { Text(said("tooold", w.held.number("shows", 3)), textAlign = TextAlign.Center, fontSize = 17.sp); Spacer(Modifier.height(20.dp)); Main(said("retry")) { Phone.scope.launch { Phone.sync() } } }
         else -> Frame(w)
     }
 }
@@ -133,8 +133,8 @@ class Main : ComponentActivity() {
 
 /* ---------- who it is ---------- */
 @Composable private fun SignIn() {
-    var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; val go = rememberCoroutineScope()
-    fun next() { if (busy || (if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; go.launch { if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket); busy = false } }
+    var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    fun next() { if (busy || (if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; Phone.scope.launch { if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket); busy = false } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         // (the picture the site wears on Mench. One that wears an icon or an emoji there shows what the app itself wears)
         val logo = Phone.look.logo; val as_ = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)); if (logo.startsWith("http") || logo.startsWith("/")) Picture(logo, as_, 400) else Image(painterResource(R.drawable.logo), null, as_)

@@ -4,7 +4,7 @@ set -o pipefail
 command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen > /dev/null 2>&1
 node trial/site.js 8787 > /tmp/site.log 2>&1 &
 kit=${1:-trial/kit}; its() { node -p "require('./$kit/$1.json').$2"; }
-export KIT=../$kit SITE="$(its app site)" CALLED="$(its app called)" ID="$(its app id)" FORCAMERA="$(its words forcamera)"
+export KIT=../$kit SITE="$(its app site)" HOST="$(its app site | sed 's|.*//||; s|:.*||')" CALLED="$(its app called)" ID="$(its app id)" FORCAMERA="$(its words forcamera)"
 # why the app died, as the machine wrote it down
 crash() { sleep 5; f=$(ls -t ~/Library/Logs/DiagnosticReports/Mench*.ips 2> /dev/null | head -1); [ -n "$f" ] && node -e "const t = require('fs').readFileSync(process.argv[1], 'utf8'), j = JSON.parse(t.slice(t.indexOf('\n'))), at = j.threads[j.faultingThread]; console.log('crash:', JSON.stringify([j.exception, j.termination, j.asi])); for (const f of at.frames.slice(0, 40)) console.log('crash:  ' + (j.usedImages[f.imageIndex] || {}).name + ' ' + (f.symbol || '?') + ' ' + (f.sourceFile || '') + ':' + (f.sourceLine || ''));" "$f"; return 0; }
 cd iphone && xcodegen generate -q || exit 1

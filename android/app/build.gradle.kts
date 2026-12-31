@@ -23,7 +23,9 @@ android {
     sourceSets["main"].assets.srcDirs("../../shared", layout.buildDirectory.dir("kit"))
     sourceSets["main"].res.srcDirs("src/main/res", kit.resolve("res"))
     sourceSets["androidTest"].kotlin.srcDirs("src/androidTest/kotlin")
-    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) } }
+    // (signed with the key the machine is given, and otherwise with one for trials, which no store takes)
+    val key = System.getenv("KEYSTORE"); if (key != null) signingConfigs { create("own") { storeFile = file(key); storePassword = System.getenv("KEYSTORE_PASSWORD"); keyAlias = System.getenv("KEY_ALIAS"); keyPassword = System.getenv("KEY_PASSWORD") } }
+    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")); signingConfig = signingConfigs.getByName(if (key != null) "own" else "debug") } }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     lint { checkReleaseBuilds = false }
 }

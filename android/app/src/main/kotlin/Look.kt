@@ -82,7 +82,7 @@ object Pictures {
     }
 }
 @Composable fun Picture(url: String, modifier: Modifier = Modifier, wide: Int = 1080, scale: ContentScale = ContentScale.Crop, says: String? = null) {
-    val picture by produceState<Bitmap?>(null, url) { value = Pictures.load(url, wide) }
+    val picture by produceState<Bitmap?>(null, url) { value = withContext(Dispatchers.Main) { Pictures.load(url, wide) } }
     Box(modifier.background(ink("soft"))) { picture?.let { Image(it.asImageBitmap(), says, Modifier.matchParentSize(), contentScale = scale) } }
 }
 

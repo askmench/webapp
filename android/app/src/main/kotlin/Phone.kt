@@ -57,8 +57,11 @@ object Phone {
     /** the copy is too old to be shown: a right that was taken back could not have reached this phone */
     val old get() = world?.let { System.currentTimeMillis() - at > it.held.number("shows", 3) * 86400000 } == true
 
+    /** what the screens show changes on the phone's main thread alone, whoever asks for it: a screen, or the work that is done while the app is closed */
+    private suspend fun <T> shown(work: suspend CoroutineScope.() -> T): T = withContext(Dispatchers.Main, work)
+
     /** reads the copy again, with what was done here laid over it */
-    suspend fun again() {
+    suspend fun again() = shown {
         val made = withContext(Dispatchers.Default) { val app = store.said("app"); if (app.isEmpty()) null else World(Held(Json.read(app).obj()), store.intents(), store.entities(), store.did().filter { it.trouble.isEmpty() }) }
         world = made; if (made != null) Reminders.set(context, made); Widget.draw(context)
     }
@@ -78,11 +81,11 @@ object Phone {
     /* ---------- the site ---------- */
     private val one = Mutex()
     /** Sends what waits, in the order it was done, and reads what changed. True where the site was reached and nothing waits any more */
-    suspend fun sync(): Boolean = one.withLock {
-        if (!site.signedIn) { signed = false; return false }
+    suspend fun sync(): Boolean = shown { one.withLock {
+        if (!site.signedIn) { signed = false; return@shown false }
         val done = try { withContext(Dispatchers.IO) { send() && read() }.also { signal = true } } catch (e: IOException) { signal = false; false } catch (e: Refused) { signal = true; false }
         signed = site.signedIn; if (!signed) leave(); done
-    }
+    } }
     private suspend fun send(): Boolean {
         while (true) {
             val all = store.did().filter { it.trouble.isEmpty() }; if (all.isEmpty()) return true
@@ -104,15 +107,15 @@ object Phone {
         while (rounds++ < 40) {
             val r = site.post("/api/phone/read", body)
             if (r["ask"] == true) { body = mapOf("mark" to store.said("mark"), "words" to store.said("wordsof"), "has" to store.has()); continue }
-            at = System.currentTimeMillis(); store.say("at", at.toString()); if (r["words"] != null) store.say("words", Json.write(r["words"]))
+            val then = System.currentTimeMillis(); store.say("at", then.toString()); if (r["words"] != null) store.say("words", Json.write(r["words"]))
             if (r["same"] != true) { store.take(r); store.say("site", Json.write(r["site"])) } else if (r["words"] != null) store.say("wordsof", r["said"].text())
             if (r["more"].long() > 0) { body = mapOf("has" to store.has(), "words" to store.said("wordsof")); continue }
-            withContext(Dispatchers.Main) { dress(store.said("site"), store.said("words")); again() }; return true
+            shown { at = then; dress(store.said("site"), store.said("words")); again() }; return true
         }
         return false
     }
     /** while the app is open: the site is asked for its pulse, which costs nothing, and for what changed once it moved */
-    suspend fun listen() {
+    suspend fun listen() = shown {
         var pulse = ""; sync()
         while (true) {
             delay(20000); if (!site.signedIn) continue
@@ -126,12 +129,12 @@ object Phone {
     /* ---------- who it is ---------- */
     suspend fun code(contact: String): Pair<String, String> = ask { site.post("/api/login/start", mapOf("contact" to contact, "by" to if (contact.contains('@')) "email" else "text")) }.let { (r, no) -> (r["ticket"].text()) to no }
     /** '' once somebody is signed in, and otherwise why not */
-    suspend fun enter(contact: String, code: String, ticket: String): String {
-        val (r, no) = ask { site.post("/api/login/verify", mapOf("contact" to contact, "code" to code, "ticket" to ticket)) }; if (no.isNotEmpty()) return no
-        if (r["fresh"] == true || !site.signedIn) return say("notyours"); signed = true; sync(); return ""
+    suspend fun enter(contact: String, code: String, ticket: String): String = shown {
+        val (r, no) = ask { site.post("/api/login/verify", mapOf("contact" to contact, "code" to code, "ticket" to ticket)) }
+        if (no.isNotEmpty()) no else if (r["fresh"] == true || !site.signedIn) say("notyours") else { signed = true; sync(); "" }
     }
     private suspend fun ask(what: () -> Obj): Pair<Obj, String> = try { withContext(Dispatchers.IO) { what() }.let { r -> r to if (r["ok"] == false) r["error"].text() else "" } } catch (e: Refused) { emptyMap<String, Any?>() to (e.message ?: "") } catch (e: IOException) { emptyMap<String, Any?>() to say("nosignal") }
     fun signOut() { scope.launch { withContext(Dispatchers.IO) { try { site.post("/api/logout", emptyMap()) } catch (e: Exception) { } }; site.forget(); leave() } }
     /** nothing of Mench stays on this phone once nobody is signed in */
-    private suspend fun leave() { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; world = null; at = 0; signed = false; Reminders.clear(context); Widget.draw(context) }
+    private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; world = null; at = 0; signed = false; Reminders.clear(context); Widget.draw(context) }
 }
