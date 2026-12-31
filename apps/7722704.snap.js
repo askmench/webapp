@@ -38,7 +38,7 @@ const skill = require('../skills').reads({ FindTheIdeasOfAPage: { needs: 'words'
 const { MENTION, INCLUDE, INTENT, REMOVAL } = require('../ids'), N = Number;
 const MOST = require('../numbers')({ names: 'NamesLookedUpOnAPage', name: 'CharactersInANameFound', is: 'CharactersAboutANameFound', by: 'CharactersInANameLookedUp', ideas: 'IdeasKeptOfAPage', idea: 'CharactersInAnIdeaOfAPage', found: 'IdeasFoundOnAPage', named: 'NamesFoundOnAPage',
   text: 'CharactersReadOfAPage', title: 'CharactersInTheTitleOfAKeptPage', about: 'CharactersInTheDescriptionOfAKeptPage', there: 'IdeasAnAIIsToldAreThere', own: 'IntentsComparedWithAnIdea', kept: 'IdeasShownOfAPage', hour: 'PagesReadByAIAnHour', undo: ['MinutesToTakeAPageBack', 60000],
-  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain', branch: 'IdeasUnderOnePartOfAWebsite' });      // what may be changed on Mench
+  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', entities: 'EntitiesFromAIAnHour', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain', branch: 'IdeasUnderOnePartOfAWebsite' });      // what may be changed on Mench
 const READ = 300;                                              // how many intents of one entity a question looks through
 
 /* ---------- what needs no database ---------- */
@@ -82,10 +82,10 @@ const intentOf = ({ t, limits = [], kind = 0, about = [], who = 0, by = '', from
   ...(who || by ? [[...(who ? ['@' + N(who)] : []), SAID.say('by', inert(oneLine(by, MOST.by)))].join(' ')] : []), ...from, ...(answers ? ['+#' + N(answers)] : [])].join('\n');
 
 /* q, pool, pub; webPages, things, spaces: apps/7722709.js, apps/7880057.js and spaces.js; bodies(rows, me): the words of intents as this member may read them; ai: { smallest, aside, say(model) };
-   manage: { removeIntent, removeEntity }; may: { make(me), once(me) }, who makes an entity and how many an hour; fresh(me): is this account new; keeps: { of(me), keep(site, me, what, value) }; sign(text): what only this site can have written;
+   manage: { removeIntent, removeEntity }; may: { make(me), once(me) }, who makes an entity and how many an hour a new account does; fresh(me): is this account new; keeps: { of(me), keep(site, me, what, value) }; sign(text): what only this site can have written;
    ids(...births): the entities born so; page(address, me): the page's entity, where this member may see it; opens(me): the choice their next intent starts with; goes(): what the extension goes by (7722704.set.js) */
 module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, may, fresh = async () => false, keeps, ids, page, opens = async () => '', goes = async () => ({}), sign, moved = () => {}, log = () => {} }) => {
-  const { Say } = pub, pressed = often(() => MOST.hour), puts = often(() => MOST.put), putsNew = often(() => MOST.putNew);
+  const { Say } = pub, pressed = often(() => MOST.hour), puts = often(() => MOST.put), putsNew = often(() => MOST.putNew), named = often(() => MOST.entities);      // named: a website that is put whole names more than somebody makes by hand in an hour
   const face = u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', person: u.person || undefined });
   const titleOf = (words, names) => pub.named(String(words || '').split('\n').find(l => l.trim()) || '', names).trim();
 
@@ -163,7 +163,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     if (!ideas.length && !(gone.length && seen) && (closed || !open)) throw new Say(Sx('SayKeepAnIdeaFirst', "Keep an idea first"));
     if (names.some(x => x.make) && !(await may.make(me))) throw new Say(Sx('SayNewEntitiesAreMadeByAdministratorsHereChoose0fcr', "New {entities} are made by {administrators} here. Choose one that is on {Mench} already"));
     if (!((await fresh(me)) ? putsNew : puts)(me.id)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later"));
-    const used = await things.pick(names.map(x => ({ name: x.name, kind: x.kind })), { me, people: 'any' }), once = async () => { if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later")); };
+    const used = await things.pick(names.map(x => ({ name: x.name, kind: x.kind })), { me, people: 'any' }), once = async () => { if (!((await fresh(me)) ? await may.once(me) : named(me.id))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later")); };
     // one that says what one of their own says is that one, also where that was written after their browser asked: two pages of a website say the same more often than not
     const lone = ideas.filter(x => !x.same && !x.other), own$ = lone.length ? closest(lone.map(x => x.t), (await around(me, used.filter(Boolean).map(u => u.id), { own: MOST.own })).filter(x => x.mine)) : []; lone.forEach((x, i) => { if (own$[i] && own$[i].sure) x.same = own$[i].hashtag.toLowerCase(); });
     const same = ideas.map(x => x.same).filter(Boolean), twins = new Map((same.length ? await mench.intents(q, { named: same }, 'id, hashtag, body, entity_creator AS creator, version') : []).map(r => [String(r.hashtag).toLowerCase(), r])), mayRead = await bodies([...twins.values()], me);
