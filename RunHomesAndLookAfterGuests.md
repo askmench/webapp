@@ -508,7 +508,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
 - Anybody else in the project may write one too. It is suggested, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
 - An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.
-- They stand in Marketplace, under Skills. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
+- They stand in Marketplace, under Skills, where Add begins a new one: say it in your own words, and an AI model of yours can write it out. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
 - Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
 
 #WriteDownHowGuestsAreAnswered

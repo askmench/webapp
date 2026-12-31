@@ -268,6 +268,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 
 A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
 
+- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
@@ -442,11 +443,13 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 
 One of your own is an entity you make: a name, a picture, and what it is for.
 
+- Press Add among the agents of Marketplace, and say in your own words whom you want: an AI model of yours fills in the rest, for you to read and to change.
 - Choose which AI model speaks as it. Where you choose none, your Default AI does.
 - What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
 - Turn on its notebook, and it keeps what it should remember from one answer to the next. You can read it and rewrite it.
 - Choose the connections it may use, and the most it may cost in 30 days.
 - Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
+- Offer it to everybody. Once an administrator says yes it stands in Marketplace, as it was that day: what you change afterwards is yours alone, until you offer it again.
 - An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
 
 #AskAnAgentOrMakeOneOfYourOwn @Agents
@@ -1038,7 +1041,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
 - Anybody else in the project may write one too. It is suggested, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
 - An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.
-- They stand in Marketplace, under Skills. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
+- They stand in Marketplace, under Skills, where Add begins a new one: say it in your own words, and an AI model of yours can write it out. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
 - Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
 
 #WriteDownHowGuestsAreAnswered
@@ -1605,6 +1608,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
+- One that is not there yet is added with the button Add: its name and its web address are enough. It can be connected once an administrator says yes.
 - A preview counts what is there, and you tick what is brought in.
 - From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again.
 - The same person, listing or reservation is one entity here, whichever connection it came through.

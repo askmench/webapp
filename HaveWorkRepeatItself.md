@@ -2,6 +2,7 @@
 
 A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
 
+- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
