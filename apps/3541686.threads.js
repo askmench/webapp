@@ -2,13 +2,13 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Whoever hosts for years reads twenty thousand conversations and reviews, and a new message comes in every minute. So the list of them is read whole once, and again every ten minutes behind whoever asks. In between
-   it is asked what was written since, and only the threads that names are read again. Nothing changes a thread but an interaction that names it, or one that takes the place of one that did, or takes
-   it away: the word of its newest message is looked for as well, since that may be changed or taken away without its thread being named.
+   it is asked which intents were written about since, and only the threads among them are read again: an import that writes ten thousand tasks reads none. Nothing changes a thread but an interaction that names it, or one
+   that takes the place of one that did, or takes it away: the word of its newest message is looked for as well, since that may be changed or taken away without its thread being named.
 
    One list serves everybody who reads the same connections, with all that anybody said of each thread (read, starred, snoozed, assigned: 3541686.marks.js). Whose word counts for whom, apps/3541686.js says. */
 const mench = require('../interactions'), listOrder = require('../listorder');
 const { MENTION, INCLUDES_ANY: ONLY, INCLUDE, SEEN_INTENT, LISTED_INTENT: LISTED } = require('../ids');
-const N = Number, WHOLE = 600000, KEPT = 40, FEW = 2000;      // how often all of it is read again, how many lists are kept, and how many new interactions are looked at one by one
+const N = Number, WHOLE = 600000, KEPT = 40, FEW = 2000, FAR = 50000;      // how often all of it is read again, how many lists are kept, how many threads are read one by one, and how many new interactions are looked at
 
 module.exports = ({ q, now = () => Date.now(), log = () => {} }) => {
   const held = new Map();
@@ -44,19 +44,22 @@ module.exports = ({ q, now = () => Date.now(), log = () => {} }) => {
     return out;
   }
   const newest = async () => N(((await mench.interactions(q, {}, 'max(id) AS id'))[0] || {}).id) || 0;
-  /** The intents that what was written after one interaction, and up to another, names, and those of what it takes the place of. That somebody only looked at an intent is left out. null: more is written than is looked at one by one */
-  async function since(from, upto) {
-    const rows = await mench.interactions(q, { with: { 'c2?': 'replaces' }, id: { over: from }, if: 'c.id <= :upto AND num_nonnulls(c.intent_in, c.intent_out, c2.intent_in, c2.intent_out) > 0 AND NOT (c.entity_type = ANY(:views::bigint[]) AND c.entity_out IS NULL AND c.value IS NULL)', given: { upto, views: [SEEN_INTENT, LISTED] } },
-      'ARRAY[c.intent_in, c.intent_out, c2.intent_in, c2.intent_out] AS intents', 'c.id', FEW + 1);
-    return rows.length > FEW ? null : new Set(rows.flatMap(r => r.intents.map(N)).filter(Boolean));
+  /** The threads that may have changed with what was written after the last of `h`, and up to another: of the intents that names, and of those what it takes the place of named, the ones that are held (or are the newest message of one
+      that is) and the ones that are of a kind of thread. That somebody only looked at an intent is left out. null: there is more than is read one by one */
+  async function since(w, h, upto) {
+    if (upto - h.top > FAR) return null;
+    const rows = await q(`SELECT i.id, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = i.id AND k.entity_in = ANY($3::bigint[]) AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL) AS thread
+      FROM (SELECT DISTINCT n.id FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.intent_in), (c.intent_out), (v.intent_in), (v.intent_out)) n(id)
+        WHERE c.id > $1 AND c.id <= $2 AND n.id IS NOT NULL AND NOT (c.entity_type = ANY($4::bigint[]) AND c.entity_out IS NULL AND c.value IS NULL)) i`, [h.top, upto, w.kinds, [SEEN_INTENT, LISTED]]);
+    const some = new Set(); for (const r of rows) { const id = N(r.id), of = h.tails.get(id); if (r.thread || h.rows.has(id)) some.add(id); if (of) some.add(of); }
+    return some.size > FEW ? null : some;
   }
   // (up to which interaction it holds is asked before anything is read: what is written meanwhile is looked at the next time)
   async function whole(w, h) { const top = await newest(), rows = await read(w); Object.assign(h, { rows, top, whole: now(), tails: new Map([...rows.values()].map(r => [r.tail, r.intent])) }); }
   async function further(w, h) {
-    const top = await newest(); if (top === h.top) return; const some = top > h.top ? await since(h.top, top) : null; if (!some) return whole(w, h);
-    // the threads among them, and the one a newest message was of
-    for (const i of [...some]) if (h.tails.has(i)) some.add(h.tails.get(i));
-    if (some.size) { const rows = await read(w, [...some]); for (const id of some) { const was = h.rows.get(id); if (was) h.tails.delete(was.tail); h.rows.delete(id); } for (const [id, r] of rows) { h.rows.set(id, r); h.tails.set(r.tail, id); } }
+    const top = await newest(); if (top === h.top) return; const some = top > h.top ? await since(w, h, top) : null; if (!some) return whole(w, h);
+    if (some.size) { const again = await read(w, [...some]), rows = new Map(h.rows), tails = new Map(h.tails);
+      for (const id of some) { const was = rows.get(id); if (was) { tails.delete(was.tail); rows.delete(id); } } for (const [id, r] of again) { rows.set(id, r); tails.set(r.tail, id); } Object.assign(h, { rows, tails }); }
     h.top = top;
   }
   /** The threads of some connections: Map(first intent → thread), not to be written on. `w`: { kinds: what counts as a thread, conns: the connections, trusted: who

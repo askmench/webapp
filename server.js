@@ -2910,7 +2910,6 @@ async function start() {
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     jobs.start();
-    require('./apps/3541686.catchup')({ q, pool, engine: pms.engine }).then(n => { if (n) { beat.at = 0; console.log('[messages] ' + n + ' links say by which way a guest wrote'); } }).catch(failed('messages', 'the ways guests wrote by were not looked through: '));      // (once: conversations from before that was written down)
     born.idOf(q, born.OWNER).then(by => require('./apps/3898679.sharp').wear({ q, pool, site: HOME.id, by: Number(by) || 0 })).then(n => { if (n) { beat.at = 0; console.log('[icons] ' + n + ' entities wear their icon in its usual style'); } }).catch(failed('icons', 'the sharp ones were not changed: '));      // (once)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});      // and the connections a member set to update by themselves are looked at every few minutes
     emoji.json().then(has => has.length > 2 ? [] : emoji.look({ site: HOME, by: tray.by, log: line => console.log('[emoji] ' + line) })).then(list => { if (list.length) { beat.at = 0; console.log('[emoji] ' + list.length + ' emoji written on Mench, each under its group'); } }).catch(failed('emoji', 'the emoji were not brought in: '));      // a Mench that holds none yet: from then on a loop looks for new ones

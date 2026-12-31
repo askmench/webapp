@@ -10,6 +10,7 @@ const born = require('../born'), claimsOf = require('./6172865.claims'), mail = 
 const Sx = require('../say');
 const { may, refused } = require('../rights'), limits = require('../limits'), { STATS, REMOVAL, LISTED_INTENT: LISTED } = require('../ids'), { parse } = require('./7704290');
 const { onLists, wasPut, firstId } = require('../listed');      // an intent on a list: a run of a loop, a loop that is paused
+const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6287.updates.js)
 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor, bodyFor, checkout,
@@ -18,7 +19,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop of a member says why: `skill` (an instruction the site works by, about
-  // loops), `model` (an AI model wrote it), `ours` (Mench keeps it for itself: 6172865.kept.js, which `ours()` gives)
+  // loops), `model` (an AI model wrote it), `ours` (Mench keeps it for itself: 6172865.kept.js, which `ours()` gives), `update` (an update of the site, which names @Loops as an app it changed)
   async function loopNamed(only) {
     const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
     const kinds = (await pub.types(q)).kinds.find(k => k.key === 'mentions').types.map(x => x.id);
@@ -31,7 +32,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
     for (const r of rows) {
       if (met.has(String(r.intent))) continue; met.add(String(r.intent));                 // one schedule an intent: its first @Loops line
       const value = r.value;
-      out.push({ intent: Number(r.intent), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value), why: wrote.has(Number(r.creator)) ? 'model' : engine.isCore(r.intent) ? 'skill' : Number(r.creator) === HOME.id && loops.SECONDS.test(String(value || '').trim()) ? 'ours' : '' });
+      out.push({ intent: Number(r.intent), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value), why: UPDATE.of(value) ? 'update' : wrote.has(Number(r.creator)) ? 'model' : engine.isCore(r.intent) ? 'skill' : Number(r.creator) === HOME.id && loops.SECONDS.test(String(value || '').trim()) ? 'ours' : '' });
     }
     return out;
   }
@@ -464,7 +465,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
       const body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me), head = String(body || '').split('\n')[0].slice(0, 600);
       return { hashtag: l.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine: l.creator === me.id, author: { handle: p.handle, name: p.name }, why: l.why };
     };
-    const [out, others] = (await Promise.all([Promise.all(list.slice(0, 200).map(loopRow)), Promise.all(every.filter(x => x.why && x.why !== 'ours').slice(0, 200).map(otherRow))])).map(rows => rows.filter(Boolean));
+    const [out, others] = (await Promise.all([Promise.all(list.slice(0, 200).map(loopRow)), Promise.all(every.filter(x => x.why && !['ours', 'update'].includes(x.why)).slice(0, 200).map(otherRow))])).map(rows => rows.filter(Boolean));
     return { ...page, loops: out, others };
   }
   // How the newest run of each loop a member wrote stands, for At Work (apps/7887041.js): [{ intent, at, state: 'open' | 'trouble' | 'found' | 'none', said }]

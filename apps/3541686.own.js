@@ -11,7 +11,8 @@
      unread       what makes it pending was not looked at yet
      its marks    read, done, starred, a priority, snoozed: each a link of its own, written by the member and by nobody else (3541686.marks.js)
 
-   The list is kept (memory.js), and made again once something is written that is of the member, of a space of theirs, or of what its questions found, once they looked at something, and as a snooze ends.
+   The list is kept in parts (memory.js), so that only what may have changed is made again: whom they wrote with and what they asked AI models, which take longest to find, once something is written by them, to them or
+   about what is theirs; what there is in each conversation, once something is written about a space of theirs too; and how each stands, once they looked at something, a rule says something else, or a snooze ends.
 
    A chat begun by somebody the member does not follow, and is in no space with, is a request: it stands apart until they accept it, answer, or follow.
    Every space a member opens is a group, whether or not anything was written there yet (`bare`). What is written in one is read, and answered, by its people, by those of the spaces under it
@@ -60,15 +61,20 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     return (await q(`${b.sql} SELECT s.who, s.under AS space, max(s.id) AS last, min(s.id) AS first, count(*)::int AS n FROM msgs s WHERE ${b.if} GROUP BY s.who, s.under`, b.args)).map(r => ({ who: r.who.map(N), space: N(r.space), last: N(r.last), first: N(r.first), n: N(r.n) }));
   }
 
-  /* Every conversation of a member, made again once something in it was written, or seen by them, or a rule it goes by says something else: { at, wake, floor, rows, byKey, appOf }. A row: { own, key: whom it is
-     with, by their numbers, who, kind, mine, theirs, first, count, starter, acts, item: the newest of it, last: the second it happened, waits, read, snoozed, … and what the member said of it (mark) } */
-  const index = me => made('the conversations of ' + me.id + ' with people, models and spaces', async () => stand(me, await gather(me)), { of: ix => [me.id, ...ix.places], seen: [me.id], lasts: ix => Math.max(1, ix.wake - ix.at) });
+  /* Every conversation of a member: { at, wake, floor, rows, byKey, appOf }. A row: { own, key: whom it is with, by their numbers, who, kind, mine, theirs, first, count, starter, acts, item: the newest of it, last: the second
+     it happened, waits, read, snoozed, … and what the member said of it (mark) } */
+  const name = me => 'the conversations of ' + me.id + ' with people, models and spaces';
+  const index = me => made(name(me), async () => stand(me, await made(name(me) + ': what is in each', () => gather(me), { of: t => [me.id, ...t.places] })), { of: [me.id], seen: [me.id], lasts: ix => Math.max(1, ix.wake - ix.at) });
   // whom they are with, and what there is in each
   async function gather(me) {
-    const k = await actions.known(), floor = k.since || Infinity, m = await api.messageSql(me), sets = await api.aiSets(), appOf = new Map(sets.flatMap(s => s.ids.map(id => [N(id), N(s.app.id)])));
-    const [chats, pairs, room, did, lv, away, welcome, loops, asks, others$] = await Promise.all([
-      q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.entity_creator = $1) AS mine, max(p.id) FILTER (WHERE p.entity_creator <> $1) AS theirs, min(p.id) AS first, (array_agg(p.entity_creator ORDER BY p.id))[1] AS starter, count(*)::int AS n FROM msgs s JOIN mench.active_intents p ON p.id = s.id GROUP BY s.who`, m.args),
-      api.aiPairs(me), rooms(me), actions.toward(me), actions.levels(), social.hidden(me), api.welcomeFrom(me), born.idOf(q, 'Loops').catch(() => 0), waiting(me).catch(e => { log('[messages] what waits for a word could not be read: ' + e.message); return []; }), between(me)]);
+    const k = await actions.known(), floor = k.since || Infinity, sets = await api.aiSets(), appOf = new Map(sets.flatMap(s => s.ids.map(id => [N(id), N(s.app.id)])));
+    // (what takes longest to find is kept by itself: it changes with what they write, and what is written to them, alone. What others do with these models, or in those spaces, is nothing to it)
+    const part = (what, make, not = []) => made(name(me) + ': ' + what, make, { of: [me.id], not });
+    const [chats, pairs, asks, room, did, lv, away, welcome, loops, others$] = await Promise.all([
+      part('whom they wrote with', async () => { const m = await api.messageSql(me);
+        return q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.entity_creator = $1) AS mine, max(p.id) FILTER (WHERE p.entity_creator <> $1) AS theirs, min(p.id) AS first, (array_agg(p.entity_creator ORDER BY p.id))[1] AS starter, count(*)::int AS n FROM msgs s JOIN mench.active_intents p ON p.id = s.id GROUP BY s.who`, m.args); }, [...spacesOf.held().byId.keys(), ...appOf.keys()]),
+      part('their talk with AI models', () => api.aiPairs(me), [...appOf.keys()]), part('what waits for their word at a model', () => waiting(me).catch(e => { log('[messages] what waits for a word could not be read: ' + e.message); return []; })),
+      rooms(me), actions.toward(me), actions.levels(), social.hidden(me), api.welcomeFrom(me), born.idOf(q, 'Loops').catch(() => 0), between(me)]);
     // (an app: Loops, and a connection that asks something)
     const talks = new Map(), apps = new Set([N(loops), ...did.filter(x => x.kind === 'sides').map(x => x.by)]), byId = spacesOf.held().byId, how = await spacesOf.of(me);
     for (const [id] of how.in) for (const t of [id, ...spacesOf.under(spacesOf.held(), id)]) for (const who of byId.get(t).people.keys()) welcome.add(who);

@@ -12,7 +12,9 @@ let n = 0;
 
 // Four members, a space two of them are in, and an AI model
 async function whole(url) {
-  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), raw = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
+  // as on the server, what was read is kept until something it was made of is written (memory.js)
+  let clock = Date.now(), held = 0; const memory = require('../memory'), pulse = require('./4341.pulse')({ q: raw, touched: (names, by) => kept.touched(names, by), saw: ids => kept.saw(ids), changed: x => kept.changed(x) }), kept = memory({ q: raw, now: () => clock, told: () => { pulse.beat.at = 0; return pulse.told(true); } }), q = kept.asks;
   const spaces = require('../spaces'), born = require('../born'), given = require('../given'), pub = require('../publish'), { ENTITY, INTENT, INCLUDE, MENTION, REPLY, FOLLOW, LIKE, REMOVAL, INCLUDES_ANY, SEEN_ENTITY, SEEN_INTENT, LISTED_INTENT, PAID, WARNING } = ID;
   // the reading rule as server.js has it
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const limits = require('), src.indexOf('// Who may see a file.'));
@@ -36,12 +38,15 @@ async function whole(url) {
     const lists$ = require('./3467924')({ pool, q, pub, LIMITS, OPEN }).everListed, ai = { apps: async () => [...(E.Route ? [{ id: E.Route, handle: 'Route', name: 'Route', service: { open: true } }] : []), { id: E.Robo, handle: 'Robo', name: 'Robo', service: {} }], everListed: lists$, mine: async () => [{ id: E.Robo }], quietOfAnswers: async () => new Set([E.DueDate]) };
     Object.assign(api, require('./3541686.chats')({ CARD, GRANTED, LIMITS, NAMED: INCLUDES_ANY, OPEN, T: { reply: REPLY }, ai, api, made, pathOf: async () => '', pool, present, q, quiet: String, reach: {}, social, writeTo: async () => '' }));
     const did = require('./3541686.actions')({ q, LIMITS, OPEN, GRANTED, CARD, present, people: names, social, menu: async h => ({ kids: (lists[h] || []).map(key => ({ key })) }), aiSets: () => api.aiSets() });
-    let clock = Date.now(); const talks = ownOf({ q, pool, pub, api, actions: did, social, present, CARD, LIMITS, T: {}, now: () => clock }), site = { id: E.Site }, me = h => ({ id: E[h], handle: h, name: h });
+    const talks = ownOf({ q, pool, pub, api, actions: did, social, present, CARD, LIMITS, T: {}, now: () => clock }), site = { id: E.Site }, me = h => ({ id: E[h], handle: h, name: h });
     await entity('UnassignedTasks'); await entity('ActionsThatCount');      // from here on a task may stand with nobody, and what is done is told
 
     // what a member writes: { to: limited to them, in: named in it, task, gives, answers }
     let made$ = 0; const say = async (by, words, { to = [], names: named = [], task = false, gives = [], answers = 0, body = '' } = {}) => { const id = await append(E[by], INTENT, { v: '#P' + ++made$ + '\n' + words + (body ? '\n' + body : '') });
       for (const h of to.length ? [by, ...to] : []) await append(E[by], INCLUDES_ANY, { ui: E[h], pi: id }); for (const h of named) await append(E[by], MENTION, { ui: E[h], pi: id }); if (task) await append(E[by], MENTION, { ui: E.todo, pi: id }); for (const h of gives) await append(E[by], given.TYPES()[0], { ui: E[h], pi: id }); if (answers) await append(E[by], REPLY, { pi: id, po: answers }); return id; };
+    // each list that was kept is held to one made anew, whatever was written in between
+    const index = talks.index, says = ix => ix.rows.map(c => ({ ...c, acts: c.acts.length })).sort((a, b) => (a.key < b.key ? -1 : 1)); memory.use(kept);
+    talks.index = async who => { const ix = await index(who); memory.use(null); try { assert.deepStrictEqual(says(ix), says(await index(who)), 'what is kept for @' + who.handle + ' says what is so'); held++; } finally { memory.use(kept); } return ix; };
     const row = async (who, tag) => { const ix = await talks.index(me(who)), key = tag.map(h => E[h]).sort((a, b) => a - b).join('+'); return ix.byKey.get(key); };
     const how = async (who, ...tag) => { const c = await row(who, tag); return !c ? 'none' : [c.kind, c.request && 'asks', c.waits ? 'waits' : c.snoozed ? 'snoozed' : 'done', !c.read && 'unread'].filter(Boolean).join(' '); };
     const act = async (who, tag, what, more) => { return talks.act(site, me(who), tag, what, more); };
@@ -71,7 +76,7 @@ async function whole(url) {
     await append(E.Bo, LISTED_INTENT, { uo: E[STATES[0]], pi: gate, po: gate }); is(await how('Bo', 'Ann'), 'people done', 'begun, it asks for them no more'); await append(E.Bo, LISTED_INTENT, { uo: E[STATES[2]], pi: gate, po: gate }); is([await how('Ann', 'Bo'), (await told('Ann', '@Bo', { only: 'acts' })).split(' | ').pop()], ['people waits unread', 'closed'], 'whoever wrote it is told that it is done'); await act('Ann', '@Bo', 'done');
     const open$ = await say('Bo', 'A thought for everyone', { body: 'It is a long one.' }); const like = await append(E.Ann, LIKE, { ui: E.Ann, po: open$ }); await append(E.Ann, FOLLOW, { ui: E.Bo, uo: E.Ann });
     is([await how('Bo', 'Ann'), (await told('Bo', '@Ann', { only: 'acts' })).split(' | ').slice(-2)], ['people done', ['like', 'follow']], 'what only shows makes nothing new'); await append(E.Ann, REMOVAL, { replaces: like }); is((await told('Bo', '@Ann', { only: 'acts' })).split(' | ').slice(-2), ['like (gone)', 'follow'], 'what was taken back stays, and says so');
-    lists.ActionsOnlyShown = ['state', 'follow']; is((await told('Bo', '@Ann', { only: 'acts' })).includes('like'), false, 'what stands in neither list is not shown'); lists.ActionsOnlyShown = ['state', 'like', 'follow'];
+    lists.ActionsOnlyShown = ['state', 'follow']; kept.forget(); is((await told('Bo', '@Ann', { only: 'acts' })).includes('like'), false, 'what stands in neither list is not shown'); lists.ActionsOnlyShown = ['state', 'like', 'follow']; kept.forget();
     await say('Ann', 'Green would be lovely', { answers: open$ }); { const got = await open('Bo', '@Ann', { only: 'acts' }), x = got.items[got.items.length - 1]; is([x.kind, x.yours.title, x.intent.title, x.lock, got.done], ['reply', 'A thought for everyone', 'Green would be lovely', { open: true }, false], 'an answer anyone can read'); }
     await say('Ann', 'Between me and Di, about Bo', { to: ['Di'], names: ['Bo'] }); is((await told('Bo', '@Ann', { only: 'acts' })).includes('mention'), false, 'what the member may not read is not told of'); await say('Ann', 'Ask Bo', { names: ['Bo'] }); is((await told('Bo', '@Ann', { only: 'acts' })).split(' | ').pop(), 'mention');
     { const before = await told('Bo', '@Ann', { only: 'acts' }); await say('Ann', 'Cleanings: 1', { names: ['Bo', 'PMSActions'] }); is(await told('Bo', '@Ann', { only: 'acts' }), before, 'what an AI model read for them through a connection is kept for them, and names them to nobody'); }
@@ -80,7 +85,7 @@ async function whole(url) {
     is((await told('Bo', '@Ann', { only: 'acts' })).split(' | ').slice(-3), ['task (gone)', 'did moved', 'did handed'], 'a task that is theirs no more says so');
     await entity('Bobby'); const named = await say('Ann', 'Bobby knows', { names: ['Bobby'] }), [was] = await q(`SELECT id FROM mench.active_links WHERE intent_in = $1 AND entity_in = $2`, [named, E.Bobby]); await append(E.Ann, MENTION, { ui: E.Bo, pi: named, replaces: N(was.id) }); await append(E.Ann, REMOVAL, { replaces: E.Bobby });
     is((await open('Bo', '@Ann', { only: 'acts' })).items.filter(x => x.intent && x.intent.title === 'Bobby knows').map(x => [x.kind, x.id]), [['mention', N(was.id)]], 'what a merge carried over is told where it was first told');
-    muted.set(E.Bo, new Set([E.Ann])); is((await row('Bo', ['Ann'])).acts.length, 0, 'whoever they muted tells them of nothing'); muted.clear();
+    muted.set(E.Bo, new Set([E.Ann])); kept.forget(); is((await row('Bo', ['Ann'])).acts.length, 0, 'whoever they muted tells them of nothing'); muted.clear(); kept.forget();
 
     // a space: what is written to it, a task nobody has, who comes in
     await say('Ann', 'Good morning, crew', { to: ['Crew'] }); is([await how('Bo', 'Crew'), await how('Di', 'Crew'), (await open('Bo', '@Crew')).items.map(x => x.title || x.kind)], ['spaces waits unread', 'none', ['placed', 'Good morning, crew']], 'read by whoever is in the space, after how they came to be in it');
@@ -110,7 +115,7 @@ async function whole(url) {
     is((await told('Cy', '@Bo')).includes('erase'), false, 'nobody else is'); await act('Ann', '@Bo', 'done'); is(await how('Ann', 'Bo'), 'people done'); await append(E.Bo, REMOVAL, { replaces: gone }); is((await told('Ann', '@Bo', { only: 'acts' })).split(' | ').pop(), 'erase (gone)');
     const again = await append(E.Bo, INCLUDE, { ui: E.ToBeErased, uo: E.Bo, v: '2027-01-10 @' + E.Crew }); is(await how('Ann', 'Bo'), 'people waits unread'); await append(E.Bo, REMOVAL, { replaces: again }); is(await how('Ann', 'Bo'), 'people done', 'taken back, it asks for nobody');
     // before it has a day it waits for the yes of whoever may give it, and shows with who asks what became of it
-    { const may = { ...me('Ann'), powers: ['mayeraseentities'] }, last = async who => { const x = (await talks.open(site, who, '@Bo', { only: 'acts' })).items.pop(); return [x.kind, x.open, x.said, x.gone]; }, waits = async () => { return (await talks.index(may)).byKey.get([E.Bo].join('+')).waits; }, asks = () => append(E.Bo, INCLUDE, { ui: E.AsksToBeErased, uo: E.Bo, v: '2027-01-01' });
+    { const may = { ...me('Ann'), powers: ['mayeraseentities'] }, last = async who => { kept.forget(); const x = (await talks.open(site, who, '@Bo', { only: 'acts' })).items.pop(); return [x.kind, x.open, x.said, x.gone]; }, waits = async () => { kept.forget(); return (await talks.index(may)).byKey.get([E.Bo].join('+')).waits; }, asks = () => append(E.Bo, INCLUDE, { ui: E.AsksToBeErased, uo: E.Bo, v: '2027-01-01' });
       let one = await asks(); is([await last(may), await waits(), (await last(me('Ann')))[0]], [['erasing', true, undefined, undefined], true, 'erase'], 'nobody else is told'); const day = await append(E.Di, INCLUDE, { ui: E.ToBeErased, uo: E.Bo, v: '2027-01-15', replaces: one }); is([await last(may), await waits()], [['erasing', undefined, 'yes', undefined], false], 'the yes of anybody who may answers it for all'); await append(E.Bo, REMOVAL, { replaces: day });
       one = await asks(); is(await waits(), true); await append(E.Di, REMOVAL, { replaces: one }); is([await last(may), await waits()], [['erasing', undefined, 'no', undefined], false]); one = await asks(); await append(E.Bo, REMOVAL, { replaces: one }); is([await last(may), await waits()], [['erasing', undefined, undefined, true], false], 'taken back'); }
 
@@ -169,7 +174,7 @@ async function whole(url) {
       is(await acts(), before); const named = await answers('Robo1', 'Fay knows mops', asks); await append(E.Robo1, MENTION, { ui: E.Fay, pi: named }); is((await acts()).split(' | ').pop(), 'mention'); }
     // an agent is talked with as an AI model is: whichever model answers as it, the answer is the agent's, and a message goes on from what was said there
     { const { SAID } = require('./3895805.tally'); await entity('Scout'); await entity('AIActions'); const as = async (by, words, to) => { const id = await answers(by, words, to); await append(E[by], MENTION, { ui: E.Scout, pi: id, v: SAID.agent }); return id; }, night = async words => { const id = await say('Ivy', words, { names: ['Scout'], body: '@Loops 0 1 * * *' }); await append(E.Ivy, MENTION, { ui: E.Loops, pi: id, v: '0 1 * * *' }); return id; };
-      ai.agents = { faces: async () => [{ id: E.Scout, handle: 'Scout', name: 'The Scout', cover: '' }], ready: async (who, id) => (N(id) === E.Scout ? {} : null), says: async () => ({ about: 'Finds what is free', asks: ['What is free tonight?'] }) };
+      ai.agents = { faces: async () => [{ id: E.Scout, handle: 'Scout', name: 'The Scout', cover: '' }], ready: async (who, id) => (N(id) === E.Scout ? {} : null), says: async () => ({ about: 'Finds what is free', asks: ['What is free tonight?'] }) }; kept.forget();
       const ask$ = await say('Ivy', 'What is free tonight?', { to: ['Scout'], names: ['Scout'] }), one = await as('Robo1', 'One home is', ask$); is([await how('Ivy', 'Scout'), await how('Ivy', 'Robo'), await told('Ivy', '@Scout')], ['ai waits unread', 'none', '> What is free tonight? | < One home is'], 'it is no talk with the model that answered');
       const got = await open('Ivy', '@Scout'), last = got.items.pop(); is([got.agent, got.connected, last.by.handle, last.by.name, last.how[0]], [{ about: 'Finds what is free', asks: ['What is free tonight?'] }, true, 'Scout', 'The Scout', ['Robo1', 'Written by', 'Robo1']], 'the agent said it, and how it was answered says by which model');
       const was = pub.publish, sent = []; pub.publish = async (p, run, { text }) => { sent.push(text.split('\n').slice(1)); return { id: 1 }; }; Object.assign(social, { guard: async () => {} }); const mailed = [], card = { [one]: [{ n: 1, state: 'waiting', says: 'Write the task Clean it', by: { handle: 'Robo1', name: 'Robo1' } }] };
@@ -178,6 +183,12 @@ async function whole(url) {
         is([await lines(), mailed.pop()], [[await tag(one), ';@Ivy', ';@Scout'], undefined], 'it answers the last word there, and nobody is sent an email'); const loop = await night('Every night'), ran = await as('Robo1', 'Nothing tonight', loop);
         is(await lines(), [await tag(one), await tag(ran), ';@Ivy', ';@Scout'], 'a loop that ran since is a talk of its own: both are answered, what was said first');
         const all = await chats.messagesIn(me('Ivy'), [ask$, one, loop, ran], [E.Scout], 'ai'); is(all.map(m => [m.title, m.text, m.runs && m.runs.cron, (m.asked || []).map(a => a.by.handle)]), [['What is free tonight?', '', undefined, []], ['One home is', '', undefined, ['Scout']], ['Every night', '', '0 1 * * *', []], ['Nothing tonight', '', undefined, []]], 'when a loop runs is said apart, and so is what the agent proposed, as the agent\'s');
-      } finally { pub.publish = was; delete ai.agents; } }
-  } finally { await pool.end(); }
+      } finally { pub.publish = was; delete ai.agents; kept.forget(); } }
+    // what takes longest to find, all they wrote to people and asked models, is read again for what is written by them or to them alone: not for what others do in a space of theirs, or as they look at something
+    { const long = { messageSql: api.messageSql, aiPairs: api.aiPairs }, read = []; for (const k in long) api[k] = (...a) => { read.push(k); return long[k](...a); };
+      const after = async write => { await index(me('Ann')); read.length = 0; await write(); await index(me('Ann')); return read.splice(0).sort().join(); };
+      is([await after(() => say('Cy', 'Who mows the lawn?', { task: true, names: ['Crew'] })), await after(() => append(E.Ann, SEEN_INTENT, { ui: E.Ann, pi: hello })), await after(() => say('Bo', 'And Robo, what do you say?', { names: ['Robo'] })), await after(() => say('Bo', 'One word more', { to: ['Ann'] }))],
+        ['', '', '', 'aiPairs,messageSql']); Object.assign(api, long); }
+    is(held > 70, true, held + ' lists that were kept, each held to one made anew');
+  } finally { memory.use(null); await pool.end(); }
 }

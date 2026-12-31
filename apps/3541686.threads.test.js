@@ -8,15 +8,16 @@ const W = { kinds: [50], conns: [7], trusted: [7], at: 60, done: 90, part: 61, l
 
 (async () => {
   await test('read whole once, then only what was written about; and read whole again after ten minutes, behind whoever asks', async () => {
-    let clock = 1e12, top = 10, about = [], fail = false; const asked = [], all = new Map([[100, '300:201'], [101, '400:202']]), q = async (sql, args) => { if (fail) throw new Error('the database is away');
-      if (/max\(id\) AS id/.test(sql)) return [{ id: top }]; if (/ AS intents\b/.test(sql)) { asked.push('since ' + args.find(x => N(x) < 1000)); return about.map(id => ({ intents: [id, null, null, null] })); }
+    let clock = 1e12, top = 10, about = [], other = [], fail = false; const asked = [], all = new Map([[100, '300:201'], [101, '400:202']]), q = async (sql, args) => { if (fail) throw new Error('the database is away');
+      if (/max\(id\) AS id/.test(sql)) return [{ id: top }]; if (/ AS thread\b/.test(sql)) { asked.push('since ' + args[0]); return [...about.map(id => ({ id, thread: true })), ...other.map(id => ({ id, thread: false }))]; }
       if (/AS kind,/.test(sql)) { const some = args[8] || null; asked.push(some ? 'some ' + some.join() : 'all'); return [...all].filter(([id]) => !some || some.includes(id)).map(([intent, act]) => ({ intent, kind: 50, source: 7, act, began: '100.5', done: false })); } return []; };
     const threads = threadsOf({ q, now: () => clock }), says = async () => [...(await threads(W)).values()].map(r => r.intent + ':' + r.last + ':' + r.tail).sort().join(' '), did = () => asked.splice(0).join(', ');
     assert.strictEqual(await says(), '100:300:201 101:400:202'); assert.strictEqual(did(), 'all'); assert.strictEqual(await says(), '100:300:201 101:400:202'); assert.strictEqual(did(), '', 'nothing was written: nothing is read');
-    all.set(100, '500:203'); top = 12; about = [203, 100]; assert.strictEqual(await says(), '100:500:203 101:400:202'); assert.strictEqual(did(), 'since 10, some 203,100', '(203 is no conversation: that is found as they are read)');
-    all.set(101, '350:199'); top = 13; about = [202]; assert.strictEqual(await says(), '100:500:203 101:350:199', 'its newest message was taken away, and nothing said which conversation it was of'); assert.strictEqual(did(), 'since 12, some 202,101');
-    top = 14; about = []; assert.strictEqual(await says(), '100:500:203 101:350:199'); assert.strictEqual(did(), 'since 13', 'what was written is about no intent'); top = 9; assert.strictEqual(await says(), '100:500:203 101:350:199'); assert.strictEqual(did(), 'all', 'a Mench that lost interactions');
-    top = 20; about = Array.from({ length: 2001 }, (x, i) => i + 1000); await says(); assert.strictEqual(did(), 'since 9, all', 'too many to look at one by one'); about = [];
+    const was = await threads(W); all.set(100, '500:203'); top = 12; about = [100]; other = [203]; assert.strictEqual(await says(), '100:500:203 101:400:202'); assert.strictEqual(did(), 'since 10, some 100', '(203 is a message)');
+    assert.ok(was !== await threads(W) && was.get(100).last === 300, 'whoever holds the list of before holds it as it was'); all.set(101, '350:199'); top = 13; about = []; other = [202]; assert.strictEqual(await says(), '100:500:203 101:350:199', 'its newest message was taken away, and nothing said which conversation it was of'); assert.strictEqual(did(), 'since 12, some 101');
+    const same = await threads(W); top = 14; other = []; assert.strictEqual(await says(), '100:500:203 101:350:199'); assert.strictEqual(did(), 'since 13', 'what was written is about no intent');
+    top = 9000; other = Array.from({ length: 6000 }, (x, i) => i + 3000); await says(); assert.strictEqual(did(), 'since 14', 'an import of what is no conversation reads none'); assert.strictEqual(await threads(W), same, 'and the list is the one it was'); other = []; top = 9; assert.strictEqual(await says(), '100:500:203 101:350:199'); assert.strictEqual(did(), 'all', 'a Mench that lost interactions');
+    top = 20; about = Array.from({ length: 2001 }, (x, i) => i + 1000); await says(); assert.strictEqual(did(), 'since 9, all', 'too many to read one by one'); about = []; top = 50021; await says(); assert.strictEqual(did(), 'all', 'and too many to look at');
     clock += 600001; all.set(102, '600:204'); assert.strictEqual(await says(), '100:500:203 101:350:199', 'nobody waits for it'); await new Promise(setImmediate); await new Promise(setImmediate); assert.strictEqual(did(), 'all'); assert.strictEqual(await says(), '100:500:203 101:350:199 102:600:204');
     fail = true; await assert.rejects(says(), /away/); fail = false; assert.strictEqual(await says(), '100:500:203 101:350:199 102:600:204', 'and it goes on where it was');
     await Promise.all([says(), says(), says()]); assert.strictEqual(did(), '', 'each looks, after whoever is looking');
@@ -53,6 +54,10 @@ async function whole(url) {
     let looked = 0, most = 0, says = 0;
     for (let i = 0; i < 300; i++) { for (let k = rnd(3); k >= 0; k--) await pick(kinds)(); for (const x of [w, only]) { const got = await rowsOf(threads, x); assert.deepStrictEqual(got, await rowsOf(threadsOf({ q }), x), 'after ' + (i + 1) + ' things that happened'); looked++; most = Math.max(most, got.length); says = Math.max(says, got.reduce((k, r) => k + r.said.length, 0)); } }
     n++; assert.ok(looked === 600 && most > 30 && says > 2, looked + ' lists, ' + most + ' conversations at most, of which ' + says + ' things are said');
+    // as a message comes in, its conversation is put on the list of the way it came by: once for each way that is no booking site (apps/3900164.pmsimport.js)
+    const { cameBy } = require('./3900164.pmsimport'), new$ = (await start(), heads[heads.length - 1]), came = (...of) => require('../together')(pool, run => cameBy(run, { messageschannels: E.Ways, writtenbytext: E.ByText }, ENTITY, new$.by, new$.id, new Map(of)));
+    const waysOf = async () => (await q(`SELECT entity_in, num FROM mench.active_links WHERE entity_type = ${LISTED} AND entity_out = $1 AND intent_in = $2`, [E.Ways, new$.id])).map(r => [N(r.entity_in), N(r.num)]);
+    assert.deepStrictEqual([await came(['sms', second + 1], ['fax', second + 2]), await came(['sms', second + 9]), await waysOf()], [1, 0, [[E.ByText, second + 1]]], 'with the second they first did'); n++;
     const one = (await rowsOf(threads, w)).find(r => r.guest && r.listing && r.bookings.length && r.ways.includes(E.ByText)); assert.ok(one && [E.Ann, E.Bo].includes(one.guest) && [E.Beach, E.Loft].includes(one.listing), 'whom and what one is about, and where they write');
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
