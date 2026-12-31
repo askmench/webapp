@@ -2,95 +2,15 @@
 
 An intent can lead on to others, and each of those to more. That makes a guide, a form, a course or a decision tree. The page you are reading is one.
 
-#WriteIntentsThatLeadSomewhere
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
 
-## Write an intent in plain text
-
-This is a whole intent, as it is typed:
-
-How to brew filter coffee
-Six steps, about four minutes.
-@CoffeeClub
-#GrindTheBeans
-;@Members
-
-It names a club, leads on to the first step, and opens to members only. When a line opens with an entity, the rest of the line is kept with the link: a date, a price, a caption.
-Where plain words are not enough, write Markdown, and it shows:
-- `**bold**`, `*italic*`, `~~struck through~~` and `[words](https://an.address)`
-- `# A heading`, `- an entry of a list`, `1. a numbered one`, `- [ ] a box` and `> a quote`
-- `| a | table |` with a line of dashes under its first row, and three backticks above and below what is to stay as it is
-
-#WriteAnIntentInPlainText @New
-
-## Say what a link means, with one mark in front of a name
-
-A plain # leads on to an intent, and a plain @ names an entity. One character in front of the sign says something else: an answer, a limit, work given to somebody. These are all of them, to an intent and to an entity.
-
-@Ideas:
-
-- **Leads To** (@LeadsTo): An intent leads on to another: a #hashtag on a line of its own. Readers walk from intent to intent along these links.
-- **Reply** (@Reply): An intent that answers another in public, written with +# and the hashtag.
-- **Warning** (@Warning): An intent that adds context to another or disagrees with it, written with !# and the hashtag.
-- **Report** (@Report): A member reported an intent to the moderators, written with ?#. Hidden.
-- **Viewed All** (@ViewedAll): Limit: only members who have viewed every intent named with :# can read the intent.
-- **Viewed Any** (@ViewedAny): Limit: only members who have viewed at least one of the intents named with ;# can read the intent.
-- **Unviewed All** (@UnviewedAll): Limit: nobody who has viewed all the intents named with .# can read the intent.
-- **Unviewed Any** (@UnviewedAny): Limit: nobody who has viewed any of the intents named with ,# can read the intent.
-- **Intent Unview** (@IntentUnview)
-- **Intent Copy** (@IntentCopy)
-
-@Mentions:
-
-- **Mention** (@Mention): An intent names an entity with a plain @Handle.
-- **Locate** (@Locate)
-- **Admin Entity** (@AdminEntity): An intent names an entity with _@ to let them read it, change its words and manage it, whatever its limits.
-- **Block Entity** (@BlockEntity): An administrator blocked an entity from the platform. Hidden.
-- **Report Entity** (@ReportEntity): A member reported an entity to the moderators, written with ?@. Hidden.
-- **Includes All** (@IncludesAll): Limit: only members under every entity named with :@ can read the intent.
-- **Includes Any** (@IncludesAny): Limit: only members under at least one of the entities named with ;@ can read the intent. Naming yourself makes it private.
-- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@.
-- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@.
-- **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits, unless one of them leaves them out. They do not rewrite it. On a step of a form it says what the answer is added to: the number given there is written as said of that entity.
-- **Entity Exclude** (@EntityExclude)
-- **Entity Notify** (@EntityNotify): An intent names an entity with *@ so that they are notified about it.
-
-#SayWhatALinkMeans
+#WriteIntentsThatLeadSomewhere @ATreeIsMade
 
 ## Join intents into a path
 
-A # name on a line of its own makes that intent the next step. Name several, and the path goes on in each of them. Readers walk it one step at a time, read it whole as a document, or watch it as slides. Two apps walk it: Slide, over its photos and videos, and Discover, on a quiet page.
+A # name on a line of its own makes that intent the next step. Name several, and the path goes on in each of them. Readers slide through it one step at a time, over its photos and videos. They can also read it whole as a document, or watch it as a presentation.
 
-#JoinIntentsIntoAPath @Documents @presentation @slide @DiscoveryTree
-
-## Let readers choose their way
-
-Reference @SingleChoice and the reader takes one of the intents yours leads to. With @MultipleChoice they take any of them. Each choice leads its own way, as deep as you like, and is kept as a link.
-
-#LetReadersChooseTheirWay @Choose
-
-## Ask for answers, and read them all in one sheet
-
-A step can ask its reader for something, by referencing one of these.
-
-@HumanReplies:
-
-- **Start Form** (@Start): An intent that references @Start is a form: it is where the form begins, and the tree it leads to is the form, opened with @Forms. Also the link written when a member starts filling one in.
-- **Single Choice** (@SingleChoice): An intent that references it asks the reader to pick one of the intents it leads to.
-- **Multiple Choice** (@MultipleChoice): An intent that references it asks the reader to pick one or more of the intents it leads to.
-- **Text Answer** (@TextAnswer): An intent that references it asks the reader to type an answer before going on.
-- **File Upload** (@FileUpload): An intent that references it asks the reader to send a photo or a video. Also the name of the upload button.
-- **Date Answer** (@DateAnswer): An intent that references it asks the reader for a date.
-- **Number Answer** (@NumberAnswer): An intent that references it asks the reader for a number.
-- **URL Answer** (@URLAnswer): An intent that references it asks the reader for a web address.
-- **Event RSVP** (@EventRSVP)
-- **PayPal Pay** (@PayPalPay): An intent that references it is a payment step: the reader pays through PayPal before going on.
-- **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
-- **To Do** (@ToDo): An intent that references @ToDo is a task: it has a status, people, a due date and steps.
-- **Agreement Sign** (@AgreementSign): A form: whoever walks through the intent signs it, with their full name written as a signature or drawn by hand, after agreeing to the terms of signing. The signatures of an intent are kept for its author and its administrators in Agreements.
-
-- @sheet then has a row for every reader and a column for every question.
-
-#AskAndReadEveryAnswer
+#JoinIntentsIntoAPath @slide @Documents @presentation
 
 ## Show photos and videos where they belong
 

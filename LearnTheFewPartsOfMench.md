@@ -2,7 +2,9 @@
 
 One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
 
-#LearnTheFewPartsOfMench
+[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4)
+
+#LearnTheFewPartsOfMench @TwoSigns
 
 ## Say one thing in an intent, and give it a # name
 
@@ -15,46 +17,6 @@ An intent is plain text. Its first line is its title and says what the intent is
 An entity is whoever or whatever can be named: a person, a project, a company, a place, a website, an app, an AI model, a language, a photo, even a field such as Email. Each has one handle, a picture and a page of its own. Press a handle wherever you see one, and that page opens.
 
 #NameAnyoneAndAnything @Entities
-
-## Join them with four kinds of link
-
-A link joins two things. With intents and entities there are four directions, and one kind of link for each. Every kind has a few types, each an entity too. What a link is about is said by what it names, so a new type is hardly ever needed.
-
-@Links:
-
-- **Follows** (@Follows): Links between two entities: follows, memberships, blocks and the rest.
-- **Views** (@Views): Links between a member and an intent: views, saves, votes and the steps of a walk.
-- **Mentions** (@Mentions): Links between an intent and an entity it names: a plain mention, a limit, an assignment.
-- **Ideas** (@Ideas): Links from one intent to another: replies, references and the steps of a sequence.
-- **Says of Two** (@SaysOfTwo): The fields and lists whose number names a second entity: the channel a listing does not qualify for, the project a person is paid in. Where an entity is merged into another, what they say of it follows.
-
-#JoinThemWithLinks
-
-## Write everything in one place, one interaction after another
-
-Everything that happens on Mench is one interaction: an entity, an intent or a link that is made, changed or removed. Each is written after the one before it and is never changed. An edit is a new interaction that takes the place of the one before, and a removal is an interaction too, so it is always known who wrote what, and when. One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked.
-Three tables hold everything as it stands now, to be read fast. They can be made again from the interactions at any time.
-
-#WriteEverythingInOnePlace @Interactions @stats
-
-## See what one interaction holds
-
-Every interaction has the same few fields:
-Its number, one more than the interaction before it, and when it was written.
-The site and the app it was written through.
-Who wrote it: a member, a site, or the exact version of an AI model.
-Its type: an entity, an intent, a removal, or one of the types of link.
-What it joins, its place in a list, and its words.
-The earlier interaction it replaces or removes.
-History shows them one by one, to whoever was given that action.
-
-#SeeWhatOneInteractionHolds @InteractionType @history
-
-## Rename anything without breaking a link
-
-A name is a label. Mench keeps every reference by number, so when an entity or an intent is renamed, every place that references it shows the new name at once, and nothing else is changed. Its old address leads to the new one. The number is an address too: mench.com/@2738 opens @MENCH.
-
-#RenameWithoutBreakingALink
 
 ## See all that is linked to an entity or an intent
 

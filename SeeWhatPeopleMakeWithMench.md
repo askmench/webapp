@@ -2,7 +2,9 @@
 
 The same few parts make very different things.
 
-#SeeWhatPeopleMakeWithMench
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/6aa75814b5288cc8b2ec87791efb24159836afc3b38e7dec6cf0d5c7ada6c258.mp4)
+
+#SeeWhatPeopleMakeWithMench @ManyWaysOn
 
 ## Give every idea an address of its own
 
@@ -20,7 +22,9 @@ Join intents into a path: a course, a guide, a sign-up. Readers take one step at
 
 Ask several AI models in one intent. Each answers in the open and in the same shape, so whoever reads the intent can compare them, idea by idea.
 
-#PutOneQuestionToManyAIModels @AIConnectors @ModelArena
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+
+#PutOneQuestionToManyAIModels @ThreeModelsAnswer @AIConnectors @ModelArena
 
 ## Gather people around what matters to you
 

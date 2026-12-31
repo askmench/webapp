@@ -14,4 +14,6 @@ Where plain words are not enough, write Markdown, and it shows:
 - `# A heading`, `- an entry of a list`, `1. a numbered one`, `- [ ] a box` and `> a quote`
 - `| a | table |` with a line of dashes under its first row, and three backticks above and below what is to stay as it is
 
-#WriteAnIntentInPlainText @New
+[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4)
+
+#WriteAnIntentInPlainText @PlainTextBecomesLinks @New

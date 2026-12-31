@@ -2,7 +2,9 @@
 
 The apps you open, the services Mench connects to, the agents you ask, what it knows how to do and what it does by itself stand in Marketplace: to open, to read, to edit and to add to.
 
-#MakeMenchYourOwn
+[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4)
+
+#MakeMenchYourOwn @ManySitesOneMench
 
 ## Open the apps you need
 
@@ -247,45 +249,45 @@ Your website, under your own name and look, running on Mench. A few questions ab
 
 #ConnectYourDomain @Start @Domains
 
-#### Which domain is yours?
+### Which domain is yours?
 
 Such as mybrand.com. Everything else can be changed later.
 
 #WhichDomainIsYours @TextAnswer @Required
 
-#### What is your site called?
+### What is your site called?
 
 Leave it empty to have it named after its domain.
 
 #TheNameOfYourSite @TextAnswer
 
-#### What is it, in one line?
+### What is it, in one line?
 
 #YourSiteInOneLine @TextAnswer
 
-#### What is your site for?
+### What is your site for?
 
 It decides the menu it starts with.
 
 #WhatIsYourSiteFor @SingleChoice @Required
 
-##### A community
+### A community
 
 #MySiteIsForACommunity +@SiteKindsACommunity
 
-##### Property management
+### Property management
 
 It starts with listings, reservations, one calendar, reviews and your guest assistant.
 
 #MySiteIsForPropertyManagement +@SiteKindsPropertyManagement
 
-##### A person or something they work on
+### A person or something they work on
 
 It starts with your intents and nothing else.
 
 #MySiteIsForAPersonOrAProject +@SiteKindsAPersonOrAProject
 
-#### What is its first intent?
+### What is its first intent?
 
 It is published as yours and stands at the top of your site. Leave it empty to start without one.
 

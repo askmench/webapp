@@ -134,7 +134,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 
 #DescribeAConnector
 
-### See what the city says of each license, so that none ends unseen
+## See what the city says of each license, so that none ends unseen
 
 The city lists every business license for everyone, and renews that list once a day. What it says of the number a listing holds is written on that listing, and Licenses shows it: whether the license stands, its last day, and who holds it.
 
@@ -154,7 +154,7 @@ The city lists every business license for everyone, and renews that list once a 
 
 #SeeWhatTheCitySaysOfEachLicense @Connectors
 
-### Read what PriceLabs works out for each listing
+## Read what PriceLabs works out for each listing
 
 PriceLabs works out what each night of a listing costs. What it holds of each listing is read once an hour, and written on the listing that your PMS brought in: its base, lowest and highest price, the base it recommends, whether it sends its prices to the PMS, and when it last did. Once a day the same list says how booked each listing is, and how booked its market.
 
@@ -197,7 +197,7 @@ PriceLabs works out what each night of a listing costs. What it holds of each li
 
 #ReadThePricesOfPriceLabs @Connectors
 
-### See a whole connector, for an app that does not exist
+## See a whole connector, for an app that does not exist
 
 HomeBook does not exist. If it did, this is how it could be asked: its homes, their guests and stays, and the jobs of each home. Only the first line is missing, which says what app it speaks to.
 
@@ -253,7 +253,7 @@ HomeBook does not exist. If it did, this is how it could be asked: its homes, th
 
 #SeeAWholeConnector
 
-### Read which services run at Render
+## Read which services run at Render
 
 Render runs websites and programs, each as a service. Which services an account has is read every half hour: what each is called and what it is, where it runs and at which address, which repository it is built from, and whether it is on. The value of an environment variable is never read.
 
@@ -293,7 +293,7 @@ Render runs websites and programs, each as a service. Which services an account 
 
 #ReadTheServicesOfRender @Connectors
 
-### Read which repositories a GitHub account reaches
+## Read which repositories a GitHub account reaches
 
 GitHub keeps code in repositories. Which of them a sign-in reaches is read once an hour: what each is called and is about, who can see it, the language it is written in, the branch it opens on, and when it last changed. None of the code itself is written on Mench.
 
@@ -331,7 +331,7 @@ GitHub keeps code in repositories. Which of them a sign-in reaches is read once 
 
 #ReadTheRepositoriesOfGitHub @Connectors
 
-### Read what was paid through Stripe
+## Read what was paid through Stripe
 
 Stripe takes the cards of whoever pays a business. Its account comes in with what it is called, its email, its country and its currency. Every four hours so does each payment of the last two years that was taken, less what was given back: Payout Monitor finds it again among the bookings. Of whoever paid, nothing comes in but what tells one payer from another, and no card is ever seen here.
 

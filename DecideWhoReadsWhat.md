@@ -2,7 +2,9 @@
 
 An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
 
-#DecideWhoReadsWhat
+[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4)
+
+#DecideWhoReadsWhat @WhoMayReadIt
 
 ## Choose your readers with one button
 

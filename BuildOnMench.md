@@ -2,51 +2,9 @@
 
 An intent is plain text with two signs, so whoever can write text can write Mench: a person, a program or an AI agent.
 
-#BuildOnMench
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
 
-## Read Mench as a program
-
-What is open answers without a sign-in, on every site:
-/about.md: this page as plain text
-/llms.txt: a short index for AI models
-/hashtag.md: an open intent and all it leads to, as text
-The address of an entity with .md after it: what it is, what is linked to it and the open intents about it, as text
-/json/hashtag: the same as data
-/@number and /number: an entity or an intent by the number it keeps for good
-/api/v1/numbers: the newest interaction, and Mench in numbers
-
-#ReadMenchAsAProgram @JSON
-
-## Read and write from your own code
-
-Make a key in API and send it with each request. /api.md says how an intent is written and lists every endpoint with an example, /openapi.json says the same to tools, and the API answers at /api/v1.
-An AI agent connects at /mcp and works as you, with no more than you may do. Other agents call this site at /a2a.
-
-#WriteFromYourOwnCode @API
-
-## Connect an AI agent to Mench
-
-There are two ways to use an AI agent with Mench, and you can use both.
-With partial access the agent comes to Mench. You give Mench a key of your own from the agent's maker, and the agent answers the intents where you reference it. It is shown that intent and what on Mench bears on it, and nothing of your chats with it elsewhere.
-With full access Mench goes to the agent. You add Mench as a connector inside the agent's own app. You talk to the agent there, where it remembers every chat you had with it, and it searches, reads and writes Mench as you.
-An agent such as Claude Code can also work here in your own browser. What it writes there is yours, and the history names that agent as the app it was done through.
-The steps for each agent are in the replies to this intent, and on Context Server, which says by itself when one works.
-
-#ConnectAnAIAgent @PartialAccess @FullAccess
-
-## Read the code
-
-Mench is open source under the AGPL-3.0 licence: https://github.com/askmench/webapp
-It is plain Node.js and PostgreSQL, with no framework and no build step, so it can be read from top to bottom. AGENTS.md tells a person or an AI where to begin, and every push runs all of its tests.
-Every file says the number of the entity it belongs to: `apps/43017.js` is of Guesty, and that number opens it here. The page of an app in Marketplace lists the files that are its own.
-
-#ReadTheCode @GitHub
-
-## Start a Mench of your own
-
-Fork hands you everything a new Mench begins with as one file, and the code is open. The first member to join it is its administrator.
-
-#StartAMenchOfYourOwn @fork
+#BuildOnMench @DoorsForPrograms
 
 ## Change the site on Mench, not in its code
 
@@ -184,7 +142,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 
 #DescribeAConnector
 
-#### See what the city says of each license, so that none ends unseen
+### See what the city says of each license, so that none ends unseen
 
 The city lists every business license for everyone, and renews that list once a day. What it says of the number a listing holds is written on that listing, and Licenses shows it: whether the license stands, its last day, and who holds it.
 
@@ -204,7 +162,7 @@ The city lists every business license for everyone, and renews that list once a 
 
 #SeeWhatTheCitySaysOfEachLicense @Connectors
 
-#### Read what PriceLabs works out for each listing
+### Read what PriceLabs works out for each listing
 
 PriceLabs works out what each night of a listing costs. What it holds of each listing is read once an hour, and written on the listing that your PMS brought in: its base, lowest and highest price, the base it recommends, whether it sends its prices to the PMS, and when it last did. Once a day the same list says how booked each listing is, and how booked its market.
 
@@ -247,7 +205,7 @@ PriceLabs works out what each night of a listing costs. What it holds of each li
 
 #ReadThePricesOfPriceLabs @Connectors
 
-#### See a whole connector, for an app that does not exist
+### See a whole connector, for an app that does not exist
 
 HomeBook does not exist. If it did, this is how it could be asked: its homes, their guests and stays, and the jobs of each home. Only the first line is missing, which says what app it speaks to.
 
@@ -303,7 +261,7 @@ HomeBook does not exist. If it did, this is how it could be asked: its homes, th
 
 #SeeAWholeConnector
 
-#### Read which services run at Render
+### Read which services run at Render
 
 Render runs websites and programs, each as a service. Which services an account has is read every half hour: what each is called and what it is, where it runs and at which address, which repository it is built from, and whether it is on. The value of an environment variable is never read.
 
@@ -343,7 +301,7 @@ Render runs websites and programs, each as a service. Which services an account 
 
 #ReadTheServicesOfRender @Connectors
 
-#### Read which repositories a GitHub account reaches
+### Read which repositories a GitHub account reaches
 
 GitHub keeps code in repositories. Which of them a sign-in reaches is read once an hour: what each is called and is about, who can see it, the language it is written in, the branch it opens on, and when it last changed. None of the code itself is written on Mench.
 
@@ -381,7 +339,7 @@ GitHub keeps code in repositories. Which of them a sign-in reaches is read once 
 
 #ReadTheRepositoriesOfGitHub @Connectors
 
-#### Read what was paid through Stripe
+### Read what was paid through Stripe
 
 Stripe takes the cards of whoever pays a business. Its account comes in with what it is called, its email, its country and its currency. Every four hours so does each payment of the last two years that was taken, less what was given back: Payout Monitor finds it again among the bookings. Of whoever paid, nothing comes in but what tells one payer from another, and no card is ever seen here.
 

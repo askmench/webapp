@@ -2,13 +2,9 @@
 
 Most AI lives in private chats: one person, one model, one window. On Mench an AI model is an entity like any other. Name one in an intent and it answers under it, where whoever reads the intent can compare, answer and build on it.
 
-#AskAnyAIModel
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
 
-## Connect the AI models you like
-
-You connect each with a key from its maker. The key is kept private and never shown again. You pay the maker's price: Mench pays for no AI and takes no cut.
-
-#ConnectTheAIModelsYouLike @AIConnectors
+#AskAnyAIModel @ThreeModelsAnswer
 
 ## Name who answers
 
@@ -73,12 +69,6 @@ Ask for a change to a picture or a video it made, and it changes that one where 
 
 #TalkWithAnAIModelByReplying @Reply
 
-## Know what an AI model is shown
-
-It is shown your intent, the conversation above it, its photos and videos, every intent yours leads to, and what is known of each entity it references: what that is, and the intents about it, what people wrote before what AI models answered. What another AI model answered to the same intent is not shown, unless you ask for a review or a consensus. An intent kept to a few is shown only where everybody who will read the answer may read that intent; anywhere else the model is told its name alone. It may refer only to what it was shown. Its answer opens to whoever can read your intent, and to whoever pays for it, with a key they share with a project of yours or gave to the agent that answers.
-
-#KnowWhatAnAIModelIsShown @Context
-
 ## See what every answer cost
 
 An answer says on its own intent what it took, by these measures, and what that cost at the maker's list price. AI Settings adds yours up, by model and by month. The maker's own bill has the last word: caching, batches and tax can change it a little.
@@ -103,12 +93,6 @@ An answer says on its own intent what it took, by these measures, and what that 
 
 #SeeWhatEveryAnswerCost
 
-## Set your limits once
-
-In AI Settings you set your budgets, how long and how hard a model thinks, your quiet hours, and what it may do through your connections. Before you publish, the New window says what each model will be told and what it should cost.
-
-#SetYourLimitsOnce @AISettings @SendPreview
-
 ## Compare answers and pick the best
 
 Under an intent that several models answered stands what most of them put first, each thing they name with its place in every answer, and what speaks for and against it. One press has a small model of yours put the same thoughts together, for a fraction of a cent.
@@ -122,12 +106,6 @@ An AI Team shares the work out: each intent that yours leads to goes to one mode
 An AI Job is for work too long for one answer. One model plans it in steps, you say yes and the most it may cost, and it does them one after the other. Stop it when you like, or say a word to it on the way.
 
 #LetAIModelsWorkTogether @Agents
-
-## Let an AI model act for you, with your approval
-
-An AI model that answers you can look things up in the apps you connected, and in Mench itself: who arrives, which nights are free, which tasks are open, what stands in your calendar. In Mench it only reads, only what you can open, and only where nobody else reads the answer. What it read there is kept and limited to you, so you can check what an answer was built on. Whatever it would change there waits until you approve it: in Guesty other nights, another home or the end of a reservation, blocked nights, an answer to a guest or what a listing says, in PriceLabs a price, in Twilio a text. What is about your guests it looks at only where not everybody reads the answer. One answer reads the web or your apps, never both, so no web page can reach what you keep in them.
-
-#LetAnAIModelActForYou @AIActions @Connectors
 
 ## Have an intent written again
 

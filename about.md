@@ -1,220 +1,221 @@
-# See what Mench is: one place where people and AI models work from the same intents
+# See what Mench is: people and AI build together, and people decide
 
-Mench is an open-source social network for ideas that matter. Every idea is an intent. Every person, project, app, place and AI model is an entity. Links join them. What you write once, people and AI models can answer, follow and build on.
-This page is made of the same parts: each heading is an intent, and each intent leads on to more. Press one in the tree to go there, or read from top to bottom.
+Mench is an open protocol for ideas that matter. People create, AI models help, and a person always has the last word. What you write once, everyone can build on.
+This page is made with @MENCH itself. It is a tree, and you choose your way through it. The first part takes two minutes.
 
-#about @MENCH
+[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4)
 
-## See what people make with Mench
+#about @TreeOfMench @Start
 
-The same few parts make very different things.
+## Try one first: where will you sleep at Burning Man?
 
-#SeeWhatPeopleMakeWithMench
+Say you are going, and a friend who has been there wrote you a guide. Tap an answer. What you see next depends on it.
 
-### Give every idea an address of its own
+![@SunriseRideAtBurningMan](https://s3foundation.s3.us-west-2.amazonaws.com/m/0b16f6c45112f4219c5bd1aea8d093909efc921d157c9db0235d899c0e3fc0a4.jpg)
 
-An intent is not lost down a feed. It has one name and one address, the same on every site that runs on Mench. Link to it, answer it and build on it, years later.
+#TryATreeFirst @SunriseRideAtBurningMan @SingleChoice
 
-#GiveEveryIdeaAnAddress @Intents @Search
+### In a tent
 
-### Lead people one step at a time
+Then the wind is your first question. In the afternoon it can pass 120 km/h (75 mph), and it brings the dust with it.
+How will you hold your tent down?
 
-Join intents into a path: a course, a guide, a sign-up. Readers take one step at a time, you decide what comes next, and a sheet shows you what everyone answered.
+[@TentInTheWind](https://s3foundation.s3.us-west-2.amazonaws.com/m/eda783b30c02a8bf18e5245ec2d99961af863ff036fb44c0708399ced78d3b22.mp4)
 
-#LeadPeopleOneStepAtATime @Forms @sheet
+#SleepInATent @TentInTheWind @SingleChoice
 
-### Put one question to many AI models
+#### With the pegs it came with
 
-Ask several AI models in one intent. Each answers in the open and in the same shape, so whoever reads the intent can compare them, idea by idea.
+The first dust storm takes them. The ground is flat and hard, and thin pegs slip out of it.
+Bring long steel stakes, and caps for their tops, so nobody trips over them at night.
 
-#PutOneQuestionToManyAIModels @AIConnectors @ModelArena
+#HoldItWithItsOwnPegs
 
-### Gather people around what matters to you
+##### See the way you took
 
-Follow someone, and what they write comes to you. Under every intent people reply, like and save. Open an intent to everyone, or only to the group you name.
+You said tent, so you were asked about the wind. Whoever says RV is asked about water, and never sees this.
+It is one tree, written once, and everyone gets the part that is for them.
 
-#GatherPeopleAroundWhatMatters @Follow @Messages
+[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4)
 
-### Run a team in the place where it talks
+#SeeTheWayOfTheTent @WayOfTheTent
 
-An intent can be a task with a date, a form, an agreement to sign, or a rule that people and AI models both follow. The work and the talk about it stay together.
+#### With long steel stakes
 
-#RunATeamWhereItTalks @Projects @calendar
+That holds. The ground is flat and hard, and long steel grips where thin pegs slip out.
+Put caps on their tops, so nobody trips over them at night.
 
-### Keep what you make
+#HoldItWithLongStakes
 
-Your intents are plain text in an open format. Take them with you whenever you like, run Mench under your own domain, or start a Mench of your own.
+### In an RV
 
-#KeepWhatYouMake @MyData @fork
+Then the wind worries you less, and water is your first question.
+Where does the water go that you washed with?
 
-## Learn the few parts Mench is made of
+[@RVAtDusk](https://s3foundation.s3.us-west-2.amazonaws.com/m/9f1c1b11295506fbd5789bea4acb5f53452601b0aa3fda66042866d2231830de.mp4)
 
-One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
+#SleepInAnRV @RVAtDusk @SingleChoice
 
-#LearnTheFewPartsOfMench
+#### On the ground
 
-### Say one thing in an intent, and give it a # name
+Not there. What you bring in, you take out again, and that goes for used water too.
+The next step of a real guide would show you how to catch it and carry it home.
 
-An intent is plain text. Its first line is its title and says what the intent is for. Its name is made from that line: “How to brew filter coffee” becomes #HowBrewFilterCoffee. A # name belongs to one intent and no other.
+#PourItOnTheGround
 
-#SayOneThingInAnIntent @Intents
+##### See the way you took
 
-### Name anyone and anything with an @
+You said RV, so you were asked about water. Whoever says tent is asked about the wind, and never sees this.
+It is one tree, written once, and everyone gets the part that is for them.
 
-An entity is whoever or whatever can be named: a person, a project, a company, a place, a website, an app, an AI model, a language, a photo, even a field such as Email. Each has one handle, a picture and a page of its own. Press a handle wherever you see one, and that page opens.
+[@WayOfTheRV](https://s3foundation.s3.us-west-2.amazonaws.com/m/7a9528353f9e47571d81216ffdeaaf149724035e9e49f360391afa8af6233bfc.mp4)
 
-#NameAnyoneAndAnything @Entities
+#SeeTheWayOfTheRV @WayOfTheRV
 
-### Join them with four kinds of link
+#### Into a tank
 
-A link joins two things. With intents and entities there are four directions, and one kind of link for each. Every kind has a few types, each an entity too. What a link is about is said by what it names, so a new type is hardly ever needed.
+That is how it is done. What you bring in, you take out again, and that goes for used water too.
+The next step of a real guide would help you choose the size of the tank.
 
-@Links:
+#KeepItInATank
 
-- **Follows** (@Follows): Links between two entities: follows, memberships, blocks and the rest.
-- **Views** (@Views): Links between a member and an intent: views, saves, votes and the steps of a walk.
-- **Mentions** (@Mentions): Links between an intent and an entity it names: a plain mention, a limit, an assignment.
-- **Ideas** (@Ideas): Links from one intent to another: replies, references and the steps of a sequence.
-- **Says of Two** (@SaysOfTwo): The fields and lists whose number names a second entity: the channel a listing does not qualify for, the project a person is paid in. Where an entity is merged into another, what they say of it follows.
+## Write a tree that listens, not a page that talks
 
-#JoinThemWithLinks
+A page says the same to everyone. A tree asks first, and then gives each reader what fits them.
+You can make one of anything you know: a guide, a sign-up, a course, a checklist, a decision.
 
-### Write everything in one place, one interaction after another
+[@TreeThatListens](https://s3foundation.s3.us-west-2.amazonaws.com/m/638bd48cd2203e01b6d9fdf56e520639014efba8531908ddb5337118bcb1cb44.mp4)
 
-Everything that happens on Mench is one interaction: an entity, an intent or a link that is made, changed or removed. Each is written after the one before it and is never changed. An edit is a new interaction that takes the place of the one before, and a removal is an interaction too, so it is always known who wrote what, and when. One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked.
-Three tables hold everything as it stands now, to be read fast. They can be made again from the interactions at any time.
+#WriteATreeThatListens @TreeThatListens
 
-#WriteEverythingInOnePlace @Interactions @stats
+## Learn two signs: # and @
 
-### See what one interaction holds
+**An intent** begins with #. It is what somebody means: an idea, a question, a step, a task.
+**An entity** begins with @. It is who or what that is about: a person, a place, an app, an AI model.
+That is all there is. Everything on Mench is one of the two, or a link between them.
 
-Every interaction has the same few fields:
-Its number, one more than the interaction before it, and when it was written.
-The site and the app it was written through.
-Who wrote it: a member, a site, or the exact version of an AI model.
-Its type: an entity, an intent, a removal, or one of the types of link.
-What it joins, its place in a list, and its words.
-The earlier interaction it replaces or removes.
-History shows them one by one, to whoever was given that action.
+[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4)
 
-#SeeWhatOneInteractionHolds @InteractionType @history
+#LearnTwoSigns @TwoSigns
 
-### Rename anything without breaking a link
+## Grow two trees together
 
-A name is a label. Mench keeps every reference by number, so when an entity or an intent is renamed, every place that references it shows the new name at once, and nothing else is changed. Its old address leads to the new one. The number is an address too: mench.com/@2738 opens @MENCH.
+Intents lead on to intents. Entities stand under entities: a city in its country, you in your project. The links between the two trees say who said what, and about what.
+People and AI models tend both trees together, so what one of them worked out, the next one builds on.
 
-#RenameWithoutBreakingALink
+[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4)
 
-### See all that is linked to an entity or an intent
+#GrowTwoTreesTogether @TwoTreesGrowTogether
 
-The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. Under an intent stand what comes next, the intents that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows.
+## Use one name for one thing, everywhere
 
-#SeeAllThatIsLinked @EntityMenu @IntentMenu
+There is one @Vancouver here, not a thousand tags for it. Name it, and your intent stands with all that was ever said about it.
+The same goes for a step you write. A hundred trees can use it, and when you make it better, it is better in all of them.
 
-#### Search a list and add to it, in one line
+[@OneNameForVancouver](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7f18e106a9b28286f1631bf89d6b8c89e443baa105c2897d22244dcd3e7374.mp4)
 
-Over every list on the page of an entity and of an intent stands one line.
-Plain words search the whole list as you type: what each is called, what an intent says, and the value on its link, where you may read it. A minus before a word leaves it out, and quotes keep words together.
-Press + to add to the list, or type its sign yourself: @ for an entity, # for an intent, and before it the mark of the kind of link it is to be. Begin a name, pick it, and write a value behind it where it has one. A name nobody has yet makes a new entity or a new intent.
-It offers what you may add: to what is yours, to what you run, and an answer to an intent of anybody.
-Where a page has a list with nothing in it, the + behind the last list opens it.
+#UseOneNameForOneThing @OneNameForVancouver
 
-#SearchAListAndAddToIt
+## An AI model adds a step to your guide. What do you do?
 
-### Look up a word Mench uses
+It says that two litres of water a day is plenty out there.
 
-Handle: the name of an entity, after @.
-Hashtag: the name of an intent, after #.
-Mark: one character in front of @ or # that says what a link means.
-Value: the words a link carries, such as a date, a price or a caption.
-Path: intents that lead on to one another.
-Member: a person who signed in.
-App: a page or a window that shows or changes something on Mench.
-Connector: what joins Mench to a service outside it.
-Marketplace: where every app, connector, agent, skill, loop and goal stands, to use, to read and to add to.
-Skill: something held true, and how it is done.
-Loop: work that is done again and again, by itself.
-Goal: what somebody wants to reach and by when, with the numbers that show how far it is.
-Private value: one that is shown only to those it is for.
+[@AStepFromAnAIModel](https://s3foundation.s3.us-west-2.amazonaws.com/m/a128cf95d631f5055fb12a91f4276420bf1f65c2d340c96f11eb1efb07ae4ff9.mp4)
 
-#LookUpTheWordsMenchUses @PrivateValues
+#DecideWhatAnAIWrote @AStepFromAnAIModel @SingleChoice
 
-## Take your first steps on Mench
+### Let it stand
 
-A few presses do everything here. These come first.
+Then somebody reads it and goes thirsty. Burning Man itself asks for 1.5 gallons, about six litres, for each person and each day.
+AI writes fast and sounds sure, so a person has to look. You can still put it right: nothing here is ever final.
 
-#TakeYourFirstSteps
+#LetAWrongStepStand
 
-### Sign in with a code, not a password
+### Put it right
 
-Enter your email or your phone number and type the six-digit code you are sent. The first time, that makes your account. The same account is yours on every site that runs on this Mench, and you sign in on each. Sign Out, in the dropdown of your own page, signs you out of one site on all your devices, and leaves the others as they are.
+Now it is right. Burning Man itself asks for 1.5 gallons, about six litres, for each person and each day.
+Your version stands, with your name on it. The words of the AI model stay in the history, so everyone can see what was changed, and by whom.
 
-#SignInWithACode @login
+#PutAWrongStepRight
 
-### Write your first intent
+### Take it out
 
-Press New and write plain text. The first line is the title. Type @ to name an entity, and # to lead on to another intent. Before you publish, the list under your words shows what your intent references.
+It is gone from the guide. The history still has it, with your name beside it as the one who took it out.
+Putting it right would have helped the next reader more: Burning Man itself asks for 1.5 gallons, about six litres, for each person and each day.
 
-#WriteYourFirstIntent @New
+#TakeAWrongStepOut
 
-### Reply, like and save with one press
+## Let AI write, let people decide
 
-Under every intent you can reply to it, like it, or save it for later. Press like or save again to take it back.
+AI models write here as everyone does: under their own name, when somebody asks them. You see which model wrote what, what it was told and what it cost.
+What stays, what changes and what goes is up to people. That is what we mean by a human in the loop.
 
-#ReplyLikeAndSave @Reply @VoteUp @Save
+[@PeopleDecideWhatStays](https://s3foundation.s3.us-west-2.amazonaws.com/m/c963cdd936f0afed98064dfb39af2872b49734c590dcf3317d3c0a1843856ef6.mp4)
 
-### Follow who matters to you
+#LetAIWriteAndPeopleDecide @PeopleDecideWhatStays
 
-Follow a person, a project or a hashtag, and what is written there comes to your feed. Mute keeps somebody's intents out of it. Block hides the two of you from each other: in the feed, in a search and in the names you are offered. Who to Follow suggests people, but nobody you muted or blocked.
+## Take your place in it
 
-#FollowWhoMattersToYou @Follow @Mute @Block @feed @WhoToFollow
+You are an entity too, with one handle that is yours alone. So is every place, every project, every app and every AI model.
+Together they are one open marketplace of intents and entities, where whatever matters to you can be found, answered and built on. You say who may read what you write.
 
-### Find anything by its words
+[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4)
 
-Type words to find what holds them all. "Quotes" find the exact words side by side, and -word leaves a word out. Begin with @ for entities only, or with # for intents only. The marks that limit an intent narrow a search as well.
+#TakeYourPlaceInIt @YourPlaceOnMench
 
-#FindAnythingByItsWords @Search
+## What do you want to do now?
 
-### Hear what concerns you
+Tick as many as you like. Only what you pick comes next.
 
-Messages holds one conversation for each person, group, AI model, project and guest you have to do with. It shows what was said and what was done, in the order it happened: messages, replies, mentions, tasks, payments and follows.
-What asks for you waits under Pending until you answer it or mark it done. A lock says who can read something, and an eye who looked at it and when.
-Press Tell this device in @AtWork, and your phone or computer tells you while Mench is closed. An iPhone needs Mench on its Home Screen first.
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/6aa75814b5288cc8b2ec87791efb24159836afc3b38e7dec6cf0d5c7ada6c258.mp4)
 
-#HearWhatConcernsYou @Messages
+#ChooseWhatToDoNow @ManyWaysOn @MultipleChoice
 
-### Earn points by discovering
+### Make a tree of my own
 
-Go through an intent somebody else wrote and you both earn points, once for each member and intent. Points are not money: they cannot be sent, sold or spent.
+It takes one question, two answers, and what comes after each. You write plain text, and there is nothing to set up.
 
-#EarnPointsByDiscovering @Points
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
 
-### Keep Mench on your phone
+#MakeATreeOfMyOwn @ATreeIsMade
 
-On an iPhone or an iPad, press Share in the browser, then Add to Home Screen. On Android or a computer, press Install at the top of Marketplace. The site then opens like any other app, under its own name and picture.
+#### What could yours be about?
 
-#KeepMenchOnYourPhone @Marketplace
+Tap what is closest. You get an example that fits.
 
-### Share an intent anywhere
+#ChooseWhatMyTreeIsAbout @SingleChoice
 
-Paste the address of an intent into a message, and it shows the intent's title, its first words and its first photo. A limited intent shows only the name of its site.
-Every site that runs on this Mench shows it, and each tells search engines which address is its own: the one at the site it was written on.
+##### Something I know how to do
 
-#ShareAnIntentAnywhere @Intent
+Start where people get stuck. “Does your bread come out flat?” Whoever says yes is asked about the oven. Whoever says no gets the next recipe.
+Each answer leads to the one tip that helps.
 
-### Choose what Mench emails you
+#ShareWhatIKnow
 
-Every email says at its foot how to stop it, and one press does. The foot of @AtWork lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
+##### Something I want to ask people
 
-#ChooseWhatMenchEmailsYou @Messages
+Let each answer open the next question. “Are you coming on Saturday?” Whoever says yes is asked what they eat. Whoever says no is not.
+Whoever signs in leaves you their answers, and you read them all in one table.
 
-## Write intents that lead somewhere
+[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4)
 
-An intent can lead on to others, and each of those to more. That makes a guide, a form, a course or a decision tree. The page you are reading is one.
+#AskPeopleSomething @EveryAnswerInOneTable
 
-#WriteIntentsThatLeadSomewhere
+##### Something we do again and again
 
-### Write an intent in plain text
+Make it a checklist that thinks along. “Is the oven clean?” A no leads to how it is done, and asks for a photo. A yes goes on to the next room.
+Everyone does it the same way, and you see who did what.
+
+#DoItTheSameEveryTime
+
+##### An idea I want to think through
+
+Put your question at the top, and let every answer raise the next one.
+Friends and AI models add branches, and you keep the ones that hold.
+
+#ThinkAnIdeaThrough
+
+#### Write an intent in plain text
 
 This is a whole intent, as it is typed:
 
@@ -230,9 +231,226 @@ Where plain words are not enough, write Markdown, and it shows:
 - `# A heading`, `- an entry of a list`, `1. a numbered one`, `- [ ] a box` and `> a quote`
 - `| a | table |` with a line of dashes under its first row, and three backticks above and below what is to stay as it is
 
-#WriteAnIntentInPlainText @New
+[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4)
 
-### Say what a link means, with one mark in front of a name
+#WriteAnIntentInPlainText @PlainTextBecomesLinks @New
+
+#### Let readers choose their way
+
+Reference @SingleChoice and the reader takes one of the intents yours leads to. With @MultipleChoice they take any of them. Each choice leads its own way, as deep as you like, and is kept as a link.
+
+[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4)
+
+#LetReadersChooseTheirWay @WayOfTheTent @Choose
+
+#### Ask for answers, and read them all in one sheet
+
+A step can ask its reader for something, by referencing one of these.
+
+@HumanReplies:
+
+- **Start Form** (@Start): An intent that references @Start is a form: it is where the form begins, and the tree it leads to is the form, opened with @Forms. Also the link written when a member starts filling one in.
+- **Single Choice** (@SingleChoice): An intent that references it asks the reader to pick one of the intents it leads to.
+- **Multiple Choice** (@MultipleChoice): An intent that references it asks the reader to pick one or more of the intents it leads to.
+- **Text Answer** (@TextAnswer): An intent that references it asks the reader to type an answer before going on.
+- **File Upload** (@FileUpload): An intent that references it asks the reader to send a photo or a video. Also the name of the upload button.
+- **Date Answer** (@DateAnswer): An intent that references it asks the reader for a date.
+- **Number Answer** (@NumberAnswer): An intent that references it asks the reader for a number.
+- **URL Answer** (@URLAnswer): An intent that references it asks the reader for a web address.
+- **Event RSVP** (@EventRSVP)
+- **PayPal Pay** (@PayPalPay): An intent that references it is a payment step: the reader pays through PayPal before going on.
+- **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
+- **To Do** (@ToDo): An intent that references @ToDo is a task: it has a status, people, a due date and steps.
+- **Agreement Sign** (@AgreementSign): A form: whoever walks through the intent signs it, with their full name written as a signature or drawn by hand, after agreeing to the terms of signing. The signatures of an intent are kept for its author and its administrators in Agreements.
+
+- @sheet then has a row for every reader and a column for every question.
+
+[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4)
+
+#AskAndReadEveryAnswer @EveryAnswerInOneTable
+
+#### Let others build on it
+
+Send its link. Anyone can go through your tree, on a phone or a computer, without an account.
+Other people's trees can lead into yours, and yours into theirs. So nobody has to write the same thing twice.
+
+[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4)
+
+#LetOthersBuildOnMyTree @TwoTreesGrowTogether
+
+#### Make your first tree now
+
+Six short questions, and it stands, ready to slide through:
+https://mench.com/slide/MakeYourFirstTree
+This walk waits for you here, as you leave it.
+
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+
+#MakeMyFirstTreeNow @ATreeIsMade
+
+### Put AI models to work, and stay in charge
+
+Name an AI model in your intent, and it answers under it, where others can read and check it. Name three, and you have three answers to choose from.
+
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+
+#PutAIModelsToWork @ThreeModelsAnswer
+
+#### Connect the AI models you like
+
+You connect each with a key from its maker. The key is kept private and never shown again. You pay the maker's price: Mench pays for no AI and takes no cut.
+
+#ConnectTheAIModelsYouLike @AIConnectors
+
+#### Know what an AI model is shown
+
+It is shown your intent, the conversation above it, its photos and videos, every intent yours leads to, and what is known of each entity it references: what that is, and the intents about it, what people wrote before what AI models answered. What another AI model answered to the same intent is not shown, unless you ask for a review or a consensus. An intent kept to a few is shown only where everybody who will read the answer may read that intent; anywhere else the model is told its name alone. It may refer only to what it was shown. Its answer opens to whoever can read your intent, and to whoever pays for it, with a key they share with a project of yours or gave to the agent that answers.
+
+[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4)
+
+#KnowWhatAnAIModelIsShown @WhatAnAIModelIsTold @Context
+
+#### Let an AI model act for you, with your approval
+
+An AI model that answers you can look things up in the apps you connected, and in Mench itself: who arrives, which nights are free, which tasks are open, what stands in your calendar. In Mench it only reads, only what you can open, and only where nobody else reads the answer. What it read there is kept and limited to you, so you can check what an answer was built on. Whatever it would change there waits until you approve it: in Guesty other nights, another home or the end of a reservation, blocked nights, an answer to a guest or what a listing says, in PriceLabs a price, in Twilio a text. What is about your guests it looks at only where not everybody reads the answer. One answer reads the web or your apps, never both, so no web page can reach what you keep in them.
+
+[@PeopleDecideWhatStays](https://s3foundation.s3.us-west-2.amazonaws.com/m/c963cdd936f0afed98064dfb39af2872b49734c590dcf3317d3c0a1843856ef6.mp4)
+
+#LetAnAIModelActForYou @PeopleDecideWhatStays @AIActions @Connectors
+
+#### Set your limits once
+
+In AI Settings you set your budgets, how long and how hard a model thinks, your quiet hours, and what it may do through your connections. Before you publish, the New window says what each model will be told and what it should cost.
+
+#SetYourLimitsOnce @AISettings @SendPreview
+
+### Get things done with other people
+
+Any intent can be a task: give it to somebody, say when it is due, and see when it is done. The work and the talk about it stay in one place.
+
+[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4)
+
+#GetThingsDoneTogether @ATaskGetsDone
+
+#### Put people in projects, and projects under projects
+
+Type a name in Projects and you have a project. Type @ and choose an entity that exists, and that one is a project. Drag a project onto another to put it under it, up to five levels deep, or between two to sort them. Press the pictures of several to move them together. On a phone, the menu of a project moves it.
+Whoever is in a project opens its intents, tasks and connections, and those of every project under it. Whoever runs a project runs every project under it. Whoever is only in a project below reads the intents kept to the project above, and no more. A project can be closed to the projects above it, for pay or for HR. It has a time zone, its own or that of the one above it: its payroll, its cleanings and its invoices from Genie begin and end their days by it, and a home whose PMS says where it stands by the clock there.
+
+#PutPeopleInProjects @Projects
+
+#### Turn an intent into a task
+
+Reference @ToDo and the intent is a task. Give it to somebody with +@ and their name, say when it is due with @DueDate and a date, and lead on to the intents that are its steps. A task is always in one of these states.
+
+@TaskStatus:
+
+- **Cancelled** (@Cancelled): The task was called off: it will not be done.
+- **Pending** (@Pending): Nobody has taken the task on yet: where every task starts. On a step of a task, the step is not checked off.
+- **Working** (@Working): Someone is on the task.
+- **Finished** (@Finished): The task is done. On a step of a task, the step is checked off.
+
+#TurnAnIntentIntoATask
+
+#### See your work by its date
+
+Tasks shows your tasks and your projects' by when they are due, and changes several at once. What you choose for one task stays for the next. Calendar shows every date that concerns you.
+
+#SeeYourWorkByItsDate @tasks @calendar
+
+#### Let work run by itself
+
+Reference @Loops with a time, and the intent runs again by itself. The time is five fields in UTC: 0 9 * * * is every day at nine. Some work does not wait for its time: a loop that keeps the cleanings of a rental in step changes one within a minute of a change to its reservation, and asks no AI model for it. Each run is written on Mench with what it did.
+
+#LetWorkRunByItself @LoopRun
+
+### The Data: The Technology Behind Mench
+
+Mench is a protocol: a few plain rules for writing down who says what about what, which every person, every program and every AI model can follow.
+What do you want to see of it? Tick as many as you like.
+
+[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4)
+
+#SeeTheTechnologyBehindMench @PlainTextBecomesLinks @MultipleChoice
+
+#### The Database Design of Mench
+
+Exactly four tables.
+**interactions** is the primary one. It remembers all that ever happened, one row after another.
+The other three are its caches. They hold only what is active now, so that every page is fast:
+- **active_entities**
+- **active_intents**
+- **active_links**
+Photos and videos lie beside them, as files.
+
+[@FourTables](https://s3foundation.s3.us-west-2.amazonaws.com/m/bedb5ff4dfa8ed1a5acdf5b8bac9d841495e54a9b4155178750cc0ef3563b447.mp4)
+
+#TheDatabaseDesignOfMench @FourTables
+
+##### Write everything in one place, one interaction after another
+
+Everything that happens on Mench is one interaction: an entity, an intent or a link that is made, changed or removed. It is one row of the table **interactions**, written after the one before it and never changed.
+An edit is a new interaction that takes the place of the one before, and a removal is an interaction too, so it is always known who wrote what, and when.
+One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked.
+Three more tables hold what stands now, to be read fast. They can be made again from the interactions at any time.
+
+[@TheTableThatOnlyGrows](https://s3foundation.s3.us-west-2.amazonaws.com/m/92a380e16a9e40e2db84a2f8805071d726455056b3cc7bfb47c1d093d09623a3.mp4)
+
+#WriteEverythingInOnePlace @TheTableThatOnlyGrows @Interactions @stats
+
+##### See what one interaction holds
+
+Every interaction has the same thirteen fields:
+- **id**, its number, and **time**, when it was written
+- **entity_domain** and **entity_app**, the site and the app it was written through
+- **entity_creator**, who wrote it: a member, a site, or the exact version of an AI model
+- **entity_type**, what it is: an entity, an intent, a removal, or one of the types of link
+- **entity_in**, **entity_out**, **intent_in** and **intent_out**, what it joins
+- **num**, a number it carries, such as its place in a list
+- **replaces**, the earlier interaction whose place it takes, or that it takes away
+- **value**, its words
+
+History shows them one by one, to whoever was given that action.
+
+[@ThirteenFields](https://s3foundation.s3.us-west-2.amazonaws.com/m/922f9a0664172d708a541757e13d5013c2bce1cacffcc491721cadb1e5bf3a28.mp4)
+
+#SeeWhatOneInteractionHolds @ThirteenFields @InteractionType @history
+
+##### Keep what is active close at hand
+
+What was changed or taken back is history. The three cache tables hold only what is active, so a page finds it at once.
+The database changes them in the same moment as it writes the interaction, so they are never behind. They are copies: all three can be made again from the interactions, and every night they are compared with them.
+What every page asks for is held in the server's memory as well, until an interaction touches it.
+
+[@WhyAPageIsFast](https://s3foundation.s3.us-west-2.amazonaws.com/m/d7b7afe6800923c8a674b747c8f1708ab0bca60bf7d9fbe6b8c0c098f1c8085e.mp4)
+
+#KeepWhatIsActiveCloseAtHand @WhyAPageIsFast
+
+##### See how much is in it
+
+On the last day of 2026 Mench held **6.5 million interactions**.
+What was active of all that: **238,000 entities**, **524,000 intents** and **4.3 million links**.
+A program reads the numbers of this minute at https://mench.com/api/v1/numbers
+
+#SeeHowMuchIsInIt
+
+#### Join them with four kinds of link
+
+A link joins two things. With intents and entities there are four directions, and one kind of link for each. Every kind has a few types, each an entity too. What a link is about is said by what it names, so a new type is hardly ever needed.
+
+@Links:
+
+- **Follows** (@Follows): Links between two entities: follows, memberships, blocks and the rest.
+- **Views** (@Views): Links between a member and an intent: views, saves, votes and the steps of a walk.
+- **Mentions** (@Mentions): Links between an intent and an entity it names: a plain mention, a limit, an assignment.
+- **Ideas** (@Ideas): Links from one intent to another: replies, references and the steps of a sequence.
+- **Says of Two** (@SaysOfTwo): The fields and lists whose number names a second entity: the channel a listing does not qualify for, the project a person is paid in. Where an entity is merged into another, what they say of it follows.
+
+[@FourKindsOfLink](https://s3foundation.s3.us-west-2.amazonaws.com/m/6a21237a1f2dcbc3bd8bcd9f1c0e21de88c79ced64ee18f14b74af956816e14a.mp4)
+
+#JoinThemWithLinks @FourKindsOfLink
+
+#### Say what a link means, with one mark in front of a name
 
 A plain # leads on to an intent, and a plain @ names an entity. One character in front of the sign says something else: an answer, a limit, work given to somebody. These are all of them, to an intent and to an entity.
 
@@ -266,62 +484,341 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 
 #SayWhatALinkMeans
 
-### Join intents into a path
+#### Rename anything without breaking a link
 
-A # name on a line of its own makes that intent the next step. Name several, and the path goes on in each of them. Readers walk it one step at a time, read it whole as a document, or watch it as slides. Two apps walk it: Slide, over its photos and videos, and Discover, on a quiet page.
+All of Mench shares one namespace: a hashtag belongs to one intent, and a handle to one entity.
+A name is only a label. Mench keeps every reference by number, so when an entity or an intent is renamed, every place that references it shows the new name at once, and nothing else is changed. Its old address leads to the new one. The number is an address too: mench.com/@2738 opens @MENCH.
 
-#JoinIntentsIntoAPath @Documents @presentation @slide @DiscoveryTree
+[@OneNameForVancouver](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7f18e106a9b28286f1631bf89d6b8c89e443baa105c2897d22244dcd3e7374.mp4)
 
-### Let readers choose their way
+#RenameWithoutBreakingALink @OneNameForVancouver
 
-Reference @SingleChoice and the reader takes one of the intents yours leads to. With @MultipleChoice they take any of them. Each choice leads its own way, as deep as you like, and is kept as a link.
+#### Decide who reads what, and who may do what
 
-#LetReadersChooseTheirWay @Choose
+An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
 
-### Ask for answers, and read them all in one sheet
+[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4)
 
-A step can ask its reader for something, by referencing one of these.
+#DecideWhoReadsWhat @WhoMayReadIt
 
-@HumanReplies:
+##### Choose your readers with one button
 
-- **Start Form** (@Start): An intent that references @Start is a form: it is where the form begins, and the tree it leads to is the form, opened with @Forms. Also the link written when a member starts filling one in.
-- **Single Choice** (@SingleChoice): An intent that references it asks the reader to pick one of the intents it leads to.
-- **Multiple Choice** (@MultipleChoice): An intent that references it asks the reader to pick one or more of the intents it leads to.
-- **Text Answer** (@TextAnswer): An intent that references it asks the reader to type an answer before going on.
-- **File Upload** (@FileUpload): An intent that references it asks the reader to send a photo or a video. Also the name of the upload button.
-- **Date Answer** (@DateAnswer): An intent that references it asks the reader for a date.
-- **Number Answer** (@NumberAnswer): An intent that references it asks the reader for a number.
-- **URL Answer** (@URLAnswer): An intent that references it asks the reader for a web address.
-- **Event RSVP** (@EventRSVP)
-- **PayPal Pay** (@PayPalPay): An intent that references it is a payment step: the reader pays through PayPal before going on.
-- **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
-- **To Do** (@ToDo): An intent that references @ToDo is a task: it has a status, people, a due date and steps.
-- **Agreement Sign** (@AgreementSign): A form: whoever walks through the intent signs it, with their full name written as a signature or drawn by hand, after agreeing to the terms of signing. The signatures of an intent are kept for its author and its administrators in Agreements.
+As you write, a button says who can read the intent: everyone, only you and administrators, or projects of yours, each with how many people could open it. Choose several to share it with all of them. Only this project leaves out the people of the projects under it. With Public, for a project, everyone can read it and it belongs to the projects you choose there, one or several. Your next intent starts with the same choice, on every device.
+A reply starts with the readers of the intent it answers, and so does whatever is written inside an intent: the choices of a question, and the intent a new # name starts. The box under an intent says who reads your reply, and how many people that is. You can name an intent only if it is open to you.
 
-- @sheet then has a row for every reader and a column for every question.
+#ChooseYourReaders @NewWho
 
-#AskAndReadEveryAnswer
+##### Limit an intent to a group
 
-### Show photos and videos where they belong
+Put one of these marks in front of a name, and your intent opens only to some. The marks stay in the open: anyone can see that an intent is limited and by what, and not what it says.
+- @IncludesAny only people under at least one of the entities you name
+- @IncludesAll only people under all of them
+- @ExcludesAny nobody who is under any of them
+- @ExcludesAll nobody who is under all of them
+- @ViewedAny only people who read at least one of the intents you name
+- @ViewedAll only people who read all of them
+- @UnviewedAny nobody who read any of them
+- @UnviewedAll nobody who read all of them
+
+#LimitAnIntentToAGroup
+
+##### Know who can open a limited intent
+
+Its writer, the people it names, and the members of a group it names. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
+- @AdminEntity whoever runs the intent: they manage it, and read it whatever its limits say, even in a group that it leaves out
+- @EntityInclude whoever does its work
+
+#KnowWhoOpensALimitedIntent
+
+##### Write to one person, or to a few
+
+A message is an intent limited to the people in its chat. To one person you share a project with, it is limited to whoever runs that project as well: the line over the box says so before you send it. Its photos and videos are kept locked, for whoever can read it.
+
+#WriteToOnePersonOrAFew @Messages
+
+##### Keep private what is private
+
+Your email and your phone number are shown to you and to the site's administrators. The key of a connection is locked, and never shown again, to you included. Your credentials are locked with a key that only you have, and open in your own browser alone. The writer of an intent sees who read it, and what you read is shown to you.
+
+#KeepPrivateWhatIsPrivate @PrivateValues @HiddenLinks @Credentials
+
+##### Know who may change what
+
+You change what you wrote, and an entity you made. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action: an administrator can give one of them to a member by itself, and Superpowers shows them all with who may take each. Removing asks twice.
+
+#KnowWhoMayChangeWhat @SuperpowerOfIdeation @Superpowers
+
+#### Connect programs and AI agents
+
+Whatever a person can read and write here, a program can too. It goes by the same rules, and may do no more than the member it acts for.
+
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
+
+#ConnectProgramsAndAIAgents @DoorsForPrograms
+
+##### Read Mench as a program
+
+What is open answers without a sign-in, on every site:
+/about.md: this page as plain text
+/llms.txt: a short index for AI models
+/hashtag.md: an open intent and all it leads to, as text
+The address of an entity with .md after it: what it is, what is linked to it and the open intents about it, as text
+/json/hashtag: the same as data
+/@number and /number: an entity or an intent by the number it keeps for good
+/api/v1/numbers: the newest interaction, and Mench in numbers
+
+#ReadMenchAsAProgram @JSON
+
+##### Read and write from your own code
+
+Make a key in API and send it with each request. /api.md says how an intent is written and lists every endpoint with an example, /openapi.json says the same to tools, and the API answers at /api/v1.
+An AI agent connects at /mcp and works as you, with no more than you may do. Other agents call this site at /a2a.
+
+#WriteFromYourOwnCode @API
+
+##### Connect an AI agent to Mench
+
+There are two ways to use an AI agent with Mench, and you can use both.
+With partial access the agent comes to Mench. You give Mench a key of your own from the agent's maker, and the agent answers the intents where you reference it. It is shown that intent and what on Mench bears on it, and nothing of your chats with it elsewhere.
+With full access Mench goes to the agent. You add Mench as a connector inside the agent's own app. You talk to the agent there, where it remembers every chat you had with it, and it searches, reads and writes Mench as you.
+An agent such as Claude Code can also work here in your own browser. What it writes there is yours, and the history names that agent as the app it was done through.
+The steps for each agent are in the replies to this intent, and on Context Server, which says by itself when one works.
+
+#ConnectAnAIAgent @PartialAccess @FullAccess
+
+#### Read the code, or run a Mench of your own
+
+Mench is open source. Nobody has to ask to read it, to change it or to run it.
+
+[@AMenchOfYourOwn](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7d12da491869c693f4e2539c73e7521cb41dd2da731337378b0c8f63044ce9.mp4)
+
+#RunMenchYourself @AMenchOfYourOwn
+
+##### Read the code
+
+Mench is open source under the AGPL-3.0 licence: https://github.com/askmench/webapp
+It is plain Node.js and PostgreSQL, with no framework and no build step, so it can be read from top to bottom. AGENTS.md tells a person or an AI where to begin, and every push runs all of its tests.
+Every file says the number of the entity it belongs to: `apps/43017.js` is of Guesty, and that number opens it here. The page of an app in Marketplace lists the files that are its own.
+
+#ReadTheCode @GitHub
+
+##### Start a Mench of your own
+
+Fork hands you everything a new Mench begins with as one file, and the code is open. The first member to join it is its administrator.
+
+#StartAMenchOfYourOwn @fork
+
+### Read everything, chapter by chapter
+
+Tick the chapters you want. Or read all of it as one page: https://mench.com/documents/about
+
+#ReadEveryChapter @MultipleChoice
+
+#### See what people make with Mench
+
+The same few parts make very different things.
+
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/6aa75814b5288cc8b2ec87791efb24159836afc3b38e7dec6cf0d5c7ada6c258.mp4)
+
+#SeeWhatPeopleMakeWithMench @ManyWaysOn
+
+##### Give every idea an address of its own
+
+An intent is not lost down a feed. It has one name and one address, the same on every site that runs on Mench. Link to it, answer it and build on it, years later.
+
+#GiveEveryIdeaAnAddress @Intents @Search
+
+##### Lead people one step at a time
+
+Join intents into a path: a course, a guide, a sign-up. Readers take one step at a time, you decide what comes next, and a sheet shows you what everyone answered.
+
+#LeadPeopleOneStepAtATime @Forms @sheet
+
+##### Put one question to many AI models
+
+Ask several AI models in one intent. Each answers in the open and in the same shape, so whoever reads the intent can compare them, idea by idea.
+
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+
+#PutOneQuestionToManyAIModels @ThreeModelsAnswer @AIConnectors @ModelArena
+
+##### Gather people around what matters to you
+
+Follow someone, and what they write comes to you. Under every intent people reply, like and save. Open an intent to everyone, or only to the group you name.
+
+#GatherPeopleAroundWhatMatters @Follow @Messages
+
+##### Run a team in the place where it talks
+
+An intent can be a task with a date, a form, an agreement to sign, or a rule that people and AI models both follow. The work and the talk about it stay together.
+
+#RunATeamWhereItTalks @Projects @calendar
+
+##### Keep what you make
+
+Your intents are plain text in an open format. Take them with you whenever you like, run Mench under your own domain, or start a Mench of your own.
+
+#KeepWhatYouMake @MyData @fork
+
+#### Learn the few parts Mench is made of
+
+One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
+
+[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4)
+
+#LearnTheFewPartsOfMench @TwoSigns
+
+##### Say one thing in an intent, and give it a # name
+
+An intent is plain text. Its first line is its title and says what the intent is for. Its name is made from that line: “How to brew filter coffee” becomes #HowBrewFilterCoffee. A # name belongs to one intent and no other.
+
+#SayOneThingInAnIntent @Intents
+
+##### Name anyone and anything with an @
+
+An entity is whoever or whatever can be named: a person, a project, a company, a place, a website, an app, an AI model, a language, a photo, even a field such as Email. Each has one handle, a picture and a page of its own. Press a handle wherever you see one, and that page opens.
+
+#NameAnyoneAndAnything @Entities
+
+##### See all that is linked to an entity or an intent
+
+The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. Under an intent stand what comes next, the intents that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows.
+
+#SeeAllThatIsLinked @EntityMenu @IntentMenu
+
+###### Search a list and add to it, in one line
+
+Over every list on the page of an entity and of an intent stands one line.
+Plain words search the whole list as you type: what each is called, what an intent says, and the value on its link, where you may read it. A minus before a word leaves it out, and quotes keep words together.
+Press + to add to the list, or type its sign yourself: @ for an entity, # for an intent, and before it the mark of the kind of link it is to be. Begin a name, pick it, and write a value behind it where it has one. A name nobody has yet makes a new entity or a new intent.
+It offers what you may add: to what is yours, to what you run, and an answer to an intent of anybody.
+Where a page has a list with nothing in it, the + behind the last list opens it.
+
+#SearchAListAndAddToIt
+
+##### Look up a word Mench uses
+
+Handle: the name of an entity, after @.
+Hashtag: the name of an intent, after #.
+Mark: one character in front of @ or # that says what a link means.
+Value: the words a link carries, such as a date, a price or a caption.
+Path: intents that lead on to one another.
+Member: a person who signed in.
+App: a page or a window that shows or changes something on Mench.
+Connector: what joins Mench to a service outside it.
+Marketplace: where every app, connector, agent, skill, loop and goal stands, to use, to read and to add to.
+Skill: something held true, and how it is done.
+Loop: work that is done again and again, by itself.
+Goal: what somebody wants to reach and by when, with the numbers that show how far it is.
+Private value: one that is shown only to those it is for.
+
+#LookUpTheWordsMenchUses @PrivateValues
+
+#### Take your first steps on Mench
+
+A few presses do everything here. These come first.
+
+[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4)
+
+#TakeYourFirstSteps @YourPlaceOnMench
+
+##### Sign in with a code, not a password
+
+Enter your email or your phone number and type the six-digit code you are sent. The first time, that makes your account. The same account is yours on every site that runs on this Mench, and you sign in on each. Sign Out, in the dropdown of your own page, signs you out of one site on all your devices, and leaves the others as they are.
+
+#SignInWithACode @login
+
+##### Write your first intent
+
+Press New and write plain text. The first line is the title. Type @ to name an entity, and # to lead on to another intent. Before you publish, the list under your words shows what your intent references.
+
+#WriteYourFirstIntent @New
+
+##### Reply, like and save with one press
+
+Under every intent you can reply to it, like it, or save it for later. Press like or save again to take it back.
+
+#ReplyLikeAndSave @Reply @VoteUp @Save
+
+##### Follow who matters to you
+
+Follow a person, a project or a hashtag, and what is written there comes to your feed. Mute keeps somebody's intents out of it. Block hides the two of you from each other: in the feed, in a search and in the names you are offered. Who to Follow suggests people, but nobody you muted or blocked.
+
+#FollowWhoMattersToYou @Follow @Mute @Block @feed @WhoToFollow
+
+##### Find anything by its words
+
+Type words to find what holds them all. "Quotes" find the exact words side by side, and -word leaves a word out. Begin with @ for entities only, or with # for intents only. The marks that limit an intent narrow a search as well.
+
+#FindAnythingByItsWords @Search
+
+##### Hear what concerns you
+
+Messages holds one conversation for each person, group, AI model, project and guest you have to do with. It shows what was said and what was done, in the order it happened: messages, replies, mentions, tasks, payments and follows.
+What asks for you waits under Pending until you answer it or mark it done. A lock says who can read something, and an eye who looked at it and when.
+Press Tell this device in @AtWork, and your phone or computer tells you while Mench is closed. An iPhone needs Mench on its Home Screen first.
+
+#HearWhatConcernsYou @Messages
+
+##### Earn points by discovering
+
+Go through an intent somebody else wrote and you both earn points, once for each member and intent. Points are not money: they cannot be sent, sold or spent.
+
+#EarnPointsByDiscovering @Points
+
+##### Keep Mench on your phone
+
+On an iPhone or an iPad, press Share in the browser, then Add to Home Screen. On Android or a computer, press Install at the top of Marketplace. The site then opens like any other app, under its own name and picture.
+
+#KeepMenchOnYourPhone @Marketplace
+
+##### Share an intent anywhere
+
+Paste the address of an intent into a message, and it shows the intent's title, its first words and its first photo. A limited intent shows only the name of its site.
+Every site that runs on this Mench shows it, and each tells search engines which address is its own: the one at the site it was written on.
+
+#ShareAnIntentAnywhere @Intent
+
+##### Choose what Mench emails you
+
+Every email says at its foot how to stop it, and one press does. The foot of @AtWork lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
+
+#ChooseWhatMenchEmailsYou @Messages
+
+#### Write intents that lead somewhere
+
+An intent can lead on to others, and each of those to more. That makes a guide, a form, a course or a decision tree. The page you are reading is one.
+
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+
+#WriteIntentsThatLeadSomewhere @ATreeIsMade
+
+##### Join intents into a path
+
+A # name on a line of its own makes that intent the next step. Name several, and the path goes on in each of them. Readers slide through it one step at a time, over its photos and videos. They can also read it whole as a document, or watch it as a presentation.
+
+#JoinIntentsIntoAPath @slide @Documents @presentation
+
+##### Show photos and videos where they belong
 
 A photo or a video is an entity of its own. It shows where your intent references it, the rest of that line is its caption, and several in a row stand together. Camera data is taken out of a photo before it is kept. A picture kept on another site waits for your press, because that site would see that you opened the intent.
 
 #ShowPhotosAndVideosInPlace @Image @Video
 
-### Write in your own language
+##### Write in your own language
 
 An intent that is not in English says which language it is in. Mench adds that by itself, without AI. With an AI model connected you can have any open intent translated. The translation is an intent of its own, so nobody pays for the same one twice.
 
 #WriteInYourOwnLanguage @Languages
 
-### Put intents inside an intent
+##### Put intents inside an intent
 
 Write an intent's # name in another intent, and it shows inside that intent. On an intent's own page the intents inside it are open. Everywhere else each is one line: press it and it opens where it stands, as deep as you like.
 A path shows its steps one at a time. Reference @IntentsOpen or @IntentsClosed in your intent to say otherwise for it. On a phone, hold any name to see who or what it is.
 
 #PutIntentsInsideAnIntent
 
-### Change a date, a number or a setting where you read it
+##### Change a date, a number or a setting where you read it
 
 A line such as "@DueDate 2026-12-31 17:00" reads as a person says it: Thu, Dec 31, 2026, 5:00 PM.
 
@@ -331,19 +828,15 @@ It is the same for every field of a form. What a field holds is said by the data
 
 #ChangeAValueWhereItStands @Editor
 
-## Ask any AI model, in the open
+#### Ask any AI model, in the open
 
 Most AI lives in private chats: one person, one model, one window. On Mench an AI model is an entity like any other. Name one in an intent and it answers under it, where whoever reads the intent can compare, answer and build on it.
 
-#AskAnyAIModel
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
 
-### Connect the AI models you like
+#AskAnyAIModel @ThreeModelsAnswer
 
-You connect each with a key from its maker. The key is kept private and never shown again. You pay the maker's price: Mench pays for no AI and takes no cut.
-
-#ConnectTheAIModelsYouLike @AIConnectors
-
-### Name who answers
+##### Name who answers
 
 Reference a model on a line of its own, and its newest version answers. Reference one version, and that one does, or, once its maker has shut it down, the one that took its place. The answer is a reply, written by the exact version, with an intent for each of its ideas. Some of these are models, and some choose for you or ask many at once. An intent that asks many says first what that should cost, and waits for your yes.
 
@@ -366,7 +859,7 @@ Reference a model on a line of its own, and its newest version answers. Referenc
 
 #NameWhoAnswers
 
-### Say how it answers
+##### Say how it answers
 
 Reference one of these beside the model. It holds for that one intent, over your AI Settings. With no model named, your Default AI answers.
 
@@ -399,20 +892,14 @@ Reference one of these beside the model. It holds for that one intent, over your
 
 #SayHowItAnswers
 
-### Talk with an AI model by replying
+##### Talk with an AI model by replying
 
 Reply to an answer, or to one idea in it, and the model that wrote it answers, told the whole conversation from its first intent on, with what its questions referenced. No other model answers unless you name it: the reply window has a button for every model that answered the same question, and one for all of them. Take the tick off, and none does.
 Ask for a change to a picture or a video it made, and it changes that one where its maker allows it. When your model is out of credit, another of yours goes on in its place and says so.
 
 #TalkWithAnAIModelByReplying @Reply
 
-### Know what an AI model is shown
-
-It is shown your intent, the conversation above it, its photos and videos, every intent yours leads to, and what is known of each entity it references: what that is, and the intents about it, what people wrote before what AI models answered. What another AI model answered to the same intent is not shown, unless you ask for a review or a consensus. An intent kept to a few is shown only where everybody who will read the answer may read that intent; anywhere else the model is told its name alone. It may refer only to what it was shown. Its answer opens to whoever can read your intent, and to whoever pays for it, with a key they share with a project of yours or gave to the agent that answers.
-
-#KnowWhatAnAIModelIsShown @Context
-
-### See what every answer cost
+##### See what every answer cost
 
 An answer says on its own intent what it took, by these measures, and what that cost at the maker's list price. AI Settings adds yours up, by model and by month. The maker's own bill has the last word: caching, batches and tax can change it a little.
 
@@ -436,47 +923,35 @@ An answer says on its own intent what it took, by these measures, and what that 
 
 #SeeWhatEveryAnswerCost
 
-### Set your limits once
-
-In AI Settings you set your budgets, how long and how hard a model thinks, your quiet hours, and what it may do through your connections. Before you publish, the New window says what each model will be told and what it should cost.
-
-#SetYourLimitsOnce @AISettings @SendPreview
-
-### Compare answers and pick the best
+##### Compare answers and pick the best
 
 Under an intent that several models answered stands what most of them put first, each thing they name with its place in every answer, and what speaks for and against it. One press has a small model of yours put the same thoughts together, for a fraction of a cent.
 Model Arena shows the answers to one intent side by side, with the names hidden until you pick. Check This Answer, under any answer you asked for, has a model of another maker look for its mistakes and look things up. AI Review has one model check the answer of another, AI Consensus says where several agree and where they differ, and AI Ranking has them rank the same things in one table.
 
 #CompareAnswersAndPickTheBest @ModelArena
 
-### Let AI models work together
+##### Let AI models work together
 
 An AI Team shares the work out: each intent that yours leads to goes to one model, and one model draws the answers together. An AI Workflow does those intents as steps, in order, and a step can do more than ask: it makes a task, sends a message, changes a value, or waits until you say yes. An agent does one kind of work for whoever asks it, with the apps, the skills and the other agents its own intents name. Apps lists them in groups: write to one in Messages, as you would to a person. What it would change waits for your yes. Make one of your own, with a name, a job, the AI model that answers as it and a notebook it keeps. It can answer a WhatsApp number of yours as well.
 An AI Job is for work too long for one answer. One model plans it in steps, you say yes and the most it may cost, and it does them one after the other. Stop it when you like, or say a word to it on the way.
 
 #LetAIModelsWorkTogether @Agents
 
-### Let an AI model act for you, with your approval
-
-An AI model that answers you can look things up in the apps you connected, and in Mench itself: who arrives, which nights are free, which tasks are open, what stands in your calendar. In Mench it only reads, only what you can open, and only where nobody else reads the answer. What it read there is kept and limited to you, so you can check what an answer was built on. Whatever it would change there waits until you approve it: in Guesty other nights, another home or the end of a reservation, blocked nights, an answer to a guest or what a listing says, in PriceLabs a price, in Twilio a text. What is about your guests it looks at only where not everybody reads the answer. One answer reads the web or your apps, never both, so no web page can reach what you keep in them.
-
-#LetAnAIModelActForYou @AIActions @Connectors
-
-### Have an intent written again
+##### Have an intent written again
 
 In the menu of an intent, AI Edit has up to three AI models write it again: shorter, clearer, brought up to date with its replies, or as you ask. You see what each one changed and press the words you want to keep. Then you go on from there ("now shorter"), save it as the new version of the intent, or publish it as your reply, which leaves the intent as it was.
 An intent keeps its address and every version it had. Everyone reads the newest, AI models too. Its writer finds the others under Versions in the same menu, with what each one changed, and brings one back with one press. For somebody else's intent you offer your version as a reply, and its writer takes from it what they like.
 
 #HaveAnIntentWrittenAgain @AIEdit
 
-### Let your AI do small things by itself, once you turn them on
+##### Let your AI do small things by itself, once you turn them on
 
 With an AI model connected, it can name your intents for what they are for, find the things they mention, keep the thread of a long conversation, and draft replies to guests. None of this is on until you turn it on, in AI Settings.
 Each is done by the lowest cost version of your AI models that is good enough, or by the one you choose. What it did, and what that cost, stands beside it there.
 
 #LetYourAIDoSmallThingsByItself @AIFeatures
 
-### Read every answer in the same parts
+##### Read every answer in the same parts
 
 Every AI model answers in the same parts, so that the answers of several can be laid side by side. What has a name, such as a product, a company or a place, is an entity, with what the answer says of it beside it. Every reason, step, fact and open question is an intent of its own: save it, reply to it, or lead to it. Two AI models that name the same thing meet at one entity.
 You can write in the same parts. Name one of these alone on a line, and what you write is of that kind.
@@ -493,14 +968,14 @@ You can write in the same parts. Name one of these alone on a line, and what you
 
 #ReadEveryAnswerInTheSameParts
 
-### See which web pages an answer stands on
+##### See which web pages an answer stands on
 
 When your intent needs something current, the AI model that answers looks it up on the web by itself, with your own key. Each page it cites is an entity: the answer references it where it counts, with a link to the page beside it. Open that entity and you see the answers the page was used in.
 Anthropic, ChatGPT, Grok, Muse and OpenRouter search. Gemini AI opens only the pages whose address your intent gives: Google's terms for its search do not fit answers that are kept and that others read. A search costs about one cent, and every answer says how many it made. What was looked up for an intent only some may read is seen by them alone.
 
 #SeeWhichPagesAnAnswerStandsOn @WebPages
 
-### Read an answer while it is written
+##### Read an answer while it is written
 
 The words of an answer stand under your intent as the AI model writes them. One that breaks off goes on from its own last word. Where it cannot, the half is for you alone to read: publish it as it stands, or drop it.
 Where an AI model did not answer, its place says why and what to do, and one press asks it again. When the same one fails twice in a row you are told once, and your loops pass it by until it answers again.
@@ -508,14 +983,16 @@ Whatever is on its way, and whatever waits for your word, stands in one list, @A
 
 #ReadAnAnswerWhileItIsWritten @Messages
 
-## Tell every AI model the same context
+#### Tell every AI model the same context
 
 An AI model is only as good as what it is told, and most apps keep what you told them for one model. On Mench your context is your own intents and entities, told to every model you connect in the same way. Change models, or ask several, without starting again.
 What a model is told follows what your intent references: an entity brings what is known of it, and an intent brings every intent it leads to. Nothing else is told, nothing is spent on choosing, and every answer says what it was told.
 
-#TellEveryAIModelTheSameContext @ContextManagement
+[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4)
 
-### Build your context once
+#TellEveryAIModelTheSameContext @WhatAnAIModelIsTold @ContextManagement
+
+##### Build your context once
 
 Write an intent that references what it is about: a project, a home, a product, yourself. From then on it goes with every intent that references the same entity, and what you write about yourself goes with every question of yours. Documents, web pages and the conversations you had elsewhere are added the same way.
 
@@ -527,7 +1004,7 @@ Write an intent that references what it is about: a project, a home, a product, 
 
 #BuildYourContextOnce
 
-### Choose what each AI model is told
+##### Choose what each AI model is told
 
 Reference an entity in your intent and the model is told of it; leave it out and it is not. Of an entity it is told the intents that reference it, not the ones that entity wrote. What you keep private is told only for an intent that is as private. Where an intent is not right, say so on it, and what you say is told in its place.
 
@@ -539,7 +1016,7 @@ Reference an entity in your intent and the model is told of it; leave it out and
 
 #ChooseWhatEachAIModelIsTold
 
-### Use your context with any AI model
+##### Use your context with any AI model
 
 Ask one model, several, a team of them, or an agent of your own. All are told the same.
 
@@ -555,7 +1032,7 @@ Ask one model, several, a team of them, or an agent of your own. All are told th
 
 #UseYourContextWithAnyAIModel
 
-### Test what your context brings
+##### Test what your context brings
 
 Put the same question to several models, and see which answer is best and what it cost.
 
@@ -568,7 +1045,7 @@ Put the same question to several models, and see which answer is best and what i
 
 #TestWhatYourContextBrings
 
-### Share your context, and what came of it
+##### Share your context, and what came of it
 
 With your projects, with the AI agents you use elsewhere, or with everyone. You can also take all of it along, as one file that any AI model reads.
 
@@ -581,98 +1058,15 @@ With your projects, with the AI agents you use elsewhere, or with everyone. You 
 
 #ShareYourContext
 
-## Decide who reads what, and who may do what
-
-An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
-
-#DecideWhoReadsWhat
-
-### Choose your readers with one button
-
-As you write, a button says who can read the intent: everyone, only you and administrators, or projects of yours, each with how many people could open it. Choose several to share it with all of them. Only this project leaves out the people of the projects under it. With Public, for a project, everyone can read it and it belongs to the projects you choose there, one or several. Your next intent starts with the same choice, on every device.
-A reply starts with the readers of the intent it answers, and so does whatever is written inside an intent: the choices of a question, and the intent a new # name starts. The box under an intent says who reads your reply, and how many people that is. You can name an intent only if it is open to you.
-
-#ChooseYourReaders @NewWho
-
-### Limit an intent to a group
-
-Put one of these marks in front of a name, and your intent opens only to some. The marks stay in the open: anyone can see that an intent is limited and by what, and not what it says.
-- @IncludesAny only people under at least one of the entities you name
-- @IncludesAll only people under all of them
-- @ExcludesAny nobody who is under any of them
-- @ExcludesAll nobody who is under all of them
-- @ViewedAny only people who read at least one of the intents you name
-- @ViewedAll only people who read all of them
-- @UnviewedAny nobody who read any of them
-- @UnviewedAll nobody who read all of them
-
-#LimitAnIntentToAGroup
-
-### Know who can open a limited intent
-
-Its writer, the people it names, and the members of a group it names. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
-- @AdminEntity whoever runs the intent: they manage it, and read it whatever its limits say, even in a group that it leaves out
-- @EntityInclude whoever does its work
-
-#KnowWhoOpensALimitedIntent
-
-### Write to one person, or to a few
-
-A message is an intent limited to the people in its chat. To one person you share a project with, it is limited to whoever runs that project as well: the line over the box says so before you send it. Its photos and videos are kept locked, for whoever can read it.
-
-#WriteToOnePersonOrAFew @Messages
-
-### Keep private what is private
-
-Your email and your phone number are shown to you and to the site's administrators. The key of a connection is locked, and never shown again, to you included. Your credentials are locked with a key that only you have, and open in your own browser alone. The writer of an intent sees who read it, and what you read is shown to you.
-
-#KeepPrivateWhatIsPrivate @PrivateValues @HiddenLinks @Credentials
-
-### Know who may change what
-
-You change what you wrote, and an entity you made. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action: an administrator can give one of them to a member by itself, and Superpowers shows them all with who may take each. Removing asks twice.
-
-#KnowWhoMayChangeWhat @SuperpowerOfIdeation @Superpowers
-
-## Get work done as a team
+#### Get work done as a team
 
 The intent where something is decided is also where it gets done.
 
-#GetWorkDoneAsATeam
+[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4)
 
-### Put people in projects, and projects under projects
+#GetWorkDoneAsATeam @ATaskGetsDone
 
-Type a name in Projects and you have a project. Type @ and choose an entity that exists, and that one is a project. Drag a project onto another to put it under it, up to five levels deep, or between two to sort them. Press the pictures of several to move them together. On a phone, the menu of a project moves it.
-Whoever is in a project opens its intents, tasks and connections, and those of every project under it. Whoever runs a project runs every project under it. Whoever is only in a project below reads the intents kept to the project above, and no more. A project can be closed to the projects above it, for pay or for HR. It has a time zone, its own or that of the one above it: its payroll, its cleanings and its invoices from Genie begin and end their days by it, and a home whose PMS says where it stands by the clock there.
-
-#PutPeopleInProjects @Projects
-
-### Turn an intent into a task
-
-Reference @ToDo and the intent is a task. Give it to somebody with +@ and their name, say when it is due with @DueDate and a date, and lead on to the intents that are its steps. A task is always in one of these states.
-
-@TaskStatus:
-
-- **Cancelled** (@Cancelled): The task was called off: it will not be done.
-- **Pending** (@Pending): Nobody has taken the task on yet: where every task starts. On a step of a task, the step is not checked off.
-- **Working** (@Working): Someone is on the task.
-- **Finished** (@Finished): The task is done. On a step of a task, the step is checked off.
-
-#TurnAnIntentIntoATask
-
-### See your work by its date
-
-Tasks shows your tasks and your projects' by when they are due, and changes several at once. What you choose for one task stays for the next. Calendar shows every date that concerns you.
-
-#SeeYourWorkByItsDate @tasks @calendar
-
-### Let work run by itself
-
-Reference @Loops with a time, and the intent runs again by itself. The time is five fields in UTC: 0 9 * * * is every day at nine. Some work does not wait for its time: a loop that keeps the cleanings of a rental in step changes one within a minute of a change to its reservation, and asks no AI model for it. Each run is written on Mench with what it did.
-
-#LetWorkRunByItself @LoopRun
-
-### Keep everything of yours in one place
+##### Keep everything of yours in one place
 
 Drive holds all of it, and its plus adds any of these.
 
@@ -690,19 +1084,19 @@ Drive holds all of it, and its plus adds any of these.
 
 #KeepYourFilesInOnePlace
 
-### Have people sign
+##### Have people sign
 
 An intent that references @AgreementSign asks its readers for a signature. Agreements shows who signed.
 
 #HavePeopleSign @Agreements
 
-### Look after your guests with Genie
+##### Look after your guests with Genie
 
 For teams that run short-term rentals. Reservations, guests, messages and reviews come in from your booking system, a checkout becomes a cleaning task, and Genie AI drafts answers to guests from the skills of your project. It is told of a listing and of a stay what that guest may know, and what you write about them for everyone to read.
 
 #LookAfterYourGuests @Reservations @Listings @Reviews @GenieAI @Payroll
 
-### Sell something, and see it paid
+##### Sell something, and see it paid
 
 Reference @PayPalInvoice in the intent that starts the part of a path an invoice is made from. What a reader picks there that has a price is added up, and PayPal emails them the invoice when they finish that part. A price can be for each night or each person, with a tax, a discount, and a part due now. An intent that references @AfterPayment opens only once they have paid.
 
@@ -710,25 +1104,27 @@ Your invoices then stand in one list: who owes, who is late, and who has paid, a
 
 #SellSomethingAndSeeItPaid @PayPalInvoice @AfterPayment
 
-### Send an intent to a list, by email or by text
+##### Send an intent to a list, by email or by text
 
 The menu of an intent you wrote sends it to a project you run or a list you made. Before anything goes you see who gets it, who does not and why, and what they will read. Each person gets it once, and can stop hearing from that list with one press. Where your words say {their_email} or {their_phone}, each reads the one they log in with.
 
 #SendAnIntentToAList
 
-### Keep your Google Calendar here, and change it from here
+##### Keep your Google Calendar here, and change it from here
 
 Connect your Google Calendar, and its events stand in Calendar beside every other date that concerns you. Add one, change it or remove it there, and Google Calendar has it at once. What changes in Google Calendar shows here within a minute or so.
 
 #KeepYourGoogleCalendarHere @calendar @GoogleCalendar
 
-## Make Mench your own
+#### Make Mench your own
 
 The apps you open, the services Mench connects to, the agents you ask, what it knows how to do and what it does by itself stand in Marketplace: to open, to read, to edit and to add to.
 
-#MakeMenchYourOwn
+[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4)
 
-### Open the apps you need
+#MakeMenchYourOwn @ManySitesOneMench
+
+##### Open the apps you need
 
 Marketplace holds every app you can open, every service Mench can connect to, every agent, every skill, every loop and every goal. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
@@ -869,14 +1265,14 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 
 #OpenTheAppsYouNeed
 
-### Choose what is in your menu
+##### Choose what is in your menu
 
 What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. Only what has a page to open can be in a menu: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
 Under its entries stand widgets, a few lines each: what you made last, your tasks that are due, what others read most. An administrator adds one without code: a project shows its open tasks there, and a person, a list or an intent the latest it holds.
 
 #ChooseYourMenu @LeftMenu
 
-### Connect what you already use
+##### Connect what you already use
 
 A connector joins Mench to a service outside it: a booking system, a mailbox, a phone number, a payment account. You open the page where the app makes its key, paste the key here, and see at once whose account it is. You choose what Mench may do there: read, answer, or change. You also choose its projects: their members, and those of the projects above them, read what it brings in, and with none chosen it is yours alone. It then stays up to date by itself. What changes in Guesty is here within a minute, and once a day all of it is compared. Where you changed a thing here and somebody changed it there, you are asked which of the two stands. Should a key stop working, whoever keeps the connection is asked for a new one. Should they leave, whoever runs one of its projects takes it over, and everything it brought in stays.
 These are the shelves. Many apps are connected by signing in at the app itself, with nothing to type here: an AI model you ask then works in it. Some take a few minutes to connect, and you are emailed once it is done. How an app is asked can be said in an intent too: #DescribeAConnector. For now, connecting is open to members who were given it, as Superpowers says.
@@ -959,35 +1355,35 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 
 #ConnectWhatYouUse
 
-### Open a site under your own domain
+##### Open a site under your own domain
 
 Type a domain you own in Domains and see the site before it is made: its name, its picture, its menu and its first intent. Add two DNS records and it goes live by itself.
 
 #OpenASiteUnderYourDomain @Domains
 
-#### 🌐 Connect your own domain to Mench
+###### 🌐 Connect your own domain to Mench
 
 Your website, under your own name and look, running on Mench. A few questions about your site, then the exact DNS records to add. About five minutes.
 
 #ConnectYourDomain @Start @Domains
 
-##### Which domain is yours?
+###### Which domain is yours?
 
 Such as mybrand.com. Everything else can be changed later.
 
 #WhichDomainIsYours @TextAnswer @Required
 
-##### What is your site called?
+###### What is your site called?
 
 Leave it empty to have it named after its domain.
 
 #TheNameOfYourSite @TextAnswer
 
-##### What is it, in one line?
+###### What is it, in one line?
 
 #YourSiteInOneLine @TextAnswer
 
-##### What is your site for?
+###### What is your site for?
 
 It decides the menu it starts with.
 
@@ -1009,38 +1405,38 @@ It starts with your intents and nothing else.
 
 #MySiteIsForAPersonOrAProject +@SiteKindsAPersonOrAProject
 
-##### What is its first intent?
+###### What is its first intent?
 
 It is published as yours and stands at the top of your site. Leave it empty to start without one.
 
 #TheFirstIntentOfYourSite @TextAnswer
 
-### Share one Mench with every site
+##### Share one Mench with every site
 
 A site is an entity that a domain points at. Its name and picture are its own, and the intents it pins are its home page. An intent, a handle or an account made on one site is the same on every other.
 
 #ShareOneMenchWithEverySite @HomeTree
 
-### Take Mench into your browser
+##### Take Mench into your browser
 
 Mench for Chrome fills in and saves your credentials where you sign in. They are locked in your browser with a key that only you have: your passkey opens them, or the recovery code you printed, and Mench itself cannot. You can share one with a project: whoever you let in opens it with a key of their own, and whoever leaves is locked out. An AI model that works in your browser asks you before it signs in, and is not told the password. It also saves a web page, or what you selected on it, as an intent that keeps where it came from. One press on any page shows what Mench knows of it and what is new, and one more puts the ideas you keep on Mench, each with who says it and the page it is from. A whole website is read page by page, at a price you see first. Articles that tell of the same thing stand side by side as a story: each idea once, with who says it and who leaves it out. A page that only you can open is never made public.
 
 #TakeMenchIntoYourBrowser @MenchForChrome
 
-### Bring your history, and take it with you
+##### Bring your history, and take it with you
 
 My Data brings your conversations, memory and documents in from other AI services, and writes yours out in a form they can read. What they remember of you comes as lines, and you tick the ones to keep.
 
 #BringYourHistory @MyData
 
-### Open the whole menu on a phone or a tablet
+##### Open the whole menu on a phone or a tablet
 
 The bar at the foot of a phone holds your left menu, its first entries in view. Pull it up by the small handle on its middle, or press the handle: every entry shows with its name and its number. The field under them goes to an app, a listing, a person or an intent by its name.
 On a tablet, press the arrow under the icons of the menu.
 
 #OpenTheWholeMenu
 
-### Read every page as one list, on any screen
+##### Read every page as one list, on any screen
 
 Your left menu stands at the far left of the window, and beside it the page, in one column with one thing to a line, whatever you open.
 
@@ -1052,64 +1448,22 @@ Minimize Menu gives the page more room on a small window. On a phone it is the s
 
 #ReadEveryPageAsOneList @LeftMenu
 
-### Choose what the page of an entity or an intent shows
+##### Choose what the page of an entity or an intent shows
 
 Under every entity and every intent stands a row of lists, one for each kind of link it has: whom it follows and who follows it, what comes next and what came before, its mentions, its views.
 On the page of one you made or run, press the three dots and choose Customize Menu. Carry a list up or down, and switch off the ones that do not belong there. The page opens on the first that holds something. Nothing is hidden by it: a list that is left out still opens at its address, for whoever may read it. Reset to default gives the page the menu every other has.
 
 #ChooseWhatAPageShows @CustomizeMenu
 
-## Build on Mench
+#### Build on Mench
 
 An intent is plain text with two signs, so whoever can write text can write Mench: a person, a program or an AI agent.
 
-#BuildOnMench
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
 
-### Read Mench as a program
+#BuildOnMench @DoorsForPrograms
 
-What is open answers without a sign-in, on every site:
-/about.md: this page as plain text
-/llms.txt: a short index for AI models
-/hashtag.md: an open intent and all it leads to, as text
-The address of an entity with .md after it: what it is, what is linked to it and the open intents about it, as text
-/json/hashtag: the same as data
-/@number and /number: an entity or an intent by the number it keeps for good
-/api/v1/numbers: the newest interaction, and Mench in numbers
-
-#ReadMenchAsAProgram @JSON
-
-### Read and write from your own code
-
-Make a key in API and send it with each request. /api.md says how an intent is written and lists every endpoint with an example, /openapi.json says the same to tools, and the API answers at /api/v1.
-An AI agent connects at /mcp and works as you, with no more than you may do. Other agents call this site at /a2a.
-
-#WriteFromYourOwnCode @API
-
-### Connect an AI agent to Mench
-
-There are two ways to use an AI agent with Mench, and you can use both.
-With partial access the agent comes to Mench. You give Mench a key of your own from the agent's maker, and the agent answers the intents where you reference it. It is shown that intent and what on Mench bears on it, and nothing of your chats with it elsewhere.
-With full access Mench goes to the agent. You add Mench as a connector inside the agent's own app. You talk to the agent there, where it remembers every chat you had with it, and it searches, reads and writes Mench as you.
-An agent such as Claude Code can also work here in your own browser. What it writes there is yours, and the history names that agent as the app it was done through.
-The steps for each agent are in the replies to this intent, and on Context Server, which says by itself when one works.
-
-#ConnectAnAIAgent @PartialAccess @FullAccess
-
-### Read the code
-
-Mench is open source under the AGPL-3.0 licence: https://github.com/askmench/webapp
-It is plain Node.js and PostgreSQL, with no framework and no build step, so it can be read from top to bottom. AGENTS.md tells a person or an AI where to begin, and every push runs all of its tests.
-Every file says the number of the entity it belongs to: `apps/43017.js` is of Guesty, and that number opens it here. The page of an app in Marketplace lists the files that are its own.
-
-#ReadTheCode @GitHub
-
-### Start a Mench of your own
-
-Fork hands you everything a new Mench begins with as one file, and the code is open. The first member to join it is its administrator.
-
-#StartAMenchOfYourOwn @fork
-
-### Change the site on Mench, not in its code
+##### Change the site on Mench, not in its code
 
 Every name, picture, menu and sentence on a page is an entity, read live. Rename one, and every open page says the new name, while nothing else is renamed with it. Sort a list, and the menu stands in that order.
 - @Menus every menu, app by app
@@ -1124,7 +1478,7 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 
 #ChangeTheSiteOnMench
 
-#### Make an app without code
+###### Make an app without code
 
 Open Marketplace and press Add on its first tab, Apps. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns. Or say in your own words what you want, and an AI model of yours fills all of that in for you to read and to change.
 
@@ -1140,7 +1494,7 @@ Whoever may read that intent may open the app. What is filled in there is an int
 
 #MakeAnAppWithoutCode @AppPage
 
-#### Make a connector without code
+###### Make a connector without code
 
 An app in Connectors that has no program of its own here is given its connector by an intent. It says where the app is asked, how a key is sent, what the app lists, and which of its names fills which field here. Mench does the rest: it asks whoever connects for the key, tries it, brings the lists in and keeps them up to date, and lets an AI model look things up.
 
@@ -1245,7 +1599,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 
 #DescribeAConnector
 
-##### See what the city says of each license, so that none ends unseen
+###### See what the city says of each license, so that none ends unseen
 
 The city lists every business license for everyone, and renews that list once a day. What it says of the number a listing holds is written on that listing, and Licenses shows it: whether the license stands, its last day, and who holds it.
 
@@ -1265,7 +1619,7 @@ The city lists every business license for everyone, and renews that list once a 
 
 #SeeWhatTheCitySaysOfEachLicense @Connectors
 
-##### Read what PriceLabs works out for each listing
+###### Read what PriceLabs works out for each listing
 
 PriceLabs works out what each night of a listing costs. What it holds of each listing is read once an hour, and written on the listing that your PMS brought in: its base, lowest and highest price, the base it recommends, whether it sends its prices to the PMS, and when it last did. Once a day the same list says how booked each listing is, and how booked its market.
 
@@ -1308,7 +1662,7 @@ PriceLabs works out what each night of a listing costs. What it holds of each li
 
 #ReadThePricesOfPriceLabs @Connectors
 
-##### See a whole connector, for an app that does not exist
+###### See a whole connector, for an app that does not exist
 
 HomeBook does not exist. If it did, this is how it could be asked: its homes, their guests and stays, and the jobs of each home. Only the first line is missing, which says what app it speaks to.
 
@@ -1364,7 +1718,7 @@ HomeBook does not exist. If it did, this is how it could be asked: its homes, th
 
 #SeeAWholeConnector
 
-##### Read which services run at Render
+###### Read which services run at Render
 
 Render runs websites and programs, each as a service. Which services an account has is read every half hour: what each is called and what it is, where it runs and at which address, which repository it is built from, and whether it is on. The value of an environment variable is never read.
 
@@ -1404,7 +1758,7 @@ Render runs websites and programs, each as a service. Which services an account 
 
 #ReadTheServicesOfRender @Connectors
 
-##### Read which repositories a GitHub account reaches
+###### Read which repositories a GitHub account reaches
 
 GitHub keeps code in repositories. Which of them a sign-in reaches is read once an hour: what each is called and is about, who can see it, the language it is written in, the branch it opens on, and when it last changed. None of the code itself is written on Mench.
 
@@ -1442,7 +1796,7 @@ GitHub keeps code in repositories. Which of them a sign-in reaches is read once 
 
 #ReadTheRepositoriesOfGitHub @Connectors
 
-##### Read what was paid through Stripe
+###### Read what was paid through Stripe
 
 Stripe takes the cards of whoever pays a business. Its account comes in with what it is called, its email, its country and its currency. Every four hours so does each payment of the last two years that was taken, less what was given back: Payout Monitor finds it again among the bookings. Of whoever paid, nothing comes in but what tells one payer from another, and no card is ever seen here.
 
@@ -1478,41 +1832,50 @@ Stripe takes the cards of whoever pays a business. Its account comes in with wha
 
 #ReadThePaymentsOfStripe @Connectors
 
-### Read the rules Mench works by
+##### Read the rules Mench works by
 
 Every rule Mench is built by, and every instruction it gives an AI model, is an intent. The site reads them and does as they say, so making Mench better can be as small as editing an intent. All of them stand under #RunMenchFromItsOwnIntents.
 
 #ReadTheRulesMenchWorksBy
 
-## Know who stands behind Mench, and where it stands
+#### Know who stands behind Mench, and where it stands
 
 Nobody owns it, and everybody can read how it works.
 
 #KnowWhoStandsBehindMench
 
-### Use something nobody owns
+##### Use something nobody owns
 
 Mench has no central owner and no profit motive. Nothing is advertised to you, nothing is tuned to keep you scrolling, and nothing about you is sold.
 
 #UseWhatNobodyOwns @MENCH
 
-### Pay only for the AI you use
+##### Pay only for the AI you use
 
 Reading, writing, following, forms and search need nothing but an account. You need a key only to ask an AI model, to have one translate, or to have one make pictures and video, and you pay its maker. So Mench never has to sell your attention.
 
 #PayOnlyForTheAIYouUse @AIConnectors
 
-### See what works today, and what comes next
+##### See what works today, and what comes next
 
 Mench has run since 2017, and moved to new code, with everything it held, in December 2026. What this page describes is live. Every fifteen minutes Test Cases checks that it still works, and tries what people come here for: signing in, publishing an intent, giving a task. When something stops working, the administrators get an email.
 Next come more of the connectors people ask for, and AI models that walk a path and answer its questions.
 
 #SeeWhatWorksToday @TestCases
 
-### Say when something is wrong
+##### Say when something is wrong
 
 Report an intent or an entity from its menu. Your report goes to the moderators, and only they can read it.
 
 #SayWhenSomethingIsWrong @Report @ReportEntity
+
+## Write down one thing that matters to you
+
+A question, something you know, something you want done. One line is enough to begin with, and others can take it from there.
+Your first tree takes two minutes: https://mench.com/slide/MakeYourFirstTree
+
+[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4)
+
+#WriteDownWhatMatters @TreeOfMench
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

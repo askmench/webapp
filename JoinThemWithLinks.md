@@ -10,4 +10,6 @@ A link joins two things. With intents and entities there are four directions, an
 - **Ideas** (@Ideas): Links from one intent to another: replies, references and the steps of a sequence.
 - **Says of Two** (@SaysOfTwo): The fields and lists whose number names a second entity: the channel a listing does not qualify for, the project a person is paid in. Where an entity is merged into another, what they say of it follows.
 
-#JoinThemWithLinks
+[@FourKindsOfLink](https://s3foundation.s3.us-west-2.amazonaws.com/m/6a21237a1f2dcbc3bd8bcd9f1c0e21de88c79ced64ee18f14b74af956816e14a.mp4)
+
+#JoinThemWithLinks @FourKindsOfLink

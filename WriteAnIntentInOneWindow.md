@@ -6,6 +6,7 @@ New opens over the page you are on: for an intent, for a reply, and to change wh
 - The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.
 - Choose which AI models answer. Under your words, each says how it will: how long, how deep, at what cost, and with which tools.
 - Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature.
+- Never made a tree? #MakeYourFirstTree asks you six short questions and writes one for you.
 - The last button says who can read it: everyone, only you and administrators, or projects of yours, with how many people that comes to. It starts as you last left it, on every device. A reply starts with the readers of the intent it answers.
 - Publish is pressed twice. The first press proposes a hashtag made from the title, and you may type another. The second one publishes.
 - An intent is shown as you wrote it, and a date, a number or a setting in it as a person says it: press one, and you change it there. A change is a new version, and the ones before it stay on Mench.
