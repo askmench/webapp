@@ -107,7 +107,7 @@
   /* All AI Agents. How many AI agents there are, which this member has connected and how, and the way to Connectors, where
      every key is added, changed and removed and agents are let in. Referenced in an intent, @AllAIAgents still has every agent
      the member connected answer it (apps/3467924.js). */
-  views.agents = async () => {      // not in the App Store: the AI apps are in Connectors, so its address leads there, an agent's sign-in included
+  views.agents = async () => {      // not among the apps: the AI models are in Connectors, so its address leads there, an agent's sign-in included
     const asks = location.search.slice(1); location.replace(urlOf('pms') + (asks ? '&' + asks : '') + '#aimodels');
     return appHead('AllAIAgents') + '<p class="hint pad">' + Hx('SayTakingYouTo3bpy', "Taking you to {}…", esc(W('PMSImporter'))) + '</p>';
   };

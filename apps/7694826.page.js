@@ -1,5 +1,5 @@
-  /* Agents (apps/7694826.js), a tab of Apps (apps/6287.page.js draws the list): those everybody may ask, and the ones a member made. An agent is an entity: its name, its picture and what it is for. Its page in Apps says what its own
-     intents link it to: the apps it works with, each with what for and whether it is connected, the agents it asks, the loops it could run, begun with one press, and its skills, each an intent to read and to change. Under that stands
+  /* Agents (apps/7694826.js), a tab of Marketplace (apps/6287.page.js draws the list): those everybody may ask, and the ones a member made. An agent is an entity: its name, its picture and what it is for. Its page in Marketplace says what its own
+     intents link it to: the apps and the connectors it works with, each with what for and whether it is connected, the agents it asks, the loops it could run, begun with one press, and its skills, each an intent to read and to change. Under that stands
      how it answers whoever reads the page: by which model, with which of their connections, for how much a month at the most, and the notebook it keeps with them. Of one they made themselves, the spaces that may ask it too.
      A button writes to it in Messages; referenced in an intent, it answers there. Making one asks for a name, what it is for and who answers. The names of all of it are Mench's. */
   const ag = { data: null, open: '' };                                   // data: the agent in front; open: the one whose connections are being chosen
@@ -76,7 +76,6 @@
     if (!d.open) d.showModal();
   }
   document.addEventListener('click', async e => {
-    if (e.target.closest('[data-agmake]')) return ME ? agMake() : go(loginFor());
     { const st = e.target.closest('[data-agloop]'); if (st) { if (st.disabled) return; st.disabled = true; const r = await agSend({ do: 'loop', agent: st.dataset.agof, loop: st.dataset.agloop, clock: new Date().getTimezoneOffset() }); if (r) toast(Tx('SayItRunsFromNowOnAndWhatItFindsComesInMessages3hwy', "It runs from now on, and what it finds comes in {Messages}")); return agAgain(); } }
     { const ed = e.target.closest('[data-agedit]'); if (ed) { e.preventDefault(); return act('editEntity', { k: 'entity', entity: ed.dataset.agedit }); } }      // its name, its picture and what it is for: the entity editor, as for any entity
     const save = e.target.closest('[data-agusesave]'), off = e.target.closest('[data-agspaceoff]');

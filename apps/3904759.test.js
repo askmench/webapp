@@ -109,7 +109,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
 
   await test('an app with nothing to open is in no menu: not as an app, not as the entity or the intent it is, and not where a menu held it before', async () => {
     const L = world(), m = make(L); L.S.entities.set(90, { id: 90, born: 'guesty', handle: 'Guesty', name: 'Guesty', creator: 2 }); const none = make(L, { bare: [90, 503] });
-    assert.match(await says(() => none.pin(GENIE, MAYA, { add: '@Guesty' })), /@Guesty has no view of its own/); assert.match(await says(() => none.pin(GENIE, MAYA, { add: '#AnswerAGuest' })), /#AnswerAGuest has no view/); assert.match(await says(() => put(none, HIM, GENIE, 'site', ['@Search', '@Guesty'])), /no view/);
+    assert.match(await says(() => none.pin(GENIE, MAYA, { add: '@Guesty' })), /@Guesty has no page of its own/); assert.match(await says(() => none.pin(GENIE, MAYA, { add: '#AnswerAGuest' })), /#AnswerAGuest has no page/); assert.match(await says(() => put(none, HIM, GENIE, 'site', ['@Search', '@Guesty'])), /no page/);
     await none.pin(GENIE, MAYA, { add: '#AnswerAGuest @Documents' }); assert.deepStrictEqual((await none.ofMine(GENIE, MAYA)).list.slice(-1)[0].href, '/documents/AnswerAGuest', 'with an app that opens it, it has one');
     // it lost its view: out of every menu that holds it, and where it stood once it has one again
     await m.pin(GENIE, OMAR, { add: '@Guesty' }); assert.deepStrictEqual(await mine(m, GENIE, OMAR), [...EVERYONE, 'Guesty']); assert.deepStrictEqual(await mine(none, GENIE, OMAR), EVERYONE); assert.deepStrictEqual(await mine(m, GENIE, OMAR), [...EVERYONE, 'Guesty']);

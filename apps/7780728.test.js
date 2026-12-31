@@ -17,7 +17,7 @@ test('one entity renamed: one and several, small and capital, with the article t
   const to = { Workspaces: 'Projects' };
   assert.strictEqual(said('{Spaces} you belong to: share it with {a space}, or with several {spaces}. This {space}', to), 'Projects you belong to: share it with a project, or with several projects. This project');
   assert.strictEqual(said('{An intent} by {}, or {an intent} of yours', { Post: 'Idea' }), 'An idea by {}, or an idea of yours');
-  assert.strictEqual(said('{An app}, {an app}', { apps: 'Tools' }), 'A tool, a tool');
+  assert.strictEqual(said('{An app}, {an app}', { AppViews: 'Tools' }), 'A tool, a tool'); assert.strictEqual(said('Open {Marketplace}, then {an app} of it', { apps: 'Shop', AppViews: 'Tools' }), 'Open Shop, then a tool of it');
   assert.strictEqual(said('{a subspace} and {subspaces}', { SubTeam: 'Subproject' }), 'a subproject and subprojects');
   assert.strictEqual(said('{An intent} and {an entity}', { Post: 'Hour', users: 'URLs' }), 'An hour and a URL');
 });

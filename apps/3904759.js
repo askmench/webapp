@@ -336,7 +336,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   // what is put in a menu that did not stand there: an app that opens it has something to show of it, and by itself it is no app with nothing to open
   async function opens(x, me, had = []) {
     if (x.opener && !had.some(h => same(h, x) && h.by === x.by) && !(await pins.fits(x.what, x.of, me)).some(a => N(a.id) === x.by)) throw new Say(Sx('SayDoesNotOpen3nho', "{} does not open {}", x.opener.name, x.name));
-    if (x.what !== 'app' && !x.by && !had.some(h => same(h, x)) && (await bareOf(x.what, [x.of])).size) throw new Say(Sx('SayHasNoViewOfItsOwnSoItCannotBeInALeftMenu3ft9', "{} has no {view} of its own, so it cannot be in {a left menu}", x.said));
+    if (x.what !== 'app' && !x.by && !had.some(h => same(h, x)) && (await bareOf(x.what, [x.of])).size) throw new Say(Sx('SayHasNoPageOfItsOwnSoItCannotBeInALeftMenu5g6f', "{} has no page of its own, so it cannot be in {a left menu}", x.said));
   }
   const TOO_MANY = (x, most) => new Say(x.what === 'app' ? Sx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} {apps} at the most", most) : Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", most));
   /* { add, num } or { remove }, in words. What is pinned comes last, before their profile, until they sort it, or at `num` where it is put back. Unpinned,

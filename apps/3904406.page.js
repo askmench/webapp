@@ -1,4 +1,4 @@
-  /* Loops (apps/3904406.js), the intents that run again and again. Apps lists them among the other intents there, each with when it runs next and how its last run stands (apps/6287.page.js).
+  /* Loops (apps/3904406.js), the intents that run again and again. Marketplace lists them in a tab of their own, each with when it runs next and how its last run stands (apps/6287.page.js).
      A loop's own page says the rest, under what the intent says: when it runs, what can be done with it, who it asks, its notebook, and the log of its runs. Its writer is shown it, and whoever
      manages the loops of others. A new loop is an intent like any other, begun here with its @Loops line in place. */
   // The views of a loop: every run leaves one. A blank one found nothing to add or change; one with words says what was
@@ -74,16 +74,10 @@
     if (!r || !r.ok) { (stop || go).disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill(); beat();
   });
+  // A new loop: an intent with what makes it one in place, its first line left to its writer. It is a skill, it says when it runs (at nine every morning by their clock, written in UTC as every loop is), and it asks their default AI model
+  const loopAdd = () => { const t = (540 + new Date().getTimezoneOffset() + 1440) % 1440; composer({ fresh: true, atStart: true, called: W('NewLoop'), text: '\n@' + H('Skill') + '\n@' + H('Loops') + ' ' + t % 60 + ' ' + Math.floor(t / 60) + ' * * *\n@' + H('DefaultAI') }); };
   document.addEventListener('click', async e => {
-    const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
-    if (fresh) {                                             // a new loop: a new intent with its line in place, the caret above it
-      e.preventDefault();
-      await composer({ fresh: true });
-      const ta = $('ta'); if (!ta) return;
-      ta.value = '\n@' + (H('Loops') || 'Loops') + ' 0 9 * * *\n'; ta.setSelectionRange(0, 0);      // the first line is theirs to write: what the loop is for
-      ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); return;
-    }
-    if (!run) return;
+    const run = e.target.closest('[data-looprun]'); if (!run) return;
     e.preventDefault(); run.disabled = true;
     const r = await post('/api/loops/run', { hashtag: run.dataset.looprun }).catch(() => null);
     run.disabled = false;

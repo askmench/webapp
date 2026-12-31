@@ -689,7 +689,7 @@ async function pathOf(key, on = '') {
 }
 // ...and of a tab that is a part of its app, or of what else its address says by an entity (`by`), by the handles both were born with
 async function partPath(app, part, by = 'tab') { const id = await born.idOf(q, part), [u] = id ? await mench.entities(q, { id }, 'handle') : [], to = await pathOf(app); return to + (u ? (to.includes('?') ? '&' : '?') + by + '=' + u.handle.toLowerCase() : ''); }
-// where a member's connections stand, to every app and from every agent: a page of Apps (cnEvery, apps/3900164.page.js)
+// where a member's connections stand, to every app and from every agent: a page of Marketplace (cnEvery, apps/3900164.page.js)
 const connectionsPage = async () => (await pathOf('apps')) + '/@' + (await pathOf('PMSConnections')).slice(1);
 // What the site says in its own words (apps/3901966.js). Each text the page or the server writes itself is an entity on
 // Mench, born with the text as its name, written by the site and listed under @Words by the part of the site it stands
@@ -2930,8 +2930,11 @@ async function start() {
     await settleBirths().catch(failed('merge', 'the births merged entities answer to were not read: '));      // which entity each birth the code knows is now, merges followed, before anything is looked for by its birth
     await knowFiles();                                         // which entity a PDF stands under, before anybody is shown one
     // what the code needs and Mench never held (tray.js), written once: the entities, then the texts, then the skills, which reference them
-    let laid = null; const lay = async () => { laid = terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({})));      // (a term in it is said as its entity is called today)
-      await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), named: laid.named, apart: laid.apart, log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written or taken apart, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: ')); await knowFiles(); };
+    // What gets a new name has it before anything else is laid: a term in the tray is said as its entity is called that day, so whatever names it says the new one
+    let laid = null; const lay = async () => { const said = async () => terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({}))), put = what => registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, ...what, log: line => console.log('[registry] ' + line) }).catch(failed('registry', 'nothing was written: ')), told = made => { if (made && (made.entities || made.links || made.changes)) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, moved or taken apart, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } return made; };
+      laid = await said(); const free = laid.changes.filter(c => c.intent && c.to && !c.was), names = laid.changes.filter(c => c.handle && c.to); if (free.length) await engine.sayAnew({ pool, q, pub, site: HOME, changes: free, log: line => console.log('[intents] ' + line) }).catch(failed('intents', 'not said anew: '));      // (an intent that leaves its address to an app goes first)
+      const had = names.length ? told(await put({ changes: names })) : null; if (had && had.changes) { kept.forget(); laid = await said(); }
+      told(await put({ entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), named: laid.named, apart: laid.apart, moved: laid.moved })); await knowFiles(); };
     // what a link says by naming an entity (named.js): held before anybody can write one, and where Mench lacks one, what is laid is written first
     await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); if (linksSay.state().missing.length) { await lay(); kept.forget(); await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); }
     { const n = linksSay.state(); console.log('[named] ' + n.held + ' of the ' + n.asked + ' entities links say something by are read' + (n.missing.length ? '; not on Mench: @' + n.missing.join(', @') : '')); }
@@ -3799,7 +3802,7 @@ const serve = async (req, res) => {
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
       // home page of the site they are on. Whoever opens this address is signed out, however they came to it: typed, from a
-      // link on this site or another, or from the app on the Apps page. Nothing here is cached. Logout is an app: the member
+      // link on this site or another, or from the app in Marketplace. Nothing here is cached. Logout is an app: the member
       // who leaves through it has loaded it, written before the session goes.
       if (pool && /mench_session=/.test(req.headers.cookie || '')) await appSeen(site, await session.who(req, site).catch(() => null), 'logout');
       res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': session.out });

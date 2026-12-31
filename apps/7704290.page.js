@@ -1,9 +1,9 @@
-  /* Skills and Loops, two tabs of Apps (apps/7704290.js, apps/3904406.run.js; the page around them: apps/6287.page.js). A skill is something that can be done, when it is asked for: with an app, in a space, or by Mench. A loop is
-     one that repeats by itself. Each is an intent, and is shown as intents are: by its title and what it says, under the one that leads to it, with no picture; it opens on its own page, where it is read, followed and changed.
+  /* Skills and Loops, two tabs of Marketplace (apps/7704290.js, apps/3904406.run.js; the page around them: apps/6287.page.js). A skill is something that can be done, when it is asked for: with a connector, in a space, or by Mench. A
+     loop is one that repeats by itself. Each is an intent, and is shown as intents are: by its title and what it says, under the one that leads to it, with no picture; it opens on its own page, where it is read, followed and changed.
 
-     What this reader has besides the skills of the apps is read whole (skKnown): the skills of their spaces, those Mench works by, what their connections brought in, their loops, and what waits for a yes. The skills of the apps are too many
-     for that, so some of them are asked for at a time (skAsk). Without a word typed the skills stand by whose they are: a line for each space, for each connection, for Mench and for each app, with how many it has, which opens on them
-     in place. A few words give the skills themselves, whosever they are. The loops are one list, those that ask for their writer first.
+     Each tab is one list of them. What this reader has besides the skills of the apps is read whole (skKnown): the skills of their spaces, those Mench works by, what their connections brought in, their loops, and what waits for a yes. The
+     skills of the apps are too many for that, so some of them are asked for at a time (skAsk), and the list goes on with more as it is scrolled (skFlow). The reader's own stand first, then those of the apps they use, then all the others,
+     each with whose it is. A few words narrow the same list. Of the loops those that ask for their writer stand first.
 
      A skill is in place from the moment it is written by whoever may. One an AI model suggests, or somebody writes for a space or an app they do not run, waits for a yes: it is read whole here, and approved or declined. So is a loop
      an AI model suggests, which is its reader's own once they approve it. */
@@ -28,7 +28,7 @@
   const skList = (part, { status = '', group = '', words = [] }) => skAll().filter(x => !x.waits && skOne(x, part) && skIs(x, status) && skIn(x, group) && stFits(x, words));
   // what waits for a yes, in a tab: among the skills, the loops, or those for its apps. What was declined is no part of the number
   const skWaits = (part, { group = '', words = [] }, no = false) => skAll().filter(x => x.waits && skNo(x) === no && skIn(x, group) && stFits(x, words) && (stIntents(part) ? skOne(x, part) : x.waits.some(w => { const a = appShelf.get(low(w.space)); return !!a && stIn(a, part); })));
-  // The skills of the apps are among them, all of them or those of one category of apps, unless one of the reader's spaces is looked at; and the apps some of whose skills stand in the list
+  // The skills of the apps are among them, all of them or those of one category of apps, unless one of the reader's spaces is looked at; and the apps whose skills stand in the list
   const skOfApps = ({ group }) => !group || stApps.data.groups.some(g => g.handle === group), skApps = by => (skOfApps(by) ? stSort(stList('', { ...by, words: [] }).filter(x => stSkills(x) > skLoopsOf(x))) : []);
   // What is asked of them where something is typed: what is typed, and in which category or which apps. Nothing where they are not among them
   function skAskFor(by) {
@@ -52,17 +52,18 @@
       return Object.assign(at, r && r.ok ? { rows: [...at.rows, ...r.rows], more: !!r.more, n: r.n || at.n, cut: r.cut } : { more: false, failed: true }, { busy: null });
     })());
   }
-  // What is typed is looked for among all of them, for the number of the tab and for what stands in the list; and where nothing is, those of each app that stands open
+  // What is typed is looked for among all of them, for the number of the tab and for what stands in the list; and where nothing is, the first of them are asked for, so that they are there as the list is scrolled to them
   let skTurn = 0;
   async function skLook() {
-    const mine = ++skTurn, words = stWords(), wants = [skAskFor(stEach()), ...(st.part === 'skills' ? [skAskFor(stBy())] : []), ...(st.part !== 'skills' || words.length ? [] : [...st.open].filter(k => k[0] === '@').map(k => ({ app: k.slice(1) })))].filter(Boolean); if (!ME || !stApps.data || !wants.length) return;
+    const mine = ++skTurn, words = stWords(); if (!ME || !stApps.data) return; const wants = [skAskFor(stEach()), ...(st.part === 'skills' ? [words.length ? skAskFor(stBy()) : st.status === 'suggested' ? null : skFlow(stBy())[0]] : [])].filter(Boolean); if (!wants.length) return;
     if (skGot.size > 60) skGot.clear(); await Promise.all(wants.map(x => skAsk(x))); if (mine === skTurn && $('stbody')) stDraw();
   }
   const skWait = () => '<p class="stmore dim" role="status">' + icon('spinner') + ' ' + Hx('SayLooking64uq', "Looking…") + '</p>';
   const skMore = (what, got) => (got.more ? '<p class="stmore"><button type="button" class="btn line small" data-skmore="' + esc(skKey(what)) + '" data-at="' + got.rows.length + '">' + esc(W('SeeMore')) + '</button></p>' : '');
   async function skGoOn(btn) {
     const what = JSON.parse(btn.dataset.skmore), was = Number(btn.dataset.at) || 0; if (btn.disabled) return; btn.disabled = true; const got = await skAsk(what, true), list = btn.closest('.stmore').previousElementSibling; if (!btn.isConnected || !list) return;
-    list.insertAdjacentHTML('beforeend', got.rows.slice(was).map(x => skLine(x, { mixed: !what.app })).join('')); btn.disabled = false; if (got.more) btn.dataset.at = got.rows.length; else btn.closest('.stmore').remove();
+    list.insertAdjacentHTML('beforeend', got.rows.slice(was).map(x => skLine(x, { mixed: !$('skmine') })).join('')); btn.disabled = false; if (got.more) { btn.dataset.at = got.rows.length; return; }
+    const flow = $('skmine') || what.q || got.failed ? [] : skFlow(stBy()), next = flow[flow.findIndex(x => skKey(x) === skKey(what)) + 1]; if (next) Object.assign(btn.dataset, { skmore: skKey(next), at: 0 }); else { btn.closest('.stmore').remove(); if (got.failed) stDraw(); }      // (the next apps, where these have no more)
   }
 
   /* ---------- a line, and a list of them ---------- */
@@ -76,9 +77,10 @@
     return { tops, kids }; };
   function skStand(x, { mixed, loops }) {                   // what is to be said of how it stands: whose it is where they stand mixed, what using it comes to where it says so, that it is a loop where not all of them are, what is wrong, then, of a loop, its times in the reader's own clock
     const at = (kind, text, tip) => '<span' + (kind ? ' class="' + kind + '"' : '') + (tip ? ' title="' + tip + '"' : '') + '>' + text + '</span>', loop = skIsLoop(x), homes = x.listings || [], home = h => { const l = (skKnown.data ? skKnown.data.listings : []).find(y => y.h === h); return l ? l.t : ''; };
-    const whose = !mixed ? '' : (x.apps || []).map(h => appShelf.get(low(h))).filter(Boolean).map(a => a.name).join(', ') || x.from || (x.in || []).map(h => ((skKnown.data ? skKnown.data.spaces : []).find(s => s.handle === h) || {}).name).filter(Boolean).join(', ');
+    // whose it is: of the space, the connection or the reader themselves; and which app, connector or agent it is for
+    const names = list => list.filter(Boolean).map(a => a.name).join(', '), whose = !mixed ? '' : x.from || names((x.in || []).map(h => (ME && h === ME.handle ? { name: Tx('SayYours', "Yours") } : (skKnown.data ? skKnown.data.spaces : []).find(s => s.handle === h)))), of = !mixed ? '' : names(x.apps ? x.apps.map(h => appShelf.get(low(h))) : skFor(x));
     const comes = x.effect ? menuEntry('SkillEffects', x.effect) : null;
-    return [whose ? at('stdo', esc(whose)) : '', comes ? at(x.effect === 'deletes' ? 'bad' : '', coverIcon(comes.cover, 'bolt') + ' ' + esc(comes.name), esc(comes.about)) : '', loop && !loops ? at('stdo', esc(stOne('loop')), Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "{A loop} runs on a schedule: {Genie} does not answer {guests} by it")) : '',
+    return [whose ? at('stdo', esc(whose)) : '', of ? at('stdo', esc(of)) : '', comes ? at(x.effect === 'deletes' ? 'bad' : '', coverIcon(comes.cover, 'bolt') + ' ' + esc(comes.name), esc(comes.about)) : '', loop && !loops ? at('stdo', esc(stOne('loop')), Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "{A loop} runs on a schedule: {Genie} does not answer {guests} by it")) : '',
       loop && !x.ok ? at('bad', Hx('SayNotSet', "Not set"), Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) : '', x.state === 'trouble' ? at('bad', x.stands ? esc(bgState(x.stands)) : Hx('SayItsLastRunWasNotDone', "Its last run was not done")) : '',
       loop && x.ok ? at('', esc(loopOften(x)), esc(x.says)) : '', x.paused ? at('', icon('pause') + ' ' + Hx('SayPaused', "Paused")) : loop && x.next ? at('', Hx('SayNextIn1iyq', "next in {}", esc(loopUntil(x.next)))) : '', loop && x.last ? at('', Hx('SayLastRan61ub', "last ran {}", esc(agoWords(x.last)))) : '',
       homes.length ? at('', homes.length === 1 && home(homes[0]) ? esc(home(homes[0])) : Hx('SayListings8f6b', "{} {listings}", n(homes.length)), esc(homes.map(home).filter(Boolean).join(', '))) : '', x.yes ? at('', icon('check') + ' ' + Hx('SayWaitsForYourYes0ugd', "waits for your yes")) : ''].filter(Boolean).join('');
@@ -91,38 +93,25 @@
       + (x.edits ? '<button type="button" class="stle" data-skedit="' + esc(x.tag) + '" title="' + Hx('SayEdit', "Edit") + '" aria-label="' + Hx('SayEdit', "Edit") + ': ' + name + '">' + pic('IdeaEditor', 'feather') + '</button>' : '') + '</div>'
       + (open ? '<ul>' + under.map(k => skLine(k, how)).join('') + '</ul>' : '') + '</li>';
   }
-  const skLines = (list, mixed = false) => { const t = mixed ? { tops: list, kids: null } : skUnder(list), how = { kids: t.kids, mixed, loops: list.every(skIsLoop) }; return '<ul class="stls">' + t.tops.map(x => skLine(x, how)).join('') + '</ul>'; };
+  const skLines = (list, mixed = false) => { const t = mixed ? { tops: list, kids: null } : skUnder(list), how = { kids: t.kids, mixed, loops: list.every(skIsLoop) }; return skList$(t.tops.map(x => skLine(x, how))); }, skList$ = lines => '<ul class="stls">' + lines.join('') + '</ul>';
   // Loops in the order they are looked at: what is wrong, by when they run next, the paused, then what Mench does by itself, in its own order
   const skSortLoops = list => [...list].sort((a, b) => !!a.ours - !!b.ours || skWrong(b) - skWrong(a) || (a.ours ? 0 : !!a.paused - !!b.paused || (a.next || Infinity) - (b.next || Infinity) || stName(a).localeCompare(stName(b), undefined, { sensitivity: 'base' })));
 
-  /* ---------- whose they are ---------- */
-  /* Each whose skills these are: { key, name, pic, n: how many, list: its skills, or app: the app whose skills are asked for }. The reader's own spaces, or the reader where they run none, what each connection brought in and Mench, and then the apps; of one category
-     of apps, or of those that ask for their member, those apps alone, since what else is about an app is listed with it */
-  function skHolders(by) {
-    const own = by.group || by.status === 'attention' ? [] : skList('skills', by), { spaces } = skKnown.data, out = [], put = (key, name, cover, list) => { if (list.length) out.push({ key, name, pic: coverIcon(cover, '') || avatar({ cover, name }), n: list.length, list }); };
-    for (const s of spaces.filter(s => !s.core)) put('p:' + s.handle, s.name, s.cover, own.filter(x => !x.from && !x.core && (x.in || []).includes(s.handle)));
-    if (!spaces.some(s => s.handle === ME.handle)) put('me', Tx('SayYours', "Yours"), ME.cover, own.filter(x => !x.from && (x.in || []).includes(ME.handle)));
-    for (const name of new Set(own.map(x => x.from).filter(Boolean))) put('c:' + name, name, '', own.filter(x => x.from === name));
-    for (const s of spaces.filter(s => s.core)) put('p:' + s.handle, s.name, s.cover, own.filter(x => x.core));
-    return [...out, ...skApps(by).map(x => ({ key: '@' + x.handle, name: stName(x), pic: stPic(x), n: stSkills(x) - skLoopsOf(x), app: x }))];
-  }
-  const skFirst = 8;                                         // how many of an app's skills stand under its line: all of them are on its page
-  function skHolder(h) {
-    const open = st.open.has(h.key), what = h.app && { app: h.app.handle }, got = open && what ? skGot.get(skKey(what)) : null, own = open && h.app ? skList('skills', {}).filter(x => (x.tags || []).some(k => low(k) === '@' + low(h.app.handle))) : [], some = got ? [...own, ...got.rows].slice(0, skFirst) : own.slice(0, skFirst);
-    return '<li class="skh"><button type="button" class="skhl" data-skhold="' + esc(h.key) + '" aria-expanded="' + open + '"><span class="skhp">' + h.pic + '</span><b>' + esc(h.name) + '</b><small>' + stMany(h.n) + '</small>' + icon('chevron-right') + '</button>'
-      + (!open ? '' : !h.app ? skLines(h.list) : (some.length ? skLines(some, false) : '') + (!got || got.busy ? skWait() : h.n > some.length ? '<p class="stmore"><a class="btn small line" href="' + esc(stOn(h.app)) + '#skills">' + Hx('SaySeeAll1hy0', "See all {}", n(h.n)) + '</a></p>' : '')) + '</li>';
-  }
-  function skHold(key) { if (st.open.has(key)) st.open.delete(key); else st.open.add(key); stDraw(); skLook(); }
+  /* ---------- the one list of the skills ---------- */
+  // The order the reader's own stand in: those of no space, then by the space they are of, in the order of their spaces, then what their connections brought in, and what Mench itself works by
+  const skRank = x => (x.core ? 2000 : x.from ? 1000 : skKnown.data.spaces.findIndex(s => (x.in || []).includes(s.handle))), skSort = list => list.map((x, i) => [skRank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  // The apps whose skills come after them, some apps at a time, as they are asked for: first those in use, then the others, in the order the tabs of the apps have them. The skills of the apps that are asked for together stand by their names
+  const skTogether = 40, skFlow = by => { if (!skOfApps(by)) return []; const all = skApps(by).filter(x => x.skills), out = []; for (const of of [all.filter(stInUse), all.filter(x => !stInUse(x))]) for (let i = 0; i < of.length; i += skTogether) out.push({ app: of.slice(i, i + skTogether).map(x => x.handle).join(',') }); return out; };
   function skBody(part) {
     if (!stFresh(skKnown)) return skWait(); const by = stBy(), own = skList(part, by);
     if (part === 'loops') return own.length ? skLines(skSortLoops(own)) : by.status || by.group || by.words.length ? stNone(part) : skNoLoop();
-    if (by.words.length) {                                   // the skills themselves: the reader's own that fit, and those of the apps
+    if (by.words.length) {                                   // those that hold the words: the reader's own, and those of the apps
       const what = skAskFor(by), got = what && skGot.get(skKey(what)), rows = got ? got.rows : [], soon = !!what && (!got || got.busy);
       return own.length || rows.length ? skLines([...own, ...rows], true) + (got && got.more ? skMore(what, got) : soon ? skWait() : '') : soon ? skWait() : stNone(part);
     }
-    if (!skOfApps(by)) return own.length ? skLines(own) : stNone(part);      // those of one space
-    const holders = skHolders(by), to = Math.max(stBatch, st.shown); if (!holders.length) return by.status || by.group ? stNone(part) : skNone(skKnown.data);
-    return '<ul class="skhs">' + holders.slice(0, to).map(skHolder).join('') + '</ul>' + (holders.length > to ? stMoreBtn(to) : '');
+    const t = skUnder(skSort(own)), to = Math.max(stBatch, st.shown), lines = t.tops.slice(0, to).map(x => skLine(x, { kids: t.kids, mixed: true })); if (t.tops.length > to) return skList$(lines) + stMoreBtn(to);
+    let end = ''; for (const what of skFlow(by)) { const got = skGot.get(skKey(what)); if (got) lines.push(...got.rows.map(x => skLine(x, { mixed: true }))); end = !got ? skMore(what, { more: true, rows: [] }) : got.busy ? skWait() : got.more ? skMore(what, got) : ''; if (end || got.failed) break; }
+    return lines.length || end ? skList$(lines) + end : by.status || by.group ? stNone(part) : skNone(skKnown.data);
   }
   /* The skills of one app, on its page: what the reader has of them besides, then its own, by name, as far as they are scrolled. A box looks among them where there are many. (The loops that work on it stand above, each with its times) */
   const skMine = { app: '', q: '', own: [], wait: 0 };
@@ -166,13 +155,14 @@
   // what is said where there is none
   const skNone = r => empty(Tx('SayNoSkillYet', "No {skill} yet"), r.kind ? Tx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", r.kind.handle) : Tx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "{A skill} belongs to {a space} whose {connections} bring its {listings} in, and applies to the ones {Genie} is on for. Ask whoever runs this {space} to add you to it in {Spaces}."));
   const skNoLoop = () => '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(H('Loops') || 'Loops') + ' 0 9 * * *</code>') + '</div>';
-  // What stands over the skills, and over the loops: what adds one
-  const skOver = part => (part === 'loops' ? { extra: '<button type="button" class="btn small" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button>' } : { extra: skNew(), under: '<div class="pf ex sk" id="skformat"></div>', ready: () => { if (sk.form) skFormOpen(); } });
+  // Under the line of the skills: where the form opens that writes one guests are answered by, begun from Genie AI (skBegin)
+  const skOver = () => ({ under: '<div class="pf ex sk" id="skformat"></div>', ready: () => { if (sk.form) skFormOpen(); } });
+  // A new skill is an intent: the window that writes one opens with what makes it a skill in place, its first line left to its writer. Where the skills of one of their spaces are looked at, it is that one's
+  const skAdd = () => { const space = skSpaces().find(s => s.handle === st.group); composer({ fresh: true, atStart: true, called: Tx('SayNewSkill', "New {skill}"), text: '\n@' + H('Skill') + (space ? '\n;@' + space.handle : '') }); };
   views.skills = () => stPage('skills'); views.loops = () => stPage('loops');
   document.addEventListener('click', e => {
-    const open = e.target.closest('[data-skopen]'), hold = e.target.closest('[data-skhold]'), more = e.target.closest('[data-skmore]'), edit = e.target.closest('[data-skedit]'), yes = e.target.closest('[data-skyes]'), no = e.target.closest('[data-skno]');
+    const open = e.target.closest('[data-skopen]'), more = e.target.closest('[data-skmore]'), edit = e.target.closest('[data-skedit]'), yes = e.target.closest('[data-skyes]'), no = e.target.closest('[data-skno]');
     if (open) { const t = open.dataset.skopen; if (st.open.has(t)) st.open.delete(t); else st.open.add(t); if ($('skmine')) skMineDraw(); else stDraw(); }
-    else if (hold) skHold(hold.dataset.skhold);
     else if (more) skGoOn(more);
     else if (edit) { e.preventDefault(); composer({ edit: edit.dataset.skedit }); }
     else if (yes || no) skDecide(yes || no, !!yes);
@@ -181,7 +171,6 @@
   const sk = { form: false, busy: false, only: [], scope: 'every', space: '', hot: -1, want: '', wants: null, draft: { name: '', when: '', how: '' } };
   const skSpaces = () => (skKnown.data ? skKnown.data.spaces : []).filter(s => !s.core), skListings = () => (skKnown.data ? skKnown.data.listings : []).filter(l => l.in.includes(sk.space));      // the spaces a skill can be added for, and the listings of the one chosen
   const skTitle = h => { const l = skKnown.data && skKnown.data.listings.find(x => x.h === h); return l ? l.t : ''; };
-  const skNew = () => (skSpaces().length ? '<button class="btn small" type="button" data-sknew>' + icon('plus') + ' ' + Hx('SayNewSkill', "New {skill}") + '</button>' : '');
   function skForm() {
     const all = skSpaces(), d = sk.draft; if (!all.some(s => s.handle === sk.space)) sk.space = (all.find(s => s.handle === st.group) || all[0] || {}).handle || '';
     const p = all.find(s => s.handle === sk.space) || {}, homes = skListings(); sk.only = sk.only.filter(h => homes.some(l => l.h === h));
@@ -224,7 +213,7 @@
   const skSay = (text, bad) => { const s = $('sksay'); if (!s) return; s.hidden = !text; s.className = 'exsay' + (bad ? ' bad' : ''); s.innerHTML = text; };
   const skKeep = () => { for (const k of ['name', 'when', 'how']) { const el = $('sk' + k); if (el) sk.draft[k] = el.value; } };
   const skBegin = x => { Object.assign(sk, x, { form: true }); go(urlOf('skills')); };      // a new skill, begun somewhere else with what it is for
-  function skFormOpen(focus) { const at = $('skformat'); if (!at || !skSpaces().length) return; sk.form = true; at.innerHTML = skForm(); skAsWants(); const f = $(sk.want ? 'skname' : 'skwant'); if (f && focus) f.focus(); }
+  function skFormOpen() { const at = $('skformat'); if (!at || !skSpaces().length) return; sk.form = true; at.innerHTML = skForm(); skAsWants(); }
   function skPick(h) {
     if (!sk.only.includes(h)) sk.only.push(h);
     const at = $('skonly'); if (at) { at.innerHTML = skOnly(); const q = $('skpq'); if (q) q.focus(); }
@@ -257,7 +246,6 @@
   });
   document.addEventListener('click', e => {
     if (!e.target.closest) return;
-    if (e.target.closest('[data-sknew]')) { skFormOpen(true); return; }
     if (!$('skform')) return;
     if (e.target.closest('[data-skcancel]')) { skKeep(); sk.form = false; const at = $('skformat'); if (at) at.innerHTML = ''; return; }
     const pick = e.target.closest('[data-skpick]');

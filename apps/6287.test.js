@@ -1,4 +1,4 @@
-// The App Store (apps/6287.js): what an app says of itself and whether it is open are Mench's to say.
+// Marketplace (apps/6287.js): what an app says of itself and whether it is open are Mench's to say.
 'use strict';
 const assert = require('assert');
 const store = require('./6287'), born = require('../born');
@@ -23,7 +23,7 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
   await test('an app under a superpower does nothing for whoever was not given it', async () => {
     const a = world({ history: ['superpowerofideation'] }); await a.lookApps(); assert.match(a.shutTo(me, 'history'), /were given that/); assert.deepStrictEqual([a.shutTo(given, 'history'), a.shutTo(admin, 'history'), a.shutTo(null, 'history'), a.shutTo(me, '')], ['', '', '', '']);
   });
-  await test('the App Store says of each app what its own description says, and shows members the ones they may open', async () => {
+  await test('Marketplace says of each app what its own description says, and shows members the ones they may open', async () => {
     const a = world({ history: ['superpowerofideation'], domains: ['appstoregroupstoretire'] }); await a.lookApps(); const seen = async who => (await a.apps({}, who)).apps.map(x => [x.handle, x.status, x.about, x.href]);
     assert.deepStrictEqual(await seen(me), [['tasks', 'live', 'What tasks is', '/tasks']]); assert.deepStrictEqual((await seen(given)).map(x => x[0]), ['history', 'tasks']);
     assert.deepStrictEqual(await seen(admin), [['domains', 'retire', 'What domains is', ''], ['history', 'live', 'What history is', '/history'], ['tasks', 'live', 'What tasks is', '/tasks'], ['licenses', 'live', 'What licenses is', '']], 'a word of Mench that is no app is not among them, and one that is a tab of another opens nowhere by itself');
@@ -32,7 +32,7 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
     const { lookApps, overOf, placeOf, hasPage, drawn } = world({ calendar: ['tabsthatstandalone'], supplyorders: ['peopletabs'] }, { said: { now: () => new Map([['supplyorders', {}], ['repairs', {}]]) } }), today = b => ({ supplyorders: 'Supplies', listingchannels: 'Channels', operations: 'Work', skill: 'Skills', pmsimporter: 'Connectors' }[b] || b); await lookApps();
     assert.deepStrictEqual(['payroll', 'tasks', 'licenses', 'multicalendar', 'loops', 'operations', 'listings'].map(overOf), ['operations', '', 'listings', 'reservations', 'apps', '', '']);
     assert.deepStrictEqual(['tasks', 'calendar', 'supplyorders', 'listingchannels', 'operations', 'skill', 'loops', 'pmsimporter', 'domains'].map(b => placeOf(b, today)), ['/tasks', '/calendar', '/people?tab=supplies', '/listings?tab=channels', '/work', '/apps?tab=skills', '/apps?tab=loops', '/apps?tab=connectors', '/domains']);
-    assert.strictEqual(placeOf('pmsimporter', today, '/@Guesty'), '/apps/@Guesty', 'what a tab of Apps is opened on is a page of Apps itself');
+    assert.strictEqual(placeOf('pmsimporter', today, '/@Guesty'), '/apps/@Guesty', 'what a tab of Marketplace is opened on is a page of Marketplace itself');
     assert.deepStrictEqual([hasPage('supplyorders'), hasPage('supplyorders', true), hasPage('repairs', true), hasPage('nothing'), drawn().slice(-2), placeOf('repairs', b => b)], [true, false, true, false, ['supplyorders', 'repairs'], '/repairs'], 'an app whose page is said on Mench has one like any other (apps/7938657.js)');
   });
   await test('which app is a tab of which is what stands in their rows on Mench: one placed there is a tab, one taken out an app by itself', async () => {
@@ -50,7 +50,7 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
     const a = world({ forms: ['appsthatopenonanintent @40'], history: ['appsthatopenonanintent', 'appsthatopenonanentity'], tasks: ['appsthatopenonanentity @41'], interactions: ['appsthatopenonanentity'] }); await a.lookApps();
     assert.deepStrictEqual([...(await a.opensOn()).values()].map(x => [x.handle, x.on.intent, x.on.entity, x.needs, x.only]), [['forms', '/forms/{intent}', undefined, 40, ''], ['history', '/history/{intent}', '/history/@{entity}', 0, ''], ['tasks', undefined, '/tasks/@{entity}', 0, 'space']], 'one this code does not draw opens on nothing');
   });
-  // what Apps lists besides the views: connectors, the AI models among them, skills and loops
+  // what Marketplace lists besides the views: connectors, the AI models among them, skills and loops
   const SKILL = { tag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', in: ['Crew'], tags: ['@Guesty'], by: { handle: 'Ann' }, mine: true, every: true };
   const parts = (over = {}) => ({ services: async (me, only = '') => ({ may: true, groups: [{ handle: 'AIModels', name: 'AI Models', models: true }, { handle: 'PMSApps', name: 'PMS' }], list: [{ id: 52, handle: 'ClaudeCode', name: 'Claude Code', group: 'AIModels' }, { id: 51, handle: 'Guesty', name: 'Guesty', about: 'Homes. '.repeat(40), group: 'PMSApps', n: 1, acts: true, skill: 7, adapter: 'guesty' }, { id: 23, handle: 'tasks', name: 'Tasks', group: 'PMSApps' }, { id: 60, handle: 'Claude', name: 'Claude', group: 'AIModels' }].filter(p => !only || (typeof only === 'string' ? p.handle.toLowerCase() === only.toLowerCase() : only.has(p.id))) }),
     models: async () => [{ id: 60, handle: 'Claude', name: 'Claude', about: 'It answers.' }], skills: async () => ({ skills: [SKILL, { ...SKILL, tag: 'Shared', by: { handle: 'Bob' }, mine: undefined, tags: [] }, { ...SKILL, tag: 'Reply', by: { connection: 'Guesty Canada' }, mine: undefined, tags: [] }], spaces: [{ handle: 'Crew' }], listings: [], tags: [{ key: '@Guesty' }], kind: { handle: 'Skill' } }),
@@ -88,9 +88,9 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
     let asked = 0; const no = async () => { asked++; return null; }, r = await all(null, { services: async () => null, skills: no, loops: no });
     assert.deepStrictEqual(r.apps.map(x => x.handle), ['domains', 'history', 'tasks', 'Claude']); assert.strictEqual(asked, 0);
   });
-  await test('the number beside Apps is how many somebody uses: what they are connected to, and the views they opened lately, by the app each interaction says. A tab counts for the app it stands in, and nothing twice', async () => {
+  await test('the number beside Marketplace is how many somebody uses: what they are connected to, and the views they opened lately, by the app each interaction says. A tab counts for the app it stands in, and nothing twice', async () => {
     const count = async (over, used, who = me) => { const { s } = made(over, used); await s.lookApps(); const r = await s.count({}, who); return [r.n, r.made]; }, used = async (list, who = me) => { const { s } = made({}, list); await s.lookApps(); return (await s.store({}, who)).apps.filter(x => x.used).map(x => x.handle); };
-    assert.deepStrictEqual(await count({}, []), [1, 'connectors: 1, views: 0, agents: 0']); assert.deepStrictEqual(await count({}, ['history', 'tasks']), [3, 'connectors: 1, views: 2, agents: 0'], 'the number says how many there are of each'); assert.deepStrictEqual(await count({ linked: async () => new Set([51, 60, 23]) }, ['tasks']), [3, 'connectors: 3, views: 1, agents: 0'], 'one that is a connector and a view is one app'); assert.strictEqual((await count({ linked: async () => new Set() }, ['licenses'], admin))[0], 0, 'nor is one that is not live yet');
+    assert.deepStrictEqual(await count({}, []), [1, 'apps: 0, connectors: 1, agents: 0']); assert.deepStrictEqual(await count({}, ['history', 'tasks']), [3, 'apps: 2, connectors: 1, agents: 0'], 'the number says how many there are of each'); assert.deepStrictEqual(await count({ linked: async () => new Set([51, 60, 23]) }, ['tasks']), [3, 'apps: 1, connectors: 3, agents: 0'], 'one that is a connector and a view is one app'); assert.strictEqual((await count({ linked: async () => new Set() }, ['licenses'], admin))[0], 0, 'nor is one that is not live yet');
     assert.deepStrictEqual(await used(['history', 'interactions']), ['history'], 'what is no app of the list is no part of it'); const { s } = made({}, ['calendar']), w = world({ calendar: ['taskstabs'] }, { used: ['calendar'] }); await s.lookApps(); await w.lookApps(); assert.deepStrictEqual((await w.apps({}, me)).apps.filter(x => x.used).map(x => x.handle), ['tasks']);
     assert.deepStrictEqual((await all(null, { services: async () => null })).apps.filter(x => x.used), [], 'and nobody is told of a visitor');
   });
@@ -98,9 +98,9 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
     const { s } = made({ skills: async () => ({ skills: [SKILL, { ...SKILL, tag: 'Pets' }, { ...SKILL, tag: 'Offered', waits: [{ space: 'Crew' }] }] }), loops: async () => [{ tag: 'Daily', ok: true }, { tag: 'Pets', ok: true }, { tag: 'Broken', ok: false }] }); await s.lookApps(); assert.strictEqual(await s.knows({}, me), 1 + 31);
   });
   const FLEET = { groups: [{ id: 80, handle: 'CleaningAgents', name: 'Cleaning', about: 'Every home ready.' }], list: [{ id: 81, handle: 'TurnoverManager', name: 'Turnover Manager', cover: 'far fa-broom', about: 'Plans every cleaning. '.repeat(20), group: 'CleaningAgents', used: true }, { id: 82, handle: 'MyHelper', name: 'My Helper', cover: '', about: '' }] };
-  await test('an agent is an app like the others, in the group it belongs to; one asked lately is counted beside Apps, and where they cannot be read the rest is listed', async () => {
+  await test('an agent is an app like the others, in the group it belongs to; one asked lately is counted beside Marketplace, and where they cannot be read the rest is listed', async () => {
     const r = await all(me, { agents: async () => FLEET }), [one, own] = r.apps.filter(x => x.does.includes('agent')); assert.deepStrictEqual([one.handle, one.group, one.used, one.about.length <= 160, own.group], ['TurnoverManager', 'CleaningAgents', true, true, undefined]); assert.deepStrictEqual(r.groups.at(-1), { handle: 'CleaningAgents', name: 'Cleaning', about: 'Every home ready.', agents: true });
-    const { s } = made({ agents: async () => FLEET }, ['history']); await s.lookApps(); assert.deepStrictEqual(await s.count({}, me), { n: 3, made: 'connectors: 1, views: 1, agents: 1' });
+    const { s } = made({ agents: async () => FLEET }, ['history']); await s.lookApps(); assert.deepStrictEqual(await s.count({}, me), { n: 3, made: 'apps: 1, connectors: 1, agents: 1' });
     const say = console.error; console.error = () => {}; try { const no = async () => { throw new Error('later'); }, bad = await all(me, { agents: no }); assert.deepStrictEqual([bad.short, bad.apps.length], [['agent'], 6]); const t = made({ agents: no }); await t.s.lookApps(); assert.strictEqual((await t.s.count({}, me)).n, 1); } finally { console.error = say; }
   });
   await test('the page of an agent says what its intents name, each as what it is here with what for; the page of an app says which agents work with it', async () => {

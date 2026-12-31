@@ -3,7 +3,7 @@
 // https://mench.com/about
 'use strict';
 /* Documents with #about, Tasks with one space, Messages with one member: an app that opens on an intent or an entity stands in a
-   left menu with that one chosen, under its own picture. Which apps do, and at which address, is the App Store's to say
+   left menu with that one chosen, under its own picture. Which apps do, and at which address, is Marketplace's to say
    (apps/6287.js opensOn). Where the app is gone, or not open to the reader, the entry leads to the page of the intent or the
    entity itself; but where that is an app with no view (a connector, a skill, a loop), which stands in no menu by itself, it is not
    drawn. How an entry is kept is apps/3904759.js. */

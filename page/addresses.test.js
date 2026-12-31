@@ -53,7 +53,7 @@ test('the left menu marks one entry: the one that leads nearest to the page that
     ['/documents/about', 'doc', '/documents/about'], ['/context/%40Ann', 'context', '/context/@Ann'], ['/history?type=1', 'history', '/history?type=1'], ['/history/@Ann', 'history', '/history'], ['/@Ann', 'entity', '/@Ann']]) assert.deepStrictEqual(marked(address, name, MENU), [entry], address);
   const BOTH = [['/calendar', '', '', '', '', 'calendar'], ...MENU]; for (const [address, name, entry] of [['/calendar', 'calendar', '/calendar'], ['/calendar?d=2026-12-30', 'calendar', '/calendar'], ['/tasks', 'tasks', '/tasks'], ['/tasks?tab=calendar', 'calendar', '/tasks']]) assert.deepStrictEqual(marked(address, name, BOTH), [entry], address + ', where the menu has both');
 });
-test('the App Store and a left menu open an app the same way', () => {
+test('Marketplace and a left menu open an app the same way', () => {
   const store = read('apps/6287.js'); assert.match(store, /const ON = \{ intent: b => '\/' \+ b \+ '\/\{intent\}', entity: b => '\/' \+ b \+ '\/@\{entity\}' \};/); assert.ok(!/['"]\/[a-z]+\?[a-z]+=\{/.test(store), 'none is opened with a field');
 });
 console.log('addresses: ' + passed + ' tests passed');

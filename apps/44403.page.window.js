@@ -335,18 +335,18 @@
       d.addEventListener('close', () => { spvEnd(); wfree(); if (wanchor.ro) { wanchor.ro.disconnect(); wanchor.ro = null; } d.innerHTML = ''; delete d.dataset.app; d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; });      // (a window held in place for an open menu is centred again the next time)
       // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first
       const leave = async () => {
-        const ta = $('ta'), now = ta ? ta.value : '', changed = draft.edit ? now !== (d.dataset.was || '') : !!now.trim() || !!draft.poll;
+        const ta = $('ta'), now = ta ? ta.value : '', begun = !!d.dataset.given && now === d.dataset.was, changed = draft.edit ? now !== (d.dataset.was || '') : (!!now.trim() && !begun) || !!draft.poll;      // (begun: nothing stands there but what the window was opened with)
         if (changed && !(await sure(draft.edit ? Tx('SayCloseWithoutSaving2yf9', "Close without saving?") : Tx('SayCloseWithoutPublishing1yzy', "Close without publishing?"), Tx('SayClose', "Close"), draft.edit ? Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.") : Tx('SayWhatYouWroteHereIsLostToKeepItSaveItAsADraft4dpg', "What you wrote here is lost. To keep it, save it as {a draft} first.")))) return;
-        if (changed) draft = BLANK();
+        if (changed || begun) draft = BLANK();
         d.close();
       };
       d.addEventListener('cancel', e => { if (e.target !== d) return; e.preventDefault(); leave(); });      // Escape on the window itself; a file chooser that is cancelled inside it says 'cancel' too, and is not that
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) leave(); });
     }
-    d.dataset.was = draft.text || '';
+    d.dataset.was = draft.text || ''; d.dataset.given = o.text && !draft.edit && draft.text === o.text ? '1' : '';
     // this window is an app: New Intent for an intent or a reply, Intent Editor for an intent being changed. Opening it is a view of that app
     { const app = draft.edit ? 'IdeaEditor' : 'NewIdea', arrives = !(d.open && d.dataset.app === app); d.dataset.app = app; if (arrives) setTimeout(() => appLoaded(app), 0); }
-    const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? replyIs() : W('NewIdea');
+    const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? replyIs() : o.called || W('NewIdea');      // (called: what is written, where it is more than an intent: a new skill, a new loop)
     d.setAttribute('aria-label', title);
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span' + (draft.reply ? ' data-reword' : '') + '>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();

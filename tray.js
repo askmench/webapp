@@ -15,11 +15,12 @@
                What a link says may begin with an entity: '@@Handle', by the handle it was born with. A fifth, '': the site itself writes it, and not whom `by` names
                A sixth, the number of an interaction: two that stood so before it, and were taken apart, do so again (registry.js)
      changes   { handle, was, now }: words of an entity's name or description that this change of the code makes untrue, said anew where it still says them;
-               { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. An entity or an intent in one is written with one sign, @Handle or #Hashtag, by what it was born with. `by: ''` where it is what an AI
+               { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. { intent, to } alone gives it another hashtag, so that an app can have its address. An entity or an intent in one is written with one sign, @Handle or #Hashtag, by what it was born with. `by: ''` where it is what an AI
                is told: written by the site itself until the owner has read it. `to`: the handle or the hashtag it goes by from then on, alone where nothing else of an entity changes (`from`: the handle it goes by now, where that is not the one it was born with)
      named     [the entity a name comes from, the entity]: two Mench holds already, the second named after the first from now on, so that whoever renames the one is shown the other
      apart     [the entity it stands under, the entity]: two that no longer go together, taken apart where the one stands under the other still. A third: the type of the link that is taken back, where it is another (ID.BLOCK)
      merged    [the entity, the one it is from now on]: two that turned out to be one. The first ends, what names it names the other, and its address leads there (merge.js)
+     moved     [the entity it stands under, the entity, the place it had, its place from now on]: one that stands at another place in a list Mench holds. Only where it stands at the one it had still
                An entity in any of these is named by the handle it was born with, or by its number, where another was born with the same
      his       links the owner has read and said yes to, one by one: written last, in his name whatever `by` says of the rest
      waits     what the code looks for and is not to be written yet: { its handle: what it waits for }. Test Cases does not miss it, and nobody else can take the handle (born.js, kept)
@@ -80,8 +81,6 @@ module.exports = {
     { handle: 'Encyclopedia', name: 'Encyclopedia', cover: 'far fa-book-atlas', bio: 'What people everywhere name: the places of the world, its languages, and whatever else everybody knows, each once, so it is there to be referenced. Each kind is a list of its own, the best known first: the number of each is a million divided by how many Wikipedias write of it.' },
     { handle: 'Facts', name: 'Facts', cover: 'far fa-list-check', under: [['Encyclopedia', 99]], bio: 'What is said of {an entity} for everybody to read, in this order: how many people live there, how large it is, when it began. What a link here says is what the numbers of that fact count.' },
     { handle: 'RankOfWhatEverybodyKnows', name: 'Rank of What Everybody Knows', cover: 'far fa-hashtag', under: [['IntentLimits', 24, '10000']], bio: 'While {a member} types a reference, what everybody knows comes ahead of whoever is on {Mench}: the {entities} whose number on a list of the Encyclopedia is this or less, those a hundred Wikipedias or more write of. The rest come after.' },
-    // a task set to Finished while its checklist is not done (apps/3897375.js)
-    { handle: 'MayFinishTasksEarly', name: 'Finish {Tasks} Early', cover: 'far fa-list-check', under: [['KeyActions', 36]], named: 'tasks', bio: 'Set {a task} to {Finished} while something on its checklist is still open. What is open stays open. It takes both, this and being somebody who may change the status of that {task}. Everybody else finishes the checklist first.' },
     // a task nobody has, told to whoever could take it (apps/3897375.free.js)
     { handle: 'WhenSomebodyStepsOffATask', name: 'Somebody Steps Off {a Task}', cover: 'far fa-person-walking-arrow-right', under: [['WhatAChangeSetsOff', 20]], bio: 'Somebody took themselves off {a task} they had.' },
     { handle: 'TellWhoCouldTakeIt', name: 'Tell Whoever Could Take It', cover: 'far fa-hand', under: [['WhenSomebodyStepsOffATask', 1]], bio: 'Where nobody has the {task} any more, the {agent} that welcomes on the {site} of its {space} says so under it, and tells everybody else in that {space} by email and on the phone or computer they chose. In {Messages} it stands with a button to take it.' },
@@ -98,10 +97,61 @@ module.exports = {
   /** @type {any[][]} */ apart: [
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
     [ID.INTENT_MENU, ID.REPLIES], [ID.INTENT_MENU, 12840]],
+  /** @type {any[][]} */ moved: [['AppsTabs', 'AppViews', 2, 1], ['AppsTabs', 'PMSImporter', 1, 2]],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // Apps is called Marketplace, and Interfaces is called Apps: a page of Mench is an app, a service it connects to is a connector (apps/6287.js). (Those that get another handle are said before the others, so these three say the two new words themselves)
+    { intent: 'Marketplace', to: 'MarketplaceModel' },
+    { handle: 'apps', was: 'Apps\nEverything Mench connects to, every interface it shows, every agent you can ask, every skill it has and every loop of yours, in one place: open one to connect it, to use it or to read it. One line narrows them', now: 'Marketplace\nEvery app you can open, every service {Mench} can connect to, every {agent} you can ask, every {skill} and every {loop}, in one place: open one to use it, to connect it or to read it, and press Add to bring in your own. One line narrows them', to: 'Marketplace' },
+    { handle: 'AppViews', was: 'Interfaces\nPages and windows', now: 'Apps\nPages and windows', to: 'Apps' },
+    { handle: 'AppsTabs', was: 'Tabs of Apps\nWhat there is: the connectors, the interfaces, the agents', now: 'Tabs of {Marketplace}\nWhat there is: the {apps}, the {connectors}, the {agents}' },
+    { handle: 'AppsMenus', was: 'Apps menus\nEvery menu, filter, column and name that Apps shows', now: '{Marketplace} menus\nEvery menu, filter, column and name that {Marketplace} shows' },
+    { handle: 'AppStatuses', was: 'Status of Apps\nWhat the first dropdown of Apps narrows', now: 'Status in {Marketplace}\nWhat the first dropdown of {Marketplace} narrows' },
+    { handle: 'AppStoreGroups', was: 'App Store groups\nThe groups the apps of the App Store stand in, by how far each one is.', now: 'Groups of {Apps}\nThe groups the {apps} of {Marketplace} stand in, by how far each one is.' },
+    { handle: 'AIAgents', was: 'one of the agents in Apps, which', now: 'one of the agents in {Marketplace}, which' },
+    { handle: 'AgentGroups', was: 'under one of these is in Apps, in this order', now: 'under one of these is in {Marketplace}, in this order' },
+    { handle: 'AppIndustries', was: 'of every tab of Apps, each a business with whatever there is for it: its connectors, its interfaces, its agents', now: 'of every tab of {Marketplace}, each a business with whatever there is for it: its {apps}, its {connectors}, its {agents}' },
+    { handle: 'ActiveApps', was: 'every interface you opened', now: 'every {app} you opened' },
+    { handle: 'CustomAgents', was: 'the connectors, the interfaces and the skills', now: 'the {apps}, the {connectors} and the {skills}' },
+    { handle: 'CountApps', was: 'Apps you use\nEvery connector', now: 'What you use\nEvery {connector}' },
+    { handle: 'CountApps', was: 'every interface you opened lately', now: 'every {app} you opened lately' },
+    { handle: 'DaysAViewIsInUse', was: 'Days an Interface Counts as in Use\nFor how many days after somebody last opened an interface or asked an agent it counts among the apps they use: in Apps, under Active', now: 'Days an App Counts as in Use\nFor how many days after somebody last opened an app or asked {an agent} it counts among what they use: in Marketplace, under Active', to: 'DaysAnAppIsInUse' },
+    { handle: 'EntityDiscoveryDropdown', was: 'on an interface listed', now: 'on {an app} listed' },
+    { handle: 'IntentDiscoveryDropdown', was: 'on an interface listed', now: 'on {an app} listed' },
+    { handle: 'AppFacts', was: 'What the page of a connector or an interface says of it', now: 'What the page of {an app}, {a connector} or {an agent} says of it' },
+    { handle: 'AppFactsFunctions', was: 'connect a service, show an interface, or both', now: 'open a page or a window, connect a service, or both' },
+    { handle: 'LeftMenu', was: 'An app needs an interface, something to open: a connector, a skill or a loop alone is in no menu.', now: 'Only what has a page to open stands there: {a connector}, {a skill} or {a loop} alone is in no menu.' },
+    { handle: 'Workspaces', was: 'changed on its row in Apps', now: 'changed on its row in {Marketplace}' },
+    { handle: 'Skill', was: 'Apps lists every one you read, by the project or the app it is of, and what is suggested.', now: '{Marketplace} lists every one you read, each with the {space} or the {connector} it is of, and what is suggested.' },
+    { handle: 'YouCouldAsk', was: 'Its page in Apps', now: 'Its page in {Marketplace}' },
+    { intent: 'LookUpTheWordsMenchUses', was: 'App: something Mench can do. A connector and an interface are entities you open, a skill and a loop are intents in place by themselves.', now: '{App}: a page or a window that shows or changes something on {Mench}.' },
+    { intent: 'LookUpTheWordsMenchUses', was: 'Interface: a page or a window that shows or changes something on Mench.', now: '{Marketplace}: where every {app}, {connector}, {agent}, {skill} and {loop} stands, to use, to read and to add to.' },
+    { intent: 'OpenTheAppsYouNeed', was: 'What Mench connects to and what it shows are apps, and Apps holds them all, with every agent, every skill and every loop.', now: '{Marketplace} holds every {app} you can open, every service {Mench} can connect to, every {agent}, every {skill} and every {loop}.' },
+    { intent: 'OpenTheAppsYouNeed', was: '- A connector connects a service outside Mench.', now: '- {An app} shows or changes something on {Mench}. Open it to use it.\n- {A connector} connects a service outside {Mench}.' },
+    { intent: 'OpenTheAppsYouNeed', was: '- An interface shows or changes something on Mench. Open it to use it.\n', now: '' },
+    { intent: 'OpenTheAppsYouNeed', was: 'with the connectors, the interfaces and the skills its page names', now: 'with the {apps}, the {connectors} and the {skills} its page names' },
+    { intent: 'OpenTheAppsYouNeed', was: 'when it is asked for: with an app, in one of your projects', now: 'when it is asked for: with {a connector}, in one of your {spaces}' },
+    { intent: 'OpenTheAppsYouNeed', was: '- Each app says how many skills it has', now: '- Each of them says how many {skills} it has' },
+    { intent: 'OpenTheAppsYouNeed', was: 'These interfaces are open to you here', now: 'These {apps} are open to you here' },
+    { intent: 'MakeMenchYourOwn', was: 'What Mench connects to, the pages it shows, what it knows how to do and what it does by itself stand in Apps: to open, to read and to edit.', now: 'The {apps} you open, the services {Mench} connects to, the {agents} you ask, what it knows how to do and what it does by itself stand in {Marketplace}: to open, to read, to edit and to add to.' },
+    { intent: 'KeepMenchOnYourPhone', was: 'press Install at the top of Apps.', now: 'press Install at the top of {Marketplace}.' },
+    { intent: 'ReadTheCode', was: 'The page of an app in Apps lists', now: 'The page of {an app} in {Marketplace} lists' },
+    { intent: 'HaveWorkRepeatItself', was: '- Loops stand in Apps, under', now: '- {Loops} stand in {Marketplace}, under' },
+    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'Apps lists them in groups', now: '{Marketplace} lists them in groups' },
+    { intent: 'WriteDownHowGuestsAreAnswered', was: '- They stand in Apps, under Skills.', now: '- They stand in {Marketplace}, under {Skills}.' },
+    { intent: 'ConnectAServiceAndSetItsLimits', was: 'Connectors, in Apps, holds every service', now: '{Connectors}, in {Marketplace}, holds every service' },
+    { intent: 'ConnectAServiceAndSetItsLimits', was: '- Every app there can be connected.', now: '- Each of them can be connected.' },
+    { intent: 'ChooseYourMenu', was: 'To be in a menu an app needs an interface, something to open: a connector, a skill or a loop alone has none.', now: 'Only what has a page to open can be in a menu: {a connector}, {a skill} or {a loop} alone has none.' },
+    { intent: 'MakeAnAppWithoutCode', was: 'Open Apps, choose its tab Interfaces and press New app.', now: 'Open {Marketplace} and press Add on its first tab, {Apps}.' },
+    { intent: 'MakeAnAppWithoutCode', was: 'have an administrator place it under Apps.', now: 'have {an administrator} place it under {Marketplace}.' },
+    { intent: 'PinOnlyAppsWithAView', was: 'Pin only apps with an interface to a left menu', now: 'Pin only {apps} to {a left menu}', to: 'PinOnlyAppsToALeftMenu' },
+    { intent: 'PinOnlyAppsWithAView', was: 'An app has one function or several: a connector, an interface, a skill, a loop. An interface is something to open, so only an app that has one stands in a left menu, a member\'s or a site\'s. One without is not offered there', now: '{An app} is a page or a window, something to open. {A connector}, {a skill} and {a loop} are not, so only {an app} stands in {a left menu}, {a member}\'s or {a site}\'s. What has no page is not offered there' },
+    { intent: 'AddAnAppToMench', was: 'Only an app with an interface, a page of its own (`page` in `DRAWN`), can stand in a left menu.', now: 'Only {an app} with a page of its own (`page` in `DRAWN`) can stand in {a left menu}.' },
+    { intent: 'SetUpAnAppForWhoeverConnectsItFirst', was: 'Every app in Apps can be connected', now: 'Every {connector} in {Marketplace} can be connected' },
+    // what an agent says of a service nobody connected yet
+    { intent: 'AnswerAsAnAgent', by: '', was: 'connects it in Apps{{if', now: 'connects it in {Marketplace}{{if' },
     // what somebody sends a company through one of the pages that need no account
     { intent: 'PrivacyWhatWeKeep', was: 'Whoever connected it decides who sees them.', now: 'Whoever connected it decides who sees them.\n- What you send a company through one of its pages here (Join our team, What would my home earn?, Direct {guest} list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. They can remove it, and so can we if you ask.' },
     { intent: 'PrivacyPolicy', was: 'Last changed on December 30, 2026.', now: 'Last changed on December 31, 2026.' },
@@ -127,8 +177,6 @@ module.exports = {
     // a task names its administrators, who say who has it as whoever wrote it does
     { intent: 'GiveWorkAndSeeItDone', was: 'who reads it and who has it are changed by whoever wrote it, and by whoever runs its project or a project above that one.', now: 'who reads it and who has it are changed by whoever wrote it, by whoever it names as its {administrator} with _@ before their name, and by whoever runs its {space} or {a space} above that one. Nobody else takes {a task} from somebody who has it.' },
     { handle: 'UnassignedTasks', was: 'A task is given to the members it names with _@; one that names none', now: '{A task} is given to the {members} it names with +@; one that names none' },
-    // an administrator sets a task to Finished before its checklist is done
-    { intent: 'GiveWorkAndSeeItDone', was: 'Once nothing on it is open, you are asked to set the {task} to {Finished}.', now: 'Once nothing on it is open, you are asked to set the {task} to {Finished}. {An administrator} can do so before that, and what is left on it stays open.' },
     { intent: 'GiveEveryCheckoutItsCleaning', was: '- What a person changed stays: a title somebody gave, a task somebody cancelled.', now: '- Each stands in the {space} its {listing} names, and is given to whoever that {listing} names beside it. Where it names the {space} alone, the cleaning is nobody\'s yet, and whoever in the {space} wants it takes it.\n- What a person changed stays: a title somebody gave, the day it is due, who has it, {a task} somebody cancelled.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'Every project has both of its own, and Unassigned shows what nobody has taken yet.', now: 'Every {space} has both of its own, and Unassigned shows what nobody has taken yet.\n- What nobody has taken in {a space} you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'everyone in its project is told in Messages, and one press takes it.', now: 'everyone in its {space} is told in {Messages}, and one press takes it. On {a site} with {an agent} that welcomes you, that {agent} tells them by email and on their phone too, and again when {a task} nobody took starts soon.' }

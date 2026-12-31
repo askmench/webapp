@@ -4,12 +4,14 @@
      it is, and its numbers. Each number is a button that opens its first eight, as everywhere else, so a reader can look
      at an entity's followers or an intent's replies without leaving the page they are reading. */
   const gl = { box: null, for: null, wait: 0, gone: 0, memo: new Map() };
+  const glKnow = [], glKnown = key => { for (const f of glKnow) { const r = f(key); if (r) return r; } return null; };      // what a page that lists many of them knows already of one, by its reference in small letters: it stands in the card at once, and the rest once Mench has said it
   const glClose = () => { clearTimeout(gl.wait); clearTimeout(gl.gone); if (gl.box) { if (peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))) peekClose(); gl.box.remove(); gl.box = null; gl.for = null; } };
   const glHolds = () => !!gl.box && (gl.box.matches(':hover') || (!!gl.for && gl.for.matches(':hover')) || (!!peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))));      // a list opened from the card keeps the card
   const glLater = () => { clearTimeout(gl.gone); gl.gone = setTimeout(() => { if (!glHolds()) glClose(); }, 260); };
   const APP_HANDLES = () => new Set([...Object.keys(APP_VIEWS).map(v => appPath(v).slice(1)), ...['Post', 'Profile'].map(h => String(H(h)).toLowerCase())]);
   // what can be glanced at: a reference in a text (its link says which), and anything that names its subject in data-glance
   const glName = a => a.dataset.glance ? (a.dataset.glance[0] === '@' ? '/' + a.dataset.glance : '/' + a.dataset.glance.slice(1)) : a.getAttribute('href');
+  const glKey = a => { const to = glName(a), entity = to.startsWith('/@'); return (entity ? '@' : '#') + to.slice(entity ? 2 : 1).toLowerCase(); };
   const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"], [data-glance]'); if (!a || a.closest('.glance, .peek, #nav')) return null; return /^\/@?[A-Za-z0-9_]+$/.test(glName(a)) ? a : null; };
   // every link group an entity or an intent has with anything in it, by Mench's own names, each leading to that list
   const glGroups = (groups, hrefOf) => !groups || !groups.length ? '' : '<div class="glgroups">' + groups.map(g => '<a href="' + hrefOf(g.key) + '"><b>' + n(g.count) + '</b> ' + esc(g.name) + '</a>').join('') + '</div>';
@@ -27,10 +29,10 @@
   async function glOpen(a) {
     if (gl.for === a && gl.box) return;
     glClose();
-    const href = glName(a), entity = href.startsWith('/@'), name = href.slice(entity ? 2 : 1), key = (entity ? '@' : '#') + name.toLowerCase();
+    const href = glName(a), entity = href.startsWith('/@'), name = href.slice(entity ? 2 : 1), key = glKey(a);
     if (!entity && APP_HANDLES().has(name.toLowerCase())) return;                // a link to an app's page is not an intent
     const box = document.createElement('div'); box.className = 'glance'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', (entity ? '@' : '#') + name);
-    box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
+    const now = glKnown(key); box.innerHTML = now ? glHtml(now) : '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
     const over = a.closest('dialog[open]'); (over || document.body).appendChild(box); if (over) box.style.position = 'fixed';
     gl.box = box; gl.for = a;
     const place = () => { const r = a.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left)), y = r.bottom + 6; if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6;
@@ -39,7 +41,7 @@
     box.addEventListener('mouseenter', () => clearTimeout(gl.gone)); box.addEventListener('mouseleave', glLater);
     let hit = gl.memo.get(key);
     if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (entity ? 'entity=' : 'intent=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
-    if (gl.box !== box) return;
+    if (gl.box !== box) return; if (!hit.at) { if (!now) glClose(); return; }      // (not read: what was known stays)
     box.innerHTML = glHtml(hit.r);
     if (over) box.querySelectorAll('a[href]').forEach(l => { l.target = '_blank'; l.rel = 'noopener'; });      // over a window (an intent being written, a walk) nothing in the card may take the reader away from it
     place();
@@ -49,7 +51,7 @@
     const a = glRef(e.target);
     if (!a) { if (gl.box && !e.target.closest('.glance, .peek') && !(gl.for && gl.for.contains(e.target))) glLater(); return; }      // the page may have been drawn again under the card, taking away the link it opened from
     clearTimeout(gl.gone); if (gl.for === a) return;
-    clearTimeout(gl.wait); gl.wait = setTimeout(() => { if (a.matches(':hover') && document.contains(a)) glOpen(a); }, 380);
+    clearTimeout(gl.wait); gl.wait = setTimeout(() => { if (a.matches(':hover') && document.contains(a)) glOpen(a); }, glKnown(glKey(a)) ? 220 : 380);
   });
   document.addEventListener('mouseout', e => { const a = glRef(e.target); if (a) { clearTimeout(gl.wait); if (gl.for === a) glLater(); } });
   // On a phone nothing can rest on a reference: holding it opens the same card, and letting go does not follow the link

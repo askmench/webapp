@@ -31,7 +31,7 @@ const LAST = /** @param {string} born */ born => ({ born, last: true });
 const TERMS = {
   intent: 'Post', entity: 'users', space: 'Workspaces', subspace: 'SubTeam', link: LAST('links'), interaction: 'interactions',
   handle: LAST('userhandle'), hashtag: LAST('posthashtag'), member: 'Members', administrator: 'Administrators', superpower: 'Superpowers',
-  app: 'apps', view: 'AppViews', connector: 'PMSImporter', connection: 'PMSConnections', 'AI model': 'AIApps', model: LAST('AIApps'), 'AI agent': 'AIAgents', agent: LAST('AIAgents'),
+  app: 'AppViews', view: 'AppViews', marketplace: 'apps', connector: 'PMSImporter', connection: 'PMSConnections', 'AI model': 'AIApps', model: LAST('AIApps'), 'AI agent': 'AIAgents', agent: LAST('AIAgents'),
   version: 'NoteVersions', task: 'tasks', loop: 'Loops', skill: LAST('Skill'), form: 'Forms', agreement: 'Agreements', document: 'doc', sheet: 'sheet', presentation: 'presentation',
   reply: 'Quoted', conversation: 'Conversations', message: 'Messages', notification: 'Notifications', context: 'Context', credential: 'Credentials', 'left menu': 'LeftMenu',
   listing: 'Listings', mapping: 'Mapping', arbitrage: 'DirectRentals', reservation: 'Reservations', guest: 'Guests', lead: 'Leads', review: 'Channels', channel: 'ListingChannels', payroll: 'Payroll', expense: 'Expense', inventory: 'Inventory', license: 'Licenses', calendar: 'calendar',
@@ -51,7 +51,7 @@ const CALLED = ['Mench', 'Genie', 'PMS', 'Ideation', 'Amazon Web Services', 'Art
 
 // The words that mean something else as often as not (a link to a page, an app of Google's, to reply): put in braces when a text is new, and
 // from then on its writer's to decide; and among the hints of a form, which speak of other companies' screens, offered and not ticked
-const OFTEN = new Set(['link', 'app', 'view', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'interaction',
+const OFTEN = new Set(['link', 'app', 'view', 'marketplace', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'interaction',
   'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool', 'mapping', 'lead', 'teammate']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (apps/31912.related.js)

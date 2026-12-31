@@ -1,6 +1,6 @@
   // https://mench.com/@2738 MENCH
   /* ---------- shell and routing ---------- */
-  let appsOpen = '';                                         // an app the Apps page is to ask for as it opens (its address was typed with nothing to open on)
+  let appsOpen = '';                                         // an app Marketplace is to ask for as it opens (its address was typed with nothing to open on)
   // What an app opened on stood in a field of its address before every app said it the same way (appOn, page/start.js). A link that was written so still leads there, and
   // is shown as it is written now: each field, with what it holds, an entity (@) or an intent
   const WAS = { tasks: { ws: '@', task: '' }, spaces: { space: '@' }, history: { entity: '@', intent: '' }, loops: { loop: '' }, payroll: { space: '@' }, geniebilling: { company: '@' }, mydata: { chat: '' }, distill: { of: '@' }, knowledgesources: { of: '@' }, domains: { from: '' }, agreements: { by: '@' }, pms: { add: '@' }, backgroundview: { job: '@' } };
@@ -14,7 +14,7 @@
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['entity', path.slice(1)];
     const [first, ...behind] = path.split('/'), [second] = behind, spelled = '/' + first.toLowerCase();
-    if (!second) for (const v of ['doc', 'slide', 'discover']) if (spelled === urlOf(v)) { appsOpen = APP_VIEWS[v]; return ['apps', '']; }      // a document is of an intent, and a walk begins at one: with none named, the Apps page asks which
+    if (!second) for (const v of ['doc', 'slide', 'discover']) if (spelled === urlOf(v)) { appsOpen = APP_VIEWS[v]; return ['apps', '']; }      // a document is of an intent, and a walk begins at one: with none named, Marketplace asks which
     const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle Mench gives it
     if (app) {
       const on = behind.filter(Boolean), said = (asks.get('tab') || '').toLowerCase(), its = Object.keys(TAB_OF).filter(v => standsIn(v).includes(app)), goes = view => history.replaceState(null, '', (to => to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : ''))(appOn(view, on)) + location.hash);
@@ -29,7 +29,7 @@
         view = tab || firstOf(app) || app; moved = !!tab && tab === firstOf(app);      // (the first of them needs no word in its address)
       }
       for (const [k, sign] of Object.entries(WAS[view] || {}).filter(([k]) => asks.get(k))) { const x = sign + asks.get(k).replace(/^[@#]/, ''); asks.delete(k); moved = true; if (sign) on.unshift(x); else on.push(x); }
-      // a loop or a skill is an intent, which opens on its own page, and what a tab of Apps was opened on is a page of Apps itself (a connector)
+      // a loop or a skill is an intent, which opens on its own page, and what a tab of Marketplace was opened on is a page of Marketplace itself (a connector)
       const whole = overOf(view) || view, inApps = on.length && whole === 'apps'; if (on.length && WHOLE.has(whole) && on[0][0] !== '@') { asks.delete('tab'); asks.delete('view'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
       if (moved) { if (TAB_OF[view]) asks.delete('tab'); goes(view); }
       return [inApps ? 'apps' : view, on.join('/')];
@@ -37,8 +37,9 @@
     if (spelled === '/doc') { history.replaceState(null, '', appOn('doc', second) + location.search + location.hash); return route(); }      // Documents' old address still leads to it
     // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
-    // has nothing to open, so it is the Apps page asking which intent.
+    // has nothing to open, so it is Marketplace asking which intent.
     if (spelled === '/notifications') { const work = asks.get('tab') && menuChoices('MessagesTabs').find(e => e.key === 'work'); history.replaceState(null, '', work ? partUrl('messages', work) : urlOf('messages')); return route(); }      // what others did stands in the conversation with each of them, and what is at work in the other tab of Messages
+    if (spelled === '/apps') { history.replaceState(null, '', appOn('apps', behind.filter(Boolean)) + location.search + location.hash); return route(); }      // Marketplace was called Apps: whatever was opened there still opens
     if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', appOn('spaces', second) + location.search + location.hash); return route(); }      // the addresses Spaces had before still lead to it
     if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { const own = ME ? '@' + ME.handle : ''; history.replaceState(null, '', appOn('context', own)); return ['context', own]; }      // what those showed is on each entity's own Context
     if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings' old address still leads to it

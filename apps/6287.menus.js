@@ -1,10 +1,10 @@
-// The menus of Apps, the App Store (apps/6287.js), as Mench lists them: what the code calls each choice, and the handle its entity was born with
+// The menus of Marketplace (apps/6287.js), as Mench lists them: what the code calls each choice, and the handle its entity was born with
 // (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  // Its tabs: what connects a service, what shows something of Mench, who does a kind of work with them, what can be done with them, and what Mench does again and again by itself (all but Views go by the key of the page each had: TAB_OF,
+  // Its tabs: what shows something of Mench, what connects a service, who does a kind of work with them, what can be done with them, and what Mench does again and again by itself (all but `views`, the apps, go by the key of the page each had: TAB_OF,
   // page/start.js). It opens on the first
-  AppsTabs: { _: 'names', pms: 'PMSImporter', views: 'AppViews', customagents: 'CustomAgents', skills: 'Skill', loops: 'Loops' },
+  AppsTabs: { _: 'names', views: 'AppViews', pms: 'PMSImporter', customagents: 'CustomAgents', skills: 'Skill', loops: 'Loops' },
   // how each stands, the first of what narrows a tab: every one, those in use, those that ask for their member, and what somebody or an AI model suggests, which waits for a yes
   AppStatuses: { _: 'names', all: 'AppsTabsAll', active: 'ActiveApps', attention: 'AppsNeedingAttention', suggested: 'PendingSkills' },
   // what a field of a new app can hold (apps/7938657.js, HOLDS), in the window that makes one

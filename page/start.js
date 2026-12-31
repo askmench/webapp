@@ -113,10 +113,10 @@
      A tab, a part of the app itself too, goes on opening by a handle it had before (WERE, which the server reads from Mench), so no link that was given to somebody breaks with a rename.
      One under @TabsWhileThereAreAny is there only while it has something to show, which what it counts says: a number, 0 too, or none at all (page/menucount.js). It is always there for whoever has the key action that its link names (WHILE_ANY).
      A choice that is no view is a part of the app itself: a kind of person, in People. The first of these opens at the app's address, wherever it stands in the row (Projects, an app, stands before
-     it there), and each other with its handle after it (/people?tab=guests), and `partAt` says which is open. The tabs of Apps are all parts of one page, which counts what each holds (WHOLE). */
+     it there), and each other with its handle after it (/people?tab=guests), and `partAt` says which is open. The tabs of Marketplace are all parts of one page, which counts what each holds (WHOLE). */
   const TABS = {}, TAB_OF = {}, ALONE = new Set(), WHOLE = new Set(), WHILE_ANY = new Map(), WERE = new Map();      // app → its menu of tabs; tab → the apps it stands in; the tabs that are apps by themselves too; the apps whose tabs are all parts of one page; the tabs there only while they have a number, or are the one open; and a handle of before → the tab that had it
   const viewOf = key => APP_VIEWS[key] ? key : Object.keys(APP_VIEWS).find(v => APP_VIEWS[v].toLowerCase() === String(key).toLowerCase()) || key;      // (an app somebody placed in a row has the handle it was born with for a key)
-  const tabsOf = app => menuChoices(TABS[app]).map(e => ({ ...e, key: viewOf(e.key) })).filter(e => e.key === app || WHOLE.has(app) || !TABS[e.key]), partsOf = app => tabsOf(app).filter(e => WHOLE.has(app) || !APP_VIEWS[e.key]);      // a tab that is no view is a part of the app itself; every tab of Apps and of Skills is. An app with a row of its own is a tab of none
+  const tabsOf = app => menuChoices(TABS[app]).map(e => ({ ...e, key: viewOf(e.key) })).filter(e => e.key === app || WHOLE.has(app) || !TABS[e.key]), partsOf = app => tabsOf(app).filter(e => WHOLE.has(app) || !APP_VIEWS[e.key]);      // a tab that is no view is a part of the app itself; every tab of Marketplace and of Skills is. An app with a row of its own is a tab of none
   // read from what Mench lists, as the page starts and whenever that was read anew
   function tabsIn() {
     const t = LEGEND.tabs || {}, sets = (set, list) => { set.clear(); for (const b of list || []) set.add(viewOf(b)); }; for (const o of [TABS, TAB_OF]) for (const k of Object.keys(o)) delete o[k];
@@ -128,7 +128,7 @@
   const overOf = view => { const here = v => '/' + location.pathname.toLowerCase().split('/')[1] === appPath(v), has = v => menuApps.has(APP_VIEWS[v].toLowerCase()), all = standsIn(view), over = all.find(here) || all.find(has) || all[0];
     return !over || (ALONE.has(view) && !here(over) && (here(view) || has(view) || !has(over))) ? '' : over; };
   /* The address of an app opened on something, made the same way for every app: `on` is '@Handle', a hashtag, or a list of both, and stands behind the app as it is
-     called, or, of a tab, behind the app it stands in (a connector, in Apps). `more`: what else was chosen, { field: value }, after a ?, the empty ones left out. onOf reads it back, from
+     called, or, of a tab, behind the app it stands in (a connector, in Marketplace). `more`: what else was chosen, { field: value }, after a ?, the empty ones left out. onOf reads it back, from
      what route (page/shell.js) hands a page */
   const plainly = v => encodeURIComponent(String(v)).replace(/%(40|2F|3A|2C)/g, decodeURIComponent);      // as an address may hold it: @ / : and , stand in one as they are
   const appOn = (view, on, more = {}) => { const over = overOf(view), of = [].concat(on || []).filter(Boolean), tab = !over || firstOf(over) === view || (WHOLE.has(over) && of.length) ? '' : appPath(view).slice(1), fields = Object.entries({ tab, ...more }).filter(([, v]) => v || v === 0).map(([k, v]) => k + '=' + plainly(v)).join('&');

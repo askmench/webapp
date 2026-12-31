@@ -236,7 +236,7 @@
       + cnShared(r) + '<div class="cnfoot">' + (ag && ag.address ? agentAddress(ag) : '') + here + '</div>'
       + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsTriedWithTheAppWhereMenchCanAs0wow', "What you enter is tried with the app, where {Mench} can ask it, and kept locked: it is never shown again, here or anywhere. {A connection} reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p></div>';
   }
-  // The connectors, in Apps. An agent sends a member here to be let in (?connect=): the page asks that and nothing else
+  // The connectors, in Marketplace. An agent sends a member here to be let in (?connect=): the page asks that and nothing else
   views.pms = async () => {
     const at = new URLSearchParams(location.search), asking = at.get('connect') || ''; if (!asking || !ME) return stPage('pms');
     document.title = W('PMSImporter') + ' | ' + SITE.name; return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));

@@ -1,7 +1,7 @@
 #skformat:empty { display: none; }
 .stls + .stmore { padding-top: 14px; }
-:is(.cnbar, #skformat) + #stbody > :is(.stls, .skhs) { margin-top: 12px; }
-/* the intents of Apps, skills and loops: a line each, by its title and what it says, drawn in under the one that leads to it */
+:is(.cnbar, #skformat) + #stbody > .stls { margin-top: 12px; }
+/* the intents of Marketplace, skills and loops: a line each, by its title and what it says, drawn in under the one that leads to it */
 .stls, .stls ul { margin: 0; padding: 0; list-style: none; }
 .stls { border-top: 1px solid var(--line); }
 .stls ul { padding-left: 22px; border-left: 2px solid var(--line); margin-left: 26px; }
@@ -17,15 +17,6 @@
 .stlo[aria-expanded="true"] .ic, .stlo[aria-expanded="true"] i { transform: rotate(90deg); }
 .stle .ic, .stle i { width: 13px; height: 13px; font-size: 13px; }
 @media (max-width: 520px) { .stls ul { margin-left: 14px; padding-left: 8px; } }
-/* whose skills they are: a line for each space, connection and app, by its picture and its name, with how many it has at the end. It opens on them in place, and they stand in under its name */
-.skhs { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.skhp { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: linear-gradient(160deg, var(--soft), var(--hover)); font-size: 16px; overflow: hidden; }
-.skhp img { width: 100%; height: 100%; object-fit: cover; }
-.skhp svg.ic { width: 16px; height: 16px; }
-.skhp .av { width: 100%; height: 100%; border-radius: 0; background: none; color: inherit; font-size: 15px; font-weight: 700; }
-.skh > .stls { border-top: 0; }
-.skh > .stls > li > .stl { padding-left: 64px; }
-@media (max-width: 520px) { .skh > .stls > li > .stl { padding-left: 24px; } }
 .sk .skform { display: grid; gap: 14px; max-width: 640px; margin: 4px 16px 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
 .sk .skf { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .sk .skf > span, .sk .skf > legend { font-size: 14px; font-weight: 650; padding: 0; }

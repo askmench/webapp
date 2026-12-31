@@ -1,20 +1,21 @@
-  /* Apps, the App Store (apps/6287.js): everything Mench can do, in one place. What connects a service to Mench and what shows something of it are apps: each is an entity, and stands here as a square, with its own picture and
-     name and how many skills it has. Who does a kind of work with them is an agent, an entity too, and stands on a line that says what it does, in the group it belongs to (apps/7694826.page.js). What can be done with them is a
-     skill, and a loop is a skill that Mench does again and again by itself: each is an intent, shown as intents are, by its title and what it says (apps/7704290.page.js).
+  /* Marketplace (apps/6287.js), which was called Apps: everything Mench can do, in one place, to use and to add to. An app shows something of Mench, a connector ties a service outside it, and an agent does a kind of work with them for
+     whoever asks: each is an entity, and stands here as a square, with its own picture and name and how many skills it has. Resting on one, or holding it, says what it is (page/glance.js). What can be done with them is a skill, and a
+     loop is a skill that Mench does again and again by itself: each is an intent, shown as intents are, by its title and what it says (apps/7704290.page.js).
 
-     The tabs are what there is (@AppsTabs): the connectors, the views, the agents, the skills and the loops. It opens on the first. Under them stands one line that narrows any of them. All of it holds from tab to tab, as long as it means something there:
+     The tabs are what there is (@AppsTabs): the apps, the connectors, the agents, the skills and the loops. It opens on the first. Under them stands one line: what narrows any of them, the search, and the button that adds one more of
+     what the tab holds. What narrows it holds from tab to tab, as long as it means something there:
        how it stands    every one; those in use; those that ask for their member; and, while there are any, those somebody or an AI model suggests, which wait for a yes (@AppStatuses)
-       its category     of a connector or an agent the group it is in, of a view its kind; of a skill or a loop that of the app it is for, or the space it belongs to. First stand the industries (@AppIndustries), such as hospitality:
-                        each holds categories and single apps of any kind, so it goes from tab to tab with its reader
+       its category     of a connector or an agent the group it is in, of an app its kind; of a skill or a loop that of the connector or the app it is for, or the space it belongs to. First stand the industries (@AppIndustries), such as
+                        hospitality: each holds categories and single ones of any kind, so it goes from tab to tab with its reader
        what is typed    in the names and the descriptions
      The first two stand in the address (?status=, ?category=).
 
-     A list begins with what its reader uses, and goes on by itself as it is scrolled. There are thousands of apps: they are read at once, in few words, and drawn some at a time. Of the skills there may be a hundred thousand: of
-     those of the apps only what is looked at is asked for. A square opens the view it is, or the page of its connector here (/apps/@Handle), which the small i of any square leads to: the same facts of each (@AppFacts), what there
-     is to do with it, its loops and its skills. */
+     A list begins with what its reader uses, and goes on by itself as it is scrolled. There are thousands of connectors: they are read at once, in few words, and drawn some at a time. Of the skills there may be a hundred thousand: of
+     those of the connectors only what is looked at is asked for. A square opens the app it is, or the page of its connector or its agent here (/marketplace/@Handle), which the small i of an app leads to: the same facts of each
+     (@AppFacts), what there is to do with it, its loops and its skills. In this code an app is a `view`, and all three of them are the apps of `stApps`. */
   const ST = { connector: 'pms', view: 'views', agent: 'customagents', skill: 'skills', loop: 'loops' }, stIntents = part => part === 'skills' || part === 'loops';      // each thing something can do, by the tab of those that do it; and the tabs that list intents
   const stLinks = x => x.does.includes('connector'), stKey = x => x.tag ? '#' + x.tag : '@' + x.handle, stOn = x => appOn('apps', '@' + x.handle), stName = x => x.name || stKey(x);
-  const stOne = d => (d === 'connector' ? Tx('SayConnector', "{Connector}") : d === 'view' ? Tx('SayView', "{View}") : d === 'agent' ? Tx('SayAgent', "{Agent}") : d === 'skill' ? Tx('SaySkill', "{Skill}") : Tx('SayLoop', "{Loop}"));      // what something that does this is called: what its tab is, said of one
+  const stOne = d => (d === 'connector' ? Tx('SayConnector', "{Connector}") : d === 'view' ? Tx('SayApp', "{App}") : d === 'agent' ? Tx('SayAgent', "{Agent}") : d === 'skill' ? Tx('SaySkill', "{Skill}") : Tx('SayLoop', "{Loop}"));      // what something that does this is called: what its tab is, said of one
   const stApps = { data: null, at: 0, who: 0 };              // the apps, as they were read last, when, and for whom
   const st = { part: '', status: '', group: '', q: '', open: new Set(), shown: 0, holds: false, wait: 0 };      // the tab, what narrows it, what stands open in it, and how many are drawn; holds: the page is opened from a tab of its own, so what narrows it stays
   const stFresh = s => !!s.data && s.who === (ME ? ME.id : 0), stBatch = 60;
@@ -56,44 +57,46 @@
     const all = stApps.data.groups, trades = all.filter(g => g.holds), held = new Set(trades.flatMap(g => g.holds)), by = { status: st.status, words: stWords() };
     const of = list => list.filter(g => stCount(part, { group: g.handle })).map(g => [g.handle, g.holds ? Tx('SayAllOf7qea', "All of {}", g.name) : g.name, stCount(part, { ...by, group: g.handle })]), its = kind => of(all.filter(g => !g.holds && (g.views ? 'views' : g.agents ? 'customagents' : 'pms') === kind && !held.has(g.handle)));
     return [...trades.map(t => ({ name: t.name, of: of([t, ...t.holds.map(h => all.find(g => g.handle === h)).filter(Boolean)]) })), ...(stIntents(part) ? [{ name: Tx('SayYourSpaces', "Your {spaces}"), of: of(skSpacesOf()) }] : []),
-      ...['pms', 'views', 'customagents'].filter(k => stIntents(part) || k === part).map(k => ({ name: menuSay('AppsTabs', k), of: its(k) }))];
+      ...['views', 'pms', 'customagents'].filter(k => stIntents(part) || k === part).map(k => ({ name: menuSay('AppsTabs', k), of: its(k) }))];
   }
   // How something may stand, beside every one, each with how many do. What is suggested is there while there is any, or while it is what is looked at
   function stPicks(part) {
     const stands = menuChoices('AppStatuses').filter(e => e.key !== 'all').map(e => [e.key, e.name, stCount(part, { ...stBy(), status: e.key })]).filter(([key, , k]) => key !== 'suggested' || k || st.status === key);
     return (!ME ? '' : stPick('status', Hx('SayHowItStands', "How it stands"), esc(menuSay('AppStatuses', 'all')), [{ of: stands }])) + stPick('group', Hx('SayCategory', "Category"), Hx('SayAllCategories', "All categories"), stGroups(part));
   }
-  const stSay = part => (part === 'views' ? Hx('SaySearchViews', "Search {views}") : part === 'customagents' ? Hx('SaySearchAgents', "Search {agents}") : part === 'skills' ? Hx('SaySearchSkills', "Search {skills}") : part === 'loops' ? Hx('SaySearchLoops', "Search {loops}") : Hx('SaySearchConnectors', "Search {connectors}"));
-  const stBar = part => '<div class="cnbar"><div class="cnpicks" id="stpicks">' + stPicks(part) + '</div><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + stSay(part) + '" aria-label="' + stSay(part) + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label></div>';
+  const stSay = part => (part === 'views' ? Hx('SaySearchApps', "Search {apps}") : part === 'customagents' ? Hx('SaySearchAgents', "Search {agents}") : part === 'skills' ? Hx('SaySearchSkills', "Search {skills}") : part === 'loops' ? Hx('SaySearchLoops', "Search {loops}") : Hx('SaySearchConnectors', "Search {connectors}"));
+  const stBar = part => '<div class="cnbar"><div class="cnpicks" id="stpicks">' + stPicks(part) + '</div><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + stSay(part) + '" aria-label="' + stSay(part) + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>' + stAdd(part) + '</div>';
+  // The button that adds one more of what the tab holds: a window for each kind of it
+  const stAdds = { views: () => given('MayMakeApps') && [Hx('SayAddAnApp', "Add {an app}"), () => late('naOpen')], customagents: () => [Hx('SayAddAnAgent', "Add {an agent}"), () => late('agMake')], skills: () => [Hx('SayAddASkill', "Add {a skill}"), () => skAdd()], loops: () => [Hx('SayAddALoop', "Add {a loop}"), () => late('loopAdd')] };
+  const stAdd = part => { const its = ME && stAdds[part] && stAdds[part](); return !its ? '' : '<button type="button" class="btn stadd" data-stadd="' + part + '" title="' + its[0] + '" aria-label="' + its[0] + '">' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button>'; };
 
   // How many of them the reader uses, under the line while nothing narrows it: the number leads to those it counts
   function stUse(part) {
     if (!ME || st.status || st.group || stWords().length || stIntents(part)) return ''; const k = stCount(part, { status: 'active' }), views = part === 'views', agents = part === 'customagents'; if (!k) return '';
-    return '<p class="hint pad stuse">' + Hx('SayYouUse1y4s', "You use {}.", '<a class="u" data-sttab href="' + esc(stUrl(part, { status: 'active' })) + '">' + (views ? (k === 1 ? Hx('Say1View7xk7', "1 {view}") : Hx('SayViews37mk', "{} {views}", n(k))) : agents ? (k === 1 ? Hx('Say1Agent1dfy', "1 {agent}") : Hx('SayAgents5t7c', "{} {agents}", n(k))) : k === 1 ? Hx('Say1Connector11f3', "1 {connector}") : Hx('SayConnectors1ral', "{} {connectors}", n(k))) + '</a>') + '</p>';
+    return '<p class="hint pad stuse">' + Hx('SayYouUse1y4s', "You use {}.", '<a class="u" data-sttab href="' + esc(stUrl(part, { status: 'active' })) + '">' + (views ? (k === 1 ? Hx('Say1App9n5v', "1 {app}") : Hx('SayApps14g9', "{} {apps}", n(k))) : agents ? (k === 1 ? Hx('Say1Agent1dfy', "1 {agent}") : Hx('SayAgents5t7c', "{} {agents}", n(k))) : k === 1 ? Hx('Say1Connector11f3', "1 {connector}") : Hx('SayConnectors1ral', "{} {connectors}", n(k))) + '</a>') + '</p>';
   }
 
   /* ---------- a list ---------- */
-  // A square: its picture, with how it stands in the corner, its name, and under it how many skills it has
+  // A square: its picture, with how it stands in the corner, its name, and under it how many skills it has. At its other corner a small sign leads to its page, or, of an agent, whose page the square opens, to a conversation with it
   const stPic = x => coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name });
   const stMark = x => { const at = (kind, inner, say) => '<span class="appbd ' + kind + '" title="' + say + '" aria-label="' + say + '">' + inner + '</span>';
     return x.bad ? at('no', '!', Hx('SayAConnectionToItNeedsYou', "{A connection} to it needs you")) : x.building ? at('', icon('clock'), Hx('SayBeingConnected', "Being connected")) : x.n ? at('yes', x.n > 1 ? n(x.n) : icon('check'), x.n > 1 ? Hx('SayConnections8lre', "{} {connections}", n(x.n)) : Hx('SayConnected', "Connected")) : ''; };
   const stMany = k => (k === 1 ? Hx('Say1Skill5q76', "1 {skill}") : Hx('SaySkills1hvu', "{} {skills}", n(k)));
   function stTile(x) {
+    const agent = !!ME && x.does.includes('agent'), side = agent ? [appOn('messages', '@' + x.handle), 'comment', Hx('SayMessage662d', "Message {}", esc(stName(x)))] : [stOn(x), 'circle-info', Hx('SayAbout6ryy', "About {}", esc(stName(x)))];
     const view = x.does.includes('view') && !(stLinks(x) && st.part === 'pms'), to = !view ? stOn(x) : x.href || (x.open ? '/@' + x.handle : ''), asks = view && x.open && (x.inputs || !x.href), k = stSkills(x);
     const flags = stApps.data && stApps.data.admin && view ? [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : ''].filter(Boolean).join(' · ') : '';
     const inside = '<span class="appic">' + stPic(x) + '</span>' + stMark(x) + '<b>' + esc(stName(x)) + '</b>' + (k ? '<small>' + stMany(k) + '</small>' : ''), more = (asks ? ' data-appgo="' + esc(x.handle) + '"' : '') + (flags ? ' title="' + esc(flags) + '"' : '');
     return '<div class="appx">' + (to ? '<a class="app" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</a>' : '<div class="app off" tabindex="0" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</div>')
-      + '<a class="appi' + (view ? ' on' : '') + '" href="' + esc(stOn(x)) + '" title="' + Hx('SayAbout6ryy', "About {}", esc(stName(x))) + '" aria-label="' + Hx('SayAbout6ryy', "About {}", esc(stName(x))) + '">' + icon('circle-info') + '</a></div>';
+      + '<a class="appi' + (view || agent ? ' on' : '') + '" href="' + esc(side[0]) + '" title="' + side[2] + '" aria-label="' + side[2] + '">' + icon(side[1]) + '</a></div>';
   }
-  /* An agent stands on a line: its picture, its name and what it does, which open its page, and beside them the way to write to it. They stand in their groups, the reader's own first, as Mench lists them; where something is typed, or one
-     group is chosen, in one list */
+  // A line, for what is said of something beside its name: on the page of an app, the agents that work with it. `x` with its picture, or none where `pic` is false; `says` what stands under its name, as HTML; `side` what stands beside it
   const stTalk = x => (ME ? '<a class="tdots" href="' + esc(appOn('messages', '@' + x.handle)) + '" aria-label="' + Hx('SayMessage662d', "Message {}", esc(stName(x))) + '" title="' + Hx('SayMessage662d', "Message {}", esc(stName(x))) + '">' + icon('comment') + '</a>' : '');
-  // (a line: `x` with its picture, or none where `pic` is false; `says` what stands under its name, as HTML; `side` what stands beside it)
   const stLine = (x, { to = stOn(x), says = '', side = '', pic = true } = {}) => '<li class="agx"><a class="agxa" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '">' + (pic ? '<span class="appic">' + stPic(x) + '</span>' : '') + '<span class="agxt"><b>' + esc(stName(x)) + '</b>' + (says ? '<small>' + says + '</small>' : '') + '</span></a>' + side + '</li>';
-  const stLines = lines => '<ul class="agxs">' + lines.join('') + '</ul>', stAgent = x => stLine(x, { says: esc(x.about || ''), side: stTalk(x) }), stAgents = list => stLines(list.map(stAgent));
-  function stAgentsIn(list) {
-    if (st.group || stWords().length || st.status) { const to = Math.max(stBatch, st.shown); return stAgents(list.slice(0, to)) + (list.length > to ? stMoreBtn(to) : ''); }
-    const all = stList('customagents'), sec = (g, title, line) => { const of = all.filter(x => (g ? x.group === g : !x.group)); return of.length ? stSec(title, n(of.length), stAgents(of), { line }) : ''; };
+  const stLines = lines => '<ul class="agxs">' + lines.join('') + '</ul>', stAgents = list => stLines(list.map(x => stLine(x, { says: esc(x.about || ''), side: stTalk(x) })));
+  // The agents stand in their groups, the reader's own first, as Mench lists them; where something is typed, or one group is chosen, in one list
+  function stCrews() {
+    const all = stList('customagents'), sec = (g, title, line) => { const of = all.filter(x => (g ? x.group === g : !x.group)); return of.length ? stSec(title, n(of.length), '<div class="shelf">' + of.map(stTile).join('') + '</div>', { line }) : ''; };
     return sec('', Hx('SayYourOwn', "Your own"), '') + stApps.data.groups.filter(g => g.agents).map(g => sec(g.handle, esc(g.name), esc(g.about || ''))).join('');
   }
   const stSec = (title, count, body, { line = '' } = {}) => '<section class="stsec"><h2 class="sec"><span>' + title + '</span><b>' + count + '</b></h2>' + (line ? '<p class="hint pad">' + line + '</p>' : '') + body + '</section>';
@@ -103,30 +106,30 @@
   // What stands under the line: what is suggested, the skills or the loops, or the apps
   function stBody() {
     const { part, status } = st; if (status === 'suggested') return skSuggested(part); if (stIntents(part)) return skBody(part);
-    const list = stSort(stList(part, stBy())); if (part === 'customagents') return stUse(part) + (list.length ? stAgentsIn(list) : stNone(part)); return stUse(part) + (list.length ? stSquares(list) : stNone(part)) + (list.length > Math.max(stBatch, st.shown) ? '' : stKeptBack(part));
+    const list = stSort(stList(part, stBy())); if (part === 'customagents' && list.length && !st.group && !st.status && !stWords().length) return stUse(part) + stCrews(); return stUse(part) + (list.length ? stSquares(list) : stNone(part)) + (list.length > Math.max(stBatch, st.shown) ? '' : stKeptBack(part));
   }
   // Nothing of it: what would be there, and where else what is typed is found
   function stNone(part) {
     const words = stWords(), others = partsOf('apps').filter(e => e.key !== part && partNums[e.key]);
-    if (words.length) return '<div class="appnone dim"><p>' + (part === 'skills' ? Hx('SayNoSkillHoldsThoseWords121o', "No {skill} holds those words.") : part === 'loops' ? Hx('SayNoLoopHoldsThoseWords0b1m', "No {loop} holds those words.") : part === 'customagents' ? Hx('SayNoAgentHoldsThoseWords72tf', "No {agent} holds those words.") : Hx('SayNoAppIsCalledThat381n', "No {app} is called that.")) + '</p><p class="stelse">'
+    if (words.length) return '<div class="appnone dim"><p>' + (part === 'skills' ? Hx('SayNoSkillHoldsThoseWords121o', "No {skill} holds those words.") : part === 'loops' ? Hx('SayNoLoopHoldsThoseWords0b1m', "No {loop} holds those words.") : part === 'customagents' ? Hx('SayNoAgentHoldsThoseWords72tf', "No {agent} holds those words.") : part === 'pms' ? Hx('SayNoConnectorIsCalledThat3b99', "No {connector} is called that.") : Hx('SayNoAppIsCalledThat381n', "No {app} is called that.")) + '</p><p class="stelse">'
       + (st.status || st.group ? '<button type="button" class="btn small line" data-stclear>' + Hx('SaySearchEverythingHere', "Search everything here") + '</button>' : '') + others.map(e => '<a class="btn small line" data-keep data-sttab href="' + esc(stUrl(e.key, stEach())) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</p></div>';
     if (st.status === 'attention') return empty(Tx('SayNothingNeedsYou', "Nothing needs you"), part === 'loops' ? Tx('SayEachLoopOfYoursDidItsWork9vbm', "Each {loop} of yours did its work.") : Tx('SayEachConnectionYouMadeWorks2lcf', "Each {connection} you made works."));
     if (st.status === 'active' && part === 'customagents') return empty(Tx('SayNothingInUseYet', "Nothing in use yet"), Tx('SayWriteToAnAgentAndItIsHere9p8c', "Write to {an agent}, and it is here."));
-    if (st.status === 'active') return empty(Tx('SayNothingInUseYet', "Nothing in use yet"), Tx('SayConnectAnAppOrOpenAViewAndItIsHere8wog', "Connect {an app}, or open {a view}, and it is here."));
-    return empty(Tx('SayNoAppsYet', "No {apps} yet"), Tx('SayAppsWillBeListedHereAsTheyOpen1pvy', "{Apps} will be listed here as they open."));
+    if (st.status === 'active') return empty(Tx('SayNothingInUseYet', "Nothing in use yet"), part === 'pms' ? Tx('SayConnectOneAndItIsHere5s88', "Connect one, and it is here.") : Tx('SayOpenAnAppAndItIsHere91fd', "Open {an app}, and it is here."));
+    return empty(part === 'pms' ? Tx('SayNoConnectorsYet', "No {connectors} yet") : part === 'customagents' ? Tx('SayNoAgentsYet', "No {agents} yet") : Tx('SayNoAppsYet', "No {apps} yet"), Tx('SayTheyStandHereAsTheyAreAdded155u', "They stand here as they are added."));
   }
   // For an administrator, after every view: those members are not shown, by where each stands (@AppStoreGroups), and how many are hidden
   function stKeptBack(part) {
     const r = stApps.data; if (!r.admin || part !== 'views' || st.status || st.group || stWords().length) return '';
     const hidden = r.all.filter(x => x.hidden).length, rest = r.all.filter(x => !x.hidden && x.does.includes('view') && x.status !== 'live');
     return menuChoices('AppStoreGroups').map(e => { const of = rest.filter(x => x.status === e.key); return !of.length ? '' : stSec(esc(e.name), n(of.length), '<div class="shelf">' + of.map(stTile).join('') + '</div>', { line: esc(e.about) }); }).join('')
-      + (hidden ? '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayViewsAreHiddenFromEverybodyBlockedFrom8hjk', "{} {views} are hidden from everybody, blocked from {}.", n(hidden), '<a class="u" href="/@' + esc(H('apps')) + '?tab=' + esc(H('Followers')) + '&type=' + r.blocks + '">@' + esc(H('apps')) + '</a>') + '</p>' : '');
+      + (hidden ? '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayAppsAreHiddenFromEverybodyBlockedFrom0u1w', "{} {apps} are hidden from everybody, blocked from {}.", n(hidden), '<a class="u" href="/@' + esc(H('apps')) + '?tab=' + esc(H('Followers')) + '&type=' + r.blocks + '">@' + esc(H('apps')) + '</a>') + '</p>' : '');
   }
   const stShort = () => (stApps.data.short || (skKnown.data && skKnown.data.short) || [...skGot.values()].some(g => g.failed) ? '<p class="hint pad">' + icon('circle-info') + ' ' + Hx('SaySomeOfThisCouldNotBeReadJustNow5rsg', "Some of this could not be read just now.") + ' <button type="button" class="u" data-stagain>' + Hx('SayReadAgain', "Read again") + '</button></p>' : '');
   // Something drawn anew where it stands: whoever is at what opens a part of it stays there
   function stPut(at, html) {
-    const on = at.contains(document.activeElement) ? document.activeElement.dataset : {}, k = ['skhold', 'skopen'].find(x => on[x]), key = k && on[k]; at.innerHTML = html;
-    const b = k && [...at.querySelectorAll('[data-' + k + ']')].find(x => x.dataset[k] === key); if (b) b.focus({ preventScroll: true });
+    const on = at.contains(document.activeElement) ? document.activeElement.dataset : {}, key = on.skopen; at.innerHTML = html;
+    const b = key && [...at.querySelectorAll('[data-skopen]')].find(x => x.dataset.skopen === key); if (b) b.focus({ preventScroll: true });
   }
   // The page as it stands, drawn again under its search: what is typed or chosen, or what there is, changed
   function stDraw() {
@@ -135,10 +138,10 @@
   }
   // More of the squares, after those that stand
   function stGoOn(btn) {
-    const at = Number(btn.dataset.stmore) || stBatch, list = stSort(stList(st.part, stBy())), box = document.querySelector('#stbody > .shelf, #stbody > .agxs'); st.shown = at + stBatch; if (!box) return stDraw();
-    box.insertAdjacentHTML('beforeend', list.slice(at, st.shown).map(st.part === 'customagents' ? stAgent : stTile).join('')); if (list.length > st.shown) btn.dataset.stmore = st.shown; else btn.closest('.stmore').remove();
+    const at = Number(btn.dataset.stmore) || stBatch, list = stSort(stList(st.part, stBy())), box = document.querySelector('#stbody > .shelf'); st.shown = at + stBatch; if (!box) return stDraw();
+    box.insertAdjacentHTML('beforeend', list.slice(at, st.shown).map(stTile).join('')); if (list.length > st.shown) btn.dataset.stmore = st.shown; else btn.closest('.stmore').remove();
   }
-  // Behind another page of Apps: what its tabs count, all there is of each, read where it is not here yet. Whoever goes on to them finds it here
+  // Behind another page of Marketplace: what its tabs count, all there is of each, read where it is not here yet. Whoever goes on to them finds it here
   const stBehind = () => { const say = () => { if (stFresh(stApps)) { stNums({}); menuPaint(); } }; say(); if (!stFresh(stApps)) stRead().then(say, () => {}); if (ME && !stFresh(skKnown)) skRead().then(say, () => {}); };
   const stAnew = async () => { const who = ME ? ME.id : 0; await Promise.all([stRead().catch(() => null), ME ? skRead().catch(() => null) : null]); if ((ME ? ME.id : 0) !== who || !$('stbody')) return; skGot.clear(); await skLook(); stDraw(); };      // read again, and drawn once all of it is here
 
@@ -161,8 +164,7 @@
     if (kept) Object.assign(st, kept, { open: new Set(kept.open) }); else { const said = stAsked(asks); Object.assign(st, { status: said.status || st.status, group: said.group || st.group }); if (said.part) part = said.part; }
     st.part = part; if (st.group && !stCount(part, { group: st.group })) st.group = ''; if (!ME) st.status = '';
     const to = stUrl(part, st); if (['tab', 'status', 'category', 'group', 'view'].some(k => asks.get(k)) || st.status || st.group) { for (const k of ['tab', 'status', 'category', 'group', 'view']) asks.delete(k); history.replaceState(history.state, '', to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : '')); }
-    const its = { extra: '', over: '', ready: () => {}, ...(stIntents(part) ? skOver(part) : part === 'views' ? { extra: given('MayMakeApps') ? '<button type="button" class="btn small" data-nanew>' + icon('plus') + ' ' + Hx('SayNewApp', "New {app}") + '</button>' : '' }
-      : part === 'customagents' ? { extra: ME ? '<button type="button" class="btn small" data-agmake>' + icon('plus') + ' ' + Hx('SayNewAgent', "New {agent}") + '</button>' : '' } : ME ? await late('cnOver', asks) : {}) }; stNums(); const tab = partsOf('apps').find(e => e.key === part);
+    const its = { extra: '', over: '', ready: () => {}, ...(part === 'skills' ? skOver() : part === 'pms' && ME ? await late('cnOver', asks) : {}) }; stNums(); const tab = partsOf('apps').find(e => e.key === part);
     document.title = (tab ? tab.name : W('apps')) + ' | ' + SITE.name;
     ready = () => {
       const b = $('appq'), d = $('dlg'); if (b) { b.value = st.q; if (!(d && d.open) && document.activeElement === document.body && matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); }      // (not on a phone, where its keyboard would cover the page)
@@ -211,10 +213,13 @@
   document.addEventListener('change', e => { const pick = e.target.closest && e.target.closest('[data-stpick]'); if (!pick) return; st[pick.dataset.stpick] = pick.value; st.shown = 0; pick.blur(); history.replaceState(history.state, '', stUrl(st.part, st)); stDraw(); skLook(); });
   document.addEventListener('keydown', e => {                // Enter opens the first that fits, Escape empties the box
     if (e.target.id !== 'appq') return;
-    if (e.key === 'Enter') { const first = st.q.trim() && document.querySelector('#stbody a.app, #stbody a.agxa, #stbody a.stla'); if (first) { e.preventDefault(); first.click(); } }
+    if (e.key === 'Enter') { const first = st.q.trim() && document.querySelector('#stbody a.app, #stbody a.stla'); if (first) { e.preventDefault(); first.click(); } }
     else if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = st.q = ''; st.shown = 0; stDraw(); }
   });
+  // what is known here of an app, a connector or an agent stands in the card that opens over it before Mench is asked for the rest (page/glance.js)
+  glKnow.push(key => { const x = key[0] === '@' && appShelf.get(key.slice(1)); return x ? { entity: x.handle, name: stName(x), cover: x.cover, bio: x.about, groups: [] } : null; });
   document.addEventListener('click', e => {
+    const add = e.target.closest('[data-stadd]'); if (add) { e.preventDefault(); return stAdds[add.dataset.stadd]()[1](); }
     const more = e.target.closest('[data-stmore]'), tab = e.target.closest('#main .apptabs a[data-keep], #stbody a[data-sttab]');
     if (more) { stGoOn(more); return; }
     if (e.target.closest('[data-stagain]')) { stAnew(); return; }
@@ -223,7 +228,7 @@
   }, true);
   document.addEventListener('click', e => { if (e.target.closest('#stbody a')) stKeep(); }, true);
   // a picture that does not load (a maker's icon is fetched from the maker's own address): its first letter stands in, as for an app with no picture; and in the head of a window, a sign
-  document.addEventListener('error', e => { const t = e.target, at = t && t.tagName === 'IMG' && t.classList.contains('cvi') ? t.closest('.app, .apxh, .skhl, .dlg h2') : null; if (!at) return; const b = at.querySelector('b, h1'); t.outerHTML = at.matches('h2') ? icon('link') : avatar({ cover: '', name: b ? b.textContent : '' }); }, true);
+  document.addEventListener('error', e => { const t = e.target, at = t && t.tagName === 'IMG' && t.classList.contains('cvi') ? t.closest('.app, .apxh, .dlg h2') : null; if (!at) return; const b = at.querySelector('b, h1'); t.outerHTML = at.matches('h2') ? icon('link') : avatar({ cover: '', name: b ? b.textContent : '' }); }, true);
   /* ---------- an app that works on an intent or an entity asks for it first ----------
      Mench says what each app takes (@AppInputs): an entity, an intent, both, or either. Opening such an app from its square
      opens this window: one search box for each thing it takes, and the app opens once each has been chosen. */
@@ -291,7 +296,7 @@
   /* ---------- The site kept as an app ----------
      The server says what the app is called and shows (apps/7763693.sharecard.js, /manifest.webmanifest). A browser that can install it
      says so by an event, kept here until somebody presses Install. An iPhone and an iPad say nothing and do it from their
-     Share menu, so there the line says how. It is one line at the top of the Apps page, and there is none where the site
+     Share menu, so there the line says how. It is one line at the top of Marketplace, and there is none where the site
      is open as an app already. */
   let installAsk = null;
   const installLine = () => asAnApp() ? '' : installAsk ? icon('mobile-screen') + '<span>' + Hx('SayKeepOnThisDeviceAsAnApp1wiv', "Keep {} on this device as an app.", esc(SITE.name)) + '</span><button type="button" class="btn" data-install>' + Hx('SayInstall', "Install") + '</button>'

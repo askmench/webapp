@@ -41,7 +41,7 @@ test('a menu that is changed already offers it as soon as the window opens, and 
 const row = (x, inIt = () => null) => { const h = new Function('x', 'inIt', 'itself', 'esc', 'art', 'info', 'marks', 'Hx', 'icon', cut('    const adds = ', '    const ofApp = ') + '\nreturn adds(x);')(x, inIt, y => String(y.key).split(' ')[0], String, () => '', () => '(i)', () => '', text, k => k);
   return { says: h.replace(/<button.*?<\/button>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), plus: /data-lmadd/.test(h), on: /aria-pressed="true"/.test(h), bare: (/data-abare="([^"]*)"/.exec(h) || [])[1] }; };
 test('an app with no view of its own is found as the entity or the intent it is, with no plus and why; everything else has one', () => {
-  assert.deepStrictEqual(row({ key: '@Guesty', name: 'Guesty', view: false }), { says: 'Guesty (i) No view of its own', plus: false, on: false, bare: '@Guesty' }); assert.deepStrictEqual(row({ key: '#AnswerAGuest', name: '#AnswerAGuest', view: false }).bare, '#AnswerAGuest');
+  assert.deepStrictEqual(row({ key: '@Guesty', name: 'Guesty', view: false }), { says: 'Guesty (i) No page of its own', plus: false, on: false, bare: '@Guesty' }); assert.deepStrictEqual(row({ key: '#AnswerAGuest', name: '#AnswerAGuest', view: false }).bare, '#AnswerAGuest');
   assert.deepStrictEqual(row({ key: '@Omar', name: 'Omar' }), { says: 'Omar (i)', plus: true, on: false, bare: undefined }); assert.strictEqual(row({ key: '@Omar', name: 'Omar' }, () => ({})).on, true, 'a check where it is in the menu');
 });
 console.log('left menu window: ' + passed + ' tests passed');

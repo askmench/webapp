@@ -1,6 +1,6 @@
   /* ---------- a new app ----------
      One window asks what an app is called (its handle and its picture come from the name, apps/6198.page.js), what each thing in it says, and who may open it; the server writes the entity and the intents it is made of (apps/7938657.js, make).
-     It is opened from Apps, among the views, by whoever may make apps (@MayMakeApps) */
+     It is opened by the button Add of Marketplace, among the apps, by whoever may make apps (@MayMakeApps) */
   const na = { rows: [], name: 0, most: 0 }, naField = (name = '') => ({ name, kind: 'text', optional: true, options: '' });
   const naRow = (f, i) => { const picks = f.kind === 'choice' || f.kind === 'several', once = na.rows.some(x => x !== f && x.kind === 'listing');
     return '<li class="narow" data-narow="' + i + '"><input class="field" data-na="name" maxlength="' + esc(na.name) + '" value="' + esc(f.name) + '" placeholder="' + esc(Tx('SayWhatItIsCalledSuchAsStage8d82', "What it is called, such as Stage")) + '" aria-label="' + esc(Tx('SayNameOfAField', "Name of a field")) + '" autocomplete="off"><select class="field" data-na="kind" aria-label="' + esc(Tx('SayWhatItHolds', "What it holds")) + '">' + menuChoices('AppAsks').filter(k => !(once && k.key === 'listing')).map(k => '<option value="' + esc(k.key) + '"' + (k.key === f.kind ? ' selected' : '') + '>' + esc(k.name) + '</option>').join('') + '</select>'
@@ -26,6 +26,6 @@
   };
   document.addEventListener('input', e => { const at = e.target.closest && e.target.closest('#narows [data-narow]'); if (at && ['name', 'options'].includes(e.target.dataset.na)) na.rows[Number(at.dataset.narow)][e.target.dataset.na] = e.target.value; });
   document.addEventListener('change', e => { const at = e.target.closest && e.target.closest('#narows [data-narow]'), f = at && na.rows[Number(at.dataset.narow)], what = f && e.target.dataset.na; if (what === 'needed') f.optional = !e.target.checked; else if (what === 'kind') { f.kind = e.target.value; naDraw(); } });
-  document.addEventListener('click', e => { if (!e.target.closest) return; if (e.target.closest('[data-nanew]')) { e.preventDefault(); return naOpen(); }
+  document.addEventListener('click', e => { if (!e.target.closest) return;
     if (e.target.closest('[data-namore]')) { na.rows.push(naField()); naDraw(); const all = document.querySelectorAll('#narows [data-na=name]'); return all[all.length - 1].focus(); }
     const out = e.target.closest('[data-naout]'); if (out) { na.rows.splice(Number(out.closest('[data-narow]').dataset.narow), 1); naDraw(); } });

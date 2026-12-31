@@ -64,7 +64,7 @@ const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces', 'Batch',
 const DEPTH = 3, WIDE = 60;                                  // how far under a menu Mench is read, and how many entries of one list at the most
 
 /* The apps with tabs, each with its row: a menu whose choices are apps, or parts of the app itself. What stands in one on Mench decides what is a tab of what (apps/6287.js, page/start.js);
-   where an app stands in two rows, the first named here is where its own address leads. The tabs of Apps are parts of one page, which counts them itself, so nothing else is placed there (WHOLE) */
+   where an app stands in two rows, the first named here is where its own address leads. The tabs of Marketplace are parts of one page, which counts them itself, so nothing else is placed there (WHOLE) */
 const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', tasks: 'TasksTabs', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', genieai: 'GenieAITabs', apps: 'AppsTabs' }, WHOLE = ['apps'];
 const TAKES = new Set(Object.entries(ROWS).filter(([app]) => !WHOLE.includes(app)).map(([, menu]) => low(menu))), TABBED = new Set(Object.values(ROWS).map(low));
 

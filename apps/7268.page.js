@@ -1,4 +1,4 @@
-  // Duplicate Entities: the entities that share a name, hidden from the App Store
+  // Duplicate Entities: the entities that share a name, hidden from Marketplace
   views.entitydupes = async () => {
     const app = 'SourceDuplicates', about = ofItself('SourceDuplicates');
     document.title = W(app) + ' | ' + SITE.name;

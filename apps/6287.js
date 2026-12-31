@@ -1,14 +1,14 @@
-// App 6287 on mench.com: Apps, the App Store (@apps), with the skills and the loops (apps/7704290.js, apps/3904406.run.js).
+// App 6287 on mench.com: Marketplace (@Marketplace, born @apps), with the skills and the loops (apps/7704290.js, apps/3904406.run.js).
 /* What Mench can do is said by one link (`does`), and one thing may do several:
 
      connector   it connects a service outside Mench: an entity Mench lists in one of the groups under @ConnectorGroups, which are its categories (apps/3900164.js). The AI agents, which answer and act for their member, are
                  one of those (apps/3467947.js)
-     view        it shows something of Mench: an entity Mench lists under @apps, that this code draws, with what it says of itself there and how it stands
+     view        an app: it shows something of Mench: an entity Mench lists under @apps, that this code draws, with what it says of itself there and how it stands
      skill       it is something Mench knows how to do: an intent that references @Skill (apps/7704290.js)
      loop        a kind of skill, which does its work again and again, by itself: an intent that references @Loops (apps/3904406.run.js)
      agent       it does a kind of work for whoever asks it, with the connectors, the views and the skills its own intents name: an entity in one of the groups under @AgentGroups, or one a member made for themselves (apps/7694826.js)
 
-   A connector, a view and an agent are apps. An app is an entity (`handle`), which has a picture, a name and a page here that says the same facts of each: `store` lists them for one reader, with how many skills each has
+   In this code a connector, a view and an agent are all called apps; a reader is told that a view is one. An app is an entity (`handle`), which has a picture, a name and a page here that says the same facts of each: `store` lists them for one reader, with how many skills each has
    (`skills`) and which category it stands in (`group`), and `one` says all there is to say of one. A skill and a loop are intents (`tag`): shown as intents are, by their title and what they say, with those they lead to, each
    opening on its own page, where it is read and changed. `known` lists those of the reader's spaces and those Mench works by, and `skillsOf` some of the skills of the apps, of which there may be a hundred thousand.
    What Mench is, in full: https://mench.com/about */
@@ -36,8 +36,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     // every view is an app: an intent's page and an entity's page open on what they are given, and the windows that write an intent or an
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
-  /* The apps that are tabs of another, under the apps they stand in: whatever stands in the row of tabs of an app on Mench (ROWS, apps/7748583.js). The first of them stands for a tab in the App Store and in every menu, and the
-     address a tab had by itself leads to it (what a tab of Apps is opened on is no tab: a connector's page in Apps, or the intent's own). One under @TabsThatStandAlone (Calendar) is an app of its own here all the same.
+  /* The apps that are tabs of another, under the apps they stand in: whatever stands in the row of tabs of an app on Mench (ROWS, apps/7748583.js). The first of them stands for a tab in Marketplace and in every menu, and the
+     address a tab had by itself leads to it (what a tab of Marketplace is opened on is no tab: a connector's page there, or the intent's own). One under @TabsThatStandAlone (Calendar) is an app of its own here all the same.
      `stand` is what Mench said of them last (lookApps); before it was asked, the rows as this code names their choices */
   const sayings = () => (said ? said.now() : new Map());
   const tabOf = (app, k) => { const key = (KEYS[ROWS[app].toLowerCase()] || {})[k], b = !key || SCREENS.has(k) ? k : key.toLowerCase(); return (WHOLE.includes(app) && !key) || ROWS[b] ? '' : b; };      // the app a choice of a row opens, by the handle it was born with: '' for the app of the row itself
@@ -84,7 +84,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       const k = String(r.handle).toLowerCase(); if (!out[k]) out[k] = opens.get(Number(r.app)); }
     return out;
   }
-  /* What this code draws, by the handle an app was born with. `page`: a page at the app's own handle, in the App Store and in any menu, or
+  /* What this code draws, by the handle an app was born with. `page`: a page at the app's own handle, in Marketplace and in any menu, or
      a tab of the app in whose row of tabs it stands. `inside`: a window, or a page of the intent or the entity it is opened
      on, and the home page. What an app is, its description on Mench says */
   const DRAWN = {
@@ -125,7 +125,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');
   // whether this code draws a page for an app, by the handle it was born with; `alone`: one of its own, which a menu can lead to, and no tab of another app
   const hasPage = (b, alone) => (howOf(b) === 'page' || (!alone && howOf(b) === 'tab')) && isOpen(b);
-  // Every app Mench lists under @apps that is no connector, each with where it stands here: what Apps and the left menus choose from
+  // Every app Mench lists under @apps that is no connector, each with where it stands here: what Marketplace and the left menus choose from
   async function views() {
     // an app and the lists it is under are known by the handles they were born with, so a renamed app keeps its page and its place
     const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
@@ -140,7 +140,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
     // Apps and connectors are apart. An app that needs a connection to something outside Mench is a connector, and is in
-    // Connectors alone, not in the App Store: an AI app that speaks to an outside service (ChatGPT, Claude, Gemini AI, Grok:
+    // Connectors alone, not among the apps: an AI app that speaks to an outside service (ChatGPT, Claude, Gemini AI, Grok:
     // Connectors lists them under AI Models), and any app placed in one of Connectors' groups. What works on Mench itself
     // (stats, sheets, messages, All AI Agents, which asks the member's own connections) stays an app. Its page and its place
     // on Mench are as they were.
@@ -173,7 +173,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   /* ---------- everything Mench can do ---------- */
   const DOES = ['connector', 'view', 'agent', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
   const opensHere = a => a.status !== 'live' || !!(a.href || a.open);      // a tab of another app is no app beside it
-  const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what Apps lists for everyone: one that is hidden or not live yet is told an administrator alone
+  const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what Marketplace lists for everyone: one that is hidden or not live yet is told an administrator alone
   const inPlace = a => !a.waits && (!a.does.includes('loop') || (a.ok && !a.paused));      // a skill in force, and a loop that runs at its times
   const under = async of => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, type: pub.INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l')) : []), underBorn = async h => under([Number(await born.idOf(q, h)) || 0].filter(Boolean));
   // The categories of the views, as the kinds the Left Menu window lists the apps by (@AppKinds): { list: [{ handle, name }], of: Map(a view → the handle of its kind) }
@@ -208,9 +208,9 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     return { ok: true, admin: own.admin, blocks: own.admin ? BLOCK : undefined, connects: !!(services && services.may), short: short.size ? [...short] : undefined, groups: [...trades, ...((services && services.groups) || []), ...kinds.list, ...agents.groups.map(g => ({ handle: g.handle, name: g.name, about: few(g.about, 160), agents: true }))], skills: skills ? skills.n : 0,
       apps: all.map(({ id, ...a }) => ({ ...a, about: few$(a), skills: (skills && skills.counts.get(Number(id))) || undefined })) };
   }
-  /** GET /api/skills?app=@Handle, ?q=words, ?category=Handle, ?from=50: some of the skills of the apps, those of one app, of one category or of one industry, or whichever hold the words: { rows, more, n } */
+  /** GET /api/skills?app=@Handle,@Other, ?q=words, ?category=Handle, ?from=50: some of the skills of the apps, those of one app or of several, of one category or of one industry, or whichever hold the words: { rows, more, n } */
   async function skillsOf(site, me, { app = '', category = '', words = '', from = 0 }) {
-    const bare = v => low(String(v || '').trim().replace(/^@/, '')), at = bare(app), group = bare(category), { all, trades } = at || group ? await everyApp(site, me) : { all: [], trades: [] }, of = at ? all.filter(a => low(a.handle) === at) : group ? all.filter(a => standsIn(a, group, trades)) : null;
+    const bare = v => low(String(v || '').trim().replace(/^@/, '')), at = new Set(String(app || '').split(',', 100).map(bare).filter(Boolean)), group = bare(category), { all, trades } = at.size || group ? await everyApp(site, me) : { all: [], trades: [] }, of = at.size ? all.filter(a => at.has(low(a.handle))) : group ? all.filter(a => standsIn(a, group, trades)) : null;
     const r = await parts.some({ of: of && of.map(a => Number(a.id)), words: String(words || '').slice(0, 200), from: Math.min(20000, Math.max(0, Math.floor(Number(from)) || 0)) });
     return { ok: true, n: r.n, cut: r.cut, more: r.more || undefined, rows: r.rows.map(x => ({ does: ['skill'], tag: x.tag, name: x.name, about: few(x.when || x.how, 200), apps: x.apps, effect: x.effect, edits: may(me, 'MayChangeIntents') || undefined })) };
   }
@@ -220,10 +220,10 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     const here = !me.viaKey ? me : null, { short, from } = reading(), [skills, loops] = await Promise.all([here ? from('skill', () => parts.skills(here)) : null, from('loop', () => parts.loops(me))]), k = skills || {};
     return { ok: true, short: short.size ? [...short] : undefined, loading: k.loading || undefined, spaces: k.spaces || [], listings: k.listings || [], tags: k.tags || [], kind: k.kind || undefined, intents: joined([(k.skills || []).map(asSkill(me)), (loops || []).map(asLoop(me))]) };
   }
-  /* What the left menu says beside Apps: how many a member uses, and how many of each kind. The connectors they are connected to, the AI models among them, whether each works or asks for them, the views they opened and the agents they
+  /* What the left menu says beside Marketplace: how many a member uses, and how many of each kind. The connectors they are connected to, the AI models among them, whether each works or asks for them, the views they opened and the agents they
      asked lately. The skills and the loops are what is done with those, and are no part of it */
   const count = async (site, me) => { const [linked, all, agents] = await Promise.all([parts.linked(me), apps(site, me), parts.agents(me).catch(() => null)]), views = all.apps.filter(a => a.used && listed(a) && opensHere(a)).map(a => a.id), asked = ((agents && agents.list) || []).filter(a => a.used).map(a => a.id);
-    return { n: new Set([...linked, ...views, ...asked]).size, made: Sx('SayConnectorsViewsAgents1lmk', "{connectors}: {}, {views}: {}, {agents}: {}", linked.size, views.length, asked.length) }; };
+    return { n: new Set([...linked, ...views, ...asked]).size, made: Sx('SayAppsConnectorsAgents1sly', "{apps}: {}, {connectors}: {}, {agents}: {}", views.length, linked.size, asked.length) }; };
   // ...and beside Skills: how many they have, those of their spaces, those Mench works by and those of the apps. A loop is counted beside Loops
   const knows = async (site, me) => { const [k, all] = await Promise.all([known(site, me), parts.counts()]); return k.intents.filter(a => inPlace(a) && !a.does.includes('loop')).length + all.n; };
   // What a view does, in full: the intent about it among those that say what each app does (#SeeWhatEachAppDoes, in its groups). One that names several apps is about the last, on the lines that wire it
