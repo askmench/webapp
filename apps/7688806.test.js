@@ -136,8 +136,7 @@ async function whole(url) {
     const [{ id: was }] = await q(`SELECT id FROM mench.interactions WHERE entity_in = $1 AND entity_out = $2 AND replaces IS NOT NULL ORDER BY id DESC LIMIT 1`, [anna, ana]);
     await add(ana, REMOVAL, { replaces: N(was) }); assert.strictEqual(await snap(), before); assert.deepStrictEqual([...await m.mergedInto([anna])], [[anna, ana]]);
     await q('SELECT mench.rebuild()'); assert.strictEqual(await snap(), before);
-    // two entities that share an email, one merged into the other as an app of the site asks for it (Duplicate Contacts,
-    // apps/7704966.js): the kept entity holds the email once; a member who holds the superpower is refused, by name
+    // two entities that share an email, one merged into the other as the code asks for it (tray.js, merged): the kept entity holds the email once; a member who holds the superpower is refused, by name
     const EMAIL = await entity('EmailAddress'), dee = await entity('dee'), dee2 = await add(ENTITY, ENTITY, { v: '@dee2\n\nDee\nthe same Dee' });
     await add(ENTITY, INCLUDE, { ui: EMAIL, uo: dee, v: 'Dee@Example.com' }); await add(dee2, INCLUDE, { ui: EMAIL, uo: dee2, v: ' dee@example.com ' });
     await add(bo, FOLLOW, { ui: dee, uo: bo });

@@ -9,7 +9,7 @@
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */
-const N = Number, WAITS_IN = ['genieai', 'contextserver', 'duplicatecontacts'];
+const N = Number, WAITS_IN = ['genieai', 'contextserver'];
 const mench = require('../interactions');
 const SHOWS = require('../numbers')({ failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000], most: 'LinesOfWorkAtOnce' });
 

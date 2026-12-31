@@ -7,10 +7,10 @@ let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
 t('an administrator may do them all, and anybody else what they were given, signed in themselves', () => {
-  const ana = { id: 7, admin: false, powers: ['maymergeentities'], opens: ['duplicatecontacts'] }, boss = { id: 1, admin: true };
+  const ana = { id: 7, admin: false, powers: ['maymergeentities'], opens: ['superpowers'] }, boss = { id: 1, admin: true };
   assert.deepStrictEqual([may(null, 'MayMergeEntities'), may({ id: 8, admin: false }, 'MayMergeEntities'), may(ana, 'MayMergeEntities'), may(ana, 'MayReadHistory'), may(boss, 'MayReadHistory')], [false, false, true, false, true]);
   for (const how of ['viaKey', 'viaLoop']) assert.strictEqual(may({ ...ana, [how]: true }, 'MayMergeEntities'), false, 'never through a key, an agent or a loop');
-  assert.deepStrictEqual([opens(ana, 'duplicatecontacts'), opens(ana, 'history'), opens(boss, 'history'), opens(null, 'history')], [true, false, true, false]);
+  assert.deepStrictEqual([opens(ana, 'superpowers'), opens(ana, 'history'), opens(boss, 'history'), opens(null, 'history')], [true, false, true, false]);
   assert.throws(() => needs({ id: 8 }, 'MayMergeEntities'), require('./publish').Refuse);
   needs(ana, 'MayMergeEntities');
 });

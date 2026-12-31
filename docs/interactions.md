@@ -224,7 +224,7 @@ From an entity's dropdown, for whoever may take the key action `@MayMergeEntitie
 - **Its files follow its id**: an app's files are named by its id, and merged it has the kept entity's. `node tools/appid.js <old id> <new id>` renames `apps/<old>.*` and writes the new number wherever the code, the lists and the intents name the old one; `--dry` says what it would do. Until it is pushed, the server says at each start: `[apps] the files apps/<old>.* are an app that was merged into entity <new>: run node tools/appid.js <old> <new>`.
 - **The write path** is `mench.project` in `db/schema.sql`.
 
-- **The entities that share an email or a phone number** are gone through in Duplicate Contacts (`/duplicatecontacts`, below), ten groups a page, each entity merged into the one kept as Merge does it.
+- **Two entities that share an email or a phone number** are named by a case of Test Cases, `@TestNobodyStandsTwice` (`overlaps` in `apps/7660794.js`). Each two are one person, and are merged; or they are two people, and the one blocks `@UniquePerEntity`: on its page, in the line over Followings, a Block of that entity.
 - **One of each**: after a merge, an email or phone number the kept entity now holds twice (written by different people, or typed differently) is kept once, the first written. Every merge does this.
 
 `GET /api/manage/merge?from=<handle>&into=<handle>` the plan; `POST /api/manage/merge/<handle> { into, keep: { name, handle, cover, bio }, confirmed: true }` the merge.

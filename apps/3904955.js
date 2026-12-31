@@ -179,6 +179,13 @@ const RUN = {
       : pass(Sx('SayPrivateValuesListsFieldsEmailsPhoneNumbersAn98a9', "{@PrivateValues} lists {} fields; emails, phone numbers and the old service secrets are kept the same way", p.fields));
   },
 
+  // whoever signs in by an email or a phone is one person: nobody else holds it (apps/7660794.js)
+  async TestNobodyStandsTwice(x) {
+    const { groups, apart } = await x.shared(), who = g => g.entities.slice(0, 4).map(u => '@' + u.handle).join(' = ') + (g.entities.length > 4 ? ' …' : '');
+    return groups.length ? fail(Sx('SayShareAnEmailAddressOrAPhoneNumberWithNobodyS3zme', "Share an email address or {a phone number} with nobody saying that they are different people: {}. Merge each into one, in the menu of its page, or block {@UniquePerEntity} as the one", list(groups.map(who), 6)))
+      : pass(Sx('SayNobodySharesAnEmailAddressOrAPhoneNumberWith58eb', "Nobody shares an email address or {a phone number} with somebody else, but for {} {entities} said to be different people", apart));
+  },
+
   async TestWordsHeld(x) {
     const w = x.words();
     return !w.want ? fail(Sx('SayTheTextsOfThePageHaveNotBeenReadYet', "The texts of the page have not been read yet")) : w.held < w.want ? fail(Sx('SayOfTheTextsThePageWritesAreNotEntitiesOnMench7shg', "{} of the {} texts the page writes are not {entities} on {Mench}: they are shown as the code has them, and cannot be changed there", (w.want - w.held), w.want)) : pass(Sx('SayOfTextsInLists8vvl', "{} of {} texts, in {} lists", w.held, w.want, w.lists));

@@ -56,7 +56,7 @@ function world(over = {}) {
       return page();
     },
     keys: async () => ({ root: Buffer.alloc(32, 1) }), limits: [43513], room: () => ({ total: 4, idle: 3, waiting: 0, most: 8 }),
-    bareKeys: async () => 0, keyKept: () => 'setting', privates: async () => ({ id: 3600001, fields: 41 }),
+    bareKeys: async () => 0, shared: async () => ({ groups: [], apart: 3 }), keyKept: () => 'setting', privates: async () => ({ id: 3600001, fields: 41 }),
     words: () => ({ want: 1087, held: 1087, lists: 47 }), icons: async () => ({ want: 57, missing: [] }), names: async () => ({ want: 240, missing: [], terms: 90, bare: [] }), types: async () => ({ want: 30, missing: [], loose: [] }),
     menuNumbers: async () => ({ counts: 53, unknown: [], silent: [] }), menu: async () => [{ says: {} }, { says: { profile: true } }, { says: { button: true } }, { says: { button: true, visitor: true } }],
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
@@ -135,6 +135,8 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ linksSay: async () => ({ asked: 95, held: 94, missing: ['GenieAnswerSent'] }) }, 'TestWhatLinksSay', /^1 of the 95 entities that links say something by are not on Mench: @GenieAnswerSent$/);
     for (const over of [copy(null, false), copy(null)]) { const r = await health(world(over).x).run(); assert.ok(caseOf(r, 'TestInteractionsCopied').ok && caseOf(r, 'TestInteractionCaches').ok); }
     await fails({ bareKeys: async () => 3 }, 'TestNothingSealed', /^3 keys and tokens of connections are not locked$/);
+    const two = { entities: ['Ann', 'Ann2'].map(handle => ({ handle })), share: ['Phone'] }, many = { entities: ['A', 'B', 'C', 'D', 'E'].map(handle => ({ handle })), share: [] };
+    await fails({ shared: async () => ({ groups: [two, many], apart: 0 }) }, 'TestNobodyStandsTwice', /: @Ann = @Ann2, @A = @B = @C = @D …\. Merge each into one/);
     await fails({ bareKeys: async () => 1 }, 'TestNothingSealed', /^1 key or token of a connection is not locked$/);
     await fails({ keys: async () => null }, 'TestSiteKeyReady', /could not be read: the setting MENCH_SITE_KEY holds none/);
     await fails({ privates: async () => ({ id: 0, fields: 0 }) }, 'TestPrivateListed', /@PrivateValues is not on Mench yet/);

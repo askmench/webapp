@@ -44,7 +44,6 @@
     "CountDistillations": { "name": "Distillations on your list", "apps": "Distill" },
     "CountDocumentsKnown": { "name": "Documents you added", "apps": "KnowledgeSources" },
     "CountCustomAgents": { "name": "Agents you made", "apps": "CustomAgents" },
-    "CountDuplicates": { "name": "Groups of entities that share an email address or a phone number, still to look over", "apps": "DuplicateContacts" },
     "CountDomains": { "name": "Your own domains, live or on their way", "apps": "Domains" },
     "CountExpenses": { "name": "Your expenses, or everybody's where you run the space", "apps": "Expenses" },
     "CountPayoutsReconciled": { "name": "Past payouts that are reconciled", "apps": "Reconciliation" },

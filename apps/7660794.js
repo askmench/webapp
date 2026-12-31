@@ -11,16 +11,12 @@
 // that follows it later is unique from then on, and one that stops following it is not.
 //
 // A value is compared in one form: a phone number as sitekey.js writes it (604 555 0123, 1 604 555 0123 and
-// +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces aside. Values that overlap already are found for an administrator (overlaps) and gone through in Duplicate Contacts
-// (apps/7704966.js), where a group is merged only when he presses for it ("Before doing so, just give me a list of those
-// entities that overlap in this way, so I can approve their merger into their most prominent entity that has the most links").
+// +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces aside. Values that overlap already are found (overlaps) by a case of Test Cases, @TestNobodyStandsTwice, which
+// says whose they are. An administrator merges the two (apps/7688806.js), or says that they are different people.
 //
-// An entity set apart (Duplicate Contacts): one who shares an email or a phone number with somebody else and is a different
-// person, such as two guests booked through one office line. On Mench it is a Block of @UniquePerEntity by that entity,
-// written by the administrator who said so: exclusion by blocking, as everywhere on Mench. An entity set apart is left out
-// of the overlaps, so it is never offered for a merge again; take the block back and it is counted again.
+// An entity set apart: one who shares an email or a phone number with somebody else and is a different person, such as two guests booked through one office line. On Mench it is a Block of @UniquePerEntity by
+// that entity, written by an administrator on its page: exclusion by blocking, as everywhere on Mench. An entity set apart is left out of the overlaps; take the block back and it is counted again.
 const mench = require('../interactions'), sitekey = require('../sitekey');
-const together = require('../together');
 const Sx = require('../say');
 const { made } = require('../memory');
 
@@ -32,7 +28,7 @@ const PLAIN = { [EMAIL]: sitekey.email, [PHONE]: sitekey.phone }, KEY = v => `lo
 const keyOf = (field, value) => { const v = String(value ?? '').trim(); return ((PLAIN[N(field)] && PLAIN[N(field)](v)) || v).toLowerCase(); };
 const LIVE = l => `${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.value IS NOT NULL`;
 
-module.exports = ({ pool, q, born, log = () => {} }) => {
+module.exports = ({ q, born }) => {
   const idOf = async () => N(await born.idOf(q, 'UniquePerUser').catch(() => 0)) || 0;
 
   // the fields whose values are unique per entity: whoever follows @UniquePerEntity
@@ -63,22 +59,6 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     const id = await idOf();
     return new Set(!id ? [] : (await mench.links(q, { entity_type: BLOCK, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
   }
-  // Set these entities apart, as the administrator who said so: one Block of @UniquePerEntity by each that has none. How many were written.
-  async function setApart({ domain, creator }, entities) {
-    const id = await idOf(), ids = [...new Set((entities || []).map(N).filter(Number.isSafeInteger))];
-    if (!id || !ids.length) return 0;
-    let made = 0;
-    await together(pool, async run => {
-      for (const u of ids) {
-        if (u === id || !(await mench.entities(run, { id: u }, '1')).length) continue;
-        if ((await mench.links(run, { entity_type: BLOCK, entity_in: id, entity_out: u, alone: true }, '1', '', 1)).length) continue;
-        await mench.write(run, N(domain), N(creator), BLOCK, { entity_in: id, entity_out: u }); made++;
-      }
-    });
-    if (made) log('member ' + N(creator) + ' set ' + made + ' entities apart: each shares an email or a phone number with a different person');
-    return made;
-  }
-
   // The entities that share a value under a unique field today, in groups: entities joined through any shared value are one
   // group (one shares an email with a second, who shares a phone number with a third). In each, the one with the most
   // links comes first: the one the others would be merged into. No value is read out, only who and how many. An entity set
@@ -110,7 +90,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     return { fields: [...named.values()], groups };
   }
 
-  return { fields, clash, refuse, overlaps, apart, setApart, keyOf };
+  return { fields, clash, refuse, overlaps, apart, keyOf };
 };
 module.exports.keyOf = keyOf;
 module.exports.KEY = KEY;

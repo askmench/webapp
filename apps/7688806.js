@@ -145,19 +145,6 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
     for (const u of [a, b]) if (await lent(N(u.id))) return Sx('SayIsAMadeUpAccountThatALinkOpensSoItIsMergedWi7omd', "@{} is a made-up account that a link opens, so it is merged with nobody", u.handle);      // whoever has the link would be the other one (apps/27238.link.js)
     return await keeps(run, me, a, aCount) || await takes(me, b);
   }
-  // For each of these entities (rows with id and handle): how many links name it or were written by it (`links`), why it is
-  // never merged away (`away`) and why nothing is merged into it (`into`), each '' when it may be. What Duplicate Contacts
-  // (apps/7704966.js) says beside an entity before a merge is offered, by the rules the merge itself goes by.
-  async function standing(me, entities) {
-    await mayMerge(me);
-    const out = new Map();
-    for (const u of entities) {
-      const [{ n }] = await q(`SELECT count(*)::int AS n FROM (${LINKS}) x`, [N(u.id)]);
-      out.set(N(u.id), { links: N(n), away: await keeps(q, me, u, N(n)), into: await takes(me, u) });
-    }
-    return out;
-  }
-
   // What a merge of `from` into `into` would do: both entities, what moves, what is taken back, and why not if it may not be done
   async function preview(site, me, from, into) {
     await mayMerge(me);
@@ -239,13 +226,13 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
     return rows.length;
   }
 
-  // One merge asked by an app of the site that names both entities itself (Duplicate Contacts, apps/7704966.js): the same merge
+  // One merge the site is asked for by its code, which names both entities itself (`merged` in tray.js): the same merge
   // by the same rules, the kept entity keeping its own details and taking the other's where it has none.
   async function into(site, me, from, to) {
     await mayMerge(me);
     return one(site, me, from, to, {});
   }
 
-  return { preview, merge, standing, into, mergedInto: ids => mergedInto(q, ids), get MOST() { return MAY.moved; } };
+  return { preview, merge, into, mergedInto: ids => mergedInto(q, ids), get MOST() { return MAY.moved; } };
 };
 require('../numbers').live(module.exports, { plan, mergedInto, codeNames, SHAPE, get MOST() { return MAY.moved; } });

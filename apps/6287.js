@@ -90,7 +90,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const DRAWN = {
     page: 'join earn guestlist chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces customfields ' +
       'today goals businessmodel geniehome taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
-      'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
+      'context channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages atwork tasks calendar paypalinvoice agreements ' +
       'drive listingchannels licenses homefile listingstudio directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport hostreports geniebilling geniescorecard yourstay upsells pmsimporter skill loops',
     inside: 'post profile newidea newsource ideaeditor sourceeditor home media json doc up community tree slide treemap sheet forms presentation' };

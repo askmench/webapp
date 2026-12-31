@@ -8,7 +8,7 @@ const make = (more = {}) => require('./7887041')({ CARD: 'p.id', q: async (sql, 
   acts: { waiting: async () => new Map([[2, [{ n: 1, says: 'Text Mina', at: now - 5000, can: true }]]]) }, agreements: { waiting: async () => [{ intent: 5, at: now - 9000 }] }, underWay: () => [{ handle: 'GuestyCanada', at: now - 100 }],
   spaces: { now: async () => ({ byId: new Map([[7, { handle: 'Ops', name: 'Ops', asking: [40] }], [8, { handle: 'HR', name: 'HR', asking: [] }]]) }), stand: () => ({ runs: new Set([7, 8]) }) },
   loops: async () => [{ intent: 3, at: now - hour, state: 'found', said: '3 cleanings' }, { intent: 4, at: now - 90 * hour, state: 'trouble', said: 'not reached' }, { intent: 4, at: now - 90 * hour, state: 'found', said: 'long ago' }, { intent: 3, at: now, state: 'none', said: '' }],
-  counts: async () => ({ counts: { genieai: 3, contextserver: 0, duplicatecontacts: null }, means: { genieai: 'Answers that wait for you' } }), log: line => logged.push(line), ...more });
+  counts: async () => ({ counts: { genieai: 3, contextserver: 0 }, means: { genieai: 'Answers that wait for you' } }), log: line => logged.push(line), ...more });
 let logged = [];
 
 test('what waits, what is under way, what did not work and what is done', async () => {

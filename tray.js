@@ -45,6 +45,8 @@ const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
+    // whoever signs in by an email or a phone is one person (apps/3904955.js)
+    { handle: 'TestNobodyStandsTwice', name: 'Nobody Stands Twice', cover: 'far fa-people-arrows', under: [['TestPrivate', 20]], bio: 'Two {entities} that share an email address or {a phone number} are one person, since that is what somebody signs in by. The one is merged into the other: Merge is in the menu of each. Or they are two people who share a line, and then the one blocks {@UniquePerUser}, which says so.' },
     // how each connection is doing, from one server to the next (apps/3900164.doing.js)
     { handle: 'WhatAReadingCameTo', name: 'What a Reading Came To', cover: 'far fa-list-check', under: [['PMSImporter', 60]], bio: 'What {a connection} counted as it last read a kind of records whole. Each {entity} here leads to the {connections} it is said of, written by them: the number of the link is the kind, and it says how many.' },
     { handle: 'RecordsRead', name: 'Records Read', cover: 'far fa-book-open', under: [['WhatAReadingCameTo', 1], ['PrivateValues'], ['SaysOfTwo']], bio: 'How many records were read and compared with what {Mench} holds.' },
@@ -65,20 +67,22 @@ module.exports = {
     // the phone apps of a site, so that its links open them (apps/3901682.phone.js)
     { handle: 'AppOnIPhone', name: 'App on iPhone', cover: 'fab fa-apple', under: [['WebsiteSettings', 20], [ID.FORM_SETTINGS], [ID.DATA_TEXT]], bio: 'The app {a site} has at Apple: the ten letters of whoever publishes it, a dot, and its name there, as in ABCDE12345.com.example. With it a link to the {site} opens the app on every iPhone that has it.' },
     { handle: 'AppOnAndroid', name: 'App on Android', cover: 'fab fa-android', under: [['WebsiteSettings', 21], [ID.FORM_SETTINGS], [ID.DATA_TEXT]], bio: 'The app {a site} has at {Google}: its name there, and behind it the fingerprint each of its versions is signed with, as {Google} Play shows it. With it a link to the {site} opens the app on every Android phone that has it.' },
-    // what whoever an intent names as its admin does not make of it (apps/3897375.js, guardEdit)
-    { handle: 'OnlyItsWriterAdds', name: 'Only Its Writer Adds', cover: 'far fa-pen-slash', under: [['IntentsMenus', 6]], bio: 'What {an entity} listed here makes of {an intent} acts in the name of whoever wrote it, or by their word. Whoever {an intent} names as its admin with _@ changes its words, but only its writer and {an administrator} add one of these to it.' },
     // an answer of Genie AI's that no skill gave, and what it never does (apps/7704294.js, apps/7704294.rules.js)
     { handle: 'GenieAnsweredFromFacts', name: 'From the {Listing} and the Stay', cover: 'far fa-house-circle-check', under: [['WhatLinksSay', 17]], bio: 'No {skill} answers what {a guest} asked, and what is known of the {listing} and the stay does: {Genie} wrote the answer from that alone.' },
     { handle: 'GenieRules', name: 'Rules That Beat Every {Skill}', cover: 'far fa-shield-check', named: 'Skill', under: [['GenieAIMenus', 8]], bio: '{An intent} that references this, on a line of its own, is something {Genie} never does, whatever {a skill} or a fact says: its first line is the rule. What {a guest} asks that comes under one waits for a person. {An administrator}\'s hold everywhere, and one that is kept to {a space} holds there.' }
   ],
   /** @type {any[][]} */ links: [...law.links,
+    ['NotesMenus', 'OnlyItsWriterAdds', 6],
     ['SaysOfTwo', 'PMSProofs'],
     ['OnlyItsWriterAdds', 'Loops', 1], ['OnlyItsWriterAdds', 'Skill', 2], ['OnlyItsWriterAdds', 'Skills', 3], ['OnlyItsWriterAdds', 'AppPage', 4], ['OnlyItsWriterAdds', 'ConnectorSpeaksTo', 5]
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
     // no GIFs of GIPHY in the window New any more
-    ['NewNoteAdd', 'NewNoteGIF']],
+    ['NewNoteAdd', 'NewNoteGIF'],
+    // Duplicate Contacts has nothing left to show, and is no app any more. It stays the app that what was done in it was done through
+    ...['apps', 'AppsSetUp', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation', 'MayMergeEntities', 'CountDuplicates'].map(list => [list, 'DuplicateContacts']), ['NumbersOfHowMany', 'CountDuplicates'], ['Menus', 'DuplicateContactsMenus'],
+    ...['DuplicatesOnAPage', 'DuplicatesMergedAtOnce', 'DuplicatesLeftForLater'].map(number => ['IntentLimits', number])],
   /** @type {any[][]} */ moved: [],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
@@ -97,7 +101,9 @@ module.exports = {
     { intent: 'WriteToOnePersonOrAFew', was: 'A message is an intent limited to the people in its chat. Its photos and videos are kept locked, for them alone.', now: '{A message} is {an intent} limited to the people in its chat. To one person you share {a space} with, it is limited to whoever runs that {space} as well: the line over the box says so before you send it. Its photos and videos are kept locked, for whoever can read it.' },
     { intent: 'ShareAnIntentAnywhere', was: "A limited intent shows only the name of its site.", now: "A limited {intent} shows only the name of its site.\nEvery site that runs on this {Mench} shows it, and each tells search engines which address is its own: the one at the site it was written on." },
     { handle: 'GIPHY', was: 'A library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New window there, and what a member picks is shown in the intent. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.', now: 'A library of GIFs: moving pictures of a few seconds, each with an address of its own.' },
-    { handle: 3453361, was: 'to let them read and manage it, whatever its limits.', now: 'to let them read it, change its words and manage it, whatever its limits.' },
+    { handle: 'SeePrivateReply', was: 'to let them read and manage it, whatever its limits.', now: 'to let them read it, change its words and manage it, whatever its limits.' },
+    { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '@DuplicateContacts the contacts that share an email, a phone or a name\n', now: '' },
+    { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '#DuplicateContactsListDuplicateContacts\n#DuplicateContactsMergeContacts\n#DuplicateContactsKeepContactsApart\n\n', now: '' },
 ...law.changes,
     // a rename changes the one that is renamed and nothing else (apps/31912.refnames.js)
     { handle: 'NamedAfter', was: 'Whoever renames the one it comes from is shown each of them in the new words, and changes them together.', now: 'It says where a name comes from, and changes nothing: each of them is renamed by itself.' },
