@@ -55,10 +55,9 @@ const tables = s => s.replace(/\bactive_(entities|intents|links)/g, '$1'), befor
     await q(`SELECT mench.append(12274, $1, 4230, p_entity_in => $1, p_entity_out => $2, p_num => 4, p_replaces => $3)`, [cy, ann, tie]); await q(`SELECT mench.append(12274, $1, 44395, p_replaces => $2)`, [cy, note]);
     assert.deepStrictEqual((await q('SELECT cache, held = same AND lacks + extra + differ = 0 AS right FROM mench.compare()')).filter(r => !r.right), []); assert.deepStrictEqual((await q('SELECT num::int FROM mench.active_links WHERE entity_in = $1', [cy])), [{ num: 4 }]); assert.strictEqual((await q('SELECT 1 FROM mench.active_intents WHERE id = $1', [note])).length, 0);
     const again = await rename(pool); assert.ok(again && !again.tables.length && again.functions > 5); assert.strictEqual(await rename(pool), null);
-    // for a day, and no longer
-    const left = await older(pool, l => lines.push(l)); assert.ok(left > 86300000 && left <= 86400000, String(left)); assert.strictEqual((await q(`SELECT to_regclass('mench.links') AS is`))[0].is, 'mench.links');
-    const over = async () => { for (const t of ['entities', 'intents', 'links']) await q(`COMMENT ON VIEW mench.${t} IS '2026-01-01T00:00:00.000Z'`); }; await over(); if (both) { const more = await older(pool, l => lines.push(l)); assert.ok(more > 86300000, 'each for a day of its own'); await q(`COMMENT ON COLUMN mench.interactions.domain IS '2026-01-01T00:00:00.000Z'`); }
-    assert.strictEqual(await older(pool, l => lines.push(l)), null); assert.match(lines.at(-1), /taken away/); assert.strictEqual(await older(pool), null); assert.strictEqual((await q(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'append_turn'`))[0].n, 0);
+    // the server that starts next takes the older names away, and says what the four columns hold
+    assert.strictEqual((await q(`SELECT to_regclass('mench.links') AS is`))[0].is, 'mench.links'); lines.length = 0; await older(pool, l => lines.push(l)); assert.ok(lines.filter(l => /are taken away/.test(l)).length === (both ? 2 : 1)); assert.strictEqual((await q(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'append_turn'`))[0].n, 0);
+    if (both) { for (let i = 0; i < 100 && !lines.some(l => /^entity_app/.test(l)); i++) await new Promise(r => setTimeout(r, 50)); assert.deepStrictEqual(lines.slice(-4).map(l => l.replace(/^(\w+): (\d+) interactions, .*; no entity: ([^;]*).*/, '$1 $3')), ['entity_domain none', 'entity_creator none', 'entity_type none', 'entity_app 0 in ' + /no entity: 0 in (\d+)/.exec(lines.at(-1))[1]]); }
     for (const t of ['entities', 'intents', 'links']) assert.strictEqual((await q(`SELECT to_regclass($1) AS is`, ['mench.' + t]))[0].is, null);
 
     const is = await made(); await q('DROP SCHEMA mench CASCADE'); await q(text); await q(under(text, 'mh')); const should = await made();
@@ -73,6 +72,6 @@ const tables = s => s.replace(/\bactive_(entities|intents|links)/g, '$1'), befor
       on = true; all = Promise.all([write(4), write(5), write(1)]); all.catch(() => {}); await some(); assert.strictEqual(await older(pool, () => {}, { pause: 60 }), null); await some(); on = false; await all; assert.strictEqual((await q('SELECT count(*)::int AS n FROM mench.interactions'))[0].n, had + n);
       assert.deepStrictEqual((await q('SELECT cache FROM mench.compare() WHERE NOT (held = same AND lacks + extra + differ = 0)')), []); await assert.rejects(q('SELECT type FROM mench.interactions LIMIT 1'), { code: '42703' });
     }
-    console.log('rename: passed, on a scratch database too' + (both ? '' : ' (from PostgreSQL 18 on the older names of the columns answer for a day)'));
+    console.log('rename: passed, on a scratch database too' + (both ? '' : ' (from PostgreSQL 18 on the older names of the columns answer meanwhile)'));
   } finally { if (reader) reader.release(true); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -6,15 +6,15 @@
 // Only names change: no interaction is written, no row is moved or changed. A database that has the names of today is left alone. The forks beside it (the same tables with a
 // postfix) are renamed with it.
 //
-// The server before this one goes on answering until this one takes its place, and asks by the older names. So they answer for a day: a view stands under the older name of each
-// cache, and beside each of the four columns one that is worked out as it is read (from PostgreSQL 18 on; under an older one the server before is stopped first). Then they are
-// taken away: by this server, or by the one that starts next.
+// The server before this one goes on answering until this one takes its place, and asks by the older names. So they answer meanwhile: a view stands under the older name of each
+// cache, and beside each of the four columns one that is worked out as it is read (from PostgreSQL 18 on; under an older one the server before is stopped first). The next
+// server that starts takes them away.
 //
 // Nobody is refused an answer meanwhile. The tables are renamed one after the other, each with its view in one transaction, so that who asks finds all three at every moment;
 // and never two in one, because a question that reads both would wait for this and this for it. It waits for the questions under way on a table for less than a second at a
 // time, and lets everybody pass before it tries again: whoever asks waits as long, and the database, which ends one of two that wait for each other, never comes to do it.
 'use strict';
-const fs = require('fs'), together = require('../together'), { parts, under, SCHEMA } = require('./keep');
+const fs = require('fs'), together = require('../together'), { parts, under, SCHEMA } = require('./keep'), { ENTITY } = require('../ids');
 
 const OLD = ['entities', 'intents', 'links'], SHORT = ['domain', 'creator', 'type', 'app'], FORK = '(_[a-z][a-z0-9]{1,15})?', DAY = 86400000, NAMED = new RegExp('\\bmench\\.(' + OLD.join('|') + ')(?=' + FORK + '\\b)', 'g');
 /** what a function says, with the tables by their names of today @param {string} sql */
@@ -119,21 +119,24 @@ async function rename(pool, log = () => {}, { tries = 400, pause = 1000, day = D
   done.columns = await columns(pool, { tries, pause, day, hold }, log);
   return done;
 }
-/** The older names: taken away where their day is over @param {any} pool @param {(line: string) => void} [log] @param {{ tries?: number, pause?: number }} [o] @returns {Promise<number | null>} for how many ms the next of them still answers, or null where all are gone */
+// what the four columns hold: in how many interactions, how many different values, those that name nothing that is or was an entity, and of a site and an app every one there is
+const HOLD = `SELECT v.field, sum(v.n) AS n, count(*) AS different, array_agg(v.id || ' in ' || v.n ORDER BY v.n DESC, v.id) FILTER (WHERE u.id IS NULL AND b.id IS NULL) AS none, CASE WHEN v.k IN (1, 4) THEN array_agg(v.id || ' in ' || v.n ORDER BY v.n DESC, v.id) END AS all
+  FROM (${[['domain', 1], ['creator', 2], ['type', 3], ['app', 4]].map(([c, k]) => `SELECT ${k} AS k, 'entity_${c}' AS field, entity_${c} AS id, count(*) AS n FROM mench.interactions GROUP BY 3`).join(' UNION ALL ')}) v
+  LEFT JOIN mench.active_entities u ON u.id = v.id LEFT JOIN mench.interactions b ON b.id = v.id AND b.entity_type = ${ENTITY} GROUP BY v.k, v.field ORDER BY v.k`;
+/** The older names, taken away @param {any} pool @param {(line: string) => void} [log] @param {{ tries?: number, pause?: number }} [o] */
 async function older(pool, log = () => {}, { tries = 400, pause = 1000 } = {}) {
-  const views = (await pool.query(LIST('v'))).rows, short = (await pool.query(COLUMNS('v'))).rows, left = [], of = (/** @type {any[]} */ all) => Math.max(...all.map(v => Date.parse(v.until) || 0)) - Date.now();
-  if (views.length && of(views) > 0) left.push(of(views));
-  else if (views.length) {
+  const views = (await pool.query(LIST('v'))).rows, short = (await pool.query(COLUMNS('v'))).rows;
+  if (views.length) {
     await together(pool, async q => { await q(`SET LOCAL lock_timeout = '800ms'`); for (const v of views) await q('DROP VIEW IF EXISTS mench.' + id(v.name)); });
     log('the older names of the caches are taken away');
   }
-  if (short.length && of(short) > 0) left.push(of(short));
-  else if (short.length) {
+  if (short.length) {                                                 // (each only repeats, as it is read, the column that has the name of today: nothing is lost with it)
     const hold = await patience(pool);
     for (const { name: t, has } of short) await again(() => atOnce(pool, t, hold, [`ALTER TABLE mench.${id(t)} ` + has.map((/** @type {string} */ c) => 'DROP COLUMN IF EXISTS ' + c).join(', '), 'DROP FUNCTION IF EXISTS mench.append_turn']), { tries, pause },
       n => log('the interactions are being read, and the older names of their columns go after that (' + n + ')'));
     log('the older names of the columns of the interactions are taken away');
+    pool.query(HOLD).then((/** @type {any} */ r) => r.rows.forEach((/** @type {any} */ x) => log(`${x.field}: ${x.n} interactions, ${x.different} different; no entity: ${(x.none || []).slice(0, 20).join(', ') || 'none'}${x.all ? '; all: ' + x.all.join(', ') : ''}`))).catch((/** @type {any} */ e) => log('the four columns were not counted: ' + e.message));
   }
-  return left.length ? Math.min(...left) : null;
+  return null;
 }
 module.exports = { rename, older, today };

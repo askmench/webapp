@@ -2908,9 +2908,9 @@ async function start() {
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
   try {
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
-    // a database made under older names takes those of today before anything is asked of it (db/rename.js), and answers by the older ones too for a day
-    const names = require('./db/rename'), said = line => console.log('[start] ' + line), older = () => names.older(pool, said).then(left => { if (left) setTimeout(older, left + 1000).unref(); }).catch(failed('start', 'the older names stay until the next start: '));
-    await names.rename(pool, said); await older();
+    // a database made under older names takes those of today before anything is asked of it, and one that has them loses what still answered to the older ones (db/rename.js)
+    const names = require('./db/rename'), said = line => console.log('[start] ' + line);
+    if (!(await names.rename(pool, said))) await names.older(pool, said).catch(failed('start', 'the older names stay until the next start: '));
     state.mench = true;
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
     console.log('[start] Mench: latest interaction ' + last.id);
