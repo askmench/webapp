@@ -61,6 +61,8 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     // a version that lost what the code needs is not said: the newest that has it is, and the log and the health say so
     L.intents[1].body = 'T\n\nHi you\n@10'; at.q = L.q; const L2 = world(L.intents, [{ id: 3, value: '#TestAnswer\nT\n\nHi you' }, { id: 2, value: '#TestAnswer\nT\n\nHi {{who}} again\n@10' }]);
     await S.read({ ...L2, log: l => logs.push(l) }); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana again'); assert.ok(S.health().troubles.length === 1 && logs.some(l => /TestAnswer is read as it was/.test(l)));
+    // one that is declared after the start, such as an action of a connector that is opened later, is read at once
+    L.intents.push({ id: 102, hashtag: 'LateAction', creator: 1, body: 'T\n\nMail it.\nto: whom\n@10\n@11' }); S.actions([{ is: 'LateAction', takes: ['to'] }]); assert.ok(!say.has('LateAction')); await new Promise(r => setTimeout(r, 20)); assert.ok(say.has('LateAction'));
     const line = raw => ({ raw, structural: /^[@#]/.test(raw) });
     assert.match(S.refusal(100, { lines: ['T', '', 'Hi you', '@Skill'].map(line) }), /has to keep \{\{who\}\}/, 'and a change that would lose it is not taken where it is made'); assert.strictEqual(S.refusal(100, { lines: ['T', '', 'Hey {{who}}', '@Skill'].map(line) }), ''); assert.strictEqual(S.refusal(101, { lines: ['T', '', 'x'].map(line) }), '');
     born.idsOf = was;

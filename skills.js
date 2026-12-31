@@ -140,10 +140,12 @@ const linesOf = h => h.said || (h.said = sayings(h.words));
  * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], spared?: boolean, both?: boolean }>} specs
  */
 function reads(specs) {
+  const more = Object.keys(specs).some(k => !declared.has(k.toLowerCase()));
   for (const [key, s] of Object.entries(specs)) {
     const said = Object.entries(s.lists || {}).map(([k, v]) => ({ n: k.replace(/\?$/, ''), k, v })), lists = Object.fromEntries(said.map(x => [x.n, list(x.v)])), spare = new Set(said.filter(x => x.n !== x.k).map(x => x.n.split('.').pop() || '')), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
     declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], spared: !!s.spared, both: !!s.both });
   }
+  if (more && state.ask) late();      // declared after the first reading, as the actions of a connector that is described on Mench are: read at once, and not with the next turn
   return say;
 }
 /** What an AI model may do through an app (apps/5699954.js), each told by a skill of its own (`is`: the hashtag it was born with): what it does, then a line for each thing it
@@ -183,7 +185,7 @@ const WIRE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?![A-Za-z0-9])/;      // as Mench 
 // ...from its words as Mench keeps them. `named` puts the names back in the references inside a line
 const told = (body, named = /** @param {string} t */ t => t) => clean(named(saysOf(String(body || '').replace(/\r/g, '').split('\n'), l => WIRE.test(l))));
 const ids = new Map();                                       // a skill's id, by the hashtag it was born with: found once, it never changes
-const state = { at: 0, busy: null, timer: null, troubles: new Map(), all: new Set(), ask: null, of: [] };
+const state = { at: 0, busy: null, timer: null, late: null, troubles: new Map(), all: new Set(), ask: null, of: [] };
 
 /**
  * Reads every skill the code uses, in two questions: the intents, and the names of what they reference. The ids are found once.
@@ -233,6 +235,9 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
 }
 // One reading at a time: whoever asks while one is under way is handed that one
 const again = () => state.busy || (state.busy = Promise.resolve().then(() => state.ask()).finally(() => { state.busy = null; }));
+// ...and one that began before what is asked for was there is followed by another
+const anew = async () => { if (state.busy) await state.busy.catch(() => {}); await again(); };
+const late = () => { state.late = state.late || setImmediate(() => { state.late = null; anew().catch(() => {}); }); };
 /** Read now, then every five minutes in the background. @param {Parameters<typeof read>[0] & { every?: number }} at */
 async function start({ every = EVERY, ...at }) {
   state.ask = () => read(at);
@@ -243,7 +248,7 @@ async function start({ every = EVERY, ...at }) {
   return got;
 }
 /** An intent was changed on this site: where it is one of these skills, all are read again at once. @param {number} id */
-const changed = async id => { if (!state.ask || !state.all.has(N(id))) return; if (state.busy) await state.busy.catch(() => {}); await again(); };      // (a reading under way may have begun before the change: another one follows it)
+const changed = async id => { if (state.ask && state.all.has(N(id))) await anew(); };
 /** the hashtag a skill goes by today, by the one it was born with @param {string} key @returns {string} */
 const at = key => (held.get(String(key).toLowerCase()) || {}).hashtag || key;
 /** is this intent a skill of the core engine? @param {number} id */
