@@ -22,7 +22,7 @@
    A question on the law is asked of the agent the first intent names, in Messages: it and the answer are intents like any other, and what the agent looks up is given to it by `get` (apps/5699954.pages.js). Somebody with no AI
    model is shown the rules that fit their words. Genie AI is told the rules of the place a home stands in (`toldFor`), so that no answer to a guest breaks one. */
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const mench = require('../interactions'), { made } = require('../memory'), Mench = require('../engine/mench.js'), { MENTION } = require('../ids'), { above } = require('./5736774.facts'), { rank } = /** @type {any} */ (require('./7723776.context'));      // rank: which texts bear on a question, one rule for all of Mench
+const mench = require('../interactions'), { made } = require('../memory'), Mench = require('../engine/mench.js'), { MENTION, LOCATE_ENTITY } = require('../ids'), { above } = require('./5736774.facts'), { rank } = /** @type {any} */ (require('./7723776.context'));      // rank: which texts bear on a question, one rule for all of Mench
 const N = Number, low = v => String(v || '').trim().toLowerCase(), bare = v => low(v).replace(/^[@#]/, ''), flat = v => low(v).normalize('NFD').replace(/\p{M}/gu, '');
 const MOST = require('../numbers')({ fit: 'RulesThatFitAQuestion', told: 'RulesGenieIsToldOfAPlace' });
 // what a line says, by the handle its first entity was born with. Of `sure` there are several: how sure a rule is
@@ -115,8 +115,8 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
   const who = (h, id) => { const u = h.names.get(id); return u ? { h: u.handle, name: u.name } : null; };
   // the rules that hold in a place: its own, those of what stands above it, and those of its cities, or of the one that is asked for
   const over = (p, city = 0) => { const out = [...p.rules]; for (let a = p.above; a; a = a.above) out.push(...a.rules); return [...p.cities.filter(c => !city || c.place === city).flatMap(c => c.rules), ...out]; };
-  // where something lies that lies in all of these: the nearest place whose law is held, and the city in it whose own rules are, 0 where none are
-  const standing = (h, lies) => { const p = lies.map(id => h.places.get(id)).find(Boolean), c = p && p.cities.find(x => lies.includes(x.place)); return p ? { p, city: c ? c.place : 0 } : null; };
+  // where something lies that lies in all of these, the nearest first: the nearest place whose law is held, and the nearest city or county in it whose own rules are, 0 where none are
+  const standing = (h, lies) => { const p = lies.map(id => h.places.get(id)).find(Boolean), c = p && lies.map(id => p.cities.find(x => x.place === id)).find(Boolean); return p ? { p, city: c ? c.place : 0 } : null; };
   // the place a reference names, by its entity's handle or its app's. A city's says which one as well: { p, city } or null
   function byHandle(h, v) { const w = bare(v), is = id => !!id && low((h.names.get(id) || {}).handle) === w; if (w) for (const p of h.places.values()) { if (is(p.id) || is(p.app)) return { p, city: 0 }; const c = p.cities.find(x => is(x.place)); if (c) return { p, city: c.place }; } return null; }
   /** The place somebody means: by a handle, or by any way it is called @param {any} h @param {any} v */
@@ -160,7 +160,9 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
       A home lies in its city on Mench, that in its province and that in its country (apps/3900164.places.js), so the links say which law is meant. Empty where they lead to a place whose law is not held
       @param {number[]} homes the home, and the multi-unit it is a unit of: the first that lies somewhere says where */
   async function toldFor(homes) {
-    const h = await now(); let lies = []; for (const id of h.rules.length ? homes : []) if ((lies = await above(q, N(id))).length) break; const s = standing(h, lies); if (!s) return [];
+    const h = await now(); let lies = []; for (const id of h.rules.length ? homes : []) if ((lies = await above(q, N(id))).length) break;
+    // a town may lie in a county beside the state it lies in (Lahaina, in Maui County): the rules of that hold there too
+    const beside = lies.length ? (await mench.links(q, { entity_out: lies, entity_in: mench.SOME, entity_type: LOCATE_ENTITY, alone: true }, 'l.entity_in', 'l.id')).map(l => N(l.entity_in)) : [], s = standing(h, [...lies, ...beside]); if (!s) return [];
     const seen = new Set(), list = over(s.p, s.city || -1).filter(r => (h.questions.find(x => x.id === r.question) || {}).guests && !seen.has(r.question + ':' + r.answer) && seen.add(r.question + ':' + r.answer)); return list.slice(0, MOST.told).map(r => ({ ...ruleOf(r), says: r.title + (r.value && !r.title.includes(r.value) ? ' (' + r.value + ')' : '') + '. [' + r.where + (r.cite ? ', ' + r.cite : '') + ']' }));
   }
   const ruleOf = r => ({ tag: r.hashtag, name: r.title, at: r.where });
