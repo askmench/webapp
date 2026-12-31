@@ -2843,6 +2843,7 @@ async function serverStarts(limit = 12) {
   // (which code and which server stand in brackets, whatever words stand around them)
   return (await ownLoops.runs('JobServerStart', limit)).map(v => { const [, code = '', server = ''] = /\((\w{4,12}), (\w+)\)/.exec(v.said) || []; return { at: v.at, code, server }; });
 }
+const locking = require('./apps/12524.lock')({ q, pool, media, kinds: Object.values(FILE_KIND), limits: LIMITS, sealing: async () => { await keys(); return { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) }; }, base: async site => 'https://' + site.host + await pathOf('Media'), Refuse: pub.Refuse, Say: pub.Say, log: line => console.log(line) });      // the older photos that limited intents alone show
 const pictures = require('./apps/7937350')({ pool, q, media, site: HOME.id, base: async () => hostOf(HOME) + await pathOf('Media'), log: line => console.log(line) });
 const manyEntities = require('./apps/31912.many')({ q, pool, log: line => console.log(line), changed: () => { beat.at = 0; } });      // many entities, each with where it belongs and what is said of it, from a list
 const catalogue = require('./apps/3900164.catalogue')({ q, pool, home: () => HOME.id, asks: rights.asks, freeHandle, media, base: async () => hostOf(HOME) + await pathOf('Media'), log: line => console.log(line), changed: () => { beat.at = 0; } });      // many apps, and many skills of them, from a list
@@ -3352,6 +3353,7 @@ const DOORS = new Map(Object.entries({
   here: {
     keys: keysDo, connect: agentAnswered, pins: (site, me, body) => leftMenus.pin(site, me, body),      // an intent, an entity or an app, pinned in the member's own left menu or unpinned
     leftmenu: async (site, me, body) => { const at = await menuSite(site, body.site); return body.as ? leftMenus.seen(at, me, body) : leftMenus.save(at, me, body); },      // a left menu, saved or reset: a member's own, a space's or a site's; or, with `as`, what somebody would have with it
+    'media/lock': (site, me, body) => locking.lock(site, me, body.files),
     'intents/field': (site, me, body) => asApp('IdeaEditor', () => fields.change(site, me, body)),      // one line of an intent changed where it stands: a day, a number, a choice, a setting on or off (apps/4592.js)
     vault: (site, me, body) => vaultDo(site, me, body),
     spaces: async (site, me, body) => {                                    // a space made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the space a person works in (payroll)
@@ -3528,6 +3530,7 @@ const READS = new Map(Object.entries({
   member: {
     superpowers: async () => ({ ok: true, ...(await rights.list()), open: await openTo.list() }),      // who holds each superpower, who may take each key action (rights.js), and whom everything else is open to (apps/10957.js)
     'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
+    'media/open': async (site, me) => ({ ok: true, files: (await locking.which(me)).map(f => ({ of: f.of.map(u => u.handle), shows: f.shows })) }),      // the photos and videos limited intents alone show, that are kept open (apps/12524.lock.js)
     'intents/lacks': (site, me, arg) => told(fields.lacks(site, me, arg('of'))),      // the fields an intent does not have yet, for whoever may give it one (apps/4592.js)
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way).then(r => saidTasks.told(me, r, 'hashtag')); },
