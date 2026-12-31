@@ -8,6 +8,7 @@
      put    what the member kept, on Mench
      story  several articles that tell of the same, side by side (7722704.story.js)
      gather the ideas of a whole website under one intent, a branch for each of its sections
+     sites, site, keep   the websites they read page by page: which, how far, and what is new (7722704.sites.js)
      undo   all of that taken back, for as long as MinutesToTakeAPageBack says
      always whether their AI reads every page they snap (apps/5736774.keeps.js)
 
@@ -37,7 +38,7 @@ const skill = require('../skills').reads({ FindTheIdeasOfAPage: { needs: 'words'
 const { MENTION, INCLUDE, INTENT, REMOVAL } = require('../ids'), N = Number;
 const MOST = require('../numbers')({ names: 'NamesLookedUpOnAPage', name: 'CharactersInANameFound', is: 'CharactersAboutANameFound', by: 'CharactersInANameLookedUp', ideas: 'IdeasKeptOfAPage', idea: 'CharactersInAnIdeaOfAPage', found: 'IdeasFoundOnAPage', named: 'NamesFoundOnAPage',
   text: 'CharactersReadOfAPage', title: 'CharactersInTheTitleOfAKeptPage', about: 'CharactersInTheDescriptionOfAKeptPage', there: 'IdeasAnAIIsToldAreThere', own: 'IntentsComparedWithAnIdea', kept: 'IdeasShownOfAPage', hour: 'PagesReadByAIAnHour', undo: ['MinutesToTakeAPageBack', 60000],
-  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain' });      // what may be changed on Mench
+  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain', branch: 'IdeasUnderOnePartOfAWebsite' });      // what may be changed on Mench
 const READ = 300;                                              // how many intents of one entity a question looks through
 
 /* ---------- what needs no database ---------- */
@@ -82,8 +83,8 @@ const intentOf = ({ t, limits = [], kind = 0, about = [], who = 0, by = '', from
 
 /* q, pool, pub; webPages, things, spaces: apps/7722709.js, apps/7880057.js and spaces.js; bodies(rows, me): the words of intents as this member may read them; ai: { smallest, aside, say(model) };
    manage: { removeIntent, removeEntity }; may: { make(me), once(me) }, who makes an entity and how many an hour; fresh(me): is this account new; keeps: { of(me), keep(site, me, what, value) }; sign(text): what only this site can have written;
-   ids(...births): the entities born so; page(address, me): the page's entity, where this member may see it; opens(me): the choice their next intent starts with */
-module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, may, fresh = async () => false, keeps, ids, page, opens = async () => '', sign, moved = () => {}, log = () => {} }) => {
+   ids(...births): the entities born so; page(address, me): the page's entity, where this member may see it; opens(me): the choice their next intent starts with; goes(): what the extension goes by (7722704.set.js) */
+module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, may, fresh = async () => false, keeps, ids, page, opens = async () => '', goes = async () => ({}), sign, moved = () => {}, log = () => {} }) => {
   const { Say } = pub, pressed = often(() => MOST.hour), puts = often(() => MOST.put), putsNew = often(() => MOST.putNew);
   const face = u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', person: u.person || undefined });
   const titleOf = (words, names) => pub.named(String(words || '').split('\n').find(l => l.trim()) || '', names).trim();
@@ -217,24 +218,27 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     return { ok: true, ...out, who: open ? 'all' : space ? space.name : 'me', story: told && b.one ? await stories.tells(me, told).catch(e => { log('what tells of the same was not found: ' + String(e && e.message).slice(0, 160)); return null; }) : null, undo: await sealed(rec) };
   }
   /* ---------- gather: what a whole website says, under one intent ----------
-     { url, website, who, at: that intent, where there is one, parts: [{ name, at, ideas: [hashtags] }] }. Whoever follows its reader meets that one, and not hundreds: a feed leaves what an intent's
-     own writer leads on to with it. Read again, what is new is led to from where the rest is. Only intents of their own are taken */
+     { url, website, who, parts: [{ key: a section, name, ideas: [hashtags] }] }. Whoever follows its reader meets that one, and not hundreds: a feed leaves what an intent's own writer leads on to
+     with it. Read again, what is new is led to from where the rest is, which the reading of that website knows (7722704.sites.js), and a branch that is full is followed by one more. Only intents of their own are taken */
   async function gather(site, me, b) {
-    const { limits } = await readersOf(me, b.who), home = await page(rootOf(b.url), me), parts = list(b.parts).slice(0, 60).map(p => ({ name: oneLine(p.name, MOST.title), at: String(p.at || '').toLowerCase(), ideas: (Array.isArray(p.ideas) ? p.ideas : []).map(h => String(h || '').toLowerCase()).slice(0, 400) })), top = String(b.at || '').toLowerCase();
-    const all = [...new Set([top, ...parts.flatMap(p => [p.at, ...p.ideas])].filter(Boolean))], mine = new Map((all.length ? await mench.intents(q, { named: all, entity_creator: me.id, body: mench.SOME }, 'id, hashtag, body, version') : []).map(p => [String(p.hashtag).toLowerCase(), p])), idsOf = tags => tags.map(h => mine.get(h)).filter(Boolean).map(p => N(p.id));
-    const name = oneLine(b.website, MOST.name) || (home && home.name) || '', some = parts.map(p => ({ ...p, leads: idsOf(p.ideas) })).filter(p => p.leads.length); if (!some.length) throw new Say(Sx('SayKeepAnIdeaFirst', "Keep an idea first"));
-    const rec = { me: me.id, at: Date.now(), intents: [], entities: [], links: [], edits: [] }, made = {}, write = (run, text, edit) => pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text, ...(edit ? { edit } : {}) });
+    const who = await readersOf(me, b.who), { limits } = who, home = await page(rootOf(b.url), me), parts = list(b.parts).slice(0, 60).map(p => ({ key: String(p.key ?? '').slice(0, 200), name: oneLine(p.name, MOST.title), ideas: (Array.isArray(p.ideas) ? p.ideas : []).map(h => String(h || '').toLowerCase()).slice(0, 400) }));
+    const all = [...new Set(parts.flatMap(p => p.ideas).filter(Boolean))], mine = new Map((all.length ? await mench.intents(q, { named: all, entity_creator: me.id, body: mench.SOME }, 'id, hashtag') : []).map(p => [String(p.hashtag).toLowerCase(), N(p.id)]));
+    const name = oneLine(b.website, MOST.name) || (home && home.name) || '', some = parts.map(p => ({ ...p, leads: p.ideas.map(h => mine.get(h)).filter(Boolean) })).filter(p => p.leads.length); if (!some.length) throw new Say(Sx('SayKeepAnIdeaFirst', "Keep an idea first"));
+    const rec = { me: me.id, at: Date.now(), intents: [], entities: [], links: [], edits: [] }, write = (run, text, edit) => pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text, ...(edit ? { edit } : {}) });
     const out = await together(pool, async run => {
-      rec.intents = []; rec.edits = [];
-      // one that leads to these: the one there is, with what it does not lead to yet, or a new one
-      const lead = async (title, had, leads) => {
-        const p = mine.get(had), text = p && (await bodies([p], me)).get(String(p.id)); if (!text) { const r = await write(run, [inert(title), ...limits, ...(home ? ['@' + home.id] : []), ...leads.map(id => '#' + id)].join('\n')); if (limits.length && !r.limited) throw new Error('What a website says was not limited to its readers'); rec.intents.push(N(r.id)); return { id: N(r.id), hashtag: r.hashtag }; }
+      rec.intents = []; rec.edits = []; const there = await sites.said(run, me, b.url, who);
+      // one that leads to these: the one there is (`had`), with what it does not lead to yet, or a new one
+      const lead = async (title, had, leads, key) => {
+        const [p] = had ? await mench.intents(run, { id: had, entity_creator: me.id, body: mench.SOME }, 'id, hashtag, body, version') : [], text = p && (await bodies([p], me)).get(String(p.id));
+        if (!text) { const r = await write(run, [inert(title), ...limits, ...(home ? ['@' + home.id] : []), ...leads.map(id => '#' + id)].join('\n')); if (limits.length && !r.limited) throw new Error('What a website says was not limited to its readers'); rec.intents.push(N(r.id)); if (there.reading) await sites.says(run, site, me, there.reading, who, N(r.id), key); return { id: N(r.id), hashtag: r.hashtag }; }
         const more = leads.filter(id => !new RegExp('#' + id + '(?![0-9])').test(text)); if (more.length) { await write(run, [text.replace(/\s+$/, ''), ...more.map(id => '#' + id)].join('\n'), N(p.id)); rec.edits.push([N(p.id), N(p.version), await versionOf(run, p.id)]); } return { id: N(p.id), hashtag: p.hashtag };
       };
-      made.parts = []; const one = some.length === 1 && !some[0].at; if (!one) for (const p of some) made.parts.push({ name: p.name, ...(await lead(name ? name + ': ' + p.name : p.name, p.at, p.leads)) });
-      return lead(Sx('SayWhatSays356c', "What {} says", name || '-'), top, one ? some[0].leads : made.parts.map(p => p.id));
+      const branches = []; if (some.length > 1 || there.parts.some(p => p.key === some[0].key)) for (const p of some) {      // (one section alone needs no branch)
+        const own = there.parts.filter(x => x.key === p.key), last = own[own.length - 1], more = p.leads.filter(id => !own.some(x => x.leads.has(id))), full = !!last && last.leads.size + more.length > MOST.branch && more.length > 0, n = own.length + (full ? 1 : 0);
+        branches.push((await lead((name ? name + ': ' + p.name : p.name) + (n > 1 ? ' ' + n : ''), last && !full ? last.id : 0, more, p.key)).id); }
+      return lead(Sx('SayWhatSays356c', "What {} says", name || '-'), there.top, branches.length ? branches : some[0].leads, null);
     });
-    moved(); return { ok: true, at: out.hashtag, parts: made.parts.map(p => ({ name: p.name, at: p.hashtag })), undo: await sealed(rec) };
+    moved(); return { ok: true, at: out.hashtag, undo: await sealed(rec) };
   }
   const addressOf = raw => { try { const u = new URL(String(raw || '').trim()); if (!/^https?:$/.test(u.protocol)) return ''; u.hash = ''; u.username = ''; u.password = ''; return u.toString().replace(/@/g, '%40').replace(/#/g, '%23').slice(0, 1000); } catch (e) { return ''; } };
 
@@ -256,14 +260,15 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
   }
 
   const stories = require('./7722704.story')({ q, pool, pub, ids, bodies, readersOf, versionOf, sealed, moved });
+  const sites = require('./7722704.sites')({ q, pool, pub, ids, readersOf, told: me => spaces.told(me), set: goes, log });
 
   // Their own AI finds the ideas of every page they snap, or of none unless they press
   async function always(site, me, b) { await keeps.keep(site, me, 'snap', b.on === true); return { ok: true }; }
 
   async function act(site, me, body) {
-    const b = body && typeof body === 'object' ? body : {}, does = { look, near, read, put, gather, story: stories.make, undo, always }[b.do]; if (!does) throw new Say(Sx('SayUnknownAction', "Unknown action"));
+    const b = body && typeof body === 'object' ? body : {}, does = { look, near, read, put, gather, sites: sites.sites, site: sites.site, keep: sites.keep, story: stories.make, undo, always }[b.do]; if (!does) throw new Say(Sx('SayUnknownAction', "Unknown action"));
     return does(site, me, b);
   }
-  return { act, look, near, read, put, gather, undo, story: { mark: stories.mark, of: stories.of } };
+  return { act, look, near, read, put, gather, undo, sites, story: { mark: stories.mark, of: stories.of } };
 };
 Object.assign(module.exports, { MOST, wordsIn, weigh, alike, answerOf, intentOf });

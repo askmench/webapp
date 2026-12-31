@@ -58,7 +58,7 @@ test('Mench for Chrome keeps on a computer its keys, copies, and what is on its 
     never: 'a copy: where it is not to ask', each: 'a copy: whether it asks each time', noAsks: 'a copy: whether a website may ask', 'Object.fromEntries(Object.entries(now).map(([what, x]) => [HERE[what], x]))': 'the three before',
     neverSaid: 'on its way: what was said while the vault was locked', quiet: 'of this device: no password is to be kept here, said before there was a vault to say it in',
     pair: 'on its way: this browser is being connected', typed: 'on its way: a password just typed, until it is kept or refused', first: 'on its way: what waits for a yes', sure: 'of this device: a yes of the last two minutes', name: 'on its way: what a website or an agent asks for (asks, signing)',
-    websitesOf: 'of this device: whose the websites being read are', websites: 'on its way: the websites being read', "'news:' + k": 'on its way: how many of its pages are new', KEY: 'on its way: a website being read', KEPT: 'on its way: a page that was read', 'keptAt(w.u)': 'the same', AT: 'on its way: the page being read just now'
+    websitesOf: 'of this device: whose the websites being read are', readings: 'a copy: the websites they read, and how far', websites: 'of this device: the websites read here', KEY: 'a copy: one of them, with what Mench was not told yet', KEPT: 'on its way: a page that was read', 'keptAt(w.u)': 'the same', AT: 'on its way: the page being read just now'
   };
   const found = []; for (const f of EXTENSION) { const src = read(f), text = n => src.slice(n.start, n.end); let tree; try { tree = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module' }); } catch (e) { tree = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script' }); }
     (function walk(n) { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(walk);
@@ -95,7 +95,7 @@ test('no list of words is typed in the code, but the ones the code is made of', 
 
 test('a link says one thing: no two facts are packed into its value', () => {
   // what is locked or signed is one thing to everybody but whoever opens it
-  const MAY = { 'apps/27238.link.js': 'signed as a whole: an account that a link opens', 'apps/5840354.keep.js': 'locked: how a vault is opened', 'apps/7663199.erase.js': 'locked: a key of a vault; and the day somebody asks to be erased, with the spaces that are asked', 'apps/5707369.a2a.js': 'what another agent sent, as it is answered about it later' };
+  const MAY = { 'apps/27238.link.js': 'signed as a whole: an account that a link opens', 'apps/5840354.keep.js': 'locked: how a vault is opened', 'apps/7663199.erase.js': 'locked: a key of a vault', 'apps/5707369.a2a.js': 'what another agent sent, as it is answered about it later' };
   only(one(all(SERVER, /\bvalue: *(?:JSON\.stringify\(|\[[^\]]*,[^\]]*\](?:\.filter\([^)]*\))?\.join\()/g).map(x => x.f)), Object.keys(MAY), 'several facts in one link: write a link for each (https://mench.com/SayWhatALinkIsAboutByAnEntity)');
 });
 

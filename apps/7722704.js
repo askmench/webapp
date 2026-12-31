@@ -96,7 +96,7 @@ module.exports = function browserExt(d) {
   // where the privacy policy is read, once there is one: the intent born #PrivacyPolicy, by the name it has today
   const policy = async () => { try { const id = (await born.intentsOf(q, ['PrivacyPolicy'])).get('privacypolicy'), [p] = id ? await mench.intents(q, { id }, 'hashtag') : []; return p ? { policy: '/' + p.hashtag } : {}; } catch (e) { return {}; } };
   const Say = pub.Say;
-  const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
+  const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), goes: () => goes.of(q, 0), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
   const asks = require('./7722704.asks')({ Say, can, log: line => log('[browser] ' + line) });      // an AI model that asks to sign in
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const memo = new Map(), used = new Map(), begun = Date.now();      // used: when each browser last asked this server for something. It is written nowhere, since the privacy policy says it of keys alone
@@ -252,6 +252,6 @@ module.exports = function browserExt(d) {
     return { name: file, data: zips.get(key) };
   }
 
-  return { asks, handle, list, make, drop, owner, entities, page, search, about, download, version, story: snap ? snap.story : { mark: async () => 0, of: async () => null } };
+  return { asks, handle, list, make, drop, owner, entities, page, search, about, download, version, story: snap ? snap.story : { mark: async () => 0, of: async () => null }, websites: snap ? snap.sites : { look: async () => '' } };
 };
 Object.assign(module.exports, { letterOf, zip, crc32, extensionFiles, TOKEN });

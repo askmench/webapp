@@ -770,5 +770,7 @@
   "LargestListOfAWebsiteInMB": 20,
   "SectionsShownOfAWebsite": 12,
   "TimesABusyWebsiteIsAskedAgain": 3,
-  "IdeasUnderOnePartOfAWebsite": 400
+  "IdeasUnderOnePartOfAWebsite": 400,
+  "WebsitePagesNotedAnHour": 3000,
+  "WebsitesLookedAtInOneGo": 20
 }

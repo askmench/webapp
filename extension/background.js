@@ -16,7 +16,7 @@ import { codeOf } from './code.js';
 import * as vault from './vault.js';
 import { settle } from './spaces.js';
 import * as asks from './asks.js';
-import * as websites from './again.js';
+import * as websites from './websites.js';
 import { Tx, Nx, ready, says, css, color } from './words.js';
 
 // how long a typed password waits for Save, and how long Connect waits for its member's yes
@@ -36,9 +36,7 @@ async function latest(fresh = false) {
   return had ? had.version : '';
 }
 const updateOf = async fresh => { const v = await latest(fresh); return newer(v, VERSION) && !chrome.runtime.getManifest().update_url ? v : ''; };      // (one from the Chrome Web Store is brought up to date by Chrome: only such a one has an address for that)
-chrome.runtime.onStartup.addListener(() => { latest(true).catch(() => {}); websites.clock().catch(() => {}); });
-// a website its member wants looked at again after some days
-chrome.alarms.onAlarm.addListener(a => { if (a.name === 'websites') ready().then(websites.lookAgain).catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { latest(true).catch(() => {}); });
 
 // ---- the member's credentials ----
 // { connected, allowed, why, set: the vault has a lock, open, old: how many wait to be locked anew, rows: what a list needs of each }
@@ -228,7 +226,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'captured': return captured(msg, sender);
       case 'pending': return pendingFor(sender);
       case 'answer': return answer(msg, sender);
-      case 'weekly': { if (!fromExtension) return null; await websites.clock(); return { ok: true }; }
       case 'strong': return { password: strongPassword() };
       case 'server': return server();
       case 'hello': { const base = await server(); if (sender.origin !== base) return null; const a = await account(); latest(true).catch(() => {}); return { version: VERSION, store: !!chrome.runtime.getManifest().update_url, connected: !!a, handle: a && a.member ? a.member.handle : '' }; }

@@ -53,7 +53,7 @@ function unzip(buf) {
   });
   await test('the download is a zip of the extension in one folder, which says the site it came from', () => {
     const files = ext.extensionFiles(), names = files.map(f => f.name);
-    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'ask.js', 'open.js', 'mark.js', 'kept.js', 'pages.js', 'website.html', 'tick.js', 'again.js', 'shared.js', 'site.js', 'suffixes.js', 'seal.js', 'vault.js', 'share.js', 'spaces.js', 'asks.js', 'unlock.html', 'passwords.html', 'icons/icon128.png']) assert.ok(names.includes(f), f);
+    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'ask.js', 'open.js', 'mark.js', 'kept.js', 'pages.js', 'website.html', 'tick.js', 'websites.js', 'shared.js', 'site.js', 'suffixes.js', 'seal.js', 'vault.js', 'share.js', 'spaces.js', 'asks.js', 'unlock.html', 'passwords.html', 'icons/icon128.png']) assert.ok(names.includes(f), f);
     assert.ok(!names.some(n => /\.test\.js$|^\.|^package\.json$/.test(n)), 'no test, no hidden file, no package.json of Node');
     const z = ext.zip([...files, { name: 'defaults.json', data: Buffer.from('{"server":"https://atlascamp.org"}') }].map(f => ({ ...f, name: 'mench-for-chrome/' + f.name })));
     const back = unzip(z), m = back.find(f => f.name === 'mench-for-chrome/manifest.json');
@@ -63,7 +63,7 @@ function unzip(buf) {
   });
   await test('the extension asks only for what it uses, and runs no code it was not shipped with', () => {
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
-    assert.deepStrictEqual(m.permissions.sort(), ['alarms', 'contextMenus', 'favicon', 'idle', 'scripting', 'sidePanel', 'storage']);      // (none of them, beside every site, says anything more to whoever adds it)
+    assert.deepStrictEqual(m.permissions.sort(), ['contextMenus', 'favicon', 'idle', 'scripting', 'sidePanel', 'storage']);      // (none of them, beside every site, says anything more to whoever adds it)
     for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) {
       const src = fs.readFileSync(path.join(EXT, f), 'utf8');
       assert.ok(!/\beval\(|new Function\(|innerHTML\s*=\s*[^'"`]*\bresponse\b/.test(src), f);
@@ -234,6 +234,10 @@ function unzip(buf) {
     const walk = n => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(walk); if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property.name === 'set' && /^(chrome\.storage\.local|box)$/.test(src.slice(n.callee.object.start, n.callee.object.end))) names(n.arguments[0]); for (const k of Object.keys(n)) if (n[k] && typeof n[k] === 'object') walk(n[k]); };
     for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) { what = f; src = fs.readFileSync(path.join(EXT, f), 'utf8'); walk(parse(src, { ecmaVersion: 'latest', sourceType: 'module' })); }
     assert.deepStrictEqual([...by].filter(([, files]) => files.size > 1).map(([k, files]) => k + ': ' + [...files].join(', ')), []); assert.ok(by.get('sites').has('vault.js') && by.get('websites').has('website.js') && by.size > 10, [...by.keys()].join(' '));
+  });
+  await test('no file asks for a word, a number or a color of Mench while it is loaded: they are there once ready() is done', () => {
+    const { parse } = require('acorn'), early = []; for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) (function walk(n) { if (!n || typeof n.type !== 'string' || /Function/.test(n.type)) return; if (n.type === 'CallExpression' && /^([NLWITHM]x|color|canonical|inside|byWords)$/.test(n.callee.name)) early.push(f + ': ' + n.callee.name); for (const k in n) [].concat(n[k]).forEach(x => { if (x && typeof x === 'object') walk(x); }); })(parse(fs.readFileSync(path.join(EXT, f), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }));
+    assert.deepStrictEqual(early, []);
   });
   await test('an AI model asks to sign in: only by a key, and it is told what became of it and nothing more', async () => {
     let now = 1000000, said = []; const real = setTimeout, pub = require('../publish'), asks = require('./7722704.asks')({ Say: pub.Say, can: async id => id !== 9, log: l => said.push(l), now: () => now }), ada = { id: 1, viaKey: true, keyLink: '71', keyName: 'Claude\u202e\nfrom Mench' }, bob = { id: 2, viaKey: true, keyLink: '72', keyName: 'Claude' };

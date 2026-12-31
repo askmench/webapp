@@ -4,7 +4,7 @@
 // (the page in front, or what is selected on it, opened on Mench as an intent to keep in the member's context).
 import { esc, avatar, leads, strongPassword, openPanel } from './shared.js';
 import { siteOf, fit, matchesFor } from './site.js';
-import { waits } from './again.js';
+import { waits, asked } from './websites.js';
 import { Tx, Hx, ready } from './words.js';
 
 const $ = id => document.getElementById(id), main = $('main');
@@ -114,4 +114,5 @@ async function load(fresh = false) {
 }
 $('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: state ? state.server : 'https://mench.com' }); window.close(); };
 chrome.runtime.onMessage.addListener(msg => { if (msg && (msg.type === 'signedOut' || msg.type === 'shut')) load(); });
-ready().then(() => { $('home').title = Tx('SayOpenMench678a', "Open {Mench}"); $('home').querySelector('span').textContent = document.title = Tx('SayMench', "{Mench}"); main.innerHTML = '<p class="dim pad">' + Hx('SayOpening961o', "Opening…") + '</p>'; return load(true); });
+ready().then(() => { $('home').title = Tx('SayOpenMench678a', "Open {Mench}"); $('home').querySelector('span').textContent = document.title = Tx('SayMench', "{Mench}"); main.innerHTML = '<p class="dim pad">' + Hx('SayOpening961o', "Opening…") + '</p>'; return load(true); })
+  .then(async () => { if (state && state.connected && await asked() && !adding && !words) { sites = await waits(); draw(); } }).catch(() => {});      // (the websites as this browser knew them, and a moment later as Mench has them)
