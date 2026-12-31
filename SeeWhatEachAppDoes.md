@@ -379,7 +379,9 @@ An intent that references @Start is a form, and the tree it leads to is its ques
 
 Open an intent as a sheet, and everybody who went through it has a row. What they answered stands in the columns.
 
-- The columns are what the intent and its steps ask. Press the head of one to sort by it.
+- The columns are what the intent and its steps ask. The arrow in the head of one sorts by it, and changes it for everybody shown.
+- Press a cell to see all it holds in the field over the sheet. Drag the lower edge of that field, or press the arrow at its end, and it is as large as you want it.
+- Whoever may read private values and change intents corrects an answer in its cell, or ticks who stands under an entity. It is saved as you leave the cell, Undo takes it back, and the history of the question still has what was answered first.
 - The intent can say who is listed, such as only the people of one project.
 - Whoever wrote the intent reads its sheet, and so do administrators.
 
@@ -634,7 +636,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - A building with several units is one line, with its units under it.
 - Open a listing from wherever it is named, and its window shows everything that is kept about it.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
-- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system.
+- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
 
