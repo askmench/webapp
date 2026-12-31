@@ -12,5 +12,3 @@ What is left to do on Mench is one task, https://mench.com/WorkThroughWhatIsLeft
 6. What you find on the way and leave undone goes on the list the same day: a line `#WithAHashtagOfItsOwn` in the intent it belongs under starts it, for the same readers.
 
 #WorkFromTheOneListOfWhatIsLeft @Skills @MENCH @tasks
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.
