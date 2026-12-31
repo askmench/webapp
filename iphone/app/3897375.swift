@@ -4,19 +4,24 @@ import SwiftUI
 // MARK: the list
 struct Tasks: View {
     let w: World; @State private var which = "mine"
+    /// a line of the list: what stands over some tasks, or one of them
+    private enum Line: Identifiable { case head(String, Bool), row(Todo, Bool); var id: String { switch self { case .head(let t, _): "head " + t; case .row(let t, _): "row \(t.id)" } } }
+    private func lines(_ shown: [Todo], _ now: Moment) -> [Line] {
+        let late = shown.filter { w.late($0, now) }, rest = Dictionary(grouping: shown.filter { !w.late($0, now) }) { t in t.at.map { max($0.day, now.day) } ?? "" }, done = which == "mine" ? w.tasks.filter { $0.closed && $0.mine } : []
+        var out: [Line] = late.isEmpty ? [] : [.head(said("overdue"), true)] + late.map { .row($0, true) }
+        for day in rest.keys.sorted(by: { $0 == "" ? false : $1 == "" ? true : $0 < $1 }) { out.append(.head(day.isEmpty ? said("noday") : Say.day(day), false)); out += rest[day]!.map { .row($0, false) } }
+        if !done.isEmpty { out.append(.head(said("done"), false)); out += done.map { .row($0, false) } }; return out
+    }
     var body: some View {
         let now = Say.now, open = w.tasks.filter { !$0.closed }, others = open.filter { !$0.mine && !$0.free }
         let kinds: [(String, [Todo])] = [("mine", open.filter(\.mine)), ("free", open.filter(\.free)), ("all", others.isEmpty ? [] : open)].filter { $0.0 == "mine" || !$0.1.isEmpty }, shown = (kinds.first { $0.0 == which } ?? kinds[0]).1
-        let late = shown.filter { w.late($0, now) }, rest = Dictionary(grouping: shown.filter { !w.late($0, now) }) { t in t.at.map { max($0.day, now.day) } ?? "" }, done = w.tasks.filter { $0.closed && $0.mine }
-        ScrollView { LazyVStack(spacing: 0) {
+        List {
             if kinds.count > 1 { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(kinds, id: \.0) { k, of in
                 Button { which = k } label: { Text(said(k) + "  \(of.count)").font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(ink(which == k ? "bg" : "ink")).background { if which == k { Capsule().fill(ink("ink")) } else { Capsule().stroke(ink("line")) } } }.accessibilityIdentifier("which \(k)").accessibilityAddTraits(which == k ? .isSelected : [])
-            } }.padding(.horizontal, 16).padding(.vertical, 6) } }
-            if !late.isEmpty { Head(said("overdue"), red: true); ForEach(late) { TaskRow(w: w, t: $0, late: true) } }
-            ForEach(rest.keys.sorted { $0 == "" ? false : $1 == "" ? true : $0 < $1 }, id: \.self) { day in Head(day.isEmpty ? said("noday") : Say.day(day)); ForEach(rest[day]!) { TaskRow(w: w, t: $0, late: false) } }
-            if shown.isEmpty { Nothing(said("nothing")) }
-            if which == "mine" && !done.isEmpty { Head(said("done")); ForEach(done) { TaskRow(w: w, t: $0, late: false) } }
-        }.padding(.bottom, 24) }.refreshable { await Phone.shared.sync() }
+            } }.padding(.horizontal, 16).padding(.vertical, 6) }.bare() }
+            ForEach(lines(shown, now)) { l in Group { switch l { case .head(let t, let red): Head(t, red: red); case .row(let t, let late): TaskRow(w: w, t: t, late: late) } }.bare() }
+            if shown.isEmpty { Nothing(said("nothing")).bare() }
+        }.listStyle(.plain).environment(\.defaultMinListRowHeight, 1).scrollContentBackground(.hidden).refreshable { await Phone.shared.sync() }
     }
 }
 private struct TaskRow: View {
@@ -54,7 +59,8 @@ struct TaskPage: View {
         let can = w.may[id]?.contains("state") == true, steps = w.steps(id), about = w.words(p), late = w.late(t, Say.now), left = t.all - t.done
         VStack(spacing: 0) {
             Waits(w: w)
-            ScrollView { LazyVStack(alignment: .leading, spacing: 0) {
+            // (all of it is there at once, so that what somebody typed stays while they look elsewhere on it)
+            ScrollView { VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(t.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 8) { Standing(w: w, state: t.state, size: 18).accessibilityHidden(true); Text(w.name(t.state)).font(.body.weight(.semibold)) }
@@ -72,7 +78,7 @@ struct TaskPage: View {
                 Text(said("updates")).font(.title3.bold()).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 6)
                 ForEach(w.answers[id] ?? []) { SaidRow(w: w, p: $0) }
                 Write { text, photos in Phone.shared.did(Did(app: w.k("tasks"), type: w.k("intent"), value: text, links: [Link(0, w.k("reply"), intentOut: id)], photos: photos)) }.padding(.horizontal, 16).padding(.vertical, 8)
-            }.padding(.bottom, 24) }.scrollDismissesKeyboard(.interactively)
+            }.padding(.bottom, typing ? 72 : 24) }.scrollDismissesKeyboard(.interactively)
             if !typing { HStack(spacing: 10) {      // (while somebody types, the page is theirs)
                 if t.free { Button(said("takeit")) { give(back: false) }.buttonStyle(Big()).accessibilityIdentifier("take") }
                 else if can && t.closed { Button(said("reopen")) { stand("pending") }.buttonStyle(Big()) }

@@ -5,33 +5,35 @@ struct Messages: View {
     let w: World
     var body: some View {
         let all = w.talks.compactMap { t in w.messages(t).last.map { (t, $0) } }.sorted { $0.1.time > $1.1.time }
-        ScrollView { LazyVStack(spacing: 0) {
+        List {
             ForEach(all, id: \.0.id) { t, p in
                 let who = p.creator == w.held.me ? said("you") + ": " : t.project || t.with.count > 1 ? (w.name(p.creator).split(separator: " ").first.map(String.init) ?? "") + ": " : "", says = w.text(p).replacingOccurrences(of: "\n", with: " ")
                 Button { Way.shared.open(.chat(t.with)) } label: { HStack(spacing: 12) {
                     Cover(t.with.first.flatMap { w.entities[$0] }, 50, round: !t.project)
                     VStack(alignment: .leading, spacing: 2) { HStack { Text(w.called(t)).fontWeight(t.unread ? .bold : .semibold).lineLimit(1); Spacer(); Quiet(p.id < 0 ? said("unsent") : Say.ago(p.time)) }; Text(who + (says.isEmpty ? "📷" : says)).font(.subheadline).lineLimit(1).foregroundStyle(ink(t.unread ? "ink" : "muted")) }
                     if t.unread { Circle().fill(ink("blue")).frame(width: 11, height: 11).accessibilityLabel(said("unread")) }
-                }.padding(.horizontal, 16).padding(.vertical, 11).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("talk \(w.called(t))")
+                }.padding(.horizontal, 16).padding(.vertical, 11).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("talk \(w.called(t))").bare()
             }
-            if all.isEmpty { Nothing(said("nothing")) }
-        } }.refreshable { await Phone.shared.sync() }.toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Way.shared.open(.newChat) } label: { Icon("far fa-pen-to-square", 19) }.accessibilityLabel(said("newmessage")).accessibilityIdentifier("new") } }
+            if all.isEmpty { Nothing(said("nothing")).bare() }
+        }.listStyle(.plain).scrollContentBackground(.hidden).refreshable { await Phone.shared.sync() }.toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Way.shared.open(.newChat) } label: { Icon("far fa-pen-to-square", 19) }.accessibilityLabel(said("newmessage")).accessibilityIdentifier("new") } }
     }
 }
 
 struct ChatPage: View {
     let w: World, with: [Int]
     var body: some View {
-        let t = w.talks.first { Set($0.with) == Set(with) } ?? Talk(with: with, project: with.contains { w.of($0, "projects") }, ids: [], unread: false), all = w.messages(t)
+        let t = w.talks.first { Set($0.with) == Set(with) } ?? Talk(with: with, project: with.contains { w.of($0, "projects") }, ids: [], unread: false), all = Array(w.messages(t).suffix(300))
         VStack(spacing: 0) {
             Waits(w: w)
-            ScrollView { LazyVStack(spacing: 6) { ForEach(all) { p in let own = p.creator == w.held.me, says = w.text(p)
+            ScrollViewReader { to in ScrollView { VStack(spacing: 6) { ForEach(all) { p in let own = p.creator == w.held.me, says = w.text(p)
                 VStack(alignment: own ? .trailing : .leading, spacing: 3) {
                     if (t.project || t.with.count > 1) && !own { Quiet(w.name(p.creator)).padding(.leading, 6).padding(.top, 6) }
                     if !says.isEmpty { Text(Words.rich(says)).tint(own ? .white : ink("blue")).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(own ? .white : ink("ink")).background(ink(own ? "blue" : "soft"), in: RoundedRectangle(cornerRadius: 18)) }
                     Showing(w: w, p: p).fixedSize(horizontal: true, vertical: false); Quiet(p.id < 0 ? said("unsent") : Say.ago(p.time)).padding(.horizontal, 6)
                 }.frame(maxWidth: .infinity, alignment: own ? .trailing : .leading).padding(own ? .leading : .trailing, 48)
-            } }.padding(12) }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
+            }; Color.clear.frame(height: 1).id("end") }.padding(12) }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
+                // (what was said last is in front, also once it is new, and over the keyboard)
+                .onChange(of: all.last?.id) { withAnimation { to.scrollTo("end", anchor: .bottom) } }.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in withAnimation { to.scrollTo("end", anchor: .bottom) } } }
             // (who reads it is said before it is sent)
             VStack(spacing: 0) {
                 if with.count == 1 && !t.project { let runs = w.held.beside[with[0]].map(w.name) ?? ""; HStack(spacing: 8) { Icon("fas fa-lock", 12); Text(runs.isEmpty ? said("readby", w.name(with[0])) : said("readbyruns", w.name(with[0]), runs)).font(.footnote) }.foregroundStyle(ink("muted")).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8).accessibilityElement(children: .combine).accessibilityIdentifier("readers") }

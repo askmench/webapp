@@ -40,7 +40,7 @@ class WalkTest {
     private fun ask(path: String): Any? = (URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection).run { Json.read(inputStream.use { it.readBytes().decodeToString() }) }
     private fun on(tag: String) = rule.onNodeWithTag(tag)
     private fun wait(tag: String, ms: Long = 15000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms)
-    private fun find(list: String, tag: String) { on(list).performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
+    private fun find(tag: String) { on(tag).performScrollTo(); rule.waitForIdle() }
     private fun settled(what: String, ms: Long = 20000, ok: () -> Boolean) { try { rule.waitUntil(ms) { ok() } } catch (e: Throwable) { seen("not-$what"); throw AssertionError(what, e) } }
     private fun did() = ask("/trial/did").list().map { it.obj() }
 
@@ -51,17 +51,17 @@ class WalkTest {
 
         // a task: what it says, its steps, and what each asks
         on("task 3.5h CLEAN LOFT-5").performClick(); wait("begin"); seen("task"); on("begin").performClick(); wait("finish")
-        find("task", "check Wipe the counter, the stove and the sink"); on("check Wipe the counter, the stove and the sink").performClick(); find("task", "check Take out the garbage"); on("check Take out the garbage").performClick()
+        find("check Wipe the counter, the stove and the sink"); on("check Wipe the counter, the stove and the sink").performClick(); find("check Take out the garbage"); on("check Take out the garbage").performClick()
         settled("the kitchen is done with its last step") { rule.onAllNodesWithTag("check 🍳 Kitchen").fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.StateDescription) == "Finished" } }; seen("steps")
-        find("task", "pick 4 stars"); on("pick 4 stars").performClick(); wait("answer ⭐ Rate the guest")
-        find("task", "pick Damage"); on("pick Damage").performClick(); find("task", "detail Damage"); on("detail Damage").performTextInput("A cracked glass"); find("task", "send 🚩 Anything to report?"); seen("report"); on("send 🚩 Anything to report?").performClick(); wait("answer 🚩 Anything to report?")
-        find("task", "photo 📸 Before photos"); on("photo 📸 Before photos").performClick(); settled("the camera is ready", 90000) { rule.onAllNodes(hasTestTag("shot") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(1500); on("shot").performClick(); wait("use", 30000); seen("camera"); on("shot").performClick()
-        settled("a second photo") { rule.onAllNodes(hasTestTag("use") and hasText("2", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; on("use").performClick(); find("task", "check 📸 Before photos"); seen("photos"); rule.onAllNodesWithTag("shown").onFirst().performClick(); Thread.sleep(1500); seen("photo"); rule.runOnUiThread { Way.back() }
+        find("pick 4 stars"); on("pick 4 stars").performClick(); wait("answer ⭐ Rate the guest")
+        find("pick Damage"); on("pick Damage").performClick(); find("detail Damage"); on("detail Damage").performTextInput("A cracked glass"); find("send 🚩 Anything to report?"); seen("report"); on("send 🚩 Anything to report?").performClick(); wait("answer 🚩 Anything to report?")
+        find("photo 📸 Before photos"); on("photo 📸 Before photos").performClick(); settled("the camera is ready", 90000) { rule.onAllNodes(hasTestTag("shot") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(1500); on("shot").performClick(); wait("use", 30000); seen("camera"); on("shot").performClick()
+        settled("a second photo") { rule.onAllNodes(hasTestTag("use") and hasText("2", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; on("use").performClick(); find("check 📸 Before photos"); seen("photos"); rule.onAllNodesWithTag("shown").onFirst().performClick(); Thread.sleep(1500); seen("photo"); rule.runOnUiThread { Way.back() }
         settled("what was done is on the site") { did().size >= 6 && Phone.waiting().isEmpty() }
         did().let { all -> val k = Phone.world!!.held::key; assertEquals(all.map { it["at"].text() }, all.map { it["at"].text() }.distinct()); assertTrue(all.any { d -> d["links"].list().count { it.obj()["type"].long() == k("mention") } == 2 }); assertTrue(all.any { d -> d["links"].list().any { it.obj()["value"] == "A cracked glass" } }) }
 
         // the same without a signal: it holds here, waits, and goes out by itself
-        ask("/trial/down?is=1"); find("task", "check Change the sheets and the duvet"); on("check Change the sheets and the duvet").performClick(); find("task", "write"); on("write").performTextInput("The sheets are in the wash"); on("say").performClick(); wait("waits", 60000); seen("no-signal"); val had = did().size
+        ask("/trial/down?is=1"); find("check Change the sheets and the duvet"); on("check Change the sheets and the duvet").performClick(); find("write"); on("write").performTextInput("The sheets are in the wash"); on("say").performClick(); wait("waits", 60000); seen("no-signal"); val had = did().size
         rule.activityRule.scenario.recreate(); wait("waits"); assertEquals(2, Phone.waiting().size); ask("/trial/down?is=0"); settled("what waited went out", 90000) { Phone.waiting().isEmpty() && did().size == had + 2 }
 
         // a report of a home, a message, and one's own page

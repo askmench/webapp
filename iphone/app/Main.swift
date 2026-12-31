@@ -69,9 +69,9 @@ private struct Frame: View {
     var body: some View {
         TabView(selection: $way.app) { ForEach(menu, id: \.self) { id in
             NavigationStack(path: Binding { way.pages[id] ?? [] } set: { if $0 != way.pages[id] ?? [] { way.pages[id] = $0 } }) {
-                VStack(spacing: 0) { Waits(w: w); if id == w.k("tasks") { Tasks(w: w) } else if id == w.k("operations") { Operations(w: w) } else { Messages(w: w) } }
+                Group { if id == w.k("tasks") { Tasks(w: w) } else if id == w.k("operations") { Operations(w: w) } else { Messages(w: w) } }.safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }
                     .background(ink("bg")).navigationTitle(w.name(id)).toolbar { ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
-                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id); case .form(let app, let root): FormPage(w: w, app: app, root: root); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }.accessibilityIdentifier("typed") } } }
+                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id).modifier(Typed()); case .form(let app, let root): FormPage(w: w, app: app, root: root).modifier(Typed()); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
             }
             .tabItem { Label { Text(w.name(id)) } icon: { Image(uiImage: Icons.image(w.entities[id]?.cover ?? "")) } }.badge(id == w.k("messages") ? w.talks.filter(\.unread).count : 0).tag(id)
         } }
@@ -79,11 +79,13 @@ private struct Frame: View {
         .sheet(isPresented: $way.you) { You(w: w) }
     }
 }
+/// over the menu it lies by itself, and on a page it is a line of it
+private struct Over: ViewModifier { let floats: Bool; func body(content: Content) -> some View { if floats { content.foregroundStyle(ink("bg")).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 10).background(ink("ink"), in: Capsule()).padding(.horizontal, 16).padding(.bottom, 10) } else { content.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink("soft")) } } }
 /// what waits here, and since when there is no signal
 struct Waits: View {
-    let w: World; private var phone: Phone { Phone.shared }; @State private var long = false
+    let w: World; var floats = false; private var phone: Phone { Phone.shared }; @State private var long = false
     // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
-    var body: some View { let n = w.did.count; ZStack { if !phone.signal || (n > 0 && long) { Text([phone.signal ? nil : said("offline", Say.ago(phone.at)), n > 0 ? said("waiting", n) : nil].compactMap { $0 }.joined(separator: ". ")).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink("soft")).accessibilityIdentifier("waits") } }.task(id: n > 0) { long = false; if n > 0 { try? await Task.sleep(for: .seconds(8)); long = !Task.isCancelled } } }
+    var body: some View { let n = w.did.count; ZStack { if !phone.signal || (n > 0 && long) { Text([phone.signal ? nil : said("offline", Say.ago(phone.at)), n > 0 ? said("waiting", n) : nil].compactMap { $0 }.joined(separator: ". ")).font(.subheadline).modifier(Over(floats: floats)).accessibilityIdentifier("waits") } }.task(id: n > 0) { long = false; if n > 0 { try? await Task.sleep(for: .seconds(8)); long = !Task.isCancelled } } }
 }
 
 // MARK: who it is

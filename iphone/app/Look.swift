@@ -99,6 +99,10 @@ struct Big: ButtonStyle {
     func makeBody(configuration c: Configuration) -> some View { c.label.font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: main ? .infinity : nil, minHeight: 52).padding(.horizontal, main ? 8 : 18).foregroundStyle(ink(main ? "bg" : "ink")).background { if main { RoundedRectangle(cornerRadius: 12).fill(ink("ink")) } else { RoundedRectangle(cornerRadius: 12).stroke(ink("line")) } }.opacity(!on ? 0.35 : c.isPressed ? 0.7 : 1).contentShape(Rectangle()) }
 }
 struct Nothing: View { let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).foregroundStyle(ink("muted")).frame(maxWidth: .infinity).padding(48) } }
+/// above the keyboard: a way to put it away, which a pad of numbers has none of
+struct Typed: ViewModifier { func body(content: Content) -> some View { content.toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }.accessibilityIdentifier("typed") } } } }
+/// a line of a list as it is, with nothing of the phone's around it
+extension View { func bare() -> some View { listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear) } }
 extension View { func rule() -> some View { overlay(alignment: .top) { ink("line").frame(height: 1) } } }
 
 // MARK: days and hours, in the words of the phone

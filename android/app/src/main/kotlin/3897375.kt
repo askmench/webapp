@@ -7,11 +7,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,13 +67,14 @@ import java.time.LocalDateTime
 /* ---------- one task ---------- */
 @Composable fun TaskPage(w: World, id: Long) {
     val t = w.task(id); val p = w.intents[id]; if (t == null || p == null) { LaunchedEffect(id) { Way.back() }; return }
-    val k = w.held::key; val can = "state" in (w.may[id] ?: emptySet()); val steps = remember(w, id) { w.steps(id) }; val list = rememberLazyListState()
+    val k = w.held::key; val can = "state" in (w.may[id] ?: emptySet()); val steps = remember(w, id) { w.steps(id) }
     fun stand(to: String, step: Long = id, within: Long = id) = Phone.did(Did(0, "", k("tasks"), k("listed"), entityOut = k(to), intentIn = step, intentOut = within))
     fun give(back: Boolean) = Phone.did(Did(0, "", k("tasks"), k("given"), entityIn = w.held.me, intentIn = id, takesBack = back))
     Column(Modifier.fillMaxSize().imePadding()) {
         Top(t.home?.name ?: t.project?.name ?: ""); Waits(w)
-        LazyColumn(Modifier.weight(1f).testTag("task"), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { Column(Modifier.padding(horizontal = 16.dp)) {
+        // (all of it is there at once, so that what somebody typed stays while they look elsewhere on it)
+        Column(Modifier.weight(1f).testTag("task").verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(t.title, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { State(w, t.state, 18); Text(w.name(t.state), Modifier.padding(start = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                 if (t.at != null) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { val color = ink(if (w.late(t, LocalDateTime.now())) "red" else "ink"); Icon("far fa-clock", 17.sp, color); Text(Say.whole(w, t), Modifier.padding(start = 9.dp), color = color, fontSize = 16.sp) }
@@ -82,12 +83,12 @@ import java.time.LocalDateTime
                 val about = w.words(p); if (about.isNotEmpty()) { var whole by remember { mutableStateOf(false) }; val long = about.length > 260 || about.count { it == '\n' } > 6
                     Words(about, Modifier.padding(top = 16.dp), lines = if (whole || !long) Int.MAX_VALUE else 6); if (long) Text(said(if (whole) "less" else "more"), Modifier.pressed { whole = !whole }.padding(vertical = 8.dp).testTag("more"), color = ink("blue"), fontWeight = FontWeight.SemiBold) }
                 if (w.files(p).isNotEmpty()) Shown(w, p, Modifier.padding(top = 12.dp))
-            } }
-            if (steps.isNotEmpty()) { item { Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(said("steps"), Modifier.padding(end = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold); Bar(t.done, t.all, Modifier.weight(1f)) } }
-                items(steps, { "s${it.within}:${it.id}" }) { s -> StepRow(w, s, steps, can) { stand(if (w.closed(w.state(s, steps))) "pending" else "finished", s.id, if (s.task) s.id else s.within) } } }
-            item { Text(said("updates"), Modifier.padding(start = 16.dp, top = 24.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-            items(w.answers[id] ?: emptyList(), { "u${it.id}" }) { a -> Said(w, a) }
-            item { Write(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { text, photos -> Phone.did(Did(0, "", k("tasks"), k("intent"), value = text, links = listOf(Link(0, k("reply"), intentOut = id)), photos = photos)) } }
+            }
+            if (steps.isNotEmpty()) { Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(said("steps"), Modifier.padding(end = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold); Bar(t.done, t.all, Modifier.weight(1f)) }
+                steps.forEach { s -> key("s", s.within, s.id) { StepRow(w, s, steps, can) { stand(if (w.closed(w.state(s, steps))) "pending" else "finished", s.id, if (s.task) s.id else s.within) } } } }
+            Text(said("updates"), Modifier.padding(start = 16.dp, top = 24.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            w.answers[id]?.forEach { a -> key("u", a.id) { Said(w, a) } }
+            Write(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { text, photos -> Phone.did(Did(0, "", k("tasks"), k("intent"), value = text, links = listOf(Link(0, k("reply"), intentOut = id)), photos = photos)) }
         }
         Rule(); val left = t.all - t.done
         // (while somebody types, the page is theirs)
