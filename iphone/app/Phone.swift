@@ -116,7 +116,7 @@ import SwiftUI
     func enter(_ contact: String, _ code: String, _ ticket: String) async -> String { let (r, no) = await ask("/api/login/verify", ["contact": contact, "code": code, "ticket": ticket]); if !no.isEmpty { return no }; if r["fresh"] as? Bool == true || !site.signedIn { return say("notyours") }; signed = true; await sync(); return "" }
     /// What stands about erasing whoever is signed in: what is said of it, and the word that asks for it or takes it back ("" for none). `press`: the one that was pressed. The site decides it (apps/7663199.erase.js)
     func erasing(_ press: String = "") async -> (says: String, press: String) {
-        let own = world.flatMap { $0.entities[$0.held.me]?.handle } ?? "", at = "@" + own, day = { (o: Any?) in Say.day(text(o)) }
+        let own = world.flatMap { $0.entities[$0.held.me]?.handle } ?? "", at = "@" + own, day = { (o: Any?) in Moment(day: text(o), hour: "12:00").date(in: .current)?.formatted(date: .long, time: .omitted) ?? text(o) }
         if !press.isEmpty { let (_, no) = await ask("/api/mydata/erase", press == "eraseback" ? ["entity": own, "back": true] : ["entity": own, "confirm": own]); if !no.isEmpty { return (no, "") } }
         let (r, no) = await ask("/api/mydata/erase?entity=" + own); if !no.isEmpty { return (no, "") }
         if let given = r["asked"] as? Obj { return (say("eraseday", at, day(given["day"])), "eraseback") }; if let asked = r["waits"] as? Obj { return (say("erasewaits", day(asked["day"])), "eraseback") }

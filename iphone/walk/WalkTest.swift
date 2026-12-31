@@ -68,14 +68,14 @@ final class WalkTest: XCTestCase {
         press("app Order Supply"); press("more Shampoo", find: true); seen("supplies"); back()
         app.tabBars.buttons["Messages"].tap(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").tap(); type("write", "I am on my way"); on("say").tap(); settled("the message is on the site") { says("I am on my way") }; seen("chat")
         ask("/trial/say?text=Drive%20**safely**"); settled("an answer comes by itself", 60) { app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Drive safely'")).firstMatch.exists }; seen("answer")
-        type("write", "refuse me"); on("say").tap(); wait("refused"); on("refused").tap(); wait("dismiss"); seen("refused"); on("dismiss").tap(); on("close").tap(); settled("nothing is left of it") { !on("refused").exists }; back()
+        type("write", "refuse me"); on("say").tap(); wait("refused"); seen("not-taken"); on("refused").tap(); wait("dismiss"); seen("refused"); on("dismiss").tap(); on("close").tap(); settled("nothing is left of it") { !on("refused").exists }; back()
 
         // a task that is free is theirs with one press
         let before = did().count; app.tabBars.buttons["Tasks"].tap(); press("which free"); press("task 2h CLEAN PINE-11"); press("take"); wait("begin"); settled("the site knows whose it is") { did().count == before + 1 }; back(); wait("task 2h CLEAN PINE-11")
 
         // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
         ask("/trial/soon?task=3484813&in=2"); wait("task 3h CLEAN BEACH-2"); drag(up: true); settled("the phone was told of the change", 100) { !on("task 3h CLEAN BEACH-2").label.contains("4:00") }; seen("tomorrow-is-soon")
-        XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder"); XCUIDevice.shared.appearance = .dark; sleep(1); seen("dark-task")
+        XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder"); XCUIDevice.shared.appearance = .dark; sleep(5); seen("dark-task")
 
         // signing out: nothing of it stays
         back(); seen("dark"); XCUIDevice.shared.appearance = .light; widget(); press("you"); wait("signout"); seen("you"); on("erase").tap(); let ask = app.alerts.buttons["Ask to be erased"]; settled("it says what erasing is") { ask.exists }; seen("erase"); ask.tap(); let undo = app.alerts.buttons["Take it back"]; settled("it was asked for") { undo.exists }; seen("erase-asked"); undo.tap(); settled("it was taken back") { ask.exists }; app.alerts.buttons["Cancel"].tap(); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out")

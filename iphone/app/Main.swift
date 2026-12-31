@@ -84,7 +84,7 @@ private struct Over: ViewModifier {
     let floats: Bool; var on = ""
     func body(content: Content) -> some View {
         if floats { content.foregroundStyle(on.isEmpty ? ink("bg") : .white).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 10).background(ink(on.isEmpty ? "ink" : on), in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, 16).padding(.bottom, 10) }
-        else { content.foregroundStyle(on.isEmpty ? ink("ink") : .white).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink(on.isEmpty ? "soft" : on)) }
+        else { content.foregroundStyle(on.isEmpty ? ink("ink") : .white).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink(on.isEmpty ? "soft" : on), ignoresSafeAreaEdges: on.isEmpty ? .top : []) }
     }
 }
 /// what waits here, and since when there is no signal

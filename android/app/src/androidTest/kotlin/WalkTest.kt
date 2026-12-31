@@ -71,7 +71,8 @@ class WalkTest {
         on("app Order Supply").performClick(); wait("more Shampoo"); on("more Shampoo").performScrollTo().performClick(); seen("supplies"); rule.runOnUiThread { Way.back() }
         on("menu Messages").performClick(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").performClick(); wait("write"); on("write").performTextInput("I am on my way"); on("say").performClick(); settled("the message is on the site") { did().any { it["value"] == "I am on my way" } }; seen("chat")
         ask("/trial/say?text=Drive%20**safely**"); settled("an answer comes by itself", 60000) { rule.onAllNodesWithText("Drive safely").fetchSemanticsNodes().isNotEmpty() }; seen("answer")
-        on("write").performTextInput("refuse me"); on("say").performClick(); wait("refused"); on("refused").performClick(); wait("dismiss"); seen("refused"); on("dismiss").performClick(); settled("nothing is left of it") { Phone.refused.isEmpty() }; while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }
+        on("write").performTextInput("refuse me"); on("say").performClick(); wait("refused"); rule.onAllNodesWithTag("refused").onLast().performClick();      // (the page under it says it too)
+        wait("dismiss"); seen("refused"); on("dismiss").performClick(); settled("nothing is left of it") { Phone.refused.isEmpty() }; while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }
 
         // a task that is free is theirs with one press
         val before = did().size; on("menu Tasks").performClick(); wait("which free"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("task 2h CLEAN PINE-11").performClick(); wait("take"); on("take").performClick(); wait("begin"); settled("the site knows whose it is") { did().size == before + 1 }; rule.runOnUiThread { Way.back() }; wait("task 2h CLEAN PINE-11")

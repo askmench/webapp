@@ -138,7 +138,7 @@ object Phone {
     private suspend fun ask(what: () -> Obj): Pair<Obj, String> = try { withContext(Dispatchers.IO) { what() }.let { r -> r to if (r["ok"] == false) r["error"].text() else "" } } catch (e: Refused) { emptyMap<String, Any?>() to (e.message ?: "") } catch (e: IOException) { emptyMap<String, Any?>() to say("nosignal") }
     /** What stands about erasing whoever is signed in: what is said of it, and the word that asks for it or takes it back ("" for none). `press`: the one that was pressed. The site decides it (apps/7663199.erase.js) */
     suspend fun erasing(press: String = ""): Pair<String, String> {
-        val own = world?.let { it.entities[it.held.me]?.handle } ?: ""; val at = "@$own"; val day = { v: Any? -> v.text().let { d -> try { Say.day(java.time.LocalDate.parse(d)) } catch (e: Exception) { d } } }
+        val own = world?.let { it.entities[it.held.me]?.handle } ?: ""; val at = "@$own"; val day = { v: Any? -> v.text().let { d -> try { java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)) } catch (e: Exception) { d } } }
         if (press.isNotEmpty()) ask { site.post("/api/mydata/erase", mapOf("entity" to own) + if (press == "eraseback") "back" to true else "confirm" to own) }.second.let { if (it.isNotEmpty()) return it to "" }
         val (r, no) = ask { site.get("/api/mydata/erase?entity=$own") }; if (no.isNotEmpty()) return no to ""
         r["asked"].obj()["day"]?.let { return say("eraseday", at, day(it)) to "eraseback" }; r["waits"].obj()["day"]?.let { return say("erasewaits", day(it)) to "eraseback" }
