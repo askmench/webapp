@@ -166,7 +166,7 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in =
 // what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
 // Whom an intent leaves out it opens to in no way, unless they run it, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
 // is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (active_links_left_out): so which leave this member out is asked once for a question.
-const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, saysOf, isRef } = require('./listed');      // what a link says without a type of its own
+const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, isRef } = require('./listed');      // what a link says without a type of its own
 const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
 const ONE = /** @type {const} */ ({ by: 'entity', out: false, all: false }), EACH = /** @type {const} */ ({ by: 'entity', out: false, all: true });      // what lets in who is in one of the entities it names, and what asks for all of them
 const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = all => `SELECT gx.intent_in FROM mench.active_links gx WHERE ${limits.is('gx.entity_type', { by: 'entity', out: true, all })} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
@@ -2764,16 +2764,10 @@ async function testCasesByClock() {
   const [was] = await ownLoops.runs('JobTestCases', 1), before = ((was && was.said.match(/@[A-Za-z0-9]+/g)) || []).join(' ');      // (the cases that failed then: the entities it names)
   return { said, keep: before !== which };
 }
-// Who is told when one fails for sure, and when all is well again (apps/3904955.watch.js). What was told is what @TestCasesTold says of
-// the home site: its value says since when, of how many, and whether it was told that it grew, then the cases themselves
-const toldAt = async () => { const at = await born.idsOf(q, ['TestCases', 'TestCasesTold']); if (!at.testcases || !at.testcasestold) return null;
-  const [l] = await q(`SELECT l.id, l.value FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [at.testcasestold, HOME.id]);
-  return { app: at.testcases, says: at.testcasestold, link: l ? Number(l.id) : 0, value: l ? String(l.value || '') : '' }; };
+// Who is told when one fails for sure, and when all is well again (apps/3904955.watch.js), and what was told, on Mench (apps/3904955.told.js)
+const toldOf = require('./apps/3904955.told')({ q, home: () => HOME.id });
 const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), link: Sx.late(() => 'https://' + HOME.host + '/testcases'), log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
-  read: async () => { const t = await toldAt(), m = t && /^(\S+) (\d+) ([01])/.exec(t.value); return m && Date.parse(m[1]) ? { since: Date.parse(m[1]), count: Number(m[2]), grew: m[3] === '1' } : null; },
-  keep: async open => { const t = await toldAt(); if (!t) return;
-    if (t.link) await mench.takeBack(q, HOME.id, t.app, t.link);
-    if (open) await mench.write(q, HOME.id, t.app, pub.INCLUDE, { entity_in: t.says, entity_out: HOME.id, value: (new Date(open.since).toISOString() + ' ' + open.count + ' ' + (open.grew ? 1 : 0) + '\n' + [...watch.state.found.keys()].map(h => '@' + h).join(' ')).slice(0, 2000) }); },
+  read: () => toldOf.read(), keep: open => toldOf.keep(open, [...watch.state.found.keys()]),
   // whoever may run them, keeps an email address and has not muted @TestCases, with the sender ready in memory
   ready: async () => { const app = await born.idOf(q, 'TestCases'), runners = await rights.who('MayRunTestCases'), muted = new Set((await mench.links(q, { entity_type: social.TYPE.mute, entity_in: app, entity_out: runners, alone: true }, 'entity_out')).map(r => Number(r.entity_out))), to = [];
     for (const id of runners) if (!muted.has(Number(id)) && !(await reach.held(Number(id), 'checks', 'e' + app))) { const address = await contactOf(Number(id), EMAIL).catch(() => null);

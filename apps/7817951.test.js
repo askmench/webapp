@@ -5,7 +5,7 @@ const assert = require('assert'), { fits, writes } = require('../tools/standin')
 const make = require('./7817951'), mail = require('./7817864');
 const T = { senttolist: 1, senttomember: 2, pmsaddress: 3, emailbounced: 4, emailreported: 5 }, EMAIL = 3288, PHONE = 4783, OFF = 26583;
 
-const WAY = require('../named')(require('./7748583').births('SendToListWays'));
+const WAY = require('../named')(require('./7748583').births('SendToListWays')), STAND = require('../named')(require('./7748583').births('SendToListStates'));
 // A small Mench of links, and the few questions apps/7817951.js asks of it
 function world({ people = 5, keeps = true, way = '', email = async () => '', ...more } = {}) {
   const W = { links: [], n: 100, time: 0, mails: [], texts: [], gone: new Set(), held: new Map(), silent: new Set() };
@@ -38,6 +38,8 @@ test('an intent is sent by whoever wrote it, to a list of theirs, once to each',
   const l = await w.do({ do: 'look' }); assert.deepStrictEqual([l.people, l.get, l.not], [5, 5, {}]); assert.match(l.words, /@maya sent you this because you are on “Friends”, on Camp\.\n1 Test Street$/);
   assert.strictEqual((await w.do({ do: 'send', get: 4 })).again, true, 'the list changed since it was looked at'); await assert.rejects(w.do({ do: 'send', get: 5, address: '' }), /postal address/);
   await w.do({ do: 'send', get: 5 }); await w.list.go(); assert.deepStrictEqual(w.mails, [1, 2, 3, 4, 5]); assert.deepStrictEqual([(await w.last()).state, (await w.last()).sent], ['done', 5]);
+  // what is sent, how it stands and who got it are links of their own, and each says one thing
+  const listed = w.links.filter(l => l.type === 3112531), [sending] = listed.filter(l => l.entity_out === T.senttolist), stands = listed.filter(l => STAND.keys().some(k => STAND.id(k) === l.entity_out)); assert.deepStrictEqual([sending.value, sending.num], [WAY.email, 5]); assert.deepStrictEqual(stands.map(l => [l.entity_out, l.num, l.value || '']), [[STAND.id('done'), sending.id, '']]); assert.ok(listed.filter(l => l.entity_out === T.senttomember).every(l => l.num === sending.id && l.value === WAY.email));
   assert.deepStrictEqual((await w.do({ do: 'look' })).not, { had: 5 }); await assert.rejects(w.do({ do: 'send', get: 0 }), /Nobody on that list/);
 });
 test('who is left out, and why', async () => {

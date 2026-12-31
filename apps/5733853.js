@@ -69,8 +69,9 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   const lastOf = async (sql, args) => (await q(sql, args)).pop() || null;
   const saidOf = (what, company, sc) => mench.links(lastOf, { entity_type: INCLUDE, entity_in: what, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id');
   const customerOf = async (K, company, sc) => { const r = await saidOf(K.StripeCustomer, company, sc); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
-  const orderOf = async (K, company, sc) => { const r = await saidOf(K.BillingCards, company, sc); return r ? { link: N(r.id), list: String(r.value || '').split('\n').filter(Boolean) } : { link: 0, list: [] }; };
-  const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await add(run, site, me.id, INCLUDE, { entity_in: K.BillingCards, entity_out: company, num: sc, value: list.join('\n'), replaces: had.link || null }); });
+  // the cards in the order they are charged: a link for each, the first written first, its value the id Stripe gave the card (one from before that holds several, a line each)
+  const orderOf = async (K, company, sc) => { const rows = await mench.links(q, { entity_type: INCLUDE, entity_in: K.BillingCards, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id'); return { links: rows.map(r => N(r.id)), list: rows.flatMap(r => String(r.value || '').split('\n')).filter(Boolean) }; };
+  const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await mench.takeBack(run, site, me.id, had.links); await mench.writeAll(run, site, me.id, list.map(value => ({ type: INCLUDE, entity_in: K.BillingCards, entity_out: company, num: sc, value }))); });
 
   const COMPANY = `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`, cleanOf = h => String(h || '').replace(/^[@#]/, '');
   // The companies a member reads, each by its entity: those of the connections they read

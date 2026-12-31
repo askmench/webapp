@@ -6,7 +6,7 @@
      the card      is entered on Stripe's own page, which says how much may be charged, for what and until when, and is kept there for a customer made for this stay alone. Mench holds, in an Include from @GuestStayDeposit
                    to the stay written as the guest, that customer, the most they agreed to and, once there is a card, its brand, its last four digits and what Stripe calls it. `num`: the connection
      a charge      is made by whoever runs the space, confirmed, with what it is for: from the day the guest arrives until their page closes, and all of them together no more than the guest agreed to. Each is said of the stay
-                   (@GuestStayCharge: `num` how much, the value the payment at Stripe and what it was for), and the guest reads it on their page. Where an answer of Stripe was lost, Stripe is asked first whether the charge was taken
+                   (@GuestStayCharge: `num` how much, the value what it was for), and the guest reads it on their page. What Stripe calls the payment stands beside it (@BillingPaymentAtStripe, `num` the link that says the charge). Where an answer of Stripe was lost, Stripe is asked first whether the charge was taken
      the end       as their page closes, and once the stay is called off, the card is taken off that customer, and what Mench says of it is taken back (drop) */
 const mench = require('../interactions'), born = require('../born'), { unitsOf, centsOf } = require('./20326');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -39,7 +39,7 @@ module.exports = ({ q, pub, step, account, askAt, put, log = () => {}, now = Dat
   // what was charged of the deposits of these stays, by whoever runs the space: Map(a stay → [{ cents, why, time }]), the oldest first
   async function charges(ids, runners) {
     const at = N(await born.idOf(q, 'GuestStayCharge').catch(() => 0)), out = new Map(ids.map(id => [id, []])); if (!at || !ids.length) return out;
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: at, entity_out: ids, alone: true, entity_creator: runners }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^\S+\s*/, ''), time: l.time });
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: at, entity_out: ids, alone: true, entity_creator: runners }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^pi_\w+\s*/, ''), time: l.time });
     return out;
   }
   // A charge, by somebody who runs the space and confirmed it: `cents` in `cur`, and `why`, what it is for. `home`: what the guest knows the home by
@@ -52,7 +52,8 @@ module.exports = ({ q, pub, step, account, askAt, put, log = () => {}, now = Dat
       const c = await askAt(N(l.num)); if (!c) throw new Say(Sx('SayStripeCannotBeAskedThroughThatConnectionLook2sc3', "{Stripe} cannot be asked through that {connection}. Look at it in {Connectors}")); const id = 'deposit-' + s.id + '-' + (done.length + 1);
       const pi = await heard(async () => (await c.paymentOf(k.cus, id, Math.floor(now() / 1000) - 60 * 86400)) || c.charge({ amount: unitsOf(cents, cur), currency: cur, customer: k.cus, pm: k.pm, description: (home + ': ' + words).slice(0, 300), invoice: id, once: ['mench', id, cents, Math.floor(now() / 6e5)].join('-') }));
       if (!pi || pi.status !== 'succeeded') throw new Say(Sx('SayStripeDidNotTakeIt273e', "{Stripe} did not take it: {}", String((pi && pi.status) || '').replace(/_/g, ' ')));
-      await mench.write(q, site.id, me.id, INCLUDE, { entity_in: at, entity_out: s.id, num: pi.amount ? centsOf(N(pi.amount), cur) : cents, value: String(pi.id) + ' ' + words }); log('[gueststay] member ' + me.id + ' charged the deposit of entity ' + s.id);
+      const link = await mench.write(q, site.id, me.id, INCLUDE, { entity_in: at, entity_out: s.id, num: pi.amount ? centsOf(N(pi.amount), cur) : cents, value: words }), its = N(await born.idOf(q, 'BillingPaymentAtStripe').catch(() => 0));
+      if (its) await mench.write(q, site.id, me.id, INCLUDE, { entity_in: its, entity_out: s.id, num: link, value: String(pi.id) }); log('[gueststay] member ' + me.id + ' charged the deposit of entity ' + s.id);
     } finally { busy.delete(s.id); }
   }
   // the end of it: `l`, the link that says a card. The card is taken off at Stripe, and the link taken back. false where Stripe cannot be asked: at the next turn
