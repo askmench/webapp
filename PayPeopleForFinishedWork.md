@@ -1,6 +1,6 @@
 # Pay people for the work they finished
 
-Payroll turns finished tasks into pay, for each project and each period. It is a tab of Operations and of Financials.
+Payroll turns finished tasks into pay, for each project and each period. It is a tab of Reports, of Financials and of People.
 
 - A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
 - A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.

@@ -592,6 +592,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
 - Somebody met again with the same email or phone and a name that fits is one person, whichever connection they came through.
 - New user, over Users, gives somebody an account and adds them to a project you run, in one window.
+- Payroll, the last tab, says what the people who work for you are paid. It is the same as in Reports and in Financials.
 
 #KnowEveryGuestAndOwner @People
 
@@ -1042,7 +1043,7 @@ What each company Genie works for owes, its cards, its invoices, and what was pa
 
 ### Pay people for the work they finished
 
-Payroll turns finished tasks into pay, for each project and each period. It is a tab of Operations and of Financials.
+Payroll turns finished tasks into pay, for each project and each period. It is a tab of Reports, of Financials and of People.
 
 - A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
 - A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.
@@ -1087,10 +1088,10 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 Financials holds the money of your homes, a tab for each part of it.
 
 - Upcoming says what your coming reservations bring in, all together in US dollars.
-- Reconciliation says how many of your past payouts are matched to money that arrived, and what is still missing.
+- Payout Monitor says what your channels still owe you and how much of it is overdue, and which of your past payouts are matched to money that arrived.
 - Pace Report says how fast your nights sell, and what to change in your prices.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
-- Log Expense and Payroll are the same as in Operations, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
+- Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.
 - Billing says what Genie costs, with your cards, your invoices and what you paid.
 
 #KeepTheMoneyOfYourHomesInOnePlace @Financials
@@ -1299,8 +1300,11 @@ Nights came back late, and the ones who would have booked them have booked elsew
 
 ### See that every reservation is paid out
 
-Reconciliation says how many of your past payouts are matched to money that arrived, and which are not.
+Payout Monitor shows what your channels still owe you, and which of your past payouts are matched to money that arrived.
 
+- What is outstanding stands first: how much, of how many reservations and listings, and how much of it is overdue. It looks at the last 90 days, by check-in. Choose other days, a tag or a channel over it.
+- It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
+- Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
 - Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
 - What fits but for a fee is offered for you to confirm, all at once if you like.
@@ -1309,11 +1313,11 @@ Reconciliation says how many of your past payouts are matched to money that arri
 - A reservation is counted once its money should have come, so the percentage says what is missing and not what is still on its way.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
-#SeeThatEveryReservationIsPaidOut @Reconciliation
+#SeeThatEveryReservationIsPaidOut @PayoutMonitor
 
 #### Know when each channel pays, by these rules
 
-When the money of a reservation should have come, and where Reconciliation looks for it, is said by these, each an intent that references @PayoutRules.
+When the money of a reservation should have come, and where Payout Monitor looks for it, is said by these, each an intent that references @PayoutRules.
 
 - A line names each channel the rule is for.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.

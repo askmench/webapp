@@ -3,10 +3,10 @@
 Financials holds the money of your homes, a tab for each part of it.
 
 - Upcoming says what your coming reservations bring in, all together in US dollars.
-- Reconciliation says how many of your past payouts are matched to money that arrived, and what is still missing.
+- Payout Monitor says what your channels still owe you and how much of it is overdue, and which of your past payouts are matched to money that arrived.
 - Pace Report says how fast your nights sell, and what to change in your prices.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
-- Log Expense and Payroll are the same as in Operations, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
+- Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.
 - Billing says what Genie costs, with your cards, your invoices and what you paid.
 
 #KeepTheMoneyOfYourHomesInOnePlace @Financials

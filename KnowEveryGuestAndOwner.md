@@ -10,5 +10,6 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
 - Somebody met again with the same email or phone and a name that fits is one person, whichever connection they came through.
 - New user, over Users, gives somebody an account and adds them to a project you run, in one window.
+- Payroll, the last tab, says what the people who work for you are paid. It is the same as in Reports and in Financials.
 
 #KnowEveryGuestAndOwner @People

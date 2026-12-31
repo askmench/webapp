@@ -1,6 +1,6 @@
 # Know when each channel pays, by these rules
 
-When the money of a reservation should have come, and where Reconciliation looks for it, is said by these, each an intent that references @PayoutRules.
+When the money of a reservation should have come, and where Payout Monitor looks for it, is said by these, each an intent that references @PayoutRules.
 
 - A line names each channel the rule is for.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.

@@ -1,7 +1,10 @@
 # See that every reservation is paid out
 
-Reconciliation says how many of your past payouts are matched to money that arrived, and which are not.
+Payout Monitor shows what your channels still owe you, and which of your past payouts are matched to money that arrived.
 
+- What is outstanding stands first: how much, of how many reservations and listings, and how much of it is overdue. It looks at the last 90 days, by check-in. Choose other days, a tag or a channel over it.
+- It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
+- Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
 - Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
 - What fits but for a fee is offered for you to confirm, all at once if you like.
@@ -10,11 +13,11 @@ Reconciliation says how many of your past payouts are matched to money that arri
 - A reservation is counted once its money should have come, so the percentage says what is missing and not what is still on its way.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
-#SeeThatEveryReservationIsPaidOut @Reconciliation
+#SeeThatEveryReservationIsPaidOut @PayoutMonitor
 
 ## Know when each channel pays, by these rules
 
-When the money of a reservation should have come, and where Reconciliation looks for it, is said by these, each an intent that references @PayoutRules.
+When the money of a reservation should have come, and where Payout Monitor looks for it, is said by these, each an intent that references @PayoutRules.
 
 - A line names each channel the rule is for.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.
