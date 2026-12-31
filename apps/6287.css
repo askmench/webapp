@@ -45,6 +45,12 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .apxl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
 .apxl dt { color: var(--muted); }
 .apxl dd { margin: 0; overflow-wrap: anywhere; }
+.apxu { list-style: none; margin: 0; padding: 0 16px; }
+.apxu li:not([hidden]) { display: flex; gap: 14px; align-items: baseline; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.apxu a { overflow-wrap: anywhere; }
+.apxu a:hover { text-decoration: underline; }
+.apxu time { flex: none; font-size: 13px; }
+.apxm { margin: 4px 0 0; padding: 0 16px; }
 @media (max-width: 520px) { .appbd { left: calc(50% + 16px); } .apxh h1 { font-size: 21px; } .apxgo { flex: 1 1 100%; } .apxgo .btn { flex: 1 1 auto; justify-content: center; } .apxl > div { grid-template-columns: 118px minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .appic { transition: none; } a.app:hover .appic { transform: none; } }
 /* what an app asks for before it opens */

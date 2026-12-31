@@ -714,5 +714,8 @@
   "EntriesReadNameByName": 20000,
  "LawChangesInAnAnswer": 12,
  "LawPagesReadAgainInAnAnswer": 8,
- "LawUpdatesShown": 40
+ "LawUpdatesShown": 40,
+  "UpdatesWrittenAtOnce": 200,
+  "AppsAnUpdateNames": 20,
+  "UpdatesShownOfAnApp": 30
 }

@@ -202,6 +202,8 @@
     if (loops.length) sec(esc(menuSay('AppsTabs', 'loops')), skLines(skSortLoops(loops)), loops.length);
     if (r.agents && r.agents.length && !does('agent')) sec(Hx('SayAgentsThatWorkWithIt', "{Agents} that work with it"), stAgents(r.agents.map(a => ({ ...a, about: a.says, does: ['agent'] }))), r.agents.length);
     sec(esc(menuSay('AppsTabs', 'skills')), skOfApp(r, start), many - loops.length); if (after) after();
+    if (r.updates) sec(Hx('SayWhatChangedInIt', "What changed in it"), '<ul class="apxu">' + r.updates.map((u, i) => '<li' + (i < 5 ? '' : ' hidden') + '><a href="/' + esc(u.hashtag) + '">' + esc(u.title) + '</a><time class="dim" datetime="' + esc(u.at) + '" title="' + esc(new Date(u.at).toLocaleString()) + '">' + esc(new Date(u.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</time></li>').join('') + '</ul>'
+      + (r.updates.length > 5 ? '<p class="apxm"><button type="button" class="u" data-apxu>' + Hx('SayShowAll3ddl', "Show all {}", r.updates.length) + '</button></p>' : ''));
     sec(Hx('SayDetails', "Details"), stFacts(r));
     ready = () => { for (const f of start) f(); stBehind(); };
     const at = r.group ? '<a href="' + esc(stUrl(stLinks(x) ? 'pms' : does('agent') ? 'customagents' : 'views', { group: r.group.handle })) + '">' + esc(r.group.name) + '</a>' : x.does.map(d => '<a href="' + esc(stUrl(ST[d], {})) + '">' + esc(stOne(d)) + '</a>').join('');
@@ -219,6 +221,7 @@
   // what is known here of an app, a connector or an agent stands in the card that opens over it before Mench is asked for the rest (page/glance.js)
   glKnow.push(key => { const x = key[0] === '@' && appShelf.get(key.slice(1)); return x ? { entity: x.handle, name: stName(x), cover: x.cover, bio: x.about, groups: [] } : null; });
   document.addEventListener('click', e => {
+    const all = e.target.closest('[data-apxu]'); if (all) { const box = all.closest('.apxs'); all.closest('p').remove(); box.querySelectorAll('.apxu li[hidden]').forEach((li, i) => { li.hidden = false; if (!i) li.querySelector('a').focus({ preventScroll: true }); }); return; }      // (every update of an app)
     const add = e.target.closest('[data-stadd]'); if (add) { e.preventDefault(); return stAdds[add.dataset.stadd]()[1](); }
     const more = e.target.closest('[data-stmore]'), tab = e.target.closest('#main .apptabs a[data-keep], #stbody a[data-sttab]');
     if (more) { stGoOn(more); return; }

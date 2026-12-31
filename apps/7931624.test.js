@@ -21,6 +21,7 @@ const SILENT = {
   'apps/7694826.greet.js': 'what an agent says first to somebody who signs in: it is kept to them, and asks nobody',
   'apps/7938657.js': 'what a new app is made of: the steps of its form and what its page shows, which name nobody',
   'apps/9884069.js': 'a goal is a task, whose people are told by its own word (apps/3897375.js); its key results, and one shared for others to begin with, name nobody',
+  'apps/6287.updates.js': 'what an update of the site changed, written down by a loop: it names apps, and nobody who is to be told',
   'apps/9884071.js': 'a line on the canvas of a space: it names nobody',
   'apps/3541686.views.js': 'a view of Messages: a tab for its writer or for a space, which names what it finds and tells nobody'
 };

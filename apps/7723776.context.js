@@ -100,9 +100,10 @@ const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].fil
      seen(alias, reader)        in SQL, whether an entity may be seen at all (a photo of a closed intent)
      hidden(me)                 the members this one muted or blocked
      plans(space, { me, tells }) what a project says of itself as a whole, of the intents `tells` gives back: [{ field, value, ids }]
+     aside()                    the values of the other lines that bring nothing: that an update of the site changed an entity (apps/6287.updates.js)
      quiet(), says              what an answer says of itself: those entities, and the values of the line that names who asked (apps/7723776.conversation.js, own) */
 module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, titles = async () => {}, seen: MAY_SEE = () => 'TRUE',
-  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], says = new Set(), log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
+  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], says = new Set(), aside = () => [], log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
   // What Mench says of context, read from memory: { about, kept: the types of link, ends: [[a list, its steps, does a value count]], rooms, depths: how far, as Mench names the choices }
   const known = () => made('what Mench says of context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...DEPTHS]), id = h => N(at[h.toLowerCase()]) || 0;
@@ -117,7 +118,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   // In SQL, whether the link `l` brings the context of its entity: its intent references it, or is kept to it where it is a project. No line that an answer says of itself does
   // (who asked, who pays, as which agent), nor one that names an intent's own writer as its admin (given.js): that says who wrote it, and who wrote an intent is not what it is about
   const BRINGS = (k, put) => `(l.entity_type = ANY(${put(k.about)}::bigint[]) OR (l.entity_type = ANY(${put(k.kept)}::bigint[]) AND l.entity_in = ANY(${put([...spaces.held().byId.keys()])}::bigint[])))
-    AND l.entity_in IS NOT NULL AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND NOT (coalesce(l.value, '') = ANY(${put([...says])}::text[]))
+    AND l.entity_in IS NOT NULL AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND NOT (coalesce(l.value, '') = ANY(${put([...says, ...aside()])}::text[]))
     AND NOT (l.entity_type = ${GRANT} AND EXISTS (SELECT 1 FROM mench.active_intents w WHERE w.id = l.intent_in AND w.entity_creator = l.entity_in))`;
   // ...and whether an intent is what an AI model answered: a line of it says who asked
   const SAID = (id, put) => `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = ${id} AND s.entity_in IS NOT NULL AND s.entity_out IS NULL AND s.intent_out IS NULL AND s.value = ANY(${put([...says])}::text[]))`;
