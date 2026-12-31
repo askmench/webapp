@@ -1,0 +1,50 @@
+# Both apps are built and tried here, on GitHub's own machines, with every push to this branch. What Mench is, in full: https://mench.com/about
+# Nothing here is marked as failed while the apps are only being made: what did not work stands in the log of its step, and the last step says so.
+name: apps
+on:
+  push:
+    branches: [phones]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apps
+  cancel-in-progress: true
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - name: what is here
+        run: xcodebuild -version; xcrun simctl list devices available | grep iPhone | tail -4; which xcodegen || brew install --quiet xcodegen
+      - name: build
+        id: build
+        continue-on-error: true
+        working-directory: iphone
+        run: |
+          set -o pipefail
+          xcodegen generate --quiet
+          xcodebuild build -project Mench.xcodeproj -scheme Mench -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | grep -E "error:|warning: unre|BUILD" | sort -u | head -80
+      - run: echo "iphone build ${{ steps.build.outcome }}"
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.14.3'
+      - name: build
+        id: build
+        continue-on-error: true
+        working-directory: android
+        run: |
+          set -o pipefail
+          ls $ANDROID_HOME/platforms
+          gradle --console=plain -q assembleDebug 2>&1 | grep -vE "^$" | head -80
+      - run: echo "android build ${{ steps.build.outcome }}"
